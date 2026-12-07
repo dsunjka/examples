@@ -51,7 +51,17 @@
                            nach 2 Aufgaben mit Fehlern (oder 3 Fehlern in einer) → eine Stufe leichter.
                            Spiele lesen ihre Stufen-Einstellungen aus ctx.taskLevel statt ctx.level.
      ctx.flow            – -1 (leichter) | 0 | +1 (kniffliger); auch auf Stufe 1/Höchststufe nutzbar
+                           (opts.startFlow = −1: Runde beginnt mit flow −1; opts.floor: taskLevel nie darunter)
                            (z. B. weniger/mehr Auswahl). ctx.stretch = true bei Knobel-Aufgabe.
+     ctx.params          – Parameter der Reise-Station (immer ein Objekt, sonst {}), z. B.
+                           { letters: 'MAOL' } (Buchstaben-Paket). Unbekannte params ignorieren.
+     ctx.capped          – true: taskLevel wird nie über ctx.level gezogen (keine Knobel-Aufgabe
+                           der nächsten Stufe; ctx.flow = +1 darf weiter „mehr Auswahl“ heißen).
+                           Gilt, wenn params.capLevel (true oder Zahl = Obergrenze), params.letters
+                           gesetzt ist, oder das Spiel def.noFlowUp hat:
+                             noFlowUp: true      – immer,
+                             noFlowUp: 'reise'   – nur wenn das Spiel aus Flos Reise kommt,
+                             noFlowUp: (params, opts) => bool.
      ctx.item(pool, keyFn, {fresh, avoid}) – wählt den Lerninhalt der Aufgabe aus pool:
                            1. in dieser Runde falsch gelöste Inhalte (1–2 Aufgaben später nochmal),
                            2. Aufwärmen: erste Aufgabe ein sicher gekonnter Inhalt,
@@ -128,7 +138,11 @@
 
   /**
    * Spiel starten.
-   * opts: { level (erzwingen), onExit(result|null), onAgain, exitLabel }
+   * opts: { level (erzwingen), params (Reise-Station → ctx.params), from ('reise' | 'home' | 'area'),
+   *         startFlow (−1: Runde startet leichter, z. B. zweiter Versuch einer Reise-Station),
+   *         floor (Untergrenze für ctx.taskLevel, z. B. Stationsstufe: leichter heißt dann
+   *         „weniger Auswahl auf derselben Stufe“, nicht „Inhalte der Stufe darunter“),
+   *         onExit(result|null), onAgain, exitLabel }
    */
   E.start = function (gameId, opts = {}) {
     if (LT.voice) LT.voice.preloadGame(gameId);
@@ -140,16 +154,21 @@
     stopCurrent();
     const rec = LT.progress.game(gameId);
     const level = U.clamp(opts.level || rec.level || 1, 1, def.levels);
+    const params = opts.params && typeof opts.params === 'object' ? opts.params : {};
+    const startFlow = opts.startFlow < 0 ? -1 : 0;
+    const floor = U.clamp(Number(opts.floor) || 1, 1, level);
     const session = {
       id: gameId,
       def,
       level,
+      params,
+      cap: flowCap(def, level, params, opts),
       aborted: false,
       cleanups: [],
       results: [],
       stats: { correct: 0, wrong: 0 },
       // Anpassung innerhalb der Runde
-      flow: 0, streakOk: 0, streakBad: 0,
+      flow: startFlow, floor, streakOk: 0, streakBad: 0,
       requeue: [], // [{ key, at }] in dieser Runde falsch gelöste Inhalte
       reviews: 0, usedKeys: [],
       instruction: '',
@@ -190,6 +209,24 @@
     return session;
   };
 
+  /**
+   * Obergrenze für ctx.taskLevel (null = keine): Stationsstufe bei params.capLevel,
+   * params.letters oder def.noFlowUp (siehe Kopf). Eine Zahl in capLevel ist die Obergrenze.
+   */
+  function flowCap(def, level, params, opts) {
+    let on = false;
+    if (params.capLevel || params.letters) on = true;
+    const n = def.noFlowUp;
+    if (n === true) on = true;
+    else if (n === 'reise' && opts.from === 'reise') on = true;
+    else if (typeof n === 'function') {
+      try { if (n(params, opts)) on = true; } catch (e) { console.error(e); }
+    }
+    if (!on) return null;
+    return typeof params.capLevel === 'number' ? Math.max(level, params.capLevel) : level;
+  }
+  E.flowCap = flowCap;
+
   function exit(session, result) {
     if (E.current !== session) return;
     stopCurrent();
@@ -215,7 +252,9 @@
       level: session.level,
       maxLevel: def.levels,
       flow: session.flow,
-      taskLevel: U.clamp(session.level + session.flow, 1, def.levels),
+      params: session.params,
+      capped: session.cap != null,
+      taskLevel: U.clamp(Math.max(session.floor || 1, Math.min(session.level + session.flow, session.cap == null ? Infinity : session.cap)), 1, def.levels),
       get stretch() { return session.flow > 0 && ctx.taskLevel > session.level; },
       isReview: false,
       modelShown: false,
@@ -633,8 +672,13 @@
   if (LT.config.test) {
     LT.test = {
       solver: null,
-      start(id, level) {
-        return !!E.start(id, { level, onExit: () => {} });
+      start(id, level, params, from) {
+        return !!E.start(id, { level, params, from, onExit: () => {} });
+      },
+      /** ctx-Werte der laufenden Runde (Stufe, Obergrenze, params) */
+      session() {
+        const s = E.current;
+        return s ? { id: s.id, level: s.level, cap: s.cap, params: s.params, flow: s.flow, floor: s.floor } : null;
       },
       solve() {
         if (typeof LT.test.solver === 'function') {

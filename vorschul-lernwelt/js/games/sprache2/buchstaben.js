@@ -18,6 +18,9 @@
      Banane. Wir suchen …“), 2. → Denkanstoß (Formtipp bzw. Anlauttabelle),
      3. → Lösung zeigen und benennen. Lerninhalte über ctx.item: Buchstabe
      („M“, „b“), Paar („M – m“), Anlautwort („Mond“).
+   - Reise-Pakete: ctx.params.letters (z. B. 'MAOL') begrenzt in Stufe 1–4 Ziel-
+     und Ablenker-Buchstaben auf das Paket; zu kleine Pakete werden mit häufigen,
+     NICHT verwechselbaren Buchstaben aufgefüllt. Ohne params unverändert.
    ========================================================================== */
 (function () {
   'use strict';
@@ -167,14 +170,58 @@
 
   /* ---------------- Stufen ---------------- */
 
+  /* ---------------- Buchstaben-Pakete (Reise-Parameter) ----------------
+     ctx.params.letters = 'MAOL': Ziel- UND Ablenker-Buchstaben nur aus diesem Paket
+     (so übt eine Reise-Station genau die eingeführten Buchstaben). Reicht das Paket
+     für die Antwortkacheln nicht, werden Ablenker aus den häufigen Buchstaben (FREQ)
+     ergänzt – nie ein leicht verwechselbarer Partner des Zielbuchstabens. */
+  function paramLetters(ctx) {
+    const raw = ctx && ctx.params && ctx.params.letters;
+    if (!raw) return null;
+    const set = [];
+    Array.from(String(raw).toUpperCase()).forEach((c) => { if (S2.LETTERS.includes(c) && !set.includes(c)) set.push(c); });
+    return set.length ? set : null;
+  }
+  /** Alle „verwechselbaren“ Partner eines Buchstabens (Form und Klang). */
+  function confusables(L) {
+    const U2 = S2.upper(L);
+    return [...(FREQ_AVOID[U2] || []), ...(LOOK_UP[U2] || []), ...(SOUND_AVOID[U2] || [])];
+  }
+  /** n Ablenker aus dem Paket; fehlende aus FREQ ohne verwechselbare Partner.
+      avoid/prefer gelten im Paket; map wandelt (z. B. in Kleinbuchstaben). */
+  function packDistract(target, pack, n, { avoid = [], prefer = [], map = (x) => x, fillFrom = S2.LETTERS } = {}) {
+    const T = S2.upper(target);
+    const inPack = pack.filter((x) => x !== T);
+    const res = S2.distract(map(T), inPack.map(map), n, { avoid: avoid.map(map), prefer: prefer.map(map) });
+    if (res.length < n) {
+      // zuerst häufige Buchstaben (FREQ), dann die übrigen – nie ein verwechselbarer Partner
+      // des Zielbuchstabens oder eines schon gezeigten Buchstabens (M neben N, I neben L …)
+      const shown = () => [T, ...res.map(S2.upper)];
+      const bad = () => shown().flatMap(confusables).concat(avoid.map(S2.upper));
+      const ok = (x) => !shown().includes(x) && !bad().includes(x) && fillFrom.includes(x);
+      const fill = U.shuffle(FREQ).concat(U.shuffle(S2.LETTERS.filter((x) => !FREQ.includes(x))));
+      for (const x of fill) {
+        if (res.length >= n) break;
+        if (ok(x)) res.push(map(x));
+      }
+    }
+    return res;
+  }
+
   // Stufe 1 + 2: „Wo ist das M wie Maus?“
   async function findLetter(ctx, level) {
-    const pool = level === 1 ? FREQ : S2.LETTERS;
+    const pack = paramLetters(ctx);
+    const pool = pack || (level === 1 ? FREQ : S2.LETTERS);
     const L = ctx.item(pool, (x) => x, { avoid: Math.min(6, pool.length - 1) });
     const entry = S2.abc(L);
     const { slot } = promptCard(ctx, entry);
     let others;
-    if (level === 1) {
+    if (pack) {
+      // Paket: Stufe 1 ohne verwechselbare Ablenker, Stufe 2 darf einen ähnlichen aus dem Paket zeigen
+      others = level === 1
+        ? packDistract(L, pack, ctx.flow < 0 ? 1 : 2, { avoid: confusables(L) })
+        : packDistract(L, pack, 3, { prefer: LOOK_UP[L] || [] });
+    } else if (level === 1) {
       // leichter (Anpassung innerhalb der Runde): nur zwei Buchstaben zur Wahl
       others = S2.distract(L, FREQ, ctx.flow < 0 ? 1 : 2, { avoid: FREQ_AVOID[L] || [] });
     } else if (ctx.flow > 0 && level === ctx.level) {
@@ -200,14 +247,17 @@
 
   // Stufe 3: Groß- und Kleinbuchstaben zuordnen
   async function matchCase(ctx) {
-    const L = ctx.item(S2.LETTERS, (x) => `${x} – ${S2.lower(x)}`, { avoid: 8 });
+    const pack = paramLetters(ctx);
+    const L = ctx.item(pack || S2.LETTERS, (x) => `${x} – ${S2.lower(x)}`, { avoid: pack ? Math.min(8, pack.length - 1) : 8 });
     const entry = S2.abc(L);
     const toLower = ctx.index % 2 === 0 ? U.chance(0.75) : U.chance(0.4);
     const shown = toLower ? L : S2.lower(L);
     const target = toLower ? S2.lower(L) : L;
     const pool = toLower ? S2.LETTERS.map(S2.lower) : S2.LETTERS;
     const prefer = toLower ? LOOK_LOW[target] || [] : LOOK_UP[target] || [];
-    const others = S2.distract(target, pool, 3, { prefer });
+    const others = pack
+      ? packDistract(L, pack, 3, { prefer: prefer.map(S2.upper), map: toLower ? S2.lower : (x) => x })
+      : S2.distract(target, pool, 3, { prefer });
 
     const big = el('div.abc-case-given', S2.letter(shown, 'abc-case-letter'));
     const pic = el('div.abc-pic.small', S2.pic(entry));
@@ -233,14 +283,20 @@
 
   // Stufe 4: Anlaut hören → Buchstabe
   async function hearAnlaut(ctx) {
-    const word = ctx.item(ANLAUT_WORDS, (x) => x.w, { avoid: 10 });
+    // Paket: nur Wörter, deren Anlaut-Buchstabe im Paket ist (ohne passende Wörter: alle)
+    const pack = paramLetters(ctx);
+    const packWords = pack ? ANLAUT_WORDS.filter((x) => pack.includes(x.L)) : [];
+    const wordPool = packWords.length ? packWords : ANLAUT_WORDS;
+    const word = ctx.item(wordPool, (x) => x.w, { avoid: Math.min(10, wordPool.length - 1) });
     const L = word.L;
     const table = S2.abc(L);
     const ear = el('button.btn-round.abc-ear', { type: 'button', 'aria-label': 'Wort nochmal hören', on: { click: () => ctx.say(word.w, { rate: 0.7 }) } }, U.emoji('👂'));
     const helper = el('div.abc-helper');
     const card = el('div.prompt-box.abc-prompt', el('div.abc-pic', U.emoji(word.e)), ear, helper);
     ctx.stage.appendChild(card);
-    const others = S2.distract(L, ANLAUT_LETTERS, 3, { avoid: SOUND_AVOID[L] || [] });
+    const others = packWords.length
+      ? packDistract(L, pack.filter((x) => ANLAUT_LETTERS.includes(x)), 3, { avoid: SOUND_AVOID[L] || [], fillFrom: ANLAUT_LETTERS })
+      : S2.distract(L, ANLAUT_LETTERS, 3, { avoid: SOUND_AVOID[L] || [] });
     ctx.instruct(`Hör gut zu: ${word.w}. Mit welchem Buchstaben fängt ${word.w} an?`);
     await ctx.choices([letterItem(L, true), ...others.map((x) => letterItem(x, false))], {
       hintAfter: 2,

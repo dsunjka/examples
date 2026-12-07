@@ -46,6 +46,14 @@
     .zaehlen-field.blocks { display: flex; flex-wrap: wrap; gap: clamp(10px, 2.6vmin, 28px); }
     .zaehlen-block { display: flex; flex-direction: column; gap: clamp(4px, 1.2vmin, 12px); padding: clamp(4px, 1vmin, 8px); border-radius: 18px; background: var(--area-soft); }
     .zaehlen-block .zaehlen-row { justify-content: flex-start; }
+    /* Mengen-Stütze unter der Ziffer (Stufe 1–2, vor der Ziffern-Einführung):
+       Punkte in Fünferreihen wie im Zehnerfeld (obere Reihe rot, untere blau) */
+    .zaehlen-ans { display: flex; flex-direction: column; align-items: center; gap: calc(var(--tile) * 0.06); pointer-events: none; }
+    .zaehlen-ans .tile-text { font-size: calc(var(--tile) * 0.4); line-height: 1; }
+    .zaehlen-dots { display: flex; flex-direction: column; gap: calc(var(--tile) * 0.03); }
+    .zaehlen-dots > span { display: flex; gap: calc(var(--tile) * 0.03); }
+    .zaehlen-dots i { width: calc(var(--tile) * 0.1); height: calc(var(--tile) * 0.1); border-radius: 50%; background: #e5484d; display: block; }
+    .zaehlen-dots > span + span i { background: #3478e0; }
     .zaehlen-tip { font-size: clamp(15px, 2.4vmin, 20px); color: var(--ink-soft); font-weight: 700; text-align: center; }
     /* Zellgröße je Anordnung (antippbar → mindestens 56 px) */
     .zaehlen-field { --cell: clamp(56px, min(11vmin, 15vw), 96px); }
@@ -77,11 +85,12 @@
     4: { min: 11, max: 20, layout: 'ten', choices: 4 },
   };
 
-  function numberChoices(n, count, min, max) {
+  function numberChoices(n, count, min, max, strict) {
     const set = new Set([n]);
-    // Zahlenraum des Kindes nicht verlassen: nie über 20 (21, 22 kennt es noch nicht), nie unter 1
+    // Zahlenraum des Kindes nicht verlassen: nie über 20 (21, 22 kennt es noch nicht), nie unter 1;
+    // strict (Stufe 1–2): nur Zahlen des Stufen-Zahlenraums (1–5 bzw. bis 10)
     const lo = Math.max(1, min - 2);
-    const hi = Math.min(20, max + 2);
+    const hi = strict ? max : Math.min(20, max + 2);
     const near = U.shuffle([n - 1, n + 1, n - 2, n + 2, n + 3, n - 3]).filter((x) => x >= lo && x <= hi);
     for (const x of near) {
       if (set.size >= count) break;
@@ -201,8 +210,21 @@
         await ctx.say(n === 1 ? `Es ist nur ${Z.count(1, item)}.` : `Die letzte Zahl sagt uns, wie viele es sind: ${Z.count(n, item)}.`);
       }
 
-      const options = numberChoices(n, cfg.choices, cfg.min, cfg.max).map((k) => ({
-        content: String(k),
+      // Stufe 1–2 (vor der Ziffern-Einführung): unter jeder Ziffer eine Punktreihe
+      // als Mengen-Stütze + Vorlese-Knopf (wie Blitzblick) → lösbar ohne Ziffernkenntnis
+      const support = ctx.taskLevel <= 2;
+      const answer = (k) => {
+        if (!support) return String(k);
+        const dots = el('span.zaehlen-dots', { 'aria-hidden': 'true' });
+        for (let r = 0; r < Math.ceil(k / 5); r++) {
+          const row = el('span');
+          for (let i = r * 5; i < Math.min(k, (r + 1) * 5); i++) row.appendChild(el('i'));
+          dots.appendChild(row);
+        }
+        return el('span.zaehlen-ans', el('span.tile-text', String(k)), dots);
+      };
+      const options = numberChoices(n, cfg.choices, cfg.min, cfg.max, support).map((k) => ({
+        content: answer(k),
         text: true,
         correct: k === n,
         say: U.numberWord(k),
@@ -216,6 +238,7 @@
       await ctx.choices(options, {
         shuffle: false,
         size: 'small',
+        sayButton: support,
         hintAfter: ha,
         // Prozess-Lob nur ab und zu, sonst kurz die Anzahl benennen
         correctSay: () => (ctx.wrongCount === 0 && U.chance(0.3)

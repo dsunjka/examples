@@ -5,7 +5,8 @@
    - Ein klares, selbst gezeichnetes Zifferblatt: kurzer, dicker, dunkler
      Stundenzeiger und langer, dünner, roter Minutenzeiger. Zu Rundenbeginn
      erklärt Flo: „Der kleine Zeiger zeigt die Stunde, der große die Minuten.“
-   - Stufe 1: Volle Stunden erkennen – „Welche Uhr zeigt 3 Uhr?“ (3 Uhren).
+   - Stufe 1: Volle Stunden erkennen – „Welche Uhr zeigt 3 Uhr?“ (3 Uhren),
+     nur 1–10 Uhr: die Ziffern 11 und 12 sind in der Vorschule noch nicht geübt.
      Merksatz: Bei einer vollen Stunde zeigt der große Zeiger nach oben.
    - Stufe 2: Uhr ablesen – „Wie spät ist es?“ Die Antwortkarten werden
      vorgelesen; oft mit Tagesbezug (Um 7 Uhr gibt es Frühstück).
@@ -45,13 +46,23 @@
     { h: 5, e: '🛁', t: 'Um fünf Uhr badet Noah.' },
   ];
 
-  const EXPLAIN_FULL = 'Der kleine Zeiger zeigt die Stunde, der große Zeiger die Minuten. Bei einer vollen Stunde zeigt der große Zeiger immer nach oben auf die Zwölf.';
+  // Brücke zum Film „Wie spät ist es?“, der „kurzer/langer Zeiger“ sagt: beide Benennungen
+  // einmal nacheinander (beide Sätze sind aufgenommen) – kurz = klein, lang = groß.
+  const EXPLAIN_FULL = 'Der kleine Zeiger zeigt die Stunde, der große Zeiger die Minuten. Der kurze Zeiger zeigt die Stunde. Der lange zeigt die Minuten. Bei einer vollen Stunde zeigt der große Zeiger immer nach oben auf die Zwölf.';
   const EXPLAIN_HALF = 'Bei halb zeigt der große Zeiger nach unten auf die Sechs. Der kleine Zeiger steht dann zwischen zwei Zahlen. Halb vier heißt: Es ist schon halb auf dem Weg zu vier Uhr.';
 
   /** Lerninhalt = die Uhrzeit (Schlüssel „3 Uhr“, „halb 4“): über ctx.item gewählt, damit
       schwierige Uhrzeiten in der Runde und an späteren Tagen wiederkommen. */
   function pickTime(ctx, m) {
-    return ctx.item(U.range(1, 12), (h) => tw(h, m).text, { fresh: 'uhr-' + m, avoid: 4 });
+    return ctx.item(hoursFor(ctx), (h) => tw(h, m).text, { fresh: 'uhr-' + m, avoid: 4 });
+  }
+  /** Stufe 1 (Vorschule): nur Stunden 1–10 – die Ziffern 11 und 12 kennt das Kind noch nicht
+      (die 12 bleibt nur als Ort, auf den der große Zeiger zeigt). Maßgeblich ist die
+      Rundenstufe (ctx.level), nicht ctx.taskLevel: Zieht der Ablauf nach Treffern eine
+      Stufe-2-Aufgabe vor (Reise-Station uhr@1 ist nicht gedeckelt), bleibt es bei 1–10.
+      Eine leichtere Aufgabe (taskLevel 1 nach Fehlern) bleibt ebenfalls bei 1–10. */
+  function hoursFor(ctx) {
+    return ctx.level <= 1 || ctx.taskLevel <= 1 ? U.range(1, 10) : U.range(1, 12);
   }
   /** Tagesbezug zu dieser Stunde (falls vorhanden) – mit Wahrscheinlichkeit p. */
   function dailyFor(h, p) {
@@ -86,7 +97,7 @@
       others = [[norm(h + 1), 30], U.chance(0.5) ? [h, 0] : [norm(h + 1), 0]];
       if (U.chance(0.4)) others[0] = [norm(h - 1), 30];
     } else {
-      const pool = U.range(1, 12).filter((x) => Math.min(Math.abs(x - h), 12 - Math.abs(x - h)) >= 2);
+      const pool = hoursFor(ctx).filter((x) => Math.min(Math.abs(x - h), 12 - Math.abs(x - h)) >= 2);
       // Stufe 1, nach Fehlern in der Runde: nur zwei Uhren
       others = U.sample(pool, ctx.taskLevel === 1 && ctx.flow < 0 ? 1 : 2).map((x) => [x, 0]);
     }
@@ -275,7 +286,7 @@
       skill: 'Uhrzeit: analoge Uhr lesen und stellen',
       goal: 'Ihr Kind lernt, dass der kurze Zeiger die Stunde und der lange Zeiger die Minuten zeigt, liest volle und halbe Stunden ab (deutsche Sprechweise: „halb vier“ = 3:30 Uhr) und stellt eine Uhrzeit selbst ein. Uhrzeiten werden mit dem Tagesablauf verknüpft.',
       levels: [
-        'Stufe 1: Volle Stunden – Welche von 3 Uhren zeigt 3 Uhr?',
+        'Stufe 1: Volle Stunden 1 bis 10 Uhr – Welche von 3 Uhren zeigt 3 Uhr? (11 und 12 Uhr ab Stufe 2)',
         'Stufe 2: Uhr ablesen – Wie spät ist es? (volle Stunden, mit Tagesbezug)',
         'Stufe 3: Halbe Stunden – Welche Uhr zeigt halb vier? (Stundenzeiger zwischen den Zahlen)',
         'Stufe 4: Volle und halbe Stunden ablesen',

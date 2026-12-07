@@ -6,8 +6,9 @@
      Vorgelesen werden nur die Bilder (damit klar ist, was sie zeigen).
    - Silbenmethode: Silben abwechselnd blau/rot mit Silbenbögen. Das Kind liest
      Silbe für Silbe und schleift sie zum Wort zusammen.
-   - Nur lauttreue Wörter in GROSSBUCHSTABEN (keine ie/ch/sch/ck/Doppel-
-     konsonanten); einzig Uhr, Ohr, Kuh mit stummem h – wie in Erstlesebüchern.
+   - Nur lauttreue Wörter in GROSSBUCHSTABEN (keine ie/ch/sch/ck). Stufe 1 nur
+     mit den häufigen Buchstaben aus „ABC-Entdecker“ Stufe 1; Lautpakete
+     (ei/au/eu) und stummes h (Uhr, Ohr, Kuh) erst in Stufe 5.
    - „Lesefinger“: Tippt das Kind auf das Wort, leuchten die Buchstaben
      nacheinander auf (ohne Ton) – eine stille Lesehilfe.
    - Ablenker sehen dem Zielwort ähnlich (gleicher Anfangsbuchstabe, OMA/OPA,
@@ -18,9 +19,13 @@
              3. → Flo liest die Silben vor und zeigt das passende Bild.
    - Wörter über ctx.item (Schlüssel = Wort, z. B. „Oma“).
    - Nach der richtigen Antwort wird das Wort silbisch vorgelesen (O – ma. Oma!).
-   - Stufen: 1 kurze Wörter (2 Bilder) → 2 vierbuchstabige Wörter (3 Bilder)
+   - Stufen: 1 kurze Wörter aus M A L O I E U S R N T H (2 Bilder)
+             → 2 kurze Wörter, dazu B D F G K P W (3 Bilder)
              → 3 zwei- und dreisilbige Wörter (3 Bilder)
-             → 4 umgekehrt: Bild → richtiges Wort unter ähnlichen (MAUS/HAUS/LAUS).
+             → 4 umgekehrt: Bild → richtiges Wort unter ähnlichen (MAUS/HAUS/LAUS)
+             → 5 (angehängt) Wörter mit Lautpaketen ei/au/eu und stummem h (3 Bilder).
+   - Die Stufe zieht innerhalb der Runde nicht über die gewählte Stufe hinaus
+     (def.noFlowUp): Eine Reise-Station auf Stufe 1 bringt nie Wörter aus Stufe 2.
    ========================================================================== */
 (function () {
   'use strict';
@@ -29,57 +34,73 @@
   const el = U.el;
   const S2 = LT.s2;
 
-  /* ---------------- Wortlisten (Silben mit Bindestrich) ---------------- */
+  /* ---------------- Wortlisten (Silben mit Bindestrich) ----------------
+     Aufbau nach Buchstaben-Einführung (vgl. buchstaben.js, FREQ):
+       1  nur M A L O I E U S R N T H, keine Lautpakete, kein Dehnungs-h,
+          keine Doppel-Mitlaute – genau die Buchstaben aus „ABC-Entdecker“ Stufe 1
+       2  dazu B D F G K P W (lauttreu, weiter ohne Lautpakete)
+       3  lange, lauttreue Wörter (zwei/drei Silben), ohne Lautpakete
+       5  (angehängt) Lautpakete ei/au/eu und Dehnungs-h (EIS, MAUS, EULE, UHR …) –
+          erst nach Einführung der Lautpakete (Silben-Lesen Stufe 4)
+     VASE fehlt bewusst (V spricht man hier wie F). Alle Wörter samt
+     „Das Bild heißt …“-Sätzen sind aufgenommen (js/voice). */
   // [Wort mit Silbengrenzen, Emoji]
   const RAW = {
     1: [
-      ['O-MA', '👵'], ['O-PA', '👴'], ['EIS', '🍦'], ['UHR', '⌚'], ['OHR', '👂'], ['EI', '🥚'],
-      ['HUT', '🎩'], ['BUS', '🚌'], ['U-FO', '🛸'], ['TOR', '🥅'], ['WAL', '🐳'], ['KUH', '🐄'],
+      ['O-MA', '👵'], ['MA-MA', '👩'], ['LA-MA', '🦙'], ['HUT', '🎩'], ['TOR', '🥅'],
+      ['NA-SE', '👃'], ['RO-SE', '🌹'], ['HO-SE', '👖'], ['HA-SE', '🐰'],
     ],
     2: [
-      ['MAUS', '🐭'], ['NA-SE', '👃'], ['RO-SE', '🌹'], ['HO-SE', '👖'], ['SO-FA', '🛋️'], ['LA-MA', '🦙'],
-      ['I-GEL', '🦔'], ['AU-GE', '👁️'], ['AU-TO', '🚗'], ['DO-SE', '🥫'], ['HAUS', '🏠'], ['HA-SE', '🐰'],
-      ['KI-WI', '🥝'], ['PILZ', '🍄'], ['BAUM', '🌳'], ['EU-LE', '🦉'], ['LU-PE', '🔍'], ['DI-NO', '🦕'],
-      ['BROT', '🍞'], ['WOLF', '🐺'],
+      ['O-PA', '👴'], ['BUS', '🚌'], ['U-FO', '🛸'], ['WAL', '🐳'], ['SO-FA', '🛋️'], ['I-GEL', '🦔'],
+      ['DO-SE', '🥫'], ['KI-WI', '🥝'], ['PILZ', '🍄'], ['LU-PE', '🔍'], ['DI-NO', '🦕'], ['BROT', '🍞'],
+      ['WOLF', '🐺'], ['MOND', '🌙'], ['HUND', '🐶'],
     ],
     3: [
       ['TO-MA-TE', '🍅'], ['BA-NA-NE', '🍌'], ['RA-KE-TE', '🚀'], ['A-NA-NAS', '🍍'], ['SA-LAT', '🥬'],
-      ['ME-LO-NE', '🍉'], ['KA-MEL', '🐫'], ['PAL-ME', '🌴'], ['ZE-BRA', '🦓'], ['A-MEI-SE', '🐜'],
-      ['RAU-PE', '🐛'], ['KRO-KO-DIL', '🐊'], ['E-LE-FANT', '🐘'], ['KAK-TUS', '🌵'], ['SEI-FE', '🧼'],
-      ['TUL-PE', '🌷'], ['GUR-KE', '🥒'], ['TOR-TE', '🎂'], ['KER-ZE', '🕯️'], ['PIN-SEL', '🖌️'], ['BIR-NE', '🍐'], ['PA-PA-GEI', '🦜'],
+      ['ME-LO-NE', '🍉'], ['KA-MEL', '🐫'], ['PAL-ME', '🌴'], ['ZE-BRA', '🦓'],
+      ['KRO-KO-DIL', '🐊'], ['E-LE-FANT', '🐘'], ['KAK-TUS', '🌵'],
+      ['TUL-PE', '🌷'], ['GUR-KE', '🥒'], ['TOR-TE', '🎂'], ['KER-ZE', '🕯️'], ['PIN-SEL', '🖌️'], ['BIR-NE', '🍐'],
+    ],
+    5: [
+      ['EIS', '🍦'], ['EI', '🥚'], ['UHR', '⌚'], ['OHR', '👂'], ['KUH', '🐄'], ['MAUS', '🐭'], ['HAUS', '🏠'],
+      ['BAUM', '🌳'], ['AU-GE', '👁️'], ['AU-TO', '🚗'], ['EU-LE', '🦉'], ['A-MEI-SE', '🐜'], ['RAU-PE', '🐛'],
+      ['SEI-FE', '🧼'], ['PA-PA-GEI', '🦜'],
     ],
   };
   const WORDS = {};
   Object.keys(RAW).forEach((lv) => {
     WORDS[lv] = RAW[lv].map(([t, e]) => ({ t, e, plain: S2.plain(t), say: S2.spoken(t) }));
   });
+  /** Lautpaket am Wortanfang? (dann NICHT „Eis fängt mit E an“ sagen) */
+  const PACK_START = /^(SCH|CH|EI|AI|AU|EU|ÄU|IE)/;
 
-  /** Stufe 4: Bild → Wort. Ablenker sind echte, ähnlich aussehende Wörter. */
+  /** Stufe 4: Bild → Wort. Ablenker sind echte, ähnlich aussehende Wörter, deren
+      Name aufgenommen ist („Da steht …“ nach einem Fehler). */
   const REVERSE = [
     ['MAUS', '🐭', 'die', ['HAUS', 'LAUS']],
     ['HAUS', '🏠', 'das', ['MAUS', 'LAUS']],
     ['RO-SE', '🌹', 'die', ['HO-SE', 'DO-SE']],
     ['HO-SE', '👖', 'die', ['RO-SE', 'DO-SE']],
     ['DO-SE', '🥫', 'die', ['HO-SE', 'RO-SE']],
-    ['NA-SE', '👃', 'die', ['HA-SE', 'VA-SE']],
-    ['HA-SE', '🐰', 'der', ['NA-SE', 'VA-SE']],
+    ['NA-SE', '👃', 'die', ['HA-SE', 'HO-SE']],
+    ['HA-SE', '🐰', 'der', ['NA-SE', 'HO-SE']],
     ['O-MA', '👵', 'die', ['O-PA', 'OBST']],
     ['O-PA', '👴', 'der', ['O-MA', 'OBST']],
     ['HUT', '🎩', 'der', ['MUT', 'GUT']],
     ['TOR', '🥅', 'das', ['ROT', 'TON']],
     ['EIS', '🍦', 'das', ['REIS', 'EI']],
     ['WAL', '🐳', 'der', ['WALD', 'MAL']],
-    ['I-GEL', '🦔', 'der', ['E-GEL', 'I-GLU']],
+    ['I-GEL', '🦔', 'der', ['IN-SEL', 'NA-GEL']],
     ['LA-MA', '🦙', 'das', ['MA-MA', 'LAM-PE']],
     ['AU-TO', '🚗', 'das', ['AU-GE', 'AU-LA']],
     ['AU-GE', '👁️', 'das', ['AU-TO', 'AU-LA']],
-    ['BAUM', '🌳', 'der', ['RAUM', 'BAU-ER']],
-    ['PILZ', '🍄', 'der', ['FILZ', 'PELZ']],
+    ['BAUM', '🌳', 'der', ['ZAUN', 'BAU-ER']],
+    ['PILZ', '🍄', 'der', ['PIN-SEL', 'SALZ']],
     ['TO-MA-TE', '🍅', 'die', ['TA-PE-TE', 'TOR-TE']],
     ['RA-KE-TE', '🚀', 'die', ['PA-KE-TE', 'TA-PE-TE']],
-    ['BA-NA-NE', '🍌', 'die', ['A-NA-NAS', 'BAN-DE']],
-    ['KA-MEL', '🐫', 'das', ['KA-ME-RA', 'KA-MIN']],
-    ['SA-LAT', '🥬', 'der', ['SOL-DAT', 'SALZ']],
+    ['BA-NA-NE', '🍌', 'die', ['A-NA-NAS', 'BAND']],
+    ['KA-MEL', '🐫', 'das', ['KA-ME-RA', 'KA-NU']],
+    ['SA-LAT', '🥬', 'der', ['SALZ', 'SO-FA']],
     ['ME-LO-NE', '🍉', 'die', ['ZI-TRO-NE', 'ME-LO-DIE']],
   ].map(([t, e, a, d]) => ({ t, e, a, d, say: S2.spoken(t) }));
 
@@ -115,10 +136,25 @@
     return { card, word };
   }
 
-  /* ---------------- Stufen 1–3: Wort lesen → Bild wählen ---------------- */
+  /** Buchstaben, die das Kind im „ABC-Entdecker“ sicher kann (Leitner-Fach ≥ 3). */
+  function knownLetters() {
+    try {
+      const keys = (LT.progress && LT.progress.knownItems && LT.progress.knownItems('buchstaben')) || [];
+      return new Set(keys.filter((k) => /^[A-ZÄÖÜ]$/.test(k)));
+    } catch (e) { return new Set(); }
+  }
+  /** Zielwörter: bevorzugt solche, deren Buchstaben alle als gekonnt gelten (wenn es genug gibt). */
+  function targetPool(pool) {
+    const known = knownLetters();
+    if (known.size < 6) return pool;
+    const ok = pool.filter((w) => Array.from(w.plain).every((c) => known.has(c)));
+    return ok.length >= 4 && ok.length < pool.length && U.chance(0.7) ? ok : pool;
+  }
+
+  /* ---------------- Stufen 1–3 und 5: Wort lesen → Bild wählen ---------------- */
   async function readWord(ctx, level) {
     const pool = WORDS[level];
-    const target = ctx.item(pool, (w) => w.say, { avoid: 6 });
+    const target = ctx.item(targetPool(pool), (w) => w.say, { avoid: 6 });
     // Knobel-Aufgabe auf Stufe 3 (Stufe 4 ist eine andere Aufgabenart): ein Bild mehr
     const nDis = level === 1 ? 1 : level === 3 && ctx.flow > 0 && ctx.level === 3 ? 3 : 2;
     const others = pickDistractors(target, pool, nDis);
@@ -144,9 +180,14 @@
         multi ? 'Richtig, du hast Silbe für Silbe gelesen!' : 'Richtig, du hast jeden Buchstaben gelesen!'),
       // Hilfe-Leiter (das Zielwort wird erst beim Vormachen vorgelesen – sonst wäre es kein Lesen):
       // 1 gewähltes Bild benennen und mit dem Wortanfang vergleichen + Lesefinger
-      explain: (item) => (item.w.plain[0] !== target.plain[0]
-        ? `Das Bild heißt ${item.say}. ${item.say} fängt mit ${item.w.plain[0]} an. Schau auf den ersten Buchstaben.`
-        : `Das Bild heißt ${item.say}. Der Anfang stimmt. Lies bis zum Ende.`),
+      explain: (item) => {
+        if (item.w.plain[0] === target.plain[0]) return `Das Bild heißt ${item.say}. Der Anfang stimmt. Lies bis zum Ende.`;
+        // Lautpaket am Anfang (Eis, Auto, Eule): Eis fängt NICHT mit dem Laut E an
+        // … und wenn „Mama fängt mit M an.“ nicht als ganzer Satz aufgenommen ist (sonst Wort für Wort)
+        const starts = `${item.say} fängt mit ${item.w.plain[0]} an.`;
+        if (PACK_START.test(item.w.plain) || !S2.recorded(starts)) return `Das Bild heißt ${item.say}. Der Anfang ist anders. Schau auf den ersten Buchstaben.`;
+        return `Das Bild heißt ${item.say}. ${starts} Schau auf den ersten Buchstaben.`;
+      },
       // 2 Denkanstoß: Lesestrategie
       hintSay: multi ? 'Lies Silbe für Silbe: erst blau, dann rot.' : 'Lies ganz langsam, Buchstabe für Buchstabe.',
       // 3 vormachen: Flo liest vor und zeigt das Bild
@@ -179,7 +220,8 @@
       : `Das ist ${indef}. Wo steht ${target.say}?`);
     // Anfangsbuchstabe hilft nur, wenn er die Wörter unterscheidet
     const firsts = [target.t, ...target.d].map((t) => S2.plain(t)[0]);
-    const unique = firsts.filter((f) => f === firsts[0]).length === 1;
+    // … und nur, wenn der Anfang kein Lautpaket ist (EIS fängt nicht mit dem Laut E an)
+    const unique = firsts.filter((f) => f === firsts[0]).length === 1 && !PACK_START.test(S2.plain(target.t));
     let rightNode = null;
     await ctx.choices(options, {
       columns: 1,
@@ -203,25 +245,37 @@
     area: 'sprache',
     title: 'Erstes Lesen',
     icon: '📖',
-    levels: 4,
+    levels: 5,
     rounds: 5,
+    noFlowUp: true,
     intro: 'Jetzt liest du selbst! Die Silben sind bunt: erst blau, dann rot.',
     parent: {
       skill: 'Erstes Lesen (Silbenmethode)',
       goal: 'Ihr Kind erliest selbstständig kurze, lauttreue Wörter in Großbuchstaben und ordnet ihnen ein Bild zu. Die Silben sind abwechselnd blau und rot gefärbt und mit Silbenbögen markiert – so fällt das Zusammenschleifen leichter. Das Wort wird vor der Antwort bewusst nicht vorgelesen; erst nach Fehlversuchen liest Flo die Silben vor.',
       levels: [
-        'Kurze Wörter (OMA, OPA, EIS, UHR, HUT …) – 2 Bilder',
-        'Vierbuchstabige Wörter (MAUS, NASE, ROSE, SOFA, LAMA …) – 3 Bilder',
+        'Kurze Wörter nur aus den ersten Buchstaben M A L O I E U S R N T H (OMA, LAMA, NASE, HUT …) – 2 Bilder',
+        'Kurze Wörter mit weiteren Buchstaben (OPA, SOFA, IGEL, BUS, DINO …) – 3 Bilder',
         'Zwei- und dreisilbige Wörter (TOMATE, BANANE, RAKETE, KROKODIL …) – 3 Bilder',
         'Umgekehrt: Zum Bild das richtige Wort unter ähnlichen finden (MAUS/HAUS/LAUS)',
+        'Wörter mit Lautpaketen (EI, AU, EU) und stummem h (EIS, MAUS, EULE, UHR …) – 3 Bilder',
       ],
       tip: 'Schreiben Sie kurze Wörter in Großbuchstaben auf Zettel (MAMA, OMA, AUTO, SOFA) und legen Sie sie an die passenden Dinge in der Wohnung. Lesen Sie dabei in Silben und schwingen Sie die Silbenbögen mit dem Finger mit.',
     },
 
+    /** Wortlisten je Stufe (für Tests/Messungen): [{ t, plain, e, say }] */
+    wordsFor(level) {
+      if (Number(level) === 4) {
+        return REVERSE.flatMap((w) => [w.t, ...w.d]).filter((t, i, a) => a.indexOf(t) === i)
+          .map((t) => ({ t, plain: S2.plain(t), say: S2.spoken(t) }));
+      }
+      return (WORDS[level] || []).map((w) => Object.assign({}, w));
+    },
+
     async task(ctx) {
-      const lv = S2.lv(ctx, (l) => (l <= 3 ? 'read' : 'pick'));
-      if (lv <= 3) return readWord(ctx, lv);
-      return pickWord(ctx);
+      // Nie über die gewählte Stufe hinaus (auch falls die Engine noFlowUp nicht kennt)
+      const lv = Math.min(S2.lv(ctx, (l) => (l === 4 ? 'pick' : 'read')), ctx.level);
+      if (lv === 4) return pickWord(ctx);
+      return readWord(ctx, lv);
     },
   });
 })();

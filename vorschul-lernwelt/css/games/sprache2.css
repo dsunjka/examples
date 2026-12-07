@@ -98,6 +98,16 @@
   transition: transform 0.12s, box-shadow 0.2s;
 }
 .s2-abc-cell:active { transform: scale(0.95); }
+/* Lautpakete (Sch, Ch, Ei, Au, Eu): eigene Zeile unter dem ABC */
+.s2-abc-sep {
+  grid-column: 1 / -1;
+  display: flex; align-items: center; gap: 6px;
+  margin-top: 6px; padding-top: 8px;
+  border-top: 2px dashed rgba(0, 0, 0, 0.12);
+  font: 700 clamp(15px, 2.4vmin, 20px)/1.2 var(--font); color: var(--area);
+}
+.s2-abc-cell.s2-abc-pack { background: #fffaf0; }
+.s2-abc-pack .s2-abc-l { white-space: nowrap; }
 .s2-abc-cell.playing { box-shadow: 0 0 0 4px var(--gold), var(--shadow-press); transform: scale(1.06); }
 .s2-abc-l { font: 700 clamp(22px, 4.4vmin, 38px)/1 var(--font); color: var(--area); }
 .s2-abc-small { font-size: 0.82em; margin-left: 0.1em; color: var(--ink-soft); }

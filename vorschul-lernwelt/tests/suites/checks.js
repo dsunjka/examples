@@ -90,6 +90,129 @@ async function data(env) {
         add(`Reise ${jid}: Kapitel nicht leer`, (s.chapters || []).every((c) => c.total > 0), 'leeres Kapitel');
       }
     }
+    // Lernweg-Struktur (Didaktik-Prüfung): Stationen, Spiralen, Reihenfolge, Buchstaben-Lehrgang
+    if (LT.reise && LT.reise.test && LT.reise.test.raw) {
+      const raw = LT.reise.test.raw();
+      const keyOf = LT.reise.stationKey;
+      const seq = []; // [{ part, ch, ci, i, game, level, params, film }]
+      [['reise', 1], ['schule', 2]].forEach(([jid, part]) => raw[jid].forEach(([ch, list], ci) => list.forEach((st, i) => {
+        const film = st[0] === 'film';
+        seq.push({ part, ch, ci, i, game: film ? 'film-' + st[1] : st[0], level: film ? 1 : st[1], params: film ? null : st[2] || null, film });
+      })));
+      // 1. jede Station verweist auf ein vorhandenes Spiel und eine vorhandene Stufe
+      const badRef = seq.filter((s) => !games[s.game] || !(Number.isInteger(s.level) && s.level >= 1 && s.level <= games[s.game].levels)).map((s) => `${s.ch}: ${s.game}@${s.level}`);
+      add('Reise: jede Station = vorhandenes Spiel + vorhandene Stufe', !badRef.length, badRef.join(', '));
+      // 2. Kapitelgrößen: Teil 1 höchstens 9, Teil 2 höchstens 10 Stationen
+      const big = [['reise', 9], ['schule', 10]].flatMap(([jid, max]) => raw[jid].filter(([, l]) => l.length > max).map(([c, l]) => `${c} ${l.length}`));
+      add('Reise: Kapitel nicht überladen (Teil 1 ≤ 9, Teil 2 ≤ 10)', !big.length, big.join(', '));
+      // 3. Schlüssel je Teil eindeutig
+      ['reise', 'schule'].forEach((jid, k) => {
+        const keys = seq.filter((s) => s.part === k + 1).map((s) => keyOf(s.game, s.level, s.params));
+        const dup = keys.filter((x, i) => keys.indexOf(x) !== i);
+        add(`Reise ${jid}: Stationsschlüssel eindeutig`, !dup.length, dup.join(', '));
+      });
+      // 4. Spirale ohne Lücke: Stufe L (> 1) erst, wenn L − 1 desselben Spiels vorher vorkam (Teil 1 zählt mit).
+      //    Ausnahme buchstaben: Stufen sind Teilfertigkeiten, der Lehrgang läuft über params.letters.
+      //    Ausnahme zehnerfeld: Stufe 5 („Wie viele fehlen bis 10?“) gehört VOR Stufe 4 (Zwanzigerfeld
+      //    in zwei Farben = schon der Zehnerübergang) – Reihenfolge-Regel unten.
+      const SPIRAL_FREE = ['buchstaben', 'zehnerfeld'];
+      const seen = new Set();
+      const gaps = [];
+      seq.forEach((s) => {
+        if (!s.film && s.level > 1 && !SPIRAL_FREE.includes(s.game) && !seen.has(s.game + '@' + (s.level - 1))) gaps.push(`${s.ch}: ${s.game}@${s.level} ohne @${s.level - 1}`);
+        seen.add(s.game + '@' + s.level);
+      });
+      add('Reise: Spiralen steigen ohne Lücke', !gaps.length, gaps.join(', '));
+      // 5. Filme stehen direkt vor einem Spiel (nicht am Kapitelende, nicht zwei hintereinander)
+      const lone = seq.filter((s, k) => s.film && (!seq[k + 1] || seq[k + 1].film || seq[k + 1].ch !== s.ch)).map((s) => s.game);
+      add('Reise: Film-Stationen direkt vor einem Übungsspiel', !lone.length, lone.join(', '));
+      // 6. Kern-Vorläufer in Teil 1 mindestens dreimal
+      const p1 = seq.filter((s) => s.part === 1);
+      const thin = ['zaehlen', 'silben', 'anlaut', 'buchstaben'].filter((g) => p1.filter((s) => s.game === g).length < 3);
+      add('Reise Teil 1: Zählen, Silben, Anlaut, Buchstaben je ≥ 3 Stationen', !thin.length, thin.join(', '));
+      // 7. Reihenfolge-Regeln (vorher → nachher, in der Gesamtreihenfolge Teil 1 + Teil 2)
+      const pos = (g, lv, part) => seq.findIndex((s) => s.game === g && s.level === lv && (!part || s.part === part));
+      const ORDER = [
+        [['zahlen-erkennen', 1], ['zaehlen', 2], 'Ziffern 1–5 vor Zählen bis 10'],
+        [['buchstaben', 1], ['erstes-lesen', 1], 'Buchstaben vor erstem Lesen'],
+        [['buchstaben', 3], ['erstes-lesen', 1], 'Groß/klein vor erstem Lesen'],
+        [['anlaut', 3], ['buchstaben', 4], 'Anlaut→Buchstabe mit Bild vor Anlaut hören'],
+        [['rechnen', 3], ['rechnen', 4], 'Minus bis 5 vor Minus bis 10'],
+        [['zehnerfeld', 3], ['rechenrakete', 1], 'Zwanzigerfeld vor Plus bis 20'],
+        [['zahlen-nachbarn', 2], ['rechenrakete', 1], 'Zahlen 10–20 vor Plus bis 20'],
+        [['zahlen-nachbarn', 3], ['rechenrakete', 1], 'Bündeln vor Plus bis 20'],
+        [['zahlenhaus', 3], ['zehnerbruecke', 1], 'Zehnerfreunde vor Zehnerübergang'],
+        [['zahlenhaus', 4], ['zehnerbruecke', 1], 'Zahlenhaus bis 10 vor Zehnerübergang'],
+        [['zehnerfeld', 5], ['zehnerbruecke', 1], 'Ergänzen bis 10 vor Zehnerübergang'],
+        [['zehnerfeld', 5], ['zehnerfeld', 4], 'Ergänzen bis 10 vor dem Zwanzigerfeld in zwei Farben (Übergang)'],
+        [['rechenrakete', 3], ['zehnerbruecke', 4], 'Minus bis 20 ohne Übergang vor Minus über die 10'],
+        [['rechenrakete', 3], ['aufgabenfamilie', 3], 'Minus bis 20 ohne Übergang vor Aufgabenfamilien bis 20'],
+        [['silbenlesen', 4], ['lesedetektiv', 1], 'Lautpakete vor Lesedetektiv'],
+        [['silbenlesen', 4], ['blitzwoerter', 1], 'Lautpakete vor Blitzwörtern'],
+        [['schreibwerkstatt', 4], ['lesedetektiv', 1], 'Lautpakete schreiben vor Lesedetektiv'],
+        [['uhr', 2], ['uhr', 3], 'Uhr 2 vor Uhr 3'],
+        [['koerperlabor', 2], ['koerperlabor', 3], 'Körperlabor 2 vor 3'],
+      ];
+      const badOrder = ORDER.filter(([[g1, l1], [g2, l2]]) => { const a = pos(g1, l1), b = pos(g2, l2); return a < 0 || b < 0 || a > b; }).map((o) => o[2]);
+      add('Reise: Reihenfolge-Regeln (Voraussetzungen vorher)', !badOrder.length, badOrder.join('; '));
+      // Teil 2: Groß/klein ist die erste Lese-Station (vor Silbenlesen 1, außerhalb der Brücke)
+      const t2 = seq.filter((s) => s.part === 2 && !(s.params && s.params.bridge));
+      const iB3 = t2.findIndex((s) => s.game === 'buchstaben' && s.level === 3);
+      const iS1 = t2.findIndex((s) => s.game === 'silbenlesen' && s.level === 1);
+      add('Reise Teil 2: Groß- und Kleinbuchstaben vor Silbenlesen 1', iB3 >= 0 && iS1 > iB3, `${iB3} / ${iS1}`);
+      // Minus über die 10 im letzten Drittel von Teil 2
+      const t2all = seq.filter((s) => s.part === 2);
+      const iMinus = t2all.findIndex((s) => (s.game === 'zehnerbruecke' && s.level === 4) || (s.game === 'aufgabenfamilie' && s.level === 3));
+      add('Reise Teil 2: Minus über die 10 im letzten Drittel', iMinus >= Math.floor(t2all.length * 2 / 3), `${iMinus} von ${t2all.length}`);
+      // Brücke für „Klasse 1“-Einsteiger: Grundlagen am Anfang von Teil 2
+      const head = t2all.slice(0, 20).map((s) => s.game + '@' + s.level);
+      const needBridge = ['buchstaben@4', 'anlaut@3', 'roboter@1', 'zahlenhaus@3', 'rechnen@1', 'rechnen@2', 'rechnen@3'].filter((k) => !head.includes(k));
+      add('Reise Teil 2: Kern-Grundlagen in den ersten Stationen (Brücke)', !needBridge.length, needBridge.join(', '));
+      // 8. Buchstaben-Lehrgang: jedes Wort von erstes-lesen@1 besteht nur aus Buchstaben,
+      //    die vorher in buchstaben-Stationen (params.letters) von Teil 1 vorkamen
+      const el1 = games['erstes-lesen'];
+      const iL = seq.findIndex((s) => s.part === 1 && s.game === 'erstes-lesen' && s.level === 1);
+      if (el1 && typeof el1.wordsFor === 'function' && iL >= 0) {
+        const taught = new Set();
+        seq.slice(0, iL).filter((s) => s.game === 'buchstaben').forEach((s) => String((s.params && s.params.letters) || '').toUpperCase().split('').forEach((c) => taught.add(c)));
+        const words = el1.wordsFor(1, seq[iL].params || {}) || [];
+        const txt = (w) => String(typeof w === 'string' ? w : w.plain || w.t || w.word || '').toUpperCase();
+        const bad = words.map(txt).filter((w) => !w || [...w.replace(/[^A-ZÄÖÜß]/g, '')].some((c) => !taught.has(c)));
+        add(`Lehrgang: erstes-lesen@1 nur mit gelernten Buchstaben (${[...taught].join('')})`, words.length > 0 && !bad.length, words.length ? 'ungelernt in: ' + bad.join(', ') : 'keine Wörter');
+      } else {
+        add('Lehrgang: erstes-lesen exportiert wordsFor(level) und steht in Teil 1', false, `wordsFor ${el1 ? typeof el1.wordsFor : 'Spiel fehlt'}, Station ${iL}`);
+      }
+      // 9. Buchstaben-Pakete der Reise: buchstaben-Stationen ohne letters nur ab Kapitel 8 bzw. in Teil 2
+      const early = seq.filter((s) => s.part === 1 && s.game === 'buchstaben' && s.level <= 2 && !(s.params && s.params.letters) && s.ci < 7).map((s) => s.ch);
+      add('Lehrgang: frühe Buchstaben-Stationen mit Paket (params.letters)', !early.length, early.join(', '));
+      // 10. Pakete, die NEUE Buchstaben einführen (Stufe 1), haben höchstens so viele Buchstaben wie
+      //     die Runde Aufgaben (buchstaben: 5) – sonst ist ein neuer Buchstabe in mancher Runde nie Ziel.
+      //     Wiederholungs-Pakete (nur schon eingeführte Buchstaben) dürfen größer sein.
+      //     Und: Groß/klein (Stufe 3) und Anlaut hören (Stufe 4) nur mit schon eingeführten Buchstaben.
+      const abcRounds = (games.buchstaben && games.buchstaben.rounds) || 5;
+      const intro = new Set();
+      const bigPack = [];
+      const untaught = [];
+      ['reise', 'schule'].forEach((jid, k) => {
+        const t = k === 0 ? intro : new Set(intro); // Teil 2 baut auf Teil 1 auf
+        seq.filter((s) => s.part === k + 1 && s.game === 'buchstaben' && s.params && s.params.letters).forEach((s) => {
+          const L = [...String(s.params.letters).toUpperCase()];
+          if (s.level <= 2) {
+            const fresh = L.filter((c) => !t.has(c));
+            if (fresh.length && L.length > abcRounds) bigPack.push(`${s.ch}: ${s.params.letters}`);
+            L.forEach((c) => t.add(c));
+          } else {
+            const miss = L.filter((c) => !t.has(c));
+            if (miss.length) untaught.push(`${s.ch} @${s.level}: ${miss.join('')}`);
+          }
+        });
+      });
+      add(`Lehrgang: neue Buchstaben-Pakete höchstens ${abcRounds} Buchstaben`, !bigPack.length, bigPack.join(', '));
+      add('Lehrgang: Groß/klein und Anlaut hören nur mit eingeführten Buchstaben', !untaught.length, untaught.join(', '));
+      // 11. Silbenlesen 1 (Teil 2) und Schreibwerkstatt 1: P D K F W vorher als Paket eingeführt (Teil 1 und Brücke)
+      const p4 = (part) => seq.some((s) => s.part === part && s.game === 'buchstaben' && s.level === 1 && s.params && /^(?=.*P)(?=.*D)(?=.*K)(?=.*F)(?=.*W)/.test(String(s.params.letters || '')));
+      add('Lehrgang: P, D, K, F, W als Paket in Teil 1 und in der Brücke', p4(1) && p4(2), `${p4(1)} / ${p4(2)}`);
+    }
     // Sticker
     const st = LT.stickers || [];
     add('Sticker: eindeutige IDs', new Set(st.map((x) => x.id)).size === st.length && st.length > 0, st.length + ' Sticker');
@@ -189,6 +312,134 @@ async function unit(env) {
     LT.app.screen = null;
     LT.app.showHome();
     P.reset();
+    // Flos Reise: Können statt „eine Runde reicht“, params-Schnittstelle, Brücke, Voraussetzungen
+    if (LT.reise && LT.reise.test && LT.reise.test.startKey) {
+      const R = LT.reise, T = R.test;
+      const k = R.stationKey;
+      add('Reise-Schlüssel: ohne params', k('zaehlen', 2) === 'zaehlen@2', k('zaehlen', 2));
+      add('Reise-Schlüssel: letters', k('buchstaben', 1, { letters: 'MAOL' }) === 'buchstaben@1:MAOL', k('buchstaben', 1, { letters: 'MAOL' }));
+      add('Reise-Schlüssel: capLevel/bridge ändern nichts, key "" = alter Schlüssel', k('erstes-lesen', 1, { letters: 'MAOL', key: '' }) === 'erstes-lesen@1' && k('rechnen', 2, { bridge: true, capLevel: true }) === 'rechnen@2', k('erstes-lesen', 1, { letters: 'MAOL', key: '' }));
+      R.reset();
+      const stopGame = () => { LT.engine.stop(); LT.app.screen = null; };
+      // Score < 0,6 → offen, nächste Runde eine Stufe leichter; zweite Runde schließt
+      T.startKey('zaehlen@2');
+      const lv1 = LT.engine.current && LT.engine.current.level;
+      const r1 = T.finish('zaehlen', 0.4);
+      stopGame();
+      add('Reise: Score 0,4 → Station bleibt offen, nächste Stufe tiefer', lv1 === 2 && r1 && !r1.done && r1.nextLevel === 1 && !T.state().done['zaehlen@2'] && T.state().tries['zaehlen@2'] === 1, JSON.stringify({ lv1, r1, st: T.state() }));
+      T.startKey('zaehlen@2');
+      const lv2 = LT.engine.current && LT.engine.current.level;
+      const r2 = T.finish('zaehlen', 0.2);
+      stopGame();
+      add('Reise: zweite beendete Runde schließt die Station (auch bei wenig Treffern), gemerkt als „durchgespielt“', lv2 === 1 && r2 && r2.done && T.state().done['zaehlen@2'] === 'tries' && !T.state().tries['zaehlen@2'] && r2.nextLevel === 2, JSON.stringify({ lv2, r2 }));
+      T.startKey('zaehlen@2');
+      const lv3 = LT.engine.current && LT.engine.current.level;
+      stopGame();
+      add('Reise: geschaffte Station startet wieder auf ihrer Stufe', lv3 === 2, String(lv3));
+      T.startKey('zaehlen@1');
+      const r3 = T.finish('zaehlen', 0.6);
+      stopGame();
+      add('Reise: Score 0,6 → Station sofort geschafft (bestanden)', r3 && r3.done && T.state().done['zaehlen@1'] === 'pass', JSON.stringify(r3));
+      // Wiederholen: „durchgespielt“ wird durch eine gute Runde zu „bestanden“
+      T.startKey('zaehlen@2');
+      const r3b = T.finish('zaehlen', 0.8);
+      stopGame();
+      add('Reise: durchgespielte Station wird beim Wiederholen mit ≥ 60 % bestanden', r3b && r3b.done && T.state().done['zaehlen@2'] === 'pass' && r3b.nextLevel === 2, JSON.stringify({ r3b, d: T.state().done['zaehlen@2'] }));
+      // Zweiter Versuch ohne passende Stufe darunter: gleiche Stufe, Engine startet leichter (flow −1, Untergrenze)
+      const k4 = 'buchstaben@4:' + 'MAOLSIEURNTH';
+      T.startKey(k4);
+      const a4 = LT.test.session();
+      const r4 = T.finish('buchstaben', 0.2);
+      stopGame();
+      T.startKey(k4);
+      const b4 = LT.test.session();
+      stopGame();
+      add('Reise: zweiter Versuch ohne gleiche Fertigkeit darunter → gleiche Stufe, flow −1, Untergrenze', a4 && a4.level === 4 && a4.flow === 0 && r4 && !r4.done && r4.nextLevel === 4 && r4.startFlow === -1 && b4 && b4.level === 4 && b4.flow === -1 && b4.floor === 4, JSON.stringify({ a4, r4, b4 }));
+      T.startKey('zaehlen@1');
+      stopGame();
+      R.reset();
+      T.startKey('zaehlen@1');
+      T.finish('zaehlen', 0.2);
+      stopGame();
+      T.startKey('zaehlen@1');
+      const c1 = LT.test.session();
+      stopGame();
+      add('Reise: zweiter Versuch auf Stufe 1 startet mit weniger Auswahl (flow −1)', c1 && c1.level === 1 && c1.flow === -1, JSON.stringify(c1));
+      // Ansage und „Nochmal“ passen zusammen (app.js): nach geschlossener Station keine „leichter“-Ansage
+      R.reset();
+      T.startKey('zaehlen@2');
+      const resA = { score: 0.2, stars: 1 };
+      LT.app.onRoundFinished('zaehlen', resA);
+      stopGame();
+      T.startKey('zaehlen@2');
+      const lvB = LT.engine.current && LT.engine.current.level;
+      const resB = { score: 0.2, stars: 1 };
+      LT.app.onRoundFinished('zaehlen', resB);
+      stopGame();
+      T.startKey('zaehlen@2'); // geschlossen: wieder Stufe 2; schwache Runde → Progress würde zurückstufen
+      const lvC = LT.engine.current && LT.engine.current.level;
+      const resC = { score: 0.2, stars: 1 };
+      LT.app.onRoundFinished('zaehlen', resC);
+      stopGame();
+      add('Reise: „leichter“-Ansage nur, wenn Nochmal wirklich leichter startet', resA.levelChange < 0 && lvB === 1 && !(resB.levelChange < 0) && lvC === 2 && resC.levelChange === 0 && T.state().done['zaehlen@2'] === 'tries', JSON.stringify({ a: resA.levelChange, lvB, b: resB.levelChange, lvC, c: resC.levelChange }));
+      R.reset();
+      P.reset();
+      // params → ctx.params, Obergrenze für die Aufgabenstufe
+      const okStart = T.startKey('buchstaben@1:MAOL');
+      const ses = LT.test.session ? LT.test.session() : null;
+      stopGame();
+      add('Reise: params kommen als ctx.params an, Stufe gedeckelt', okStart && ses && ses.params && ses.params.letters === 'MAOL' && ses.cap === 1 && !('bridge' in ses.params), JSON.stringify(ses));
+      LT.test.start('zaehlen', 1);
+      const free = LT.test.session ? LT.test.session() : null;
+      stopGame();
+      add('Freies Spiel: ctx.params = {} und keine Obergrenze', free && free.params && !Object.keys(free.params).length && free.cap == null, JSON.stringify(free));
+      LT.test.start('zaehlen', 1, { capLevel: 3 });
+      const capN = LT.test.session ? LT.test.session().cap : null;
+      stopGame();
+      add('Engine: capLevel als Zahl = Obergrenze', capN === 3, String(capN));
+      // Alte Spielstände: erledigte Stationen bleiben erledigt, neue Stationen erscheinen offen
+      R.reset();
+      LT.store.set('reise', { done: { 'zaehlen@1': true, 'farben@1': true, 'buchstaben@1': true }, chests: { wald: true }, intros: { wald: true, hof: true } });
+      T.reload();
+      const st0 = R.summary('reise');
+      const wald = st0.chapters[0];
+      add('Reise: alter Spielstand bleibt gültig (erledigt bleibt erledigt)', wald.opened && wald.stations.find((s) => s.key === 'zaehlen@1').state === 'done' && st0.chapter && st0.chapter.id === 'hof', JSON.stringify({ c: st0.chapter && st0.chapter.id, w: wald.stations.map((s) => s.state) }));
+      // Brücke: nach Teil 1 übersprungen; Teil 2 startet nur, wenn er frei ist
+      R.reset();
+      add('Reise Teil 2: Brücken-Kapitel offen für Einsteiger', (() => { const s = R.summary('schule'); return s.chapters[0].bridge && !s.chapters[0].opened && s.chapter.id === s.chapters[0].id; })(), JSON.stringify(R.summary('schule').chapter && R.summary('schule').chapter.id));
+      P.setSetting('stage', 'vorschule');
+      R.show({ journey: 'schule' });
+      const curNode = document.querySelector('.reise-screen.is-schule .reise-station.current');
+      if (curNode) curNode.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+      await new Promise((r) => setTimeout(r, 50));
+      add('Reise Teil 2: Station startet nicht, solange Teil 2 nicht frei ist', !!curNode && LT.app.screen === 'reise' && !(LT.engine.current), LT.app.screen);
+      LT.engine.stop();
+      T.completePart1();
+      const s2 = R.summary('schule');
+      add('Reise Teil 2: Brücken-Kapitel nach Teil 1 übersprungen', s2.chapters[0].opened && s2.chapters[0].skipped && s2.chapter && s2.chapter.id === s2.chapters[1].id, JSON.stringify({ c: s2.chapter && s2.chapter.id, b: s2.chapters[0] && s2.chapters[0].stations.map((s) => s.state) }));
+      // Nur durchgespielt ('tries') in Teil 1: Brücken-Kapitel bleibt, genau diese Station ist offen
+      T.state('reise').done['rechnen@2'] = 'tries';
+      T.state('reise').done['erstes-lesen@1'] = 'tries';
+      const s3 = R.summary('schule');
+      const b3 = s3.chapters[0];
+      const open3 = b3.stations.filter((s) => s.state !== 'done').map((s) => s.key);
+      add('Reise Teil 2: nur durchgespielte Grundlagen → Startklar nicht übersprungen, nur diese offen', !b3.skipped && !b3.opened && s3.chapter && s3.chapter.id === b3.id && open3.join() === 'rechnen@2,erstes-lesen@1', JSON.stringify({ c: s3.chapter && s3.chapter.id, open3 }));
+      R.reset();
+      // Voraussetzungen (weich): erstes-lesen erst „bereit“ nach Buchstaben
+      P.reset();
+      const before = R.ready('erstes-lesen');
+      P.finishRound('buchstaben', { score: 1, seconds: 10 });
+      add('Voraussetzungen: erstes-lesen bereit erst nach Buchstaben', before === false && R.ready('erstes-lesen') === true && R.ready('zaehlen') === true, `${before} → ${R.ready('erstes-lesen')}`);
+      LT.app.showArea('sprache');
+      const cards = [...document.querySelectorAll('#app .game-card')];
+      const lastLater = cards.findIndex((c) => c.classList.contains('is-later'));
+      const sorted = lastLater < 0 || cards.slice(lastLater).every((c) => c.classList.contains('is-later'));
+      add('Spielkarten: noch nicht bereite Spiele mit 🌱 hinten, nicht gesperrt', sorted && cards.every((c) => !c.disabled), cards.map((c) => c.getAttribute('aria-label')).join(' | '));
+      LT.app.screen = null;
+      LT.app.showHome();
+      R.reset();
+      P.reset();
+    }
     return out;
   }).then(async (out) => {
     // Doppeltipp-/Geister-Klick-Schutz (im Testmodus sonst aus): ein echter Klick direkt nach dem

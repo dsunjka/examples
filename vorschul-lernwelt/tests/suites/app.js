@@ -88,10 +88,10 @@ module.exports = async function appSuite({ page, errors, URL, args, TIMEOUT }) {
     check(await tap('.reise-part[data-journey="reise"]'), 'Reise: Umschalter Teil 1 fehlt');
     await page.waitForTimeout(200);
     check(await page.evaluate(() => document.querySelector('.reise-screen').dataset.journey === 'reise'), 'Reise: Umschalten auf Teil 1 klappt nicht');
-    // Teil 2: alle Stationen vorhanden, 8–9 je Kapitel; Film-Station spielen, dann Schul-Station starten
+    // Teil 2: alle Stationen vorhanden, 8–10 je Kapitel; Film-Station spielen, dann Schul-Station starten
     const t2 = await page.evaluate(() => { const s = window.LT.reise.summary('schule'); return { missing: s.missing, sizes: s.chapters.map((c) => c.total) }; });
     check(!t2.missing.length, 'Reise Teil 2: fehlende Spiele ' + t2.missing.join(', '));
-    check(t2.sizes.every((n) => n >= 8 && n <= 9), 'Reise Teil 2: Kapitelgrößen ' + t2.sizes.join('/'));
+    check(t2.sizes.every((n) => n >= 8 && n <= 10), 'Reise Teil 2: Kapitelgrößen ' + t2.sizes.join('/'));
     await page.evaluate(() => window.LT.reise.show({ journey: 'schule' }));
     await page.waitForTimeout(300);
     await tap('.reise-intro [data-test-station]');
