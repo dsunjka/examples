@@ -395,9 +395,12 @@
           return { g, w };
         })
         .sort((a, b) => b.w - a.w);
+      // Weich lenken: Spiele, deren Voraussetzungen (LT.reise.REQUIRES) noch fehlen, nur als Notnagel
+      const ready = (g) => !LT.reise || !LT.reise.ready || LT.reise.ready(g.id);
+      const ordered = scored.filter(({ g }) => ready(g)).concat(scored.filter(({ g }) => !ready(g)));
       const chosen = [];
       const usedAreas = new Set();
-      for (const { g } of scored) {
+      for (const { g } of ordered) {
         if (usedAreas.has(g.area)) continue;
         chosen.push(g.id);
         usedAreas.add(g.area);
@@ -412,7 +415,23 @@
 
   A.onRoundFinished = function (gameId, result) {
     fixForcedLevel(gameId, result);
-    if (LT.reise) LT.reise.onRoundFinished(gameId, result);
+    const st = LT.reise ? LT.reise.onRoundFinished(gameId, result) : null;
+    // Reise-Station: „Nochmal“ startet so, wie es die Reise festlegt (nicht geschafft: leichter –
+    // eine Stufe tiefer oder dieselbe Stufe mit flow −1). Die Ansage am Rundenende passt dazu:
+    // „Wir üben das nochmal etwas leichter.“ (levelChange < 0) nur, wenn Nochmal wirklich leichter
+    // startet; sonst keine Rückstufungs-Ansage (z. B. Station nach leichterer Runde geschlossen).
+    if (st && st.nextLevel && lastOpts && lastOpts.from === 'reise' && forced && forced.id === gameId) {
+      const played = forced.level;
+      lastOpts.level = st.nextLevel;
+      forced.level = st.nextLevel;
+      lastOpts.startFlow = st.startFlow || 0;
+      lastOpts.floor = st.floor || 0;
+      const easier = st.nextLevel < played || lastOpts.startFlow < 0;
+      if (result) {
+        if (easier && !(result.levelChange < 0)) result.levelChange = -1;
+        else if (!easier && result.levelChange < 0) result.levelChange = 0;
+      }
+    }
     const adv = P.profile.adventure;
     if (!adv || adv.date !== U.today()) return;
     const i = adv.games.indexOf(gameId);
@@ -429,6 +448,7 @@
    * bleibt seine höhere Stufe erhalten (keine Rückstufung durch die Reise).
    */
   let forced = null; // { id, level, saved, savedMax, savedMastered }
+  let lastOpts = null; // Start-Optionen des laufenden Spiels (für „Nochmal“ nach einer Reise-Station)
   function fixForcedLevel(gameId, result) {
     if (!forced || forced.id !== gameId || !result) return;
     const def = LT.games[gameId] || {};
@@ -766,15 +786,22 @@
     }
 
     const grid = el('div.grid');
-    LT.gamesOfArea(areaId).forEach((g) => {
+    // Noch nicht „bereite“ Spiele (Voraussetzung aus LT.reise.REQUIRES fehlt) dezent mit 🌱
+    // markieren und nach hinten sortieren – nie sperren.
+    const readyOf = (g) => !LT.reise || !LT.reise.ready || LT.reise.ready(g.id);
+    const list = LT.gamesOfArea(areaId);
+    list.filter(readyOf).concat(list.filter((g) => !readyOf(g))).forEach((g) => {
       const rec = P.profile.games[g.id];
+      const later = !readyOf(g);
       const pips = el('div.level-pips', { 'aria-label': `Stufe ${rec ? rec.level : 1} von ${g.levels}` });
       if (g.type !== 'free') for (let i = 1; i <= g.levels; i++) pips.appendChild(el('i' + (rec && rec.rounds && i <= rec.level ? '.on' : '')));
-      const card = el('button.card-btn.game-card', {
-        'aria-label': g.title,
+      const card = el('button.card-btn.game-card' + (later ? '.is-later' : ''), {
+        'aria-label': g.title + (later ? ' – für später' : ''),
+        title: later ? 'Für später: erst die Grundlagen üben' : null,
         on: { click: () => { LT.sfx.play('click'); startGame(g.id, { from: 'area' }); } },
       },
         !rec || !rec.rounds ? el('span.new-badge', 'neu') : null,
+        later ? el('span.later-badge.emoji', { 'aria-hidden': 'true', style: { position: 'absolute', right: '10px', bottom: '8px', fontSize: '22px', opacity: '0.85' } }, '🌱') : null,
         rec && rec.mastered ? el('span.crown.emoji', '👑') : null,
         U.emoji(g.icon, 'game-icon'),
         el('span.game-title', g.title),
@@ -794,10 +821,13 @@
   };
 
   /**
-   * Spiel starten. from: 'home' | 'area' | 'reise'; level: feste Stufe (Station der Reise).
+   * Spiel starten. from: 'home' | 'area' | 'reise'; level: feste Stufe (Station der Reise);
+   * params: Parameter der Reise-Station (→ ctx.params im Spiel, sonst {}).
+   * startFlow (−1) / floor: Reise, zweiter Versuch einer Station – Runde startet leichter,
+   * Aufgabenstufe nicht unter floor (siehe LT.engine.start).
    */
-  function startGame(id, { from, level } = {}) {
-    if (!gate(() => startGame(id, { from, level }))) return;
+  function startGame(id, { from, level, params, startFlow, floor } = {}) {
+    if (!gate(() => startGame(id, { from, level, params, startFlow, floor }))) return;
     const g = LT.games[id];
     if (!g) return;
     A.screen = 'game';
@@ -812,6 +842,11 @@
       if (practice && from !== 'reise') startGame(practice, { from: from === 'home' ? 'home' : 'area' });
       else back();
     } };
+    opts.from = from || 'area';
+    opts.params = params && typeof params === 'object' ? Object.assign({}, params) : {};
+    if (startFlow < 0) opts.startFlow = -1; // Reise: zweiter Versuch startet leichter
+    if (floor > 1) opts.floor = floor;
+    lastOpts = opts;
     if (level) {
       const rec = P.game(id);
       opts.level = U.clamp(level, 1, g.levels || 1);
@@ -1035,8 +1070,8 @@
       );
       box.appendChild(el('div.p-bar', { style: { height: '14px' } }, el('i', { style: { width: (sum.total ? Math.round((sum.done / sum.total) * 100) : 0) + '%' } })));
       box.appendChild(el('p.p-muted', jr.part === 1
-        ? `${sum.chapters.length} Kapitel, in denen die Fähigkeiten aufeinander aufbauen (Spiralcurriculum): Jede Fähigkeit kommt zuerst leicht und später auf höherer Stufe wieder. Eine Station gilt nach einer beendeten Runde als geschafft; die Stufe der Station wird fest gespielt, eine bereits höhere Stufe Ihres Kindes bleibt erhalten.`
-        : `${jr.chapters.length} Kapitel rund um den Schulalltag (Klassenzimmer, Bücherei, Markt, Labor, Schulgarten, Ausflug, Schulfest) mit den Schulspielen der Klasse 1. Die Stufen steigen von Kapitel zu Kapitel; vor neuen Themen steht ein kurzer Erklärfilm aus Flos Kino 🎬. Freigeschaltet durch die Lernstufe „Klasse 1“ oder sobald Teil 1 geschafft ist.`));
+        ? `${sum.chapters.length} Kapitel, in denen die Fähigkeiten aufeinander aufbauen (Spiralcurriculum): Jede Fähigkeit kommt zuerst leicht und später auf höherer Stufe wieder. Eine Station gilt als geschafft, wenn Ihr Kind mindestens 60 % der Aufgaben auf Anhieb löst – sonst wird sie einmal eine Stufe leichter geübt und gilt nach der zweiten Runde als geschafft (niemand hängt fest; Sterne gibt es für jede Runde). Die Stufe der Station wird fest gespielt, eine bereits höhere Stufe Ihres Kindes bleibt erhalten. Buchstaben werden in Paketen eingeführt (M A O L → S I E U R N → T H), erstes Lesen nutzt nur diese Buchstaben.`
+        : `${jr.chapters.length} Kapitel rund um den Schulalltag (Startklar, Klassenzimmer, Bücherei, Markt, Labor, Schulgarten, Ausflug, Schulfest) mit den Schulspielen der Klasse 1. Das Kapitel „Startklar“ wiederholt die Grundlagen aus Teil 1 für Kinder, die direkt mit „Klasse 1“ einsteigen (nach Teil 1 schon erledigt). Die Stufen steigen ohne Lücke; vor neuen Themen steht ein kurzer Erklärfilm aus Flos Kino 🎬. Freigeschaltet durch die Lernstufe „Klasse 1“ oder sobald Teil 1 geschafft ist.`));
       const ul = el('ul.p-reise-list');
       sum.chapters.forEach((c, i) => {
         ul.appendChild(

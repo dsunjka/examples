@@ -43,11 +43,32 @@ Dort zuerst den **Namen des Kindes** eintragen – Flo spricht es dann persönli
 
 Der große orange Knopf auf der Weltkarte öffnet einen geschwungenen Pfad durch **acht Orte**:
 🌳 Zauberwald → 🚜 Bauernhof → 🏖️ Meeresküste → ⛰️ Berge → 🏜️ Wüste → ❄️ Eiswelt →
-🚀 Weltraum → 🏰 Schloss des Wissens. Jeder Ort hat 7–8 Stationen (insgesamt 63).
+🚀 Weltraum → 🏰 Schloss des Wissens. Jeder Ort hat 9 Stationen (insgesamt 72).
 
-- **Eine Station = ein Spiel auf einer festen Stufe.** Die leuchtende Station ist die nächste,
-  gesperrte Stationen sind sichtbar, aber mit Schloss verschlossen. Flo steht auf dem Pfad und
-  hüpft nach jeder beendeten Runde zur nächsten Station (Dranbleiben zählt, nicht Fehlerfreiheit).
+- **Eine Station = ein Spiel auf einer festen Stufe** (optional mit Parametern, z. B. einem
+  Buchstaben-Paket). Die leuchtende Station ist die nächste, gesperrte Stationen sind sichtbar,
+  aber mit Schloss verschlossen. Flo steht auf dem Pfad und hüpft zur nächsten Station, sobald
+  die Station **geschafft** ist.
+- **Können statt „eine Runde reicht“:** Geschafft ist eine Station, wenn mindestens 60 % der
+  Aufgaben auf Anhieb gelingen (gemerkt als „bestanden“) – oder nach der zweiten beendeten Runde
+  (niemand hängt fest; gemerkt als „durchgespielt“). Darunter bleibt sie offen, und die zweite
+  Runde startet leichter („Wir üben das nochmal etwas leichter.“): eine Stufe tiefer nur bei
+  Spielen, deren Stufe darunter dieselbe Fertigkeit übt (z. B. Zählen, Minus bis 10 → bis 5),
+  sonst auf derselben Stufe mit weniger Auswahl (z. B. Minus über die 10 bleibt Minus, Anlaut
+  hören bleibt Anlaut hören). Die Ansage am Rundenende passt immer zu dem, was „Nochmal“ startet.
+  Sterne und Sticker gibt es weiter für jede Runde. Erklärfilme und unbewertete Spiele gelten
+  nach einer Runde als geschafft.
+- **Buchstaben-Lehrgang über mehrere Kapitel:** Reime → Silben → Anlaute (Bild) → Silben
+  verbinden bleiben die Vorläufer. Dann Paket 1 **M A O L** (Berge) → Laut → Buchstabe mit
+  Anlautbild (Wüste) → Paket 2 **S I E U** (Eiswelt) → Paket 3 **R N T H**, Wiederholung aller
+  zwölf und „Anlaut hören → Buchstabe“ (Weltraum) → Groß/klein und **erstes Lesen nur mit diesen
+  zwölf Buchstaben**, dann Paket 4 **P D K F W** für das Silbenlesen in der Schule (Schloss).
+  Neue Pakete haben höchstens fünf Buchstaben, damit bei fünf Aufgaben je Runde jeder Buchstabe
+  einmal gesucht wird. Bei Stationen mit Buchstaben-Paket
+  (und beim ersten Lesen) zieht die Anpassung innerhalb der Runde die Aufgaben nie über die
+  Stationsstufe hinaus.
+- **Ziffern vor dem Zählen bis 10**, Zählen/Silben/Anlaut/Buchstaben je mindestens dreimal,
+  Spiralen ohne übersprungene Stufe (Uhr 1 erst am Ende von Teil 1, vorher Tagesablauf).
 - **Kapitel-Einleitung:** Beim ersten Betreten eines Ortes erzählt Flo eine kleine Geschichte
   („Wir sind im Zauberwald. Hier wohnen kluge Eulen …“).
 - **Schatzkiste:** Am Ende jedes Kapitels öffnet das Kind eine Schatzkiste mit kurzer Geschichte
@@ -58,6 +79,13 @@ Der große orange Knopf auf der Weltkarte öffnet einen geschwungenen Pfad durch
   mischt Zahlen, Sprache, Formen, Denken, Sachwissen und Malen.
 - Die freie Wahl der Inseln und das Tagesabenteuer bleiben erhalten. Spielt das Kind eine
   Station unter seiner schon erreichten Stufe, bleibt die höhere Stufe gespeichert.
+- **Freies Spiel weich gelenkt:** Eine kleine Liste von Voraussetzungen (`REQUIRES` in
+  `js/core/reise.js`, z. B. Erstes Lesen ← Buchstaben, Rechenrakete ← Zwanzigerfeld,
+  Zehnerbrücke ← Zehnerfreunde) markiert noch nicht „bereite“ Spiele auf der Insel mit 🌱 und
+  sortiert sie nach hinten – gesperrt wird nichts. Das Tagesabenteuer wählt bevorzugt bereite Spiele.
+- **Spielstände bleiben gültig:** Fortschrittsschlüssel sind `spiel@stufe` bzw.
+  `spiel@stufe:paket` (z. B. `buchstaben@1:MAOL`). Geschaffte Stationen bleiben geschafft,
+  neu hinzugekommene Stationen erscheinen offen, ein schon erreichtes Kapitel bleibt erreichbar.
 - Im Elternbereich (Überblick) stehen Fortschritt („Station x von y“), die Lernschwerpunkte je
   Kapitel und ein Knopf zum Zurücksetzen der Reise.
 
@@ -172,11 +200,26 @@ in `tools/video/README.md`): `cd tools/video && npm install && node render.mjs <
 
 ### 🗺️ Flos Reise Teil 2 – „Flos Schulabenteuer“
 
-Sieben neue Kapitel (Erster Schultag, Bücherei, Marktplatz, Forscherlabor, Schulgarten,
-Klassenausflug, Schulfest) mit je neun Stationen: Filmstationen direkt vor dem passenden
-Übungsspiel, die neuen Schulspiele mit von Kapitel zu Kapitel steigender Stufe und einige
-Kita-Spiele auf höherer Stufe. Teil 2 öffnet sich automatisch, wenn Teil 1 abgeschlossen ist,
-oder über die Einstellung **Lernstufe: Klasse 1** im Elternbereich.
+Acht Kapitel (Startklar, Erster Schultag, Bücherei, Marktplatz, Forscherlabor, Schulgarten,
+Klassenausflug, Schulfest) mit je acht bis zehn Stationen: Filmstationen direkt vor dem passenden
+Übungsspiel, die Schulspiele mit Stufen ohne Lücke und einige Kita-Spiele auf höherer Stufe.
+Teil 2 öffnet sich automatisch, wenn Teil 1 abgeschlossen ist, oder über die Einstellung
+**Lernstufe: Klasse 1** im Elternbereich; vorher darf man hineinschauen, Stationen starten nicht.
+
+- **„Startklar“ (Brücke):** Für Kinder, die direkt mit „Klasse 1“ einsteigen, wiederholt das
+  erste Kapitel die Kern-Grundlagen aus Teil 1 (Anlaut → Buchstabe, Anlaut hören, Silben
+  verbinden, Zahlenhaus und Zehnerfreunde, Plus bis 10, erstes Lesen, P D K F W). Wer Teil 1
+  mit bestandenen Grundlagen geschafft hat, überspringt es. Wurde eine dieser Grundlagen in
+  Teil 1 nur durchgespielt (unter 60 %), kommen hier alle nicht bestandenen Grundlagen nochmal.
+  Das Kapitel hat keine gesprochene Einleitung (keine neuen Sätze).
+- **Lesen:** Groß- und Kleinbuchstaben der 16 gelernten Buchstaben vor dem ersten Silbenlesen
+  (Silbenlesen 1 und 2 ohne Vorgriff auf die nächste Stufe); Silbenlesen 1 → 4 und
+  Schreibwerkstatt 1 → 4 führen die Lautpakete (sch, ei, au, ie …) ein, **bevor** Blitzwörter
+  und Lesedetektiv sie verlangen.
+- **Rechnen:** Minus bis 5 vor Minus bis 10; Zwanzigerfeld, Nachbarzahlen 10–20 und Bündeln vor
+  der Rechenrakete (Plus bis 20); Zehnerfreunde, Zahlenhaus bis 10 und „Wie viele fehlen bis
+  10?“ vor der Zehnerbrücke, das Zwanzigerfeld in zwei Farben („erst die Zehn voll“) danach;
+  Minus bis 20 ohne Übergang (17 − 4) vor Minus über die 10 (13 − 5) im Schulfest.
 
 ## Das pädagogische Konzept
 
@@ -205,8 +248,8 @@ an gut belegten Erkenntnissen der Lernforschung:
 9. **Verteiltes, ausgewogenes Üben.** Das *Tagesabenteuer* schlägt täglich drei Spiele aus
    verschiedenen Welten vor und bevorzugt Neues sowie Spiele mit Übungsbedarf.
 10. **Mastery-Lernpfad und Spiralcurriculum (Bruner).** *Flos Reise* ordnet die Spiele so,
-    dass Fähigkeiten aufeinander aufbauen: Erst wenn eine Station geschafft ist, öffnet sich die
-    nächste. Inhalte kehren in späteren Kapiteln auf höherer Stufe wieder (Wiederholen mit
+    dass Fähigkeiten aufeinander aufbauen: Erst wenn eine Station geschafft ist (60 % auf Anhieb
+    oder zwei Runden), öffnet sich die nächste. Inhalte kehren in späteren Kapiteln auf höherer Stufe wieder (Wiederholen mit
     wachsendem Anspruch), und die Kapitel mischen die Lernbereiche (verschachteltes Üben, das
     nachhaltiger wirkt als Block-Üben). Kleine Geschichten je Ort geben einen roten Faden.
 11. **Sachwissen mit Geschichten.** Die Wissensreisen knüpfen an die Lebenswelt an („Hast du
@@ -292,8 +335,8 @@ node tests/smoke.js --shots=out         # Screenshots je Spiel und Stufe (mit ec
 |---|---|
 | `games` | jedes Spiel auf jeder Stufe automatisch durchspielen, ohne Konsolenfehler |
 | `app` | Weltkarte, Inseln, Flos Reise Teil 1 und 2, Kino, Forscherbuch, Album, Elternbereich |
-| `data` | Inseln ↔ Spiele, Metadaten jedes Spiels, Filme (Quiz mit genau einer richtigen Antwort, Video und Vorschaubild erreichbar), Reise-Stationen, Sticker |
-| `unit` | Zahlwörter, Sterne/Sticker, Sterne nachtragen, Wiederholungsplan, Stufen-Grenzen, Export/Import, Rückfrage-Dialog, Dialoge und Fokus (Barrierefreiheit), Beschriftungen im Elternbereich, Doppeltipp-Schutz |
+| `data` | Inseln ↔ Spiele, Metadaten jedes Spiels, Filme (Quiz mit genau einer richtigen Antwort, Video und Vorschaubild erreichbar), Reise-Stationen (Spiel + Stufe vorhanden, Spiralen ohne Lücke, Reihenfolge-Regeln, Buchstaben-Lehrgang vs. Wortliste von Erstes Lesen, neue Buchstaben-Pakete ≤ 5, Groß/klein nur mit eingeführten Buchstaben, P D K F W vor Silbenlesen), Sticker |
+| `unit` | Zahlwörter, Sterne/Sticker, Sterne nachtragen, Wiederholungsplan, Stufen-Grenzen, Export/Import, Rückfrage-Dialog, Dialoge und Fokus (Barrierefreiheit), Beschriftungen im Elternbereich, Doppeltipp-Schutz, Reise (Schlüssel mit params, Score < 0,6 bleibt offen und wird leichter – Stufe tiefer oder flow −1 mit Untergrenze –, 2. Runde schließt als „durchgespielt“, Ansage passt zu „Nochmal“, Startklar bei nur durchgespielten Grundlagen, ctx.params/Stufen-Deckel, alte Spielstände, Brücke, Teil 2 gesperrt, Voraussetzungen 🌱) |
 | `storage` | Fortschritt bleibt nach Neuladen, Wiederherstellen aus IndexedDB (ganz/teilweise geleert), Sofort-Sichern, Zurücksetzen |
 | `embed` | App eingebettet wie im Artefakt (fremder Ursprung, iframe ohne Pop-ups); kein `confirm()/alert()` im Code |
 | `layout` | Handy, Tablet hoch/quer: kein Bildschirm und kein Spiel ragt seitlich heraus |

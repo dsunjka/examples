@@ -15,12 +15,16 @@
      („Der Anfang stimmt. Lies weiter bis zum Punkt!“), ohne die Lösung zu
      verraten. Beim Denkanstoß leuchten die entscheidenden Wörter.
    - Stufen:
-       1  Wort ↔ Bild mit ähnlichen Wörtern (Maus/Haus/Mais, Biene/Birne)
+       1  Wort ↔ Bild mit ähnlichen, lauttreuen Wörtern ohne Lautpakete
+          (Hose/Rose/Dose, Hund/Mund/Mond)
        2  Satz ↔ Bild, die Bilder unterscheiden sich in einem Wort
        3  Kleine wichtige Wörter: auf/unter/neben/in, Zahlwörter (zwei bis
           neun) und Lese-Mal-Aufträge („Male den Stern gelb.“)
        4  Mini-Geschichte (drei Sätze) + zwei Fragen
        5  Unsinn-Alarm: „Stimmt das?“ (Ja/Nein) und „Welcher Satz ist Unsinn?“
+       6  (angehängt) Wort ↔ Bild mit Lautpaketen ei/au/sch/ch/ie und
+          Mitlaut-Häufungen (Maus/Haus/Mais, Biene/Birne, Schaf/Schal) – erst
+          nach Silben-Lesen Stufe 4, wo die Lautpakete eingeführt werden
    - Hilfe-Leiter: 1. Fehler → Erklärung, wo der Unterschied steckt + stilles
      Leselineal, 2. → entscheidende Wörter / Antwortsatz leuchten, eine
      falsche Karte verschwindet, 3. → Flo liest vor und zeigt die Lösung.
@@ -38,18 +42,23 @@
      Inhalte
      ====================================================================== */
 
-  /* ---------- Stufe 1: Gruppen ähnlicher Wörter [Wort, Emoji, Artikel] ----------
+  /* ---------- Stufe 1 und 6: Gruppen ähnlicher Wörter [Wort, Emoji, Artikel] ----------
      Nach Schwierigkeit gestuft (Brücke aus der Vorschule):
-       Stufe A: lauttreue, kurze Wörter ohne Mehrbuchstaben-Laute außer au/ei
-       Stufe B: ch/sch, ie, Doppel-Mitlaut am Anfang einzelner Wörter
-       Stufe C: Mitlaut-Häufungen (Tr, Br, Fr, Fl) und Umlaute (ü) */
+       tier 1 (Stufe 1): lauttreue, kurze Wörter OHNE Lautpakete (kein ei/au/eu/
+              sch/ch/ie) – Stufe 1 kommt auf Flos Reise vor der Einführung der
+              Lautpakete (Silben-Lesen Stufe 4)
+       tier 2 (Stufe 6): Lautpakete au/ei, ch/sch, ie, stummes h
+       tier 3 (Stufe 6, später in der Runde): Mitlaut-Häufungen (Tr, Br, Fr, Fl) und Umlaute (ü) */
   const GROUPS = [
-    { tier: 1, w: [['Maus', '🐭', 'die'], ['Haus', '🏠', 'das'], ['Mais', '🌽', 'der']] },
     { tier: 1, w: [['Hose', '👖', 'die'], ['Rose', '🌹', 'die'], ['Dose', '🥫', 'die']] },
-    { tier: 1, w: [['Nase', '👃', 'die'], ['Hase', '🐰', 'der'], ['Vase', '🏺', 'die']] },
+    { tier: 1, w: [['Nase', '👃', 'die'], ['Hase', '🐰', 'der'], ['Hose', '👖', 'die']] },
     { tier: 1, w: [['Hund', '🐶', 'der'], ['Mund', '👄', 'der'], ['Mond', '🌙', 'der']] },
     { tier: 1, w: [['Wal', '🐳', 'der'], ['Wald', '🌲', 'der'], ['Wind', '🌬️', 'der']] },
-    { tier: 1, w: [['Eis', '🍦', 'das'], ['Ei', '🥚', 'das'], ['Reis', '🍚', 'der']] },
+    // nur Wörter, deren „Das Bild heißt …“-Satz ganz aufgenommen ist (Hut/Hand, Ball/Bus/Bett nicht)
+    { tier: 1, w: [['Lama', '🦙', 'das'], ['Mama', '👩', 'die'], ['Oma', '👵', 'die']] },
+    { tier: 1, w: [['Oma', '👵', 'die'], ['Opa', '👴', 'der'], ['Mama', '👩', 'die']] },
+    { tier: 2, w: [['Maus', '🐭', 'die'], ['Haus', '🏠', 'das'], ['Mais', '🌽', 'der']] },
+    { tier: 2, w: [['Eis', '🍦', 'das'], ['Ei', '🥚', 'das'], ['Reis', '🍚', 'der']] },
     { tier: 2, w: [['Bus', '🚌', 'der'], ['Buch', '📖', 'das'], ['Burg', '🏰', 'die']] },
     { tier: 2, w: [['Kuh', '🐄', 'die'], ['Schuh', '👟', 'der'], ['Kuchen', '🍰', 'der']] },
     { tier: 2, w: [['Biene', '🐝', 'die'], ['Birne', '🍐', 'die'], ['Bein', '🦵', 'das']] },
@@ -279,7 +288,9 @@
   /* ======================================================================
      Ablauf-Texte
      ====================================================================== */
-  const KIND = (l) => (l <= 3 ? 'pic' : l === 4 ? 'text' : 'sense');
+  // Stufe 1 (Wort) und 2–3 (Satz) sind getrennte Aufgabenarten: Auf Stufe 1 zieht die
+  // Anpassung innerhalb der Runde NICHT in Sätze (die enthalten längst Lautpakete).
+  const KIND = (l) => (l === 1 ? 'word' : l <= 3 ? 'pic' : l === 4 ? 'text' : l === 5 ? 'sense' : 'word2');
   const lvOf = (ctx) => (KIND(ctx.taskLevel) === KIND(ctx.level) ? ctx.taskLevel : ctx.level);
 
   const INTRO = {
@@ -288,6 +299,8 @@
     3: 'Jetzt kommen kleine Wörter, die ganz wichtig sind: auf, unter, neben. Und Zahlwörter. Manchmal bekommst du auch einen Malauftrag.',
     4: 'Jetzt liest du eine kleine Geschichte. Danach stelle ich dir zwei Fragen. Du darfst immer wieder in die Geschichte schauen.',
     5: 'Achtung, Alarm! Hier gibt es Unsinn. Manche Sätze können gar nicht stimmen. Lies genau und stell dir alles im Kopf vor.',
+    // Stufe 6 (angehängt): nur aufgenommene Sätze (Stufe 1 + Silben-Lesen Stufe 4)
+    6: 'Lesedetektive lesen ganz genau. Die Wörter sehen sich sehr ähnlich! Lies jeden Buchstaben bis zum Ende. Achtung: sch, ei, au und ie gehören immer zusammen.',
   };
   const HELP_INFO = 'Wenn du nicht weiterkommst, tippe auf den Lautsprecher an der Karte. Dann lese ich dir vor.';
   let introduced = new Set();
@@ -453,6 +466,13 @@
     return out;
   }
 
+  /** Ist der Satz als Ganzes aufgenommen (nicht nur Wort für Wort)? Ohne geladene Stimme: ja. */
+  function recorded(text) {
+    const V = LT.voice;
+    if (!V || !V.map || !V.split || !V.lookup) return true;
+    return V.split(text).every((s) => !!V.lookup(s));
+  }
+
   /** Wo unterscheidet sich das Ablenker-Wort vom Zielwort? (für Flos Vormachen) */
   function wordContrast(target, other) {
     const a = target.w.toLowerCase();
@@ -463,19 +483,33 @@
     if (i >= Math.min(a.length, b.length) - 1) return `Bei ${other.w} ist das Ende anders.`;
     return `Bei ${other.w} ist die Mitte anders.`;
   }
+  /** Vergleichssatz fürs Vormachen: ein Ablenker, dessen Satz ganz aufgenommen ist;
+      sonst eine aufgenommene allgemeine Formulierung (kein Wort-für-Wort-Satz). */
+  function modelContrast(target, sibs) {
+    for (const o of sibs) {
+      const c = wordContrast(target, o);
+      if (recorded(c)) return c;
+    }
+    // Gleicher Anfang bei einem Ablenker (Mond/Mund, Opa/Oma): bis zum Ende lesen
+    return sibs.some((o) => o.w[0] === target.w[0]) ? 'Lies jeden Buchstaben bis zum Ende.' : 'Der Anfang ist anders.';
+  }
+  /** „Das Bild heißt Mama.“ – ganz aufgenommen? sonst nur das Wort („Mama.“). */
+  const picName = (a) => (recorded(`Das Bild heißt ${a}.`) ? `Das Bild heißt ${a}.` : `${a}.`);
 
-  async function wordTask(ctx) {
-    // Gestuft: zuerst lauttreue Wörter (Stufe A), später ch/sch/ie (B), am Ende Häufungen/Umlaute (C).
-    // Bei flow < 0 nur Stufe A.
-    const maxTier = ctx.flow < 0 ? 1 : ctx.index < 2 ? 1 : ctx.index < 4 ? 2 : 3;
-    const pool = WORDS.filter((x) => x.tier <= maxTier);
+  async function wordTask(ctx, lv) {
+    // Stufe 1: nur lauttreue Wörter ohne Lautpakete (tier 1) – auch bei Knobel-Aufgaben.
+    // Stufe 6: zuerst Lautpakete (tier 2), ab der 4. Aufgabe auch Häufungen/Umlaute (3); bei flow < 0 nur 2.
+    const minTier = lv === 6 ? 2 : 1;
+    const maxTier = lv === 6 ? (ctx.flow < 0 || ctx.index < 3 ? 2 : 3) : 1;
+    const okGroup = (g) => GROUPS[g].tier >= minTier && GROUPS[g].tier <= maxTier;
+    const pool = WORDS.filter((x) => x.groups.some(okGroup));
     const target = ctx.item(pool, (x) => x.w, { avoid: 6 });
-    const gi = U.pick(target.groups.filter((g) => GROUPS[g].tier <= maxTier));
+    const gi = U.pick(target.groups.filter(okGroup));
     const sibs = GROUPS[gi].w.map((x) => wordObj(x[0])).filter((x) => x !== target);
     const opts = [target, ...sibs];
     if (ctx.flow > 0) {
       // Zusatzbild: aus keiner Gruppe des Zielworts (keine Bedeutungs-Überschneidung), gleiche Stufe
-      const extra = U.pick(WORDS.filter((x) => !opts.includes(x) && x.e !== target.e && x.tier <= maxTier
+      const extra = U.pick(WORDS.filter((x) => !opts.includes(x) && x.e !== target.e && x.groups.some(okGroup)
         && !x.groups.some((g) => target.groups.includes(g))));
       if (extra) opts.push(extra);
     }
@@ -494,7 +528,7 @@
         g.forEach((c) => c.classList.remove('les-lit'));
       }
     }
-    const modelText = () => `${target.w}. ${wordContrast(target, sibs[0])} Schau, das passende Bild.`;
+    const modelText = () => `${target.w}. ${modelContrast(target, sibs)} Schau, das passende Bild.`;
 
     ctx.instruct(vary('w-instr', ['Lies das Wort. Welches Bild passt?', 'Was steht hier? Tippe auf das passende Bild.', 'Lies genau bis zum Ende. Welches Bild passt?']));
     const items = opts.map((x) => ({ content: x.e, correct: x === target, say: x.w, x }));
@@ -511,10 +545,13 @@
       explain: (item) => {
         const a = item.x.w;
         if (a[0] !== target.w[0]) {
-          if (/^sch/i.test(a)) return `Das Bild heißt ${a}. Der Anfang ist anders. Schau auf den ersten Buchstaben.`;
-          return `Das Bild heißt ${a}. ${a} fängt mit ${a[0].toUpperCase()} an. Schau auf den ersten Buchstaben.`;
+          // Lautpaket am Anfang (Schuh, Eis, Ei): NICHT „Eis fängt mit E an“ – der Laut ist ein anderer
+          // … und wenn „Mama fängt mit M an.“ nicht ganz aufgenommen ist (sonst Wort für Wort)
+          const starts = `${a} fängt mit ${a[0].toUpperCase()} an.`;
+          if (/^(sch|ch|ei|ai|au|eu|äu|ie)/i.test(a) || !recorded(starts)) return `${picName(a)} Der Anfang ist anders. Schau auf den ersten Buchstaben.`;
+          return `${picName(a)} ${starts} Schau auf den ersten Buchstaben.`;
         }
-        return `Das Bild heißt ${a}. Der Anfang stimmt. Lies weiter bis zum Ende!`;
+        return `${picName(a)} Der Anfang stimmt. Lies weiter bis zum Ende!`;
       },
       // Bei 3–4 Bildern bleibt nach dem 2. Fehler nur noch (fast) das richtige Bild übrig.
       // Darum macht Flo hier die Strategie vor (Laut für Laut bis zum Ende + Vergleich mit dem
@@ -938,7 +975,7 @@
     area: 'deutsch1',
     title: 'Lesedetektiv',
     icon: '🕵️',
-    levels: 5,
+    levels: 6,
     rounds: 5,
     type: 'tasks',
     intro: 'Hallo, Lesedetektiv! Wir lesen ganz genau, wie Detektive mit der Lupe.',
@@ -946,13 +983,21 @@
       skill: 'Leseverständnis: Wörter, Sätze und kleine Texte verstehen (Klasse 1)',
       goal: 'Ihr Kind liest selbstständig und zeigt, dass es das Gelesene verstanden hat: Wort und Bild, Satz und Bild, kleine Geschichten mit Fragen und Unsinn-Sätze. Die Bilder unterscheiden sich immer nur in einem entscheidenden Wort, so lohnt sich genaues Lesen bis zum Punkt statt Raten nach dem ersten Wort. Texte werden bewusst nicht vorgelesen; der Lautsprecher-Knopf an der Lesekarte liest vor, zählt aber als Hilfe. Nach Fehlern zeigt Flo, wo der Unterschied steckt, und lässt die wichtigen Wörter leuchten.',
       levels: [
-        'Wort und Bild mit sehr ähnlichen Wörtern (Maus/Haus/Mais, Biene/Birne)',
+        'Wort und Bild mit sehr ähnlichen, lauttreuen Wörtern ohne Lautpakete (Hose/Rose/Dose, Hund/Mund/Mond)',
         'Satz und Bild: die Bilder unterscheiden sich in einem einzigen Wort',
         'Kleine wichtige Wörter (auf, unter, neben, in), Zahlwörter bis neun und Mal-Aufträge („Male den Stern gelb.“)',
         'Mini-Geschichte mit drei Sätzen lesen und zwei Fragen beantworten',
         'Unsinn-Alarm: „Stimmt das?“ und „Welcher Satz ist Unsinn?“',
+        'Wort-Detektiv mit Lautpaketen: ähnliche Wörter mit ei, au, sch, ch, ie (Maus/Haus/Mais, Biene/Birne, Schaf/Schal)',
       ],
       tip: 'Schreiben Sie Ihrem Kind kleine Lese-Aufträge auf Zettel („Hol einen Löffel.“, „Klopf dreimal an die Tür.“) oder lustige Unsinn-Sätze („Die Katze kann bellen.“). Fragen Sie nach dem Lesen: „Was hast du gelesen? Wer kommt vor?“ Nicht vorlesen, sondern auf ein Wort zeigen: „Lies hier noch einmal genau.“',
+    },
+
+    /** Lesewörter der Wort-Stufen (1 und 6) für Tests/Messungen: ['Hose', …] */
+    wordsFor(level) {
+      const lv = Number(level);
+      if (lv !== 1 && lv !== 6) return [];
+      return WORDS.filter((x) => x.groups.some((g) => (lv === 1 ? GROUPS[g].tier === 1 : GROUPS[g].tier >= 2))).map((x) => x.w);
     },
 
     async task(ctx) {
@@ -960,7 +1005,7 @@
       ctx.stage.classList.add('les-stage');
       await levelIntro(ctx, lv);
       if (!ctx.active) return;
-      if (lv === 1) return wordTask(ctx);
+      if (lv === 1 || lv === 6) return wordTask(ctx, lv);
       if (lv === 2) return sentTask(ctx);
       if (lv === 3) {
         // Mal-Aufträge nur, wenn Stufe 3 die eigentliche Stufe ist (nicht als Knobel-Aufgabe)

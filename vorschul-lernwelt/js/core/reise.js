@@ -7,9 +7,16 @@
      Mengen vergleichen → Zahlenhaus → Rechnen).
    - Jedes Kapitel mischt die Lernwelten (Zahlen, Sprache, Formen, Denken,
      Wissen, Malen) → verschachteltes Üben statt Block-Üben.
-   - Eine Station gilt als geschafft, sobald eine Runde beendet ist (Dranbleiben
-     zählt). So bleibt der Pfad angstfrei; die adaptive Stufe der Spiele sorgt
-     weiter für die passende Schwierigkeit.
+   - Können statt „eine Runde reicht“: Eine Station gilt als geschafft, wenn
+     die Runde zu mindestens 60 % auf Anhieb gelöst ist (PASS_SCORE, gespeichert
+     als done = 'pass') ODER nach der zweiten beendeten Runde dieser Station
+     (niemand hängt fest; done = 'tries' = nur durchgespielt). Darunter bleibt
+     sie offen und die zweite Runde startet leichter: bei Spielen, deren Stufe
+     darunter dieselbe Fertigkeit übt (STEP_DOWN), eine Stufe tiefer, sonst auf
+     derselben Stufe mit weniger Auswahl (Engine startet mit flow −1, die
+     Aufgabenstufe bleibt mindestens die Stationsstufe). Sterne und Sticker gibt
+     es weiter für jede Runde (angstfrei). Filme und unbewertete Spiele gelten
+     nach einer Runde als geschafft. Alte Stände (done = true) zählen als 'pass'.
    - Kapitel-Einleitung und Schatzkisten-Geschichte geben einen roten Faden
      (narratives Lernen) und belohnen mit einem Bonus-Sticker.
 
@@ -29,13 +36,25 @@
    mit den Schulspielen und Film-Stationen ['film', filmId] (= Spiel
    'film-<filmId>' aus Flos Kino) direkt vor dem passenden Übungsspiel.
    Frei, sobald die Lernstufe „Klasse 1“ eingestellt oder Teil 1 geschafft
-   ist (R.schoolUnlocked); sonst darf man hineinschauen, der Startknopf
-   öffnet aber Teil 1. Teil 2 speichert unter LT.store('reise-schule').
+   ist (R.schoolUnlocked); sonst darf man hineinschauen, Stationen starten
+   aber nicht. Teil 2 speichert unter LT.store('reise-schule'). Das erste
+   Kapitel („Startklar“, bridge) enthält die Kern-Grundlagen aus Teil 1 für
+   Einsteiger mit „Klasse 1“. Eine Brücken-Station gilt als erledigt, wenn
+   sie in Teil 1 BESTANDEN wurde ('pass'). Nach Teil 1 wird das Kapitel
+   übersprungen – außer eine Brücken-Station wurde in Teil 1 nur durchgespielt
+   ('tries'): Dann kommen hier alle nicht bestandenen Grundlagen nochmal,
+   gerade für Kinder, denen sie schwerfielen.
 
    Fehlende Spiele (z. B. noch nicht vorhandene Forscherwelt-Reisen) werden
    einfach übersprungen. Gespeichert wird (Teil 1) in LT.store('reise'):
-     { done: { 'spiel@stufe': true }, chests: { kapitelId: true }, intros: { kapitelId: true },
+     { done: { 'spiel@stufe[:zusatz]': 'pass' | 'tries' (alt: true = 'pass') }, tries: { schlüssel: beendete Runden ohne „geschafft“ },
+       chests: { kapitelId: true }, intros: { kapitelId: true },
        tips: { date, picks: { art: spielId }, done: { art: true }, told: { art: true }, hello } }
+
+   Freies Spiel (P10, weich gelenkt): REQUIRES nennt kleine Voraussetzungen
+   (z. B. erstes-lesen ← buchstaben 1). R.ready(spiel) sagt, ob sie erfüllt
+   sind; app.js sortiert „noch nicht bereite“ Spiele nach hinten (🌱) und das
+   Tagesabenteuer wählt nur bereite Spiele – gesperrt wird nichts.
 
    ALLE gesprochenen Sätze sind feste Texte (vorab aufgenommene Stimme).
    ========================================================================== */
@@ -46,8 +65,32 @@
   const el = U.el;
 
   /* ------------------------------------------------------------------
-     Kapitel und Stationen  [Spiel-ID, Stufe]
+     Kapitel und Stationen  [Spiel-ID, Stufe] oder [Spiel-ID, Stufe, params]
+     params (optional) geht als ctx.params an das Spiel (siehe stationKey):
+       letters: 'MAOL'  – Buchstaben-Paket (Lehrgang); Schlüssel 'buchstaben@1:MAOL'
+       key: ''          – Schlüssel-Zusatz selbst festlegen ('' = keiner, alte Stände bleiben gültig)
+       capLevel: true   – Anpassung innerhalb der Runde nie über die Stationsstufe
+                          (bei letters automatisch, siehe LT.engine)
+       bridge: true     – Brücken-Station in Teil 2: gilt als geschafft, wenn dasselbe Spiel
+                          auf derselben Stufe in Teil 1 geschafft wurde
+     Buchstaben-Lehrgang (Teil 1), Pakete mit höchstens 5 Buchstaben (bei 5 Aufgaben je Runde
+     ist so jeder Buchstabe einmal Ziel): Paket 1 M A O L (Berge) → Laut→Buchstabe mit Anlautbild
+     (Wüste) → Paket 2 S I E U (Eiswelt) → Paket 3 R N T H, Wiederholung aller zwölf und Anlaut
+     hören → Buchstabe (Weltraum) → Groß/klein, erstes Lesen nur mit diesen zwölf Buchstaben,
+     Paket 4 P D K F W (Schloss). Schulstart: Groß/klein mit 16 Buchstaben (Teil 2, Klasse).
      ------------------------------------------------------------------ */
+  const LETTERS_P1 = 'MAOLSIEURNTH';
+  /** Paket 4 (Schloss): die Mitlaute, die Silbenlesen 1 und Schreibwerkstatt 1 zusätzlich brauchen. */
+  const LETTERS_P4 = 'PDKFW';
+  /** Schulstart: Groß/klein für alle bis dahin eingeführten Buchstaben (Lese-Strang). */
+  const LETTERS_SCHOOL = 'MAOLSIENRHUDFKPW';
+  const LESE = { letters: LETTERS_P1, key: '' }; // Schlüssel bleibt 'erstes-lesen@1' (alte Stände)
+  // Wiederholung der zwölf Buchstaben (Weltraum): Schlüssel bleibt 'buchstaben@1' – genau diese
+  // zwölf (FREQ) übte die frühere Weltraum-Station ohne Paket (alte Stände bleiben geschafft).
+  const ABC12 = { letters: LETTERS_P1, key: '' };
+  const B = { bridge: true };
+  const CAP = { capLevel: true };
+  const BCAP = { bridge: true, capLevel: true };
   const CHAPTERS = [
     {
       id: 'wald',
@@ -58,8 +101,8 @@
       deco: ['🍄', '🦉', '🌲', '🦔', '🍂', '🐿️'],
       intro: 'Wir sind im Zauberwald. Hier wohnen kluge Eulen und flinke Eichhörnchen. Hilf mir, die Rätsel zu lösen!',
       story: 'Hurra, du hast alle Rätsel im Zauberwald gelöst! Die kluge Eule ist sehr stolz auf dich. Sie schenkt dir einen glitzernden Schatz. Komm mit, wir wandern weiter zum Bauernhof!',
-      focus: 'Erste Schritte: Zählen bis 5, Farben, Reime hören, Gefühle, Silben klatschen, Merken, Schwungübungen und die erste Wissensreise.',
-      stations: [['zaehlen', 1], ['farben', 1], ['reime', 1], ['w-schmetterling', 1], ['memory', 1], ['gefuehle', 1], ['silben', 1], ['nachspuren', 1]],
+      focus: 'Erste Schritte: Zählen bis 5, Farben, Reime hören, Gefühle, Silben klatschen, Merken, Schwungübungen, die erste Wissensreise und Umweltschutz im Wald.',
+      stations: [['zaehlen', 1], ['farben', 1], ['reime', 1], ['w-schmetterling', 1], ['memory', 1], ['gefuehle', 1], ['silben', 1], ['w-umwelt', 1], ['nachspuren', 1]],
     },
     {
       id: 'hof',
@@ -70,8 +113,8 @@
       deco: ['🐄', '🐔', '🌻', '🐷', '🐑', '🌾'],
       intro: 'Wir sind auf dem Bauernhof. Hier leben Kühe, Hühner und viele Tierkinder. Die Bäuerin braucht heute deine Hilfe!',
       story: 'Toll, du hast der Bäuerin überall geholfen! Die Tiere sind satt und zufrieden. Als Dank bekommst du einen Schatz. Jetzt reisen wir weiter ans Meer!',
-      focus: 'Mengen auf einen Blick, Anlaute, Grundformen, Klassifizieren, Raum-Lage-Begriffe, Zählen bis 10 sowie Tierkinder und Pflanzenwachstum.',
-      stations: [['blitzblick', 1], ['w-tierkinder', 1], ['anlaut', 1], ['formen', 1], ['w-pflanzen', 1], ['passt-nicht', 1], ['raumlage', 1], ['zaehlen', 2]],
+      focus: 'Mengen auf einen Blick, Anlaute hören (Bilder), Grundformen, Klassifizieren, Raum-Lage-Begriffe, Ziffern 1 bis 5 (vor dem Zählen bis 10, damit die Ziffer-Antworten lesbar sind) sowie Tierkinder und Pflanzenwachstum.',
+      stations: [['blitzblick', 1], ['w-tierkinder', 1], ['anlaut', 1], ['formen', 1], ['w-pflanzen', 1], ['zahlen-erkennen', 1], ['passt-nicht', 1], ['raumlage', 1], ['zaehlen', 2]],
     },
     {
       id: 'meer',
@@ -82,8 +125,8 @@
       deco: ['🐚', '🦀', '⛵', '🐬', '🌊', '🐠'],
       intro: 'Wir sind an der Meeresküste. Hier rauschen die Wellen und Krabben laufen über den Sand. Lass uns zusammen den Strand erforschen!',
       story: 'Wunderbar, du hast die ganze Küste erforscht! Ein freundlicher Delfin bringt dir eine Schatzkiste. Darin liegt ein Geschenk für dich. Am Horizont sehen wir schon hohe Berge!',
-      focus: 'Mengen vergleichen, Reime auf Stufe 2, Muster fortsetzen, Ziffern erkennen, Figur-Grund-Wahrnehmung, Tier-Wissen und Lebensräume.',
-      stations: [['mengen-vergleich', 1], ['reime', 2], ['w-lebensraeume', 1], ['muster', 1], ['tiere', 1], ['zahlen-erkennen', 1], ['schatten', 1]],
+      focus: 'Spirale: Reime, Anlaute (drei Bilder), Zählen (bis 10 durcheinander) und Tierkinder auf Stufe 2 bzw. 3. Neu: Mengen vergleichen, Muster fortsetzen, Figur-Grund-Wahrnehmung, Tier-Wissen und Lebensräume.',
+      stations: [['mengen-vergleich', 1], ['reime', 2], ['w-lebensraeume', 1], ['anlaut', 2], ['muster', 1], ['tiere', 1], ['zaehlen', 3], ['w-tierkinder', 2], ['schatten', 1]],
     },
     {
       id: 'berge',
@@ -94,8 +137,8 @@
       deco: ['🦅', '🌲', '🐐', '☁️', '🏔️', '🌼'],
       intro: 'Wir sind in den Bergen. Hier oben ist die Luft frisch und klar. Gemeinsam klettern wir bis zum Gipfel!',
       story: 'Juhu, wir sind auf dem Gipfel angekommen! Von hier oben kann man ganz weit sehen. Ein Adler hat dir einen Schatz gebracht. Dort unten glitzert schon der Sand der Wüste!',
-      focus: 'Spirale: Blitzblick und Silben auf Stufe 2. Neu: Größen ordnen, Gegenteile, Kim-Spiel, Zahlenreihe sowie die fünf Sinne und das Wetter.',
-      stations: [['blitzblick', 2], ['silben', 2], ['w-sinne', 1], ['groessen', 1], ['gegensaetze', 1], ['was-fehlt', 1], ['w-wetter', 1], ['zahlenreihe', 1]],
+      focus: 'Spirale: Blitzblick und Silben auf Stufe 2. Neu: die ersten vier Buchstaben M, A, O, L (Buchstaben-Lehrgang, Paket 1), Größen ordnen, Gegenteile, Kim-Spiel, Zahlenreihe sowie die fünf Sinne und das Wetter.',
+      stations: [['blitzblick', 2], ['silben', 2], ['w-sinne', 1], ['buchstaben', 1, { letters: 'MAOL' }], ['groessen', 1], ['gegensaetze', 1], ['was-fehlt', 1], ['w-wetter', 1], ['zahlenreihe', 1]],
     },
     {
       id: 'wueste',
@@ -106,8 +149,8 @@
       deco: ['🐪', '🌵', '☀️', '🦎', '🌴', '🦂'],
       intro: 'Wir sind in der Wüste. Hier ist es heiß und sandig. Die Kamele zeigen uns den Weg zur Oase.',
       story: 'Geschafft, wir haben die Oase gefunden! Das Kamel freut sich über das frische Wasser. Im Sand hast du eine Schatzkiste entdeckt. Jetzt wird es kalt, wir reisen in die Eiswelt!',
-      focus: 'Spirale: Ziffern, Anlaute und die Schmetterlings-Reise auf Stufe 2 (Fachbegriffe als Grundlage für die Experten-Stufe im Schloss). Neu: was in unserem Körper passiert, zeitliche Reihenfolgen, Dinosaurier, Zahlzerlegung und Punkte verbinden.',
-      stations: [['zahlen-erkennen', 2], ['anlaut', 2], ['w-koerper-innen', 1], ['reihenfolge', 1], ['w-schmetterling', 2], ['w-dinos', 1], ['zahlenhaus', 1], ['punkte-verbinden', 1]],
+      focus: 'Spirale: Ziffern bis 10 und die Schmetterlings-Reise auf Stufe 2 (Fachbegriffe als Grundlage für die Experten-Stufe im Schloss). Buchstaben-Lehrgang: zum gehörten Anlaut den Buchstaben wählen (Anlautbild, nur M, A, O, L). Neu: was in unserem Körper passiert, zeitliche Reihenfolgen, Tonfolgen merken, Dinosaurier, Zahlzerlegung und Punkte verbinden.',
+      stations: [['zahlen-erkennen', 2], ['anlaut', 3, { letters: 'MAOL' }], ['w-koerper-innen', 1], ['reihenfolge', 1], ['w-schmetterling', 2], ['toene-merken', 1], ['w-dinos', 1], ['zahlenhaus', 1], ['punkte-verbinden', 1]],
     },
     {
       id: 'eis',
@@ -118,8 +161,8 @@
       deco: ['🐧', '❄️', '⛄', '🐋', '🧊', '🌨️'],
       intro: 'Wir sind in der Eiswelt. Hier ist alles weiß von Schnee und Eis. Die Pinguine wollen mit dir spielen!',
       story: 'Prima, die Pinguine sind begeistert von dir! Du hast alle Aufgaben im Schnee geschafft. Unter dem Eis wartet ein funkelnder Schatz. Jetzt fliegen wir mit einer Rakete ins Weltall!',
-      focus: 'Spirale: Mengenvergleich auf Stufe 2. Neu: Jahreszeiten, Silben verbinden, Gesundheit, logisches Schließen, Umweltschutz, Verkehrserziehung und erstes Rechnen.',
-      stations: [['mengen-vergleich', 2], ['jahreszeiten', 1], ['roboter', 1], ['w-gesund', 1], ['bilder-sudoku', 1], ['w-umwelt', 1], ['verkehr', 1], ['rechnen', 1]],
+      focus: 'Spirale: Mengenvergleich auf Stufe 2. Buchstaben-Lehrgang, Paket 2: S, I, E, U. Neu: Jahreszeiten, Silben verbinden, Gesundheit, logisches Schließen, Oberbegriffe, Verkehrserziehung und erstes Rechnen (Plus bis 5).',
+      stations: [['mengen-vergleich', 2], ['jahreszeiten', 1], ['roboter', 1], ['buchstaben', 1, { letters: 'SIEU' }], ['w-gesund', 1], ['bilder-sudoku', 1], ['oberbegriffe', 1], ['verkehr', 1], ['rechnen', 1]],
     },
     {
       id: 'weltall',
@@ -130,8 +173,8 @@
       deco: ['🌙', '⭐', '🪐', '☄️', '🛰️', '✨'],
       intro: 'Wir sind im Weltraum. Hier funkeln die Sterne und die Erde ist ganz klein. Schnall dich an, die Sternenreise beginnt!',
       story: 'Super, du kennst dich jetzt im Weltraum aus! Wir haben Planeten und Sterne besucht. Ein Komet bringt dir einen Schatz. Nun landen wir beim Schloss des Wissens!',
-      focus: 'Spirale: Zahlenreihe, Memory und Zahlenhaus auf Stufe 2. Neu: Buchstaben, Oberbegriffe, Tonfolgen merken, die Uhr und das Weltall.',
-      stations: [['zahlenreihe', 2], ['buchstaben', 1], ['w-weltall', 1], ['memory', 2], ['oberbegriffe', 1], ['toene-merken', 1], ['uhr', 1], ['zahlenhaus', 2]],
+      focus: 'Spirale: Zahlenreihe, Memory, Zahlenhaus und Jahreszeiten (Tagesablauf) auf Stufe 2, Silben klatschen mit langen Wörtern. Buchstaben-Lehrgang, Paket 3: R, N, T, H; danach Wiederholung aller zwölf Buchstaben und zum gehörten Anlaut den Buchstaben finden. Neu: das Weltall.',
+      stations: [['zahlenreihe', 2], ['buchstaben', 1, { letters: 'RNTH' }], ['w-weltall', 1], ['silben', 3], ['buchstaben', 1, ABC12], ['memory', 2], ['buchstaben', 4, { letters: LETTERS_P1 }], ['jahreszeiten', 2], ['zahlenhaus', 2]],
     },
     {
       id: 'schloss',
@@ -142,8 +185,8 @@
       deco: ['👑', '📚', '🔭', '🎈', '🦄', '🎺'],
       intro: 'Wir sind am Schloss des Wissens. Hier warten die schwierigsten Rätsel der ganzen Reise. Du hast schon so viel gelernt, du schaffst das!',
       story: 'Hurra, du hast die ganze Reise geschafft! Im Schloss des Wissens feiern alle ein großes Fest. Du hast so viel gelernt und nie aufgegeben. Dafür bekommst du den größten Schatz!',
-      focus: 'Meisterstufe: Helfer und Notruf, Rechnen, Buchstaben und Bilder-Sudoku auf Stufe 2, erstes Lesen sowie Vertiefungs-Stufen der Wissensreisen aus Kapitel 2 und 7 sowie die Experten-Stufe der Schmetterlings-Reise (Kapitel 1 Stufe 1, Kapitel 5 Stufe 2).',
-      stations: [['w-helfer', 1], ['rechnen', 2], ['w-tierkinder', 2], ['buchstaben', 2], ['bilder-sudoku', 2], ['erstes-lesen', 1], ['w-weltall', 2], ['w-schmetterling', 3]],
+      focus: 'Meisterstufe: Helfer und Notruf, Rechnen (Plus bis 10) und Bilder-Sudoku auf Stufe 2, Groß- und Kleinbuchstaben der zwölf gelernten Buchstaben, erstes Lesen mit genau diesen Buchstaben, Zehnerfreunde im Zahlenhaus, die Experten-Stufe der Schmetterlings-Reise, Buchstaben-Paket 4 (P, D, K, F, W – die braucht das erste Silbenlesen in der Schule) und zum Schluss die Uhr (volle Stunden).',
+      stations: [['w-helfer', 1], ['rechnen', 2], ['buchstaben', 3, { letters: 'MAOLSIEURNTH' }], ['bilder-sudoku', 2], ['erstes-lesen', 1, LESE], ['zahlenhaus', 3, CAP], ['w-schmetterling', 3], ['buchstaben', 1, { letters: LETTERS_P4 }], ['uhr', 1]],
     },
   ];
   CHAPTERS.find((c) => c.id === 'weltall').dark = true;
@@ -152,17 +195,42 @@
      Teil 2 – „Flos Schulabenteuer“ (Brücke Vorschule → Ende Klasse 1)
      Stationen wie oben [Spiel-ID, Stufe]; ['film', filmId] ist eine
      Film-Station (Spiel 'film-<filmId>' aus Flos Kino) und steht direkt
-     vor dem passenden Übungsspiel. Spirale: die Schulspiele steigen von
-     Kapitel zu Kapitel um höchstens eine Stufe (nie eine Stufe, deren
-     Vorstufen das Kind nicht schon kennt); dazwischen Kita-Spiele als
-     Brücke, höchstens zwei Stufen über dem, was Teil 1 verlangt hat
-     (Teil 1: Rechnen 2, Erstes Lesen 1, Jahreszeiten 1, Uhr 1). Filme
-     stehen vor dem Spiel, dessen Stufe genau den Filminhalt übt
+     vor dem passenden Übungsspiel. Spirale ohne Lücke: Jede Stufe > 1
+     eines Spiels steht erst, wenn die Stufe darunter schon vorkam (Teil 1
+     zählt mit; geprüft in tests/suites/checks.js). Bausteine:
+     - Kapitel „Startklar“ (bridge): Kern-Grundlagen aus Teil 1 für
+       Einsteiger mit „Klasse 1“ (Anlaut→Buchstabe, Zahlenhaus 2/3, Plus,
+       Silben verbinden, erstes Lesen); nach Teil 1 übersprungen.
+     - Lesen: Groß-/Kleinbuchstaben der 16 gelernten Buchstaben (Pakete 1–4)
+       vor Silbenlesen 1 (Silbenlesen 1/2 gedeckelt); Silbenlesen 1→4 bis zum Markt, Lautpakete (Silbenlesen 4, Schreibwerkstatt 4)
+       vor Blitzwörtern und Lesedetektiv, die sie verlangen.
+     - Rechnen: Minus bis 5 vor Minus bis 10; Zwanzigerfeld und Bündeln
+       (Zehnerfeld 3, Nachbarzahlen 2/3) vor der Rechenrakete; Zehnerfreunde
+       (Zahlenhaus 3/4) und „Wie viele fehlen bis 10?“ (Zehnerfeld 5 mit
+       goal 10) vor der Zehnerbrücke, Zwanzigerfeld in zwei Farben (Zehnerfeld 4)
+       erst danach; Minus bis 20 ohne Übergang (Rechenrakete 3) vor Minus über
+       die 10 im Schulfest.
+     Filme stehen vor dem Spiel, dessen Stufe genau den Filminhalt übt
      (Zähne → Körper-Labor 3, Uhrzeit → Uhr 3, Igel → Jahreszeiten 3).
      Noch fehlende Spiele/Filme werden übersprungen und erscheinen
      automatisch, sobald es sie gibt.
      ------------------------------------------------------------------ */
   const SCHOOL_CHAPTERS = [
+    {
+      // Brücke für Einsteiger mit „Klasse 1“ (ohne Teil 1): die Kern-Grundlagen aus Teil 1.
+      // Ohne Einleitung und ohne gesprochene Geschichte (keine neuen Sätze); wer Teil 1
+      // geschafft hat, findet das Kapitel schon erledigt (Brücken-Stationen, Kiste übersprungen).
+      id: 'start',
+      title: 'Startklar',
+      icon: '✏️',
+      color: '#f08c00',
+      soft: '#fff4e0',
+      deco: ['🎒', '✏️', '🔤', '🔢', '📐', '🍎'],
+      bridge: true,
+      storyText: 'Prima, du bist startklar für die Schule! Jetzt beginnt dein erster Schultag.',
+      focus: 'Brücke für Einsteiger mit der Lernstufe „Klasse 1“: Anlaut → Buchstabe, Anlaut hören → Buchstabe, Silben verbinden, Zahlzerlegung bis 10 und Zehnerfreunde, Plus bis 10, erstes Lesen, die Buchstaben P, D, K, F, W. Wer Teil 1 mit sicher gelösten Runden geschafft hat, findet dieses Kapitel schon erledigt; nur „durchgespielte“ Grundlagen kommen hier nochmal.',
+      stations: [['anlaut', 3, B], ['zahlenhaus', 2, B], ['buchstaben', 4, B], ['rechnen', 1, B], ['roboter', 1, B], ['zahlenhaus', 3, BCAP], ['rechnen', 2, B], ['erstes-lesen', 1, B], ['buchstaben', 1, { letters: LETTERS_P4, bridge: true }]],
+    },
     {
       id: 'klasse',
       title: 'Erster Schultag',
@@ -172,8 +240,8 @@
       deco: ['✏️', '📏', '🍎', '🖍️', '📓', '🧮'],
       intro: 'Heute ist dein erster Schultag! Wir sind im Klassenzimmer. Hier lernen wir rechnen, lesen und den sicheren Schulweg. Ich bin schon ganz aufgeregt!',
       story: 'Hurra, dein erster Schultag war ein voller Erfolg! Die Lehrerin ist sehr stolz auf dich. In deiner Schultüte liegt ein Schatz. Jetzt gehen wir in die Bücherei!',
-      focus: 'Schulstart: Zehnerfeld und Kraft der Fünf, Silben lesen, Nachbarzahlen, Laute hören, sicherer Schulweg; dazu Minus bis 10 aus der Kita-Welt als Brücke. Erklärfilme: Kraft der Zehn, Silben, Schulweg.',
-      stations: [['film', 'kraft-der-zehn'], ['zehnerfeld', 1], ['film', 'silben'], ['silbenlesen', 1], ['zahlen-nachbarn', 1], ['hoerkoenig', 1], ['film', 'schulweg'], ['schulweg', 1], ['rechnen', 4]],
+      focus: 'Schulstart: Zehnerfeld und Kraft der Fünf, Groß- und Kleinbuchstaben der 16 bis dahin gelernten Buchstaben (vor dem ersten Silbenlesen), Silben lesen (offene Silben), Minus bis 5, Nachbarzahlen bis 10, Zehnerfreunde im Zahlenhaus, sicherer Schulweg. Erklärfilme: Kraft der Zehn, Silben, Schulweg.',
+      stations: [['film', 'kraft-der-zehn'], ['zehnerfeld', 1], ['buchstaben', 3, { letters: LETTERS_SCHOOL }], ['film', 'silben'], ['silbenlesen', 1, CAP], ['rechnen', 3], ['zahlen-nachbarn', 1], ['film', 'schulweg'], ['schulweg', 1], ['zahlenhaus', 4]],
     },
     {
       id: 'buecherei',
@@ -184,8 +252,8 @@
       deco: ['📖', '🦉', '🔖', '🐛', '📚', '🪑'],
       intro: 'Wir sind in der Bücherei. Hier stehen ganz viele Bücher mit spannenden Geschichten. Der Bücherwurm zeigt uns, wie man Wörter liest und schreibt. Und in einem Sachbuch entdecken wir unsere Sinne.',
       story: 'Toll, du hast in der Bücherei schon richtig viel gelesen! Der Bücherwurm schenkt dir ein Lesezeichen und einen Schatz. Komm mit, wir gehen auf den Marktplatz!',
-      focus: 'Blitzwörter, Wörter lautgetreu schreiben (Erklärfilm), Plus bis 20 mit der „kleinen Schwester“-Aufgabe (3 + 4 → 13 + 4), dreisilbige Wörter lesen, Leseverständnis Wort–Bild, Zehnerfeld schneller, die fünf Sinne; dazu Erstes Lesen mit langen Wörtern.',
-      stations: [['blitzwoerter', 1], ['film', 'wort-schreiben'], ['schreibwerkstatt', 1], ['rechenrakete', 1], ['silbenlesen', 2], ['lesedetektiv', 1], ['zehnerfeld', 2], ['erstes-lesen', 3], ['koerperlabor', 1]],
+      focus: 'Wörter lautgetreu schreiben (Erklärfilm), dreisilbige Wörter lesen, Minus bis 10, Zehnerfeld schneller, Laute im Wort finden (Anfang, Mitte, Ende), Nachbarzahlen 10 bis 20, die fünf Sinne (mit Bild, dann nur mit Text).',
+      stations: [['film', 'wort-schreiben'], ['schreibwerkstatt', 1], ['rechnen', 4], ['silbenlesen', 2, CAP], ['zehnerfeld', 2], ['hoerkoenig', 1], ['schreibwerkstatt', 2], ['zahlen-nachbarn', 2], ['koerperlabor', 1], ['koerperlabor', 2]],
     },
     {
       id: 'markt',
@@ -196,8 +264,8 @@
       deco: ['🍎', '🥕', '🧀', '💶', '🌻', '🥨'],
       intro: 'Wir sind auf dem Marktplatz. Hier gibt es Äpfel, Brezeln und Blumen. Heute bezahlen wir mit Geld und rechnen ganz schlau.',
       story: 'Super, du hast auf dem Markt prima eingekauft und richtig bezahlt! Die Marktfrau schenkt dir einen roten Apfel und einen Schatz. Jetzt besuchen wir das Forscherlabor!',
-      focus: 'Geld erkennen und bezahlen (Erklärfilm), Verdoppeln (Erklärfilm), Nachbarzahlen bis 20, Laute im Wort, Analogieaufgaben ohne Bildstütze, mehr Blitzwörter, Zwanzigerfeld.',
-      stations: [['film', 'geld'], ['kaufladen', 1], ['film', 'verdoppeln'], ['verdoppeln', 1], ['zahlen-nachbarn', 2], ['hoerkoenig', 2], ['rechenrakete', 2], ['blitzwoerter', 2], ['zehnerfeld', 3]],
+      focus: 'Geld erkennen und bezahlen (Erklärfilm), Zwanzigerfeld und Bündeln (Zehner und Einer) als Grundlage, dann Plus bis 20 mit der „kleinen Schwester“-Aufgabe, Verdoppeln (Erklärfilm), geschlossene Silben und Lautpakete (sch, ei, au, ie) lesen, Konsonantenhäufungen schreiben.',
+      stations: [['film', 'geld'], ['kaufladen', 1], ['zehnerfeld', 3], ['zahlen-nachbarn', 3], ['silbenlesen', 3], ['film', 'verdoppeln'], ['verdoppeln', 1], ['rechenrakete', 1], ['silbenlesen', 4], ['schreibwerkstatt', 3]],
     },
     {
       id: 'labor',
@@ -208,8 +276,8 @@
       deco: ['🧪', '🔍', '💧', '🧲', '🦷', '⚗️'],
       intro: 'Wir sind im Forscherlabor. Hier machen wir Experimente wie echte Forscher. Wir vermuten, probieren aus und erklären.',
       story: 'Wunderbar, du bist ein echter Forscher! Alle Experimente haben geklappt. Im Labor wartet ein glitzernder Schatz auf dich. Jetzt gehen wir in den Schulgarten!',
-      focus: 'Schwimmen und Sinken, Zähne putzen mit KAI und Zahnwissen (je mit Erklärfilm), Sätze bauen (Erklärfilm Satz-Zug: Großschreibung und Punkt), Tausch- und Umkehraufgaben, geschlossene Silben lesen, längere Wörter schreiben.',
-      stations: [['film', 'schwimmen-sinken'], ['schwimmen-sinken', 1], ['film', 'zaehne'], ['koerperlabor', 3], ['film', 'satz-zug'], ['satzbaumeister', 1], ['aufgabenfamilie', 1], ['silbenlesen', 3], ['schreibwerkstatt', 2]],
+      focus: 'Lautpakete schreiben, Schwimmen und Sinken, Zähne putzen mit KAI und Zahnwissen (je mit Erklärfilm), erste Blitzwörter und Wort–Bild lesen (jetzt mit Lautpaketen), Plus bis 20 ohne Bild, Sätze bauen (Erklärfilm Satz-Zug: Großschreibung und Punkt).',
+      stations: [['schreibwerkstatt', 4], ['film', 'schwimmen-sinken'], ['schwimmen-sinken', 1], ['blitzwoerter', 1], ['film', 'zaehne'], ['koerperlabor', 3], ['lesedetektiv', 1], ['rechenrakete', 2], ['film', 'satz-zug'], ['satzbaumeister', 1]],
     },
     {
       id: 'garten',
@@ -220,8 +288,8 @@
       deco: ['🌱', '🐞', '🦔', '🍂', '🌻', '🐝'],
       intro: 'Wir sind im Schulgarten. Hier wachsen Blumen und Gemüse, und unter dem Laub wohnt ein kleiner Igel. Komm, wir helfen beim Gärtnern!',
       story: 'Prima, der Schulgarten blüht und der Igel hat ein warmes Nest! Du hast fleißig geholfen. Unter den Blättern liegt ein Schatz für dich. Jetzt machen wir einen Klassenausflug!',
-      focus: 'Zehnerübergang mit der Brücke (Erklärfilm), Tiere im Winter (Erklärfilm) und der Jahreskreislauf, Müll trennen, Namenwörter erkennen, Sätze sinnentnehmend lesen, Zahlenmauern, Verdoppeln bis 10 + 10.',
-      stations: [['film', 'ueber-die-zehn'], ['zehnerbruecke', 1], ['film', 'igel-winter'], ['jahreszeiten', 3], ['muell', 1], ['wortarten', 1], ['lesedetektiv', 2], ['zahlenmauer', 1], ['verdoppeln', 2]],
+      focus: 'Vor dem Zehnerübergang: „Wie viele fehlen bis 10?“ (Ergänzen bis 10), dann die Brücke 9 + x (Erklärfilm) und zwei Farben im Zwanzigerfeld („erst die Zehn voll“), Tiere im Winter (Erklärfilm) und der Jahreskreislauf, Müll trennen, Namenwörter erkennen, Tausch- und Umkehraufgaben, mehr Blitzwörter.',
+      stations: [['zehnerfeld', 5, { goal: 10 }], ['film', 'ueber-die-zehn'], ['zehnerbruecke', 1], ['zehnerfeld', 4], ['film', 'igel-winter'], ['jahreszeiten', 3], ['muell', 1], ['wortarten', 1], ['aufgabenfamilie', 1], ['blitzwoerter', 2]],
     },
     {
       id: 'ausflug',
@@ -232,8 +300,8 @@
       deco: ['🚌', '🗺️', '🥪', '⏰', '🦆', '🌳'],
       intro: 'Heute machen wir einen Klassenausflug! Wir fahren mit dem Bus in den Park. Damit wir den Bus zurück nicht verpassen, schauen wir oft auf die Uhr.',
       story: 'Juhu, was für ein schöner Ausflug! Alle Kinder sind pünktlich wieder am Bus. Der Busfahrer hat einen Schatz für dich. Jetzt feiern wir das große Schulfest!',
-      focus: 'Uhrzeit mit vollen und halben Stunden (Erklärfilm, danach die halbe Stunde auf der Uhr finden), Zehnerübergang mit 7 und 8, Rechengeschichten, Zebrastreifen und Blickrichtung, längere Sätze, Blitzwörter, Geld mit Schein, Aufgabenfamilien ohne Bilder.',
-      stations: [['film', 'uhrzeit'], ['uhr', 3], ['zehnerbruecke', 2], ['sachrechnen', 1], ['schulweg', 2], ['satzbaumeister', 2], ['blitzwoerter', 3], ['kaufladen', 2], ['aufgabenfamilie', 2]],
+      focus: 'Uhr ablesen mit vollen Stunden, dann volle und halbe Stunden (Erklärfilm), Zehnerübergang mit 7 und 8, Rechengeschichten, Sätze sinnentnehmend lesen, Zahlenmauern bis 10, Geld mit Schein, Aufgabenfamilien ohne Bilder, Selbstlaute und Lautzahl hören.',
+      stations: [['uhr', 2], ['film', 'uhrzeit'], ['uhr', 3], ['zehnerbruecke', 2], ['sachrechnen', 1], ['lesedetektiv', 2], ['zahlenmauer', 1], ['kaufladen', 2], ['aufgabenfamilie', 2], ['hoerkoenig', 2]],
     },
     {
       id: 'fest',
@@ -244,8 +312,8 @@
       deco: ['🎈', '🎪', '🎉', '🥇', '🎵', '🍰'],
       intro: 'Heute ist das große Schulfest! Es gibt Spiele, Musik und Kuchen. Hier warten die schwierigsten Aufgaben des Schuljahres. Du hast so viel gelernt, du schaffst das!',
       story: 'Hurra, du hast das ganze Schulabenteuer geschafft! Beim Schulfest jubeln alle Kinder für dich. Du hast so viel gelernt und nie aufgegeben. Dafür bekommst du den größten Schatz!',
-      focus: 'Meisterstufe Klasse 1: Zehnerübergang frei, Silbenlesen mit sch, ei, au, Zahlenmauern bis 20, Präpositionen lesen, Rechengeschichten mit Wegnehmen, Konsonantenhäufungen schreiben, Minus mit der „kleinen Schwester“ (17 − 4), Tunwörter, Laute weglassen.',
-      stations: [['zehnerbruecke', 3], ['silbenlesen', 4], ['zahlenmauer', 2], ['lesedetektiv', 3], ['sachrechnen', 2], ['schreibwerkstatt', 3], ['rechenrakete', 3], ['wortarten', 2], ['hoerkoenig', 3]],
+      focus: 'Meisterstufe Klasse 1: Zehnerübergang frei, Minus mit der „kleinen Schwester“ (17 − 4, ohne Übergang), Zahlenmauern bis 20, Blitzwörter, Präpositionen lesen, Rechengeschichten mit Wegnehmen, dann Minus über die 10 (13 − 5) und Aufgabenfamilien bis 20, längere Sätze bauen, Verdoppeln bis 10 + 10.',
+      stations: [['zehnerbruecke', 3], ['rechenrakete', 3], ['blitzwoerter', 3], ['zahlenmauer', 2], ['lesedetektiv', 3], ['sachrechnen', 2], ['zehnerbruecke', 4], ['aufgabenfamilie', 3], ['satzbaumeister', 2], ['verdoppeln', 2]],
     },
   ];
 
@@ -324,6 +392,7 @@
     st.done = st.done || {};
     st.chests = st.chests || {};
     st.intros = st.intros || {};
+    st.tries = st.tries && typeof st.tries === 'object' ? st.tries : {};
     return st;
   }
   /** Tages-Zustand der Tipps (gemeinsam für beide Teile, gespeichert bei Teil 1). */
@@ -341,9 +410,38 @@
   const S = (jid = 'reise') => { jid = J(jid).id; return states[jid] || (states[jid] = load(jid)); };
   const save = (jid = 'reise') => LT.store.set(J(jid).store, S(jid));
 
-  const keyOf = (game, level) => game + '@' + level;
-  /** Station aus der Liste: [spiel, stufe] oder ['film', filmId]. */
-  const parseStation = ([g, lv]) => (g === 'film' ? { game: 'film-' + lv, level: 1, kind: 'film' } : { game: g, level: lv, kind: 'game' });
+  /** Mindest-Trefferquote (auf Anhieb), ab der eine Station als geschafft gilt. */
+  const PASS_SCORE = 0.6;
+  /** Spätestens nach so vielen beendeten Runden gilt eine Station als geschafft. */
+  const MAX_TRIES = 2;
+  /** params, die den Fortschrittsschlüssel nicht verändern (Steuerung, kein anderer Inhalt). */
+  const KEY_SKIP = ['capLevel', 'bridge', 'key'];
+  /**
+   * Fortschrittsschlüssel einer Station: 'spiel@stufe' bzw. mit Parametern
+   * 'spiel@stufe:zusatz'. Zusatz = params.key (falls angegeben, '' = keiner),
+   * sonst params.letters, sonst die übrigen Werte (ohne KEY_SKIP) nach Namen sortiert.
+   */
+  function stationKey(game, level, params) {
+    const base = game + '@' + level;
+    const p = params && typeof params === 'object' ? params : null;
+    if (!p) return base;
+    let extra;
+    if (p.key != null) extra = String(p.key);
+    else if (p.letters != null) extra = String(p.letters);
+    else extra = Object.keys(p).filter((k) => !KEY_SKIP.includes(k)).sort().map((k) => String(p[k])).join(',');
+    return extra ? base + ':' + extra : base;
+  }
+  const keyOf = stationKey;
+  /** Station aus der Liste: [spiel, stufe, params?] oder ['film', filmId]. */
+  const parseStation = ([g, lv, params]) => (g === 'film'
+    ? { game: 'film-' + lv, level: 1, kind: 'film', params: null }
+    : { game: g, level: lv, kind: 'game', params: params && typeof params === 'object' ? params : null });
+  /** params, die das Spiel bekommt (ohne reine Reise-Steuerung). */
+  function gameParams(params) {
+    const out = {};
+    if (params) Object.keys(params).forEach((k) => { if (k !== 'bridge' && k !== 'key') out[k] = params[k]; });
+    return out;
+  }
 
   /** Kapitel mit den vorhandenen Stationen (fehlende Spiele werden übersprungen). */
   function chapters(jid = 'reise') {
@@ -351,9 +449,35 @@
       const stations = ch.stations
         .map(parseStation)
         .filter((s) => LT.games[s.game] && LT.games[s.game].type !== 'free')
-        .map((s) => ({ game: s.game, kind: s.kind, level: U.clamp(s.level, 1, LT.games[s.game].levels || 1), key: keyOf(s.game, s.level), def: LT.games[s.game] }));
+        .map((s) => ({
+          game: s.game, kind: s.kind, level: U.clamp(s.level, 1, LT.games[s.game].levels || 1),
+          key: keyOf(s.game, s.level, s.params), params: s.params, bridge: !!(s.params && s.params.bridge),
+          def: LT.games[s.game], journey: J(jid).id,
+        }));
       return Object.assign({}, ch, { index, stations, journey: J(jid).id });
     }).filter((ch) => ch.stations.length);
+  }
+
+  /** Gespeicherter done-Wert = bestanden? ('pass'; alte Stände: true) – 'tries' = nur durchgespielt. */
+  const isPass = (v) => v === true || v === 'pass';
+  /**
+   * Brücken-Station: in Teil 1 dasselbe Spiel auf derselben Stufe BESTANDEN?
+   * Mit Buchstaben-Paket (params.letters) zählt nur genau dieses Paket, sonst jedes.
+   */
+  function part1Value(s) {
+    const d = S('reise').done;
+    const letters = s.params && s.params.letters;
+    const base = s.game + '@' + s.level;
+    const keys = letters ? [stationKey(s.game, s.level, { letters })] : Object.keys(d).filter((k) => k === base || k.startsWith(base + ':'));
+    const vals = keys.map((k) => d[k]).filter(Boolean);
+    return vals.some(isPass) ? 'pass' : vals.length ? 'tries' : null;
+  }
+  const doneInPart1 = (s) => part1Value(s) === 'pass';
+  /** Brücken-Station, die in Teil 1 nur durchgespielt (nicht bestanden) wurde? */
+  const onlyTriedInPart1 = (s) => part1Value(s) === 'tries';
+  /** Station geschafft (eigener Fortschritt, bei Brücken-Stationen auch aus Teil 1). */
+  function isDone(st, s) {
+    return !!st.done[s.key] || (s.bridge && s.journey !== 'reise' && doneInPart1(s));
   }
 
   /** Vollständige Lage eines Teils der Reise: Status je Kapitel und Station. */
@@ -361,19 +485,31 @@
     const st = S(jid);
     const chs = chapters(jid);
     let current = null; // { chapter, station | 'chest' }
+    const p1 = jid !== 'reise' && part1Done();
     chs.forEach((ch, i) => {
-      ch.unlocked = i === 0 || !!st.chests[chs[i - 1].id];
-      ch.opened = !!st.chests[ch.id];
-      ch.doneCount = ch.stations.filter((s) => st.done[s.key]).length;
+      // Brücken-Kapitel: nach geschafftem Teil 1 übersprungen (ohne Kiste) – aber nicht, solange
+      // eine seiner Stationen in Teil 1 nur durchgespielt wurde ('tries', unter 60 %): Dann bleibt es
+      // das aktuelle Kapitel, und genau diese Grundlagen (alles nicht Bestandene) kommen nochmal.
+      // (Alte Stände kennen kein 'tries' – wer Teil 1 dort geschafft hat, überspringt es weiter.)
+      ch.skipped = !!(ch.bridge && p1 && !st.chests[ch.id] && !ch.stations.some((s) => !st.done[s.key] && onlyTriedInPart1(s)));
+      ch.opened = !!st.chests[ch.id] || ch.skipped;
+      // Ein schon erreichtes Kapitel bleibt erreichbar, auch wenn davor neue Stationen
+      // oder ein neues Kapitel dazugekommen sind (geänderte Stationslisten, alte Spielstände).
+      ch.reached = !!(st.chests[ch.id] || st.intros[ch.id]);
+      ch.unlocked = i === 0 || chs[i - 1].opened || ch.reached;
+      ch.doneCount = ch.stations.filter((s) => isDone(st, s)).length;
       ch.complete = ch.doneCount === ch.stations.length;
-      const firstOpen = ch.stations.findIndex((s) => !st.done[s.key]);
+      const isCur = !current && ch.unlocked && !ch.opened;
+      const firstOpen = ch.stations.findIndex((s) => !isDone(st, s));
       ch.stations.forEach((s, k) => {
-        if (st.done[s.key]) s.state = 'done';
+        if (isDone(st, s)) s.state = 'done';
         else if (!ch.unlocked) s.state = 'locked';
         else if (ch.opened) s.state = 'open'; // nachträglich hinzugekommenes Spiel in einem fertigen Kapitel
-        else s.state = k === firstOpen ? 'current' : 'locked';
+        else if (k === firstOpen) s.state = isCur ? 'current' : 'open';
+        else s.state = 'locked';
+        s.tries = st.tries[s.key] || 0;
       });
-      if (!current && ch.unlocked && !ch.opened) {
+      if (isCur) {
         ch.isCurrent = true;
         current = { chapter: ch, station: ch.complete ? 'chest' : ch.stations[firstOpen] };
       }
@@ -384,7 +520,7 @@
       chapters: chs,
       current,
       total: all.length,
-      done: all.filter((s) => st.done[s.key]).length,
+      done: all.filter((s) => isDone(st, s)).length,
       finished: !current,
     };
   }
@@ -398,6 +534,53 @@
   function schoolUnlocked() {
     const s = LT.progress && LT.progress.settings ? LT.progress.settings() : {};
     return s.stage === 'klasse1' || part1Done();
+  }
+
+  /* ------------------------------------------------------------------
+     Voraussetzungen fürs freie Spiel (weich: sortieren und Tagesabenteuer, nie sperren)
+     spiel: [[vorher-spiel, mindest-stufe], …] – erfüllt, wenn JEDE Voraussetzung erfüllt ist:
+     das Vorher-Spiel wurde auf dieser Stufe (oder höher) gespielt bzw. die Stufe erreicht,
+     oder eine Reise-Station dieses Spiels ab dieser Stufe ist geschafft.
+     ------------------------------------------------------------------ */
+  const REQUIRES = {
+    'erstes-lesen': [['buchstaben', 1]],
+    buchstaben: [['anlaut', 1]],
+    rechnen: [['zahlenhaus', 1]],
+    'zahlenhaus': [['zaehlen', 2]],
+    'silbenlesen': [['buchstaben', 3]],
+    'blitzwoerter': [['buchstaben', 3]],
+    'lesedetektiv': [['silbenlesen', 2]],
+    'schreibwerkstatt': [['anlaut', 3]],
+    'satzbaumeister': [['blitzwoerter', 1]],
+    'rechenrakete': [['zehnerfeld', 3]],
+    'zehnerbruecke': [['zahlenhaus', 3], ['zehnerfeld', 1]],
+    'zahlenmauer': [['rechnen', 2]],
+    'aufgabenfamilie': [['rechnen', 3]],
+    'sachrechnen': [['rechnen', 2]],
+    'uhr': [['zahlen-erkennen', 2]],
+  };
+  /** Wurde gameId mindestens auf Stufe level gespielt (Fortschritt oder Reise-Station)? */
+  function reachedLevel(gameId, level) {
+    const P = LT.progress;
+    const rec = P && P.profile && P.profile.games ? P.profile.games[gameId] : null;
+    if (rec && rec.rounds > 0) {
+      if ((rec.maxLevelReached || rec.level || 1) >= level) return true;
+      if ((rec.history || []).some((h) => h && h.level >= level)) return true;
+    }
+    return JOURNEY_IDS.some((jid) => {
+      const d = S(jid).done;
+      return Object.keys(d).some((k) => {
+        if (!d[k]) return false;
+        const m = /^(.+)@(\d+)/.exec(k);
+        return !!m && m[1] === gameId && Number(m[2]) >= level;
+      });
+    });
+  }
+  /** { ready, missing: [[spiel, stufe], …] } – Voraussetzungen von gameId erfüllt? */
+  function readiness(gameId) {
+    const req = (REQUIRES[gameId] || []).filter(([g]) => LT.games[g]);
+    const missing = req.filter(([g, lv]) => !reachedLevel(g, lv));
+    return { ready: !missing.length, missing };
   }
 
   /* ------------------------------------------------------------------
@@ -512,7 +695,7 @@
       title: (film ? 'Film: ' : '') + s.def.title,
       data: { key: s.key },
       style: { '--world': area ? area.color : ch.color },
-      on: { click: () => onStation(s, btn) },
+      on: { click: () => onStation(s, btn, ch) },
     },
       U.emoji(s.def.icon, 'reise-st-icon'),
       film ? el('span.reise-film-badge.emoji', { 'aria-hidden': 'true' }, '🎬') : pips,
@@ -656,6 +839,12 @@
   R.defaultJourney = () => (schoolUnlocked() ? 'schule' : 'reise');
   R.schoolUnlocked = schoolUnlocked;
   R.part1Done = part1Done;
+  R.REQUIRES = REQUIRES;
+  R.readiness = readiness;
+  R.ready = (gameId) => readiness(gameId).ready;
+  R.stationKey = stationKey;
+  R.PASS_SCORE = PASS_SCORE;
+  R.MAX_TRIES = MAX_TRIES;
   R.current = () => viewing || R.defaultJourney();
 
   /* 3D-Welt (js/world3d): vor welcher Insel steht die Kamera im jeweiligen Kapitel?
@@ -663,7 +852,7 @@
      die Abschluss-Kapitel enden bei Flos Heimatinsel bzw. im Kino (Schulfest). */
   const ISLAND_OF = {
     wald: 'welt', hof: 'zahlen', meer: 'denken', berge: 'sprache', wueste: 'formen', eis: 'werkstatt', weltall: 'wissen', schloss: 'hub',
-    klasse: 'deutsch1', buecherei: 'deutsch1', markt: 'mathe1', labor: 'wissen', garten: 'sach1', ausflug: 'welt', fest: 'kino',
+    start: 'deutsch1', klasse: 'deutsch1', buecherei: 'deutsch1', markt: 'mathe1', labor: 'wissen', garten: 'sach1', ausflug: 'welt', fest: 'kino',
   };
   R.islandOf = (chapterId) => ISLAND_OF[chapterId] || 'hub';
 
@@ -815,6 +1004,11 @@
     const tipsHello = ts && !ts.hello && tipList.some((t) => !t.done);
     const greeted = R._greeted && R._greeted[jid];
     R._greeted = Object.assign({}, R._greeted, { [jid]: true });
+    if (cur && !st.intros[cur.chapter.id] && !cur.chapter.intro) {
+      // Kapitel ohne Einleitung (Brücke „Startklar“): nur als gesehen merken
+      st.intros[cur.chapter.id] = true;
+      save(jid);
+    }
     if (cur && !st.intros[cur.chapter.id]) {
       // Als gesehen gilt die Einleitung erst, wenn sie wirklich erscheint (siehe showIntro)
       setTimeout(() => { if (flo.isConnected) showIntro(cur.chapter, cur.chapter.index > 0); }, hopped ? 900 : 250);
@@ -851,7 +1045,15 @@
   /* ------------------------------------------------------------------
      Interaktion
      ------------------------------------------------------------------ */
-  function onStation(s, btn) {
+  function onStation(s, btn, ch) {
+    const jid = (ch && ch.journey) || s.journey || 'reise';
+    if (J(jid).part === 2 && !schoolUnlocked()) {
+      // Teil 2 nur zum Hineinschauen, solange er nicht frei ist
+      LT.sfx.play('wrong');
+      LT.ui.animate(btn, 'shake');
+      LT.speech.say(SAY.part2Locked);
+      return;
+    }
     if (s.state === 'locked') {
       LT.sfx.play('wrong');
       LT.ui.animate(btn, 'shake');
@@ -898,17 +1100,51 @@
     A.startGame(t.game, { from: 'reise' });
   };
 
-  /** Station starten (Spiel mit genau dieser Stufe). */
+  /**
+   * Spiele, deren Stufe L − 1 DIESELBE Fertigkeit leichter übt (kleinerer Zahlraum,
+   * weniger Auswahl, kürzere Wörter). Nur hier startet die zweite Runde einer nicht
+   * geschafften Station eine Stufe tiefer. Sonst (z. B. zehnerbruecke 4 = Minus → 3 = Plus,
+   * rechenrakete 3 = Minus → 2 = Plus, buchstaben 4 = Anlaut hören → 3 = groß/klein,
+   * Wissensreisen) bleibt die Stufe, und die Engine startet leichter (flow −1, Untergrenze
+   * = Stationsstufe) – das hilft auch den vielen Stationen auf Stufe 1.
+   */
+  const STEP_DOWN = {
+    zaehlen: [2, 3], reime: [2], anlaut: [2], blitzblick: [2], silben: [2, 3], 'zahlen-erkennen': [2],
+    'mengen-vergleich': [2], zahlenreihe: [2], memory: [2], 'bilder-sudoku': [2], rechnen: [2, 4],
+    zehnerfeld: [2], silbenlesen: [2], schreibwerkstatt: [2, 3], 'zahlen-nachbarn': [2],
+    blitzwoerter: [2, 3], zehnerbruecke: [2, 3], kaufladen: [2], aufgabenfamilie: [2],
+    zahlenmauer: [2], satzbaumeister: [2], verdoppeln: [2],
+  };
+  R.STEP_DOWN = STEP_DOWN;
+  /**
+   * Wie eine Station gespielt wird: { level, startFlow, floor }. Normal auf der
+   * Stationsstufe; nach einer nicht geschafften Runde leichter (siehe STEP_DOWN).
+   */
+  function playPlan(s, tries, done) {
+    const plain = { level: s.level, startFlow: 0, floor: 0 };
+    if (done || !tries || s.kind === 'film') return plain;
+    if (s.level > 1 && (STEP_DOWN[s.game] || []).includes(s.level)) return { level: s.level - 1, startFlow: 0, floor: 0 };
+    return { level: s.level, startFlow: -1, floor: s.level };
+  }
+
+  /** Station starten (Stationsstufe; nach einem Fehlversuch leichter, siehe playPlan). */
   R.startStation = function (s) {
-    run = { key: s.key, game: s.game, level: s.level, journey: R.current() };
+    const jid = s.journey || R.current();
+    const st = S(jid);
+    const plan = playPlan(s, st.tries[s.key] || 0, st.done[s.key]);
+    run = { key: s.key, game: s.game, level: plan.level, stationLevel: s.level, kind: s.kind, journey: jid, station: s };
     const A = LT.app;
     if (!A || !A.startGame) return;
-    A.startGame(s.game, { from: 'reise', level: s.level });
+    A.startGame(s.game, { from: 'reise', level: plan.level, params: gameParams(s.params), startFlow: plan.startFlow, floor: plan.floor });
   };
 
-  /** Von app.js nach jeder beendeten Runde aufgerufen. */
-  R.onRoundFinished = function (gameId) {
-    if (!run || run.game !== gameId) return;
+  /**
+   * Von app.js nach jeder beendeten Runde aufgerufen (result.score 0..1 oder null).
+   * Rückgabe für eine Station: { passed, done, nextLevel, startFlow, floor } – so startet
+   * „Nochmal“ (leichter, solange die Station offen bleibt, siehe playPlan); sonst null.
+   */
+  R.onRoundFinished = function (gameId, result) {
+    if (!run || run.game !== gameId) return null;
     if (run.tip) {
       const ts = tipState();
       if (!ts.done[run.tip]) {
@@ -916,14 +1152,36 @@
         justTip = true;
         save('reise');
       }
-      return;
+      return null;
     }
     const st = S(run.journey);
-    if (!st.done[run.key]) {
-      st.done[run.key] = true;
-      justDone = run.key;
+    const score = result && typeof result.score === 'number' ? result.score : null;
+    const passed = run.kind === 'film' || score == null || score >= PASS_SCORE;
+    const station = run.station || { game: run.game, level: run.stationLevel || run.level, kind: run.kind };
+    const prev = st.done[run.key];
+    const out = { passed, done: !!prev, nextLevel: run.level, startFlow: 0, floor: 0 };
+    if (prev) {
+      // schon geschafft: Wiederholen zählt nicht neu – nur „durchgespielt“ wird zu „bestanden“
+      if (passed && !isPass(prev)) { st.done[run.key] = 'pass'; save(run.journey); }
+      Object.assign(out, playPlan(station, 0, true), { nextLevel: station.level });
+    } else {
+      const tries = (st.tries[run.key] || 0) + 1;
+      if (passed || tries >= MAX_TRIES) {
+        st.done[run.key] = passed ? 'pass' : 'tries';
+        delete st.tries[run.key];
+        justDone = run.key;
+        out.done = true;
+      } else {
+        st.tries[run.key] = tries;
+      }
+      const plan = playPlan(station, out.done ? 0 : tries, out.done);
+      out.nextLevel = plan.level;
+      out.startFlow = plan.startFlow;
+      out.floor = plan.floor;
       save(run.journey);
     }
+    run.level = out.nextLevel;
+    return out;
   };
   /** Von app.js beim Verlassen eines Spiels aufgerufen, das aus der Reise kam. */
   R.onGameExit = function () {
@@ -962,6 +1220,7 @@
     const isLast = !next.current;
     // Ende von Teil 1: weiter ins Schulabenteuer
     const toSchool = isLast && jid === 'reise' && situation('schule').chapters.length > 0;
+    const story = ch.story || ch.storyText || '';
     const btn = LT.ui.button(toSchool ? 'Zum Schulabenteuer' : isLast ? 'Juhu!' : 'Weiter reisen', () => {
       ov.remove();
       LT.speech.stop();
@@ -971,7 +1230,7 @@
     const ov = LT.ui.overlay([
       el('h2', 'Schatzkiste!'),
       lid,
-      el('p.reise-story', ch.story),
+      el('p.reise-story', story),
       reward,
       el('div.actions', btn),
     ], { className: 'reise-chest-overlay' });
@@ -990,7 +1249,7 @@
       }
       btn.disabled = false;
       if (LT.config.test) btn.setAttribute('data-test-station', '1');
-      await LT.speech.say(ch.story);
+      if (ch.story) await LT.speech.say(ch.story); // storyText (Brücke) wird nur angezeigt
       if (!ov.isConnected) return;
       if (sticker) {
         await LT.speech.say(SAY.sticker);
@@ -1047,7 +1306,7 @@
       total: sit.total,
       finished: sit.finished,
       chapter: sit.current ? sit.current.chapter : null,
-      chapters: sit.chapters.map((c) => ({ id: c.id, title: c.title, icon: c.icon, focus: c.focus, done: c.doneCount, total: c.stations.length, unlocked: c.unlocked, opened: c.opened, stations: c.stations.map((s) => ({ game: s.game, kind: s.kind, level: s.level, title: s.def.title, icon: s.def.icon, state: s.state })) })),
+      chapters: sit.chapters.map((c) => ({ id: c.id, title: c.title, icon: c.icon, focus: c.focus, bridge: !!c.bridge, skipped: !!c.skipped, done: c.doneCount, total: c.stations.length, unlocked: c.unlocked, opened: c.opened, stations: c.stations.map((s) => ({ game: s.game, kind: s.kind, level: s.level, key: s.key, params: s.params, title: s.def.title, icon: s.def.icon, state: s.state, tries: s.tries || 0 })) })),
       missing: jr.chapters.flatMap((c) => c.stations.map(parseStation).filter((s) => !LT.games[s.game]).map((s) => s.game)),
     };
   };
@@ -1059,7 +1318,7 @@
   R.reset = function (jid) {
     const ids = jid ? [J(jid).id] : JOURNEY_IDS;
     ids.forEach((id) => {
-      states[id] = { done: {}, chests: {}, intros: {} };
+      states[id] = { done: {}, chests: {}, intros: {}, tries: {} };
       save(id);
     });
     run = null;
@@ -1075,7 +1334,10 @@
     JOURNEY_IDS.forEach((id) => {
       const jr = J(id);
       Object.values(jr.say).forEach((v) => out.push(v));
-      jr.chapters.forEach((c) => { out.push(c.intro, c.story, SAY.reveal + ' ' + c.intro); });
+      jr.chapters.forEach((c) => {
+        if (c.intro) out.push(c.intro, SAY.reveal + ' ' + c.intro);
+        if (c.story) out.push(c.story);
+      });
       out.push(sayOf(id, 'welcome') + ' ' + SAY.tipsHello, sayOf(id, 'back') + ' ' + SAY.tipsHello);
     });
     (LT.stickers || []).forEach((s) => out.push(s.name));
@@ -1103,6 +1365,22 @@
       },
       situation,
       tips,
+      chapters,
+      stationKey,
+      /** Station (Schlüssel) wie nach dem Antippen starten. */
+      startKey(key, jid = 'reise') {
+        const s = chapters(jid).flatMap((c) => c.stations).find((x) => x.key === key);
+        if (!s) return false;
+        R.startStation(s);
+        return true;
+      },
+      /** Rundenende für die laufende Station simulieren (ohne Spiel). */
+      finish(gameId, score) { return R.onRoundFinished(gameId, { score }); },
+      state: (jid = 'reise') => S(jid),
+      /** Gespeicherten Stand neu laden (wie nach dem Neustart der App). */
+      reload() { JOURNEY_IDS.forEach((id) => { delete states[id]; }); },
+      /** Stationslisten roh (für Datenprüfungen): { reise: [[kapitelId, [station…]]…], schule: … } */
+      raw: () => ({ reise: CHAPTERS.map((c) => [c.id, c.stations]), schule: SCHOOL_CHAPTERS.map((c) => [c.id, c.stations]) }),
     };
   }
 

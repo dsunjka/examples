@@ -18,6 +18,7 @@
      Abkürzung lesen (m = Meter, h = Stunde, l = Liter …).
 
      S2.ABC / S2.abc(L)        Anlauttabelle A–Z
+     S2.ABC_PACKS              Lautpakete (Sch, Ch, Ei, Au, Eu) als eigene Felder
      S2.pic(entry, cls)        Bild eines Eintrags (Emoji oder SVG)
      S2.letter(ch, cls)        Buchstabe in Andika (var(--font))
      S2.wordNode(text, opts)   Wort in Silbenfarben mit Silbenbögen
@@ -124,6 +125,16 @@
     { L: 'Y', w: 'Yo-Yo', a: 'das', svg: 'yoyo' },
     { L: 'Z', w: 'Zebra', a: 'das', e: '🦓' },
   ];
+  /** Lautpakete (eigene Felder unter dem ABC): mehrere Buchstaben, EIN Laut.
+      Gesprochen werden nur bereits aufgenommene Sätze (dieselben wie in der
+      Schreibwerkstatt). ie fehlt noch: „ie wie bei Biene“ ist nicht aufgenommen. */
+  S2.ABC_PACKS = [
+    { L: 'Sch', w: 'Schere', e: '✂️', say: 'Sch wie bei Schere' },
+    { L: 'Ch', w: 'ich, Dach', e: '🏠', say: 'Ch wie bei ich und wie bei Dach' },
+    { L: 'Ei', w: 'Eimer', e: '🪣', say: 'Ei wie bei Eimer' },
+    { L: 'Au', w: 'Auge', e: '👁️', say: 'Au wie bei Auge' },
+    { L: 'Eu', w: 'Euro', e: '💶', say: 'Eu wie bei Euro' },
+  ];
   const byLetter = {};
   S2.ABC.forEach((x) => { byLetter[x.L] = x; });
   /** Eintrag der Anlauttabelle zu einem Buchstaben (groß oder klein). */
@@ -155,6 +166,13 @@
   S2.plain = (text) => String(text).replace(/-/g, '');
   /** Gesprochene Form: 'TO-MA-TE' → 'Tomate' */
   S2.spoken = (text) => U.cap(S2.plain(text).toLowerCase());
+  /** Ist der Satz als Ganzes aufgenommen (nicht nur Wort für Wort)? Ohne geladene Stimme: ja.
+      Für zur Laufzeit gebaute Sätze mit einer aufgenommenen Ersatzformulierung. */
+  S2.recorded = (text) => {
+    const V = LT.voice;
+    if (!V || !V.map || !V.split || !V.lookup) return true;
+    return V.split(text).every((s) => !!V.lookup(s));
+  };
 
   S2.wordNode = function (text, opts = {}) {
     const syls = S2.syllables(text);
@@ -211,33 +229,46 @@
     if (document.querySelector('.s2-abc-ov')) return;
     let token = 0; // bricht „Alle anhören“ ab
     const cells = [];
+    const says = [];
     const grid = el('div.s2-abc-grid');
-    S2.ABC.forEach((x) => {
-      const c = el('button.s2-abc-cell', { type: 'button', 'aria-label': `${x.L} wie ${x.w}` },
-        el('span.s2-abc-l', x.L, el('span.s2-abc-small', S2.lower(x.L))),
-        S2.pic(x, 's2-abc-pic'),
-        el('span.s2-abc-w', x.w)
-      );
+    function addCell(c, text) {
       c.addEventListener('click', () => {
         token++;
         cells.forEach((k) => k.classList.remove('playing'));
         LT.sfx.play('pop');
         LT.ui.animate(c, 'joy');
-        LT.speech.say(`${x.L} wie ${x.w}`);
+        LT.speech.say(text);
       });
       cells.push(c);
+      says.push(text);
       grid.appendChild(c);
+    }
+    S2.ABC.forEach((x) => {
+      addCell(el('button.s2-abc-cell', { type: 'button', 'aria-label': `${x.L} wie ${x.w}` },
+        el('span.s2-abc-l', x.L, el('span.s2-abc-small', S2.lower(x.L))),
+        S2.pic(x, 's2-abc-pic'),
+        el('span.s2-abc-w', x.w)
+      ), `${x.L} wie ${x.w}`);
+    });
+    // Lautpakete: eigene Zeile unter dem ABC
+    grid.appendChild(el('div.s2-abc-sep', U.emoji('🧩'), ' Lautpakete'));
+    S2.ABC_PACKS.forEach((x) => {
+      addCell(el('button.s2-abc-cell.s2-abc-pack', { type: 'button', 'aria-label': x.say },
+        el('span.s2-abc-l', x.L, el('span.s2-abc-small', S2.lower(x.L))),
+        U.emoji(x.e, 's2-abc-pic'),
+        el('span.s2-abc-w', x.w)
+      ), x.say);
     });
 
     async function playAll() {
       const my = ++token;
-      for (let i = 0; i < S2.ABC.length; i++) {
+      for (let i = 0; i < cells.length; i++) {
         if (my !== token || !ov.isConnected || !ctx.active) return;
         const c = cells[i];
         cells.forEach((k) => k.classList.remove('playing'));
         c.classList.add('playing');
         c.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
-        await LT.speech.say(`${S2.ABC[i].L} wie ${S2.ABC[i].w}`);
+        await LT.speech.say(says[i]);
         await ctx.sleep(150);
       }
       cells.forEach((k) => k.classList.remove('playing'));

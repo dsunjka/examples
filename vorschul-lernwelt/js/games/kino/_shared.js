@@ -304,8 +304,13 @@
           fontSize: isText(o.text) && String(o.text).length > 6 ? 'clamp(18px, 3.4vmin, 28px)' : undefined,
         }));
         const many = opts.length >= 4;
+        // Wortantworten liest Flo vorher vor (wie in den Spielen, nameFirst) – das Kind kann
+        // noch nicht lesen. Einzelne Buchstaben/Ziffern bleiben unvorgelesen (Buchstaben-
+        // bzw. Zahlwissen ist dort die Frage); alle Vorlese-Texte der Filme sind aufgenommen.
+        const words = opts.some((o) => o.text && /[A-Za-zÄÖÜäöüß]{2,}/.test(o.content));
         await ctx.choices(opts, {
           container: box,
+          nameFirst: words,
           size: opts.some((o) => o.text && o.content.length > 6) ? 'wide' : 'large',
           sayButton: opts.some((o) => o.text && o.content.length > 3),
           hintAfter: many ? 2 : 1,

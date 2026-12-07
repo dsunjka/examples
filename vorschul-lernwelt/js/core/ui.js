@@ -9,6 +9,15 @@
   const el = U.el;
 
   const UI = {};
+  /** Programmatischer Fokus ist in eingebetteten Ansichten (fremder Ursprung) vor der ersten
+      Nutzer-Aktion verboten (Chrome meldet sonst „focus-without-user-activation“ als Konsolenfehler). */
+  const canFocus = () => {
+    let top = true;
+    try { top = window.top === window; } catch (e) { top = false; }
+    if (top) return true;
+    const ua = navigator.userActivation;
+    return !ua || ua.hasBeenActive;
+  };
 
   /* ------------------------------------------------------------------
      Flo, der Fuchs – eigenes SVG-Maskottchen (blinzelt, spricht, wedelt)
@@ -242,7 +251,7 @@
       const head = screen.querySelector('.topbar .title, h1, h2');
       if (!head) return;
       if (!head.hasAttribute('tabindex')) { head.tabIndex = -1; head.style.outline = 'none'; } // nur Lesezeichen, kein Knopf: ohne Fokusrahmen
-      try { head.focus({ preventScroll: true }); } catch (e) { /* egal */ }
+      if (canFocus()) { try { head.focus({ preventScroll: true }); } catch (e) { /* egal */ } }
     });
     return { screen, topbar };
   };
@@ -311,7 +320,7 @@
     UI.guardTaps();
     // Fokus in den Dialog (der Knopf dahinter bliebe sonst fokussiert)
     const first = ov.querySelector(FOCUSABLE);
-    if (first) { try { first.focus({ preventScroll: true }); } catch (e) { /* egal */ } } else {
+    if (!canFocus()) { /* eingebettet ohne Nutzer-Aktion: kein Fokus-Sprung */ } else if (first) { try { first.focus({ preventScroll: true }); } catch (e) { /* egal */ } } else {
       panel.tabIndex = -1;
       try { panel.focus({ preventScroll: true }); } catch (e) { /* egal */ }
     }
@@ -339,7 +348,7 @@
       const ov = UI.overlay([el('p.ask-text', question), buttons], { className: 'ask', cancel: () => finish(!no) });
       ov.addEventListener('click', (e) => { if (e.target === ov) finish(false); });
       const first = buttons.querySelector('button:last-child');
-      if (first) setTimeout(() => first.focus(), 0);
+      if (first && canFocus()) setTimeout(() => first.focus(), 0);
     });
   };
 

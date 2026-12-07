@@ -246,6 +246,7 @@
     N: 'En', O: 'O', P: 'Peh', Q: 'Ku', R: 'Err', S: 'Es', T: 'Teh', U: 'U', V: 'Vau', W: 'Weh', X: 'Ix', Y: 'Ypsilon', Z: 'Zett',
     'Ä': 'Ä', 'Ö': 'Ö', 'Ü': 'Ü',
   };
+  // Rückfall, falls die ABC-Tabelle (LT.s2) fehlt – sonst gilt anchorOf() (= ABC-Tabelle).
   // pos: Position des Buchstabens im Wort (für die Hervorhebung), meist 0 = Anlaut
   const ANCHOR = {
     A: { w: 'Affe', e: '🐒' }, B: { w: 'Banane', e: '🍌' }, C: { w: 'Computer', e: '💻' }, D: { w: 'Dino', e: '🦕' },
@@ -256,6 +257,17 @@
     U: { w: 'Ufo', e: '🛸' }, V: { w: 'Vogel', e: '🐦' }, W: { w: 'Wal', e: '🐳' }, X: { w: 'Hexe', e: '🧙', pos: 2 },
     Y: { w: 'Yoga', e: '🧘' }, Z: { w: 'Zebra', e: '🦓' },
   };
+
+  /** Anlautwort wie in der ABC-Tabelle (LT.s2, „H wie Hund“) – dieselben aufgenommenen
+      Sätze wie im ABC-Entdecker. ANCHOR bleibt Rückfall, falls LT.s2 fehlt. */
+  function anchorOf(up) {
+    const S2 = LT.s2;
+    const e = S2 && S2.abc && S2.abc(up);
+    if (e) return { w: e.w, pos: 0, pic: (cls) => S2.pic(e, cls), wie: `${up} wie ${e.w}` };
+    const a = ANCHOR[up];
+    const nm = LETTER_NAME[up];
+    return { w: a.w, pos: a.pos || 0, pic: (cls) => U.emoji(a.e, cls), wie: up === 'X' ? `${nm} wie in ${a.w}` : `${nm} wie ${a.w}` };
+  }
 
   /* Stufe 5: kurze Wörter (falls kein Name eingetragen ist) */
   const WORDS = [
@@ -717,15 +729,15 @@
     const keys = Object.keys(lower ? LOWER : CAPS).filter((k) => /^[A-Za-z]$/.test(k));
     const ch = ctx.item(keys, (k) => k, { fresh: lower ? 'spur-lower' : 'spur-caps', avoid: 8 });
     const up = ch.toUpperCase();
-    const anc = ANCHOR[up];
+    const anc = anchorOf(up);
     const nm = LETTER_NAME[up];
-    const pos = anc.pos || 0;
+    const pos = anc.pos;
     const word = el('span.spur-word',
       anc.w.slice(0, pos), el('b', anc.w.charAt(pos)), anc.w.slice(pos + 1));
-    ui.head.append(el('span.spur-glyph' + (lower ? '.lower' : ''), ch), U.emoji(anc.e, 'spur-anchor'), word);
+    ui.head.append(el('span.spur-glyph' + (lower ? '.lower' : ''), ch), anc.pic('spur-anchor'), word);
     const strokes = lower ? LOWER[ch] : CAPS[ch];
     const kind = lower ? 'kleines' : 'großes';
-    const wie = up === 'X' ? `${nm} wie in ${anc.w}` : `${nm} wie ${anc.w}`;
+    const wie = anc.wie;
     let text = `Das ist ein ${kind} ${nm}. ${wie}. Spure das ${nm} nach.`;
     const lines = strokes.filter((s) => s.length > 1).length;
     const hasDot = strokes.some((s) => s.length === 1);

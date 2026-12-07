@@ -241,9 +241,23 @@
   }
 
   /* ---------------- Stufe 4 + 5: Wochentage ---------------- */
-  function weekTrain(cur, target, showTarget) {
+  /* Jeder Waggon hat eine eigene Farbe (welt2.css .w2-day0 … .w2-day6) (Mo und Mi sehen sonst für
+     Nicht-Leser gleich aus); Antippen eines Waggons sagt seinen Tag (aufgenommene
+     Tagesnamen). Die Antwortkacheln bleiben bewusst ungefärbt – sonst ließe sich die
+     Lösung als „fehlende Farbe“ ablesen statt über die Reihenfolge der Tage. */
+  function weekTrain(cur, target, showTarget, ctx) {
     const cars = DAYS.map((d, k) => {
-      const c = el('div.w2-car' + (k >= 5 ? '.w2-weekend' : ''), el('span.w2-car-t', SHORT[k]));
+      const c = el('div.w2-car.w2-day' + k + (k >= 5 ? '.w2-weekend' : ''),
+        { role: 'button', 'aria-label': d },
+        el('span.w2-car-t', SHORT[k]), el('span.w2-car-mark', { 'aria-hidden': 'true' }));
+      if (ctx) {
+        ctx.listen(c, 'click', () => {
+          // der gesuchte Waggon verrät nichts; auf Stufe 5 nur der Ausgangstag
+          if (c.classList.contains('is-q') || (!showTarget && k !== cur && !c.classList.contains('is-done'))) return;
+          c.classList.add('w2-sing');
+          Promise.resolve(ctx.say(d, { interrupt: true })).then(() => c.classList.remove('w2-sing'));
+        });
+      }
       if (k === cur) c.classList.add('is-cur');
       if (k === target && showTarget) {
         c.classList.add('is-q');
@@ -313,7 +327,7 @@
     if (d === 0 && ans === 6) say += ' Der Sonntag ist der letzte Tag der Woche davor.';
 
     // Stufe 4: Zug zeigt Fragezeichen am Zielplatz; Stufe 5: nur der Ausgangstag ist markiert
-    const train = weekTrain(d, ans, !lv5);
+    const train = weekTrain(d, ans, !lv5, ctx);
     ctx.stage.appendChild(train);
     ctx.instruct(text);
     const wrongPool = U.shuffle([mod7(d + 2), mod7(d - 1), mod7(d + 1), mod7(d - 2), mod7(d + 3)].filter((k) => k !== ans && k !== d));

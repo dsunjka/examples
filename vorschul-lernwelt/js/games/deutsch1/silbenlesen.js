@@ -16,7 +16,9 @@
    - Gegen Buchstabe-für-Buchstabe ohne Verschleifen: Flo spricht die Silben
      einzeln vor („Ro … se“) und das Kind schwingt sie selbst zusammen.
    - Stufen:
-       1  zweisilbig, offene Silben, lautgetreu (Ma-ma, Ro-se, So-fa)
+       1  zweisilbig, offene Silben, lautgetreu (Ma-ma, Ro-se, So-fa) –
+          ohne Z und ohne Mitlaut-Häufungen (Ze-bra steht jetzt in Stufe 3);
+          Ju-do entfällt (die Silbe „Ju“ ist nicht aufgenommen)
        2  dreisilbig (To-ma-te, Ba-na-ne, Ra-ke-te)
        3  geschlossene Silben (Kat-ze, Tul-pe, Hams-ter)
        4  Silben-Baustelle: zum Bild (Wort wird NICHT vorgesagt) das Wort aus
@@ -43,9 +45,9 @@
     1: [
       ['Ma-ma', '👩', 'die'], ['Pa-pa', '👨', 'der'], ['O-ma', '👵', 'die'], ['O-pa', '👴', 'der'],
       ['Ro-se', '🌹', 'die'], ['Na-se', '👃', 'die'], ['Ho-se', '👖', 'die'], ['Do-se', '🥫', 'die'],
-      ['Ha-se', '🐰', 'der'], ['Ze-bra', '🦓', 'das'], ['So-fa', '🛋️', 'das'], ['La-ma', '🦙', 'das'],
+      ['Ha-se', '🐰', 'der'], ['So-fa', '🛋️', 'das'], ['La-ma', '🦙', 'das'],
       ['Ki-wi', '🥝', 'die'], ['Lu-pe', '🔍', 'die'], ['Di-no', '🦕', 'der'], ['Ka-nu', '🛶', 'das'],
-      ['Ju-do', '🥋', 'das'], ['Li-mo', '🥤', 'die'], ['Ku-li', '🖊️', 'der'], ['Mo-fa', '🛵', 'das'],
+      ['Li-mo', '🥤', 'die'], ['Ku-li', '🖊️', 'der'], ['Mo-fa', '🛵', 'das'],
     ],
     2: [
       ['To-ma-te', '🍅', 'die'], ['Ba-na-ne', '🍌', 'die'], ['Ra-ke-te', '🚀', 'die'], ['Me-lo-ne', '🍉', 'die'],
@@ -58,6 +60,8 @@
       ['Tas-se', '☕', 'die'], ['Pal-me', '🌴', 'die'], ['Pan-da', '🐼', 'der'], ['Pin-sel', '🖌️', 'der'],
       ['Bir-ne', '🍐', 'die'], ['Bril-le', '👓', 'die'], ['Wol-ke', '☁️', 'die'], ['Wür-fel', '🎲', 'der'],
       ['Gur-ke', '🥒', 'die'], ['Mas-ke', '🎭', 'die'], ['Ap-fel', '🍎', 'der'], ['Kof-fer', '🧳', 'der'],
+      // Ze-bra: Z (gesprochen „ts“) + Mitlaut-Häufung br – darum nicht mehr in Stufe 1
+      ['Ze-bra', '🦓', 'das'],
     ],
     4: [
       ['Schu-le', '🏫', 'die'], ['Sche-re', '✂️', 'die'], ['Ta-sche', '👜', 'die'], ['Fla-sche', '🍾', 'die'],
@@ -97,6 +101,9 @@
     const words = t.replace(/[.!?]$/, '').split(' ');
     SENTENCES.push({ t, scene, si, k: plain(t), words, punct: t.slice(-1) });
   }));
+
+  /** Wortlisten je Stufe (für Tests/Messungen): ['Ma-ma', …] */
+  const wordsFor = (level) => (WORDS[level] || []).map((w) => w.t);
 
   const KIND = (l) => (l <= 3 ? 'read' : l === 4 ? 'build' : 'sent');
   const lvOf = (ctx) => (KIND(ctx.taskLevel) === KIND(ctx.level) ? ctx.taskLevel : ctx.level);
@@ -546,6 +553,7 @@
     levels: 5,
     rounds: 6,
     type: 'tasks',
+    wordsFor,
     intro: 'Wir lesen mit Silben! Die Silben sind bunt: blau und rot.',
     parent: {
       skill: 'Silbenlesen und Synthese (Silbenmethode, Klasse 1)',

@@ -184,10 +184,10 @@
       }
       return p;
     }
-    // miss
+    // miss – Einstieg (erste zwei Aufgaben) und nach Fehlern nur „bis 10“ (Zehnerfreunde)
     const p = [];
     if (flow <= 0) range(2, 9).forEach((n) => p.push({ kind, n, goal: 10, key: `${n} bis 10` }));
-    if (flow >= 0) range(11, 19).forEach((n) => p.push({ kind, n, goal: 20, key: `${n} bis 20` }));
+    if (flow > 0 || (flow === 0 && index >= 2)) range(11, 19).forEach((n) => p.push({ kind, n, goal: 20, key: `${n} bis 20` }));
     if (flow > 0) range(6, 9).forEach((n) => p.push({ kind, n, goal: 20, key: `${n} bis 20` }));
     return p;
   }
@@ -247,7 +247,10 @@
     },
 
     async task(ctx) {
-      const level = ctx.taskLevel;
+      // Stufe 5 nach Fehlern: NICHT auf Stufe 4 (Zehnerübergang 7 + 6 – das ist schwerer),
+      // sondern weiter „Wie viele fehlen bis 10?“ (poolFor mit flow < 0 = nur bis 10).
+      const easeMiss = ctx.level === 5 && ctx.taskLevel === 4 && ctx.flow < 0;
+      const level = easeMiss ? 5 : ctx.taskLevel;
       const kind = kindFor(level, ctx.index);
       if (ctx.index === 0) introduced = new Set();
       if (!introduced.has(level)) {

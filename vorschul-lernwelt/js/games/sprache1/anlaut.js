@@ -23,6 +23,8 @@
           F/W, S/Sch/Z, L/R)
        5  Buchstabe zum Anlaut ohne Bildhilfe, 4 Buchstaben, auch ähnliche
           Laute, Sch und Selbstlaute (A, E, I, O, U)
+   - Reise-Paket (Stufen 3, 5): ctx.params.letters = 'MAOL' → Ziel und Ablenker
+     nur aus diesen Buchstaben (Ziel bevorzugt ein Mitlaut des Pakets).
    - Hilfe-Leiter: Flo stellt die beiden Wörter gegenüber („Mond – Kuh. Das
      klingt am Anfang anders.“) → Denkanstoß („Sag Mond ganz langsam und hör
      auf den Anfang …“) → Flo zeigt und begründet die Lösung.
@@ -72,6 +74,19 @@
     return out;
   }
   const wordOf = (L, avoid = []) => U.pick(FAM[L].filter((x) => !avoid.includes(x)));
+  /** Ist der Satz als Ganzes aufgenommen? (ohne geladene Stimme: ja) */
+  function recorded(text) {
+    const V = LT.voice;
+    if (!V || !V.map || !V.split || !V.lookup) return true;
+    return V.split(text).every((s) => !!V.lookup(s));
+  }
+  /** Schlüsselwort für ein Reise-Paket: bevorzugt Wörter, deren Kachel- und
+      Hilfesatz („A wie Affe“, „Das ist das A, wie Affe.“) ganz aufgenommen sind. */
+  function keyWordOf(L, avoid) {
+    const cand = FAM[L].filter((x) => !avoid.includes(x));
+    const rec = cand.filter((x) => recorded(`${L} wie ${x.w}`) && recorded(`Das ist das ${L}, wie ${x.w}.`));
+    return U.pick(rec.length ? rec : cand);
+  }
 
   const INTRO = {
     1: 'Wir hören ganz genau auf den Anfang von Wörtern! Hör gut zu.',
@@ -132,19 +147,63 @@
   /* ------------------------------------------------------------------
      Buchstabe zum Anlaut (Stufen 3, 5)
      ------------------------------------------------------------------ */
-  async function letterTask(ctx, lv) {
-    const T = ctx.item(lv === 3 && U.chance(0.8) ? CONS : LETTERS, (L) => L, { avoid: lv === 3 ? 5 : 6 });
-    const prompt = wordOf(T);
-    let others;
-    if (lv === 3) {
-      others = clearContrasts(T, 2, CONS);
-    } else {
-      const sims = U.shuffle((SIMILAR[T] || []).filter((s) => LETTERS.includes(s))).slice(0, 2);
-      others = sims.concat(clearContrasts(T, 3 - sims.length, LETTERS.filter((L) => !sims.includes(L))));
+  /* Reise-Paket: ctx.params.letters (z. B. 'MAOL') – nur eingeführte Buchstaben.
+     Nur Buchstaben mit mindestens zwei eindeutigen Anlautbildern (Ziel + Schlüsselwort);
+     „SCH“ im Paket zählt als Sch. Ohne (brauchbares) Paket: null → bisheriges Verhalten. */
+  function paramPack(ctx) {
+    const raw = ctx && ctx.params && ctx.params.letters;
+    if (!raw) return null;
+    const set = [];
+    const s = String(raw).toUpperCase();
+    for (let i = 0; i < s.length; i++) {
+      let L = s[i];
+      if (s.startsWith('SCH', i)) { L = 'Sch'; i += 2; }
+      if (LETTERS.includes(L) && !set.includes(L)) set.push(L);
     }
+    return set.length ? set : null;
+  }
+
+  /** n Ablenker: zuerst klar verschiedene aus dem Paket, dann übrige Paket-Buchstaben
+      (≠ Ziel), erst zuletzt klar verschiedene Mitlaute außerhalb des Pakets. */
+  function packOthers(T, n, pack) {
+    const out = clearContrasts(T, n, pack);
+    U.shuffle(pack).forEach((L) => { if (out.length < n && L !== T && !out.includes(L)) out.push(L); });
+    if (out.length < n) {
+      clearContrasts(T, n, CONS.filter((L) => !out.includes(L) && !out.some((o) => isSim(o, L))))
+        .forEach((L) => { if (out.length < n) out.push(L); });
+    }
+    return out.slice(0, n);
+  }
+
+  async function letterTask(ctx, lv) {
+    const pack = paramPack(ctx);
+    let T;
+    let others;
+    if (pack) {
+      // Ziel bevorzugt aus den Mitlauten des Pakets (Selbstlaute nur, wenn keiner da ist)
+      const packCons = pack.filter((L) => !VOWELS.includes(L));
+      T = ctx.item(packCons.length ? packCons : pack, (L) => L, { avoid: Math.min(lv === 3 ? 5 : 6, Math.max(0, (packCons.length || pack.length) - 1)) });
+      if (lv === 3) {
+        others = packOthers(T, 2, pack);
+      } else {
+        const sims = U.shuffle((SIMILAR[T] || []).filter((s) => pack.includes(s))).slice(0, 2);
+        others = sims.concat(packOthers(T, 3 - sims.length, pack.filter((L) => !sims.includes(L))));
+      }
+    } else {
+      T = ctx.item(lv === 3 && U.chance(0.8) ? CONS : LETTERS, (L) => L, { avoid: lv === 3 ? 5 : 6 });
+      if (lv === 3) {
+        others = clearContrasts(T, 2, CONS);
+      } else {
+        const sims = U.shuffle((SIMILAR[T] || []).filter((s) => LETTERS.includes(s))).slice(0, 2);
+        others = sims.concat(clearContrasts(T, 3 - sims.length, LETTERS.filter((L) => !sims.includes(L))));
+      }
+    }
+    // Reise-Paket: bevorzugt Bildwörter, deren Sätze ganz aufgenommen sind (nicht Wort für Wort)
+    const prompt = pack ? (U.pick(FAM[T].filter((x) => recorded(`Mit welchem Buchstaben fängt ${x.w} an?`)
+      && recorded(`${x.w} fängt mit ${T} an. ${T} wie ${x.w}!`) && recorded(`${x.w} fängt anders an.`))) || wordOf(T)) : wordOf(T);
     // Schlüsselwort je Buchstabe („M wie Mond“) – nie das gefragte Wort selbst
     const key = {};
-    [T].concat(others).forEach((L) => { key[L] = wordOf(L, [prompt]); });
+    [T].concat(others).forEach((L) => { key[L] = pack ? keyWordOf(L, [prompt]) : wordOf(L, [prompt]); });
 
     // Ohne geschriebenes Wort: Sonst könnte das Kind den ersten Buchstaben
     // einfach optisch vergleichen, statt auf den Anlaut zu hören.
@@ -163,7 +222,7 @@
       correctSay: () => `Richtig! ${prompt.w} fängt mit ${T} an. ${T} wie ${prompt.w}!`,
       explain: (it) => `Das ist das ${it.L}, wie ${key[it.L].w}. ${prompt.w} fängt anders an.`,
       hintSay: () => (lv === 3
-        ? `Hör auf die Bilder bei den Buchstaben. Welches fängt so an wie ${prompt.w}?`
+        ? `Hör auf die Bilder bei den Buchstaben. Welches Bild fängt so an wie ${prompt.w}?`
         : `Sag ${prompt.w} ganz langsam. Welcher Buchstabe klingt am Anfang genauso?`),
       modelSay: () => `Schau: ${prompt.w} fängt mit ${T} an. ${T} wie ${key[T].w}.`,
       onCorrect: () => LT.ui.animate(card, 'joy'),
