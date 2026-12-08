@@ -54,7 +54,9 @@
    Freies Spiel (P10, weich gelenkt): REQUIRES nennt kleine Voraussetzungen
    (z. B. erstes-lesen ← buchstaben 1). R.ready(spiel) sagt, ob sie erfüllt
    sind; app.js sortiert „noch nicht bereite“ Spiele nach hinten (🌱) und das
-   Tagesabenteuer wählt nur bereite Spiele – gesperrt wird nichts.
+   Tagesabenteuer wählt nur bereite Spiele – gesperrt wird nichts. Tippt das
+   Kind auf der Insel ein 🌱-Spiel an, sagt Flo vorher einmal pro Spiel und Tag
+   einen kurzen Tipp (R.sproutHint, alle Sätze: R.sproutTexts()).
 
    ALLE gesprochenen Sätze sind feste Texte (vorab aufgenommene Stimme).
    ========================================================================== */
@@ -76,7 +78,8 @@
      Buchstaben-Lehrgang (Teil 1), Pakete mit höchstens 5 Buchstaben (bei 5 Aufgaben je Runde
      ist so jeder Buchstabe einmal Ziel): Paket 1 M A O L (Berge) → Laut→Buchstabe mit Anlautbild
      (Wüste) → Paket 2 S I E U (Eiswelt) → Paket 3 R N T H, Wiederholung aller zwölf und Anlaut
-     hören → Buchstabe (Weltraum) → Groß/klein, erstes Lesen nur mit diesen zwölf Buchstaben,
+     hören → Buchstabe (Weltraum) → Groß/klein, Silben bauen (Laute zusammenschieben), erstes
+     Lesen nur mit diesen zwölf Buchstaben,
      Paket 4 P D K F W (Schloss). Schulstart: Groß/klein mit 16 Buchstaben (Teil 2, Klasse).
      ------------------------------------------------------------------ */
   const LETTERS_P1 = 'MAOLSIEURNTH';
@@ -88,6 +91,22 @@
   // Wiederholung der zwölf Buchstaben (Weltraum): Schlüssel bleibt 'buchstaben@1' – genau diese
   // zwölf (FREQ) übte die frühere Weltraum-Station ohne Paket (alte Stände bleiben geschafft).
   const ABC12 = { letters: LETTERS_P1, key: '' };
+  /**
+   * Spiele, deren Stufe L − 1 DIESELBE Fertigkeit leichter übt (kleinerer Zahlraum,
+   * weniger Auswahl, kürzere Wörter). Nur hier startet die zweite Runde einer nicht
+   * geschafften Station eine Stufe tiefer. Sonst (z. B. zehnerbruecke 4 = Minus → 3 = Plus,
+   * rechenrakete 3 = Minus → 2 = Plus, buchstaben 4 = Anlaut hören → 3 = groß/klein,
+   * Wissensreisen) bleibt die Stufe, und die Engine startet leichter (flow −1, Untergrenze
+   * = Stationsstufe) – das hilft auch den vielen Stationen auf Stufe 1.
+   * Steht bewusst oben: playPlan liest sie, also nie vor ihrer Initialisierung (TDZ).
+   */
+  const STEP_DOWN = {
+    zaehlen: [2, 3], reime: [2], anlaut: [2], blitzblick: [2], silben: [2, 3], 'zahlen-erkennen': [2],
+    'mengen-vergleich': [2], zahlenreihe: [2], memory: [2], 'bilder-sudoku': [2], rechnen: [2, 4],
+    zehnerfeld: [2], silbenlesen: [2], schreibwerkstatt: [2, 3], 'zahlen-nachbarn': [2],
+    blitzwoerter: [2, 3], zehnerbruecke: [2, 3], kaufladen: [2], aufgabenfamilie: [2],
+    zahlenmauer: [2], satzbaumeister: [2], verdoppeln: [2],
+  };
   const B = { bridge: true };
   const CAP = { capLevel: true };
   const BCAP = { bridge: true, capLevel: true };
@@ -149,7 +168,7 @@
       deco: ['🐪', '🌵', '☀️', '🦎', '🌴', '🦂'],
       intro: 'Wir sind in der Wüste. Hier ist es heiß und sandig. Die Kamele zeigen uns den Weg zur Oase.',
       story: 'Geschafft, wir haben die Oase gefunden! Das Kamel freut sich über das frische Wasser. Im Sand hast du eine Schatzkiste entdeckt. Jetzt wird es kalt, wir reisen in die Eiswelt!',
-      focus: 'Spirale: Ziffern bis 10 und die Schmetterlings-Reise auf Stufe 2 (Fachbegriffe als Grundlage für die Experten-Stufe im Schloss). Buchstaben-Lehrgang: zum gehörten Anlaut den Buchstaben wählen (Anlautbild, nur M, A, O, L). Neu: was in unserem Körper passiert, zeitliche Reihenfolgen, Tonfolgen merken, Dinosaurier, Zahlzerlegung und Punkte verbinden.',
+      focus: 'Spirale: Ziffern bis 10 und die Schmetterlings-Reise auf Stufe 2 (Fachbegriffe). Buchstaben-Lehrgang: zum gehörten Anlaut den Buchstaben wählen (Anlautbild, nur M, A, O, L). Neu: was in unserem Körper passiert, zeitliche Reihenfolgen, Tonfolgen merken, Dinosaurier, Zahlzerlegung und Punkte verbinden.',
       stations: [['zahlen-erkennen', 2], ['anlaut', 3, { letters: 'MAOL' }], ['w-koerper-innen', 1], ['reihenfolge', 1], ['w-schmetterling', 2], ['toene-merken', 1], ['w-dinos', 1], ['zahlenhaus', 1], ['punkte-verbinden', 1]],
     },
     {
@@ -185,8 +204,8 @@
       deco: ['👑', '📚', '🔭', '🎈', '🦄', '🎺'],
       intro: 'Wir sind am Schloss des Wissens. Hier warten die schwierigsten Rätsel der ganzen Reise. Du hast schon so viel gelernt, du schaffst das!',
       story: 'Hurra, du hast die ganze Reise geschafft! Im Schloss des Wissens feiern alle ein großes Fest. Du hast so viel gelernt und nie aufgegeben. Dafür bekommst du den größten Schatz!',
-      focus: 'Meisterstufe: Helfer und Notruf, Rechnen (Plus bis 10) und Bilder-Sudoku auf Stufe 2, Groß- und Kleinbuchstaben der zwölf gelernten Buchstaben, erstes Lesen mit genau diesen Buchstaben, Zehnerfreunde im Zahlenhaus, die Experten-Stufe der Schmetterlings-Reise, Buchstaben-Paket 4 (P, D, K, F, W – die braucht das erste Silbenlesen in der Schule) und zum Schluss die Uhr (volle Stunden).',
-      stations: [['w-helfer', 1], ['rechnen', 2], ['buchstaben', 3, { letters: 'MAOLSIEURNTH' }], ['bilder-sudoku', 2], ['erstes-lesen', 1, LESE], ['zahlenhaus', 3, CAP], ['w-schmetterling', 3], ['buchstaben', 1, { letters: LETTERS_P4 }], ['uhr', 1]],
+      focus: 'Meisterstufe: Helfer und Notruf, Rechnen (Plus bis 10) und Bilder-Sudoku auf Stufe 2, Groß- und Kleinbuchstaben der zwölf gelernten Buchstaben, Laute zu Silben zusammenschieben (Silben bauen), erstes Lesen mit genau diesen Buchstaben, Zehnerfreunde im Zahlenhaus, Buchstaben-Paket 4 (P, D, K, F, W – die braucht das erste Silbenlesen in der Schule) und zum Schluss die Uhr (volle Stunden).',
+      stations: [['w-helfer', 1], ['rechnen', 2], ['buchstaben', 3, { letters: 'MAOLSIEURNTH' }], ['bilder-sudoku', 2], ['buchstaben', 6, { letters: LETTERS_P1 }], ['erstes-lesen', 1, LESE], ['zahlenhaus', 3, CAP], ['buchstaben', 1, { letters: LETTERS_P4 }], ['uhr', 1, CAP]],
     },
   ];
   CHAPTERS.find((c) => c.id === 'weltall').dark = true;
@@ -218,7 +237,7 @@
   const SCHOOL_CHAPTERS = [
     {
       // Brücke für Einsteiger mit „Klasse 1“ (ohne Teil 1): die Kern-Grundlagen aus Teil 1.
-      // Ohne Einleitung und ohne gesprochene Geschichte (keine neuen Sätze); wer Teil 1
+      // Einleitung und Schatzkisten-Geschichte wie die anderen Kapitel; wer Teil 1
       // geschafft hat, findet das Kapitel schon erledigt (Brücken-Stationen, Kiste übersprungen).
       id: 'start',
       title: 'Startklar',
@@ -227,9 +246,10 @@
       soft: '#fff4e0',
       deco: ['🎒', '✏️', '🔤', '🔢', '📐', '🍎'],
       bridge: true,
-      storyText: 'Prima, du bist startklar für die Schule! Jetzt beginnt dein erster Schultag.',
-      focus: 'Brücke für Einsteiger mit der Lernstufe „Klasse 1“: Anlaut → Buchstabe, Anlaut hören → Buchstabe, Silben verbinden, Zahlzerlegung bis 10 und Zehnerfreunde, Plus bis 10, erstes Lesen, die Buchstaben P, D, K, F, W. Wer Teil 1 mit sicher gelösten Runden geschafft hat, findet dieses Kapitel schon erledigt; nur „durchgespielte“ Grundlagen kommen hier nochmal.',
-      stations: [['anlaut', 3, B], ['zahlenhaus', 2, B], ['buchstaben', 4, B], ['rechnen', 1, B], ['roboter', 1, B], ['zahlenhaus', 3, BCAP], ['rechnen', 2, B], ['erstes-lesen', 1, B], ['buchstaben', 1, { letters: LETTERS_P4, bridge: true }]],
+      intro: 'Bald beginnt die Schule! Vorher packen wir zusammen deinen Schulranzen. Wir üben Buchstaben, Zahlen und das erste Lesen. Dann bist du startklar!',
+      story: 'Super, dein Schulranzen ist fertig gepackt! Du kennst schon viele Buchstaben und kannst prima rechnen. In deiner Federmappe liegt ein Schatz für dich. Jetzt beginnt dein erster Schultag!',
+      focus: 'Brücke für Einsteiger mit der Lernstufe „Klasse 1“: Anlaut → Buchstabe, Anlaut hören → Buchstabe, Silben verbinden, Zahlzerlegung bis 10 und Zehnerfreunde, Plus bis 10, Laute zu Silben zusammenschieben, erstes Lesen, die Buchstaben P, D, K, F, W. Wer Teil 1 mit sicher gelösten Runden geschafft hat, findet dieses Kapitel schon erledigt; nur „durchgespielte“ Grundlagen kommen hier nochmal.',
+      stations: [['anlaut', 3, B], ['zahlenhaus', 2, B], ['buchstaben', 4, B], ['rechnen', 1, B], ['roboter', 1, B], ['zahlenhaus', 3, BCAP], ['rechnen', 2, B], ['buchstaben', 6, { letters: LETTERS_P1, bridge: true }], ['erstes-lesen', 1, B], ['buchstaben', 1, { letters: LETTERS_P4, bridge: true }]],
     },
     {
       id: 'klasse',
@@ -842,6 +862,43 @@
   R.REQUIRES = REQUIRES;
   R.readiness = readiness;
   R.ready = (gameId) => readiness(gameId).ready;
+
+  /* ------------------------------------------------------------------
+     Flos 🌱-Tipp: Tippt das Kind im freien Spiel ein Spiel an, dessen Voraussetzung
+     fehlt, spielt es trotzdem – Flo sagt vorher einmal (pro Spiel und Tag) kurz, was
+     helfen würde. Genannt wird das (erste) fehlende Vorher-Spiel mit kindgerechtem Namen.
+     Alle möglichen Sätze: R.sproutTexts() (auch in R.speechTexts()).
+     ------------------------------------------------------------------ */
+  const SPROUT_NAMES = {
+    anlaut: 'Anlaute hören',
+    buchstaben: 'den ABC-Entdecker',
+    zahlenhaus: 'das Zahlenhaus',
+    zaehlen: 'das Zählspiel',
+    'zahlen-erkennen': 'den Zahlen-Detektiv',
+    zehnerfeld: 'den Zehnerfeld-Blitz',
+    rechnen: 'Rechengeschichten',
+    silbenlesen: 'Silben-Lesen',
+    blitzwoerter: 'Blitzwörter',
+  };
+  /** Satz für das Vorher-Spiel prevId. */
+  function sproutSay(prevId) {
+    const d = LT.games[prevId];
+    const name = SPROUT_NAMES[prevId] || (d && d.title) || prevId;
+    return `Tipp: Spiel vorher ${name}. Dann klappt das hier leichter.`;
+  }
+  /** Tipp-Satz für gameId, wenn eine Voraussetzung fehlt (sonst null) – ohne Merker. */
+  R.sproutText = function (gameId) {
+    const r = readiness(gameId);
+    return r.ready ? null : sproutSay(r.missing[0][0]);
+  };
+  /** Wie sproutText, aber höchstens einmal pro Spiel und Tag (danach null). */
+  R.sproutHint = function (gameId) {
+    const t = R.sproutText(gameId);
+    if (!t || !LT.progress.oncePerDay('sprout', gameId)) return null;
+    return t;
+  };
+  /** Alle möglichen 🌱-Sätze (ein Satz je Vorher-Spiel aus REQUIRES). */
+  R.sproutTexts = () => Array.from(new Set(Object.values(REQUIRES).flat().map(([g]) => g).filter((g) => LT.games[g]).map(sproutSay)));
   R.stationKey = stationKey;
   R.PASS_SCORE = PASS_SCORE;
   R.MAX_TRIES = MAX_TRIES;
@@ -1005,7 +1062,7 @@
     const greeted = R._greeted && R._greeted[jid];
     R._greeted = Object.assign({}, R._greeted, { [jid]: true });
     if (cur && !st.intros[cur.chapter.id] && !cur.chapter.intro) {
-      // Kapitel ohne Einleitung (Brücke „Startklar“): nur als gesehen merken
+      // Kapitel ohne Einleitung (derzeit keins; früher die Brücke „Startklar“): nur als gesehen merken
       st.intros[cur.chapter.id] = true;
       save(jid);
     }
@@ -1100,22 +1157,7 @@
     A.startGame(t.game, { from: 'reise' });
   };
 
-  /**
-   * Spiele, deren Stufe L − 1 DIESELBE Fertigkeit leichter übt (kleinerer Zahlraum,
-   * weniger Auswahl, kürzere Wörter). Nur hier startet die zweite Runde einer nicht
-   * geschafften Station eine Stufe tiefer. Sonst (z. B. zehnerbruecke 4 = Minus → 3 = Plus,
-   * rechenrakete 3 = Minus → 2 = Plus, buchstaben 4 = Anlaut hören → 3 = groß/klein,
-   * Wissensreisen) bleibt die Stufe, und die Engine startet leichter (flow −1, Untergrenze
-   * = Stationsstufe) – das hilft auch den vielen Stationen auf Stufe 1.
-   */
-  const STEP_DOWN = {
-    zaehlen: [2, 3], reime: [2], anlaut: [2], blitzblick: [2], silben: [2, 3], 'zahlen-erkennen': [2],
-    'mengen-vergleich': [2], zahlenreihe: [2], memory: [2], 'bilder-sudoku': [2], rechnen: [2, 4],
-    zehnerfeld: [2], silbenlesen: [2], schreibwerkstatt: [2, 3], 'zahlen-nachbarn': [2],
-    blitzwoerter: [2, 3], zehnerbruecke: [2, 3], kaufladen: [2], aufgabenfamilie: [2],
-    zahlenmauer: [2], satzbaumeister: [2], verdoppeln: [2],
-  };
-  R.STEP_DOWN = STEP_DOWN;
+  R.STEP_DOWN = STEP_DOWN; // Tabelle steht oben bei den Konstanten (vor jeder Benutzung)
   /**
    * Wie eine Station gespielt wird: { level, startFlow, floor }. Normal auf der
    * Stationsstufe; nach einer nicht geschafften Runde leichter (siehe STEP_DOWN).
@@ -1249,7 +1291,7 @@
       }
       btn.disabled = false;
       if (LT.config.test) btn.setAttribute('data-test-station', '1');
-      if (ch.story) await LT.speech.say(ch.story); // storyText (Brücke) wird nur angezeigt
+      if (ch.story) await LT.speech.say(ch.story); // storyText (Kapitel ohne story) wird nur angezeigt
       if (!ov.isConnected) return;
       if (sticker) {
         await LT.speech.say(SAY.sticker);
@@ -1340,6 +1382,9 @@
       });
       out.push(sayOf(id, 'welcome') + ' ' + SAY.tipsHello, sayOf(id, 'back') + ' ' + SAY.tipsHello);
     });
+    // freies Spiel: 🌱-Tipps und Flos Vormachen beim ersten Kontakt (LT.engine)
+    out.push(...R.sproutTexts());
+    if (LT.engine && LT.engine.DEMO_SAY) out.push(...LT.engine.DEMO_SAY);
     (LT.stickers || []).forEach((s) => out.push(s.name));
     return Array.from(new Set(out));
   };

@@ -336,9 +336,46 @@
   .sort-bin-basket { min-height: clamp(84px, 13vh, 170px); }
 }
 
+/* ABC-Entdecker Stufe 6: Silben bauen – zwei Lautkarten werden zusammengeschoben */
+.abc-blend { flex-direction: column; gap: 10px; }
+.abc-blend-row { display: flex; align-items: center; justify-content: center; gap: clamp(18px, 6vmin, 56px); transition: gap 0.45s ease; }
+.abc-blend-arrow { font-size: clamp(28px, 6vmin, 52px); color: var(--area); opacity: 0.7; transition: opacity 0.3s ease, width 0.45s ease; width: 1.2em; text-align: center; overflow: hidden; }
+.abc-sound-card {
+  position: relative;
+  width: clamp(96px, 19vmin, 170px);
+  height: clamp(110px, 22vmin, 190px);
+  border: 4px solid var(--area);
+  border-radius: 22px;
+  background: #fff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  box-shadow: 0 5px 0 color-mix(in srgb, var(--area) 35%, var(--edge-dark)), 0 12px 18px -10px rgba(29, 37, 80, 0.45);
+  transition: transform 0.2s ease, background 0.2s ease, border-radius 0.45s ease;
+}
+.abc-sound-card:active { transform: translateY(3px); }
+.abc-sound-card.on { background: var(--area-soft); transform: scale(1.06); }
+.s2-letter.abc-sound-letter { font-size: clamp(64px, 14vmin, 128px); color: var(--area); }
+.abc-sound-ear { position: absolute; right: 6px; bottom: 4px; font-size: clamp(18px, 3.6vmin, 30px); opacity: 0.8; }
+.abc-blend-row.joined { gap: 0; }
+.abc-blend-row.joined .abc-blend-arrow { opacity: 0; width: 0; }
+.abc-blend-row.joined .abc-sound-card:first-child { border-radius: 22px 0 0 22px; border-right-width: 2px; }
+.abc-blend-row.joined .abc-sound-card:last-child { border-radius: 0 22px 22px 0; border-left-width: 2px; }
+.abc-blend-row.on .abc-sound-card { background: var(--area-soft); }
+.abc-bubble { display: inline-flex; align-items: center; justify-content: center; width: 1.6em; height: 1.6em; border-radius: 50%; font-size: clamp(40px, 8vmin, 72px); }
+.abc-bubble-a { background: #dbeafe; }
+.abc-bubble-b { background: #fde2e4; }
+.abc-bubble-c { background: #dcfce7; }
+@media (prefers-reduced-motion: reduce) {
+  .abc-blend-row, .abc-blend-arrow, .abc-sound-card { transition: none; }
+}
+
 /* Sehr flache Querformate (Handy quer): alles etwas kompakter */
 @media (max-height: 520px) and (orientation: landscape) {
   .abc-pic { font-size: 64px; }
+  .abc-sound-card { width: 84px; height: 96px; }
+  .s2-letter.abc-sound-letter { font-size: 60px; }
   .abc-slot { width: 76px; height: 76px; }
   .sort-bin-basket { min-height: 48px; }
   .s2-word.lesen-big { font-size: clamp(32px, min(13vmin, calc(80vw / var(--n))), 90px); }

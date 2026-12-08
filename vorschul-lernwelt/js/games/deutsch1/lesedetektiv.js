@@ -1000,6 +1000,82 @@
       return WORDS.filter((x) => x.groups.some((g) => (lv === 1 ? GROUPS[g].tier === 1 : GROUPS[g].tier >= 2))).map((x) => x.w);
     },
 
+    /** Alle Sätze, die aus den Listen entstehen (Bildnamen, Anfangsbuchstaben, Vergleiche,
+        wichtige Wörter, Vorlese-Texte, Erklärungen) – für die Aufnahmeliste
+        (tools/collect-speech.js) und den voice-Test. Feste Sätze stehen im Code. */
+    speechTexts() {
+      const out = [];
+      const add = (t) => { if (t && !out.includes(t)) out.push(t); };
+      // Stufe 1 + 6: Wort → Bild
+      WORDS.forEach((x) => {
+        add(x.w);
+        add(`Das Bild heißt ${x.w}.`);
+        if (!/^(sch|ch|ei|ai|au|eu|äu|ie)/i.test(x.w)) add(`${x.w} fängt mit ${x.w[0].toUpperCase()} an.`);
+      });
+      GROUPS.forEach((g) => g.w.forEach(([t]) => g.w.forEach(([o]) => { if (o !== t) add(wordContrast(wordObj(t), wordObj(o))); })));
+      // Stufe 2 + 3: Satz → Bild (Vorlesen, wichtige Wörter mit und ohne Zusatzbild, Erklärungen)
+      const kwSay = (target, others) => add(keyPhrase(keyWords(splitWords(target), others.map(splitWords))));
+      SENTS.forEach((x) => add(x.t));
+      SENT_TARGETS.forEach((x) => {
+        const sib = SENTS.filter((o) => o.si === x.si && o !== x).map((o) => o.t);
+        kwSay(x.t, sib);
+        const ext = SENTS.find((o) => o.si !== x.si);
+        if (ext) kwSay(x.t, [...sib, ext.t]);
+      });
+      SETS.forEach((set) => add(`Aber: ${set.q}`));
+      PREPS.forEach((x) => {
+        add(x.t);
+        const sib = PREPS.filter((o) => o.a === x.a && o.place === x.place && o !== x).map((o) => o.t);
+        kwSay(x.t, sib);
+        const ext = PREPS.find((o) => o.a !== x.a && o.place === x.place && o.prep === x.prep);
+        if (ext) kwSay(x.t, [...sib, ext.t]);
+      });
+      ANIMALS.forEach((a) => { add(`${a.art} ${a.n} stimmt.`); add(`Aber wo sitzt ${a.art === 'Der' ? 'er' : 'sie'}?`); });
+      COUNTS.forEach((x) => {
+        add(x.t);
+        add(`Auf diesem Bild sind ${U.numberWord(x.n)} ${x.th.pl}.`);
+        const sib = COUNTS.filter((o) => o.th === x.th && Math.abs(o.n - x.n) <= 2 && o !== x).map((o) => o.t);
+        if (sib.length) kwSay(x.t, sib);
+        kwSay(x.t, [...sib.slice(0, 1), COUNTS.find((o) => o.n === x.n && o.th !== x.th).t]);
+      });
+      // Stufe 3c: Mal-Aufträge (Vorlesen) und Erklärungen
+      PAINTS.forEach((a) => {
+        add(`Male ${a.s.acc} ${a.c.w}.`);
+        PAINTS.forEach((b) => { if (b.s !== a.s && b.c !== a.c) add(`Male ${a.s.acc} ${a.c.w} und ${b.s.acc} ${b.c.w}.`); });
+      });
+      SHAPES.forEach((x) => {
+        const nom = x.acc.replace(/^den /, 'der ');
+        add(`Das ist ${nom}.`);
+        add(`${U.cap(nom)} ist richtig.`);
+      });
+      // Stufe 1 + 6: Vormachen („Reis. Bei Eis ist der Anfang anders. Schau, das passende Bild.“)
+      // und Bildname ohne „Das Bild heißt …“ – das Wort als eigener Satz mit Punkt
+      WORDS.forEach((x) => add(`${x.w}.`));
+      ['Schau, das passende Bild.', 'Lies jeden Buchstaben bis zum Ende.', 'Der Anfang ist anders.',
+        'Der Anfang ist anders. Schau auf den ersten Buchstaben.', 'Schau auf den ersten Buchstaben.',
+        'Der Anfang stimmt. Lies weiter bis zum Ende!'].forEach(add);
+      // Stufe 2 + 3: feste Teile der Erklärungen (diffExplain, prepTask, countTask, paintTask)
+      ['Dieses Bild passt gar nicht. Lies Wort für Wort, was da steht.',
+        'Der Anfang ist anders. Schau genau, wer im Satz etwas macht.',
+        'Lies das nächste Wort ganz genau.', 'Der Anfang stimmt. Aber lies weiter, bis zum Punkt!',
+        'Der Ort stimmt. Aber welches Tier ist es? Lies den Anfang genau.', 'Lies das kleine Wort genau.',
+        'Die Zahl stimmt. Aber was ist auf dem Bild? Lies weiter.', 'Lies das Zahlwort am Anfang genau.',
+        'Lies noch einmal: Was sollst du malen?', 'Aber welche Farbe?', 'Lies genau, was dahinter steht.',
+        'Lies das letzte Wort genau.'].forEach(add);
+      // Stufe 4: Geschichten (Vorlesen), Fragen, Erklärungen, Hilfe mit Satznummer
+      add('Lies noch einmal in der Geschichte nach.');
+      STORIES.forEach((st) => {
+        st.s.forEach(add);
+        st.q.forEach((q) => {
+          add(q.q);
+          [...q.a, q.x].forEach((a) => a && add(a.why));
+          add(`Die Antwort steht im ${ORD[q.s]} Satz. Ich lasse ihn leuchten.`);
+          add(`Ich schaue in der Geschichte nach. Im ${ORD[q.s]} Satz steht die Antwort. Darum passt diese hier.`);
+        });
+      });
+      return out;
+    },
+
     async task(ctx) {
       const lv = lvOf(ctx);
       ctx.stage.classList.add('les-stage');

@@ -42,13 +42,17 @@
        3  lange, lauttreue Wörter (zwei/drei Silben), ohne Lautpakete
        5  (angehängt) Lautpakete ei/au/eu und Dehnungs-h (EIS, MAUS, EULE, UHR …) –
           erst nach Einführung der Lautpakete (Silben-Lesen Stufe 4)
-     VASE fehlt bewusst (V spricht man hier wie F). Alle Wörter samt
-     „Das Bild heißt …“-Sätzen sind aufgenommen (js/voice). */
-  // [Wort mit Silbengrenzen, Emoji]
+     VASE fehlt bewusst (V spricht man hier wie F). Gesprochene Sätze mit Wörtern
+     (Bildname, Anfangsbuchstabe, „Da steht …“) liefert def.speechTexts() vollständig;
+     fehlt ein „… fängt mit … an.“-Satz als Aufnahme, weicht explain auf „Der Anfang
+     ist anders.“ aus (kein Zusammensetzen Wort für Wort). */
+  // [Wort mit Silbengrenzen, Emoji, (SVG-Bild aus LT.s2, falls das Emoji zu neu ist)]
   const RAW = {
     1: [
       ['O-MA', '👵'], ['MA-MA', '👩'], ['LA-MA', '🦙'], ['HUT', '🎩'], ['TOR', '🥅'],
       ['NA-SE', '👃'], ['RO-SE', '🌹'], ['HO-SE', '👖'], ['HA-SE', '🐰'],
+      // ESEL: nur E S L (gelernt); Bild als SVG – das Esel-Emoji fehlt auf älteren Geräten
+      ['E-SEL', '🫏', 'esel'],
     ],
     2: [
       ['O-PA', '👴'], ['BUS', '🚌'], ['U-FO', '🛸'], ['WAL', '🐳'], ['SO-FA', '🛋️'], ['I-GEL', '🦔'],
@@ -69,7 +73,7 @@
   };
   const WORDS = {};
   Object.keys(RAW).forEach((lv) => {
-    WORDS[lv] = RAW[lv].map(([t, e]) => ({ t, e, plain: S2.plain(t), say: S2.spoken(t) }));
+    WORDS[lv] = RAW[lv].map(([t, e, svg]) => ({ t, e, svg, plain: S2.plain(t), say: S2.spoken(t) }));
   });
   /** Lautpaket am Wortanfang? (dann NICHT „Eis fängt mit E an“ sagen) */
   const PACK_START = /^(SCH|CH|EI|AI|AU|EU|ÄU|IE)/;
@@ -169,7 +173,7 @@
       : U.pick(['Lies das Wort. Welches Bild passt dazu?', 'Was steht hier? Lies und tippe auf das passende Bild.', 'Lies genau! Welches Bild gehört zu dem Wort?']));
     if (!ctx.active) return;
 
-    const items = [target, ...others].map((w) => ({ content: w.e, correct: w === target, say: w.say, w }));
+    const items = [target, ...others].map((w) => ({ content: w.svg ? S2.pic(w) : w.e, correct: w === target, say: w.say, w }));
     await ctx.choices(items, {
       nameFirst: true,
       sayButton: true,
@@ -253,7 +257,7 @@
       skill: 'Erstes Lesen (Silbenmethode)',
       goal: 'Ihr Kind erliest selbstständig kurze, lauttreue Wörter in Großbuchstaben und ordnet ihnen ein Bild zu. Die Silben sind abwechselnd blau und rot gefärbt und mit Silbenbögen markiert – so fällt das Zusammenschleifen leichter. Das Wort wird vor der Antwort bewusst nicht vorgelesen; erst nach Fehlversuchen liest Flo die Silben vor.',
       levels: [
-        'Kurze Wörter nur aus den ersten Buchstaben M A L O I E U S R N T H (OMA, LAMA, NASE, HUT …) – 2 Bilder',
+        'Kurze Wörter nur aus den ersten Buchstaben M A L O I E U S R N T H (OMA, LAMA, NASE, ESEL, HUT …) – 2 Bilder',
         'Kurze Wörter mit weiteren Buchstaben (OPA, SOFA, IGEL, BUS, DINO …) – 3 Bilder',
         'Zwei- und dreisilbige Wörter (TOMATE, BANANE, RAKETE, KROKODIL …) – 3 Bilder',
         'Umgekehrt: Zum Bild das richtige Wort unter ähnlichen finden (MAUS/HAUS/LAUS)',
@@ -269,6 +273,30 @@
           .map((t) => ({ t, plain: S2.plain(t), say: S2.spoken(t) }));
       }
       return (WORDS[level] || []).map((w) => Object.assign({}, w));
+    },
+
+    /** Alle Sätze mit Wörtern aus den Listen (Bildnamen, Hilfe-Leiter, Silben) – für die
+        Aufnahmeliste (tools/collect-speech.js) und den voice-Test. Feste Sätze stehen im Code. */
+    speechTexts() {
+      const out = [];
+      const add = (t) => { if (!out.includes(t)) out.push(t); };
+      const sylls = (t) => S2.syllables(t).forEach((x) => add(U.cap(x.toLowerCase())));
+      [1, 2, 3, 5].forEach((lv) => WORDS[lv].forEach((w) => {
+        add(w.say);
+        sylls(w.t);
+        add(`Das Bild heißt ${w.say}.`);
+        if (!PACK_START.test(w.plain)) add(`${w.say} fängt mit ${w.plain[0]} an.`);
+      }));
+      REVERSE.forEach((w) => {
+        const indef = (w.a === 'die' ? 'eine ' : 'ein ') + w.say;
+        add(`Das ist ${indef}.`);
+        add(`Wo steht ${w.say}?`);
+        add(`Wir suchen ${w.say}.`);
+        add(`Schau, hier steht ${w.say}.`);
+        if (!PACK_START.test(S2.plain(w.t))) add(`${w.say} fängt mit ${S2.plain(w.t)[0]} an.`);
+        [w.t, ...w.d].forEach((t) => { add(`Da steht ${S2.spoken(t)}.`); add(S2.spoken(t)); sylls(t); });
+      });
+      return out;
     },
 
     async task(ctx) {

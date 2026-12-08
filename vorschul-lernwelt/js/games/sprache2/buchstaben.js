@@ -14,11 +14,23 @@
           (Hilfe: Vergleich mit dem Bildwort der Anlauttabelle)
        5  der eigene Name (Lücke füllen) – abwechselnd mit leicht
           verwechselbaren Buchstaben (b/d/p/q, M/W, E/F …) inkl. Formtipps
+       6  (angehängt) Silben bauen – echtes Lautieren: zwei Buchstabenkarten
+          (M + A); Antippen spielt den gedehnten LAUT („Mmmm.“, „Aaaa.“), nicht den
+          Buchstabennamen. Flo schiebt die Karten zusammen und dehnt die Silbe
+          („Mmmaaa.“); das Kind wählt die gehörte Silbe unter drei gesprochenen
+          („Ma“, „Mo“, „La“ – eine unterscheidet sich im Selbstlaut, eine im
+          Mitlaut). Knobel-Aufgabe (ab der 3. Aufgabe bei flow > 0): Flo spielt nur
+          die beiden Laute – das Kind schiebt sie selbst zusammen. Nur Dauerlaute
+          M L S N und die Selbstlaute A O I E U (Pakete MAOL, SIEU, RNTH);
+          T und H (Stopp-/Hauchlaut) lassen sich nicht dehnen und fehlen hier.
+          R fehlt vorerst: ein sauberes, gedehntes „rrr“ ließ sich mit der Stimme
+          nicht erzeugen (die Stimme sagt „Er“/„Rah“). Mit geprüften Aufnahmen
+          („Rrrr.“, „Rrraaa.“ …) genügt es, 'R' in BLEND_CONS aufzunehmen.
    - Hilfe-Leiter: 1. Fehler → gewählten Buchstaben benennen („Das ist das B wie
      Banane. Wir suchen …“), 2. → Denkanstoß (Formtipp bzw. Anlauttabelle),
      3. → Lösung zeigen und benennen. Lerninhalte über ctx.item: Buchstabe
-     („M“, „b“), Paar („M – m“), Anlautwort („Mond“).
-   - Reise-Pakete: ctx.params.letters (z. B. 'MAOL') begrenzt in Stufe 1–4 Ziel-
+     („M“, „b“), Paar („M – m“), Anlautwort („Mond“), Silbe („MA“).
+   - Reise-Pakete: ctx.params.letters (z. B. 'MAOL') begrenzt in Stufe 1–4 und 6 Ziel-
      und Ablenker-Buchstaben auf das Paket; zu kleine Pakete werden mit häufigen,
      NICHT verwechselbaren Buchstaben aufgefüllt. Ohne params unverändert.
    ========================================================================== */
@@ -131,12 +143,24 @@
     Y: 'Das Y sieht aus wie ein V mit einem Bein.',
     Z: 'Das Z hat oben und unten einen Strich und dazwischen eine schräge Linie.',
   };
+  /** Stufe 6 (Silben bauen): Dauerlaute, die sich dehnen lassen, und Selbstlaute.
+      Gesprochen werden eigene Laut-Aufnahmen („Mmmm.“) – NIE der Buchstabenname. */
+  const BLEND_CONS = ['M', 'L', 'S', 'N'];
+  const BLEND_VOW = ['A', 'O', 'I', 'E', 'U'];
+  /** gedehnter Laut eines Buchstabens: 'M' → 'Mmmm.' */
+  const soundOf = (L) => L + L.toLowerCase().repeat(3) + '.';
+  /** verschliffene, gedehnte Silbe: M + A → 'Mmmaaa.' */
+  const blendOf = (c, v) => c + c.toLowerCase().repeat(2) + v.toLowerCase().repeat(3) + '.';
+  /** Silbe normal gesprochen: M + A → 'Ma.' */
+  const sylOf = (c, v) => c + v.toLowerCase() + '.';
+
   /** Aufgabenart je Stufe (die Bedienung wechselt innerhalb einer Runde nie, s. S2.lv) */
-  const kindOf = (lv) => (lv <= 2 ? 'find' : lv === 3 ? 'case' : lv === 4 ? 'anlaut' : 'name');
+  const kindOf = (lv) => (lv <= 2 ? 'find' : lv === 3 ? 'case' : lv === 4 ? 'anlaut' : lv === 5 ? 'name' : 'blend');
   /** Alle Buchstaben der Verwechsel-Gruppen (Lerninhalt in Stufe 5, Schlüssel z. B. „b“) */
   const CONFUSE_ITEMS = CONFUSE.flatMap((set) => set.letters.map((ch) => ({ ch, set })));
 
   let abcIntroDone = false; // ABC-Knopf nur einmal pro Sitzung vorstellen
+  let blendIntroDone = false; // „Jeder Buchstabe hat einen Laut“ einmal pro Runde
 
   /* ---------------- Bausteine ---------------- */
 
@@ -395,6 +419,109 @@
     });
   }
 
+
+  /* ---------------- Stufe 6: Silben bauen (Laute verschleifen) ---------------- */
+
+  /** Silben aus Paket (ctx.params.letters) bzw. allen Dauerlauten × Selbstlauten. */
+  function blendPool(ctx) {
+    const pack = paramLetters(ctx);
+    let cons = BLEND_CONS;
+    let vows = BLEND_VOW;
+    if (pack) {
+      const c = BLEND_CONS.filter((x) => pack.includes(x));
+      const v = BLEND_VOW.filter((x) => pack.includes(x));
+      // genug für eine Silbe mit Selbstlaut- UND Mitlaut-Ablenker? sonst alle Dauerlaute/Selbstlaute
+      if (c.length >= 2 && v.length >= 2) { cons = c; vows = v; }
+    }
+    const out = [];
+    cons.forEach((c) => vows.forEach((v) => out.push({ c, v, key: c + v, cons, vows })));
+    return out;
+  }
+
+  /** Buchstabenkarte: Antippen spielt den gedehnten Laut. */
+  function soundCard(ctx, L) {
+    const card = el('button.abc-sound-card', { type: 'button', 'aria-label': `Laut von ${L} anhören` },
+      S2.letter(L, 'abc-sound-letter'), el('span.abc-sound-ear', U.emoji('👂')));
+    card.addEventListener('click', () => {
+      if (!ctx.active) return;
+      LT.ui.animate(card, 'joy');
+      card.classList.add('on');
+      Promise.resolve(LT.speech.say(soundOf(L))).then(() => card.classList.remove('on'));
+    });
+    return card;
+  }
+
+  async function blendTask(ctx) {
+    const pool = blendPool(ctx);
+    const t = ctx.item(pool, (x) => x.key, { avoid: Math.min(4, pool.length - 1) });
+    // Knobel-Aufgabe: Flo dehnt die Silbe NICHT vor – das Kind schiebt selbst zusammen
+    const self = ctx.flow > 0 && ctx.index >= 2;
+    const cardC = soundCard(ctx, t.c);
+    const cardV = soundCard(ctx, t.v);
+    const row = el('div.abc-blend-row', cardC, el('span.abc-blend-arrow', { 'aria-hidden': 'true' }, '⇢'), cardV);
+    const box = el('div.prompt-box.abc-blend', row);
+    ctx.stage.appendChild(box);
+
+    if (!blendIntroDone || ctx.index === 0) {
+      blendIntroDone = true;
+      await ctx.say('Jeder Buchstabe hat einen Laut. Tippe auf die Karten und hör gut zu!');
+      if (!ctx.active) return;
+    }
+    // die beiden Laute nacheinander (Karte leuchtet mit)
+    for (const [card, L] of [[cardC, t.c], [cardV, t.v]]) {
+      card.classList.add('on');
+      await ctx.say(soundOf(L));
+      card.classList.remove('on');
+      if (!ctx.active) return;
+      await ctx.sleep(200);
+    }
+    // zusammenschieben
+    row.classList.add('joined');
+    await ctx.sleep(450);
+    if (!ctx.active) return;
+    if (self) {
+      await ctx.instruct('Jetzt schiebst du die Laute zusammen! Welche Silbe ist das?');
+    } else {
+      await ctx.say('Jetzt schiebe ich die Laute zusammen.');
+      if (!ctx.active) return;
+      row.classList.add('on');
+      await ctx.say(blendOf(t.c, t.v));
+      row.classList.remove('on');
+      if (!ctx.active) return;
+      await ctx.instruct('Welche Silbe hast du gehört?');
+    }
+
+    // Ablenker: einer mit anderem Selbstlaut (Ma → Mo), einer mit anderem Mitlaut (Ma → La)
+    const otherV = U.pick(t.vows.filter((v) => v !== t.v));
+    const otherC = U.pick(t.cons.filter((c) => c !== t.c));
+    const dis = [{ c: t.c, v: otherV }, { c: otherC, v: t.v }];
+    // nach Fehlern nur zwei Silben (der Selbstlaut-Unterschied ist leichter zu hören)
+    const opts = ctx.flow < 0 ? [t, dis[0]] : [t, ...dis];
+    const COLORS = ['abc-bubble-a', 'abc-bubble-b', 'abc-bubble-c'];
+    const items = U.shuffle(opts).map((x, i) => ({
+      content: el('span.abc-bubble.' + COLORS[i], U.emoji('🗣️')),
+      correct: x === t,
+      say: sylOf(x.c, x.v),
+      aria: 'Silbe ' + (i + 1),
+      x,
+    }));
+    const blend = `${blendOf(t.c, t.v)} ${sylOf(t.c, t.v)}`;
+    await ctx.choices(items, {
+      shuffle: false,
+      nameFirst: true,
+      sayButton: true,
+      hintAfter: 2,
+      // Hilfe-Leiter: welcher Laut passt nicht (und ihn nochmal hören) → Strategie → vormachen
+      explain: (item) => (item.x.v !== t.v
+        ? `Hör genau auf den zweiten Laut. ${soundOf(t.v)}`
+        : `Hör genau auf den ersten Laut. ${soundOf(t.c)}`),
+      hintSay: 'Sprich die Laute leise nach und schieb sie zusammen.',
+      modelSay: `Hör mal genau. ${blend}`,
+      praise: false,
+      correctSay: () => S2.proc(ctx, `Richtig! ${blend}`, `Super zusammengeschoben! ${blend}`),
+    });
+  }
+
   /* ---------------- Registrierung ---------------- */
 
   LT.registerGame({
@@ -402,20 +529,39 @@
     area: 'sprache',
     title: 'ABC-Entdecker',
     icon: '🔠',
-    levels: 5,
+    levels: 6,
     rounds: 5,
     intro: 'Komm, wir entdecken Buchstaben!',
     parent: {
       skill: 'Buchstabenkenntnis & Laut-Buchstaben-Zuordnung',
-      goal: 'Ihr Kind lernt die Druckbuchstaben mit Hilfe einer Anlauttabelle kennen („M wie Maus“), ordnet Groß- und Kleinbuchstaben zu, hört Anfangslaute aus Wörtern heraus und findet die Buchstaben des eigenen Namens. Über den ABC-Knopf kann es die ganze Anlauttabelle frei erkunden.',
+      goal: 'Ihr Kind lernt die Druckbuchstaben mit Hilfe einer Anlauttabelle kennen („M wie Maus“), ordnet Groß- und Kleinbuchstaben zu, hört Anfangslaute aus Wörtern heraus, findet die Buchstaben des eigenen Namens und schiebt zum Schluss zwei Laute zu einer Silbe zusammen (M + A = Ma) – der erste Schritt zum Lesen. Über den ABC-Knopf kann es die ganze Anlauttabelle frei erkunden.',
       levels: [
         'Häufige, gut unterscheidbare Großbuchstaben (M, A, L, O, I, E …) – 3 Antworten',
         'Alle Großbuchstaben – 4 Antworten, darunter ein ähnlich aussehender',
         'Groß- und Kleinbuchstaben einander zuordnen (M ↔ m)',
         'Anlaut hören: „Mit welchem Buchstaben fängt Mond an?“ (Hilfe über die Anlauttabelle)',
         'Der eigene Name (Lücke füllen, sofern im Elternbereich eingetragen) im Wechsel mit leicht verwechselbaren Buchstaben (b/d/p/q, M/W, E/F …) inklusive Formtipps',
+        'Silben bauen: Zwei Buchstabenkarten (M + A) klingen als gedehnte Laute („mmm“, „aaa“), Flo schiebt sie zusammen („mmmaaa – Ma“) – welche Silbe war das? Nur Laute, die sich dehnen lassen (M, L, S, N und A, O, I, E, U)',
       ],
       tip: 'Gehen Sie auf Buchstabenjagd: Welche Buchstaben aus dem Namen Ihres Kindes finden Sie auf Schildern, Verpackungen oder Nummernschildern? Sprechen Sie dabei den Laut („mmm wie Maus“) statt des Buchstabennamens.',
+    },
+
+    /** Sätze der Stufe 6 (Silben bauen): Laute, gedehnte Silben, Silben, Hilfe-Leiter. */
+    speechTexts() {
+      const out = [
+        'Jeder Buchstabe hat einen Laut. Tippe auf die Karten und hör gut zu!',
+        'Jetzt schiebe ich die Laute zusammen.',
+        'Welche Silbe hast du gehört?',
+        'Jetzt schiebst du die Laute zusammen! Welche Silbe ist das?',
+        'Hör genau auf den ersten Laut.',
+        'Hör genau auf den zweiten Laut.',
+        'Sprich die Laute leise nach und schieb sie zusammen.',
+        'Hör mal genau.',
+        'Super zusammengeschoben!',
+      ];
+      [...BLEND_CONS, ...BLEND_VOW].forEach((L) => out.push(soundOf(L)));
+      BLEND_CONS.forEach((c) => BLEND_VOW.forEach((v) => out.push(blendOf(c, v), sylOf(c, v))));
+      return out;
     },
 
     async task(ctx) {
@@ -430,6 +576,7 @@
         if (!ctx.active) return;
       }
       const lv = S2.lv(ctx, kindOf);
+      if (lv >= 6) return blendTask(ctx);
       if (lv <= 2) return findLetter(ctx, lv);
       if (lv === 3) return matchCase(ctx);
       if (lv === 4) return hearAnlaut(ctx);

@@ -18,7 +18,7 @@
      Abkürzung lesen (m = Meter, h = Stunde, l = Liter …).
 
      S2.ABC / S2.abc(L)        Anlauttabelle A–Z
-     S2.ABC_PACKS              Lautpakete (Sch, Ch, Ei, Au, Eu) als eigene Felder
+     S2.ABC_PACKS              Lautpakete (Sch, Ch, Ei, Au, Eu, ie) als eigene Felder
      S2.pic(entry, cls)        Bild eines Eintrags (Emoji oder SVG)
      S2.letter(ch, cls)        Buchstabe in Andika (var(--font))
      S2.wordNode(text, opts)   Wort in Silbenfarben mit Silbenbögen
@@ -90,7 +90,23 @@
       <path d="M87 52 Q93 64 87 76" stroke="#9aa0bf" stroke-width="3" fill="none" stroke-linecap="round"/>
     </svg>`;
   }
-  const SVG = { xylofon: xylofonSVG, qualle: qualleSVG, yoyo: yoyoSVG };
+  function eselSVG() {
+    // freundlicher Esel-Kopf von vorne: lange Ohren, graues Fell, helle Schnauze
+    // (das Esel-Emoji gibt es erst seit 2022 – auf älteren Tablets fehlt es)
+    return `<svg class="s2-svg" viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+      <path d="M30 40 C18 22 16 6 24 3 C32 2 38 20 40 36 Z" fill="#8d8f9c" stroke="#5d5f6b" stroke-width="2"/>
+      <path d="M70 40 C82 22 84 6 76 3 C68 2 62 20 60 36 Z" fill="#8d8f9c" stroke="#5d5f6b" stroke-width="2"/>
+      <path d="M28 33 C22 20 22 10 25 8 C29 9 33 22 35 33 Z" fill="#f2b8c6"/>
+      <path d="M72 33 C78 20 78 10 75 8 C71 9 67 22 65 33 Z" fill="#f2b8c6"/>
+      <path d="M50 28 C68 28 76 42 74 58 C73 70 70 80 66 88 C62 96 38 96 34 88 C30 80 27 70 26 58 C24 42 32 28 50 28 Z" fill="#a3a5b2" stroke="#5d5f6b" stroke-width="2"/>
+      <path d="M44 27 C46 20 54 20 56 27 C54 33 46 33 44 27 Z" fill="#4a4c58"/>
+      <ellipse cx="50" cy="82" rx="17" ry="12" fill="#e6e1da" stroke="#5d5f6b" stroke-width="1.6"/>
+      <ellipse cx="44" cy="82" rx="2.4" ry="3.2" fill="#4a4c58"/><ellipse cx="56" cy="82" rx="2.4" ry="3.2" fill="#4a4c58"/>
+      <circle cx="39" cy="54" r="5" fill="#2b2d42"/><circle cx="40.6" cy="52.4" r="1.6" fill="#fff"/>
+      <circle cx="61" cy="54" r="5" fill="#2b2d42"/><circle cx="62.6" cy="52.4" r="1.6" fill="#fff"/>
+    </svg>`;
+  }
+  const SVG = { xylofon: xylofonSVG, qualle: qualleSVG, yoyo: yoyoSVG, esel: eselSVG };
 
   /* ------------------------------------------------------------------
      Anlauttabelle (Druckschrift A–Z)
@@ -126,20 +142,24 @@
     { L: 'Z', w: 'Zebra', a: 'das', e: '🦓' },
   ];
   /** Lautpakete (eigene Felder unter dem ABC): mehrere Buchstaben, EIN Laut.
-      Gesprochen werden nur bereits aufgenommene Sätze (dieselben wie in der
-      Schreibwerkstatt). ie fehlt noch: „ie wie bei Biene“ ist nicht aufgenommen. */
+      Gesprochen werden dieselben Sätze wie in der Schreibwerkstatt; „ie wie bei
+      Biene.“ ist eigens aufgenommen (langes i – die Stimme darf nicht „i, e“ sagen). */
   S2.ABC_PACKS = [
     { L: 'Sch', w: 'Schere', e: '✂️', say: 'Sch wie bei Schere' },
     { L: 'Ch', w: 'ich, Dach', e: '🏠', say: 'Ch wie bei ich und wie bei Dach' },
     { L: 'Ei', w: 'Eimer', e: '🪣', say: 'Ei wie bei Eimer' },
     { L: 'Au', w: 'Auge', e: '👁️', say: 'Au wie bei Auge' },
     { L: 'Eu', w: 'Euro', e: '💶', say: 'Eu wie bei Euro' },
+    { L: 'Ie', w: 'Biene', e: '🐝', say: 'ie wie bei Biene' },
   ];
   const byLetter = {};
   S2.ABC.forEach((x) => { byLetter[x.L] = x; });
   /** Eintrag der Anlauttabelle zu einem Buchstaben (groß oder klein). */
   S2.abc = (ch) => byLetter[String(ch).toUpperCase()] || null;
   S2.LETTERS = S2.ABC.map((x) => x.L);
+
+  /** Sätze der Anlauttabelle (ABC und Lautpakete) – für Aufnahmeliste und Tests. */
+  S2.abcTexts = () => [...S2.ABC.map((x) => `${x.L} wie ${x.w}`), ...S2.ABC_PACKS.map((x) => x.say), 'Das ist dein ABC. Tippe auf ein Bild und hör zu!'];
 
   /** Bild eines Eintrags: Emoji-Span oder SVG (skaliert über font-size, 1em). */
   S2.pic = function (entry, cls = '') {

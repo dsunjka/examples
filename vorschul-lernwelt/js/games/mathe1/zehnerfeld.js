@@ -20,7 +20,8 @@
        4  Zwanzigerfeld in zwei Farben (z. B. 7 rot oben + 6 blau unten):
           Wie viele zusammen? Strategie „erst die Zehn voll machen“
           (nach der Lösung wandern blaue Plättchen nach oben)
-       5  „Wie viele fehlen bis 10 / bis 20?“ (Ergänzen, Ende Klasse 1)
+       5  „Wie viele fehlen bis 10 / bis 20?“ (Ergänzen, Ende Klasse 1);
+          mit ctx.params.goal = 10 (Reise, vor dem Zehnerübergang) nur „bis 10“
    - Lerninhalte (ctx.item): 'Feld 7', 'Feld 13', 'Lege 8', 'Nachlegen 6',
      '7 + 6', '13 bis 20'.
    - Hilfe-Leiter (Antwort-Kacheln): 1. Fehler → erklärt die typische
@@ -66,6 +67,8 @@
     4: 'Jetzt gibt es rote und blaue Plättchen. Wie viele sind es zusammen? Tipp: Mach im Kopf erst die Zehn voll.',
     5: 'Jetzt wird es knifflig! Wie viele fehlen noch bis zehn oder bis zwanzig? Schau auf die leeren Kästchen.',
   };
+  /** Stufe 5 mit ctx.params.goal === 10 (Reise: „Zehnerfreunde“ vor dem Zehnerübergang): nur „bis 10“. */
+  const INTRO_GOAL10 = 'Jetzt wird es knifflig! Wie viele fehlen noch bis zehn? Schau auf die leeren Kästchen.';
   const KIND_INTRO = {
     lege: 'Jetzt legst du selbst! Tippe auf die Kästchen. Mit dem Fünferstreifen geht es schneller. Dann tippst du auf Fertig.',
     lege20: 'Jetzt legst du im Zwanzigerfeld! Mit dem Zehnerstreifen füllst du ein ganzes Feld auf einmal.',
@@ -149,7 +152,7 @@
   /* ------------------------------------------------------------------
      Pools (Lerninhalte)
      ------------------------------------------------------------------ */
-  function poolFor(kind, level, flow, index = 0) {
+  function poolFor(kind, level, flow, index = 0, goal = null) {
     if (kind === 'ten') {
       const lo = level === 1 ? 3 : 1;
       let p = range(lo, 10);
@@ -186,6 +189,12 @@
     }
     // miss – Einstieg (erste zwei Aufgaben) und nach Fehlern nur „bis 10“ (Zehnerfreunde)
     const p = [];
+    // params.goal = 10: immer nur „bis 10“ – auch bei flow > 0 und ab Aufgabe 3
+    // (Knobel-Aufgabe: die schweren Ergänzungen 1–4 mit vielen leeren Kästchen)
+    if (goal === 10) {
+      (flow > 0 ? range(1, 6) : range(2, 9)).forEach((n) => p.push({ kind, n, goal: 10, key: `${n} bis 10` }));
+      return p;
+    }
     if (flow <= 0) range(2, 9).forEach((n) => p.push({ kind, n, goal: 10, key: `${n} bis 10` }));
     if (flow > 0 || (flow === 0 && index >= 2)) range(11, 19).forEach((n) => p.push({ kind, n, goal: 20, key: `${n} bis 20` }));
     if (flow > 0) range(6, 9).forEach((n) => p.push({ kind, n, goal: 20, key: `${n} bis 20` }));
@@ -246,16 +255,29 @@
       tip: 'Spielen Sie „Blitzfinger“: Zeigen Sie kurz Finger (z. B. eine ganze Hand und zwei) und fragen Sie „Wie viele?“. Eierkartons mit 10 Mulden sind ein tolles Zehnerfeld für Zuhause. Fragen Sie nach dem Ergebnis immer: „Wie hast du das so schnell gesehen?“',
     },
 
+    /** Sätze der Stufe 5 mit params.goal = 10 (Einleitung, „… und … sind zehn.“, Erklärungen
+        nach Fehlern). Bei „bis zehn“ ist die Lösung 1–9 und jede Antwortkachel 1–10:
+        „weniger als“ kommt also mit zwei bis zehn vor, „mehr als“ mit eins bis neun. */
+    speechTexts() {
+      return [INTRO_GOAL10, 'Wie viele fehlen bis zehn?', ...range(1, 9).map((n) => missSay(n, 10)),
+        ...range(2, 10).map((k) => `Schau mal: Es fehlen weniger als ${w(k)}. Schau auf die leeren Kästchen.`),
+        ...range(1, 9).map((k) => `Schau mal: Es fehlen mehr als ${w(k)}. Schau auf die leeren Kästchen.`),
+        'Fast! So viele Plättchen sind schon da. Wir suchen die leeren Kästchen bis zehn.',
+        'Die Karte bleibt jetzt offen. Schau auf die leeren Kästchen. Eine leere Reihe sind fünf.'];
+    },
+
     async task(ctx) {
       // Stufe 5 nach Fehlern: NICHT auf Stufe 4 (Zehnerübergang 7 + 6 – das ist schwerer),
       // sondern weiter „Wie viele fehlen bis 10?“ (poolFor mit flow < 0 = nur bis 10).
       const easeMiss = ctx.level === 5 && ctx.taskLevel === 4 && ctx.flow < 0;
       const level = easeMiss ? 5 : ctx.taskLevel;
       const kind = kindFor(level, ctx.index);
+      // Reise-Station ['zehnerfeld', 5, { goal: 10 }]: nur „Wie viele fehlen bis 10?“
+      const goal = ctx.params && Number(ctx.params.goal) === 10 ? 10 : null;
       if (ctx.index === 0) introduced = new Set();
       if (!introduced.has(level)) {
         introduced.add(level);
-        await ctx.say(INTRO[level]);
+        await ctx.say(level === 5 && goal === 10 ? INTRO_GOAL10 : INTRO[level]);
         if (!ctx.active) return;
       }
       const ik = kind === 'lege' && level >= 3 ? 'lege20' : kind;
@@ -264,7 +286,7 @@
         await ctx.say(KIND_INTRO[ik]);
         if (!ctx.active) return;
       }
-      const t = ctx.item(poolFor(kind, level, ctx.flow, ctx.index), (x) => x.key, { avoid: 3 });
+      const t = ctx.item(poolFor(kind, level, ctx.flow, ctx.index, kind === 'miss' ? goal : null), (x) => x.key, { avoid: 3 });
       if (kind === 'lege' || kind === 'nach') await buildTask(ctx, t, level);
       else await blitzTask(ctx, t, level);
     },

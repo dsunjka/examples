@@ -61,7 +61,8 @@ Der große orange Knopf auf der Weltkarte öffnet einen geschwungenen Pfad durch
 - **Buchstaben-Lehrgang über mehrere Kapitel:** Reime → Silben → Anlaute (Bild) → Silben
   verbinden bleiben die Vorläufer. Dann Paket 1 **M A O L** (Berge) → Laut → Buchstabe mit
   Anlautbild (Wüste) → Paket 2 **S I E U** (Eiswelt) → Paket 3 **R N T H**, Wiederholung aller
-  zwölf und „Anlaut hören → Buchstabe“ (Weltraum) → Groß/klein und **erstes Lesen nur mit diesen
+  zwölf und „Anlaut hören → Buchstabe“ (Weltraum) → Groß/klein, **Silben bauen** (Laute zu Silben
+  zusammenschieben) und **erstes Lesen nur mit diesen
   zwölf Buchstaben**, dann Paket 4 **P D K F W** für das Silbenlesen in der Schule (Schloss).
   Neue Pakete haben höchstens fünf Buchstaben, damit bei fünf Aufgaben je Runde jeder Buchstabe
   einmal gesucht wird. Bei Stationen mit Buchstaben-Paket
@@ -83,6 +84,9 @@ Der große orange Knopf auf der Weltkarte öffnet einen geschwungenen Pfad durch
   `js/core/reise.js`, z. B. Erstes Lesen ← Buchstaben, Rechenrakete ← Zwanzigerfeld,
   Zehnerbrücke ← Zehnerfreunde) markiert noch nicht „bereite“ Spiele auf der Insel mit 🌱 und
   sortiert sie nach hinten – gesperrt wird nichts. Das Tagesabenteuer wählt bevorzugt bereite Spiele.
+  Tippt das Kind ein 🌱-Spiel trotzdem an, startet es ganz normal; Flo sagt vorher einmal pro
+  Spiel und Tag einen kurzen Tipp („Tipp: Spiel vorher den ABC-Entdecker. Dann klappt das hier
+  leichter.“). Alle möglichen Tipp-Sätze liefert `LT.reise.sproutTexts()`.
 - **Spielstände bleiben gültig:** Fortschrittsschlüssel sind `spiel@stufe` bzw.
   `spiel@stufe:paket` (z. B. `buchstaben@1:MAOL`). Geschaffte Stationen bleiben geschafft,
   neu hinzugekommene Stationen erscheinen offen, ein schon erreichtes Kapitel bleibt erreichbar.
@@ -109,7 +113,7 @@ Der große orange Knopf auf der Weltkarte öffnet einen geschwungenen Pfad durch
 | 👏 Silben klatschen | Wörter in Silben gliedern, Silbenbögen |
 | 🤖 Roboter-Sprache | Silben zu Wörtern verbinden (Synthese) |
 | 👂 Anlaute hören | Anfangslaute erkennen, Laut-Buchstaben-Zuordnung |
-| 🔠 ABC-Entdecker | Buchstaben kennen, Anlauttabelle, Groß/klein, eigener Name |
+| 🔠 ABC-Entdecker | Buchstaben kennen, Anlauttabelle (mit „ie wie bei Biene“), Groß/klein, eigener Name; Stufe 6 „Silben bauen“: gedehnte Laute (M L S N + A O I E U) hören, Flo schiebt sie zusammen, das Kind wählt die gehörte Silbe (Knobel: selbst zusammenschieben) |
 | 📖 Erstes Lesen | Lauttreue Wörter lesen (Silbenmethode blau/rot) |
 | ↔️ Gegenteile | Wortschatz: Adjektive und Gegensätze |
 | 🧺 Sortier-Profi | Oberbegriffe, Klassifizieren |
@@ -142,7 +146,7 @@ Der große orange Knopf auf der Weltkarte öffnet einen geschwungenen Pfad durch
 | 🚦 Sicher unterwegs | Verkehrserziehung für den Schulweg |
 | 🦁 Tier-Wissen | Tierlaute, Tierkinder, Lebensräume, Eigenschaften |
 | 🍂 Jahreszeiten & Tage | Jahreszeiten, Tagesablauf, Wochentage |
-| 🕐 Die Uhr | Volle und halbe Stunden ablesen und einstellen |
+| 🕐 Die Uhr | Volle und halbe Stunden ablesen und einstellen (einheitlich „kurzer Zeiger“ = Stunde, „langer Zeiger“ = Minuten) |
 
 ### ✏️ Malwerkstatt – Fein- und Graphomotorik
 | Spiel | Was geübt wird |
@@ -211,7 +215,8 @@ Teil 2 öffnet sich automatisch, wenn Teil 1 abgeschlossen ist, oder über die E
   verbinden, Zahlenhaus und Zehnerfreunde, Plus bis 10, erstes Lesen, P D K F W). Wer Teil 1
   mit bestandenen Grundlagen geschafft hat, überspringt es. Wurde eine dieser Grundlagen in
   Teil 1 nur durchgespielt (unter 60 %), kommen hier alle nicht bestandenen Grundlagen nochmal.
-  Das Kapitel hat keine gesprochene Einleitung (keine neuen Sätze).
+  Wie jedes Kapitel hat es eine gesprochene Einleitung („Bald beginnt die Schule! Vorher packen
+  wir zusammen deinen Schulranzen …“) und eine Schatzkisten-Geschichte.
 - **Lesen:** Groß- und Kleinbuchstaben der 16 gelernten Buchstaben vor dem ersten Silbenlesen
   (Silbenlesen 1 und 2 ohne Vorgriff auf die nächste Stufe); Silbenlesen 1 → 4 und
   Schreibwerkstatt 1 → 4 führen die Lautpakete (sch, ei, au, ie …) ein, **bevor** Blitzwörter
@@ -231,37 +236,44 @@ an gut belegten Erkenntnissen der Lernforschung:
    nicht zur Hürde werden. Text erscheint zusätzlich in einer Sprechblase (abschaltbar).
 2. **Adaptive Schwierigkeit (Zone der nächsten Entwicklung, Wygotski).** Eine Runde hat meist
    5 Aufgaben. Gewertet wird der *erste* Versuch: ≥ 80 % → nächste Stufe, < 50 % → leichter.
-3. **Konstruktive Fehlerkultur.** Kein Buzzer, keine roten Kreuze, keine Punktabzüge. Nach zwei
+3. **Erst zeigen, dann selbst machen (Modelllernen, Bandura).** Spielt ein Kind ein Spiel zum
+   allerersten Mal, macht Flo die erste Aufgabe einmal vor: „Schau, ich zeige es dir einmal.“ –
+   die richtige Antwort leuchtet, ein Finger zeigt darauf, Flo tippt sie an („So geht das!“).
+   Dann heißt es „Jetzt du!“ und die Runde beginnt mit voller Aufgabenzahl; die vorgemachte
+   Aufgabe zählt nicht. Bei Malen, Nachspuren, Memory, Filmen und Spielen mit eigener Bedienung
+   ohne erkennbare Lösung entfällt das. Abschaltbar im Elternbereich („Erste Aufgabe
+   vormachen“); bei „Bewegung reduzieren“ (prefers-reduced-motion) ohne Animation.
+4. **Konstruktive Fehlerkultur.** Kein Buzzer, keine roten Kreuze, keine Punktabzüge. Nach zwei
    Fehlversuchen hilft Flo mit einem echten Hinweis (z. B. gemeinsam zählen, Lösung zeigen).
    Jede Aufgabe endet mit einem Erfolgserlebnis.
-4. **Wachstumsorientiertes Lob (Dweck).** Gelobt werden Anstrengung und Strategie („Du hast
+5. **Wachstumsorientiertes Lob (Dweck).** Gelobt werden Anstrengung und Strategie („Du hast
    genau hingeschaut!“), nicht Eigenschaften. Für jede beendete Runde gibt es mindestens einen
    Stern – Dranbleiben zählt.
-5. **Konkret → bildlich → symbolisch (EIS-Prinzip, Bruner).** Zahlen erscheinen mit Mengen,
+6. **Konkret → bildlich → symbolisch (EIS-Prinzip, Bruner).** Zahlen erscheinen mit Mengen,
    Punktmustern und Fingerbildern, Buchstaben mit Anlautbildern, Rechnungen mit Geschichten.
-6. **Mathematik nach dem Entwicklungsmodell der Zahl-Größen-Verknüpfung (Krajewski):** vom
+7. **Mathematik nach dem Entwicklungsmodell der Zahl-Größen-Verknüpfung (Krajewski):** vom
    Zählen über Mengenvergleich und Zahlzerlegung hin zu ersten Rechenoperationen.
-7. **Phonologische Bewusstheit** (vgl. Würzburger Trainingsprogramm „Hören, lauschen, lernen“):
+8. **Phonologische Bewusstheit** (vgl. Würzburger Trainingsprogramm „Hören, lauschen, lernen“):
    Reime → Silben → Anlaute → Laut-Buchstaben-Zuordnung → erstes Lesen.
-8. **Exekutive Funktionen** (Arbeitsgedächtnis, kognitive Flexibilität, Inhibition) werden auf
+9. **Exekutive Funktionen** (Arbeitsgedächtnis, kognitive Flexibilität, Inhibition) werden auf
    der Denk-Insel spielerisch trainiert – sie sagen den Schulerfolg nachweislich vorher.
-9. **Verteiltes, ausgewogenes Üben.** Das *Tagesabenteuer* schlägt täglich drei Spiele aus
+10. **Verteiltes, ausgewogenes Üben.** Das *Tagesabenteuer* schlägt täglich drei Spiele aus
    verschiedenen Welten vor und bevorzugt Neues sowie Spiele mit Übungsbedarf.
-10. **Mastery-Lernpfad und Spiralcurriculum (Bruner).** *Flos Reise* ordnet die Spiele so,
+11. **Mastery-Lernpfad und Spiralcurriculum (Bruner).** *Flos Reise* ordnet die Spiele so,
     dass Fähigkeiten aufeinander aufbauen: Erst wenn eine Station geschafft ist (60 % auf Anhieb
     oder zwei Runden), öffnet sich die nächste. Inhalte kehren in späteren Kapiteln auf höherer Stufe wieder (Wiederholen mit
     wachsendem Anspruch), und die Kapitel mischen die Lernbereiche (verschachteltes Üben, das
     nachhaltiger wirkt als Block-Üben). Kleine Geschichten je Ort geben einen roten Faden.
-11. **Sachwissen mit Geschichten.** Die Wissensreisen knüpfen an die Lebenswelt an („Hast du
+12. **Sachwissen mit Geschichten.** Die Wissensreisen knüpfen an die Lebenswelt an („Hast du
     schon mal …?“), wecken Staunen („Wusstest du …?“), erklären Ursache und Wirkung („…, weil …“)
     und führen Fachbegriffe ein, die mehrfach wiederkehren (Wortschatz). Der Ablauf Entdecken →
     Verstehen → Anwenden → Sichern folgt dem Lernzyklus; Stufe 3 enthält Transferfragen
     („Was passiert, wenn …?“). Die Wissenskarten im Forscherbuch laden zum Wiederholen und
     Nacherzählen mit den Eltern ein.
-12. **Gesunde Bildschirmzeit.** Kurze Runden (2–4 Minuten), Bewegungspausen mit kleinen
+13. **Gesunde Bildschirmzeit.** Kurze Runden (2–4 Minuten), Bewegungspausen mit kleinen
     Übungen und ein optionales Tageslimit. Empfehlung: 10–20 Minuten am Stück, möglichst
     gemeinsam mit einem Erwachsenen.
-13. **Intrinsische Motivation stärken.** Sterne und ein Sticker-Album (56 Sticker) belohnen das
+14. **Intrinsische Motivation stärken.** Sterne und ein Sticker-Album (56 Sticker) belohnen das
     Dranbleiben – ohne Zeitdruck, Ranglisten oder Glücksspielmechaniken.
 
 ### Der Elternbereich
@@ -270,8 +282,8 @@ an gut belegten Erkenntnissen der Lernforschung:
   („gemeinsam üben“, „Stärken“, „noch nicht ausprobiert“), Fortschritt je Lernwelt.
 - **Lernstand:** Stufe, Runden, Quote „auf Anhieb richtig“ und Verlauf je Spiel; Stufe kann
   manuell gesetzt werden.
-- **Einstellungen:** Name, Stimme, Sprechtempo, Ton, Sprechblase, Bewegungspause, Tageslimit,
-  Fortschritt sichern/laden/zurücksetzen.
+- **Einstellungen:** Name, „Erste Aufgabe vormachen“, Stimme, Sprechtempo, Ton, Sprechblase,
+  Bewegungspause, Tageslimit, Fortschritt sichern/laden/zurücksetzen.
 - **Pädagogik:** Lernziele, Stufenbeschreibung und Alltagsideen zu jedem einzelnen Spiel.
 
 ---
@@ -335,12 +347,12 @@ node tests/smoke.js --shots=out         # Screenshots je Spiel und Stufe (mit ec
 |---|---|
 | `games` | jedes Spiel auf jeder Stufe automatisch durchspielen, ohne Konsolenfehler |
 | `app` | Weltkarte, Inseln, Flos Reise Teil 1 und 2, Kino, Forscherbuch, Album, Elternbereich |
-| `data` | Inseln ↔ Spiele, Metadaten jedes Spiels, Filme (Quiz mit genau einer richtigen Antwort, Video und Vorschaubild erreichbar), Reise-Stationen (Spiel + Stufe vorhanden, Spiralen ohne Lücke, Reihenfolge-Regeln, Buchstaben-Lehrgang vs. Wortliste von Erstes Lesen, neue Buchstaben-Pakete ≤ 5, Groß/klein nur mit eingeführten Buchstaben, P D K F W vor Silbenlesen), Sticker |
-| `unit` | Zahlwörter, Sterne/Sticker, Sterne nachtragen, Wiederholungsplan, Stufen-Grenzen, Export/Import, Rückfrage-Dialog, Dialoge und Fokus (Barrierefreiheit), Beschriftungen im Elternbereich, Doppeltipp-Schutz, Reise (Schlüssel mit params, Score < 0,6 bleibt offen und wird leichter – Stufe tiefer oder flow −1 mit Untergrenze –, 2. Runde schließt als „durchgespielt“, Ansage passt zu „Nochmal“, Startklar bei nur durchgespielten Grundlagen, ctx.params/Stufen-Deckel, alte Spielstände, Brücke, Teil 2 gesperrt, Voraussetzungen 🌱) |
+| `data` | Inseln ↔ Spiele, Metadaten jedes Spiels, Filme (Quiz mit genau einer richtigen Antwort, Video und Vorschaubild erreichbar), Reise-Stationen (Spiel + Stufe vorhanden, Spiralen ohne Lücke, Reihenfolge-Regeln, Buchstaben-Lehrgang vs. Wortliste von Erstes Lesen, neue Buchstaben-Pakete ≤ 5, Groß/klein nur mit eingeführten Buchstaben, P D K F W vor Silbenlesen, Uhr 1 gedeckelt), gesprochene Sätze (Startklar-Einleitung/-Geschichte, 🌱-Tipps, Vormachen in `speechTexts()`), Sticker |
+| `unit` | Zahlwörter, Sterne/Sticker, Sterne nachtragen, Wiederholungsplan, Stufen-Grenzen, Export/Import, Rückfrage-Dialog, Dialoge und Fokus (Barrierefreiheit), Beschriftungen im Elternbereich, Doppeltipp-Schutz, Reise (Schlüssel mit params, Score < 0,6 bleibt offen und wird leichter – Stufe tiefer oder flow −1 mit Untergrenze –, 2. Runde schließt als „durchgespielt“, Ansage passt zu „Nochmal“, Startklar bei nur durchgespielten Grundlagen, ctx.params/Stufen-Deckel, alte Spielstände, Brücke, Teil 2 gesperrt, Voraussetzungen 🌱, 🌱-Tipp gesprochen/einmal am Tag/Spiel startet trotzdem), Vormachen beim ersten Kontakt (zählt nicht, danach volle Runde, Einstellung aus, im Testmodus aus) |
 | `storage` | Fortschritt bleibt nach Neuladen, Wiederherstellen aus IndexedDB (ganz/teilweise geleert), Sofort-Sichern, Zurücksetzen |
 | `embed` | App eingebettet wie im Artefakt (fremder Ursprung, iframe ohne Pop-ups); kein `confirm()/alert()` im Code |
 | `layout` | Handy, Tablet hoch/quer: kein Bildschirm und kein Spiel ragt seitlich heraus |
-| `voice` | Stimmpakete vollständig und benutzt, Spiel-Einleitungen und Film-Sätze aufgenommen |
+| `voice` | Stimmpakete vollständig und benutzt (Map ↔ Paketdateien), Spiel-Einleitungen und Film-Sätze aufgenommen, feste Reise-Sätze und `tests/voice-required.json` ganz aufgenommen |
 
 Voraussetzung: Node.js und Playwright mit Chromium.
 
@@ -440,18 +452,40 @@ sowie die Einstellung „Aus“. Mehrere Vorschaubilder: `tools/three/preview.js
 Viewport (`--w/--h`).
 
 ### Sprachaufnahmen neu erzeugen
-Nötig, wenn Texte geändert oder Spiele hinzugefügt wurden, oder für eine andere Stimme.
-Voraussetzung sind Python 3.10+ mit `pip install pocket-tts` und ffmpeg.
+Nötig, wenn Texte geändert oder Spiele hinzugefügt wurden. Voraussetzung: Python 3.10+ mit
+`pip install pocket-tts` (Stimme `juergen`, Sprache Deutsch – dieselbe Stimme wie alle Aufnahmen),
+ffmpeg, Node.js mit Playwright; für die Hörprobe per Spracherkennung zusätzlich `pip install faster-whisper`.
+
+**Neue Sätze ergänzen** (der normale Weg – vorhandene Aufnahmen bleiben unverändert):
 ```bash
-node tools/collect-speech.js --repeat=15 --out=said.json      # alle gesprochenen Sätze einsammeln
-node tools/build-voice.js jobs --in=said.json --wav=wav --out=jobs.json
-python tools/tts_generate.py --jobs jobs.json --voice juergen   # mehrere Prozesse: --shard 0/2, 1/2
-node tools/build-voice.js pack --in=said.json --wav=wav --voice=juergen
+node tools/collect-speech.js --repeat=15 --out=said.json       # alles einsammeln (Spiele, Reise-Stationen mit params, Bildschirme)
+#   nur einzelne Spiele: --game=buchstaben,anlaut   nur Bildschirme/Reise: --no-games
+node tools/build-voice.js missing --in=said.json --wav=wav --out=jobs.json   # Sätze ohne eigene Aufnahme
+python3 tools/tts_generate.py --jobs jobs.json --voice juergen  # aufnehmen (parallel: --shard 0/2, 1/2)
+python3 tools/voice-asr.py --jobs jobs.json --json asr.json     # prüfen: Spracherkennung + Länge/Stille/Clipping
+node tools/build-voice.js add --in=said.json --wav=wav --pack=<neuer-name>   # neues Paket + index.js ergänzen
+node tools/voice-check.js --in=said.json --only=fehlt,teile     # Kontrolle: ganz / nur aus Teilen / fehlt
 ```
-Die festen Sätze von Flos Reise liefert `LT.reise.speechTexts()` (Kapitel-Einleitungen,
-Schatzkisten-Geschichten, Hinweise).
+- `missing --skip=teile` lässt Sätze weg, die sich schon aus aufgenommenen Teilen zusammensetzen lassen.
+- `add` nimmt nur Sätze, deren Hash noch nicht in `js/voice/index.js` steht, kodiert sie wie bisher
+  (−19 dB, 16 kHz, 24 kbit/s) und hängt sie an; über 14 MB entstehen `<name>-2`, … Paketnamen:
+  `app-2`/`common-3` werden mit `app`/`common` beim Start vorgeladen, `<spiel-id>-2` beim Start des Spiels,
+  andere Namen erst, wenn ein Satz daraus gebraucht wird. `--out-dir=DIR` zum Ausprobieren, `--dry` zeigt nur an.
+- `voice-asr.py` meldet Sätze, deren Transkript (faster-whisper „small“, Deutsch) mehr als 35 % abweicht
+  (Wort- bzw. bei kurzen Texten Zeichenfehler; Groß/klein, Satzzeichen, Zahlen normalisiert), dazu leere,
+  stille, übersteuerte oder zur Textlänge unpassende Aufnahmen. Ohne faster-whisper (oder mit `--no-asr`)
+  nur diese Plausibilitätsprüfung. Auffällige WAV löschen und neu erzeugen.
+- Sätze, die immer ganz aufgenommen sein müssen, in `tests/voice-required.json` eintragen; die
+  Suite `voice` prüft sie und alle festen Sätze aus `LT.reise.speechTexts()` (Reise, Startklar,
+  🌱-Tipps aus `LT.reise.sproutTexts()`, Vormachen-Sätze aus `LT.engine.DEMO_SAY`). Spiele mit
+  zusammengesetzten Sätzen liefern alle Ausprägungen über `LT.games[id].speechTexts()`, die
+  Anlauttabelle über `LT.s2.abcTexts()`.
+
+**Alles neu bauen** (nur mit allen WAVs!): `build-voice.js jobs …` und `build-voice.js pack … --force`.
+`pack` löscht alle Pakete in `js/voice` und bricht ohne `--force` ab, wenn dort schon Pakete liegen.
+
 Deutsche Stimmen von Pocket TTS sind z. B. `juergen`, `anna` und `eve`. Bereits vorhandene
-Aufnahmen werden übersprungen.
+WAV-Dateien werden übersprungen.
 
 ## Lizenz
 Code: Apache License 2.0 (wie dieses Repository).
