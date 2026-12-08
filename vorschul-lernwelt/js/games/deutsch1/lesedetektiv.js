@@ -727,11 +727,23 @@
     const fill = (b, color) => { b.querySelectorAll('.les-fill').forEach((f) => f.setAttribute('fill', color || '#fff')); };
     shapeBtns.forEach((b) => fill(b, null));
 
+    /** Nächster richtiger Schritt (Testmodus und Vormachen): erst die Farbe, dann das Bild. */
+    function markNext() {
+      crayons.forEach((x) => ctx.markTest(x, false));
+      shapeBtns.forEach((x) => ctx.markTest(x, false));
+      if (busy) return;
+      const next = parts.find((p) => !shapeBtns.some((x) => x._s === p.s && done.has(x)));
+      if (!next) return;
+      if (sel !== next.c) ctx.markTest(crayons.find((x) => x._c === next.c));
+      else ctx.markTest(shapeBtns.find((x) => x._s === next.s && !done.has(x)));
+    }
+
     function choose(c) {
       if (busy) return;
       sel = c;
       LT.sfx.play('click');
       crayons.forEach((x) => x.classList.toggle('les-sel', x._c === c));
+      markNext();
     }
 
     async function paint(b) {
@@ -742,6 +754,7 @@
         return;
       }
       busy = true;
+      markNext();
       fill(b, sel.c);
       const part = parts.find((p) => p.s === b._s && !done.has(b));
       if (part && part.c === sel) {
@@ -761,6 +774,7 @@
         LT.ui.animate(b, 'joy');
         await ctx.say('Genau! Lies weiter, da steht noch mehr.');
         busy = false;
+        markNext();
         return;
       }
       // Fehler: erklären, was nicht passt (ohne die Lösung zu sagen)
@@ -789,6 +803,7 @@
         }
       }
       busy = false;
+      markNext();
     }
 
     crayons.forEach((c) => c.addEventListener('click', () => choose(c._c)));
@@ -808,6 +823,7 @@
       ? 'Lies den Malauftrag und male!'
       : 'Lies den Malauftrag. Tippe zuerst auf eine Farbe und dann auf das Bild.');
     introduced.add('paint-instr');
+    markNext();
     await finished;
     if (!ctx.active) return;
     await ctx.sleep(400);

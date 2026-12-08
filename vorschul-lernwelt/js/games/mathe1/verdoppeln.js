@@ -316,7 +316,12 @@
         el('span', '🪄'), el('span.ver-wandlbl', 'Zaubern'));
       const bar = el('div.ver-controls', minus, basket, wand);
       host.appendChild(bar);
-      const render = () => { M.setLeft(count); minus.disabled = count === 0; };
+      // Nächster richtiger Schritt (Testmodus und Flos Vormachen): Korb bzw. Minus, dann Zauberstab
+      const remark = () => {
+        [minus, basket, wand].forEach((b) => ctx.markTest(b, false));
+        if (!done) ctx.markTest(count < t.n ? basket : count > t.n ? minus : wand);
+      };
+      const render = () => { M.setLeft(count); minus.disabled = count === 0; remark(); };
       render();
       const unhintAll = () => [minus, basket, wand].forEach((b) => ctx.unhint(b));
       ctx.listen(basket, 'click', () => {
@@ -351,6 +356,7 @@
         if (count === t.n) {
           done = true;
           unhintAll();
+          remark();
           ctx.testSolve(null);
           [minus, basket, wand].forEach((b) => { b.disabled = true; });
           bar.classList.add('ver-locked');

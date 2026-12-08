@@ -403,7 +403,6 @@
       busy = false;
     }
     tiles.forEach((t) => ctx.listen(t, 'click', () => press(t)));
-    ctx.testSolve(() => { const t = nextTile(); if (t) { busy = false; press(t); } });
 
     // 1 ansehen
     card.classList.add('bli-show');
@@ -416,6 +415,9 @@
     await ctx.sleep(200);
     ctx.instruct(ctx.index === 0 ? `Jetzt ist es verdeckt. Lege ${word} aus den Buchstaben. Mit den Augen kannst du nochmal schauen.` : `Lege ${word}.`);
     busy = false;
+    // Löser erst jetzt (nach dem Merken): beim Vormachen gibt Flo sonst in der stillen
+    // Merkpause auf, weil es nur einen Löser und noch kein markiertes Ziel gibt
+    ctx.testSolve(() => { const t = nextTile(); if (t) { busy = false; press(t); } });
     mark();
     await finished;
     if (!ctx.active) return;

@@ -193,6 +193,10 @@
     icon: '⭐',
     levels: 4,
     rounds: 3,
+    // Kein Vormachen beim ersten Kontakt: eine Aufgabe ist ein ganzes Bild mit vielen Punkten
+    // (zum Zuschauen viel zu lang, die Engine bricht nach 40 Schritten ab). Der Startpunkt ist
+    // grün, oben steht die nächste Zahl, und Flo nennt jede verbundene Zahl.
+    noDemo: true,
     parent: {
       skill: 'Zahlenfolge & Feinmotorik',
       goal: 'Ihr Kind verbindet nummerierte Punkte der Reihe nach. Dabei übt es die Zahlenreihe, erkennt Ziffern wieder (die nächste Zahl wird groß angezeigt und vorgelesen) und führt kontrollierte Linien – eine wichtige Vorübung für das Schreiben.',

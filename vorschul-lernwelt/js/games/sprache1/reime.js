@@ -244,9 +244,8 @@
     const open = () => tiles.filter((t) => !t.classList.contains('s1-matched'));
     const partnerOf = (t) => open().find((o) => o !== t && o._c.g === t._c.g);
 
-    // Testmodus: immer genau das nächste richtige Bild markieren
+    // Immer genau das nächste richtige Bild markieren (Testmodus und Vormachen beim ersten Spielen)
     function updateMark() {
-      if (!LT.config.test) return;
       tiles.forEach((t) => ctx.markTest(t, false));
       if (busy || lock.locked) return;
       const next = sel ? partnerOf(sel) : open()[0];

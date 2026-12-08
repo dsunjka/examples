@@ -260,7 +260,7 @@
       const updateTestMarks = () => {
         list.forEach((t) => ctx.markTest(t.node, false));
         bins.forEach((b) => ctx.markTest(b, false));
-        if (!LT.config.test) return;
+        if (busy) return;
         if (selected) ctx.markTest(bins.find((b) => b._cat === selected.cat));
         else {
           const next = list.find((t) => !t.done);

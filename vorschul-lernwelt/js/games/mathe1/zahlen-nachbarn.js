@@ -435,6 +435,16 @@
       for (let i = 0; i < e; i++) eCol.appendChild(cube());
       zDig.textContent = String(z);
       eDig.textContent = String(e);
+      remark();
+    }
+    /* Nächster richtiger Schritt (Testmodus und Flos Vormachen): erst die Zehner, dann die
+       Einer, dann „Fertig“ – nach jedem Tippen wandert die Markierung weiter. */
+    let armed = false;
+    function remark() {
+      [zPlus, zMinus, ePlus, eMinus, check].forEach((b) => ctx.markTest(b, false));
+      if (!armed || finished) return;
+      const next = z < tz ? zPlus : z > tz ? zMinus : e < te ? ePlus : e > te ? eMinus : check;
+      ctx.markTest(next);
     }
     async function bundle() {
       busy = true;
@@ -459,7 +469,7 @@
       const v = z * 10 + e;
       if (v === n) {
         finished = true;
-        ctx.markTest(check, false);
+        remark();
         ctx.unhint(check);
         const say = proc(ctx, `${okWord()}! ${zeSay(n)}`, [
           `Super! Du hast zuerst die Zehnerstange gelegt. ${zeSay(n)}`,
@@ -496,7 +506,7 @@
         await ctx.say(`${zeSay(n)} Tippe auf Fertig.`);
         if (!ctx.active) return;
         ctx.hint(check);
-        ctx.markTest(check);
+        remark();
       } else if (step >= 3) {
         ctx.hint(check);
       }
@@ -509,6 +519,8 @@
     await ctx.instruct(`Baue die Zahl ${w(n)}. Dann tippe auf Fertig.`);
     if (!ctx.active) return;
     busy = false;
+    armed = true;
+    remark();
     ctx.testSolve(() => {
       if (busy || finished) return;
       z = tz; e = te; render();

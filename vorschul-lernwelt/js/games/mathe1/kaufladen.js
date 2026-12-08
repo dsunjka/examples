@@ -419,6 +419,24 @@
       sumBadge.textContent = lbl(s);
       sumBadge.classList.toggle('is-on', showSum);
       tray.classList.toggle('is-empty', s === 0);
+      remark();
+    }
+    /* Nächster richtiger Schritt (Testmodus und Flos Vormachen), nach jedem Tippen neu:
+       Falsches vom Teller zurücknehmen, sonst das größte noch fehlende Geld, zuletzt „Bezahlen“. */
+    let armed = false;
+    let marked = null;
+    function remark() {
+      if (marked) { ctx.markTest(marked, false); marked = null; }
+      if (!armed || finished || busy) return; // während Flo zählt: kein Ziel (kein doppeltes Tippen)
+      const need = solution.slice();
+      let extra = null;
+      for (const p of trayRow.querySelectorAll('.kau-p')) {
+        const i = need.indexOf(p._v);
+        if (i >= 0) need.splice(i, 1);
+        else if (!extra) extra = p;
+      }
+      marked = extra || (need.length ? btns[Math.max(...need)] : pay);
+      if (marked) ctx.markTest(marked);
     }
     function addPiece(v, quiet) {
       const p = piece(v);
@@ -514,6 +532,7 @@
         return;
       }
       busy = true;
+      remark();
       ctx.unhint(pay);
       Object.values(btns).forEach((b) => ctx.unhint(b));
       // Flo zählt sichtbar mit (größtes Geld zuerst)
@@ -527,7 +546,7 @@
 
       if (ok) {
         finished = true;
-        ctx.markTest(pay, false);
+        remark();
         let say;
         const first = ctx.wrongCount === 0 && !modeled;
         const PROC = {
@@ -600,9 +619,9 @@
         await ctx.say(`${modelSentence()} Tippe auf ${payWord}.`);
         if (!ctx.active) return;
         ctx.hint(pay);
-        ctx.markTest(pay);
       }
       busy = false;
+      remark();
     }
 
     let resolveTask;
@@ -612,6 +631,8 @@
     await ctx.instruct(question);
     if (!ctx.active) return;
     busy = false;
+    armed = true;
+    remark();
     ctx.testSolve(() => {
       if (busy || finished) return;
       setTray(solution);

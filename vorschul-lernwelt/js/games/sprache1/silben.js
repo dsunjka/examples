@@ -191,11 +191,11 @@
       clapper.resetBtn.disabled = busy || clapper.taps === 0;
       doneBtn.classList.toggle('s1-pulse', guided && clapper.taps === n && !busy);
       clapper.clapBtn.classList.toggle('s1-off', busy && !finished);
-      if (LT.config.test) {
-        const ready = !busy && !finished;
-        ctx.markTest(clapper.clapBtn, ready && clapper.taps < n);
-        ctx.markTest(doneBtn, ready && clapper.taps >= n);
-      }
+      // nächster richtiger Schritt (Testmodus und Vormachen): klatschen, bis es passt, dann ✅
+      const ready = !busy && !finished;
+      ctx.markTest(clapper.clapBtn, ready && clapper.taps < n);
+      ctx.markTest(doneBtn, ready && clapper.taps === n);
+      ctx.markTest(clapper.resetBtn, ready && clapper.taps > n);
     };
     clapper.onChange = update;
     const setBusy = (b) => {

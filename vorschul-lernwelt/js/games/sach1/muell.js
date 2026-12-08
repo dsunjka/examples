@@ -489,12 +489,25 @@
         el('span', pro ? 'Profi-Band: Achtung, Fallen!' : 'Sortiere alles!'));
       ctx.stage.append(title, band, binsRow);
       const binOf = (id) => binTiles.find((t) => t._bin === id);
+      /* Nächster richtiger Schritt (Testmodus und Flos Vormachen): erst ein Ding auf dem
+         Band antippen, dann seine Tonne – Antippen statt Ziehen, das geht hier immer. */
+      function remark() {
+        thingBtns.forEach((x) => ctx.markTest(x, false));
+        binTiles.forEach((x) => ctx.markTest(x, false));
+        if (!ctx.active || left <= 0 || busy) return;
+        if (selected) ctx.markTest(binOf(selected._it.b));
+        else {
+          const b = thingBtns.find((x) => !x.classList.contains('mue-gone'));
+          if (b) ctx.markTest(b);
+        }
+      }
 
       function select(b, speak) {
         if (busy || !ctx.active || b.classList.contains('mue-gone')) return;
         thingBtns.forEach((x) => x.classList.toggle('mue-sel', x === b));
         selected = b;
         LT.sfx.play('pop');
+        remark();
         if (speak) ctx.say(cap(b._it.n), { interrupt: true });
       }
 
@@ -513,6 +526,7 @@
       async function place(b, t) {
         const it = b._it;
         busy = true;
+        remark();
         binTiles.forEach((x) => ctx.unhint(x));
         if (t._bin === it.b) {
           ctx.track(it.k, b._w === 0);
@@ -524,6 +538,7 @@
           b.classList.add('mue-gone');
           b.setAttribute('aria-disabled', 'true');
           left--;
+          remark();
           if (left <= 0) {
             const first = ctx.wrongCount === 0 && !modeled;
             const say = first && U.chance(0.3)
@@ -540,6 +555,7 @@
           else await ctx.say(vary('okb', OK));
           if (!ctx.active) return;
           busy = false;
+          remark();
           return;
         }
         b._w++;
@@ -556,6 +572,7 @@
         }
         if (!ctx.active) return;
         busy = false;
+        remark();
       }
 
       /* Ziehen mit Finger oder Maus */
@@ -618,6 +635,7 @@
         await ctx.instruct(ins);
         if (!ctx.active) return;
         busy = false;
+        remark();
         ctx.testSolve(() => {
           if (busy || !ctx.active) return;
           const b = thingBtns.find((x) => !x.classList.contains('mue-gone'));
