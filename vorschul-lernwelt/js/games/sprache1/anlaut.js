@@ -130,16 +130,18 @@
     const card = S.card(prompt);
     ctx.stage.appendChild(card);
     const items = [match].concat(dis).map((x) => ({ content: x.e, say: x.w, correct: x === match, x }));
+    // Sätze nennen immer nur EIN Bildwort (nicht „Banane und Bein fangen mit B an.“ – das gäbe
+    // tausende Paare): so ist jeder Satz eine ganze Aufnahme (speechTexts)
     await ask(ctx, items, `Welches Bild fängt so an wie ${prompt.w}?`, {
       correctSay: (it) => S.proc(ctx,
-        `Richtig! ${prompt.w} und ${it.x.w} fangen beide mit ${T} an.`,
-        `Genau, du hast gut auf den Anfang gehört. ${prompt.w} und ${it.x.w} fangen mit ${T} an.`),
+        `Richtig! ${it.x.w} fängt auch mit ${T} an.`,
+        `Genau, du hast gut auf den Anfang gehört. ${it.x.w} fängt auch mit ${T} an.`),
       // Hilfe-Leiter: Klangvergleich → Denkanstoß (langsam sprechen) → vormachen
       explain: (it) => (lv === 4
-        ? `Hör genau: ${prompt.w} fängt mit ${T} an, ${it.x.w} mit ${S.letterOf(it.x)}.`
-        : `${prompt.w} – ${it.x.w}. Das klingt am Anfang anders.`),
+        ? `Hör genau: ${prompt.w} fängt mit ${T} an. ${it.x.w} fängt mit ${S.letterOf(it.x)} an.`
+        : `${prompt.w}. ${it.x.w}. Das klingt am Anfang anders.`),
       hintSay: () => `Sag ${prompt.w} ganz langsam und hör auf den Anfang. Welches Bild fängt genauso an?`,
-      modelSay: () => `Schau: ${prompt.w} – ${match.w}. Beide fangen mit ${T} an.`,
+      modelSay: () => `Schau: ${prompt.w} fängt mit ${T} an. ${match.w} fängt auch mit ${T} an.`,
       onCorrect: () => LT.ui.animate(card, 'joy'),
     });
   }
@@ -247,6 +249,34 @@
         'Stufe 5: Buchstaben ohne Bildhilfe – auch ähnliche Laute, Sch und Selbstlaute (A, E, I, O, U)',
       ],
       tip: 'Spielen Sie „Ich sehe was, was du nicht siehst, und das fängt mit mmm an.“ Sprechen Sie dabei den LAUT (mmm, sss, fff), nicht den Buchstabennamen („Em“) – die Vorlesestimme der App nennt Buchstaben mit Namen, weil sie Einzellaute nicht sauber sprechen kann. Gut zum Einstieg sind dehnbare Laute wie M, S, F, L und Sch.',
+    },
+
+    /** Alle Sätze mit Bildwörtern und Buchstaben – für die Aufnahmeliste (tools/collect-speech.js). */
+    speechTexts() {
+      const out = [];
+      const add = (t) => { if (t && !out.includes(t)) out.push(t); };
+      add('Das klingt am Anfang anders.');
+      LETTERS.forEach((L) => FAM[L].forEach((x) => {
+        const w = x.w;
+        add(`${w}.`);
+        add(`Welches Bild fängt so an wie ${w}?`);
+        add(`Sag ${w} ganz langsam und hör auf den Anfang. Welches Bild fängt genauso an?`);
+        add(`${w} fängt mit ${L} an.`);
+        add(`Hör genau: ${w} fängt mit ${L} an.`);
+        add(`Schau: ${w} fängt mit ${L} an.`);
+        add(`Richtig! ${w} fängt auch mit ${L} an.`);
+        add(`Genau, du hast gut auf den Anfang gehört. ${w} fängt auch mit ${L} an.`);
+        add(`${w} fängt auch mit ${L} an.`);
+        add(`Mit welchem Buchstaben fängt ${w} an?`);
+        add(`Richtig! ${w} fängt mit ${L} an. ${L} wie ${w}!`);
+        add(`${L} wie ${w}`);
+        add(`${L} wie ${w}.`);
+        add(`Das ist das ${L}, wie ${w}.`);
+        add(`${w} fängt anders an.`);
+        add(`Hör auf die Bilder bei den Buchstaben. Welches Bild fängt so an wie ${w}?`);
+        add(`Sag ${w} ganz langsam. Welcher Buchstabe klingt am Anfang genauso?`);
+      }));
+      return out;
     },
 
     async task(ctx) {

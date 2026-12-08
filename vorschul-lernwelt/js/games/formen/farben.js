@@ -425,6 +425,43 @@
       tip: 'Malen Sie mit Wasserfarben oder Fingerfarben und mischen Sie gemeinsam: Was passiert, wenn Gelb und Blau sich treffen? Spielen Sie „Ich sehe was, was du nicht siehst, und das ist rot“.',
     },
 
+    /** Alle Sätze, die zur Laufzeit aus Farb- und Dingnamen zusammengesetzt werden. */
+    speechTexts() {
+      const out = [];
+      const add = (...xs) => xs.forEach((x) => out.push(x));
+      FM.ALL.forEach((id) => {
+        const n = name(id);
+        add(`Tippe auf ${n}!`, `Wo ist ${n}?`, `Finde ${n}!`, `Richtig, das ist ${n}!`, `${exSay(id)}.`,
+          `Das ist ${n}.`, `Wir suchen ${n}.`, `Ein Tipp: ${exSay(id)}.`,
+          `Schau, das hier ist ${n}.`, `Genau wie ${C(id).ex[0][1]}.`, n);
+      });
+      THINGS.forEach((t) => {
+        const Def = U.cap(t.a) + ' ' + t.w;
+        const ist = t.pl ? 'sind' : 'ist';
+        add(`Welche Farbe ${t.pl ? 'haben' : 'hat'} ${t.a} ${t.w}?`, `Richtig! ${Def} ${ist} ${adj(t.c)}.`,
+          `Richtig, du hast genau hingeschaut! ${Def} ${ist} ${adj(t.c)}.`);
+        FM.ALL.forEach((k) => { if (k !== t.c && !t.also.includes(k)) add(`${Def} ${ist} nicht ${adj(k)}.`); });
+        [otherExample(t.c, t.e)].forEach((ex) => add(`Ein Tipp: ${Def} ${t.pl ? 'haben' : 'hat'} die gleiche Farbe wie ${ex[1]}.`));
+      });
+      RESULTS.forEach((r) => add(`Richtig, ${name(r)}!`, `Wir wollen ${name(r)} mischen.`, name(r)));
+      Object.keys(MIX).forEach((key) => {
+        const [x, y] = key.split('+');
+        const res = MIX[key];
+        [[x, y], [y, x]].forEach(([a, b]) => {
+          const A = name(a);
+          const B = name(b);
+          add(`Wir mischen ${A} und ${B}.`, `${A} und ${B}: Welche Farbe entsteht, wenn wir umrühren?`,
+            `Richtig! Aus ${A} und ${B} wird ${name(res)}!`, `Schau: Aus ${A} und ${B} wird ${name(res)}.`,
+            `Super! Aus ${A} und ${B} wird ${name(res)}!`, `Aus ${A} und ${B} wird ${name(res)}.`,
+            `Schau: Wir brauchen ${A} und ${B}.`);
+          RESULTS.forEach((k) => { if (k !== res) add(`Aus ${A} und ${B} wird nicht ${name(k)}.`); });
+        });
+      });
+      RESULTS.concat(Object.values(MIX)).forEach((r) => add(`Wir brauchen aber ${name(r)}.`));
+      FM.ALL.forEach((id) => add(`Ein Tipp: Eine Farbe ist ${name(id)}.`));
+      return Array.from(new Set(out));
+    },
+
     async task(ctx) {
       if (ctx.taskLevel <= 2) return tapColor(ctx);
       if (ctx.taskLevel === 3) return thingColor(ctx);

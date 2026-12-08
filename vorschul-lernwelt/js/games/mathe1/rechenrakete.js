@@ -384,7 +384,15 @@
       let localWrong = 0;
       const keys = {};
       const pad = el('div.rec-keys');
-      const show = () => ui.setSlot(val === '' ? '?' : val, false);
+      // Nächste richtige Taste (Testmodus und Flos Vormachen): Ziffer für Ziffer, dann ✓
+      // (steht schon etwas Falsches da: erst ⌫)
+      const remark = () => {
+        Object.values(keys).forEach((b) => ctx.markTest(b, false));
+        if (finished || !keys.ok) return;
+        const s = String(answer);
+        ctx.markTest(val === s ? keys.ok : s.startsWith(val) ? keys[s[val.length]] : keys.del);
+      };
+      const show = () => { ui.setSlot(val === '' ? '?' : val, false); remark(); };
       const press = (k) => {
         if (busy || finished || !ctx.active) return;
         LT.sfx.play('tap');
@@ -430,6 +438,7 @@
         if (v === answer) {
           finished = true;
           unhintAll();
+          remark();
           ctx.testSolve(null);
           ui.setSlot(String(answer), true);
           pad.classList.add('rec-locked');
@@ -463,6 +472,7 @@
       // erst nach jeder Eingabe die nächste Taste zeigen (nach dem Vormachen)
       ctx.listen(pad, 'click', () => { if (modeled && !finished) ctx.timeout(hintDigits, 10); });
 
+      remark();
       ctx.testSolve(() => {
         if (finished) return;
         if (busy) return;

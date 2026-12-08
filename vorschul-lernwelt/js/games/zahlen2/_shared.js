@@ -41,9 +41,9 @@
   const ART_NOM = { m: 'ein', f: 'eine', n: 'ein' };
   const ART_ACC = { m: 'einen', f: 'eine', n: 'ein' };
   /** Nominativ: „ein Vogel“ / „3 Vögel“ */
-  Z.nom = (n, it) => (n === 1 ? `${ART_NOM[it.g]} ${it.sg}` : `${n} ${it.pl}`);
+  Z.nom = (n, it) => (n === 1 ? `${ART_NOM[it.g]} ${it.sg}` : `${Z.word(n)} ${it.pl}`);
   /** Akkusativ: „einen Apfel“ / „3 Äpfel“ */
-  Z.acc = (n, it) => (n === 1 ? `${ART_ACC[it.g]} ${it.sg}` : `${n} ${it.pl}`);
+  Z.acc = (n, it) => (n === 1 ? `${ART_ACC[it.g]} ${it.sg}` : `${Z.word(n)} ${it.pl}`);
   /** Verbform Singular/Plural */
   Z.verb = (n, sg, pl) => (n === 1 ? sg : pl);
 

@@ -5,7 +5,8 @@
    - LT.w1.svg(viewBox, inner, cls)  → SVG-Element aus Markup-String
    - LT.w1.emo(e, x, bottom, size)   → Emoji als SVG-<text>, unten bündig
    - LT.w1.tapTask(ctx, opts)        → Antipp-Aufgabe auf eigenen Trefferzonen
-     (Hilfe-Leiter: erklären → Denkanstoß → vormachen, Auto-Löser für den Testmodus)
+     (Hilfe-Leiter: erklären → Denkanstoß → vormachen; markiert die richtige Zone per
+     ctx.markTest – für Testmodus und Flos Vormachen –, dazu ein Auto-Löser)
    - LT.w1.hintAfter(ctx, n)         → hintAfter für ctx.choices je nach Kachelzahl
    ========================================================================== */
 (function () {
@@ -56,6 +57,7 @@
     return new Promise((resolve) => {
       let busy = false;
       let done = false;
+      let markOff = null;
       const hintAfter = o.hintAfter || 2;
       ctx._hintAfter = hintAfter; // für ctx.helpStep
       const fnOr = (v, ...a) => (typeof v === 'function' ? v(...a) : v);
@@ -63,6 +65,7 @@
         if (busy || done || !ctx.active || !zone) return;
         if (o.isCorrect(zone)) {
           done = true;
+          if (markOff) markOff();
           const hn = o.correctNode();
           if (hn) hn.classList.remove('w1-hint');
           if (o.onCorrect) o.onCorrect(zone);
@@ -94,6 +97,14 @@
         }
       }
       ctx.listen(o.root, 'click', (e) => handle(o.find(e.target)));
+      // Ziel für Testmodus und Vormachen: bei Zonen aus mehreren Teilen (zwei Arme, zwei Ohren)
+      // nur EIN Teil, damit Flos Finger genau darauf zeigt und nicht zwischen die beiden
+      const cn = o.correctNode();
+      const mark = cn && (cn.querySelector && cn.querySelector('.kz')) || cn;
+      if (mark) {
+        ctx.markTest(mark);
+        markOff = () => ctx.markTest(mark, false);
+      }
       // Testmodus: Auto-Löser tippt die richtige Zone an
       ctx.testSolve(() => handle(o.correctNode()));
     });

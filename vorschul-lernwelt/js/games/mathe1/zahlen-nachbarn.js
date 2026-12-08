@@ -435,6 +435,26 @@
       for (let i = 0; i < e; i++) eCol.appendChild(cube());
       zDig.textContent = String(z);
       eDig.textContent = String(e);
+      remark();
+    }
+    /* Nächster richtiger Schritt (Testmodus und Flos Vormachen): erst die Zehner, dann die
+       Einer, dann „Fertig“ – nach jedem Tippen wandert die Markierung weiter. */
+    let armed = false;
+    let handedOver = false; // Vormachen: Übergabe-Satz schon gesagt
+    function remark() {
+      [zPlus, zMinus, ePlus, eMinus, check].forEach((b) => ctx.markTest(b, false));
+      if (!armed || finished) return;
+      const next = z < tz ? zPlus : z > tz ? zMinus : e < te ? ePlus : e > te ? eMinus : check;
+      ctx.markTest(next);
+      // Vormachen: Zehner stimmen, viele Einer fehlen noch → Flo hört auf, das Kind baut fertig.
+      // Kurz sagen, was Flo gemacht hat und was das Kind macht (danach „Jetzt du!“ der Engine).
+      if (z === tz && Math.abs(e - te) > 2) {
+        ctx.demoEnough();
+        if (!handedOver && tz === 1 && ctx.stage.classList.contains('is-demo')) {
+          handedOver = true;
+          ctx.say('Den Zehner habe ich gelegt. Die Einer legst du.');
+        }
+      }
     }
     async function bundle() {
       busy = true;
@@ -459,7 +479,7 @@
       const v = z * 10 + e;
       if (v === n) {
         finished = true;
-        ctx.markTest(check, false);
+        remark();
         ctx.unhint(check);
         const say = proc(ctx, `${okWord()}! ${zeSay(n)}`, [
           `Super! Du hast zuerst die Zehnerstange gelegt. ${zeSay(n)}`,
@@ -496,7 +516,7 @@
         await ctx.say(`${zeSay(n)} Tippe auf Fertig.`);
         if (!ctx.active) return;
         ctx.hint(check);
-        ctx.markTest(check);
+        remark();
       } else if (step >= 3) {
         ctx.hint(check);
       }
@@ -509,6 +529,8 @@
     await ctx.instruct(`Baue die Zahl ${w(n)}. Dann tippe auf Fertig.`);
     if (!ctx.active) return;
     busy = false;
+    armed = true;
+    remark();
     ctx.testSolve(() => {
       if (busy || finished) return;
       z = tz; e = te; render();

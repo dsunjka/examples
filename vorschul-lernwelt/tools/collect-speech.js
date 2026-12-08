@@ -14,6 +14,7 @@
      --no-games       freies Spielen überspringen
      --no-reise       Reise-Stationen überspringen   (--reise-repeat=2: Runden je Station)
      --no-app         App-Bildschirme und feste Listen überspringen
+     --no-lists       feste Satzlisten der Spiele (speechTexts) überspringen – nur wirklich Gesprochenes
      --merge          vorhandene --out-Datei ergänzen statt neu anlegen
    Ergebnis: { "Text": ["spiel-id" | "app", …] }
    Weiter: node tools/build-voice.js missing --in=said.json --wav=… --out=jobs.json */
@@ -108,7 +109,7 @@ const HOOK = () => {
 
   // 1b) Feste Satzlisten der Spiele: LT.games[id].speechTexts() (alle Ausprägungen zusammengesetzter
   //     Sätze, z. B. Uhr, Lesedetektiv) und die Anlauttabelle LT.s2.abcTexts() (ABC-Entdecker)
-  {
+  if (!args['no-lists']) {
     const before = all.size;
     const fixed = await page.evaluate(() => {
       const LT = window.LT;

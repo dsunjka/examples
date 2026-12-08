@@ -240,8 +240,15 @@ an gut belegten Erkenntnissen der Lernforschung:
    allerersten Mal, macht Flo die erste Aufgabe einmal vor: „Schau, ich zeige es dir einmal.“ –
    die richtige Antwort leuchtet, ein Finger zeigt darauf, Flo tippt sie an („So geht das!“).
    Dann heißt es „Jetzt du!“ und die Runde beginnt mit voller Aufgabenzahl; die vorgemachte
-   Aufgabe zählt nicht. Bei Malen, Nachspuren, Memory, Filmen und Spielen mit eigener Bedienung
-   ohne erkennbare Lösung entfällt das. Abschaltbar im Elternbereich („Erste Aufgabe
+   Aufgabe zählt nicht. Angesagt wird nur, wenn Flo wirklich ein Ziel zeigen kann: Markiert die
+   erste Aufgabe keins (z. B. Spiele mit eigener Bedienung ohne erkennbare Lösung), sagt Flo
+   nichts vom Vormachen und die Aufgabe zählt ganz normal. Mehrschrittige Aufgaben zeigt Flo
+   Schritt für Schritt; Spiele mit Ziehen melden Teil und Ablage (`ctx.markTest(teil, true,
+   { to })`) und ggf. eine eigene Ausführung (`ctx.demoStep`, siehe Kopf von `js/core/engine.js`).
+   Lange Aufgaben zeigt Flo nur an: Nach dem ersten Schritt (z. B. ein Ding auf dem Müll-Band
+   sortieren, den Zehner legen) meldet das Spiel `ctx.demoEnough()`, Flo sagt „Jetzt du!“ und das
+   Kind macht die Aufgabe fertig (sie zählt nicht). Führt eine Aufgabe vor ihrem Ziel stumm etwas
+   vor (Melodie, Merkzeit, Blitz), wartet Flo damit. Bei Malen, Nachspuren, Memory und Filmen entfällt das. Abschaltbar im Elternbereich („Erste Aufgabe
    vormachen“); bei „Bewegung reduzieren“ (prefers-reduced-motion) ohne Animation.
 4. **Konstruktive Fehlerkultur.** Kein Buzzer, keine roten Kreuze, keine Punktabzüge. Nach zwei
    Fehlversuchen hilft Flo mit einem echten Hinweis (z. B. gemeinsam zählen, Lösung zeigen).
@@ -348,7 +355,7 @@ node tests/smoke.js --shots=out         # Screenshots je Spiel und Stufe (mit ec
 | `games` | jedes Spiel auf jeder Stufe automatisch durchspielen, ohne Konsolenfehler |
 | `app` | Weltkarte, Inseln, Flos Reise Teil 1 und 2, Kino, Forscherbuch, Album, Elternbereich |
 | `data` | Inseln ↔ Spiele, Metadaten jedes Spiels, Filme (Quiz mit genau einer richtigen Antwort, Video und Vorschaubild erreichbar), Reise-Stationen (Spiel + Stufe vorhanden, Spiralen ohne Lücke, Reihenfolge-Regeln, Buchstaben-Lehrgang vs. Wortliste von Erstes Lesen, neue Buchstaben-Pakete ≤ 5, Groß/klein nur mit eingeführten Buchstaben, P D K F W vor Silbenlesen, Uhr 1 gedeckelt), gesprochene Sätze (Startklar-Einleitung/-Geschichte, 🌱-Tipps, Vormachen in `speechTexts()`), Sticker |
-| `unit` | Zahlwörter, Sterne/Sticker, Sterne nachtragen, Wiederholungsplan, Stufen-Grenzen, Export/Import, Rückfrage-Dialog, Dialoge und Fokus (Barrierefreiheit), Beschriftungen im Elternbereich, Doppeltipp-Schutz, Reise (Schlüssel mit params, Score < 0,6 bleibt offen und wird leichter – Stufe tiefer oder flow −1 mit Untergrenze –, 2. Runde schließt als „durchgespielt“, Ansage passt zu „Nochmal“, Startklar bei nur durchgespielten Grundlagen, ctx.params/Stufen-Deckel, alte Spielstände, Brücke, Teil 2 gesperrt, Voraussetzungen 🌱, 🌱-Tipp gesprochen/einmal am Tag/Spiel startet trotzdem), Vormachen beim ersten Kontakt (zählt nicht, danach volle Runde, Einstellung aus, im Testmodus aus) |
+| `unit` | Zahlwörter, Sterne/Sticker, Sterne nachtragen, Wiederholungsplan, Stufen-Grenzen, Export/Import, Rückfrage-Dialog, Dialoge und Fokus (Barrierefreiheit), Beschriftungen im Elternbereich, Doppeltipp-Schutz, Reise (Schlüssel mit params, Score < 0,6 bleibt offen und wird leichter – Stufe tiefer oder flow −1 mit Untergrenze –, 2. Runde schließt als „durchgespielt“, Ansage passt zu „Nochmal“, Startklar bei nur durchgespielten Grundlagen, ctx.params/Stufen-Deckel, alte Spielstände, Brücke, Teil 2 gesperrt, Voraussetzungen 🌱, 🌱-Tipp gesprochen/einmal am Tag/Spiel startet trotzdem), Vormachen beim ersten Kontakt (zählt nicht, danach volle Runde, Einstellung aus, im Testmodus aus, Ansage nur mit Ziel, mehrschrittig, Ziehen über `demoStep`), Startklar: Silben bauen als Brücken-Station vor erstes-lesen |
 | `storage` | Fortschritt bleibt nach Neuladen, Wiederherstellen aus IndexedDB (ganz/teilweise geleert), Sofort-Sichern, Zurücksetzen |
 | `embed` | App eingebettet wie im Artefakt (fremder Ursprung, iframe ohne Pop-ups); kein `confirm()/alert()` im Code |
 | `layout` | Handy, Tablet hoch/quer: kein Bildschirm und kein Spiel ragt seitlich heraus |

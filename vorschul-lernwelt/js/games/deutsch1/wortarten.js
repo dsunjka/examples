@@ -517,6 +517,64 @@
       tip: 'Spielen Sie „Wörter-Korb“: Sie sagen ein Wort, Ihr Kind zeigt mit der Hand – Faust für Namenwort, Hüpfer für Tunwort, Daumen für Wiewort. Die Proben helfen: „ein/eine …, viele …?“, „Ich kann …?“, „Es ist …?“. Beim Einkaufen: „Ein Apfel – viele …?“',
     },
 
+    /** Alle Sätze, die zur Laufzeit aus den Wortlisten zusammengesetzt werden. */
+    speechTexts() {
+      const out = [];
+      const add = (...xs) => xs.forEach((x) => out.push(x));
+      Object.values(KIND).forEach((K) => add(`Welches Wort ist ein ${K.name}?`, `Frag: ${K.q}`, `${K.name}.`,
+        `Wir suchen das ${K.name}.`, `Tippe das ${K.name}.`, `Du hast gefragt: ${K.q}`));
+      const sortQ = (x) => `${cap(x.w)}. In welchen Korb gehört das Wort?`;
+      NOUNS.forEach((x) => {
+        const pl = x.pl ? `, viele ${x.pl}` : '';
+        add(x.w, `${cap(x.a)} ${x.w}.`, `${cap(x.a)} ${x.w} ist ein Namenwort.`, sortQ(x), `Kann man ${x.w} tun?`,
+          `Oder kann etwas ${x.w} sein?`, `Oder passt: Ich kann ${x.w}?`, `Schau: ${ein(x)} ${x.w}${pl}.`, `Aber: Ich kann ${x.w}?`,
+          `${cap(x.w)} ist ein Namenwort.`, `Tipp auf ${x.w}.`);
+        if (x.pl) {
+          const one = x.a === 'die' ? 'Eine' : 'Ein';
+          add(`${one} ${x.w}.`, `${one} ${x.w}, viele ${x.pl}.`, `In der Mehrzahl heißt es immer: die ${x.pl}.`,
+            `Schau: ${one.toLowerCase()} ${x.w}, viele ${x.pl}.`, `Tipp auf ${x.pl}.`, `${cap(x.w)} heißt nur eins.`, x.pl);
+          x.bad.forEach((bad) => add(bad, `Sag es laut: viele ${bad}.`));
+        }
+      });
+      ABSTRACT.forEach((x) => add(x.w, `${cap(x.a)} ${x.w}.`, sortQ(x), `${cap(x.w)} kann man nicht anfassen.`, `Hör mal: ${x.probe}.`,
+        `Kann man ${x.w} tun?`, `Oder kann etwas ${x.w} sein?`, `Schau: ${x.probe}.`,
+        `${cap(x.w)} kann man nicht tun, und es sagt nicht, wie etwas ist.`, `${cap(x.w)} ist ein Namenwort.`));
+      VERBS.forEach((x) => add(x.w, `${cap(x.w)}.`, sortQ(x), `Ich kann ${x.w}.`, `Hör mal: Ich kann ${x.w}.`, `${cap(x.w)} tut man.`,
+        `Schau: Ich kann ${x.w}.`, `${cap(x.w)} ist ein Tunwort.`, `Aber: Ich kann ${x.w}.`, `Probier mal: Ich kann ${x.w}.`,
+        `Ist ${x.w} ein Mensch, ein Tier oder ein Ding?`, `Sagt ${x.w}, wie etwas ist?`));
+      ADJ.forEach((x) => {
+        const opp = ADJ_BY[x.opp];
+        add(x.w, `${cap(x.w)}.`, sortQ(x), `Es ist ${x.w}.`, `Hör mal: Es ist ${x.w}.`, `${cap(x.w)} sagt, wie etwas ist.`,
+          `Schau: Es ist ${x.w}.`, `${cap(x.w)} ist ein Wiewort.`, `Probier mal: Es ist ${x.w}.`, `Kann man ${x.w} tun?`,
+          `Ist ${x.w} ein Mensch, ein Tier oder ein Ding?`, `Was ist das Gegenteil von ${x.w}?`, `${cap(x.w)} sagt, ${x.dim}.`,
+          `Wir suchen ein Wort, das sagt, ${x.dim}.`, `Und zwar genau andersherum als ${x.w}.`, `Tipp: ${cap(x.pic)} ist ${x.w}.`,
+          `${cap(x.pic)} ist ${x.w}.`, `Schau: ${cap(x.pic)} ist ${x.w}.`, `Tipp auf ${x.w}.`);
+        if (opp) add(`Und wie ist ${opp.pic}?`, `${cap(x.w)} und ${opp.w} sind Gegenteile.`);
+        if (x.near) add(x.near, `${cap(x.near)} ist so ähnlich wie ${x.w}.`);
+      });
+      SENT.forEach((st) => {
+        add(`Hör zu: ${st.text}`, st.text);
+        st.words.forEach((w, i) => {
+          const W = cap(w.w);
+          add(w.w, W);
+          if (w.k === 'B') add(`${W} ist ein Begleiter.`);
+          else if (w.k === '-') add(`${W} ist ein kleines Hilfswort.`);
+          else {
+            const K = KIND[w.k].name;
+            add(`${W} ist ein ${K}.`, `${W} ist das ${K}.`);
+            if (w.k === 'N') add(`Schau: ${w.w} ist ein Mensch, ein Tier oder ein Ding.`, `${w.w} ist das Namenwort.`);
+            else add(`Schau: ${w.w}.`);
+            if (i > 0) {
+              // Groß oder klein? (rightW = Wort in richtiger Schreibung)
+              if (w.k === 'N') add(`Schau mal: Ist ${w.w} ein Mensch, ein Tier, eine Pflanze oder ein Ding?`, `Schau: ${w.w} ist ein Namenwort.`, `${w.w} ist ein Namenwort.`);
+              else add(`Ist ${w.w} ein Mensch, ein Tier oder ein Ding?`, `Schau: ${w.w} ist ein ${K}.`, `${W} ist ein ${K}.`);
+            }
+          }
+        });
+      });
+      return Array.from(new Set(out));
+    },
+
     async task(ctx) {
       // Jede Stufe bringt neue Inhalte (neue Wortart, neue Aufgabenart). Steigern (flow +1)
       // bleibt deshalb innerhalb der eigenen Stufe: mehr Ablenker, ohne Bild, abstrakte

@@ -359,6 +359,38 @@
       ],
       tip: 'Im Zoo, auf dem Bauernhof oder beim Bilderbuch: Fragen Sie „Wie heißt das Tierbaby?“ oder „Wo wohnt dieses Tier?“. Ein Ausflug zum Teich im Frühling zeigt echte Kaulquappen!',
     },
+    /** Alle Sätze, die zur Laufzeit aus Tiernamen, Lauten, Lebensräumen und Merkmalen entstehen. */
+    speechTexts() {
+      const out = [];
+      const add = (...xs) => xs.forEach((x) => out.push(x));
+      Object.keys(A).forEach((id) => add(word(id), `Genau, ${nom(id)}.`));
+      Object.values(CLUE).concat(Object.values(PROP_CLUE)).forEach((c) => add(`Ein Tipp: ${c}`));
+      SOUNDS.forEach((t) => add(`Welches Tier macht ${t.s}?`, `Richtig! ${Nom(t.id)} macht ${t.s}.`, `${Nom(t.id)} macht ${t.s}.`,
+        `Wer macht ${t.s}?`, `Schau: ${Nom(t.id)} macht ${t.s}.`));
+      BABIES.forEach((b) => {
+        const ask = b.change ? `Was wird aus der ${b.w}?` : `Zu welchem Tier gehört ${b.a} ${b.w}?`;
+        add(ask, `${indef(b)} ${b.w} verwandelt sich, wenn sie groß wird.`, `${indef(b)} ${b.w} ist ein Tierkind.`,
+          `Richtig! Aus der ${b.w} wird ${b.adult === 'frosch' ? 'ein Frosch' : 'ein Schmetterling'}.`,
+          `Schau: Aus der ${b.w} wird ${b.adult === 'frosch' ? 'ein Frosch' : 'ein Schmetterling'}.`,
+          `Richtig! ${U.cap(b.a)} ${b.w} ist das Kind ${ADULTS[b.adult]}.`, `Schau: ${U.cap(b.a)} ${b.w} ist das Kind ${ADULTS[b.adult]}.`);
+        Object.keys(ADULTS).forEach((ad) => { if (ad !== b.adult) add(`${U.cap(b.a)} ${b.w} ist nicht das Kind ${ADULTS[ad]}.`); });
+        if (b.change) add(`${Nom(b.adult)} war vorher eine ${b.w}.`);
+        else add(`Das Kind ${ADULTS[b.adult]} heißt ${b.w}.`);
+      });
+      W.HABITATS.forEach((h) => add(h.name, `Genau, ${h.dat}.`, `Das ist ${h.nom}.`));
+      HOMES.forEach((t) => {
+        const home = W.habitat(t.h);
+        add(`Wo lebt ${nom(t.id)}?`, `Richtig! ${Nom(t.id)} lebt ${home.dat}.`, `Da lebt ${nom(t.id)} nicht.`,
+          `Ein Tipp: ${Nom(t.id)} lebt dort, wo ${HOME_CLUE[t.h]}.`, `Schau: ${Nom(t.id)} lebt ${home.dat}.`);
+      });
+      PROPS.forEach((p) => {
+        add(`Welches Tier ${p.phrase}?`);
+        p.yes.forEach((t) => add(`Richtig! ${Nom(t)} ${p.phrase}.`, `Schau: ${Nom(t)} ${p.phrase}.`));
+        p.no.forEach((t) => add(`${Nom(t)} ${p.neg}.`));
+      });
+      return Array.from(new Set(out));
+    },
+
     async task(ctx) {
       if (ctx.taskLevel === 1) return taskSounds(ctx);
       if (ctx.taskLevel === 2) return taskBabies(ctx);

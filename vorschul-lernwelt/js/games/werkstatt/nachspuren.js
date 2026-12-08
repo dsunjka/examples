@@ -678,6 +678,10 @@
     icon: '✍️',
     levels: 5,
     rounds: 4,
+    // Kein Vormachen beim ersten Kontakt: Nachspuren ist eine Zieh-Bewegung, das Vormachen der
+    // Engine kann nur antippen. Den Weg zeigen Startpunkt, Pfeil, der 💡-Knopf und die Hilfe-Leiter
+    // (3. Stufe: ein Finger fährt den Strich vor, tracer.demo()).
+    noDemo: true,
     parent: {
       skill: 'Graphomotorik & Schreibvorbereitung',
       goal: 'Ihr Kind übt flüssige, gesteuerte Bewegungen (Schwungübungen) und lernt Ziffern und Buchstaben in der richtigen Schreibrichtung und Strichreihenfolge – so wie es in der Grundschule eingeführt wird. Der grüne Startpunkt mit Nummer und der Pfeil zeigen, wo und wohin es geht.',

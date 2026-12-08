@@ -108,6 +108,15 @@
     return 'Jetzt geht es blitzschnell! Schau genau hin.';
   }
 
+  /** Alle Struktur-Sätze eines Bilds (Würfel, Zehnerfeld, Finger, Punktgruppen) für n. */
+  function patternSays(n) {
+    const out = [];
+    if (DICE_SAY[n]) out.push(DICE_SAY[n]);
+    out.push(frameSay(n), handsSay(n), scatterSay(n, [n]));
+    for (let a = 1; a < n; a++) out.push(scatterSay(n, [a, n - a]));
+    return out;
+  }
+
   LT.registerGame({
     id: 'blitzblick',
     area: 'zahlen',
@@ -126,6 +135,25 @@
         'Ungeordnete Punktgruppen und gemischte Bilder, nur gut 1 Sekunde sichtbar',
       ],
       tip: 'Zeigen Sie beim Warten kurz Finger („Wie viele?“) und wechseln Sie sich ab. Würfelspiele wie „Mensch ärgere dich nicht“ sind ideal: Ermuntern Sie Ihr Kind, die Augenzahl zu nennen, ohne zu zählen.',
+    },
+
+    /** Alle Sätze mit Zahlen – für die Aufnahmeliste (tools/collect-speech.js). */
+    speechTexts() {
+      const out = [];
+      const add = (t) => { if (t && !out.includes(t)) out.push(t); };
+      for (let n = 1; n <= 10; n++) {
+        add(`Richtig, ${nw(n)}!`);
+        ['weniger', 'mehr'].forEach((d) => add(`${Z.NW(n)} passt nicht. Es waren ${d} als ${nw(n)}.`));
+        patternSays(n).forEach((say) => {
+          add(say);
+          add(`Richtig, ${nw(n)}! ${say}`);
+          add(`Richtig, du hast es auf einen Blick gesehen: ${nw(n)}! ${say}`);
+        });
+      }
+      Object.values(HINT_SAY).forEach(add);
+      ['Punkte', 'Finger'].forEach((u) => { add(`Wie viele ${u} waren es?`); add(`Wie viele ${u} waren es? Du darfst einmal nochmal gucken.`); });
+      [1, 3, 4, 5].forEach((lv) => add(introFor(lv)));
+      return out;
     },
 
     async task(ctx) {

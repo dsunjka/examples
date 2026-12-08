@@ -140,12 +140,14 @@
     const t = cat === 'essen' ? `${ArtAcc(w)} kann man nicht essen.` : `${Art(w)} ${CATS[cat].no}.`;
     return midSentence ? t.charAt(0).toLowerCase() + t.slice(1) : t;
   }
-  /** „Apfel, Birne und Banane sind Obst.“ / „… kann man essen (und trinken).“ */
+  /** „Alle drei sind Obst.“ / „Das alles kann man essen (oder trinken).“ */
+  /* Ohne Aufzählung der drei Wörter („Affe, Nashorn und Bär sind Tiere.“ gäbe hunderte
+     Varianten): so ist jeder Satz eine ganze Aufnahme (speechTexts). */
   function allText(words, cat) {
-    if (cat !== 'essen') return `${listText(words)} ${CATS[cat].all}.`;
+    if (cat !== 'essen') return `Alle drei ${CATS[cat].all}.`;
     const drinks = words.filter(isDrink).length;
     const verb = drinks === 0 ? 'essen' : drinks === words.length ? 'trinken' : 'essen oder trinken';
-    return `${listText(words)} – das alles kann man ${verb}.`;
+    return `Das alles kann man ${verb}.`;
   }
   function listText(words) {
     const names = words.map((w) => w.w);
@@ -187,7 +189,8 @@
     const words = U.sample(itemsOf(cat, [o1, o2]), 3);
     const row = el('div.sort-trio', words.map((w) => el('div.sort-trio-item', U.emoji(w.e), el('span', w.w))));
     ctx.stage.appendChild(el('div.prompt-box.sort-trio-card', row));
-    await ctx.instruct(`${words.map((w) => w.w).join(', ')}. Das sind alles …?`);
+    // jedes Wort als eigener kurzer Satz (ganze Aufnahmen), dann die Frage
+    await ctx.instruct(`${words.map((w) => w.w + '.').join(' ')} Das sind alles …?`);
     if (!ctx.active) return;
     const items = [cat, o1, o2].map((c) => ({ content: catBadge(c, 'in-tile'), correct: c === cat, say: CATS[c].name, className: 'sort-termtile', aria: CATS[c].name, value: c }));
     await ctx.choices(items, {
@@ -260,7 +263,7 @@
       const updateTestMarks = () => {
         list.forEach((t) => ctx.markTest(t.node, false));
         bins.forEach((b) => ctx.markTest(b, false));
-        if (!LT.config.test) return;
+        if (busy) return;
         if (selected) ctx.markTest(bins.find((b) => b._cat === selected.cat));
         else {
           const next = list.find((t) => !t.done);
@@ -309,7 +312,7 @@
           t.wrong++;
           LT.ui.animate(bin, 'shake');
           // Hilfe-Leiter je Ding: 1 erklären → 2 Denkanstoß → 3 richtigen Korb zeigen und begründen
-          await ctx.wrong(t.node, { say: `Hmm, ${notIn(t.w, bin._cat, true)} Probier einen anderen Korb!` });
+          await ctx.wrong(t.node, { say: `Hmm. ${notIn(t.w, bin._cat)} Probier einen anderen Korb!` });
           t.node.classList.remove('is-wrong');
           if (t.wrong === 2 && ctx.active) {
             await ctx.say(`Überleg mal, wozu ${art(t.w)} gehört. Welcher Korb passt?`);
@@ -433,6 +436,31 @@
         'Oberbegriff selbst finden: „Apfel, Birne, Banane – das sind alles …?“',
       ],
       tip: 'Lassen Sie Ihr Kind beim Einräumen helfen: Einkäufe nach Obst, Gemüse und Getränken sortieren, Spielsachen in Kisten, Wäsche nach Socken und Hosen. Fragen Sie nach: „Warum gehört das dazu?“',
+    },
+
+    /** Alle Sätze mit Dingen und Kategorien – für die Aufnahmeliste (tools/collect-speech.js). */
+    speechTexts() {
+      const out = [];
+      const add = (t) => { if (t && !out.includes(t)) out.push(t); };
+      ['Hmm.', 'Probier einen anderen Korb!', 'Was haben alle drei gemeinsam?', 'Das sind alles …?'].forEach(add);
+      ['essen', 'trinken', 'essen oder trinken'].forEach((v) => add(`Das alles kann man ${v}.`));
+      const words = new Map();
+      CAT_IDS.forEach((c) => {
+        const C = CATS[c];
+        [C.q, C.into, C.tip, C.find, C.clue].forEach(add);
+        if (C.all) add(`Alle drei ${C.all}.`);
+        add(`Schau, hier: ${C.name}. ${C.tip}`);
+        add(`Das ist der Korb für ${C.name}. Tippe zuerst ein Bild an!`);
+        itemsOf(c, []).forEach((w) => words.set(w.id, [w, c]));
+      });
+      words.forEach(([w, cat]) => {
+        add(`${w.w}.`);
+        add(because(w, cat));
+        add(`Schau: ${because(w, cat)}`);
+        add(`Überleg mal, wozu ${art(w)} gehört. Welcher Korb passt?`);
+        CAT_IDS.forEach((c) => { if (!conflicts(cat, c)) add(notIn(w, c)); });
+      });
+      return out;
     },
 
     async task(ctx) {

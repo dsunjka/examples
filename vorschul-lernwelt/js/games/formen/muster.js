@@ -122,9 +122,13 @@
     return { chain, cells };
   }
 
+  /** Ein Baustein als eigener kurzer Satz („Rot.“ / „Roter Kreis.“) – so bleibt die
+      Zahl der gesprochenen Sätze endlich, egal wie die Kette aussieht. */
+  const word = (e) => U.cap(chantName(e)) + '.';
+
   /** Muster rhythmisch vorsprechen, Perlen hüpfen nacheinander mit. */
   async function chant(ctx, cells, seq, prefix) {
-    const text = (prefix ? prefix + ' ' : '') + seq.map(chantName).join(', ') + '!';
+    const text = (prefix ? prefix + ' ' : '') + seq.map(word).join(' ');
     const speech = ctx.say(text);
     if (prefix) await ctx.sleep(700);
     for (let i = 0; i < cells.length; i++) {
@@ -137,21 +141,12 @@
     await speech;
   }
 
-  /** Hilfe: Einheiten farbig unterlegen und gegliedert vorsprechen
-      („rot, blau – rot, blau – rot, …“). Lücken werden nicht verraten:
-      In der Mitte heißt es „Lücke“, beim Fortsetzen endet der Satz davor. */
-  function unitsHint(cells, seq, unitLen, holes, gapMode, question) {
+  /** Hilfe: Einheiten farbig unterlegen und die Einheit einmal vorsprechen
+      („Das kommt immer wieder. Rot. Blau. Was kommt als Nächstes?“). Die
+      Lösung wird dabei nicht eigens genannt. */
+  function unitsHint(cells, seq, unitLen, question) {
     cells.forEach((c, i) => c.classList.add(Math.floor(i / unitLen) % 2 ? 'muster-u1' : 'muster-u0'));
-    // Einheiten durch Punkt gegliedert („rot, blau. rot, blau. rot, und dann?“)
-    let text = '';
-    for (let j = 0; j < seq.length; j++) {
-      if (j > 0) text += j % unitLen === 0 ? '. ' : ', ';
-      if (holes.includes(j)) {
-        if (!gapMode) { text = text.replace(/[.,] $/, ''); text += ', und dann?'; return `Schau, immer wieder: ${text}`; }
-        text += 'Lücke';
-      } else text += chantName(seq[j]);
-    }
-    return `Schau, immer wieder: ${text}. ${question}`;
+    return `Schau, das kommt immer wieder. ${seq.slice(0, unitLen).map(word).join(' ')} ${question}`;
   }
 
   /** Mustertypen je Stufe: [Einheit, Merkmal]; Schlüssel lesbar für den Elternbereich. */
@@ -236,7 +231,7 @@
           return `${name} kommt in der Kette vor, aber nicht an dieser Stelle.`;
         },
         // 2. Hilfe: Einheiten zeigen und gegliedert vorsprechen (ohne die Lösung zu nennen)
-        hintSay: () => unitsHint(cells, seq, unit.length, holes.slice(s), gapMode, q),
+        hintSay: () => unitsHint(cells, seq, unit.length, q),
         // 3. Hilfe: Lösung zeigen und mit der Wiederholung begründen
         modelSay: () => `Schau, hier gehört ${defName(correct)} hin. Das Muster wiederholt sich immer wieder.`,
       });
@@ -309,7 +304,7 @@
       // 2. Hilfe: Zahlen einblenden und die Reihe mitzählen
       hintSay: () => {
         row.classList.add('show-nums');
-        return `Zähl mal mit: ${shown.map((c) => FM.nw(c)).join(', ')}, und dann?`;
+        return `Zähl mal mit: ${shown.map((c) => FM.nw(c)).join(', ')}. Und dann?`;
       },
       // 3. Hilfe: Lösung zeigen und die Regel nennen
       modelSay: () => `Schau: Hier sind es ${FM.nw(answer)} ${answer === 1 ? unitWord[0] : unitWord[1]}. Immer ${oneMore} ${grow ? 'mehr' : 'weniger'}.`,
@@ -351,6 +346,47 @@
         'Wachsende und schrumpfende Muster: Türme und Perlenstäbe mit 1, 2, 3 … Teilen',
       ],
       tip: 'Fädeln Sie Perlen oder Nudeln nach Muster auf, legen Sie Muster mit Besteck oder Bausteinen („Löffel, Gabel, Löffel, Gabel …“) und klatschen Sie Rhythmen („klatsch, stampf, klatsch, stampf“). Lassen Sie Ihr Kind auch selbst Muster erfinden!',
+    },
+
+    /** Alle Sätze, die zur Laufzeit aus Farb-, Form- und Zahlwörtern zusammengesetzt werden. */
+    speechTexts() {
+      const out = [];
+      const add = (...xs) => xs.forEach((x) => out.push(x));
+      const els = [];
+      FM.VIVID.forEach((c) => {
+        els.push({ mode: 'color', color: c });
+        PSHAPES.forEach((sh) => els.push({ mode: 'shape', shape: sh, color: c }));
+      });
+      DCOLORS.forEach((c) => PSHAPES.forEach((sh) => els.push({ mode: 'both', shape: sh, color: c })));
+      els.forEach((e) => {
+        const n = U.cap(defName(e));
+        add(word(e), `Hör mal: ${word(e)}`, `Schau, das kommt immer wieder. ${word(e)}`,
+          `${n} kommt in der Kette gar nicht vor.`, `${n} kommt in der Kette vor, aber nicht an dieser Stelle.`,
+          `Schau, hier gehört ${defName(e)} hin.`);
+        if (e.mode === 'both') add(`${n} passt hier nicht.`);
+      });
+      ['tower', 'beads'].forEach((kind) => {
+        const unitWord = kind === 'tower' ? ['Stein', 'Steine'] : ['Perle', 'Perlen'];
+        const oneMore = kind === 'tower' ? 'einen Stein' : 'eine Perle';
+        // tatsächliche Reihen wie in growTask erzeugen
+        const real = [];
+        [3, 4].forEach((g) => (g === 4 ? [1] : [1, 2]).forEach((st) => real.push({ grow: true, c: U.range(st, st + g) })));
+        [3, 4].forEach((g) => (g === 4 ? [6] : [5, 6]).forEach((st) => real.push({ grow: false, c: U.range(st - g, st).reverse() })));
+        real.forEach(({ grow, c }) => {
+          const ans = c[c.length - 1];
+          const shown = c.slice(0, -1);
+          const unit = (n) => (n === 1 ? unitWord[0] : unitWord[1]);
+          add(`Richtig! ${U.cap(FM.nw(ans))} ${unit(ans)}.`,
+            `Zähl mal mit: ${shown.map((x) => FM.nw(x)).join(', ')}.`,
+            `Schau: Hier sind es ${FM.nw(ans)} ${unit(ans)}.`,
+            `Immer ${oneMore} ${grow ? 'mehr' : 'weniger'}.`,
+            `${c.map((x) => FM.nw(x)).join(', ')}.`,
+            `Immer ${oneMore} ${grow ? 'mehr' : 'weniger'}!`);
+          [ans - 1, ans + 1, ans + 2].filter((n) => n >= 1).forEach((n) => add(
+            `Das ${n === 1 ? (kind === 'tower' ? 'ist ein Stein' : 'ist eine Perle') : 'sind ' + FM.nw(n) + ' ' + unitWord[1]}.`));
+        });
+      });
+      return Array.from(new Set(out));
     },
 
     async task(ctx) {

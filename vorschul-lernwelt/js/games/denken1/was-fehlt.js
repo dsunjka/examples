@@ -100,6 +100,17 @@
       tip: 'Kim-Spiel zu Hause: Legen Sie 4–6 Gegenstände auf ein Tablett, decken Sie sie mit einem Tuch ab und nehmen Sie einen weg. Tauschen Sie auch die Rollen – Kinder lieben es, die Erwachsenen zu prüfen!',
     },
 
+    /** Alle Sätze, die zur Laufzeit aus den Dingnamen zusammengesetzt werden. */
+    speechTexts() {
+      const out = [];
+      ALL.forEach(({ word: w }) => out.push(D.ein(w), D.art(w), `${D.Art(w)} liegt noch auf dem Tisch.`,
+        `${D.Art(w)} war gar nicht auf dem Tisch.`, `${D.Art(w)} fehlt.`, `Tippe ${D.den(w)} an!`,
+        `${D.Art(w)} hat gefehlt.`, `Richtig! ${D.Art(w)} hat gefehlt.`, `${D.Art(w)} war schon vorher da.`,
+        `${D.Art(w)} ist neu.`, `Richtig! ${D.Art(w)} ist neu dazugekommen.`));
+      Object.values(TIPS).filter(Boolean).forEach((t) => out.push(`Ein Tipp: Was fehlt, ist ${t}.`, `Ein Tipp: Das Neue ist ${t}.`));
+      return Array.from(new Set(out));
+    },
+
     async task(ctx) {
       const lv = ctx.taskLevel;
       const cfg = LEVELS[lv] || LEVELS[1];

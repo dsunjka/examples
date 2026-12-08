@@ -247,6 +247,42 @@
       tip: 'Lautgetreues Schreiben ist in Klasse 1 erwünscht: „Fata“ statt „Vater“ zeigt, dass Ihr Kind gut hört. Sprechen Sie Wörter gemeinsam gedehnt („Ssooofaaa“) und hüpfen Sie für jeden Laut einmal. Fragen Sie bei Namenwörtern: „Kannst du es sehen oder anfassen? Passt der, die oder das davor?“',
     },
 
+    /** Alle Sätze, die zur Laufzeit aus Wörtern, Lauten und Kachelnamen zusammengesetzt werden. */
+    speechTexts() {
+      const out = [];
+      const add = (...xs) => xs.forEach((x) => out.push(x));
+      const toks = new Set(COMMON.concat(PACKS, ['c', 'j', 'v', 'x', 'y', 'q', 'ä', 'ö', 'ü', 'ß']));
+      for (let n = 2; n <= 10; n++) add(`${U.cap(w(n))} Hüpfer.`, `Also schreiben wir ${w(n)} Laute.`);
+      Object.keys(WORDS).forEach((lvKey) => WORDS[lvKey].forEach((entry) => {
+        const level = Number(lvKey);
+        const say = spoken(entry, level);
+        const word = plain(entry.t);
+        const target = tokenize(word);
+        target.forEach((t) => toks.add(lc(t)));
+        add(say, `${say}.`, `So schreibt man ${say}.`, `Sprich ${say} langsam.`, `Hör genau auf den Anfang von ${say}.`,
+          `Sprich ${say} ganz langsam mit.`, `Sprich ${say} ganz deutlich und hör auf den ersten Laut.`,
+          `Sprich ${say} ganz langsam und hör auf jeden Laut.`, `Fast! Sprich ${say} ganz langsam mit und hör auf jeden Laut.`,
+          `Schreibe das Wort ${say}.`, `Schreibe: ${say}.`, `Fast! Hör genau auf den Anfang von ${say}.`,
+          isNoun(entry) ? `${U.cap(entry.a || 'der')} ${say}, ja!` : `Kann man der ${say} oder die ${say} sagen?`,
+          isNoun(entry) ? `${say} ist ein Namenwort.` : `${say} ist kein Namenwort.`);
+        ORD.slice(0, target.length).forEach((o) => add(`Sprich ${say} ganz deutlich und hör auf den ${o} Laut.`));
+        ['Richtig', 'Super', 'Prima', 'Genau so', 'Toll geschrieben'].forEach((ok) => add(`${ok}! ${say}.`));
+        syllables(entry.t).forEach((sy) => add(level <= 3 ? U.cap(lc(sy)) : sy));
+        target.forEach((t, k) => {
+          add(soundSay(t));
+          const l = lc(t);
+          const stretchy = VOWELS.includes(l) || STRETCHY.includes(l) || PACK_NAME[l];
+          if (k > 0 && stretchy) add(U.cap(lc(target.slice(0, k).join('')) + lc(soundSay(t))));
+        });
+        if (entry.s) add(entry.s);
+      }));
+      toks.forEach((t) => {
+        add(tokenSay(t), `Du hast ${tokenName(t)} genommen, ${tokenSay(t)}.`,
+          `Hör ganz genau hin, nach ${tokenName(t).replace('das', 'dem')} kommt noch einer.`);
+      });
+      return Array.from(new Set(out));
+    },
+
     async task(ctx) {
       const level = S2.lv(ctx, (lv) => (lv <= 2 ? 'slots' : 'open'));
       if (ctx.index === 0) {

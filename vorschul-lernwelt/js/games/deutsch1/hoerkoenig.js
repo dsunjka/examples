@@ -786,6 +786,73 @@ Messer|🔪|e|K
       tip: 'Sprechen Sie Laute, nicht Buchstabennamen: „mmm“ statt „Em“, „sss“ statt „Es“. Die Vorlesestimme der App nennt die Buchstaben mit Namen, weil sie einzelne Laute nicht sauber sprechen kann. Gute Spiele für unterwegs: „Was bleibt von Reis ohne R?“ oder „Ich tausche bei Maus das M gegen ein H.“ Bei lang oder kurz hilft Ziehen: Haaase geht, Kaaatze klingt komisch.',
     },
 
+    /** Alle Sätze, die zur Laufzeit aus Wörtern, Lauten und Positionen zusammengesetzt werden. */
+    speechTexts() {
+      const out = [];
+      const add = (...xs) => xs.forEach((x) => out.push(x));
+      const where = (pos) => (pos === 'Ende' ? 'am Ende' : pos === 'Mitte' ? 'in der Mitte' : 'am Anfang');
+      const heard = (w) => add(`${hear(w)}.`, stretch(w), w, `${w}.`, `${slow(w)}.`);
+      WORDS.forEach((x) => heard(x.w));
+      WHERE.forEach((t) => {
+        const x = t.x;
+        const Ls = sayL(t.c);
+        add(`${x.w}.`, `Wo hörst du das ${Ls}?`, `Das ${Ls} hörst du ${POS_PHRASE[t.pos]}.`, `Das ${Ls} ist ${POS_PHRASE[t.pos]}.`,
+          `Wo ist das ${Ls}?`, `Hör nochmal genau auf die Mitte von ${x.w}.`, `Da ist das ${Ls} nicht.`, `Hör nochmal genau: ${x.w}.`,
+          `Sprich ${x.w} ganz langsam, wie eine Schnecke.`, `Kommt das ${Ls} zuerst, zuletzt oder dazwischen?`,
+          `Das ${Ls} kommt ${POS_ORDER[t.pos]}, also ${POS_PHRASE[t.pos]}.`, `Tipp auf ${t.pos}.`);
+        [x.toks[0], x.toks[x.toks.length - 1]].forEach((tok, k) => {
+          if (tok.safe) add(`Fast! Ganz am ${k === 0 ? 'Anfang' : 'Ende'} von ${x.w} hörst du das ${sayL(tok.c)}.`);
+        });
+      });
+      POS.forEach((p) => add(POS_PHRASE[p]));
+      VOWEL_TASKS.forEach((t) => {
+        const x = t.x;
+        const V = t.v.toUpperCase();
+        add(`${x.w}.`, `In ${x.w} hörst du das ${V}.`, `In ${x.w} klingt das ${V}.`, `Hör nochmal: ${x.w}.`,
+          `Sprich ${x.w} ganz langsam und zieh die Mitte lang.`, `Hör mal, ich ziehe die Mitte lang: ${stretch(x.w)}.`,
+          `Hör mal genau auf die Mitte: ${x.w}.`, `Da klingt das ${V}.`, `Tipp auf das ${V}.`);
+      });
+      VOWEL5.forEach((v) => add(v.toUpperCase(), `Fast! Mit ${v.toUpperCase()} würde das Wort anders klingen.`));
+      COUNT_TASKS.forEach((t) => {
+        const x = t.x;
+        add(`${x.w}.`, `${x.w} hat ${W(t.n)} Laute.`, `Fast! ${x.syl === 1 ? `${x.w} hat eine Silbe` : `${x.w} hat ${W(x.syl)} Silben`}.`,
+          `Hör nochmal: ${x.w}.`, `Sprich ${x.w} ganz langsam.`, `Tipp auf die ${W(t.n)}.`,
+          `Pass auf, ich zeige dir jeden Laut: ${slow(x.w)}.`);
+      });
+      for (let n = 1; n <= 7; n++) add(W(n));
+      Object.keys(PIC).forEach((w) => add(nameOf(w), `Fast! ${U.cap(nameOf(w))} klingt anders.`, `Fast! Bei ${w} ist mehr anders.`));
+      DELETE.forEach((t) => {
+        const D = sayL(t.del);
+        const r = nameOf(t.res);
+        heard(t.src); heard(r);
+        add(`${t.src} ohne ${D}.`, `${t.src} ohne ${D} ist ${r}.`, `Du hast das ${D} ganz genau weggenommen.`, `Aus ${t.src} wird ${r}.`,
+          `Fast! Das ist noch ${t.src}.`, `Da ist das ${D} noch drin.`, `Nimm nur das ${D} weg, der Rest bleibt gleich.`,
+          `Sprich ${t.src} ganz langsam.`, `Lass das ${D} ${where(t.pos)} einfach weg.`,
+          `Jetzt lasse ich das ${D} weg: ${slow(r)}.`, `Das ist ${r}.`, `Tipp auf ${r}.`);
+      });
+      SWAP.forEach((t) => {
+        const A = sayL(t.from);
+        const B = sayL(t.to);
+        heard(t.src); heard(t.res);
+        add(`${t.src}.`, `Aus ${A} wird ${B}.`, `Aus ${t.src} wird ${t.res}.`, `Fast! Das ist noch ${t.src}.`,
+          `Tausche das ${A} gegen das ${B}.`, `Nur das ${A} wird zum ${B}, alles andere bleibt gleich.`,
+          `Sprich ${t.src} ganz langsam.`, `Sag ${where(t.pos)} ${B} statt ${A}.`,
+          `Jetzt sage ich ${where(t.pos)} ${B} statt ${A}: ${slow(t.res)}.`, `Das ist ${t.res}.`, `Tipp auf ${t.res}.`);
+      });
+      LEN.forEach((x) => {
+        const V = x.v.toUpperCase();
+        const word = x.long ? 'lang' : 'kurz';
+        heard(x.w);
+        add(`${x.w}.`, `Klingt das ${V} lang oder kurz?`, `In ${x.w} klingt das ${V} ${word}.`, `In ${x.w} ist es ${word}.`,
+          `In ${x.w} ist das ${V} ${word}.`, `Du hast ganz genau auf das ${V} gehört.`, `Fast! Sprich ${x.w} nochmal.`, `Kannst du das ${V} ziehen, wie ein Gummiband?`,
+          `Ist das ${V} ganz schnell vorbei, wie ein Klatschen?`, `Hör mal: ${stretch(x.w)}.`, `Das ${V} kann ich lang ziehen.`,
+          `Hör mal: ${x.w}.`, `Das ${V} ist ganz schnell vorbei.`, `${stretch(x.w)} klingt komisch.`, `Tipp auf ${x.w}.`,
+          `Bei welchem Wort klingt das ${V} ${word}?`, `Fast! In ${x.w} klingt das ${V} ${word}.`,
+          `Wo kannst du das ${V} ${x.long ? 'lang ziehen' : 'gar nicht ziehen'}?`);
+      });
+      return Array.from(new Set(out));
+    },
+
     async task(ctx) {
       const lv = ctx.taskLevel;
       if (ctx.index === 0) { introduced = new Set(); offset = U.randInt(0, 2); }

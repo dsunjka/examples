@@ -115,6 +115,27 @@
       tip: 'Zählen Sie im Alltag: Treppenstufen, Löffel beim Tischdecken, Autos an der Ampel. Lassen Sie Ihr Kind dabei auf jedes Ding zeigen.',
     },
 
+    /** Alle festen Sätze (Rückmeldungen, Erklärungen, Fragen) – für die Aufnahmeliste. */
+    speechTexts() {
+      const out = [];
+      const add = (t) => { if (t && !out.includes(t)) out.push(t); };
+      const nw = U.numberWord;
+      for (let k = 1; k <= 20; k++) {
+        add(nw(k));
+        add(`Richtig, du hast genau gezählt: ${nw(k)}.`);
+        add(`Richtig! ${U.cap(nw(k))}.`);
+        add(`Darum ist die ${U.cap(nw(k))} richtig.`);
+        if (k > 1) add(`Die letzte Zahl sagt uns, wie viele es sind: ${nw(k)}.`);
+        ['weniger', 'mehr'].forEach((d) => add(`${U.cap(nw(k))} passt nicht. Es sind ${d} als ${nw(k)}.`));
+      }
+      countables().forEach((w) => {
+        add(`Es ist nur ${Z.count(1, w)}.`);
+        add(`Wie viele ${w.p} siehst du?`);
+        add(`Wie viele ${w.p} siehst du? Tippe jedes Ding an und zähle mit!`);
+      });
+      return out;
+    },
+
     async task(ctx) {
       const cfg = LEVELS[ctx.taskLevel] || LEVELS[1];
       // Lerninhalt: die Anzahl (verteiltes Wiederholen über ctx.item)
@@ -207,7 +228,8 @@
         }
         if (!ctx.active) return;
         // Kardinalprinzip benennen: Die letzte Zahl sagt, wie viele es sind.
-        await ctx.say(n === 1 ? `Es ist nur ${Z.count(1, item)}.` : `Die letzte Zahl sagt uns, wie viele es sind: ${Z.count(n, item)}.`);
+        // nur die Zahl (nicht „… sieben Äpfel“): so bleibt jeder Satz eine ganze Aufnahme (speechTexts)
+        await ctx.say(n === 1 ? `Es ist nur ${Z.count(1, item)}.` : `Die letzte Zahl sagt uns, wie viele es sind: ${U.numberWord(n)}.`);
       }
 
       // Stufe 1–2 (vor der Ziffern-Einführung): unter jeder Ziffer eine Punktreihe
@@ -242,8 +264,8 @@
         hintAfter: ha,
         // Prozess-Lob nur ab und zu, sonst kurz die Anzahl benennen
         correctSay: () => (ctx.wrongCount === 0 && U.chance(0.3)
-          ? `Richtig, du hast genau gezählt: ${Z.count(n, item)}.`
-          : `Richtig! ${U.cap(Z.count(n, item))}.`),
+          ? `Richtig, du hast genau gezählt: ${U.numberWord(n)}.`
+          : `Richtig! ${U.cap(U.numberWord(n))}.`),
         // 1. Hilfe: Richtung angeben, ohne die Lösung zu verraten
         explain: (choice) => `${U.cap(U.numberWord(choice.value))} passt nicht. Es sind ${choice.value > n ? 'weniger' : 'mehr'} als ${U.numberWord(choice.value)}.`,
         // 2. Hilfe: Strategie – jedes Ding genau einmal antippen (Zählung beginnt neu)

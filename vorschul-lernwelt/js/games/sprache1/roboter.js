@@ -151,6 +151,27 @@
       tip: 'Spielen Sie „Roboter“: Sprechen Sie Wörter in Silben mit kleinen Pausen („Ba – de – wan – ne“) und lassen Sie Ihr Kind raten. Dann tauschen Sie die Rollen – jetzt ist Ihr Kind der Roboter! Das klappt prima beim Einkaufen oder im Auto.',
     },
 
+    /** Alle Sätze mit Wörtern und Silben – für die Aufnahmeliste (tools/collect-speech.js). */
+    speechTexts() {
+      const out = [];
+      const add = (t) => { if (t && !out.includes(t)) out.push(t); };
+      add('Hör noch mal, was Robo sagt.');
+      WORDS.forEach((x) => {
+        const start = S.spokenSyls(x.s)[0];
+        add(`${x.w} fängt mit ${start} an.`);
+        add(`Richtig! ${x.w} fängt mit ${start} an.`);
+        add(`Schau: ${x.w} fängt mit ${start} an.`);
+        add(`Genau, du hast gut auf den Anfang gehört: ${x.w}.`);
+        add(`${S.joinSyl(x.s)}: ${x.w}!`);
+        add(`Genau! Robo meint ${S.withArticleAcc(x)}.`);
+        add(`Richtig, du hast die Silben zusammengesetzt: ${x.w}!`);
+        add(`Das ist ${S.withArticle(x)}.`);
+        add(`Schau: ${S.joinSyl(x.s)}.`);
+        add(`Zusammen heißt das ${x.w}.`);
+      });
+      return out;
+    },
+
     async task(ctx) {
       const { t, dis, mode } = buildTask(ctx, S.lv(ctx, kindOf));
       const syls = mode === 'start' ? [t.s[0]] : t.s;

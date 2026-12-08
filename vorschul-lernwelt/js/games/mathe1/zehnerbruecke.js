@@ -331,9 +331,16 @@
       const tray = el('div.zbr-tray', head, el('div.zbr-traybody', rows, okBtn));
       host.appendChild(tray);
 
+      // Nächster richtiger Schritt (Testmodus und Flos Vormachen): der Punkt bis zur Zehn, dann ✓
+      const remark = () => {
+        dots.forEach((d) => ctx.markTest(d, false));
+        ctx.markTest(okBtn, false);
+        if (!done) ctx.markTest(sel === t.to ? okBtn : dots[t.to - 1]);
+      };
       const render = () => {
         dots.forEach((d, i) => d.classList.toggle('zbr-sel', i < sel));
         ui.preview(sel);
+        remark();
       };
       function tap(i) {
         if (busy || done || !ctx.active) return;
@@ -389,6 +396,7 @@
         if (sel === t.to) {
           done = true;
           unhintAll();
+          remark();
           ctx.testSolve(null);
           tray.classList.add('zbr-split');
           dots.forEach((d, i) => { d.classList.toggle('zbr-restdot', i >= t.to); d.disabled = true; });
@@ -420,6 +428,7 @@
       }
       ctx.listen(tray, 'click', () => { if (modeled && !done) ctx.timeout(showNext, 10); });
 
+      remark();
       ctx.testSolve(() => {
         if (done || busy) return;
         sel = t.to;

@@ -158,6 +158,20 @@
       tip: 'Machen Sie abends mit einer Taschenlampe Schattenspiele an der Wand: Welche Tiere kann Ihr Kind mit den Händen formen? Raten Sie abwechselnd Schatten von Alltagsdingen (Tasse, Schere, Löffel).',
     },
 
+    /** Alle Sätze, die zur Laufzeit aus Motiv, Merkmal und Dativ zusammengesetzt werden. */
+    speechTexts() {
+      const out = [];
+      ITEMS.forEach((t) => {
+        const w = t.word;
+        out.push(D.art(w), insight(t), question(t), `Schau genau: ${question(t)}`,
+          `Das ist ${D.ein(w)}.`, `Welcher Schatten gehört ${t.zu}?`, `Welcher Schatten passt genau ${t.zu}?`,
+          `Hmm, das ist ${D.ein(w)}.`, `Hmm, dieser Schatten gehört ${t.zu}.`, `Schau genau: ${D.Art(w)} ${t.f}.`,
+          `Das ist ${D.art(w)}.`, `Dieser Schatten gehört ${t.zu}.`, `Der Schatten gehört ${t.zu}.`,
+          `Richtig! Der Schatten gehört ${t.zu}.`, `Richtig! Dieser Schatten gehört ${t.zu}.`);
+      });
+      return Array.from(new Set(out));
+    },
+
     async task(ctx) {
       const lv = ctx.taskLevel;
       const cfg = LEVELS[lv] || LEVELS[1];

@@ -306,6 +306,26 @@
       tip: 'Zählen Sie beim Treppensteigen laut hoch und beim Hinuntergehen rückwärts. Spielen Sie „Raketenstart“: 10, 9, 8 … 0 – und dann hochspringen! Beim Spaziergang: Welche Hausnummer kommt als Nächstes?',
     },
 
+    /** Alle Fragen, Bestätigungen, Tipps und Fehler-Erklärungen – für die Aufnahmeliste. */
+    speechTexts() {
+      const out = [];
+      const add = (t) => { if (t && !out.includes(t)) out.push(t); };
+      [1, 2, 3, 4, 5].forEach((level) => {
+        const pool = level === 4 ? POOLS['4g'].concat(POOLS['4n']) : POOLS[level];
+        pool.forEach((x) => {
+          const t = Object.assign({}, x, { ans: x.seq[x.gap] });
+          const d = describe(t, level);
+          add(d.q);
+          add(d.ok);
+          add(d.ok.replace('Richtig!', 'Richtig, du hast gut mitgezählt!'));
+          add(hintText(t));
+          add(modelText(t));
+          for (let k = 0; k <= 21; k++) if (k !== t.ans) add(wrongFeedback(t, k));
+        });
+      });
+      return out;
+    },
+
     async task(ctx) {
       const level = ctx.taskLevel;
       const cfg = LV[level] || LV[1];

@@ -289,6 +289,36 @@
       tip: 'Ordnen Sie gemeinsam Alltagsdinge: Löffel, Schuhe der Familie, Kuscheltiere oder Stifte. Fragen Sie: „Welcher ist länger? Wie kannst du das genau prüfen?“ (Tipp: gleiche Startlinie!).',
     },
 
+    /** Alle Sätze, die zur Laufzeit aus Dingnamen und Steigerungsformen entstehen. */
+    speechTexts() {
+      const out = [];
+      const add = (...xs) => xs.forEach((x) => out.push(x));
+      const g = DIM.groesse;
+      things().forEach((w) => [true, false].forEach((big) => {
+        const stem = big ? g.supB : g.supS;
+        add(`Wo ist ${nomSup(w.a, stem)} ${w.w}?`, `Richtig, du hast genau verglichen!`, `Das ist ${nomSup(w.a, stem)} ${w.w}.`,
+          `${dies(w.a)} ${w.w} ist nicht ${nomSup(w.a, stem)}.`, `Es gibt noch ${accCmp(w.a, big ? g.cmpB : g.cmpS)}.`,
+          `${welch(w.a)} ist ${big ? g.cmpB : g.cmpS}?`, `Schau, das ist ${nomSup(w.a, stem)} ${w.w}.`,
+          `Alle anderen sind ${big ? g.cmpS : g.cmpB}.`);
+      }));
+      const cases = [];
+      things().forEach((w) => [true, false].forEach((asc) => cases.push(['groesse', w, asc])));
+      [true, false].forEach((asc) => { cases.push(['laenge', STIFT, asc]); cases.push(['hoehe', TURM, asc]); });
+      cases.forEach(([mode, thing, asc]) => {
+        const d = DIM[mode];
+        const art = thing.a;
+        const first = asc ? d.supS : d.supB;
+        const last = asc ? d.supB : d.supS;
+        const cmp = asc ? d.cmpS : d.cmpB;
+        add(`Ordne die ${thing.p} der ${d.noun} nach: ${fromTo(first, last)}!`, `Tippe zuerst ${accSup(art, first)} an.`,
+          `Die ${thing.p} sind jetzt der ${d.noun} nach geordnet: ${fromTo(first, last)}.`,
+          `${dies(art)} ${thing.w} ist noch zu ${BASE[mode][asc ? 1 : 0]}.`, `Gibt es noch ${accCmp(art, cmp)}?`,
+          `${welch(art)} ist ${cmp}?`, `Schau, das ist ${nomSup(art, first)} ${thing.w}.`,
+          `Schau: Von den übrigen ${datPl(thing.p)} ist das hier ${nomSup(art, first)}.`);
+      });
+      return Array.from(new Set(out));
+    },
+
     async task(ctx) {
       if (ctx.taskLevel === 1) return pickExtreme(ctx);
       return orderTask(ctx);

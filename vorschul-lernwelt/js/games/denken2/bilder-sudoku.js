@@ -160,6 +160,22 @@
       tip: 'Legen Sie mit Besteck, Bausteinen oder Obst ein kleines 3×3-Feld: In jeder Reihe und Spalte darf jedes Ding nur einmal liegen. Ein Teil fehlt – welches?',
     },
 
+    /** Alle Sätze, die zur Laufzeit aus Bildwörtern und Regeln zusammengesetzt werden. */
+    speechTexts() {
+      const out = [];
+      Object.values(KIND).forEach((k) => out.push(
+        `In jeder Reihe, in jeder Spalte und in jedem Viererkästchen kommt ${k.every} nur einmal vor.`,
+        `In jeder Reihe und in jeder Spalte kommt ${k.every} nur einmal vor.`, `${k.which} fehlt?`, `${k.which} fehlt hier noch?`,
+        `Super! Jetzt kommt in jeder Reihe, jeder Spalte und jedem Kästchen ${k.every} genau einmal vor.`,
+        `Super! Jetzt kommt in jeder Reihe und jeder Spalte ${k.every} genau einmal vor.`,
+        `Schau: ${k.others} sind hier schon da.`));
+      SETS.forEach((set) => set.items.forEach((p) => {
+        out.push(`Genau, ${p.a} ${p.w} hat hier noch gefehlt!`, `Genau, ${p.a} ${p.w}!`, `Es fehlt nur noch ${p.ein} ${p.w}.`);
+        ['In dieser Reihe', 'In dieser Spalte', 'In diesem Kästchen'].forEach((w) => out.push(`${w} ist schon ${p.ein} ${p.w}.`));
+      }));
+      return Array.from(new Set(out));
+    },
+
     async task(ctx) {
       let cfg = LEVELS[ctx.taskLevel] || LEVELS[1];
       if (ctx.taskLevel === ctx.maxLevel && ctx.flow > 0) cfg = { n: 4, holes: [7, 9] };
