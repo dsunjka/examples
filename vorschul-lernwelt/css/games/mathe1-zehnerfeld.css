@@ -122,7 +122,7 @@ button.zeh-cell:focus-visible { outline: 4px solid #2b7bff; outline-offset: -4px
   .zeh-strip { grid-template-columns: repeat(5, 9px); gap: 2px; }
   .zeh-strip i { width: 9px; height: 9px; }
 }
-.zeh-check-mark { font-size: 1.3em; line-height: 1; }
+.zeh-check-mark { font-size: 1.9em; line-height: 1; } /* nur Symbol, kein „Fertig“-Text */
 
 /* ---------- Tablet: Zehnerfeld, Karte und Antworten größer ---------- */
 @media (min-width: 700px) and (min-height: 700px) {

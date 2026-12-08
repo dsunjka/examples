@@ -259,7 +259,7 @@
     id: 'zahlen-erkennen',
     area: 'zahlen',
     title: 'Zahlen-Detektiv',
-    icon: '🔍',
+    icon: '3️⃣',
     levels: 4,
     rounds: 5,
     parent: {

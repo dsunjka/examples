@@ -342,7 +342,7 @@
     id: 'raumlage',
     area: 'welt',
     title: 'Wo ist die Katze?',
-    icon: '📦',
+    icon: '🐱',
     levels: 4,
     rounds: 5,
     parent: {

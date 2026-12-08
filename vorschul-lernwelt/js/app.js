@@ -20,6 +20,90 @@
   LT.app = A;
 
   /* ------------------------------------------------------------------
+     Bedienung ohne Lesen (Konzept „Nichtleser“): feste Sätze, die Flo sagt.
+     Alle ganz aufgenommen (js/voice); A.speechTexts() sammelt sie für die Stimme.
+     ------------------------------------------------------------------ */
+  const SAY = {
+    W1: 'Hallo, ich bin Flo! Komm mit auf meine Reise. Tipp auf mich, dann geht es los!',
+    W2: 'Komm, wir reisen weiter! Tipp auf mich.',
+    W2b: 'Wohin fliegen wir heute? Tipp auf eine Insel.',
+    W5: 'Tipp nochmal, dann fliegen wir hin!',
+    W6: 'Diese Insel ist noch im Nebel. Reise weiter mit mir, dann taucht sie auf!',
+    T1: 'Das sind deine drei Spiele für heute.',
+    T2: 'Tipp nochmal, dann spielen wir!',
+    I1: 'Tipp auf ein Bild. Dann sage ich dir, was es ist.',
+    I2: 'Tipp nochmal, dann geht es los!',
+    K1: 'Tipp nochmal, dann geht der Film los!',
+    F1: 'Schau mal, eine neue Insel!',
+    F2: 'Ein neues Spiel wartet auf dich!',
+    F2b: 'Hier ist ein neues Spiel für dich!',
+    F3: 'Schau mal, die Sonne! Hier gibt es jeden Tag drei Spiele für dich. Schaffst du alle drei, bekommst du eine Schatzkiste.',
+    F4: 'Hurra, jetzt sind alle Inseln aus Teil eins offen!',
+    F5: 'Teil zwei ist offen! Jetzt geht es in die Schule.',
+    F6: 'Und noch mehr Neues! Schau dich ruhig um.',
+    E1: 'Das ist nur für Mama oder Papa. Tipp auf das Kreuz, dann spielen wir weiter.',
+    B1: 'Noch ein bisschen bewegen!',
+    B2: 'Super! Jetzt geht es weiter.',
+    HELLO: 'Hallo! Ich bin Flo, der Fuchs. Schön, dass du da bist!',
+    CHEST: 'Du hast alle drei Stationen geschafft! Tippe auf die Schatzkiste!',
+  };
+  /** Sterne bis zum nächsten Sticker (1–4) */
+  const SAY_STARS = ['Noch ein Stern bis zum nächsten Sticker.', 'Noch zwei Sterne bis zum nächsten Sticker.', 'Noch drei Sterne bis zum nächsten Sticker.', 'Noch vier Sterne bis zum nächsten Sticker.'];
+  /** Insel vorstellen: S-W3 (was ist das?) + S-W4 (was machen wir dort?) */
+  const ISLAND_SAY = {
+    zahlen: ['Das ist das Zahlenland.', 'Hier zählen wir.'],
+    sprache: ['Das ist das Buchstabenland.', 'Hier spielen wir mit Wörtern und Lauten.'],
+    formen: ['Das ist die Insel der Formen und Farben.', 'Hier gibt es Formen, Farben und Muster.'],
+    denken: ['Das ist die Denk-Insel.', 'Hier knobeln wir und merken uns Sachen.'],
+    welt: ['Das ist die Entdecker-Welt.', 'Hier geht es um dich und deine Gefühle.'],
+    werkstatt: ['Das ist die Malwerkstatt.', 'Hier malen wir und üben Schwünge.'],
+    wissen: ['Das ist die Forscherwelt.', 'Hier entdecken wir Tiere, Pflanzen und die Welt.'],
+    mathe1: ['Das ist die Rechenschule.', 'Hier rechnen wir wie in der Schule.'],
+    deutsch1: ['Das ist die Leseschule.', 'Hier lesen wir wie in der Schule.'],
+    sach1: ['Das ist die Sachkunde-Schule.', 'Hier forschen wir wie in der Schule.'],
+    kino: ['Das ist Flos Kino.', 'Hier schauen wir kleine Filme.'],
+  };
+  /** Sticker-Themen als ganzer Satz (S-A4) */
+  const THEME_SAY = {
+    tiere: 'Das sind die Tierfreunde.', fahrzeuge: 'Das sind die Fahrzeuge.', dinos: 'Das sind die Dinos und Fabelwesen.',
+    meer: 'Das ist die Unterwasserwelt.', weltall: 'Das ist das Weltall.', sport: 'Das ist Sport und Musik.', lecker: 'Das sind die Leckereien.',
+  };
+  A.SAY = SAY;
+  /** Alle festen Sätze dieses Moduls (für das Einsammeln/Prüfen der Sprachaufnahmen) */
+  A.speechTexts = () => [].concat(Object.values(SAY), SAY_STARS, ...Object.values(ISLAND_SAY), Object.values(THEME_SAY));
+  const islandSay = (id) => {
+    const a = LT.areaById(id);
+    return ISLAND_SAY[id] ? ISLAND_SAY[id].slice() : a ? [a.hello] : [];
+  };
+  A.islandSay = islandSay;
+  /** Spieltitel als ganzer Satz („Zahlen-Detektiv.“) plus Kurzbeschreibung (LT.teaser, Paket D) */
+  function gameSay(id) {
+    const g = LT.games[id];
+    if (!g) return [];
+    const t = String(g.title || '').trim();
+    const out = [/[.!?]$/.test(t) ? t : t + '.'];
+    const teaser = LT.teaser && LT.teaser[id];
+    if (teaser) out.push(teaser);
+    return out;
+  }
+  A.gameSay = gameSay;
+  /* Freischaltung (js/core/unlock.js): ohne Modul bzw. bei „alles frei“ bleibt alles wie früher */
+  const UL = () => (LT.unlock && typeof LT.unlock.all === 'function' ? LT.unlock : null);
+  /** echtes Freischalt-Modell aktiv? (nicht unlockAll, nicht Testmodus-Standard) */
+  const real = () => { const u = UL(); return !!u && !u.all(); };
+  const gameOpen = (id) => { const u = UL(); return !u || u.isGameOpen(id); };
+  const islandState = (id) => { const u = UL(); if (!u || id === 'hub') return 'open'; try { return u.islandState(id) || 'open'; } catch (e) { return 'open'; } };
+  const queued = (kind) => { const u = UL(); if (!u || !u.queue) return []; try { return u.queue().filter((q) => !kind || q.kind === kind); } catch (e) { return []; } };
+  /** Teil „Hinweise“ (einmalige Erklärungen, z. B. „Tipp auf ein Bild …“) */
+  function hint(key, set) {
+    const h = LT.store.get('nlHints', {}) || {};
+    if (!set) return !!h[key];
+    h[key] = Date.now();
+    LT.store.set('nlHints', h);
+    return true;
+  }
+
+  /* ------------------------------------------------------------------
      3D-Welt: kleine Hilfen (alle Aufrufe sind ohne 3D harmlos)
      ------------------------------------------------------------------ */
   /** Läuft (oder startet gerade) die 3D-Welt? Entscheidung fällt sofort in LT.w3d.start(). */
@@ -186,20 +270,44 @@
   /** Antippen einer 3D-Insel (js/world3d/core.js) */
   A.onIslandTap = function (id) {
     if (A.screen === 'home') {
+      if (celebrating) { skipCelebration(); return; }
       if (id === 'hub') {
         LT.sfx.play('pop');
         LT.ui.cheer();
         if (LT.ui.onMascotTap) LT.ui.onMascotTap();
-      } else if (LT.areaById(id)) {
-        LT.sfx.play('click');
-        A.showArea(id);
-      }
+      } else if (LT.areaById(id)) islandTap(id, null);
     } else if (A.screen === 'area' && id === A.lastArea) {
-      const a = LT.areaById(id);
       LT.sfx.play('pop');
-      if (a) LT.speech.say(a.hello);
+      LT.ui.sayAll(islandSay(id));
     }
   };
+  /**
+   * Insel gewählt (2D-Karte, 3D-Schild oder 3D-Insel). Offen: Vorschau (Flo stellt sie vor,
+   * 3D-Kamera schwenkt kurz hin), zweites Tippen fliegt hin. Nebel: S-W6, öffnet nie.
+   */
+  function islandTap(id, card) {
+    const st = islandState(id);
+    const pending = queued('island').some((q) => q.id === id);
+    if (st === 'hidden' && !pending) return;
+    const sign = card || document.querySelector(`#app > .home .area-card[data-area="${id}"]`);
+    if (st === 'fog' || pending) {
+      LT.sfx.play('pop');
+      LT.ui.disarm();
+      if (sign && !sign.closest('.w3d-map')) LT.ui.animate(sign, 'shake'); // 3D-Schild: Lage setzt core.js
+      if (world() && LT.w3d.peek) LT.w3d.peek(id, { hold: 1.6 });
+      LT.speech.say(SAY.W6);
+      return;
+    }
+    const r = LT.ui.armExternal('island:' + id, islandSay(id).concat(SAY.W5), () => { LT.sfx.play('click'); A.showArea(id); }, sign);
+    if (r === 'armed' && world() && LT.w3d.peek) LT.w3d.peek(id);
+  }
+  /** Hauptziel der Weltkarte: Flos Reise (1× = los, keine Vorschau) */
+  function goReise() {
+    if (!LT.reise) return;
+    LT.sfx.play('click');
+    const jid = LT.reise.defaultJourney ? LT.reise.defaultJourney() : 'reise';
+    LT.reise.show({ journey: jid });
+  }
 
   /* ------------------------------------------------------------------
      Zeitmessung, Bewegungspause, Tageslimit
@@ -268,33 +376,50 @@
     A.screen = 'pause';
     LT.engine.stop();
     const [icon, text] = U.pick(MOVES);
+    let ready = false;
     const btn = LT.ui.button('Fertig – weiter!', () => {
+      // zu früh: nicht weiter, Flo ermuntert (Knopf bleibt antippbar – ein grauer Knopf sagt nichts)
+      if (!ready) { LT.ui.animate(ring, 'shake'); LT.speech.say(SAY.B1); return; }
+      clearInterval(iv);
       breakDue = false;
       continuous = 0;
       ov.remove();
       A.screen = null;
       (next || A.showHome)();
-    }, { icon: '✅', cls: 'btn-green', big: true });
-    btn.disabled = true;
-    const counter = el('p.p-muted', '');
+    }, { icon: '✅', cls: 'btn-green is-waiting', big: true });
+    btn.setAttribute('aria-disabled', 'true');
+    const total = LT.config.test ? 1 : 20;
+    let left = total;
+    // Countdown ohne Zahlen und Text: ein schrumpfender Ring mit ⏳ (für Vorleser: Sekunden im Label)
+    const ring = el('div.break-ring', { role: 'timer', 'aria-label': `Noch ${left} Sekunden` }, U.emoji('⏳'));
+    const counter = el('p.p-muted.sr-only', '');
     const ov = LT.ui.overlay([
       el('h2', 'Bewegungspause!'),
       el('span.break-emoji.emoji', icon),
       el('p', text),
+      ring,
       counter,
       el('div.actions', btn),
     ]);
     if (LT.w3d) LT.w3d.go('sky');
     LT.speech.say('Zeit für eine kleine Bewegungspause! ' + text);
-    let left = LT.config.test ? 1 : 20;
-    counter.textContent = `Noch ${left} Sekunden …`;
+    const show = () => {
+      ring.style.setProperty('--p', String(Math.max(0, left / total)));
+      ring.setAttribute('aria-label', left > 0 ? `Noch ${left} Sekunden` : 'Fertig');
+      counter.textContent = left > 0 ? `Noch ${left} ${left === 1 ? 'Sekunde' : 'Sekunden'} …` : 'Super gemacht!';
+    };
+    show();
     const iv = setInterval(() => {
       left--;
-      counter.textContent = left > 0 ? `Noch ${left} Sekunden …` : 'Super gemacht!';
+      show();
       if (left <= 0) {
         clearInterval(iv);
-        btn.disabled = false;
+        ready = true;
+        ring.classList.add('is-done');
+        btn.classList.remove('is-waiting');
+        btn.removeAttribute('aria-disabled');
         LT.sfx.play('star');
+        LT.speech.say(SAY.B2);
       }
     }, 1000);
   };
@@ -346,19 +471,17 @@
       LT.speech.unlock();
       LT.sfx.play('pop');
       A.screen = null;
-      const name = P.name();
+      // Begrüßung und das eine Hauptziel sagt die Weltkarte selbst (homeAnnounce)
       A.showHome(true);
-      LT.speech.say(
-        name
-          ? `Hallo ${name}! Ich bin Flo, der Fuchs. Schön, dass du da bist! Wohin wollen wir heute reisen?`
-          : 'Hallo! Ich bin Flo, der Fuchs. Schön, dass du da bist! Wohin wollen wir heute reisen?'
-      );
     };
+    // Start-Knopf: großes ▶️ mit pulsierendem Ring, der Text tritt zurück (Kind kann nicht lesen)
+    const go = LT.ui.button('Los geht’s!', start, { icon: '▶️', cls: 'btn-primary btn-start', big: true });
+    go.setAttribute('aria-label', 'Los geht’s!');
     screen.appendChild(
       el('div.splash',
         el('h1', 'Lernwelt mit Flo'),
         el('div.flo-big', { html: LT.ui.floSVG(), on: { click: start }, role: 'button', 'aria-label': 'Los geht’s' }),
-        LT.ui.button('Los geht’s!', start, { icon: '▶️', cls: 'btn-primary', big: true })
+        go
       )
     );
     screen.style.setProperty('--area', '#ff8a3d');
@@ -371,7 +494,8 @@
   function adventure() {
     const today = U.today();
     let adv = P.profile.adventure;
-    const valid = adv && adv.date === today && adv.games.every((id) => LT.games[id]);
+    const all = !real();
+    const valid = adv && adv.date === today && adv.games.every((id) => LT.games[id] && gameOpen(id));
     if (!valid) {
       // Schulspiele (Klasse 1) nur, wenn die Schul-Reihe frei ist; Erklärfilme nie
       // (die stehen in Flos Kino und auf Flos Reise Teil 2).
@@ -379,12 +503,13 @@
       const k1 = P.settings().stage === 'klasse1';
       const scored = LT.gameOrder
         .map((id) => LT.games[id])
-        .filter((g) => g.type !== 'free' && g.area !== 'kino' && (school || !isSchool(LT.areaById(g.area))))
+        .filter((g) => g.type !== 'free' && g.area !== 'kino' && (school || !isSchool(LT.areaById(g.area))) && gameOpen(g.id))
         .map((g) => {
           const rec = P.profile.games[g.id];
           const st = P.status(g.id);
           let w = Math.random() * 3;
-          if (!rec || !rec.rounds) w += 6;
+          // Ungespieltes nur bevorzugen, wenn alles frei ist (sonst: Wiederholung des Gelernten)
+          if (all && (!rec || !rec.rounds)) w += 6;
           if (st === 'practice') w += 5;
           if (st === 'grow') w += 3;
           if (rec && rec.lastPlayed) w += Math.min(4, (Date.now() - rec.lastPlayed) / 86400000);
@@ -396,7 +521,7 @@
         })
         .sort((a, b) => b.w - a.w);
       // Weich lenken: Spiele, deren Voraussetzungen (LT.reise.REQUIRES) noch fehlen, nur als Notnagel
-      const ready = (g) => !LT.reise || !LT.reise.ready || LT.reise.ready(g.id);
+      const ready = (g) => !all || !LT.reise || !LT.reise.ready || LT.reise.ready(g.id);
       const ordered = scored.filter(({ g }) => ready(g)).concat(scored.filter(({ g }) => !ready(g)));
       const chosen = [];
       const usedAreas = new Set();
@@ -477,26 +602,42 @@
     P.save(true);
   }
 
+  /** Ist die Standard-Reise fertig? (dann ist das Tagesabenteuer das Hauptziel) */
+  function journeyFinished() {
+    const R = LT.reise;
+    if (!R) return true;
+    try { return !!R.summary(R.defaultJourney ? R.defaultJourney() : 'reise').finished; } catch (e) { return false; }
+  }
+
   function renderAdventure() {
+    // erst ab 3 offenen Inseln (U: adventureVisible); vorher wählte es aus zu wenig Spielen
+    const u = UL();
+    if (u && !u.all() && u.adventureVisible && !u.adventureVisible()) return null;
     const adv = adventure();
     if (!adv.games.length) return null;
     const allDone = adv.done.every(Boolean);
     const nextIdx = adv.done.indexOf(false);
+    // Genau ein Hauptziel (Prinzip 4): Solange die Reise das angesagte Ziel ist, zeigt die
+    // nächste Station nur einen ruhigen Ring (.up); der goldene Puls (.next) erst danach.
+    const pulse = journeyFinished();
     const stations = el('div.stations');
     adv.games.forEach((id, i) => {
       const g = LT.games[id];
+      const a = LT.areaById(g.area);
       if (i > 0) stations.appendChild(el('span.station-arrow', '➜'));
-      stations.appendChild(
-        el('button.station' + (adv.done[i] ? '.done' : '') + (i === nextIdx ? '.next' : ''), {
-          'aria-label': g.title,
-          title: g.title,
-          on: { click: () => { LT.sfx.play('click'); startGame(id, { from: 'home' }); } },
-        }, U.emoji(g.icon))
-      );
+      const st = el('button.station' + (adv.done[i] ? '.done' : '') + (i === nextIdx ? (pulse ? '.next' : '.up') : ''), {
+        'aria-label': g.title,
+        title: g.title,
+        on: { click: () => LT.ui.previewTap(st, { say: gameSay(id).concat(SAY.T2), group: stations, go: () => { LT.sfx.play('click'); startGame(id, { from: 'home' }); } }) },
+      }, U.emoji(g.icon), a ? el('span.station-isle', { 'aria-hidden': 'true' }, U.emoji(a.icon)) : null);
+      if (a) LT.ui.applyArea(st, a);
+      stations.appendChild(st);
     });
     const chest = el('span.chest.emoji' + (allDone && !adv.rewarded ? '.open' : ''), adv.rewarded ? '🎉' : '🎁');
-    const box = el('div.daily',
-      el('div.daily-title', U.emoji('☀️'), el('span', 'Tagesabenteuer')),
+    // Überschrift als Symbol: ☀️ antippen sagt, was das ist (Text nur für Vorleser)
+    const head = el('button.daily-title', { type: 'button', 'aria-label': 'Tagesabenteuer', on: { click: () => { LT.sfx.play('pop'); LT.speech.say(SAY.T1); } } }, U.emoji('☀️'), el('span.sr-only', 'Tagesabenteuer'));
+    const box = el('div.daily' + (queued('adventure').length ? '.is-pending' : ''),
+      head,
       stations,
       el('span.station-arrow', '➜'),
       chest
@@ -587,7 +728,7 @@
       );
       box.appendChild(cta);
     }
-    if (hasBook()) {
+    if (hasBook() && islandState('wissen') === 'open' && !queued('island').some((q) => q.id === 'wissen')) {
       box.appendChild(
         el('button.card-btn.book-cta', { 'aria-label': 'Forscherbuch', title: 'Forscherbuch', on: { click: () => openBook(A.showHome) } },
           U.emoji('📚'),
@@ -616,10 +757,18 @@
     // Flo bleibt klein in der Ecke: groß läge er beim Öffnen auf der ersten Inselkarte
     // (flach) – in 3D wohnt er ohnehin auf seiner Insel
     LT.ui.setMascot({ big: false });
-    LT.ui.onMascotTap = () => LT.speech.say(LT.reise ? 'Tippe auf eine Insel! Oder spiel das Tagesabenteuer mit den drei Stationen. Auf Flos Reise gehen wir Schritt für Schritt immer weiter.' : 'Tippe auf eine Insel! Oder spiel das Tagesabenteuer mit den drei Stationen.');
+    // Flo ist das Hauptziel: antippen startet die Reise (1× = los). Ohne Reise: Hinweis wie früher.
+    LT.ui.onMascotTap = () => {
+      if (celebrating) return skipCelebration();
+      if (LT.reise) goReise();
+      else LT.speech.say('Tippe auf eine Insel! Oder spiel das Tagesabenteuer mit den drei Stationen.');
+    };
+    // neuer Stand: erst nach dem Aufbau festhalten, ob schon eine Insel offen war
+    const fresh = real() && !UL().openIslands().length;
 
     const name = P.name();
-    content.appendChild(el('div.home-head', el('h1', name ? `Hallo ${name}!` : 'Hallo!')));
+    // „Hallo!“ ist nur für Vorleser da (das Kind hört die Begrüßung)
+    content.appendChild(el('div.home-head.sr-only', el('h1', name ? `Hallo ${name}!` : 'Hallo!')));
     const top = el('div.home-top');
     const quest = renderQuest();
     if (quest) top.appendChild(quest);
@@ -651,12 +800,193 @@
         peekIslands(map);
       });
     } else flat();
+    // 3D: Insel-Zustände aus der Freischaltung (versteckt / Nebel / offen; Gefeiertes bleibt bis
+    // zur Feier im Nebel). Idempotent – die Kamera bewegt sich nur, wenn sich etwas ändert.
+    syncWorld();
 
-    const adv2 = P.profile.adventure;
-    if (!fromSplash && adv2 && adv2.done.every(Boolean) && !adv2.rewarded) {
-      setTimeout(() => LT.speech.say('Du hast alle drei Stationen geschafft! Tippe auf die Schatzkiste!'), 400);
-    }
+    // Erst Neues feiern (höchstens 3 Einträge), dann das eine Hauptziel ansagen
+    runCelebrations(screen, () => homeAnnounce(screen, { fromSplash, fresh }));
   };
+
+  /** 3D-Inseln an die Freischaltung anpassen (ohne LT.unlock bzw. ohne 3D: nichts) */
+  function syncWorld(opts) {
+    const W = LT.w3d;
+    if (!world() || !UL()) return;
+    whenWorld((ok) => {
+      if (!ok) return;
+      if (typeof W.syncIslands === 'function') W.syncIslands(opts || {});
+      else if (typeof W.setIslandState === 'function') LT.areas.forEach((a) => W.setIslandState(a.id, islandState(a.id), opts || {}));
+    });
+  }
+
+  /**
+   * Ansage beim Betreten der Weltkarte (Prinzip 4) mit 👆 auf das eine Hauptziel:
+   * neuer Stand S-W1, Reise nicht fertig S-W2, Reise fertig S-W2b (Inseln wippen nacheinander),
+   * Tagesabenteuer geschafft und Kiste zu: Kiste wackelt.
+   */
+  function homeAnnounce(screen, { fromSplash, fresh } = {}) {
+    if (A.screen !== 'home' || !screen.isConnected) return;
+    const adv = P.profile.adventure;
+    const chest = screen.querySelector('.daily:not(.is-pending) .chest.open');
+    const quest = screen.querySelector('.reise-cta');
+    const R = LT.reise;
+    const finished = journeyFinished();
+    const lines = [];
+    let target = null;
+    if (fromSplash && !fresh) lines.push(SAY.HELLO);
+    if (fresh && R) { lines.push(SAY.W1); target = quest; }
+    else if (chest && adv && adv.done.every(Boolean) && !adv.rewarded) {
+      if (fromSplash) lines.push(SAY.W2);
+      else { lines.push(SAY.CHEST); target = chest; }
+    } else if (R && !finished) { lines.push(SAY.W2); target = quest; }
+    else {
+      lines.push(SAY.W2b);
+      // Inseln wippen nacheinander (2D-Karten bzw. 3D-Schilder)
+      [...screen.querySelectorAll('.area-card[data-area]:not(.is-pending):not(.is-fog)')].forEach((c, i) => setTimeout(() => { if (c.isConnected) LT.ui.animate(c, c.closest('.w3d-map') ? 'w3d-sign-peek' : 'wave'); }, 300 + i * 260));
+    }
+    if (!lines.length) return;
+    const t0 = fromSplash ? 0 : 400;
+    setTimeout(() => {
+      if (A.screen !== 'home' || !screen.isConnected || celebrating || LT.ui.armedKey()) return;
+      LT.ui.sayAll(lines);
+      if (target) {
+        target.classList.add('is-goal');
+        // „Tipp auf mich“: der Finger zeigt auf Flo in der Reise-Karte, nicht auf ihre Mitte
+        const aim = (target === quest && target.querySelector('.reise-cta-flo')) || target;
+        if (!LT.config.test || LT.ui.previewOn()) LT.ui.pointAt(aim);
+      }
+    }, t0);
+  }
+
+  /* ------------------------------------------------------------------
+     Freischalt-Feiern (Konzept 2.4): Beim Betreten der Weltkarte arbeitet die App die
+     Warteschlange (LT.unlock.queue) ab – höchstens 3 Insel-/Spiel-Feiern (Spiele je Insel
+     zusammengefasst), danach eine Sammelansage; Tagesabenteuer/Teil 2/Stufe immer einzeln.
+     Sprache macht die App, das 3D-Bild W.celebrateUnlock; ohne 3D fliegen die Karten
+     herein (+ Konfetti). Während einer Feier ist die Bedienung 2 s gesperrt, danach
+     springt jedes Tippen zum nächsten Eintrag.
+     ------------------------------------------------------------------ */
+  let celebrating = null; // { skip } während einer Feier
+  function skipCelebration() {
+    if (celebrating && celebrating.skip) celebrating.skip();
+  }
+  A.celebrating = () => !!celebrating;
+  const CELEB_MAX = 3;
+  function celebLines(item) {
+    switch (item.kind) {
+      case 'island': return [SAY.F1].concat(islandSay(item.id).slice(0, 1));
+      case 'game': return [SAY.F2];
+      case 'adventure': return [SAY.F3];
+      case 'part2': return [SAY.F5];
+      case 'stage': return [SAY.F4];
+      default: return [];
+    }
+  }
+  /** Gefeiertes sichtbar machen (2D-Karte / Leiste) – mit Einflug, wenn anim */
+  function reveal(screen, item, anim) {
+    const flat = !screen.classList.contains('is-map');
+    const arrive = (n) => { if (!n) return; n.classList.remove('is-pending'); if (anim && flat) LT.ui.animate(n, 'is-arriving'); };
+    if (item.kind === 'island') {
+      const card = screen.querySelector(`.area-card[data-area="${item.id}"]`);
+      arrive(card);
+      const sec = card && card.closest('.school-section');
+      if (sec) sec.classList.remove('is-pending');
+    } else if (item.kind === 'adventure') arrive(screen.querySelector('.daily'));
+    else if (item.kind === 'game') {
+      const g = LT.games[item.id];
+      const card = g && screen.querySelector(`.area-card[data-area="${g.area}"]`);
+      if (card && anim) LT.ui.animate(card, 'is-news');
+    } else if (item.kind === 'stage' && anim && flat) {
+      (item.islands || []).forEach((id) => arrive(screen.querySelector(`.area-card[data-area="${id}"]`)));
+    }
+    if (item.kind === 'island' && item.id === 'wissen' && !screen.querySelector('.book-cta') && hasBook()) {
+      const q = screen.querySelector('.home-quest');
+      if (q) q.appendChild(el('button.card-btn.book-cta', { 'aria-label': 'Forscherbuch', title: 'Forscherbuch', on: { click: () => openBook(A.showHome) } }, U.emoji('📚'), el('span', 'Forscher\u00ADbuch')));
+    }
+  }
+  /** Bild zur Feier: 3D-Kamerafahrt (W.celebrateUnlock) oder 2D-Einflug + Konfetti */
+  function celebPicture(screen, item) {
+    const W = LT.w3d;
+    if (world() && W && typeof W.celebrateUnlock === 'function' && screen.classList.contains('is-map')) {
+      if (item.kind !== 'island' && item.kind !== 'game') reveal(screen, item, true);
+      return W.celebrateUnlock(item).then((ok) => { if (!ok) LT.ui.confetti(90); });
+    }
+    reveal(screen, item, true);
+    LT.ui.confetti(item.kind === 'game' ? 50 : 110);
+    if (LT.sfx) LT.sfx.play(item.kind === 'island' ? 'sticker' : 'star');
+    return new Promise((r) => setTimeout(r, LT.config.test ? 30 : 1600));
+  }
+  async function runCelebrations(screen, after) {
+    const u = UL();
+    if (!u || u.all() || !queued().length) { after(); return; }
+    const me = { skip: null };
+    celebrating = me;
+    const alive = () => celebrating === me && A.screen === 'home' && screen.isConnected;
+    const test = !!LT.config.test;
+    // Bedienung kurz sperren; danach überspringt jedes Tippen (Flo, Insel, irgendwo)
+    let lockUntil = 0;
+    const shield = el('div.celebrate-shield', { 'aria-hidden': 'true' });
+    const onTap = (e) => { e.preventDefault(); e.stopPropagation(); if (performance.now() >= lockUntil && me.skip) me.skip(); };
+    shield.addEventListener('click', onTap);
+    document.body.appendChild(shield);
+    screen.classList.add('is-celebrating');
+    try {
+      await new Promise((r) => setTimeout(r, test ? 0 : 350));
+      // Plan aus dem Stand beim Betreten: Tagesabenteuer, Teil 2 und Lernstufe werden immer
+      // einzeln gefeiert (sie haben eigene Erklärungen). Inseln und Spiele teilen sich ein
+      // Budget von CELEB_MAX; neue Spiele werden je Insel zu einer Feier zusammengefasst
+      // (S-F2 + Inselsatz), und Spiele einer gerade selbst neuen Insel feiert die Insel mit.
+      const snapIslands = new Set(queued('island').map((q) => q.id));
+      const doneAreas = new Set();
+      const rest = [];
+      let n = 0;
+      while (alive() && queued().length) {
+        const item = u.shift();
+        if (!item) break;
+        let lines = null;
+        if (item.kind === 'island') {
+          if (n < CELEB_MAX) { n++; lines = celebLines(item); }
+        } else if (item.kind === 'game') {
+          const g = LT.games[item.id];
+          const area = g && g.area;
+          if (area && (snapIslands.has(area) || doneAreas.has(area))) { reveal(screen, item, false); continue; }
+          if (n < CELEB_MAX) {
+            n++;
+            if (area) doneAreas.add(area);
+            lines = celebLines(item).concat(area ? islandSay(area).slice(0, 1) : []);
+          }
+        } else lines = celebLines(item);
+        if (!lines) { rest.push(item); continue; }
+        lockUntil = performance.now() + (test ? 0 : 2000);
+        let skipped = false;
+        const skipP = new Promise((r) => { me.skip = () => { skipped = true; r(); }; });
+        const talk = LT.ui.sayAll(lines);
+        const pic = celebPicture(screen, item);
+        await Promise.race([Promise.all([talk, pic]), skipP]);
+        me.skip = null;
+        if (skipped) {
+          LT.speech.stop();
+          if (LT.w3d && LT.w3d.skipCelebration) LT.w3d.skipCelebration();
+        }
+        reveal(screen, item, false);
+        if (item.kind === 'island' && world() && LT.w3d.setIslandState) LT.w3d.setIslandState(item.id, 'open');
+      }
+      if (rest.length && alive()) {
+        // Rest (nur Inseln/Spiele über dem Budget): eine Sammelansage, alles auf einmal sichtbar
+        rest.forEach((it) => reveal(screen, it, true));
+        syncWorld();
+        LT.ui.confetti(120);
+        await LT.ui.sayAll(SAY.F6);
+      }
+    } catch (e) {
+      console.error('Feier', e);
+    } finally {
+      shield.remove();
+      screen.classList.remove('is-celebrating');
+      if (celebrating === me) celebrating = null;
+    }
+    if (A.screen === 'home' && screen.isConnected) after();
+  }
 
   /**
    * Geschobene 3D-Weltkarte (Hochformat): In den Pfeil-Knöpfen zeigen kleine Symbole, welche
@@ -696,20 +1026,37 @@
   /** Inselkarten der Weltkarte: Kita-Inseln (.areas) und Schul-Reihe (.school-section). */
   function areaCards() {
     const grid = el('div.areas');
-    const schoolOpen = schoolUnlocked();
+    const schoolOpen = schoolUnlocked() || real(); // real: sichtbar heißt ohnehin offen
     const schoolGrid = el('div.areas.school-areas');
+    const map3d = world();
+    const pendingIsl = new Set(queued('island').map((q) => q.id));
     LT.areas.forEach((a) => {
       const games = LT.gamesOfArea(a.id);
       if (!games.length) return;
       const school = isSchool(a);
+      // Freischaltung: versteckt = keine Karte; Nebel = ☁️-Karte (nur flach – in 3D liegt die
+      // Insel selbst im Nebel); noch nicht gefeiert = Karte wartet unsichtbar auf ihre Feier
+      const state = islandState(a.id);
+      const pending = pendingIsl.has(a.id);
+      if (state === 'hidden' && !pending) return;
+      if (state === 'fog' && !pending) {
+        if (map3d) return;
+        const fog = el('button.card-btn.area-card.is-fog', {
+          'aria-label': 'Insel im Nebel',
+          'aria-disabled': 'true',
+          data: { area: a.id, fog: '1' },
+          on: { click: (e) => islandTap(a.id, e.currentTarget) },
+        }, el('span.area-icon.emoji', { 'aria-hidden': 'true' }, '☁️'));
+        (school ? schoolGrid : grid).appendChild(fog);
+        return;
+      }
       const reached = U.sum(games.map((g) => (P.profile.games[g.id] ? P.profile.games[g.id].maxLevelReached || 1 : 0)));
       const possible = U.sum(games.map((g) => g.levels));
       const pct = possible ? Math.round((reached / possible) * 100) : 0;
-      const card = el('button.card-btn.area-card', {
+      const card = el('button.card-btn.area-card' + (pending && !map3d ? '.is-pending' : ''), {
         'aria-label': a.title,
-        title: school && !schoolOpen ? a.title + ' – ab Schulkind-Stufe' : null, // Schloss-Hinweis (3D: nur als Symbol)
         data: { area: a.id },
-        on: { click: () => { LT.sfx.play('click'); A.showArea(a.id); } },
+        on: { click: (e) => islandTap(a.id, e.currentTarget) },
       },
         el('span.area-deco', { style: { left: '8%', top: '10%' } }, a.deco[0]),
         el('span.area-deco', { style: { right: '8%', top: '12%' } }, a.deco[1]),
@@ -717,26 +1064,31 @@
         el('span.area-deco.emoji', { style: { right: '10%', bottom: '12%' } }, a.deco[3]),
         U.emoji(a.icon, 'area-icon'),
         el('span.area-title', a.title),
-        el('span.area-meter', { title: 'Fortschritt' }, el('i', { style: { width: pct + '%' } })),
-        school && !schoolOpen ? el('span.school-lock', U.emoji('🔒'), ' ab Schulkind-Stufe') : null
+        el('span.area-meter', { title: 'Fortschritt' }, el('i', { style: { width: pct + '%' } }))
       );
       LT.ui.applyArea(card, a);
       if (school) card.classList.add('school-card');
       (school ? schoolGrid : grid).appendChild(card);
     });
     let section = null;
-    if (schoolGrid.children.length) {
-      section = el('section.school-section' + (schoolOpen ? '' : '.is-locked'), { 'aria-label': 'Schule – für Schulkinder' },
+    // Schul-Bereich erst, wenn eine Schul-Insel offen ist (bzw. gleich gefeiert wird);
+    // Überschrift nur als Symbol 🎒 (Text für Vorleser)
+    const visible = [...schoolGrid.children].filter((c) => !c.classList.contains('is-fog'));
+    if (visible.length || (schoolGrid.children.length && !real())) {
+      const onlyPending = visible.length && visible.every((c) => c.classList.contains('is-pending'));
+      section = el('section.school-section' + (schoolOpen ? '' : '.is-locked') + (onlyPending ? '.is-pending' : ''), { 'aria-label': 'Schule – für Schulkinder' },
         el('header.school-banner',
           U.emoji('🎒', 'school-banner-icon'),
-          el('div.school-banner-text',
+          el('div.school-banner-text.sr-only',
             el('h2', 'Schule'),
             el('p', 'für Schulkinder · Klasse 1')
-          ),
-          schoolOpen ? U.emoji('⭐', 'school-banner-star') : el('span.school-lock.is-banner', U.emoji('🔒'), ' ab Schulkind-Stufe')
+          )
         ),
         schoolGrid
       );
+    } else if (schoolGrid.children.length) {
+      // nur eine Nebelkarte aus der Schul-Reihe: ohne eigene Überschrift ins Kita-Raster
+      [...schoolGrid.children].forEach((c) => grid.appendChild(c));
     }
     return { grid, school: section };
   }
@@ -748,12 +1100,20 @@
     if (!gate(() => A.showArea(areaId))) return;
     const a = LT.areaById(areaId);
     if (!a) return A.showHome();
+    // gesperrte Insel (echtes Freischalt-Modell): nichts zu sehen → zurück zur Weltkarte
+    if (real() && islandState(areaId) !== 'open' && !UL().openGames(areaId).length) return A.showHome();
     A.screen = 'area';
     A.lastArea = areaId;
     LT.engine.stop();
     // 3D: Die Insel steht oben im freien Bereich (.area-hero), darunter scrollen die Spielkarten
     const { screen } = LT.ui.screen({ area: a, className: 'area-screen', title: a.title, icon: a.icon, onBack: A.showHome, right: [LT.ui.starCounter()], place: { kind: 'area', id: areaId }, frame: areaFrame });
     screen.dataset.area = areaId;
+    // Kopf (Insel-Symbol/Titel) antippen: Flo sagt, welche Insel das ist und was man dort macht
+    const head = screen.querySelector('.topbar .title');
+    if (head) {
+      head.classList.add('is-sayable');
+      head.addEventListener('click', () => { LT.sfx.play('pop'); LT.ui.sayAll(islandSay(areaId)); });
+    }
     const content = el('div.content');
     screen.appendChild(content);
     content.appendChild(el('div.area-hero', { 'aria-hidden': 'true' }));
@@ -768,9 +1128,6 @@
       );
     }
 
-    if (isSchool(a) && !schoolUnlocked()) {
-      content.appendChild(el('p.school-note', U.emoji('🎒'), ' Das ist schon Schulstoff. Probier ruhig mal aus!'));
-    }
     // Flo in der Ecke soll beim Öffnen keine Karte verdecken (Schrift lädt evtl. später)
     const fitHero = () => {
       fitAreaHero(screen);
@@ -779,6 +1136,8 @@
       }
     };
     if (areaId === 'kino' && LT.kino && LT.kino.renderIsland) {
+      // Kinokarte: die Vorschau (erst Filmtitel hören, zweites Tippen startet) macht
+      // kino/_shared.js selbst mit LT.ui.previewTap – hier nur noch starten.
       LT.kino.renderIsland(content, { onPlay: (id) => startGame(id, { from: 'area' }) });
       fitHero();
       if (!A.greeted[areaId]) { A.greeted[areaId] = true; LT.speech.say(a.hello); } else LT.speech.say('Welchen Film möchtest du sehen?');
@@ -786,38 +1145,48 @@
     }
 
     const grid = el('div.grid');
-    // Noch nicht „bereite“ Spiele (Voraussetzung aus LT.reise.REQUIRES fehlt) dezent mit 🌱
-    // markieren und nach hinten sortieren – nie sperren.
-    const readyOf = (g) => !LT.reise || !LT.reise.ready || LT.reise.ready(g.id);
-    const list = LT.gamesOfArea(areaId);
+    const isReal = real();
+    // Nur freie Spiele (Reise-Reihenfolge). Bei „alles frei“: noch nicht „bereite“ Spiele
+    // (Voraussetzung aus LT.reise.REQUIRES fehlt) dezent mit 🌱 hinten – nie gesperrt.
+    const readyOf = (g) => isReal || !LT.reise || !LT.reise.ready || LT.reise.ready(g.id);
+    const list = isReal ? UL().openGames(areaId).map((id) => LT.games[id]).filter(Boolean) : LT.gamesOfArea(areaId);
+    const freshCards = [];
     list.filter(readyOf).concat(list.filter((g) => !readyOf(g))).forEach((g) => {
       const rec = P.profile.games[g.id];
       const later = !readyOf(g);
+      // ✨ = neu: echtes Modell → gerade freigeschaltet und noch nicht vorgestellt; sonst ungespielt
+      const isNew = isReal ? UL().isNew('game', g.id) : !rec || !rec.rounds;
       const pips = el('div.level-pips', { 'aria-label': `Stufe ${rec ? rec.level : 1} von ${g.levels}` });
       if (g.type !== 'free') for (let i = 1; i <= g.levels; i++) pips.appendChild(el('i' + (rec && rec.rounds && i <= rec.level ? '.on' : '')));
       const card = el('button.card-btn.game-card' + (later ? '.is-later' : ''), {
-        'aria-label': g.title + (later ? ' – für später' : ''),
-        title: later ? 'Für später: erst die Grundlagen üben' : null,
-        on: { click: () => { LT.sfx.play('click'); startGame(g.id, { from: 'area' }); } },
+        'aria-label': g.title,
+        on: { click: () => LT.ui.previewTap(card, { say: gameSay(g.id).concat(SAY.I2), group: grid, go: () => { LT.sfx.play('click'); startGame(g.id, { from: 'area' }); } }) },
       },
-        !rec || !rec.rounds ? el('span.new-badge', 'neu') : null,
+        isNew ? el('span.new-badge.is-spark.emoji', { 'aria-hidden': 'true' }, '✨') : null,
         later ? el('span.later-badge.emoji', { 'aria-hidden': 'true' }, '🌱') : null,
         rec && rec.mastered ? el('span.crown.emoji', '👑') : null,
         U.emoji(g.icon, 'game-icon'),
         el('span.game-title', g.title),
         pips
       );
+      if (isReal && isNew) { card.classList.add('is-fresh'); freshCards.push(g.id); }
       grid.appendChild(card);
     });
     content.appendChild(grid);
     fitHero();
+    // neu freigeschaltete Karten haben sich jetzt gezeigt (sie hüpfen einmal mit ✨)
+    freshCards.forEach((id) => UL().markSeen('game', id));
 
+    const lines = [];
     if (!A.greeted[areaId]) {
       A.greeted[areaId] = true;
-      LT.speech.say(a.hello);
-    } else {
-      LT.speech.say('Was möchtest du spielen?');
-    }
+      lines.push(a.hello);
+      // allererster Besuch irgendeiner Insel: erklären, wie man hier auswählt
+      if (LT.ui.previewOn() && !hint('islandHelp')) { hint('islandHelp', true); lines.push(SAY.I1); }
+    } else lines.push('Was möchtest du spielen?');
+    // neue Karte neben schon bekannten (auf einer ganz neuen Insel ist ohnehin alles neu)
+    if (freshCards.length && freshCards.length < grid.children.length) lines.push(SAY.F2b);
+    LT.ui.sayAll(lines);
   };
 
   /**
@@ -826,6 +1195,7 @@
    * startFlow (−1) / floor: Reise, zweiter Versuch einer Station – Runde startet leichter,
    * Aufgabenstufe nicht unter floor (siehe LT.engine.start).
    */
+  const LETTER_GAMES = ['buchstaben', 'anlaut', 'erstes-lesen'];
   function startGame(id, { from, level, params, startFlow, floor } = {}) {
     if (!gate(() => startGame(id, { from, level, params, startFlow, floor }))) return;
     const g = LT.games[id];
@@ -848,9 +1218,15 @@
     if (floor > 1) opts.floor = floor;
     // 🌱 im freien Spiel: Voraussetzung fehlt → Spiel startet trotzdem, Flo gibt vorher
     // einmal pro Spiel und Tag einen kurzen Tipp (LT.reise.sproutHint)
-    if (opts.from === 'area' && !level && LT.reise && LT.reise.sproutHint) {
+    if (opts.from === 'area' && !level && !real() && LT.reise && LT.reise.sproutHint) {
       const tip = LT.reise.sproutHint(id);
       if (tip) opts.preSay = tip;
+    }
+    // Freies Spiel mit Buchstaben: nur die schon auf der Reise gelernten Pakete (U: learnedLetters)
+    if (from !== 'reise' && !opts.params.letters && LETTER_GAMES.includes(id)) {
+      const u = UL();
+      const L = u && u.learnedLetters ? u.learnedLetters() : null;
+      if (L && L.length) opts.params.letters = L.join('');
     }
     lastOpts = opts;
     if (level) {
@@ -878,11 +1254,17 @@
     const fresh = new Set(P.profile.freshStickers || []);
     const total = LT.stickers.length;
     const next = P.starsToNextSticker();
+    // Sternenleiste statt „Noch 3 ⭐ bis …“: so viele Plätze, wie ein Sticker kostet
+    const per = P.STARS_PER_STICKER || 4;
+    const slots = next ? el('button.album-stars', { type: 'button', 'aria-label': `Noch ${next} Sterne bis zum nächsten Sticker`, on: { click: () => { LT.sfx.play('pop'); LT.speech.say(SAY_STARS[next - 1] || ''); } } },
+      ...Array.from({ length: per }, (_, i) => el('span.album-star' + (i < per - next ? '.on' : ''), { 'aria-hidden': 'true' }, i < per - next ? '⭐' : '☆')),
+      el('span.album-star-goal.emoji', { 'aria-hidden': 'true' }, '🎁')
+    ) : el('span.album-complete', { 'aria-label': 'Album komplett' }, U.emoji('🏆'));
     content.appendChild(
       el('div.album-progress',
-        el('span', `${have.size} von ${total} Stickern`),
+        el('span.album-count', { 'aria-label': `${have.size} von ${total} Stickern` }, U.emoji('📒'), ` ${have.size} / ${total}`),
         el('div.meter', el('i', { style: { width: Math.round((have.size / total) * 100) + '%' } })),
-        next ? el('span', `Noch ${next} `, U.emoji('⭐'), ' bis zum nächsten') : el('span', 'Album komplett! ', U.emoji('🏆'))
+        slots
       )
     );
     const pages = el('div.album-pages');
@@ -905,7 +1287,9 @@
           }, owned ? U.emoji(s.e) : '?')
         );
       });
-      pages.appendChild(el('div.album-page', el('h3', U.emoji(t.icon), t.title), grid));
+      // Themen-Überschrift: Symbol groß, antippen sagt den Namen als Satz (S-A4)
+      const h = el('h3', el('button.album-theme', { type: 'button', 'aria-label': t.title, on: { click: () => { LT.sfx.play('pop'); LT.speech.say(THEME_SAY[t.id] || t.title); } } }, U.emoji(t.icon), el('span.album-theme-name', t.title)));
+      pages.appendChild(el('div.album-page', h, grid));
     });
     content.appendChild(pages);
     // am Ende Platz in Flo-Höhe: jede Reihe lässt sich unter ihm hervorschieben
@@ -914,7 +1298,7 @@
     if (document.fonts && document.fonts.status !== 'loaded') document.fonts.ready.then(() => { if (A.screen === 'album') fitAlbumGap(screen); });
     P.profile.freshStickers = [];
     P.save();
-    const hello = have.size ? `Du hast schon ${have.size} Sticker gesammelt!` : 'Hier kommen deine Sticker hinein. Spiele und sammle Sterne!';
+    const hello = (have.size ? `Du hast schon ${have.size} Sticker gesammelt!` : 'Hier kommen deine Sticker hinein. Spiele und sammle Sterne!') + (next && SAY_STARS[next - 1] ? ' ' + SAY_STARS[next - 1] : '');
     LT.speech.say(hello);
     LT.ui.onMascotTap = () => LT.speech.say(hello); // (nicht den Hinweis des vorigen Bildschirms)
   };
@@ -922,6 +1306,9 @@
   /* ------------------------------------------------------------------
      Eltern-Schranke (Rechenaufgabe, die Vorschulkinder i. d. R. nicht lösen)
      ------------------------------------------------------------------ */
+  /* Nach 3 Fehlversuchen 30 s gesperrt (⏳) – gilt über das Schließen hinweg */
+  const GATE_TRIES = 3, GATE_LOCK_MS = 30000;
+  let gateFails = 0, gateLockedUntil = 0;
   function parentGate(onOk) {
     LT.speech.stop();
     const a = U.randInt(6, 9);
@@ -929,28 +1316,54 @@
     let input = '';
     const display = el('div.gate-display', '–');
     const keys = el('div.keypad');
+    const wait = el('div.gate-wait', { role: 'status', hidden: true }, U.emoji('⏳'));
+    let lockTimer = 0;
+    const lock = () => {
+      const left = gateLockedUntil - Date.now();
+      const on = left > 0;
+      keys.querySelectorAll('button').forEach((n) => { n.disabled = on; });
+      wait.hidden = !on;
+      ov.classList.toggle('is-locked', on);
+      if (on) {
+        wait.setAttribute('aria-label', `Gesperrt – noch ${Math.ceil(left / 1000)} Sekunden`);
+        clearTimeout(lockTimer);
+        lockTimer = setTimeout(lock, Math.min(1000, left));
+      }
+    };
     const press = (k) => {
+      if (Date.now() < gateLockedUntil) return;
       if (k === '⌫') input = input.slice(0, -1);
       else if (k === 'OK') {
         if (Number(input) === a * b) {
+          gateFails = 0;
+          clearTimeout(lockTimer);
           ov.remove();
           onOk();
           return;
         }
         input = '';
         LT.ui.animate(display, 'shake');
+        if (++gateFails >= GATE_TRIES) { gateFails = 0; gateLockedUntil = Date.now() + (LT.config.test && LT.app.gateLockMs != null ? LT.app.gateLockMs : GATE_LOCK_MS); }
       } else if (input.length < 3) input += k;
       display.textContent = input || '–';
+      lock();
     };
     ['1', '2', '3', '4', '5', '6', '7', '8', '9', '⌫', '0', 'OK'].forEach((k) => keys.appendChild(el('button', { on: { click: () => press(k) } }, k)));
+    const close = () => { clearTimeout(lockTimer); ov.remove(); };
+    // großer ✖️ oben rechts (Kind: „Tipp auf das Kreuz“), „Abbrechen“ bleibt
+    const x = el('button.gate-close', { type: 'button', 'aria-label': 'Schließen', title: 'Schließen', on: { click: () => { LT.sfx.play('click'); close(); } } }, U.emoji('✖️'));
     const ov = LT.ui.overlay([
       el('h2', { style: { fontSize: '26px' } }, 'Nur für Erwachsene'),
       el('p', `Bitte lösen: ${a} × ${b} = ?`),
       display,
+      wait,
       keys,
-      el('div.actions', el('button.p-btn.light', { on: { click: () => ov.remove() } }, 'Abbrechen')),
-    ], { className: 'gate', cancel: () => ov.remove() });
+      el('div.actions', el('button.p-btn.light', { on: { click: close } }, 'Abbrechen')),
+      x,
+    ], { className: 'gate', cancel: close });
     if (LT.config.test) ov.dataset.answer = String(a * b);
+    lock();
+    LT.speech.say(SAY.E1);
   }
   A.parentGate = parentGate;
 
@@ -1012,6 +1425,7 @@
         kpi(tasks ? Math.round((first / tasks) * 100) + ' %' : '–', 'auf Anhieb richtig')
       )
     );
+    if (UL()) body.appendChild(el('div.p-card.p-unlock-overview', el('h3', '🔓 Freigeschaltet'), el('p', unlockStatsText()), el('p.p-muted', 'Ändern unter Einstellungen → Schritt für Schritt.')));
     if (LT.reise) body.appendChild(renderReiseCard());
     const maxSec = Math.max(60, ...week.map((w) => w.sec));
     body.appendChild(
@@ -1230,8 +1644,10 @@
     stage.appendChild(el('p', el('b', 'Schul-Bereich: '), schoolUnlocked()
       ? (s.stage === 'klasse1' ? 'freigeschaltet (Lernstufe „Klasse 1“).' : 'freigeschaltet, weil Ihr Kind Flos Reise Teil 1 geschafft hat.')
       : 'noch nicht freigeschaltet.'));
-    stage.appendChild(el('p.p-muted', '„Vorschule“ (Standard): Die Weltkarte zeigt die Kita-Inseln; die Reihe „Schule – für Schulkinder“ (Rechenschule, Leseschule, Sachkunde-Schule, Flos Kino) ist sichtbar, trägt aber den Hinweis „ab Schulkind-Stufe“ – Ihr Kind darf trotzdem hineinschauen und ausprobieren, und Flos Reise startet mit Teil 1. „Klasse 1“: Der Schul-Bereich und Flos Reise Teil 2 „Schulabenteuer“ sind voll freigeschaltet, der Reise-Knopf öffnet direkt Teil 2.' + (p1 ? '' : ' Sobald Ihr Kind Flos Reise Teil 1 geschafft hat, wird beides auch ohne diese Einstellung automatisch freigeschaltet.')));
+    stage.appendChild(el('p.p-muted', '„Vorschule“ (Standard): Flos Reise startet mit Teil 1; die Kita-Inseln tauchen Schritt für Schritt auf, sobald Ihr Kind sie auf der Reise kennenlernt. Die Schul-Inseln (Rechenschule, Leseschule, Sachkunde-Schule, Flos Kino) kommen erst mit Teil 2. „Klasse 1“: Alle Spiele der Kita-Inseln sind sofort frei, Flos Reise Teil 2 „Schulabenteuer“ ist freigeschaltet und der Reise-Knopf öffnet direkt Teil 2; die Schul-Inseln erscheinen mit dem Kapitel „Erster Schultag“.' + (p1 ? '' : ' Sobald Ihr Kind Flos Reise Teil 1 geschafft hat, wird Teil 2 auch ohne diese Einstellung automatisch freigeschaltet.')));
     body.appendChild(stage);
+
+    body.appendChild(renderUnlockCard(s));
 
     const voice = el('div.p-card', el('h3', 'Stimme & Ton'));
     const sel = el('select');
@@ -1316,6 +1732,29 @@
       )
     );
     body.appendChild(data);
+  }
+  /** Freischalt-Stand für Erwachsene: „17 von 80 Spielen, 7 von 11 Inseln“ */
+  function unlockStatsText() {
+    const u = UL();
+    if (!u || !u.stats) return '';
+    const st = u.stats();
+    return `${st.games} von ${st.gamesTotal} Spielen, ${st.islands} von ${st.islandsTotal} Inseln freigeschaltet`;
+  }
+  /** Einstellungen „Schritt für Schritt“: alles freischalten, Zwei-Tipp-Vorschau, Stand */
+  function renderUnlockCard(s) {
+    const card = el('div.p-card.p-unlock', el('h3', '🔓 Schritt für Schritt'));
+    const stat = el('p.p-unlock-stats', el('b', 'Stand: '), unlockStatsText());
+    card.appendChild(stat);
+    card.appendChild(row('Alles freischalten (mit 🌱-Hinweisen)', toggle(!!s.unlockAll, (v) => {
+      P.setSetting('unlockAll', v); // ruft LT.unlock.refresh() selbst auf
+      P.save(true);
+      LT.ui.toast(v ? 'Alles freigeschaltet' : 'Schritt für Schritt');
+      stat.replaceChildren(el('b', 'Stand: '), unlockStatsText());
+    })));
+    card.appendChild(row('Erst vorlesen, dann starten (zweimal tippen)', toggle(s.previewTap !== false, (v) => { P.setSetting('previewTap', v); P.save(true); LT.ui.toast('Gespeichert'); })));
+    card.appendChild(el('p.p-muted', 'Ihr Kind sieht nur, was es schon kennengelernt hat: Ein Spiel wird frei, sobald es einmal gespielt wurde – meist auf seiner Station auf Flos Reise, wo Flo es vormacht. Eine Insel taucht auf, wenn ihr erstes Spiel frei ist; die nächste liegt als Nebelinsel davor. Freigeschaltetes bleibt immer frei. Mit „Alles freischalten“ sind alle Inseln und Spiele sofort offen; Spiele, für die noch Grundlagen fehlen, tragen dann wieder ein 🌱.'));
+    card.appendChild(el('p.p-muted', '„Zweimal tippen“: Beim ersten Tippen auf eine Insel, ein Spiel oder einen Film sagt Flo, was es ist; erst das zweite Tippen startet. So kann Ihr Kind ohne Lesen auswählen. Flo und Flos Reise starten immer mit einem Tippen, Antworten im Spiel ebenso.'));
+    return card;
   }
   /** Einstellung „Grafik“: 3D-Welt Automatisch / An / Aus (wirkt nach dem Neuladen) */
   function renderGraphicsCard(s) {
@@ -1441,7 +1880,9 @@
         el('ul',
           el('li', 'Auf der Weltkarte wählt Ihr Kind eine Insel und dann ein Spiel. Eine Runde hat meist 5 Aufgaben.'),
           el('li', 'Der große Knopf „Flos Reise“ führt Schritt für Schritt über einen Pfad: Die leuchtende Station ist die nächste, verschlossene Stationen öffnen sich nacheinander. Am Ende jedes Kapitels wartet eine Schatzkiste mit Bonus-Sticker. Oben bei der 💡 stehen bis zu drei freiwillige Extra-Stationen „Flos Tipp“: 🔁 Wiederholen, 💪 Üben, ⭐ Stärke. Oben auf dem Reise-Bildschirm wechseln Sie zwischen Teil 1 und Teil 2 („Schulabenteuer“, Klasse 1).'),
-          el('li', 'Unter den Kita-Inseln steht die Reihe „🎒 Schule – für Schulkinder“ mit Flos Kino (🎬 Erklärfilme). Ob sie schon freigeschaltet ist, stellen Sie unter Einstellungen → Lernstufe ein.'),
+          el('li', 'Schritt für Schritt: Inseln und Spiele erscheinen erst, wenn Ihr Kind sie auf Flos Reise kennengelernt hat; die nächste Insel liegt im Nebel. Neues wird mit Konfetti gefeiert. Alles auf einmal: Einstellungen → Schritt für Schritt → „Alles freischalten“.'),
+          el('li', 'Ohne Lesen auswählen: Beim ersten Tippen auf eine Insel oder ein Spiel sagt Flo, was es ist (es hüpft und bekommt einen ▶️-Rand), das zweite Tippen startet. Texte wie Aufgaben oder Überschriften lesen sich beim Antippen vor.'),
+          el('li', 'Die Reihe „🎒 Schule“ mit Flos Kino (🎬 Erklärfilme) erscheint mit Flos Reise Teil 2. Die Lernstufe stellen Sie unter Einstellungen → Lernstufe ein.'),
           el('li', 'So hilft die App: Innerhalb einer Runde wird es nach Fehlern leichter, bei vielen Treffern gibt es eine Knobel-Aufgabe. Nach Fehlern hilft Flo in Stufen (erklären → Denkanstoß → vormachen → ähnliche Aufgabe). Gelernte Inhalte kommen nach 1, 2, 4, 8 und 16 Tagen zur Wiederholung (Leitner-Prinzip).'),
           el('li', 'Im Forscherbuch sammelt Ihr Kind die Wissenskarten aus der Forscherwelt.'),
           el('li', 'Die Punkte oben zeigen den Fortschritt der Runde. Gelbe Punkte = auf Anhieb richtig.'),

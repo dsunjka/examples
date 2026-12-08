@@ -121,7 +121,7 @@
     id: 'blitzblick',
     area: 'zahlen',
     title: 'Blitzblick',
-    icon: '⚡',
+    icon: '🎲',
     levels: 5,
     rounds: 5,
     parent: {

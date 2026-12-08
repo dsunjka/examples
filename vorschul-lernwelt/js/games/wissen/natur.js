@@ -205,7 +205,7 @@
     id: 'w-lebensraeume',
     theme: 'natur',
     title: 'Wer wohnt wo?',
-    icon: '🏞️',
+    icon: '🐿️',
     intro: 'Heute reisen wir um die Welt und schauen, wo welche Tiere zu Hause sind.',
     parent: {
       skill: 'Sachwissen Natur: Lebensräume (Wald, Meer, Bauernhof, Wüste, Eis) und Anpassung von Tieren',

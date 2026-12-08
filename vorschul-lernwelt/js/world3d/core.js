@@ -80,6 +80,15 @@
      W.debug()                                    Diagnose: Ort, Qualität, Bilder, culled (Inseln
                                                   außerhalb des Bildes: Animation ruht), fov
      Inseln: userData.update läuft nur, solange die Hüllkugel der Insel im Bild ist.
+     Freischaltung (Kind kann nicht lesen – nur Bekanntes ist zu sehen, siehe unten „Insel-Zustände“):
+     W.setIslandState(id, 'hidden'|'fog'|'open', {animate})   Zustand einer Insel (Standard 'open')
+     W.islandState(id)                            aktueller Zustand
+     W.syncIslands({animate})                     Zustände aus LT.unlock übernehmen (falls vorhanden)
+     W.peek(id, {hold})                           kurzer Kameraschwenk zur Insel (Weltkarte), ohne Navigation
+     W.celebrateUnlock(item) → Promise            Feier {kind:'island'|'game'|…, id}: Kamerafahrt, Auftauchen
+                                                  bzw. Schild-Wippen, Konfetti; danach zurück zur Weltkarte
+     W.skipCelebration()                          laufende Feier sofort beenden (Endzustand)
+     W.pickId(clientX, clientY)                   Insel unter dem Punkt (Tests, Diagnose) – ohne 'hidden'
      W.mode / W.reason                            gewünschte Einstellung ('auto'|'on'|'off') und
                                                   warum 3D aus ist ('test', 'setting', 'webgl',
                                                   'slow', 'param', 'error') – für den Elternbereich
@@ -378,7 +387,7 @@
   const rig = {
     pos: null, look: null, fov: 40, flight: null, sway: 1,
     shift: { x: 0, y: 0 }, // Verschiebung der Bildmitte in px (aus frame)
-    pan: false, panX: 0, panTarget: 0, panMax: 0, unitsPerScreen: 40, // Schieben (Weltkarte im Hochformat)
+    pan: false, panX: 0, panTarget: 0, panMax: 0, panLo: 0, panHi: 0, unitsPerScreen: 40, // Schieben (Weltkarte im Hochformat)
     homeFrom: null, // Weltkarte gerade neu betreten: Ort davor (für die erste Schiebe-Lage)
     pending: null, // { place, opts } – wird im nächsten Bild angewendet (DOM steht dann)
     frame: null, // frame des aktuellen Orts (für Größenänderungen)
@@ -425,6 +434,15 @@
     const pts = [];
     for (let i = 0; i < 12; i++) { const a = (i / 12) * Math.PI * 2; pts.push(new T.Vector3(c.x + Math.cos(a) * rim, -0.2, c.z + Math.sin(a) * rim)); }
     for (let i = 0; i < 6; i++) { const a = (i / 6) * Math.PI * 2; pts.push(new T.Vector3(c.x + Math.cos(a) * rim * 0.45, top, c.z + Math.sin(a) * rim * 0.45)); }
+    return pts;
+  }
+  const FOG_CORE = 0.78; // Anteil des Ufer-Radius, mit dem eine Nebelinsel beim Einpassen zählt
+  /** Kern einer Nebelinsel (Mitte, flach): zählt beim Einpassen der Weltkarte nur anteilig */
+  function fogCorePoints(I) {
+    const T = W.THREE, c = I.pos, r = (I.rim || 6.2) * FOG_CORE, top = (I.top || 4) * 0.6;
+    const pts = [];
+    for (let i = 0; i < 8; i++) { const a = (i / 8) * Math.PI * 2; pts.push(new T.Vector3(c.x + Math.cos(a) * r, -0.2, c.z + Math.sin(a) * r)); }
+    pts.push(new T.Vector3(c.x, top, c.z));
     return pts;
   }
   /** Blickrichtung (Einheitsvektor Insel → Kamera): Vorderseite der Insel (lokal +z), elev Grad angehoben */
@@ -539,7 +557,7 @@
       let clear = 99;
       for (const id in W.islands) {
         const O = W.islands[id];
-        if (O === I) continue;
+        if (O === I || !shown(O)) continue;
         // Abstand der Insel O zur Strecke Kamera → Insel I (am Boden)
         const dx = I.pos.x - cx, dz = I.pos.z - cz, len2 = dx * dx + dz * dz || 1;
         const t = Math.max(0, Math.min(1, ((O.pos.x - cx) * dx + (O.pos.z - cz) * dz) / len2));
@@ -595,6 +613,7 @@
    * Hoch: senkrecht eingepasst, waagrecht schiebbar (W.pan: Pfeile, Wischen) –
    * am Anschlag steht auch die äußerste Insel ganz neben dem Pfeil im Bild.
    */
+  const FEW_PITCH = 28; // Grad: kleine Welt quer – steiler, damit eine vordere (Nebel-)Insel die hintere nicht verdeckt
   const PAN_EDGE = 62; // px: Breite der Pfeil-Knöpfe am Rand + Abstand
   function homePose(fr) {
     const T = W.THREE;
@@ -602,19 +621,32 @@
     const { w, h } = viewSize();
     const freeW = Math.max(1, w - fr.left - fr.right), freeH = Math.max(1, h - fr.top - fr.bottom);
     const aspect = freeW / freeH;
-    const all = Object.values(W.islands);
+    const all = Object.values(W.islands).filter(shown); // nur Bekanntes: die Welt wächst mit
     const pan = aspect < 1.12;
     const fov = pan ? Math.min(54, 44 + (1.12 - aspect) * 18) : 44;
     const dirOf = (pitch) => V(0, Math.sin(pitch * DEG), Math.cos(pitch * DEG));
-    const ptsOf = (list) => { const pts = []; list.forEach((I) => pts.push(...islandPoints(I))); return pts; };
-    const opts = { marginTop: 8, marginBottom: W.labelHeight * 0.8 + 8, marginX: pan ? PAN_EDGE - 30 : 10, align: 'bottom' };
+    // Nebelinseln zählen nur mit ihrem Kern: Die Karte gehört den offenen Inseln, die Nebelinsel darf
+    // am Rand angeschnitten sein (ihre Mitte bleibt im Bild und antippbar)
+    const ptsOf = (list) => { const pts = []; list.forEach((I) => pts.push(...(I.state === 'fog' ? fogCorePoints(I) : islandPoints(I)))); return pts; };
+    // wenige Inseln (Anfang der Freischaltung): mittig statt unten angelegt – sonst viel leeres Meer darüber
+    const opts = { marginTop: 8, marginBottom: W.labelHeight * 0.8 + 8, marginX: pan ? PAN_EDGE - 30 : 10, align: all.length <= 4 ? 'center' : 'bottom' };
     // flachste Neigung: Horizont gerade hinter der HUD-Kante (Berge schauen darunter hervor)
     const flat = Math.max(12, Math.min(40, pitchForHorizon(fr.top - 6, fov, fr)));
     // Quer: alle Inseln (die Breite begrenzt). Hoch: ein mittlerer Streifen (Flos Insel,
     // die inneren Nachbarn, vorne und hinten die Mitte) füllt den freien Bereich, der Rest wird geschoben.
     const S = !pan ? Infinity : freeW < 560 ? 10 : 18;
-    const pts = ptsOf(all.filter((I) => Math.abs(I.pos.x) <= S + 0.1));
-    const o2 = Object.assign({}, opts, { center: pan ? 'y' : true });
+    // (Hoch: Maßstab wie mit allen Inseln – sonst füllte Flos Insel allein das Handy; geschoben wird nur über Sichtbares)
+    let pts = ptsOf((pan ? Object.values(W.islands) : all).filter((I) => Math.abs(I.pos.x) <= S + 0.1));
+    // Hoch, kleine Welt (Anfang der Freischaltung: Flos Insel und die Nebelinsel): Liegt alles Sichtbare
+    // nicht viel breiter als der Streifen, passt es ganz ins Bild (etwas weiter weg, nichts zu schieben) –
+    // sonst läge „die nächste Insel“ außerhalb des Bildes, und das Kind sähe nur Flos Insel.
+    let whole = !pan;
+    if (pan) {
+      const span = (list, fogCore) => { let x0 = Infinity, x1 = -Infinity; list.forEach((I) => { const r = (I.rim || 6.2) * (fogCore && I.state === 'fog' ? FOG_CORE : 1); x0 = Math.min(x0, I.pos.x - r); x1 = Math.max(x1, I.pos.x + r); }); return x1 - x0; };
+      const strip = span(Object.values(W.islands).filter((I) => Math.abs(I.pos.x) <= S + 0.1));
+      if (all.length <= 4 && span(all, true) <= strip * 1.75) { whole = true; pts = ptsOf(all); opts.marginX = 12; }
+    }
+    const o2 = Object.assign({}, opts, { center: whole ? true : 'y' });
     // Neigung, bei der Breite und Höhe zugleich passen …
     let lo = flat, hi = 46;
     for (let i = 0; i < 9; i++) {
@@ -623,12 +655,15 @@
       if (q.fill.y < q.fill.x - 0.01) lo = mid; else hi = mid;
     }
     // … und davon ein Stück zurück zur flachen: Reihen gut getrennt, oben bleibt Ferne
-    const pitch = flat + (hi - flat) * (pan ? (freeW < 560 ? 0.9 : 0.85) : 0.2);
+    // (kleine Welt quer: steiler, damit eine vordere Insel die hintere nicht verdeckt)
+    let pitch = flat + (hi - flat) * (pan ? (freeW < 560 ? 0.9 : 0.85) : 0.2);
+    if (!pan && all.length <= 4) pitch = Math.max(pitch, FEW_PITCH);
     const p = fitPose(V(0, 0, 0), dirOf(pitch), fov, pts, fr, o2);
     const dir = dirOf(pitch);
     const fpx = h / 2 / Math.tan((fov * DEG) / 2);
-    let panMax = 0;
-    if (pan) {
+    // je Seite getrennt: Liegt rechts nichts Sichtbares mehr, schiebt der Pfeil nicht auf leeres Meer
+    const need = { l: 0, r: 0 };
+    if (pan && !whole) {
       // so weit schieben, bis die äußerste Insel (Ufer) neben dem Pfeil ganz zu sehen ist
       const cam = p.cam, v = V(0, 0, 0), fwd = dir.clone().negate();
       const xR = w - fr.right - PAN_EDGE, xL = fr.left + PAN_EDGE;
@@ -638,13 +673,16 @@
           const depth = v.clone().sub(cam.position).dot(fwd);
           v.project(cam);
           const sx = (v.x * 0.5 + 0.5) * w;
-          const need = side > 0 ? ((sx - xR) * depth) / fpx : ((xL - sx) * depth) / fpx;
-          if (need > panMax) panMax = need;
+          const n = side > 0 ? ((sx - xR) * depth) / fpx : ((xL - sx) * depth) / fpx;
+          const k = side > 0 ? 'r' : 'l';
+          if (n > need[k]) need[k] = n;
         });
       });
     }
     const unitsPerScreen = (w * p.dist) / fpx;
-    return { pos: p.pos, look: p.look, fov, sway: 0.4, pan: panMax > 0.5, panMax: panMax > 0.5 ? panMax : 0, unitsPerScreen, pitch, pitchRange: [flat, hi] };
+    const on = Math.max(need.l, need.r) > 0.5;
+    const panLo = on && need.l > 0.5 ? -need.l : 0, panHi = on && need.r > 0.5 ? need.r : 0;
+    return { pos: p.pos, look: p.look, fov, sway: 0.4, pan: on, panMax: on ? Math.max(-panLo, panHi) : 0, panLo, panHi, unitsPerScreen, pitch, pitchRange: [flat, hi] };
   }
 
   /**
@@ -672,7 +710,7 @@
         let bad = 0, seen = 0, front = 0;
         for (const id in W.islands) {
           const O = W.islands[id];
-          if (O === I) continue;
+          if (O === I || !shown(O)) continue;
           const r = screenRectOf(O, p.cam);
           if (!r) continue;
           // oben angeschnitten (an der Kopfleiste oder am Bildrand)? Stört weniger als eine
@@ -746,6 +784,8 @@
   W.go = function (place, opts = {}) {
     // Weltkarte neu betreten: woher? (bestimmt, wohin die schiebbare Karte zuerst schaut)
     if (place === 'home' && W.place !== 'home') rig.homeFrom = W.place || 'start';
+    endPeek(true);
+    if (celeb.cur) celeb.cur.finish(false); // Bildschirmwechsel: Feier sofort im Endzustand
     W.place = place;
     callHook(W.flo, place, opts);
     callHook(W.fx, place, opts);
@@ -769,18 +809,24 @@
     rig.fr = fr;
     const pose = poseFor(place, fr);
     const shift = shiftOf(fr);
+    rig.homeBase = place === 'home' ? { pos: pose.pos.clone(), look: pose.look.clone(), fov: pose.fov } : null;
     rig.sway = pose.sway == null ? 1 : pose.sway;
     rig.pose = { pitch: pose.pitch, range: pose.pitchRange, fov: pose.fov }; // nur Diagnose
     rig.fpsCap = pose.fps || 0;
     rig.pan = !!pose.pan;
     rig.panMax = pose.panMax || 0;
+    rig.panLo = pose.panLo != null ? pose.panLo : -rig.panMax;
+    rig.panHi = pose.panHi != null ? pose.panHi : rig.panMax;
     rig.unitsPerScreen = pose.unitsPerScreen || 40;
     if (!rig.pan) rig.panTarget = 0;
-    rig.panTarget = Math.max(-rig.panMax, Math.min(rig.panMax, rig.panTarget));
+    rig.panTarget = clampPan(rig.panTarget);
     const fresh = place === 'home' && rig.homeFrom != null;
-    if (fresh && rig.pan) rig.panTarget = Math.max(-rig.panMax, Math.min(rig.panMax, homePanStart(rig.homeFrom)));
+    if (fresh && rig.pan) rig.panTarget = clampPan(homePanStart(rig.homeFrom));
     if (place === 'home') rig.homeFrom = null;
     document.body.classList.toggle('w3d-pan', rig.pan); // Weltkarte schiebbar (Pfeil-Knöpfe zeigen)
+    // auf einer Seite liegt gar keine sichtbare Insel: dort kein Pfeil (er schöbe nur auf leeres Meer)
+    document.body.classList.toggle('w3d-pan-no-left', rig.pan && rig.panLo > -0.5);
+    document.body.classList.toggle('w3d-pan-no-right', rig.pan && rig.panHi < 0.5);
     const instant = opts.instant || W.reducedMotion || W.fastFlights || !rig.pos;
     if (instant && fresh) rig.panX = rig.panTarget;
     if (instant) {
@@ -813,9 +859,10 @@
    */
   function homePanStart(from) {
     const id = from && typeof from === 'object' ? from.id : null;
-    if (id && id !== 'hub' && W.islands[id]) return W.islands[id].pos.x;
+    if (id && id !== 'hub' && W.islands[id] && shown(W.islands[id])) return W.islands[id].pos.x;
     // die erste Insel links im Bild (ganz zu sehen, mit Schild), rechts daneben ihre Nachbarn
-    const first = (LT.areas || []).find((a) => !a.grade && W.islands[a.id]);
+    // (nur offene: steht erst eine Nebelinsel da, beginnt die Karte bei Flo)
+    const first = (LT.areas || []).find((a) => !a.grade && W.islands[a.id] && (W.islands[a.id].state || 'open') === 'open');
     return first ? W.islands[first.id].pos.x + 0.2 * rig.unitsPerScreen : 0;
   }
 
@@ -827,22 +874,28 @@
     }
   }
 
+  /** Schiebe-Ziel in die Grenzen der sichtbaren Inseln (links panLo, rechts panHi) */
+  function clampPan(x) { return Math.max(rig.panLo || 0, Math.min(rig.panHi || 0, x)); }
   /** Weltkarte seitlich schieben (dx in Bildschirmbreiten, positiv = nach rechts schauen) */
   W.pan = function (dx) {
     if (!rig.pan) return false;
-    rig.panTarget = Math.max(-rig.panMax, Math.min(rig.panMax, rig.panTarget + dx * rig.unitsPerScreen));
+    rig.panTarget = clampPan(rig.panTarget + dx * rig.unitsPerScreen);
     W.wake();
     return true;
   };
   /** {on, x, max}: kann geschoben werden, aktuelle Position (Welt-Einheiten) */
-  W.canPan = () => ({ on: rig.pan, x: rig.panTarget, max: rig.panMax });
+  W.canPan = () => ({ on: rig.pan, x: rig.panTarget, max: rig.panMax, min: rig.panLo, hi: rig.panHi });
 
   function updateCamera(dt, t) {
     const T = W.THREE;
     const cam = W.camera;
     if (rig.flight) {
       const f = rig.flight;
-      f.t += dt / f.dur;
+      // Fortschritt nach Bildern, aber nie langsamer als die Uhr: Auf langsamen Geräten (dt ist
+      // gedeckelt) zöge sich eine Fahrt sonst um ein Vielfaches – und die Feier mit ihr
+      const now = performance.now();
+      if (!f.w0) f.w0 = now - dt * 1000;
+      f.t = Math.max(f.t + dt / f.dur, (now - f.w0) / 1000 / f.dur);
       const k = W.ease.inOutCubic(Math.min(1, f.t));
       rig.pos.lerpVectors(f.p0, f.p1, k);
       rig.pos.y += Math.sin(Math.PI * k) * f.arc;
@@ -940,12 +993,12 @@
       I.group.add(a);
       I.labelAnchor = a;
     }
-    return W.label(I.labelAnchor, element, opts);
+    return W.label(I.labelAnchor, element, Object.assign({ island: I }, opts));
   };
   /** Weltkarte so schieben, dass Welt-x in der Mitte steht (nur im Schiebe-Modus) */
   W.panTo = function (x) {
     if (!rig.pan) return false;
-    rig.panTarget = Math.max(-rig.panMax, Math.min(rig.panMax, x));
+    rig.panTarget = clampPan(x);
     W.wake();
     return true;
   };
@@ -982,6 +1035,7 @@
     marks.list.length = 0;
     for (const id in W.islands) {
       const I = W.islands[id];
+      if (!shown(I)) continue;
       const a = W.toScreen(v.set(I.pos.x, (I.top || 4) * 0.92, I.pos.z));
       const b = W.toScreen(v.set(I.pos.x, 1, I.pos.z));
       const c = W.toScreen(v.set(I.pos.x + right.x * (I.rim || 6) * 0.55, 1, I.pos.z + right.z * (I.rim || 6) * 0.55));
@@ -1079,6 +1133,8 @@
     for (const L of list) {
       if (!L.element.isConnected) { labels.delete(L); continue; }
       projectLabel(L);
+      // Nebel- und versteckte Inseln tragen kein Schild
+      if (L.opts.island && L.opts.island.state && L.opts.island.state !== 'open') { L.front = false; L.isOff = false; } // auch kein Randhinweis
       if (L.opts.avoid && L.front) {
         if (!groups.has(L.opts.avoid)) groups.set(L.opts.avoid, []);
         groups.get(L.opts.avoid).push(L);
@@ -1107,7 +1163,7 @@
     d.moved = Math.max(d.moved, Math.hypot(e.clientX - d.x, e.clientY - d.y));
     if (!rig.pan || (d.src !== drag.src && d.moved < 12)) return; // Schild: erst ab 12 px schieben
     const dx = (e.clientX - d.x) / Math.max(1, window.innerWidth);
-    rig.panTarget = Math.max(-rig.panMax, Math.min(rig.panMax, d.pan - dx * rig.unitsPerScreen));
+    rig.panTarget = clampPan(d.pan - dx * rig.unitsPerScreen);
     W.wake();
   }
   function dragEnd(e, ok) {
@@ -1144,7 +1200,7 @@
     const ndc = new T.Vector2(((clientX - r.left) / r.width) * 2 - 1, -((clientY - r.top) / r.height) * 2 + 1);
     const ray = new T.Raycaster();
     ray.setFromCamera(ndc, W.camera);
-    const hits = ray.intersectObjects(pickables.filter((o) => o.visible), true);
+    const hits = ray.intersectObjects(pickables.filter((o) => o.visible && !(o.userData.island && o.userData.island.state === 'hidden')), true);
     for (const h of hits) {
       let o = h.object;
       while (o && !o.userData.onTap) o = o.parent;
@@ -1152,6 +1208,406 @@
     }
     return null;
   }
+
+  /* ------------------------------------------------------------------
+     Insel-Zustände (Freischaltung, Kind kann nicht lesen)
+
+       'hidden'  nicht zu sehen: group.visible = false, kein Schild, nicht antippbar,
+                 zählt nicht für die Weltkarten-Kamera (homePose/panMax)
+       'fog'     „die nächste Insel“: tiefer im Wasser, unter einem wabernden Nebel-
+                 Schleier (ein Billboard, graublau, halbtransparent), kein Schild, keine
+                 Wahrzeichen-Animation. Antippen ruft weiter LT.app.onIslandTap(id) –
+                 die App entscheidet (Nebel-Satz, öffnet nie).
+       'open'    wie immer (Standard)
+
+     Die Weltkarte zeigt nur 'fog' und 'open': Am Anfang (Flos Insel + eine Nebelinsel)
+     ist sie nah herangezoomt und wächst mit jeder neuen Insel. Neu gesetzte Zustände
+     ändern die Kamera nur mit weichem Flug (nie ein Sprung).
+     ------------------------------------------------------------------ */
+  const STATES = ['hidden', 'fog', 'open'];
+  const FOG_Y = -0.75; // Nebelinsel liegt tiefer im Wasser (Strand unter Wasser)
+  const FOG_SCALE = 0.88;
+  const pendingStates = {}; // vor dem Aufbau gesetzt
+  function shown(I) { return !I || I.state !== 'hidden'; }
+  W.islandState = (id) => (W.islands[id] ? W.islands[id].state || 'open' : pendingStates[id] || 'open');
+
+  /* Nebel-Schleier: eine Fläche je Nebelinsel, zur Kamera gedreht (eigener Shader, 1 Draw-Call) */
+  const VEIL_VERT = 'varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }';
+  const VEIL_FRAG = `
+    uniform float uTime; uniform float uOpacity; uniform float uSeed; uniform vec3 uColor; uniform vec3 uLight;
+    varying vec2 vUv;
+    float h21(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+    float vn(vec2 p) { vec2 i = floor(p), f = fract(p); vec2 u = f * f * (3.0 - 2.0 * f);
+      return mix(mix(h21(i), h21(i + vec2(1.0, 0.0)), u.x), mix(h21(i + vec2(0.0, 1.0)), h21(i + vec2(1.0, 1.0)), u.x), u.y); }
+    float fbm(vec2 p) { float v = 0.0, a = 0.5; for (int i = 0; i < 4; i++) { v += a * vn(p); p = p * 2.03 + vec2(1.7, 9.2); a *= 0.5; } return v; }
+    void main() {
+      vec2 p = vUv * 2.0 - 1.0;
+      float t = uTime;
+      // weicher Umriss: unten flach aufliegend, oben bauschig
+      float body = 1.0 - smoothstep(0.42, 1.0, length(p * vec2(0.92, p.y < 0.0 ? 1.2 : 1.05)));
+      float n1 = fbm(vUv * vec2(2.6, 2.0) + vec2(t * 0.045 + uSeed, -t * 0.02));
+      float n2 = fbm(vUv * vec2(5.2, 3.6) - vec2(t * 0.07, t * 0.035 - uSeed));
+      float d = body * smoothstep(0.22, 0.7, n1 * 0.75 + n2 * 0.45 + body * 0.25) * smoothstep(0.0, 0.22, vUv.y);
+      float a = clamp(d * 1.2, 0.0, 0.9) * uOpacity;
+      vec3 col = mix(uColor, uLight, smoothstep(0.35, 0.95, n2 + (p.y * 0.25)));
+      gl_FragColor = vec4(col, a);
+      #include <colorspace_fragment>
+    }`;
+  let veilMat = null;
+  const veils = new Set();
+  function veilOf(I, on) {
+    const T = W.THREE;
+    if (!on) { if (I.veil) I.veil.visible = false; if (I.veil) veils.delete(I); return null; }
+    if (!I.veil) {
+      if (!veilMat) {
+        veilMat = new T.ShaderMaterial({
+          uniforms: { uTime: { value: 0 }, uOpacity: { value: 1 }, uSeed: { value: 0 }, uColor: { value: new T.Color('#8ea3bd') }, uLight: { value: new T.Color('#dfe8f3') } },
+          vertexShader: VEIL_VERT, fragmentShader: VEIL_FRAG, transparent: true, depthWrite: false, toneMapped: false, fog: false,
+        });
+      }
+      // eigenes Material je Schleier (Deckkraft einzeln überblendbar), Programm wird geteilt
+      const m = veilMat.clone();
+      m.uniforms.uSeed.value = (W.hash(I.id) % 1000) / 97;
+      const rim = I.rim || 6.2, top = I.top || 4;
+      const mesh = new T.Mesh(new T.PlaneGeometry(1, 1), m);
+      // knapp so breit wie die Insel (nicht breiter): der Schleier soll keine Nachbarinsel dahinter einnebeln
+      mesh.scale.set(rim * 2.15, top + rim * 0.8, 1);
+      mesh.name = 'fog-veil-' + I.id;
+      mesh.renderOrder = 5;
+      mesh.castShadow = false;
+      mesh.receiveShadow = false;
+      mesh.userData.lift = top * 0.42;
+      W.scene.add(mesh);
+      I.veil = mesh;
+    }
+    I.veil.visible = true;
+    veils.add(I);
+    return I.veil;
+  }
+  const veilTmp = { v: null };
+  function updateVeils(t) {
+    if (!veils.size) return;
+    const cam = W.camera, v = veilTmp.v || (veilTmp.v = new W.THREE.Vector3());
+    veils.forEach((I) => {
+      const m = I.veil;
+      if (!m || !m.visible) return;
+      // vor die Insel (zur Kamera hin), damit der Schleier sie ganz einhüllt
+      v.set(cam.position.x - I.pos.x, 0, cam.position.z - I.pos.z);
+      const len = v.length() || 1;
+      v.multiplyScalar(((I.rim || 6.2) * 0.55) / len);
+      m.quaternion.copy(cam.quaternion);
+      // Unterkante knapp über dem Wasser (sonst schneidet das Meer den Schleier gerade ab)
+      const upY = 1 - 2 * (m.quaternion.x * m.quaternion.x + m.quaternion.z * m.quaternion.z); // y der Bild-Senkrechten
+      const y = Math.max(m.userData.lift, (m.scale.y / 2) * upY - 0.6);
+      m.position.set(I.pos.x + v.x, y + I.group.position.y * 0.5, I.pos.z + v.z);
+      m.material.uniforms.uTime.value = W.reducedMotion ? 0 : t;
+    });
+  }
+  const veilOpacity = (I, k) => { if (I.veil) I.veil.material.uniforms.uOpacity.value = Math.max(0, Math.min(1, k)); };
+
+  /** Zustand ohne Übergang anwenden */
+  function applyState(I, s) {
+    I.state = s;
+    const g = I.group;
+    if (I.anim) { I.anim.cancel(); I.anim = null; }
+    g.visible = s !== 'hidden';
+    g.position.y = s === 'fog' ? FOG_Y : 0;
+    g.scale.setScalar(s === 'fog' ? FOG_SCALE : 1); // Nebelinsel etwas kleiner: die offenen Inseln stehen vorn
+    g.rotation.y = I.rotY || 0;
+    g.updateMatrixWorld(true);
+    if (s === 'fog') { veilOf(I, true); veilOpacity(I, 1); } else veilOf(I, false);
+  }
+
+  /* Welt hat sich verändert (Inseln sichtbar/unsichtbar): Flachwasser neu, Weltkarte weich neu einpassen */
+  let worldDirty = false;
+  function worldChanged() {
+    if (worldDirty) return;
+    worldDirty = true;
+    Promise.resolve().then(() => {
+      worldDirty = false;
+      if (W.env && typeof W.env.refreshIslands === 'function') { try { W.env.refreshIslands(); } catch (e) { /* egal */ } }
+      if (W.place === 'home' && !rig.pending && !celeb.cur && rig.pos) {
+        endPeek(true);
+        rig.pending = { place: 'home', opts: { frame: rig.frame, live: rig.live } }; // weicher Flug (Testmodus: sofort)
+      }
+      W.wake();
+    });
+  }
+
+  W.setIslandState = function (id, state, opts = {}) {
+    if (!STATES.includes(state)) return false;
+    if (id === 'hub') state = 'open'; // Flos Insel ist immer offen
+    if (!W.started) { pendingStates[id] = state; return true; }
+    const I = W.islands[id];
+    if (!I) return false;
+    const prev = I.state || 'open';
+    if (prev === state && !I.anim) return true;
+    const animate = !!opts.animate && !W.reducedMotion && !W.fastFlights;
+    if (state === 'open' && animate && prev !== 'open') riseIsland(id);
+    else if (state === 'fog' && animate && prev === 'hidden') fogIn(I);
+    else applyState(I, state);
+    if ((prev === 'hidden') !== (state === 'hidden')) worldChanged();
+    W.wake();
+    return true;
+  };
+
+  /** Zustände aus LT.unlock übernehmen (optional – fehlt LT.unlock, bleibt alles, wie es ist).
+      Inseln in der Feier-Warteschlange stehen bis zu ihrer Feier im Nebel (kein Vorgriff). */
+  W.syncIslands = function (opts = {}) {
+    const U = LT.unlock;
+    if (!U || typeof U.islandState !== 'function' || !W.started) return false;
+    let queued = new Set();
+    try { if (typeof U.queue === 'function') queued = new Set((U.queue() || []).filter((e) => e && e.kind === 'island').map((e) => e.id)); } catch (e) { /* egal */ }
+    for (const id in W.islands) {
+      if (id === 'hub') continue;
+      let s = 'open';
+      try { s = U.islandState(id) || 'open'; } catch (e) { s = 'open'; }
+      if (queued.has(id) && s === 'open') s = 'fog';
+      W.setIslandState(id, s, opts);
+    }
+    return true;
+  };
+
+  /** aus der Tiefe in den Nebel (hidden → fog, animiert) */
+  function fogIn(I) {
+    applyState(I, 'fog');
+    const g = I.group, y0 = -((I.top || 4) + 1);
+    g.position.y = y0;
+    veilOpacity(I, 0);
+    const o = { k: 0 };
+    I.anim = W.tween(o, { k: 1 }, { dur: 1.4, ease: W.ease.outCubic, onUpdate: (k) => { g.position.y = y0 + (FOG_Y - y0) * k; veilOpacity(I, k * 1.3); }, onDone: () => { I.anim = null; } });
+  }
+
+  /**
+   * Insel hebt sich aus Nebel bzw. Wasser und ist danach 'open' (W.fx.rise nutzt das).
+   * opts.dur (s). → Promise (true, wenn eine Insel aufgetaucht ist)
+   */
+  function riseIsland(id, opts = {}) {
+    const I = W.islands[id];
+    if (!I || !W.started) return Promise.resolve(false);
+    const prev = I.anim ? I.animFrom || I.state : I.state || 'open';
+    if (I.anim) { I.anim.cancel(); I.anim = null; }
+    const g = I.group;
+    const wasHidden = prev === 'hidden';
+    const y0 = prev === 'fog' ? g.position.y : prev === 'open' ? 0 : -((I.top || 4) + 1.2);
+    const s0 = prev === 'open' ? 1 : wasHidden ? 0.78 : g.scale.x || FOG_SCALE;
+    const dur = opts.dur || 1.7;
+    I.state = 'rising'; // Schild erscheint erst, wenn die Insel steht
+    I.animFrom = prev;
+    g.visible = true;
+    if (wasHidden) worldChanged();
+    const finish = () => { I.anim = null; I.animFrom = null; applyState(I, 'open'); worldChanged(); };
+    if (W.reducedMotion || W.fastFlights || prev === 'open') { finish(); return Promise.resolve(true); }
+    return new Promise((resolve) => {
+      const o = { k: 0 };
+      I.anim = W.tween(o, { k: 1 }, {
+        dur, ease: W.ease.linear,
+        onUpdate: (k) => {
+          const e = W.ease.outBack(Math.min(1, k * 1.08));
+          g.position.y = y0 + (0 - y0) * e;
+          g.scale.setScalar(s0 + (1 - s0) * W.ease.outCubic(k));
+          g.rotation.y = (I.rotY || 0) + (1 - W.ease.outCubic(k)) * 0.6;
+          veilOpacity(I, 1 - k * 1.6);
+        },
+        onDone: () => { finish(); resolve(true); },
+      });
+      const c = I.anim.cancel;
+      I.anim.cancel = () => { c(); resolve(true); };
+      W.wake();
+    });
+  }
+  W._riseIsland = riseIsland;
+
+  /* ------------------------------------------------------------------
+     Kamera-Schwenk zur Insel (Vorschau) und Feier
+     Beide fliegen von der Weltkarten-Pose (rig.homeBase) aus; die geschobene
+     Karte (rig.panX) wird herausgerechnet.
+     ------------------------------------------------------------------ */
+  const peekState = { timer: 0, id: null };
+  function flyTo(pose, dur) {
+    if (!rig.pos) return 0;
+    W.wake();
+    if (W.reducedMotion || W.fastFlights || !dur) {
+      rig.pos.copy(pose.pos); rig.look.copy(pose.look);
+      if (pose.fov) rig.fov = pose.fov;
+      rig.flight = null;
+      labels.forEach((L) => { L.fresh = true; });
+      return 0;
+    }
+    rig.flight = {
+      t: 0, dur,
+      p0: rig.pos.clone(), l0: rig.look.clone(), f0: rig.fov, s0: { x: rig.shift.x, y: rig.shift.y },
+      p1: pose.pos.clone(), l1: pose.look.clone(), f1: pose.fov || rig.fov, s1: { x: rig.shift.x, y: rig.shift.y },
+      arc: 0,
+    };
+    return dur;
+  }
+  function homeBase() {
+    if (!rig.homeBase && rig.fr && W.place === 'home') { const p = poseFor('home', rig.fr); rig.homeBase = { pos: p.pos, look: p.look, fov: p.fov }; }
+    return rig.homeBase;
+  }
+  /** Blick der Weltkarte ein Stück (k) zur Insel, dolly: Anteil näher heran */
+  function peekPose(I, k, dolly) {
+    const T = W.THREE, b = homeBase();
+    const f = focusOf(I).sub(new T.Vector3(rig.panTarget, 0, 0));
+    const look = b.look.clone().lerp(f, k);
+    const pos = look.clone().add(b.pos.clone().sub(b.look).multiplyScalar(1 - dolly));
+    return { pos, look, fov: b.fov };
+  }
+  /** Insel groß im freien Bereich, aus der Blickrichtung der Weltkarte */
+  function showPose(I) {
+    const T = W.THREE, b = homeBase();
+    const dir = b.pos.clone().sub(b.look).normalize();
+    const fr = rig.fr || readFrame(rig.frame);
+    const { w, h } = viewSize();
+    const freeW = Math.max(1, w - fr.left - fr.right), freeH = Math.max(1, h - fr.top - fr.bottom);
+    const p = fitPose(focusOf(I), dir, b.fov, islandPoints(I, { withLabel: true }), fr, { margin: Math.min(freeW, freeH) * 0.2, marginBottom: Math.min(freeW, freeH) * 0.2 + W.labelHeight });
+    const off = new T.Vector3(rig.panTarget, 0, 0);
+    return { pos: p.pos.sub(off), look: p.look.sub(off), fov: b.fov };
+  }
+  /** Schild einer Insel auf der Weltkarte (DOM, app.js) */
+  const signOf = (id) => document.querySelector(`.w3d-map .area-card[data-area="${id}"]`);
+  function flashSign(id, cls, ms) {
+    const el = signOf(id);
+    if (!el) return null;
+    el.classList.remove(cls);
+    void el.offsetWidth; // Animation neu starten
+    el.classList.add(cls);
+    setTimeout(() => el.classList.remove(cls), ms);
+    return el;
+  }
+  /** kleiner Hüpfer der Insel (Vorschau) */
+  function hop(I) {
+    if (W.reducedMotion || W.fastFlights || I.state !== 'open' || I.anim) return;
+    const g = I.group, o = { k: 0 };
+    I.anim = W.tween(o, { k: 1 }, { dur: 0.55, ease: W.ease.linear, onUpdate: (k) => { g.position.y = Math.sin(Math.PI * k) * 0.9 * (1 - k * 0.3); }, onDone: () => { g.position.y = 0; I.anim = null; } });
+  }
+  function endPeek(silent) {
+    if (!peekState.timer) return;
+    clearTimeout(peekState.timer);
+    peekState.timer = 0;
+    peekState.id = null;
+    if (!silent && W.place === 'home' && rig.homeBase && !rig.pending) flyTo(rig.homeBase, 0.8);
+  }
+  /**
+   * Vorschau: kurzer Schwenk der Weltkarte zur Insel (sie hüpft, ihr Schild leuchtet),
+   * nach opts.hold Sekunden (Standard 2.6) zurück. Ohne Navigation. → true, wenn geschwenkt
+   */
+  W.peek = function (id, opts = {}) {
+    const I = W.islands[id];
+    if (!W.started || !I || I.state === 'hidden' || W.place !== 'home' || celeb.cur || rig.pending || !homeBase()) return false;
+    if (peekState.timer) clearTimeout(peekState.timer);
+    peekState.id = id;
+    const pose = id === 'hub' ? peekPose(I, 0.18, 0.06) : peekPose(I, 0.32, 0.14);
+    flyTo(pose, 0.7);
+    hop(I);
+    if (I.state === 'open') flashSign(id, 'w3d-sign-peek', 1300);
+    const hold = Math.max(0.5, opts.hold == null ? 2.6 : opts.hold);
+    peekState.timer = setTimeout(() => { peekState.timer = 0; peekState.id = null; endPeek(); if (W.place === 'home' && rig.homeBase && !rig.pending && !celeb.cur) flyTo(rig.homeBase, 0.8); }, hold * 1000);
+    return true;
+  };
+
+  /* ---------------- Freischalt-Feier ---------------- */
+  const celeb = { cur: null };
+  const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+  /** laufende Kamerafahrt abwarten (Bilder, nicht Uhrzeit: langsame Geräte), höchstens max ms */
+  async function flightDone(max = 2500) {
+    const t0 = performance.now();
+    while (rig.flight && W.started && performance.now() - t0 < max) { W.wake(); await wait(30); }
+  }
+  /** nächstes Bild abwarten, bis eine ausstehende Pose angewandt ist (höchstens 3 s) */
+  async function poseApplied() {
+    for (let i = 0; i < 120 && rig.pending && W.started; i++) { W.wake(); await wait(25); }
+  }
+  function screenOf(I) {
+    const s = W.toScreen(focusOf(I));
+    return s.visible ? s : null;
+  }
+  function burst(I, n) {
+    const fx = W.fx;
+    if (!fx || !fx.live || !fx.live()) return;
+    const s = I ? screenOf(I) : null;
+    try {
+      if (s) { fx.confetti({ n, x: s.x, y: s.y }); if (fx.sparkle) fx.sparkle({ x: s.x, y: s.y }, { gold: true, n: 30 }); }
+      else fx.confetti({ n });
+    } catch (e) { console.error('w3d celebrate fx', e); }
+  }
+  /**
+   * Freischalt-Feier (das 3D-Bild; Sprache macht die App):
+   *   {kind:'island', id: areaId}  Kamera fliegt hin, Insel taucht aus Nebel/Wasser auf (W.fx.rise),
+   *                                Konfetti, Insel wird 'open'; danach weich zurück zur (gewachsenen) Weltkarte
+   *   {kind:'game', id: gameId}    Kamerafahrt zur Insel des Spiels, Schild wippt mit ✨, Funkeln
+   *   sonst ('adventure', 'part2', 'stage' …)   Konfetti
+   * opts.back = false: nicht zur Weltkarte zurück. → Promise<boolean> (false: nichts zu feiern / 3D aus).
+   * Ein Antippen in der App kann W.skipCelebration() rufen; ein Bildschirmwechsel (W.go) beendet sie auch.
+   */
+  W.celebrateUnlock = function (item, opts = {}) {
+    if (!W.enabled || !W.ready) return Promise.resolve(false);
+    if (!W.started) return W.ready.then((ok) => (ok ? W.celebrateUnlock(item, opts) : false));
+    if (celeb.cur) celeb.cur.finish(true);
+    item = item || {};
+    const ts = W.fastFlights ? 0.08 : W.reducedMotion ? 0.5 : 1;
+    let done = false, resolveP;
+    const p = new Promise((r) => { resolveP = r; });
+    const area = item.kind === 'island' ? item.id : item.kind === 'game' && LT.games && LT.games[item.id] ? LT.games[item.id].area : null;
+    const I = area ? W.islands[area] : null;
+    const atHome = () => W.place === 'home';
+    const cur = {
+      item,
+      finish(back) {
+        if (done) return;
+        done = true;
+        if (celeb.cur === cur) celeb.cur = null;
+        if (item.kind === 'island' && I && I.state !== 'open') { if (I.anim) I.anim.cancel(); applyState(I, 'open'); worldChanged(); }
+        if (back && opts.back !== false && atHome()) rig.pending = { place: 'home', opts: { frame: rig.frame, live: rig.live } };
+        W.wake();
+        resolveP(item.kind === 'island' || item.kind === 'game' ? !!I : true);
+      },
+    };
+    celeb.cur = cur;
+    endPeek(true);
+    (async () => {
+      await poseApplied();
+      if (done) return;
+      if (item.kind === 'island' && I) {
+        if (atHome() && homeBase()) {
+          if (rig.pan) rig.panTarget = clampPan(I.pos.x);
+          flyTo(showPose(I), 1.3);
+          await flightDone();
+          if (done) return;
+        }
+        const rise = W.fx && typeof W.fx.rise === 'function' ? W.fx.rise(item.id) : riseIsland(item.id);
+        await wait(550 * ts);
+        if (done) return;
+        burst(I, 90);
+        // höchstens so lange wie das Auftauchen nach der Uhr (langsame Geräte: der Rest läuft weiter)
+        await Promise.race([rise, wait(1300 * ts)]);
+        await wait(700 * ts);
+      } else if (item.kind === 'game' && I && I.state !== 'hidden') {
+        if (atHome() && homeBase()) {
+          flyTo(peekPose(I, 0.55, 0.3), 1.1);
+          await flightDone();
+          if (done) return;
+        }
+        const el = I.state === 'open' ? flashSign(area, 'w3d-sign-new', 2600) : null;
+        if (el && W.fx && W.fx.sparkle && W.fx.live && W.fx.live()) { try { W.fx.sparkle(el, { gold: true, n: 34 }); } catch (e) { /* egal */ } } else burst(I, 40);
+        await wait(1900 * ts);
+      } else {
+        burst(null, 110);
+        await wait(1300 * ts);
+      }
+      cur.finish(true);
+    })().catch((e) => { console.error('w3d celebrate', e); cur.finish(true); });
+    return p;
+  };
+  W.skipCelebration = function () { if (!celeb.cur) return false; celeb.cur.finish(true); return true; };
+
+  /** Insel unter einem Bildschirmpunkt (wie beim Antippen; 'hidden' zählt nicht) → id | null */
+  W.pickId = function (clientX, clientY) {
+    if (!W.started) return null;
+    const o = pick(clientX, clientY);
+    return o && o.userData.island ? o.userData.island.id : null;
+  };
 
   /* ------------------------------------------------------------------
      Qualität: Bildrate messen und Auflösung/Schatten anpassen
@@ -1251,7 +1707,7 @@
     let culled = 0;
     for (const id in W.islands) {
       const I = W.islands[id], u = I.group.userData.update;
-      if (!u) continue;
+      if (!u || (I.state && I.state !== 'open')) continue; // Nebel: keine Wahrzeichen-Animation
       if (I.sphere && !vis.frustum.intersectsSphere(I.sphere)) { culled++; continue; }
       u(dt, t);
     }
@@ -1279,6 +1735,7 @@
     stepTweens(dt);
     updateCamera(dt, t);
     updateIslands(dt, t);
+    updateVeils(t);
     frameFns.forEach((fn) => { try { fn(dt, t); } catch (e) { console.error('w3d frame', e); frameFns.delete(fn); } });
     W.renderer.render(W.scene, W.camera);
     updateLabels(dt);
@@ -1430,6 +1887,9 @@
       g.updateMatrixWorld(true);
       // Hüllkugel (Welt) für den Sichtbarkeitstest der Animationen
       I.sphere = new T.Sphere(new T.Vector3(p[0], I.top / 2, p[2]), Math.hypot(I.rim / 0.9 + 1, I.top / 2 + 1.5));
+      I.rotY = g.rotation.y;
+      I.state = 'open';
+      g.userData.island = I;
       W.islands[a.id] = I;
       // Antippen: die App entscheidet (Weltkarte → Insel öffnen)
       W.interactive(g, () => {
@@ -1474,6 +1934,9 @@
     });
 
     W.started = true;
+    // Insel-Zustände: aus LT.unlock (falls da), dann vor dem Start gesetzte (W.setIslandState)
+    W.syncIslands();
+    Object.keys(pendingStates).forEach((id) => W.setIslandState(id, pendingStates[id]));
     const p0 = rig.pending || { place: W.place || 'splash', opts: {} };
     W.go(p0.place, Object.assign({}, p0.opts, { instant: true }));
     // Shader vorab übersetzen (mit KHR_parallel_shader_compile ohne Ruckeln), erst dann rendern
@@ -1530,5 +1993,7 @@
     place: W.place, islands: Object.keys(W.islands), quality: W.quality, fps: W.stats.fps, dpr: W.stats.dpr,
     frames: W.stats.frames, sleeping, pan: rig.pan, flo: !!W.flo, fx: !!W.fx, kit: !!W.kit,
     culled: vis.culled, fov: Math.round(rig.fov * 10) / 10,
+    states: Object.fromEntries(Object.keys(W.islands).map((id) => [id, W.islands[id].state || 'open'])),
+    celebrating: !!celeb.cur, peeking: !!peekState.timer, pose: rig.pose,
   });
 })();

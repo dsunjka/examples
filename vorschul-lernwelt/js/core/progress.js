@@ -18,13 +18,15 @@
     speech: true,
     speechRate: 0.9,
     sound: true,
-    showText: true,
+    showText: false, // Text in Flos Sprechblase: für Kinder, die nicht lesen, aus (Bestandsprofile behalten ihren Wert, siehe P.load)
     breakMinutes: 20, // 0 = aus
     dailyLimit: 0, // Minuten, 0 = aus
     praiseName: true,
     stage: 'vorschule', // Lernstufe: 'vorschule' | 'klasse1' (schaltet Schule + Reise Teil 2 frei)
     graphics: 'auto', // 3D-Welt (js/world3d): 'auto' | 'on' | 'off' – wirkt nach dem Neuladen
     demoFirst: true, // Erste Aufgabe eines neuen Spiels vormachen (LT.engine, im Testmodus aus)
+    unlockAll: false, // Elternschalter „Alles freischalten (mit 🌱-Hinweisen)“ (LT.unlock, im Testmodus Standard)
+    previewTap: true, // „Erst vorlesen, dann starten“: 1. Tippen = Flo sagt, was es ist; 2. Tippen = los (LT.unlock.preview)
   };
 
   function freshProfile() {
@@ -40,6 +42,11 @@
       daily: {}, // 'YYYY-MM-DD' -> Sekunden
       adventure: null, // Tagesabenteuer
       settings: Object.assign({}, DEFAULT_SETTINGS),
+      // Freischaltung (js/core/unlock.js): neue Profile starten leer, ohne Migration
+      unlocked: { games: {}, islands: {}, flags: {} },
+      unlockSeen: { games: {}, islands: {}, flags: {} },
+      unlockQueue: [],
+      unlockVersion: 1,
     };
   }
 
@@ -51,11 +58,18 @@
   P.load = function () {
     const stored = LT.store.get('profile', null);
     profile = stored && typeof stored === 'object' ? stored : freshProfile();
+    // Bestandsprofil (vor der Freischaltung): Sprechblasen-Text wie bisher (an), wenn nie gesetzt
+    if (stored && stored.unlockVersion == null && (!stored.settings || stored.settings.showText == null)) {
+      profile.settings = Object.assign({}, profile.settings || {}, { showText: true });
+    }
     profile.settings = Object.assign({}, DEFAULT_SETTINGS, profile.settings || {});
     profile.games = profile.games || {};
     profile.daily = profile.daily || {};
     profile.stickers = profile.stickers || [];
     profile.freshStickers = profile.freshStickers || [];
+    // Einmalige Migration der Freischaltung (alter Spielstand, Import); braucht LT.reise –
+    // ist es noch nicht geladen, holt LT.unlock das beim ersten Aufruf nach.
+    if (LT.unlock && LT.unlock.ensure) LT.unlock.ensure();
     return profile;
   };
   P.save = function (immediate) {
@@ -74,6 +88,7 @@
     P.profile.settings[k] = v;
     P.save();
     P.applySettings();
+    if ((k === 'stage' || k === 'unlockAll') && LT.unlock) LT.unlock.refresh();
   };
   P.applySettings = () => {
     const s = P.profile.settings;
@@ -129,6 +144,11 @@
       if (score >= 0.8 && levelBefore < max) levelAfter = levelBefore + 1;
       else if (score < 0.5 && levelBefore > 1) levelAfter = levelBefore - 1;
     }
+    // Stufen-Deckel im freien Spiel (Spiralspiele: höchstens eine Stufe über der Reise);
+    // nie unter die Stufe davor absenken
+    if (levelAfter > levelBefore && LT.unlock && LT.unlock.levelCap) {
+      levelAfter = Math.max(levelBefore, Math.min(levelAfter, LT.unlock.levelCap(id)));
+    }
     rec.level = levelAfter;
     rec.maxLevelReached = Math.max(rec.maxLevelReached || 1, levelAfter);
     rec.rounds++;
@@ -140,6 +160,7 @@
 
     const newStickers = P.addStars(stars);
     P.save(true);
+    if (LT.unlock) LT.unlock.refresh();
     return { stars, levelBefore, levelAfter, levelChange: levelAfter - levelBefore, newStickers };
   };
 

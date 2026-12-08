@@ -36,8 +36,9 @@
    mit den Schulspielen und Film-Stationen ['film', filmId] (= Spiel
    'film-<filmId>' aus Flos Kino) direkt vor dem passenden Übungsspiel.
    Frei, sobald die Lernstufe „Klasse 1“ eingestellt oder Teil 1 geschafft
-   ist (R.schoolUnlocked); sonst darf man hineinschauen, Stationen starten
-   aber nicht. Teil 2 speichert unter LT.store('reise-schule'). Das erste
+   ist (R.schoolUnlocked). Für die Vorschul-Stufe ist der Reiter „Teil 2“
+   bis dahin ausgeblendet (R.part2Visible; bei „Alles freischalten“ sichtbar,
+   dann nur zum Hineinschauen). Teil 2 speichert unter LT.store('reise-schule'). Das erste
    Kapitel („Startklar“, bridge) enthält die Kern-Grundlagen aus Teil 1 für
    Einsteiger mit „Klasse 1“. Eine Brücken-Station gilt als erledigt, wenn
    sie in Teil 1 BESTANDEN wurde ('pass'). Nach Teil 1 wird das Kapitel
@@ -50,6 +51,11 @@
      { done: { 'spiel@stufe[:zusatz]': 'pass' | 'tries' (alt: true = 'pass') }, tries: { schlüssel: beendete Runden ohne „geschafft“ },
        chests: { kapitelId: true }, intros: { kapitelId: true },
        tips: { date, picks: { art: spielId }, done: { art: true }, told: { art: true }, hello } }
+
+   Freischaltung (js/core/unlock.js, LT.unlock): Im freien Spiel ist nur frei, was das
+   Kind auf seiner Reise kennengelernt hat. Helfer dafür: R.firstStation, R.doneLevels,
+   R.doneGames, R.chapterDone; nach jeder geschafften Station und Schatzkiste ruft die
+   Reise LT.unlock.refresh() auf. REQUIRES/🌱 unten gilt nur noch bei „Alles freischalten“.
 
    Freies Spiel (P10, weich gelenkt): REQUIRES nennt kleine Voraussetzungen
    (z. B. erstes-lesen ← buchstaben 1). R.ready(spiel) sagt, ob sie erfüllt
@@ -395,7 +401,13 @@
     part2: 'Das ist Teil zwei: Flos Schulabenteuer.',
     part2Locked: 'Das Schulabenteuer ist für Schulkinder. Schaffe zuerst Teil eins. Hineinschauen darfst du aber schon!',
     part2Reveal: 'Und weißt du was? Jetzt beginnt Teil zwei: Flos Schulabenteuer!',
+    // Ziel-Knoten antippen (Konzept „Nichtleser“ 3.7, S-RE2; ganz aufgenommen in app-6)
+    goal: 'Hier wartet der Schatz.',
   };
+  /* Neue, noch nicht ganz aufgenommene Sätze stehen hier statt in SAY, damit R.speechTexts()
+     (Stimm-Test „ganz aufgenommen“) grün bleibt. Nach der Aufnahme in SAY verschieben.
+     Liste: R.newSpeechTexts(). */
+  const SAY_NEW = {};
   const sayOf = (jid, k) => J(jid).say[k] || SAY[k];
   const TIP_KINDS = [
     { kind: 'review', badge: '🔁', label: 'Wiederholen', say: 'tipReview', color: '#2f9e5f' },
@@ -726,6 +738,13 @@
     return btn;
   }
 
+  /** Kapitelname als ganzer Satz: der erste Satz der Einleitung („Wir sind im Zauberwald.“). */
+  function chapterSay(ch) {
+    const m = /^.*?[.!?](?=\s|$)/.exec(ch.intro || '');
+    return m ? m[0] : ch.title;
+  }
+  R.chapterSay = chapterSay;
+
   function chapterNode(ch) {
     const n = ch.stations.length;
     const phase = ch.index * 1.3;
@@ -737,7 +756,7 @@
       el('header.reise-ch-head',
         el('span.reise-ch-num', String(ch.index + 1)),
         U.emoji(ch.icon, 'reise-ch-icon'),
-        el('h2', ch.title),
+        el('h2', { role: 'button', tabindex: '0', on: { click: () => LT.speech.say(chapterSay(ch)) } }, ch.title),
         el('span.reise-ch-count', { 'aria-label': `${ch.doneCount} von ${n} Stationen` }, U.emoji(ch.opened ? '🏆' : '👣'), ` ${ch.doneCount}/${n}`)
       )
     );
@@ -815,8 +834,7 @@
       },
         U.emoji(t.def.icon, 'reise-tip-icon'),
         el('span.reise-tip-badge.emoji', { 'aria-hidden': 'true' }, t.badge),
-        t.done ? el('span.reise-check', '✓') : null,
-        el('span.reise-tip-label', t.label)
+        t.done ? el('span.reise-check', '✓') : null
       );
       row.appendChild(btn);
     });
@@ -824,14 +842,21 @@
   }
 
   function finishNode(jid) {
-    return el('div.reise-goal', U.emoji(J(jid).goal === '🏰' ? '🏆' : '🎓', 'reise-goal-icon'), el('p', 'Ziel'));
+    const n = el('div.reise-goal', {
+      role: 'button', tabindex: '0', 'aria-label': 'Ziel',
+      on: { click: () => { LT.sfx.play('pop'); LT.ui.animate(n, 'bump'); LT.speech.say(SAY.goal); } },
+    }, U.emoji(J(jid).goal === '🏰' ? '🏆' : '🎓', 'reise-goal-icon'));
+    return n;
   }
 
   /** Umschalter Teil 1 / Teil 2 oben auf dem Reise-Bildschirm. */
   function partsNode(jid, opts) {
     const open = schoolUnlocked();
     const box = el('div.reise-parts', { role: 'tablist', 'aria-label': 'Teile der Reise' });
-    JOURNEY_IDS.forEach((id) => {
+    // Vorschul-Stufe: Teil 2 erst nach Teil 1 zeigen (dann mit Feier, LT.unlock 'part2')
+    const ids = JOURNEY_IDS.filter((id) => J(id).part === 1 || id === jid || part2Visible());
+    if (ids.length < 2) return null;
+    ids.forEach((id) => {
       const j = J(id);
       const locked = j.part === 2 && !open;
       const btn = el('button.reise-part' + (id === jid ? '.active' : '') + (locked ? '.locked' : ''), {
@@ -848,7 +873,7 @@
       },
         U.emoji(j.icon, 'reise-part-icon'),
         el('span.reise-part-label', j.tab),
-        locked ? el('span.reise-part-lock', U.emoji('🔒'), ' ab Schulkind-Stufe') : null
+        locked ? el('span.reise-part-lock', { 'aria-label': 'ab Schulkind-Stufe' }, U.emoji('🔒')) : null
       );
       box.appendChild(btn);
     });
@@ -913,6 +938,58 @@
   };
   R.islandOf = (chapterId) => ISLAND_OF[chapterId] || 'hub';
 
+  /* ------------------------------------------------------------------
+     Helfer für die Freischaltung (LT.unlock, js/core/unlock.js)
+     ------------------------------------------------------------------ */
+  /** Erste Station eines Spiels (Teil 1 vor Teil 2): { journey, chapter, index, level } oder null. */
+  R.firstStation = function (gameId) {
+    for (const jid of JOURNEY_IDS) {
+      for (const ch of chapters(jid)) {
+        const index = ch.stations.findIndex((s) => s.game === gameId);
+        if (index >= 0) return { journey: jid, chapter: ch.id, index, level: ch.stations[index].level };
+      }
+    }
+    return null;
+  };
+  /**
+   * BESTANDENE Reise-Stufen eines Spiels (beide Teile, aufsteigend, ohne Doppelte) – für den
+   * Stufen-Deckel (2.5). Nur durchgespielt ('tries') zählt hier nicht, sonst stiege der Deckel
+   * ohne Können. (Fürs Weiterkommen auf der Reise und für U1 zählt 'tries' weiter als erledigt.)
+   */
+  R.doneLevels = function (gameId) {
+    const out = new Set();
+    JOURNEY_IDS.forEach((jid) => {
+      const d = S(jid).done;
+      Object.keys(d).forEach((k) => {
+        if (!isPass(d[k])) return;
+        const m = /^(.+)@(\d+)(?::|$)/.exec(k);
+        if (m && m[1] === gameId) out.add(Number(m[2]));
+      });
+    });
+    return Array.from(out).sort((a, b) => a - b);
+  };
+  /** Spiele mit mindestens einer geschafften Station (beide Teile, auch Filme 'film-…'). */
+  R.doneGames = function () {
+    const out = new Set();
+    JOURNEY_IDS.forEach((jid) => {
+      const d = S(jid).done;
+      Object.keys(d).forEach((k) => { const m = /^(.+)@\d+/.exec(k); if (d[k] && m) out.add(m[1]); });
+    });
+    return Array.from(out);
+  };
+  /** Kapitel geschafft: Schatzkiste geöffnet (bzw. Brücke übersprungen) oder alle Stationen geschafft. */
+  R.chapterDone = function (chapterId) {
+    for (const jid of JOURNEY_IDS) {
+      const ch = situation(jid).chapters.find((c) => c.id === chapterId);
+      if (ch) return !!(ch.opened || ch.complete);
+    }
+    return false;
+  };
+  const refreshUnlock = () => { if (LT.unlock && LT.unlock.refresh) LT.unlock.refresh(); };
+  /** Teil 2 als Reiter zeigen? Für die Vorschul-Stufe erst nach Teil 1 (bzw. bei „Alles freischalten“). */
+  const part2Visible = () => schoolUnlocked() || !!(LT.unlock && LT.unlock.all && LT.unlock.all());
+  R.part2Visible = part2Visible;
+
   /**
    * Reise-Bildschirm zeigen.
    * opts: { onBack (Standard: Weltkarte), journey: 'reise' | 'schule' (Standard: zuletzt gezeigter bzw. aktueller Teil) }
@@ -945,7 +1022,8 @@
     const content = el('div.content.reise-content');
     screen.appendChild(content);
 
-    content.appendChild(partsNode(jid, opts));
+    const parts = partsNode(jid, opts);
+    if (parts) content.appendChild(parts);
 
     // Fortschritt (nur Anzeige)
     const pct = sit.total ? Math.round((sit.done / sit.total) * 100) : 0;
@@ -1213,6 +1291,8 @@
         delete st.tries[run.key];
         justDone = run.key;
         out.done = true;
+        save(run.journey);
+        refreshUnlock();
       } else {
         st.tries[run.key] = tries;
       }
@@ -1251,6 +1331,7 @@
     const st = S(jid);
     st.chests[ch.id] = true;
     save(jid);
+    refreshUnlock();
     const fresh = LT.progress.giveBonusSticker();
     LT.progress.save(true);
     const sticker = fresh.length ? LT.stickerById(fresh[fresh.length - 1]) : null;
@@ -1348,7 +1429,7 @@
       total: sit.total,
       finished: sit.finished,
       chapter: sit.current ? sit.current.chapter : null,
-      chapters: sit.chapters.map((c) => ({ id: c.id, title: c.title, icon: c.icon, focus: c.focus, bridge: !!c.bridge, skipped: !!c.skipped, done: c.doneCount, total: c.stations.length, unlocked: c.unlocked, opened: c.opened, stations: c.stations.map((s) => ({ game: s.game, kind: s.kind, level: s.level, key: s.key, params: s.params, title: s.def.title, icon: s.def.icon, state: s.state, tries: s.tries || 0 })) })),
+      chapters: sit.chapters.map((c) => ({ id: c.id, title: c.title, icon: c.icon, focus: c.focus, bridge: !!c.bridge, skipped: !!c.skipped, done: c.doneCount, total: c.stations.length, unlocked: c.unlocked, opened: c.opened, stations: c.stations.map((s) => ({ game: s.game, kind: s.kind, level: s.level, key: s.key, params: s.params, title: s.def.title, icon: s.def.icon, state: s.state, passed: isPass(S(jid).done[s.key]) || !!(s.bridge && jid !== 'reise' && doneInPart1(s)), tries: s.tries || 0 })) })),
       missing: jr.chapters.flatMap((c) => c.stations.map(parseStation).filter((s) => !LT.games[s.game]).map((s) => s.game)),
     };
   };
@@ -1369,6 +1450,9 @@
     viewing = null;
     R._greeted = {};
   };
+  /** Neue, noch aufzunehmende Sätze (siehe SAY_NEW) und die Kapitelkopf-Sätze. */
+  R.newSpeechTexts = () => Object.values(SAY_NEW);
+  R.chapterSayTexts = () => JOURNEY_IDS.flatMap((id) => J(id).chapters.map(chapterSay));
   /** Alle festen Sätze (z. B. für das Einsammeln der Sprachaufnahmen). */
   R.speechTexts = function () {
     const out = [];
@@ -1382,6 +1466,7 @@
       });
       out.push(sayOf(id, 'welcome') + ' ' + SAY.tipsHello, sayOf(id, 'back') + ' ' + SAY.tipsHello);
     });
+    out.push(...R.chapterSayTexts()); // Kapitelkopf antippen (erster Satz der Einleitung)
     // freies Spiel: 🌱-Tipps und Flos Vormachen beim ersten Kontakt (LT.engine)
     out.push(...R.sproutTexts());
     if (LT.engine && LT.engine.DEMO_SAY) out.push(...LT.engine.DEMO_SAY);

@@ -24,6 +24,9 @@
              → 3 zwei- und dreisilbige Wörter (3 Bilder)
              → 4 umgekehrt: Bild → richtiges Wort unter ähnlichen (MAUS/HAUS/LAUS)
              → 5 (angehängt) Wörter mit Lautpaketen ei/au/eu und stummem h (3 Bilder).
+   - ctx.params.letters (Reise-Paket bzw. im freien Spiel die gelernten Buchstaben,
+     LT.unlock.learnedLetters): Zielwörter nur aus diesen Buchstaben, sofern die
+     Stufe mindestens zwei solche Wörter hat; sonst bisheriges Verhalten.
    - Die Stufe zieht innerhalb der Runde nicht über die gewählte Stufe hinaus
      (def.noFlowUp): Eine Reise-Station auf Stufe 1 bringt nie Wörter aus Stufe 2.
    ========================================================================== */
@@ -155,10 +158,26 @@
     return ok.length >= 4 && ok.length < pool.length && U.chance(0.7) ? ok : pool;
   }
 
+  /** ctx.params.letters ('MAOL…') → Set der erlaubten Buchstaben, sonst null. */
+  function paramLetters(ctx) {
+    const raw = ctx && ctx.params && ctx.params.letters;
+    if (!raw) return null;
+    const set = new Set(Array.from(String(raw).toUpperCase()).filter((c) => /[A-ZÄÖÜ]/.test(c)));
+    return set.size ? set : null;
+  }
+  const onlyLetters = (set, plain) => Array.from(plain).every((c) => set.has(c));
+  /** Wörter nur aus den gelernten Buchstaben (mind. 2, sonst null → bisheriges Verhalten). */
+  function letterPool(ctx, pool, plainOf) {
+    const set = paramLetters(ctx);
+    if (!set) return null;
+    const ok = pool.filter((w) => plainOf(w).every((p) => onlyLetters(set, p)));
+    return ok.length >= 2 ? ok : null;
+  }
+
   /* ---------------- Stufen 1–3 und 5: Wort lesen → Bild wählen ---------------- */
   async function readWord(ctx, level) {
     const pool = WORDS[level];
-    const target = ctx.item(targetPool(pool), (w) => w.say, { avoid: 6 });
+    const target = ctx.item(letterPool(ctx, pool, (w) => [w.plain]) || targetPool(pool), (w) => w.say, { avoid: 6 });
     // Knobel-Aufgabe auf Stufe 3 (Stufe 4 ist eine andere Aufgabenart): ein Bild mehr
     const nDis = level === 1 ? 1 : level === 3 && ctx.flow > 0 && ctx.level === 3 ? 3 : 2;
     const others = pickDistractors(target, pool, nDis);
@@ -211,7 +230,9 @@
 
   /* ---------------- Stufe 4: Bild → richtiges Wort ---------------- */
   async function pickWord(ctx) {
-    const target = ctx.item(REVERSE, (w) => w.say, { avoid: 8 });
+    // gelernte Buchstaben: Zielwort UND ähnliche Wörter nur aus diesen Buchstaben
+    const rev = letterPool(ctx, REVERSE, (w) => [w.t, ...w.d].map(S2.plain)) || REVERSE;
+    const target = ctx.item(rev, (w) => w.say, { avoid: 8 });
     const card = el('div.prompt-box.lesen-pic-card', U.emoji(target.e, 'big-emoji'));
     ctx.stage.appendChild(card);
     const options = [target.t, ...target.d].map((t) => {

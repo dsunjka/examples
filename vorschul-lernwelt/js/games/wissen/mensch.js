@@ -196,7 +196,7 @@
     id: 'w-gesund',
     theme: 'mensch',
     title: 'Gesund und fit',
-    icon: '🍎',
+    icon: '🥦',
     intro: 'Heute erforschen wir, was deinem Körper guttut und dich gesund und fit hält.',
     parent: {
       skill: 'Gesundheitserziehung: ausgewogen essen, Wasser trinken, Zähne putzen, Hände waschen, Bewegung und Schlaf',

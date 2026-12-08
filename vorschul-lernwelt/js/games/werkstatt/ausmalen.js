@@ -22,6 +22,8 @@
   const U = LT.util;
   const el = U.el;
   const W = LT.werk;
+  /** Erklärt den grünen ✅-Knopf (Bild fertig) – Paket D nimmt den Satz auf. */
+  const DONE_SAY = 'Wenn du fertig bist, tippe auf den grünen Haken.';
   const S = W.svg;
 
   /* ------------------------------------------------------------------
@@ -442,7 +444,9 @@
             const restored = Object.keys(fills).length > 0;
             ctx.instruct(`${U.cap(pic.name)}! ` + (restored
               ? 'Du kannst weitermalen. Tippe auf eine Farbe und dann auf eine Fläche im Bild.'
-              : 'Tippe auf eine Farbe. Dann tippe auf eine Fläche im Bild.'));
+              : 'Tippe auf eine Farbe. Dann tippe auf eine Fläche im Bild.')
+              // Der ✅-Knopf hat keinen lesbaren Sinn ohne Ansage
+              + ' ' + DONE_SAY);
           }
           ctx.testSolve(solveCurrent);
         }

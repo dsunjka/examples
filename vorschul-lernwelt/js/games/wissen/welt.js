@@ -116,7 +116,7 @@
     id: 'w-weltall',
     theme: 'welt',
     title: 'Reise ins Weltall',
-    icon: '🚀',
+    icon: '🪐',
     intro: 'Heute fliegen wir ins Weltall und besuchen die Sonne, den Mond und die Sterne.',
     parent: {
       skill: 'Sachwissen Welt: Sonne, Erde, Mond, Tag und Nacht, Sterne, Planeten, Raumfahrt',
@@ -207,7 +207,7 @@
     id: 'w-umwelt',
     theme: 'welt',
     title: 'Unsere Umwelt schützen',
-    icon: '♻️',
+    icon: '🌳',
     intro: 'Heute werden wir Umwelt-Helfer. Wir trennen Müll, sparen Wasser und schützen die Natur.',
     parent: {
       skill: 'Sachwissen Welt und Werte: Mülltrennung, Recycling, Wasser sparen, Natur schützen',

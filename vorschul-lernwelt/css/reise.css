@@ -424,7 +424,7 @@
 /* ---------- Kleine Displays ---------- */
 @media (max-width: 900px) {
   .home-top .daily { justify-content: center; gap: 10px; }
-  .home-top .daily .daily-title { flex: 1 1 100%; justify-content: center; }
+  .home-top .daily .daily-title { flex: 0 0 auto; justify-content: center; }
   .home-top .daily .stations { flex: 0 1 auto; flex-wrap: nowrap; gap: 6px; }
 }
 @media (max-width: 520px) {
@@ -468,7 +468,7 @@
   body:not(.w3d) .screen.home .book-cta .emoji { font-size: 34px; }
   body:not(.w3d) .screen.home .book-cta span:not(.emoji) { font-size: 14px; }
   body:not(.w3d) .screen.home .home-top .daily { padding: 8px 10px; gap: 6px; flex-wrap: wrap; justify-content: center; align-content: center; }
-  body:not(.w3d) .screen.home .home-top .daily .daily-title { font-size: 18px; flex: 1 1 100%; justify-content: center; }
+  body:not(.w3d) .screen.home .home-top .daily .daily-title { font-size: 30px; flex: 0 0 auto; justify-content: center; }
   body:not(.w3d) .screen.home .home-top .daily .stations { gap: 6px; flex-wrap: nowrap; }
   body:not(.w3d) .screen.home .home-top .daily .station { width: 54px; height: 54px; font-size: 27px; }
   body:not(.w3d) .screen.home .home-top .daily .station-arrow { font-size: 18px; }

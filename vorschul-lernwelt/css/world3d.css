@@ -203,25 +203,30 @@ body.w3d #app > .screen.is-map,
 }
 .w3d-map:not(.is-ready) .area-card { visibility: hidden; }
 
-/* Inselschild: kompakte Glas-Pille am Strand vor der Insel (W.labelIsland shore) –
-   Symbol-Plakette, Name, dünner Fortschrittsbalken; die Spitze zeigt nach oben
-   zur Insel. Lage, Größe (Tiefe) und Ausweichen setzt core.js per transform. */
+/* Inselschild: Glas-Pille am Strand vor der Insel (W.labelIsland shore) – für ein Kind,
+   das nicht lesen kann: großes Insel-Symbol als Plakette, der Name klein und blass
+   daneben (für Erwachsene), dünner Fortschrittsbalken; die Spitze zeigt nach oben
+   zur Insel. Nebel- und versteckte Inseln tragen kein Schild (core.js).
+   Lage, Größe (Tiefe) und Ausweichen setzt core.js per transform – Animationen am
+   Schild selbst darum nur über „translate“ (scale/rotate drehten um die Ecke der
+   Seite), alles andere an der Plakette (.area-icon). */
 .w3d-map .area-card {
+  --sign-icon: 44px;
   position: absolute;
   left: 0;
   top: 0;
   width: max-content;
-  max-width: 220px;
+  max-width: 200px;
   min-height: 0;
   display: grid;
-  grid-template-columns: 30px minmax(0, auto);
+  grid-template-columns: var(--sign-icon) minmax(0, auto);
   grid-template-rows: auto auto;
   grid-template-areas: "icon title" "icon meter";
   align-items: center;
   justify-items: start;
   column-gap: 7px;
-  row-gap: 3px;
-  padding: 4px 13px 4px 4px;
+  row-gap: 4px;
+  padding: 4px 12px 4px 4px;
   border-radius: 999px;
   overflow: visible;
   text-align: left;
@@ -234,7 +239,7 @@ body.w3d #app > .screen.is-map,
     inset 0 1px 0 #fff,
     0 3px 0 color-mix(in srgb, var(--area) 62%, #22304a),
     0 10px 18px -6px rgba(16, 52, 96, 0.38);
-  transition: box-shadow 0.15s, filter 0.15s, scale 0.12s, opacity 0.25s;
+  transition: box-shadow 0.15s, filter 0.15s, opacity 0.25s;
   will-change: transform;
   touch-action: none; /* Wischen, das auf einem Schild beginnt, schiebt die Karte (core.js) */
 }
@@ -255,13 +260,13 @@ body.w3d #app > .screen.is-map,
   z-index: -1;
 }
 /* unsichtbare Trefferfläche: auch nach der Tiefen-Skalierung mindestens 44 px hoch,
-   ohne das Bild zu ändern (Kinderfinger; die Schilder selbst sind schmale Pillen) */
+   ohne das Bild zu ändern (Kinderfinger) */
 .w3d-map .area-card::before,
 .w3d-map .area-card.school-card::before { /* (schule.css: Ringbuch-Löcher der flachen Schulkarte) */
   content: "";
   display: block;
   position: absolute;
-  inset: -9px -5px;
+  inset: -6px -5px;
   width: auto;
   height: auto;
   border-radius: 999px;
@@ -271,62 +276,107 @@ body.w3d #app > .screen.is-map,
 .w3d-map .area-card .area-deco { display: none; }
 .w3d-map .area-card .area-icon {
   grid-area: icon;
-  width: 30px;
-  height: 30px;
+  width: var(--sign-icon);
+  height: var(--sign-icon);
   border-radius: 50%;
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: 17px;
+  font-size: calc(var(--sign-icon) * 0.6);
+  line-height: 1;
   background: radial-gradient(circle at 50% 28%, color-mix(in srgb, var(--area) 42%, #fff), var(--area) 74%);
   box-shadow: inset 0 -2px 0 rgba(0, 0, 0, 0.14), inset 0 1.5px 0 rgba(255, 255, 255, 0.5), 0 0 0 2px #fff;
   filter: none;
   position: relative;
+  transition: transform 0.12s;
 }
+/* Name: klein und zurückgenommen (Kinder erkennen die Insel am Symbol, Flo sagt den Namen) */
 .w3d-map .area-card .area-title {
   grid-area: title;
   align-self: end;
   font-family: var(--w3d-title);
-  font-weight: 600;
-  font-size: 15px;
+  font-weight: 500;
+  font-size: 11.5px;
   line-height: 1.05;
-  letter-spacing: 0.005em;
+  letter-spacing: 0.01em;
   text-shadow: none;
-  color: var(--ink);
+  color: color-mix(in srgb, var(--ink) 62%, #fff);
   white-space: nowrap;
 }
 .w3d-map .area-card .area-meter {
   grid-area: meter;
   align-self: start;
   width: 100%;
-  min-width: 48px;
-  height: 3px;
+  min-width: 40px;
+  height: 4px;
   border-radius: 2px;
   background: rgba(43, 45, 66, 0.12);
   box-shadow: none;
 }
 .w3d-map .area-card .area-meter > i { background: var(--area); border-radius: 2px; box-shadow: none; }
-/* gesperrte Schul-Insel: kleines Schloss an der Plakette (Text bleibt für Vorleser im title) */
-.w3d-map .area-card .school-lock {
-  position: absolute;
-  left: 20px;
-  top: -5px;
-  width: 17px;
-  height: 17px;
-  padding: 0;
-  gap: 0;
-  justify-content: center;
-  font-size: 0;
-  border-radius: 50%;
-  background: #fff;
-  box-shadow: 0 1px 3px rgba(29, 37, 80, 0.35);
-}
-.w3d-map .area-card .school-lock .emoji { font-size: 10px; line-height: 1; }
-.w3d-map .school-section.is-locked .area-card .area-icon { filter: saturate(0.5) brightness(1.04); }
-.w3d-map .school-section.is-locked .area-card .area-title { color: color-mix(in srgb, var(--ink) 78%, #fff); }
+/* keine Schloss-Darstellung mehr: Gesperrtes wird gar nicht gezeigt (Freischaltung) */
+.w3d-map .area-card .school-lock { display: none; }
 .w3d-map .area-card:hover { filter: brightness(1.04); box-shadow: inset 0 1px 0 #fff, 0 3px 0 color-mix(in srgb, var(--area) 62%, #22304a), 0 0 0 3px color-mix(in srgb, var(--area) 40%, #fff), 0 12px 22px -6px rgba(16, 52, 96, 0.42); }
-.w3d-map .area-card:active { scale: 0.94; }
+.w3d-map .area-card:active .area-icon { transform: scale(0.9); }
 .w3d-map .area-card:focus-visible { outline: 3px solid #2b7bff; outline-offset: 2px; }
+
+/* Vorschau (1. Tippen, LT.ui.previewTap → .is-armed; 3D-Insel: W.peek → .w3d-sign-peek):
+   Schild hüpft, Plakette leuchtet mit ▶️-Rand. (Hier, nicht über transform: das gehört core.js.) */
+.w3d-map .area-card.is-armed,
+.w3d-map .area-card.w3d-sign-peek {
+  animation: w3d-sign-hop 0.5s ease-out 2;
+  box-shadow: inset 0 1px 0 #fff, 0 3px 0 color-mix(in srgb, var(--area) 62%, #22304a), 0 0 0 4px var(--gold, #ffc93c), 0 12px 24px -6px rgba(16, 52, 96, 0.45);
+}
+.w3d-map .area-card.is-armed .area-icon { animation: w3d-sign-pulse 1.1s ease-in-out infinite; }
+.w3d-map .area-card.is-armed .area-icon::after {
+  content: "▶";
+  position: absolute;
+  right: -7px;
+  bottom: -5px;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding-left: 2px;
+  box-sizing: border-box;
+  font: 700 12px/1 var(--w3d-title);
+  color: #fff;
+  background: #2fb36d;
+  box-shadow: 0 0 0 2px #fff, 0 2px 4px rgba(16, 52, 96, 0.3);
+}
+/* Neues Spiel auf dieser Insel (W.celebrateUnlock {kind:'game'}): Schild wippt, ✨ an der Plakette */
+.w3d-map .area-card.w3d-sign-new { animation: w3d-sign-hop 0.55s ease-out 4; }
+.w3d-map .area-card.w3d-sign-new .area-icon { animation: w3d-sign-wiggle 0.55s ease-in-out 4; }
+.w3d-map .area-card.w3d-sign-new .area-icon::before {
+  content: "✨";
+  position: absolute;
+  left: -10px;
+  top: -12px;
+  font-size: 20px;
+  font-family: var(--emoji-font, "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif);
+  animation: w3d-sign-twinkle 0.7s ease-in-out 3;
+}
+@keyframes w3d-sign-hop {
+  0%, 100% { translate: 0 0; }
+  35% { translate: 0 -12px; }
+  60% { translate: 0 0; }
+  78% { translate: 0 -4px; }
+}
+@keyframes w3d-sign-pulse {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.12); }
+}
+@keyframes w3d-sign-wiggle {
+  0%, 100% { transform: rotate(0deg) scale(1); }
+  25% { transform: rotate(-12deg) scale(1.12); }
+  75% { transform: rotate(12deg) scale(1.12); }
+}
+@keyframes w3d-sign-twinkle {
+  0%, 100% { opacity: 1; transform: scale(1); }
+  50% { opacity: 0.55; transform: scale(1.3); }
+}
 /* Insel seitlich außer Sicht (geschobene Karte): Schild aus, bleibt aber fokussierbar.
    (so spezifisch wie „.screen.is-map .w3d-map .area-card“ oben – sonst fing das
    unsichtbare Schild weiter Antipper und Wischer ab) */
@@ -375,6 +425,11 @@ body.w3d-pan .screen.is-map .w3d-pan-btn.is-empty { opacity: 0.6; box-shadow: no
   box-shadow: inset 0 -2px 0 rgba(0, 0, 0, 0.14), inset 0 1.5px 0 rgba(255, 255, 255, 0.5), 0 0 0 2px #fff, 0 3px 6px rgba(16, 52, 96, 0.25);
 }
 .w3d-peek-chip .emoji { font-size: 18px; line-height: 1; }
+/* Nebelinsel im Pfeil (app.js peekIslands: ☁️-Chip, Klasse is-fog): graublau statt Inselfarbe */
+.w3d-peek-chip.is-fog { background: radial-gradient(circle at 50% 30%, #f4f7fb, #a9b9cc 78%); }
+/* auf dieser Seite liegt keine sichtbare Insel (core.js: Schiebe-Grenze 0) – kein Pfeil ins leere Meer */
+body.w3d-pan.w3d-pan-no-left .screen.is-map .w3d-pan-btn.is-left,
+body.w3d-pan.w3d-pan-no-right .screen.is-map .w3d-pan-btn.is-right { display: none; }
 .w3d-pan-btn.is-left { left: max(6px, env(safe-area-inset-left)); }
 .w3d-pan-btn.is-right { right: max(6px, env(safe-area-inset-right)); }
 
@@ -481,15 +536,22 @@ body.w3d .album-screen > .content { background: rgba(255, 255, 255, 0.5); }
   .screen.is-map .daily .station-arrow { font-size: 15px; }
   .screen.is-map .daily .chest { font-size: 30px; }
   /* Schilder etwas kleiner (die Trefferfläche bleibt über ::before ≥ 44 px) */
-  .w3d-map .area-card { grid-template-columns: 26px minmax(0, auto); padding: 3px 11px 3px 3px; column-gap: 6px; row-gap: 2px; }
-  .w3d-map .area-card .area-icon { width: 26px; height: 26px; font-size: 15px; }
-  .w3d-map .area-card .area-title { font-size: 14px; }
+  .w3d-map .area-card { --sign-icon: 32px; padding: 3px 9px 3px 3px; column-gap: 5px; row-gap: 3px; }
+  .w3d-map .area-card .area-title { font-size: 10px; }
+  .w3d-map .area-card .area-meter { min-width: 32px; }
   .w3d-map .area-card::before,
-  .w3d-map .area-card.school-card::before { inset: -11px -5px; }
+  .w3d-map .area-card.school-card::before { inset: -8px -5px; }
 }
 
 @media (prefers-reduced-motion: reduce) {
   #w3d-bg { transition: none; }
+  /* Vorschau/Neu: nur Rand und ✨, kein Hüpfen */
+  .w3d-map .area-card.is-armed,
+  .w3d-map .area-card.w3d-sign-peek,
+  .w3d-map .area-card.w3d-sign-new,
+  .w3d-map .area-card.is-armed .area-icon,
+  .w3d-map .area-card.w3d-sign-new .area-icon,
+  .w3d-map .area-card.w3d-sign-new .area-icon::before { animation: none; }
 }
 @media (max-width: 520px) {
   body.w3d .splash-screen .splash h1 { font-size: clamp(50px, 15vw, 70px); }
@@ -506,7 +568,6 @@ body.w3d .album-screen > .content { background: rgba(255, 255, 255, 0.5); }
   .screen.is-map .daily .daily-title > span:not(.emoji) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
   .screen.is-map .daily .station { width: 50px; height: 50px; font-size: 26px; }
   .screen.is-map .daily .chest { font-size: 34px; }
-  .w3d-map .area-card { max-width: 190px; grid-template-columns: 28px minmax(0, auto); padding: 3px 11px 3px 3px; column-gap: 6px; }
-  .w3d-map .area-card .area-icon { width: 28px; height: 28px; font-size: 16px; }
-  .w3d-map .area-card .area-title { font-size: 14px; }
+  .w3d-map .area-card { --sign-icon: 40px; max-width: 170px; padding: 3px 10px 3px 3px; column-gap: 6px; }
+  .w3d-map .area-card .area-title { font-size: 11px; }
 }

@@ -592,6 +592,8 @@ body.mascot-big .content { padding-bottom: calc(var(--gap) + clamp(130px, 25vmin
   box-shadow: 0 2px 0 rgba(0,0,0,.2);
 }
 .station.next { animation: tile-hint 1.4s ease-in-out infinite; box-shadow: 0 0 0 5px var(--gold), var(--shadow); }
+/* nächste Station, solange ein anderes Hauptziel gilt: ruhiger Ring, kein Puls */
+.station.up { box-shadow: 0 0 0 3px rgba(255, 196, 40, 0.6), var(--shadow); }
 .daily .chest { font-size: clamp(40px, 8vmin, 70px); }
 .daily .chest.open { animation: bump 0.8s infinite; }
 .station-arrow { font-size: 26px; color: var(--gold-dark); font-weight: 700; }

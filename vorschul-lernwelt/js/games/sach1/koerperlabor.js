@@ -801,7 +801,7 @@
     id: 'koerperlabor',
     area: 'sach1',
     title: 'Körper-Labor',
-    icon: '🔬',
+    icon: '🦷',
     levels: 5,
     rounds: 6,
     type: 'tasks',

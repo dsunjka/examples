@@ -14,6 +14,8 @@
      W.env.nightness               0 (Tag) … 1 (Nacht), weich überblendet
      W.env.onMood(fn(name)) → abmelden()
      W.env.refreshShore()          Ufer-/Schaumkarte neu berechnen (nach Umbauten an Inseln)
+     W.env.refreshIslands()        Flachwasser und Ufer neu (nach W.setIslandState: versteckte
+                                   Inseln – state 'hidden' – haben kein Flachwasser)
      W.env.sunDir                  THREE.Vector3 zur Sonne (bzw. zum Mond), folgt der Überblendung
      W.env.colors() → { zenith, sky, horizon, haze, sun, sea, shallow, night }  aktuelle Farben (CSS-Hex)
      W.env.objects                 { sky, water, clouds, backdrop, gulls, pollen }
@@ -785,6 +787,7 @@
         if (W.wake) W.wake();
       },
       refreshShore() { shoreDirty = true; if (W.wake) W.wake(); },
+      refreshIslands() { if (ready) setIslandUniforms(); shoreDirty = true; if (W.wake) W.wake(); },
       /** aktuelle Stimmungsfarben als CSS-Hex (z. B. um die Oberfläche nachts zu tönen) */
       colors() {
         const h = (c) => '#' + c.getHexString();
@@ -876,6 +879,7 @@
     /* ---------------- Ufer-Höhenkarte ---------------- */
     let shoreDirty = false;
     let shoreRT = null;
+    let ready = false;
     const heightMat = new T.ShaderMaterial({
       vertexShader: `
         varying float vY;
@@ -986,8 +990,10 @@
       let n = 0;
       const box = new T.Box3();
       const add = (x, z, r) => { if (n < MAX_ISL) arr[n++].set(x, z, r, 0); };
+      const shown = (I) => I.state !== 'hidden';
       Object.keys(W.islands || {}).forEach((id) => {
         const I = W.islands[id];
+        if (!shown(I)) return;
         box.setFromObject(I.group);
         const r = box.isEmpty() ? 6 : Math.max(3, ((box.max.x - box.min.x) + (box.max.z - box.min.z)) / 4 - 1.9);
         add(I.pos.x, I.pos.z, Math.min(r, 7.5));
@@ -996,7 +1002,7 @@
       waterU.uIslN.value = n;
       // Mitte der Inselwelt für die hellere Lagune
       let cx = 0, cz = 0, m = 0;
-      Object.keys(W.islands || {}).forEach((id) => { cx += W.islands[id].pos.x; cz += W.islands[id].pos.z; m++; });
+      Object.keys(W.islands || {}).forEach((id) => { if (!shown(W.islands[id])) return; cx += W.islands[id].pos.x; cz += W.islands[id].pos.z; m++; });
       if (m) waterU.uArch.value.set(cx / m, cz / m, 0.8, 1.15);
     }
 
@@ -1031,6 +1037,7 @@
     W.env = api;
     return {
       ready() {
+        ready = true;
         setIslandUniforms();
         shoreDirty = true; // beim ersten Bild (nach allen 'ready'-Schritten) backen
       },

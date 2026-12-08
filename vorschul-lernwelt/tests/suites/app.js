@@ -192,4 +192,70 @@ module.exports = async function appSuite({ page, errors, URL, args, TIMEOUT }) {
     await page.waitForTimeout(120);
     await snap('parents-' + tab);
   }
+
+  // ---- Zwei-Tipp-Vorschau (&preview=1) und Feier-Warteschlange (&unlock=real) in eigenen Seiten
+  const ctx = page.context();
+  const err = (type, text) => errors.push({ type, text });
+  // Kino: Die Vorschau macht die Kinokarte selbst – 1. Tippen = Titel, 2. Tippen = Film (nicht endlos scharf)
+  {
+    const p2 = await ctx.newPage();
+    try {
+      await p2.goto(URL + '&preview=1');
+      await p2.waitForFunction(() => window.LT && window.LT.app);
+      const r = await p2.evaluate(async () => {
+        const LT = window.LT;
+        if (!(LT.kino && LT.areaById('kino') && LT.kino.list().length)) return { skip: true };
+        LT.app.showArea('kino');
+        const wait = (ms) => new Promise((ok) => setTimeout(ok, ms));
+        const tapT = () => document.querySelector('.kino-ticket').dispatchEvent(new MouseEvent('click', { bubbles: true }));
+        await wait(100);
+        tapT(); await wait(120);
+        const one = LT.test.state().game || null;
+        tapT(); await wait(300);
+        return { preview: LT.ui.previewOn(), one, two: LT.test.state().game || null };
+      });
+      if (!r.skip && !(r.preview && !r.one && (r.two || '').startsWith('film-'))) err('kino', 'Kino mit Vorschau: 2× Kinokarte startet keinen Film ' + JSON.stringify(r));
+    } finally { await p2.close(); }
+  }
+  // Feiern: Teil 2 / Tagesabenteuer nie in der Sammelansage; neue Spiele je Insel einmal mit Inselsatz
+  {
+    const p3 = await ctx.newPage();
+    try {
+      await p3.goto(URL + '&unlock=real');
+      await p3.waitForFunction(() => window.LT && window.LT.app && window.LT.unlock);
+      const r = await p3.evaluate(async () => {
+        const LT = window.LT;
+        const wait = (ms) => new Promise((ok) => setTimeout(ok, ms));
+        LT.progress.reset(); LT.reise.reset(); LT.unlock.refresh();
+        const ch = LT.reise.test.chapters('reise')[0];
+        const st = LT.reise.test.state('reise');
+        ch.stations.forEach((x) => { st.done[x.key] = 'pass'; });
+        st.chests[ch.id] = true; st.intros[ch.id] = true;
+        LT.store.set('reise', st);
+        LT.unlock.refresh();
+        while (LT.unlock.queue().length) LT.unlock.shift();
+        const isl = LT.unlock.openIslands().filter((id) => LT.gamesOfArea(id).length >= 2).slice(0, 4);
+        if (isl.length < 4) return { skip: isl };
+        const g = (a, i) => LT.gamesOfArea(a)[i].id || LT.gamesOfArea(a)[i];
+        // 5 Spiel-Einträge auf 4 Inseln (2 auf der ersten), Teil 2 ganz hinten
+        LT.progress.profile.unlockQueue = [
+          { kind: 'game', id: g(isl[0], 0) }, { kind: 'game', id: g(isl[1], 0) }, { kind: 'game', id: g(isl[0], 1) },
+          { kind: 'game', id: g(isl[2], 0) }, { kind: 'game', id: g(isl[3], 0) }, { kind: 'part2', id: 'schule' },
+        ];
+        const said = [];
+        LT.speech.on('start', (t) => said.push(t));
+        LT.app.screen = null; LT.app.showHome();
+        for (let i = 0; i < 60 && (LT.app.celebrating() || LT.unlock.queue().length); i++) await wait(100);
+        return { said, names: isl.map((a) => LT.app.islandSay(a)[0]), q: LT.unlock.queue().length };
+      });
+      if (!r.skip) {
+        const F2 = 'Ein neues Spiel wartet auf dich!';
+        const f2 = r.said.filter((t) => t.startsWith(F2));
+        const ok = f2.length === 3 && new Set(f2).size === 3 && f2.every((t, i) => t === F2 + ' ' + r.names[i])
+          && r.said.includes('Teil zwei ist offen! Jetzt geht es in die Schule.')
+          && r.said.includes('Und noch mehr Neues! Schau dich ruhig um.') && !r.q;
+        if (!ok) err('feier', 'Feier-Warteschlange: Teil 2 einzeln, Spiele je Insel mit Inselsatz, Rest S-F6 ' + JSON.stringify(r));
+      }
+    } finally { await p3.close(); }
+  }
 };

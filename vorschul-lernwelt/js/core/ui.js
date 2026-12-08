@@ -54,6 +54,8 @@
   UI.initMascot = function () {
     mascotEl = el('div.mascot', { html: UI.floSVG(), title: 'Flo – nochmal hören', role: 'button', tabindex: '0', 'aria-label': 'Flo – nochmal hören' });
     bubbleEl = el('div.bubble', { role: 'status', 'aria-live': 'polite' });
+    // ohne Sprechblase (Standard für Nichtleser): Schallwellen neben Flo, solange er spricht
+    mascotEl.appendChild(el('span.mascot-waves', { 'aria-hidden': 'true' }, el('i'), el('i'), el('i')));
     mascotEl.addEventListener('click', () => {
       LT.sfx.play('pop');
       UI.cheer();
@@ -223,6 +225,8 @@
 
   UI.screen = function ({ area, className = '', title, icon, onBack, backIcon = '🏠', right = [], place, frame, live } = {}) {
     if (UI.onLeave) { const f = UI.onLeave; UI.onLeave = null; try { f(); } catch (e) { console.error(e); } }
+    UI.disarm();
+    UI.clearPoint();
     UI.guardTaps();
     const root = UI.root();
     U.clear(root);
@@ -352,11 +356,15 @@
     });
   };
 
-  UI.toast = function (text, ms = 2200) {
+  /** Kurze Meldung. Auf Kind-Bildschirmen liest Flo sie auch vor (Kind kann nicht lesen);
+      im Elternbereich bleibt sie stumm. opts.say: false = nie sprechen, Text = anderer Satz. */
+  UI.toast = function (text, ms = 2200, opts = {}) {
     document.querySelectorAll('.toast').forEach((t) => t.remove());
-    const t = el('div.toast', text);
+    const t = el('div.toast', { role: 'status' }, text);
     document.body.appendChild(t);
     setTimeout(() => t.remove(), ms);
+    const parents = !!document.querySelector('#app > .screen.parents');
+    if (opts.say !== false && !parents && LT.speech) LT.speech.say(typeof opts.say === 'string' ? opts.say : text);
   };
 
   /** Großer Button. */
@@ -402,6 +410,110 @@
       on: { click: () => { const t = typeof getText === 'function' ? getText() : getText; if (t) LT.speech.say(t); } },
     }, U.emoji('🔊'));
   };
+
+  /* ------------------------------------------------------------------
+     „Erst hören, dann losgehen“ (Zwei-Tipp-Vorschau, Konzept Prinzip 2)
+     1. Tippen: Flo sagt, was es ist; das Element hüpft und bekommt den ▶️-Rand (.is-armed).
+     Nochmal auf dasselbe Element: Ansage abbrechen, los. Anderes Element: das andere vorstellen.
+     Kein Zeitfenster; nach 20 s oder beim Bildschirmwechsel erlischt der Rand.
+     Ist die Vorschau aus (LT.unlock.preview() false: Elternschalter, Testmodus): sofort los.
+     ------------------------------------------------------------------ */
+  UI.ARM_MS = 20000;
+  let armed = null; // { key, el, timer }
+  UI.disarm = function () {
+    if (!armed) return;
+    clearTimeout(armed.timer);
+    if (armed.el) armed.el.classList.remove('is-armed');
+    armed = null;
+  };
+  /** Schlüssel des gerade „scharfen“ Elements (oder null) */
+  UI.armedKey = () => (armed ? armed.key : null);
+  UI.previewOn = function () {
+    const Un = LT.unlock;
+    return !!(Un && typeof Un.preview === 'function' && Un.preview());
+  };
+  /** say: Text | [Texte] | Funktion → Satz für Satz hintereinander (ganze Aufnahmen) */
+  UI.sayAll = function (say) {
+    let s = typeof say === 'function' ? say() : say;
+    if (Array.isArray(s)) s = s.filter(Boolean).join(' ');
+    return s ? LT.speech.say(s) : Promise.resolve();
+  };
+  function tapArm(key, node, say, go, group) {
+    if (!UI.previewOn()) { UI.disarm(); go(); return 'go'; }
+    if (armed && armed.key === key && (!armed.el || !node || armed.el === node || !armed.el.isConnected)) {
+      UI.disarm();
+      LT.speech.stop();
+      UI.clearPoint();
+      go();
+      return 'go';
+    }
+    UI.disarm();
+    if (group && group.querySelectorAll) group.querySelectorAll('.is-armed').forEach((n) => n.classList.remove('is-armed'));
+    armed = { key, el: node || null, timer: setTimeout(UI.disarm, UI.ARM_MS) };
+    if (node) {
+      node.classList.remove('is-armed');
+      void node.offsetWidth; // Hüpfer neu starten
+      node.classList.add('is-armed');
+    }
+    if (LT.sfx) LT.sfx.play('pop');
+    UI.sayAll(say);
+    return 'armed';
+  }
+  /**
+   * Antippen eines Auswahl-Elements (Insel, Spielkarte, Station, Film) verarbeiten.
+   * opts: { say, go, group = document, key = el }. → 'armed' | 'go'
+   */
+  UI.previewTap = function (node, { say, go, group = document, key } = {}) {
+    return tapArm(key || node, node, say, go || (() => {}), group);
+  };
+  /** Dieselbe Logik ohne eigenes DOM-Element (3D-Insel: key = 'island:' + areaId); el optional (Schild) */
+  UI.armExternal = function (key, say, go, node) {
+    return tapArm(key, node || null, say, go || (() => {}), document);
+  };
+
+  /* ------------------------------------------------------------------
+     👆 Finger zeigt auf das eine Hauptziel (Prinzip 4). Verschwindet beim nächsten
+     Tippen, beim Bildschirmwechsel oder nach ms.
+     ------------------------------------------------------------------ */
+  let point = null; // { el, target, timer, raf }
+  UI.clearPoint = function () {
+    if (!point) return;
+    clearTimeout(point.timer);
+    clearInterval(point.iv);
+    point.el.remove();
+    point = null;
+  };
+  UI.pointAt = function (target, { ms = 7000 } = {}) {
+    UI.clearPoint();
+    if (!target || !target.isConnected) return null;
+    const hand = el('div.tap-hint', { 'aria-hidden': 'true' }, U.emoji('👆'));
+    const place = () => {
+      if (!target.isConnected) return UI.clearPoint();
+      const r = target.getBoundingClientRect();
+      if (!r.width) { hand.style.display = 'none'; return; }
+      hand.style.display = '';
+      hand.style.left = Math.round(r.left + r.width * 0.5) + 'px';
+      hand.style.top = Math.round(Math.min(window.innerHeight - 60, r.top + r.height * 0.62)) + 'px';
+    };
+    document.body.appendChild(hand);
+    point = { el: hand, target, timer: setTimeout(UI.clearPoint, ms), iv: setInterval(place, 250) };
+    place();
+    return hand;
+  };
+  document.addEventListener('pointerdown', () => { if (point) UI.clearPoint(); }, true);
+
+  /* Text, der bleibt, spricht (Prinzip 7): Aufgabentext oder Spiel-Titel antippen → Flo
+     wiederholt die Aufgabe (derselbe Haken wie Flo antippen / 🔊). Bedienelemente nicht. */
+  UI.SAY_AGAIN = '.prompt-text, .raum-sentence, .swg-qt, .kino-q, .wz-story-text, .bubble, .game-screen > .topbar .title';
+  document.addEventListener('click', (e) => {
+    const t = e.target && e.target.closest ? e.target.closest(UI.SAY_AGAIN) : null;
+    if (!t || e.defaultPrevented) return;
+    const ctl = e.target.closest('button, a, input, select, textarea, [role="button"], .tile');
+    if (ctl && t.contains(ctl) && ctl !== t) return;
+    if (t.matches('button') || !UI.onMascotTap) return;
+    if (LT.sfx) LT.sfx.play('pop');
+    UI.onMascotTap();
+  });
 
   LT.ui = UI;
 })();

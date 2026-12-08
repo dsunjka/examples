@@ -528,7 +528,7 @@
     id: 'buchstaben',
     area: 'sprache',
     title: 'ABC-Entdecker',
-    icon: '🔠',
+    icon: '🅰️',
     levels: 6,
     rounds: 5,
     intro: 'Komm, wir entdecken Buchstaben!',

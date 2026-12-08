@@ -55,6 +55,7 @@
     practice: 'Willst du es jetzt selbst üben? Tippe auf ein Spiel!',
     reise: 'Super! Weiter geht unsere Reise.',
     paused: 'Der Film macht eine Pause. Tippe auf Weiter, wenn du bereit bist.',
+    preview: 'Tipp nochmal, dann geht der Film los!',
   };
 
   const K = { SAY, SUBJECTS, pending: null };
@@ -68,6 +69,9 @@
   /* Filmtitel aus films.js markieren das Schlüsselwort mit *Sternchen* (für den
      Vorspann im Film). In der App: ohne Sternchen; auf der Kinokarte hervorgehoben. */
   const plainTitle = (t) => String(t || '').replace(/\*/g, '').replace(/\s+/g, ' ').trim();
+  /** Titel als eigener Satz („Die Kraft der Zehn.“) – so ist „Titel. Tipp nochmal …“
+      ganz aufgenommen statt aus Teilen zusammengesetzt (wie LT.app.gameSay). */
+  const sentence = (t) => { const s = String(t || '').trim(); return /[.!?]$/.test(s) ? s : s + '.'; };
   function titleNode(t) {
     const parts = String(t || '').split('*');
     return parts.map((x, i) => (i % 2 ? el('em.kino-hl', x) : x)).filter((x) => x !== '');
@@ -278,8 +282,10 @@
       for (let i = 0; i < quiz.length; i++) {
         const item = quiz[i];
         U.clear(head);
+        // Fortschritt als Punktereihe (das Kind kann „Frage 2 von 3“ nicht lesen)
         for (let k = 0; k < quiz.length; k++) head.appendChild(el('i' + (k < i ? '.done' : k === i ? '.now' : '')));
-        head.appendChild(el('span', `Frage ${i + 1} von ${quiz.length}`));
+        head.setAttribute('role', 'img');
+        head.setAttribute('aria-label', `Frage ${i + 1} von ${quiz.length}`);
         qText.textContent = item.q;
         U.clear(box);
         box.classList.remove('locked');
@@ -346,7 +352,7 @@
           }, U.emoji(d.icon, 'kino-practice-icon'), el('span', el('small', 'Jetzt üben:'), el('b', d.title)))
         );
       });
-      const fin = LT.ui.button(fromReise ? 'Weiter' : 'Fertig', () => resolve(), { icon: '✅', cls: 'btn-green', big: true });
+      const fin = LT.ui.button(fromReise ? 'Weiter' : 'Fertig', () => resolve(), { icon: '➡️', cls: 'btn-green kino-fin', big: true });
       ctx.markTest(fin);
       if (related.length) end.appendChild(row);
       end.appendChild(el('div.actions', fin));
@@ -370,15 +376,22 @@
   /* ------------------------------------------------------------------
      Kino-Insel: Filme als Kinokarten
      ------------------------------------------------------------------ */
+  /** Sichtbar sind nur Filme, deren Reise-Station erreicht (geschafft) wurde, und schon gesehene
+      (Freischaltung über LT.unlock; ohne LT.unlock bzw. bei „alles frei“ alle Filme). */
+  K.visible = (film) => watched(film) || !LT.unlock || !LT.unlock.isGameOpen || LT.unlock.isGameOpen(gameId(film));
   K.renderIsland = function (content, { onPlay } = {}) {
-    const films = K.list();
-    const seen = films.filter(watched).length;
+    const all = K.list();
+    const films = all.filter(K.visible);
+    const seen = all.filter(watched).length;
+    // Fortschritt als Filmrollen-Reihe (gesehene farbig, ungesehene grau) statt „x von 12“
+    const reels = el('div.kino-reels', { role: 'img', 'aria-label': `${seen} von ${all.length} Filmen gesehen` },
+      all.map((f) => U.emoji('🎞️', 'kino-reel' + (watched(f) ? ' is-seen' : ''))));
     content.appendChild(
       el('div.kino-head',
         U.emoji('🍿', 'kino-head-icon'),
         el('div',
           el('h2', 'Heute im Kino'),
-          el('p', films.length ? `${seen} von ${films.length} Filmen gesehen` : 'Die Filme kommen bald!')
+          all.length ? reels : el('p', 'Die Filme kommen bald!')
         )
       )
     );
@@ -392,12 +405,12 @@
       const row = el('div.kino-tickets');
       list.forEach((f) => {
         const isSeen = watched(f);
+        const go = () => { if (onPlay) onPlay(gameId(f)); };
         const t = el('button.kino-ticket' + (isSeen ? '.seen' : ''), {
           type: 'button',
           'aria-label': f.title + (isSeen ? ' – schon gesehen' : ''),
           title: f.title,
           style: { '--film': s.color },
-          on: { click: () => { LT.sfx.play('click'); if (onPlay) onPlay(gameId(f)); } },
         },
           posterNode(f),
           el('span.kino-ticket-body',
@@ -405,11 +418,19 @@
             el('span.kino-ticket-meta', U.emoji('⏱️'), ` ${fmtDur(f.duration)}`)
           ),
           el('span.kino-ticket-stub', { 'aria-hidden': 'true' }, isSeen ? '✓' : '▶'),
-          isSeen ? el('span.kino-seen', 'Gesehen') : null
+          isSeen ? U.emoji('✅', 'kino-seen') : null
         );
+        // Erst hören, dann losgehen: 1. Tippen = Flo sagt den Filmtitel, 2. Tippen = Film startet
+        // (LT.ui.previewTap von Paket B; ohne sie bzw. im Testmodus startet 1 Tippen).
+        t.addEventListener('click', () => {
+          if (LT.ui.previewTap) LT.ui.previewTap(t, { say: [sentence(f.title), SAY.preview], go, group: content });
+          else { LT.sfx.play('click'); go(); }
+        });
         row.appendChild(t);
       });
-      content.appendChild(el('section.kino-group', el('h3', U.emoji(s.icon), ' ', s.label), row));
+      // Gruppen-Überschrift nur als Symbol (🧮 / 📚 / 🔬), der Name bleibt für Erwachsene als Label
+      content.appendChild(el('section.kino-group', { 'aria-label': s.label },
+        el('h3', { 'aria-label': s.label, title: s.label }, U.emoji(s.icon, 'kino-group-icon')), row));
     });
   };
 

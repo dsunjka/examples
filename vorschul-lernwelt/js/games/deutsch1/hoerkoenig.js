@@ -768,7 +768,7 @@ Messer|🔪|e|K
     id: 'hoerkoenig',
     area: 'deutsch1',
     title: 'Hörkönig',
-    icon: '👑',
+    icon: '🎧',
     levels: 5,
     rounds: 6,
     type: 'tasks',
