@@ -10,7 +10,8 @@
      storage – Speichern: Neuladen, Wiederherstellen aus IndexedDB, Sofort-Sichern, Zurücksetzen
      embed   – eingebettete Ansicht wie im Artefakt (fremder Ursprung, iframe ohne Pop-ups)
      layout  – Handy/Tablet: nichts ragt seitlich heraus (Bildschirme und jedes Spiel)
-     voice   – Stimmpakete vollständig, Filme und Spiel-Einleitungen haben Aufnahmen
+     voice   – Stimmpakete vollständig (Map ↔ Paketdateien), Filme und Spiel-Einleitungen haben
+               Aufnahmen; feste Reise-Sätze und tests/voice-required.json GANZ aufgenommen
      3d      – 3D-Welt (?test&3d=1): Start, Inseln, Orte je Bildschirm, Weltkarte mit
                Schildern (quer, hoch, Handy quer), Antippen, Ruhemodus, Bildinhalt/Budget,
                leichter Welt-Flo, Einstellung „Aus“
@@ -212,6 +213,31 @@ async function data(env) {
       // 11. Silbenlesen 1 (Teil 2) und Schreibwerkstatt 1: P D K F W vorher als Paket eingeführt (Teil 1 und Brücke)
       const p4 = (part) => seq.some((s) => s.part === part && s.game === 'buchstaben' && s.level === 1 && s.params && /^(?=.*P)(?=.*D)(?=.*K)(?=.*F)(?=.*W)/.test(String(s.params.letters || '')));
       add('Lehrgang: P, D, K, F, W als Paket in Teil 1 und in der Brücke', p4(1) && p4(2), `${p4(1)} / ${p4(2)}`);
+      // 12. Silben bauen (buchstaben@6, Laute zusammenschieben) vor dem ersten Lesen – in Teil 1 und in der Brücke
+      const blendFirst = (part, bridgeOnly) => {
+        const list = seq.filter((s) => s.part === part && (!bridgeOnly || (s.params && s.params.bridge)));
+        const iB6 = list.findIndex((s) => s.game === 'buchstaben' && s.level === 6);
+        const iEL = list.findIndex((s) => s.game === 'erstes-lesen' && s.level === 1);
+        const p1b6 = seq.find((s) => s.part === 1 && s.game === 'buchstaben' && s.level === 6);
+        return iB6 >= 0 && iEL > iB6 && !!p1b6 && keyOf('buchstaben', 6, list[iB6].params) === keyOf('buchstaben', 6, p1b6.params);
+      };
+      add('Lehrgang: Silben bauen (buchstaben@6) vor erstes-lesen@1 in Teil 1 und in der Brücke (gleicher Schlüssel)', blendFirst(1, false) && blendFirst(2, true), `${blendFirst(1, false)} / ${blendFirst(2, true)}`);
+      // 12. Uhr 1 im Schloss gedeckelt (keine Knobel-Aufgabe der Stufe 2)
+      const uhr1 = (raw.reise.find(([c]) => c === 'schloss') || [null, []])[1].find((st) => st[0] === 'uhr' && st[1] === 1);
+      add('Reise: Uhr 1 im Schloss mit capLevel', !!uhr1 && !!(uhr1[2] && uhr1[2].capLevel), JSON.stringify(uhr1));
+    }
+    // Gesprochene Sätze der Reise: Startklar (Einleitung + Geschichte), 🌱-Tipps, Vormachen
+    if (LT.reise && LT.reise.speechTexts) {
+      const R = LT.reise, texts = new Set(R.speechTexts());
+      const start = R.summary('schule').chapters[0];
+      const ch = LT.reise.test && LT.reise.test.chapters ? LT.reise.test.chapters('schule').find((c) => c.id === start.id) : null;
+      add('Reise Teil 2: Startklar hat Einleitung und Schatzkisten-Geschichte', !!ch && !!ch.intro && !!ch.story, ch ? `intro ${!!ch.intro}, story ${!!ch.story}` : 'Kapitel fehlt');
+      add('Reise Teil 2: Startklar-Einleitung und -Geschichte in speechTexts()', !!ch && texts.has(ch.intro) && texts.has(ch.story) && [...texts].some((t) => t !== ch.intro && t.endsWith(' ' + ch.intro)), 'fehlt');
+      const sprouts = R.sproutTexts ? R.sproutTexts() : [];
+      const prereq = [...new Set(Object.values(R.REQUIRES).flat().map(([g]) => g).filter((g) => games[g]))];
+      add(`🌱-Tipps: ein Satz je Vorher-Spiel (${prereq.length}), alle in speechTexts()`, sprouts.length === prereq.length && sprouts.every((t) => texts.has(t) && /^Tipp: Spiel vorher .+\. Dann klappt das hier leichter\.$/.test(t)), sprouts.join(' | '));
+      const demoSay = (LT.engine && LT.engine.DEMO_SAY) || [];
+      add('Vormachen: Sätze in speechTexts()', demoSay.length === 3 && demoSay.every((t) => texts.has(t)), demoSay.join(' | '));
     }
     // Sticker
     const st = LT.stickers || [];
@@ -439,6 +465,158 @@ async function unit(env) {
       LT.app.showHome();
       R.reset();
       P.reset();
+      // 🌱-Tipp: Spiel startet trotzdem, Flo sagt den Tipp vorher – nur einmal pro Spiel und Tag
+      if (R.sproutHint) {
+        const said = [];
+        LT.speech.on('start', (t) => said.push(t));
+        const tip = R.sproutText('erstes-lesen');
+        LT.app.showArea('sprache');
+        const card = [...document.querySelectorAll('#app .game-card.is-later')].find((c) => (c.getAttribute('aria-label') || '').startsWith(LT.games['erstes-lesen'].title));
+        said.length = 0;
+        if (card) card.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+        else LT.app.startGame('erstes-lesen', { from: 'area' });
+        await new Promise((r) => setTimeout(r, 120));
+        const started = LT.engine.current && LT.engine.current.id === 'erstes-lesen';
+        const first = said.slice();
+        add('🌱-Tipp: Spiel startet trotzdem, Flo nennt das Vorher-Spiel', !!card && started && !!tip && first[0] === tip && tip.includes('ABC-Entdecker'), JSON.stringify({ card: !!card, started, tip, first: first.slice(0, 2) }));
+        LT.engine.stop();
+        said.length = 0;
+        LT.app.startGame('erstes-lesen', { from: 'area' });
+        await new Promise((r) => setTimeout(r, 120));
+        add('🌱-Tipp: höchstens einmal pro Spiel und Tag', LT.engine.current && LT.engine.current.id === 'erstes-lesen' && !said.includes(tip), said.slice(0, 2).join(' | '));
+        LT.engine.stop();
+        said.length = 0;
+        LT.app.startGame('zaehlen', { from: 'area' });
+        await new Promise((r) => setTimeout(r, 80));
+        add('🌱-Tipp: bereite Spiele ohne Tipp', !said.some((t) => t.startsWith('Tipp: Spiel vorher')), said.slice(0, 2).join(' | '));
+        LT.engine.stop();
+        LT.app.screen = null;
+        LT.app.showHome();
+        P.reset();
+      }
+    }
+    // Vormachen beim ersten Kontakt (im Testmodus nur mit LT.test.demo(true))
+    if (LT.engine.DEMO_SAY && LT.test.demo) {
+      const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+      const E = LT.engine, D = E.DEMO_SAY;
+      const said = [];
+      LT.speech.on('start', (t) => said.push(t));
+      const solveRest = async () => {
+        const t0 = performance.now();
+        while (performance.now() - t0 < 20000) {
+          const st = LT.test.state();
+          if (st.ended) return true;
+          if (st.hasMark) document.querySelector('[data-test-correct]').dispatchEvent(new MouseEvent('click', { bubbles: true }));
+          else if (st.hasSolver) LT.test.solve();
+          await sleep(20);
+        }
+        return false;
+      };
+      P.reset();
+      LT.test.start('zaehlen', 1);
+      add('Vormachen: im Testmodus standardmäßig aus', LT.test.session() && !LT.test.session().demoPlanned, JSON.stringify(LT.test.session()));
+      E.stop();
+      P.reset();
+      LT.test.demo(true);
+      LT.test.start('zaehlen', 1);
+      const ses = E.current;
+      const planned = ses.demoPlanned;
+      const t0 = performance.now();
+      while (!ses.demoDone && performance.now() - t0 < 10000) await sleep(10);
+      const mid = { shown: ses.demoShown, results: ses.results.length, tasks: P.game('zaehlen').tasks, items: Object.keys(P.items('zaehlen')).length, dots: ses.dots.querySelectorAll('.done').length, stars: P.profile.stars, finger: !!document.querySelector('.demo-finger'), demoClass: ses.stage.classList.contains('is-demo') };
+      const order = D.map((t) => said.indexOf(t));
+      add('Vormachen: erste Aufgabe wird vorgemacht und zählt nicht', planned && mid.shown && mid.results === 0 && mid.tasks === 0 && mid.items === 0 && mid.dots === 0 && mid.stars === 0 && !mid.finger && !mid.demoClass, JSON.stringify(mid));
+      add('Vormachen: „Schau …“ → „So geht das!“ → „Jetzt du!“', order.every((i) => i >= 0) && order[0] < order[1] && order[1] < order[2], JSON.stringify(order));
+      LT.test.demo(false);
+      const ended = await solveRest();
+      const rec = P.game('zaehlen');
+      add('Vormachen: danach normale Runde mit voller Aufgabenzahl', ended && ses.results.length === LT.games.zaehlen.rounds && rec.tasks === LT.games.zaehlen.rounds && rec.rounds === 1, JSON.stringify({ ended, results: ses.results.length, tasks: rec.tasks, rounds: rec.rounds }));
+      document.querySelectorAll('.overlay').forEach((o) => o.remove());
+      E.stop();
+      LT.test.demo(true);
+      LT.test.start('zaehlen', 1);
+      add('Vormachen: nur beim ersten Kontakt (bekanntes Spiel ohne Vormachen)', !E.current.demoPlanned, 'vorgemacht');
+      E.stop();
+      P.setSetting('demoFirst', false);
+      LT.test.start('anlaut', 1);
+      add('Vormachen: Einstellung aus → kein Vormachen', !E.current.demoPlanned, 'vorgemacht');
+      E.stop();
+      P.setSetting('demoFirst', true);
+      LT.test.start('nachspuren', 1);
+      add('Vormachen: Ausschlussliste (Nachspuren) ohne Vormachen', !E.current.demoPlanned, 'vorgemacht');
+      E.stop();
+      // Kein unsichtbares Lösen: Spiele, die (auf dieser Stufe) nur einen Auto-Löser haben,
+      // zeigen entweder ein Ziel mit Finger – oder machen gar nichts vor (kein „So geht das!“)
+      const demoProbe = async (id, lv) => {
+        P.reset();
+        said.length = 0;
+        let targets = 0;
+        const mo = new MutationObserver((ms) => ms.forEach((m) => { if (m.target.classList && m.target.classList.contains('demo-target') && !String(m.oldValue || '').includes('demo-target')) targets++; }));
+        mo.observe(document.body, { subtree: true, attributes: true, attributeFilter: ['class'], attributeOldValue: true });
+        LT.test.start(id, lv);
+        const s = E.current;
+        const t1 = performance.now();
+        while (s && !s.demoDone && performance.now() - t1 < 30000) await sleep(20);
+        mo.disconnect();
+        const r = { id, lv, planned: !!(s && s.demoPlanned), done: !!(s && s.demoDone), shown: !!(s && s.demoShown), targets, soGehts: said.includes(D[1]), results: s ? s.results.length : -1 };
+        E.stop();
+        return r;
+      };
+      const blind = [];
+      for (const [id, lv] of [['koerper', 1], ['kaufladen', 1]]) {
+        if (!LT.games[id]) continue;
+        const r = await demoProbe(id, lv);
+        if (!r.planned || !r.done || (r.targets === 0 && (r.shown || r.soGehts))) blind.push(JSON.stringify(r));
+      }
+      add('Vormachen: nichts „passiert“ ohne gezeigtes Ziel (nur Auto-Löser → kein Vormachen)', !blind.length, blind.join(' '));
+      // Teilweise vorgemacht, dann kam Flo nicht weiter: Aufgabe zählt nicht, Runde bleibt vollständig
+      const PROBE = '__demo-probe';
+      LT.games[PROBE] = {
+        id: PROBE, title: 'Probe', icon: '🧪', area: LT.games.zaehlen.area, type: 'tasks', rounds: 2, levels: 1,
+        task(ctx) {
+          return new Promise((res) => {
+            ctx.stage.replaceChildren();
+            const stuck = U.el('button.probe-stuck', { type: 'button' }, 'A'); // wirkt nicht
+            const ok = U.el('button.probe-ok', { type: 'button' }, 'B');
+            ok.addEventListener('click', () => { ctx.markTest(stuck, false); ctx.stage.replaceChildren(); res(); });
+            ctx.stage.append(stuck, ok);
+            ctx.markTest(stuck);
+          });
+        },
+      };
+      P.reset();
+      said.length = 0;
+      LT.test.start(PROBE, 1);
+      const ps = E.current;
+      const t2 = performance.now();
+      while (!ps.demoDone && performance.now() - t2 < 30000) await sleep(20);
+      const pMid = { done: ps.demoDone, shown: ps.demoShown, soGehts: said.includes(D[1]), jetzt: said.includes(D[2]) };
+      LT.test.demo(false);
+      const okClicks = [];
+      const t3 = performance.now();
+      while (ps.results.length < 2 && !ps.aborted && performance.now() - t3 < 15000) {
+        const b = ps.stage.querySelector('.probe-ok');
+        if (b) { okClicks.push(ps.results.length); b.dispatchEvent(new MouseEvent('click', { bubbles: true })); }
+        await sleep(50);
+        if (okClicks.length > 5) break;
+      }
+      const pEnd = { results: ps.results.length, firstTry: ps.results.filter((r) => r.firstTry).length, clicks: okClicks.length, tasks: P.game(PROBE).tasks };
+      add('Vormachen: teilweise vorgemacht, Flo kommt nicht weiter → „Jetzt du!“, Aufgabe zählt nicht, Runde vollständig',
+        pMid.done && pMid.shown && !pMid.soGehts && pMid.jetzt && pEnd.clicks === 3 && pEnd.results === 2 && pEnd.tasks === 2,
+        JSON.stringify({ pMid, pEnd }));
+      document.querySelectorAll('.overlay').forEach((o) => o.remove());
+      E.stop();
+      delete LT.games[PROBE];
+      P.reset();
+      LT.test.demo(true);
+      LT.test.demo(false);
+      LT.app.showParents('settings');
+      const lab = [...document.querySelectorAll('.parents .p-row label')].find((l) => l.textContent === 'Erste Aufgabe vormachen');
+      const cb = lab && document.getElementById(lab.htmlFor);
+      add('Elternbereich: Schalter „Erste Aufgabe vormachen“ (Standard an)', !!cb && cb.checked, lab ? 'aus' : 'fehlt');
+      LT.app.screen = null;
+      LT.app.showHome();
+      P.reset();
     }
     return out;
   }).then(async (out) => {
@@ -629,9 +807,27 @@ async function voice(env) {
   out.push(res('Stimme: jedes Paket wird benutzt', !unused.length, unused.join(', ')));
   const big = packs.filter((p) => { try { return fs.statSync(path.join(dir, p + '.js')).size > 16 * 1024 * 1024; } catch (e) { return false; } });
   out.push(res('Stimme: kein Paket über 16 MB (Veröffentlichung)', !big.length, big.join(', ')));
+  // index.js-Map ↔ Pakete: jedes in der Map genannte Paket steht in info.packs und existiert als Datei
+  const mapPacks = Array.from(used);
+  const orphan = mapPacks.filter((p) => !packs.includes(p) || !fs.existsSync(path.join(dir, p + '.js')));
+  out.push(res(`Stimme: alle ${mapPacks.length} Pakete der Map vorhanden und verzeichnet`, !orphan.length, orphan.join(', ')));
+  out.push(res('Stimme: Anzahl im Verzeichnis = Einträge der Map', info.count === Object.keys(map).length, `count ${info.count}, Map ${Object.keys(map).length}`));
   // Sätze: Film-Texte und Spiel-Einleitungen haben eine Aufnahme (ganz oder in Teilen)
   const page = await boot(env);
   const filmTexts = (() => { try { return Object.keys(JSON.parse(fs.readFileSync(path.join(env.root, 'tools/video/speech-texts.json'), 'utf8'))); } catch (e) { return []; } })();
+  // Pflicht-Sätze ganz aufgenommen (nicht nur zusammengesetzt): feste Sätze von Flos Reise und
+  // tests/voice-required.json (vom Voice-Schritt gepflegt, Liste von Texten)
+  const required = (() => { try { return JSON.parse(fs.readFileSync(path.join(env.root, 'tests/voice-required.json'), 'utf8')); } catch (e) { return null; } })();
+  out.push(res('Stimme: tests/voice-required.json lesbar (Liste)', Array.isArray(required), 'fehlt oder kein JSON-Array'));
+  const full = await page.evaluate((required) => {
+    const V = LT.voice;
+    const whole = (t) => V.split(t).filter((s) => /[A-Za-zÄÖÜäöüß0-9]/.test(s)).filter((s) => !V.map[V.hash(V.key(s))]);
+    const miss = (list) => list.flatMap((t) => whole(t)).filter((s, i, a) => a.indexOf(s) === i);
+    const reise = LT.reise && LT.reise.speechTexts ? LT.reise.speechTexts() : [];
+    return { nReise: reise.length, reiseMiss: miss(reise), nReq: required.length, reqMiss: miss(required) };
+  }, Array.isArray(required) ? required.filter((t) => typeof t === 'string') : []);
+  out.push(res(`Stimme: alle ${full.nReise} festen Reise-Sätze ganz aufgenommen`, full.nReise > 0 && !full.reiseMiss.length, full.nReise ? `${full.reiseMiss.length} ohne eigene Aufnahme: ` + full.reiseMiss.slice(0, 5).join(' | ') : 'LT.reise.speechTexts() leer'));
+  out.push(res(`Stimme: alle ${full.nReq} Pflicht-Sätze (voice-required.json) ganz aufgenommen`, !full.reqMiss.length, `${full.reqMiss.length} ohne eigene Aufnahme: ` + full.reqMiss.slice(0, 5).join(' | ')));
   const r = await page.evaluate((filmTexts) => {
     const V = LT.voice;
     const has = (s) => { const k = (x) => V.map[V.hash(V.key(x))]; if (k(s)) return true; const parts = V.split(s); return parts.length > 0 && parts.every(k); };

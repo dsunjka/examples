@@ -258,15 +258,26 @@
     Y: { w: 'Yoga', e: '🧘' }, Z: { w: 'Zebra', e: '🦓' },
   };
 
-  /** Anlautwort wie in der ABC-Tabelle (LT.s2, „H wie Hund“) – dieselben aufgenommenen
-      Sätze wie im ABC-Entdecker. ANCHOR bleibt Rückfall, falls LT.s2 fehlt. */
+  /** Anlautwort wie in der ABC-Tabelle (LT.s2) – gesprochen mit dem Buchstabennamen dieses
+      Spiels („Ha wie Hund.“, „Beh wie Banane.“), passend zu „Das ist ein großes Ha.“.
+      Ist der Satz mit dem Namen (noch) nicht aufgenommen, bleibt es bei der Form der
+      ABC-Tabelle („H wie Hund.“). ANCHOR ist Rückfall, falls LT.s2 fehlt. */
   function anchorOf(up) {
     const S2 = LT.s2;
     const e = S2 && S2.abc && S2.abc(up);
-    if (e) return { w: e.w, pos: 0, pic: (cls) => S2.pic(e, cls), wie: `${up} wie ${e.w}` };
-    const a = ANCHOR[up];
     const nm = LETTER_NAME[up];
+    if (e) {
+      const named = `${nm} wie ${e.w}`;
+      const wie = !S2.recorded || S2.recorded(named + '.') ? named : `${up} wie ${e.w}`;
+      return { w: e.w, pos: 0, pic: (cls) => S2.pic(e, cls), wie };
+    }
+    const a = ANCHOR[up];
     return { w: a.w, pos: a.pos || 0, pic: (cls) => U.emoji(a.e, cls), wie: up === 'X' ? `${nm} wie in ${a.w}` : `${nm} wie ${a.w}` };
+  }
+  /** Alle „Ha wie Hund.“-Sätze (für Tests und die Aufnahmeliste). */
+  function anchorSentences() {
+    const S2 = LT.s2;
+    return Object.keys(LETTER_NAME).filter((k) => /^[A-Z]$/.test(k) && S2 && S2.abc(k)).map((k) => `${LETTER_NAME[k]} wie ${S2.abc(k).w}.`);
   }
 
   /* Stufe 5: kurze Wörter (falls kein Name eingetragen ist) */
@@ -680,6 +691,12 @@
       tip: 'Malen Sie Schwünge und Buchstaben mit dem Finger in Sand, auf beschlagene Fenster oder mit Kreide groß auf den Gehweg. Große Bewegungen aus der Schulter kommen vor kleinen Bewegungen mit dem Stift.',
     },
 
+    /** „Ha wie Hund.“-Sätze aller Buchstaben (Buchstabenname dieses Spiels + Bildwort der
+        ABC-Tabelle) – für die Aufnahmeliste und den voice-Test. */
+    speechTexts() {
+      return anchorSentences();
+    },
+
     async task(ctx) {
       const ui = layout(ctx);
       const lv = ctx.taskLevel;
@@ -746,7 +763,7 @@
     ctx.instruct(text);
     const tr = await traceOne(ctx, ui, strokes, { guides: lower ? 'lower' : 'caps', label: 'Buchstabe ' + ch });
     if (!ctx.active) return;
-    await ctx.correct(tr.svg, { say: ctx.wrongCount === 0 && U.chance(0.3) ? `Toll, in der richtigen Richtung! ${wie}!` : `Toll! ${wie}!` });
+    await ctx.correct(tr.svg, { say: ctx.wrongCount === 0 && U.chance(0.3) ? `Toll, in der richtigen Richtung! ${wie}.` : `Toll! ${wie}.` });
   }
 
   /* --- Stufe 5: Name oder Wort, Buchstabe für Buchstabe --- */
@@ -779,5 +796,5 @@
   }
 
   // für Tests/Sichtprüfung der Strichdaten
-  LT.werk.spurData = { DIGITS, CAPS, LOWER, SCHWUNG, createTracer };
+  LT.werk.spurData = { DIGITS, CAPS, LOWER, SCHWUNG, createTracer, LETTER_NAME, anchorSentences };
 })();

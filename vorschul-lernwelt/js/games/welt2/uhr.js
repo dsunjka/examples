@@ -4,13 +4,14 @@
    Didaktik (analoge Uhr lesen lernen – in kleinen Schritten):
    - Ein klares, selbst gezeichnetes Zifferblatt: kurzer, dicker, dunkler
      Stundenzeiger und langer, dünner, roter Minutenzeiger. Zu Rundenbeginn
-     erklärt Flo: „Der kleine Zeiger zeigt die Stunde, der große die Minuten.“
+     erklärt Flo: „Der kurze Zeiger zeigt die Stunde. Der lange zeigt die Minuten.“
+     (dieselben Namen wie im Film „Wie spät ist es?“ – nie „kleiner/großer Zeiger“)
    - Stufe 1: Volle Stunden erkennen – „Welche Uhr zeigt 3 Uhr?“ (3 Uhren),
      nur 1–10 Uhr: die Ziffern 11 und 12 sind in der Vorschule noch nicht geübt.
-     Merksatz: Bei einer vollen Stunde zeigt der große Zeiger nach oben.
+     Merksatz: Bei einer vollen Stunde zeigt der lange Zeiger nach oben.
    - Stufe 2: Uhr ablesen – „Wie spät ist es?“ Die Antwortkarten werden
      vorgelesen; oft mit Tagesbezug (Um 7 Uhr gibt es Frühstück).
-     Typischer Ablenker: „12 Uhr“ (wer den großen Zeiger liest).
+     Typischer Ablenker: „12 Uhr“ (wer den langen Zeiger liest).
    - Stufe 3: Halbe Stunden – deutsche Sprechweise: „halb vier“ = 3:30.
      Der Stundenzeiger steht korrekt ZWISCHEN 3 und 4. Wichtigster Ablenker
      ist „halb drei“-Uhr (2:30) bzw. 4:30 – genau die typische Verwechslung.
@@ -19,7 +20,7 @@
      (rastet auf volle Stunden ein). Flo sagt bei Fehlern, welche Uhrzeit
      gerade eingestellt ist.
    - Hilfe-Leiter: Erklärung zur gewählten Uhrzeit („Bei vier Uhr zeigt der
-     kleine Zeiger auf die Vier.“) → Blick auf den kleinen Zeiger (leuchtet) →
+     kurze Zeiger auf die Vier.“) → Blick auf den kurzen Zeiger (leuchtet) →
      Flo liest die Uhr vor. Lerninhalt = die Uhrzeit ('3 Uhr', 'halb 4') über ctx.item.
    ========================================================================== */
 (function () {
@@ -46,10 +47,9 @@
     { h: 5, e: '🛁', t: 'Um fünf Uhr badet Noah.' },
   ];
 
-  // Brücke zum Film „Wie spät ist es?“, der „kurzer/langer Zeiger“ sagt: beide Benennungen
-  // einmal nacheinander (beide Sätze sind aufgenommen) – kurz = klein, lang = groß.
-  const EXPLAIN_FULL = 'Der kleine Zeiger zeigt die Stunde, der große Zeiger die Minuten. Der kurze Zeiger zeigt die Stunde. Der lange zeigt die Minuten. Bei einer vollen Stunde zeigt der große Zeiger immer nach oben auf die Zwölf.';
-  const EXPLAIN_HALF = 'Bei halb zeigt der große Zeiger nach unten auf die Sechs. Der kleine Zeiger steht dann zwischen zwei Zahlen. Halb vier heißt: Es ist schon halb auf dem Weg zu vier Uhr.';
+  // Dieselben Zeigernamen wie im Film „Wie spät ist es?“: kurzer Zeiger = Stunde, langer Zeiger = Minuten.
+  const EXPLAIN_FULL = 'Der kurze Zeiger zeigt die Stunde. Der lange zeigt die Minuten. Bei einer vollen Stunde zeigt der lange Zeiger immer nach oben auf die Zwölf.';
+  const EXPLAIN_HALF = 'Bei halb zeigt der lange Zeiger nach unten auf die Sechs. Der kurze Zeiger steht dann zwischen zwei Zahlen. Halb vier heißt: Es ist schon halb auf dem Weg zu vier Uhr.';
 
   /** Lerninhalt = die Uhrzeit (Schlüssel „3 Uhr“, „halb 4“): über ctx.item gewählt, damit
       schwierige Uhrzeiten in der Runde und an späteren Tagen wiederkommen. */
@@ -57,7 +57,7 @@
     return ctx.item(hoursFor(ctx), (h) => tw(h, m).text, { fresh: 'uhr-' + m, avoid: 4 });
   }
   /** Stufe 1 (Vorschule): nur Stunden 1–10 – die Ziffern 11 und 12 kennt das Kind noch nicht
-      (die 12 bleibt nur als Ort, auf den der große Zeiger zeigt). Maßgeblich ist die
+      (die 12 bleibt nur als Ort, auf den der lange Zeiger zeigt). Maßgeblich ist die
       Rundenstufe (ctx.level), nicht ctx.taskLevel: Zieht der Ablauf nach Treffern eine
       Stufe-2-Aufgabe vor (Reise-Station uhr@1 ist nicht gedeckelt), bleibt es bei 1–10.
       Eine leichtere Aufgabe (taskLevel 1 nach Fehlern) bleibt ebenfalls bei 1–10. */
@@ -73,9 +73,9 @@
   /** Hinweis zum Ablesen einer Uhrzeit. */
   function readHint(h, m) {
     if (m === 30) {
-      return `Schau auf den kleinen Zeiger: Er steht zwischen der ${Z(h)} und der ${Z(h + 1)}. Der große Zeiger zeigt nach unten. Das heißt: ${tw(h, 30).say}.`;
+      return `Schau auf den kurzen Zeiger: Er steht zwischen der ${Z(h)} und der ${Z(h + 1)}. Der lange Zeiger zeigt nach unten. Das heißt: ${tw(h, 30).say}.`;
     }
-    return `Schau auf den kleinen Zeiger: Er zeigt auf die ${Z(h)}. Der große Zeiger zeigt nach oben. Es ist also ${tw(h, 0).say}.`;
+    return `Schau auf den kurzen Zeiger: Er zeigt auf die ${Z(h)}. Der lange Zeiger zeigt nach oben. Es ist also ${tw(h, 0).say}.`;
   }
 
   /** Erklärung einmal pro Runde (erste Aufgabe) – mit kleiner Legende. */
@@ -117,14 +117,14 @@
       container: box,
       hintAfter: W.hintAfter(ctx, items.length),
       correctSay: () => (ctx.modelShown ? 'Genau, diese Uhr.'
-        : ctx.wrongCount === 0 && U.chance(0.3) ? `Richtig, du hast auf den kleinen Zeiger geschaut. Diese Uhr zeigt ${words.say}.`
+        : ctx.wrongCount === 0 && U.chance(0.3) ? `Richtig, du hast auf den kurzen Zeiger geschaut. Diese Uhr zeigt ${words.say}.`
           : `Richtig! Diese Uhr zeigt ${words.say}.`),
       // 1. Hilfe: was die gewählte Uhr zeigt
       explain: (it) => `Diese Uhr zeigt ${tw(it.value[0], it.value[1]).say}. Wir suchen ${words.say}.`,
       // 2. Hilfe: Regel, wo die Zeiger stehen müssen
       hintSay: half
-        ? `Ein Tipp: Bei ${words.say} zeigt der große Zeiger nach unten, und der kleine Zeiger steht zwischen der ${Z(h)} und der ${Z(h + 1)}.`
-        : `Ein Tipp: Bei ${words.say} zeigt der kleine Zeiger auf die ${Z(h)}, und der große Zeiger zeigt nach oben.`,
+        ? `Ein Tipp: Bei ${words.say} zeigt der lange Zeiger nach unten, und der kurze Zeiger steht zwischen der ${Z(h)} und der ${Z(h + 1)}.`
+        : `Ein Tipp: Bei ${words.say} zeigt der kurze Zeiger auf die ${Z(h)}, und der lange Zeiger zeigt nach oben.`,
       // 3. Hilfe: an der richtigen Uhr zeigen
       modelSay: () => readHint(h, m),
     });
@@ -141,7 +141,7 @@
     const T = (a, b) => Object.assign(tw(a, b), { h: norm(a), m: b });
     const cand = half
       ? [T(h - 1, 30) /* „halb drei“ statt „halb vier“ */, T(h, 0), T(h + 1, 0), T(h + 1, 30)]
-      : [T(12, 0) /* großer Zeiger gelesen */, T(h + 1, 0), T(h - 1, 0), T(h + 2, 0)];
+      : [T(12, 0) /* langen Zeiger gelesen */, T(h + 1, 0), T(h - 1, 0), T(h + 2, 0)];
     const wrong = U.uniqueBy(cand.filter((c) => c.text !== right.text), (c) => c.text);
     // wichtigsten Ablenker meistens behalten, zweiten zufällig
     const picks = [wrong[0], U.pick(wrong.slice(1))];
@@ -163,12 +163,12 @@
       // 1. Hilfe: Wie sähe die Uhr bei der gewählten Zeit aus?
       explain: (it) => {
         const c = it.value;
-        if (c.m !== m) return `Bei ${c.say} zeigt der große Zeiger nach ${c.m === 30 ? 'unten' : 'oben'}. Hier zeigt er nach ${m === 30 ? 'unten' : 'oben'}.`;
-        if (m === 30) return `Bei ${c.say} steht der kleine Zeiger zwischen der ${Z(c.h)} und der ${Z(c.h + 1)}.`;
-        return `Bei ${c.say} zeigt der kleine Zeiger auf die ${Z(c.h)}.`;
+        if (c.m !== m) return `Bei ${c.say} zeigt der lange Zeiger nach ${c.m === 30 ? 'unten' : 'oben'}. Hier zeigt er nach ${m === 30 ? 'unten' : 'oben'}.`;
+        if (m === 30) return `Bei ${c.say} steht der kurze Zeiger zwischen der ${Z(c.h)} und der ${Z(c.h + 1)}.`;
+        return `Bei ${c.say} zeigt der kurze Zeiger auf die ${Z(c.h)}.`;
       },
-      // 2. Hilfe: Blick auf den kleinen Zeiger lenken (er leuchtet)
-      hintSay: 'Schau zuerst auf den kleinen, dicken Zeiger. Wohin zeigt er?',
+      // 2. Hilfe: Blick auf den kurzen Zeiger lenken (er leuchtet)
+      hintSay: 'Schau zuerst auf den kurzen, dicken Zeiger. Wohin zeigt er?',
       // 3. Hilfe: vorlesen, wie man die Uhr abliest
       modelSay: () => readHint(h, m),
       onWrong: async (item, tile, n) => {
@@ -188,7 +188,7 @@
     const clock = W.clock(start, 0, { targets: true, cls: 'w2-clock-set' });
     const wrap = el('div.w2-set-wrap', clock);
     ctx.stage.appendChild(wrap);
-    if (ctx.index === 0) await ctx.say('Der große Zeiger zeigt schon nach oben auf die Zwölf. Tippe die Zahl an, auf die der kleine Zeiger zeigen soll. Du kannst den kleinen Zeiger auch drehen.');
+    if (ctx.index === 0) await ctx.say('Der lange Zeiger zeigt schon nach oben auf die Zwölf. Tippe die Zahl an, auf die der kurze Zeiger zeigen soll. Du kannst den kurzen Zeiger auch drehen.');
     if (!ctx.active) return;
     ctx.instruct(daily ? `${daily.t} Stell die Uhr auf ${words.say}.` : `Stell die Uhr auf ${words.say}.`);
     const targetHit = clock.querySelector(`[data-hour="${target}"]`);
@@ -216,7 +216,7 @@
           done = true;
           ctx.markTest(targetHit, false);
           targetHit.classList.remove('is-hint');
-          await ctx.correct(wrap, { say: `Richtig! Die Uhr zeigt ${words.say}. Der kleine Zeiger zeigt auf die ${Z(target)}.` });
+          await ctx.correct(wrap, { say: `Richtig! Die Uhr zeigt ${words.say}. Der kurze Zeiger zeigt auf die ${Z(target)}.` });
           resolve();
           return;
         }
@@ -224,12 +224,12 @@
         // Hilfe-Leiter über ctx.helpStep: 1 erklären, 2 Denkanstoß, 3 vormachen
         await ctx.wrong(wrap, { say: `Jetzt zeigt die Uhr ${tw(h, 0).say}. Wir brauchen ${words.say}.` });
         if (ctx.active && ctx.helpStep === 2) {
-          await ctx.say(`Ein Tipp: Der kleine Zeiger zeigt die Stunde. Such die Zahl für ${words.say}.`);
+          await ctx.say(`Ein Tipp: Der kurze Zeiger zeigt die Stunde. Such die Zahl für ${words.say}.`);
         } else if (ctx.active && ctx.helpStep >= 3) {
           targetHit.classList.add('is-hint');
           if (!ctx.modelShown) {
             ctx.modelShown = true;
-            await ctx.say(`Schau, hier leuchtet die ${Z(target)}. Tippe sie an. Dann zeigt der kleine Zeiger auf die ${Z(target)}.`);
+            await ctx.say(`Schau, hier leuchtet die ${Z(target)}. Tippe sie an. Dann zeigt der kurze Zeiger auf die ${Z(target)}.`);
           }
         }
         busy = false;
@@ -292,7 +292,46 @@
         'Stufe 4: Volle und halbe Stunden ablesen',
         'Stufe 5: Uhr selbst stellen – Zahl antippen oder Stundenzeiger drehen',
       ],
-      tip: 'Eine echte Zeigeruhr im Kinderzimmer hilft sehr. Verknüpfen Sie Uhrzeiten mit festen Ereignissen: „Wenn der kleine Zeiger auf der 7 ist, frühstücken wir.“ Bei „halb“ hilft der Satz: „Halb vier – schon halb auf dem Weg zur Vier.“',
+      tip: 'Eine echte Zeigeruhr im Kinderzimmer hilft sehr. Verknüpfen Sie Uhrzeiten mit festen Ereignissen: „Wenn der kurze Zeiger auf der 7 ist, frühstücken wir.“ Bei „halb“ hilft der Satz: „Halb vier – schon halb auf dem Weg zur Vier.“',
+    },
+    /** Alle Sätze mit Uhrzeiten (alle Stunden, volle und halbe) – für die Aufnahmeliste
+        (tools/collect-speech.js) und den voice-Test. */
+    speechTexts() {
+      const out = [];
+      const add = (t) => { if (t && !out.includes(t)) out.push(t); };
+      const H = U.range(1, 12);
+      add(EXPLAIN_FULL);
+      add(EXPLAIN_HALF);
+      add('Schau zuerst auf den kurzen, dicken Zeiger. Wohin zeigt er?');
+      add('Der lange Zeiger zeigt schon nach oben auf die Zwölf. Tippe die Zahl an, auf die der kurze Zeiger zeigen soll. Du kannst den kurzen Zeiger auch drehen.');
+      add('Richtig, du hast auf den kurzen Zeiger geschaut.');
+      add('Ein Tipp: Der kurze Zeiger zeigt die Stunde.');
+      ['oben', 'unten'].forEach((d) => add(`Hier zeigt er nach ${d}.`));
+      H.forEach((h) => {
+        [0, 30].forEach((m) => {
+          const w = tw(h, m).say;
+          add(w);
+          add(`Welche Uhr zeigt ${w}?`);
+          add(`Diese Uhr zeigt ${w}.`);
+          add(`Wir suchen ${w}.`);
+          add(`Genau, ${w}.`);
+          add(`Richtig! Es ist ${w}.`);
+          add(readHint(h, m));
+          add(`Bei ${w} zeigt der lange Zeiger nach ${m === 30 ? 'unten' : 'oben'}.`);
+          add(m === 30
+            ? `Ein Tipp: Bei ${w} zeigt der lange Zeiger nach unten, und der kurze Zeiger steht zwischen der ${Z(h)} und der ${Z(h + 1)}.`
+            : `Ein Tipp: Bei ${w} zeigt der kurze Zeiger auf die ${Z(h)}, und der lange Zeiger zeigt nach oben.`);
+          add(m === 30 ? `Bei ${w} steht der kurze Zeiger zwischen der ${Z(h)} und der ${Z(h + 1)}.` : `Bei ${w} zeigt der kurze Zeiger auf die ${Z(h)}.`);
+        });
+        const w = tw(h, 0).say;
+        add(`Stell die Uhr auf ${w}.`);
+        add(`Richtig! Die Uhr zeigt ${w}. Der kurze Zeiger zeigt auf die ${Z(h)}.`);
+        add(`Such die Zahl für ${w}.`);
+        add(`Schau, hier leuchtet die ${Z(h)}. Tippe sie an. Dann zeigt der kurze Zeiger auf die ${Z(h)}.`);
+        H.filter((x) => x !== h).forEach((x) => add(`Jetzt zeigt die Uhr ${tw(x, 0).say}. Wir brauchen ${w}.`));
+      });
+      DAILY.forEach((d) => add(d.t));
+      return out;
     },
     async task(ctx) {
       // Wiederholung im Gedächtnis: Lerninhalt = die Uhrzeit (ctx.item)

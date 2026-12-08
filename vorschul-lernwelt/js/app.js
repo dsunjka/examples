@@ -801,7 +801,7 @@
         on: { click: () => { LT.sfx.play('click'); startGame(g.id, { from: 'area' }); } },
       },
         !rec || !rec.rounds ? el('span.new-badge', 'neu') : null,
-        later ? el('span.later-badge.emoji', { 'aria-hidden': 'true', style: { position: 'absolute', right: '10px', bottom: '8px', fontSize: '22px', opacity: '0.85' } }, '🌱') : null,
+        later ? el('span.later-badge.emoji', { 'aria-hidden': 'true' }, '🌱') : null,
         rec && rec.mastered ? el('span.crown.emoji', '👑') : null,
         U.emoji(g.icon, 'game-icon'),
         el('span.game-title', g.title),
@@ -846,6 +846,12 @@
     opts.params = params && typeof params === 'object' ? Object.assign({}, params) : {};
     if (startFlow < 0) opts.startFlow = -1; // Reise: zweiter Versuch startet leichter
     if (floor > 1) opts.floor = floor;
+    // 🌱 im freien Spiel: Voraussetzung fehlt → Spiel startet trotzdem, Flo gibt vorher
+    // einmal pro Spiel und Tag einen kurzen Tipp (LT.reise.sproutHint)
+    if (opts.from === 'area' && !level && LT.reise && LT.reise.sproutHint) {
+      const tip = LT.reise.sproutHint(id);
+      if (tip) opts.preSay = tip;
+    }
     lastOpts = opts;
     if (level) {
       const rec = P.game(id);
@@ -1211,6 +1217,8 @@
     nameInput.addEventListener('change', () => { P.profile.name = nameInput.value.trim(); P.save(true); LT.ui.toast('Name gespeichert'); });
     card.appendChild(row('Name (wird vorgelesen)', nameInput));
     card.appendChild(row('Name beim Loben verwenden', toggle(s.praiseName, (v) => P.setSetting('praiseName', v))));
+    card.appendChild(row('Erste Aufgabe vormachen', toggle(s.demoFirst !== false, (v) => P.setSetting('demoFirst', v))));
+    card.appendChild(el('p.p-muted', 'Spielt Ihr Kind ein Spiel zum allerersten Mal, zeigt Flo die erste Aufgabe einmal vor („Schau, ich zeige es dir einmal.“) und tippt die richtige Antwort selbst an. Diese Aufgabe zählt nicht; danach spielt Ihr Kind die ganze Runde.'));
     body.appendChild(card);
 
     const stage = el('div.p-card', el('h3', '🎒 Lernstufe'));

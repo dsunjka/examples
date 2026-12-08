@@ -84,6 +84,22 @@
      Bereits falsch angetippte Kacheln zählen nicht doppelt. Bei ctx.flow < 0 und ≥ 4 Kacheln
      fällt eine falsche Kachel weg (opts.ease: false schaltet das ab).
      ctx.markTest(node)  – im Testmodus Element als „als Nächstes antippen“ markieren
+                           (dieselbe Markierung nutzt Flo beim Vormachen, siehe unten)
+
+   VORMACHEN BEIM ERSTEN KONTAKT (Modelling, nur type 'tasks'):
+     Spielt ein Kind ein Spiel zum allerersten Mal (LT.progress kennt noch keine Aufgabe/Runde),
+     macht Flo die erste Aufgabe einmal vor: „Schau, ich zeige es dir einmal.“ → die richtige
+     Antwort leuchtet, ein Zeigefinger zeigt darauf, Flo tippt sie an → „So geht das!“ →
+     „Jetzt du!“ → die Runde beginnt mit voller Aufgabenzahl. Die vorgemachte Aufgabe zählt
+     nicht (Wertung, Sterne, Inhalte, Anpassung). Erkannt wird die richtige Antwort über
+     denselben Weg wie in den Tests: ctx.markTest (ctx.choices markiert die richtige Kachel)
+     oder der Auto-Löser ctx.testSolve. Der Löser allein zeigt nichts – er macht beim Vormachen
+     nur eine Aufgabe fertig, bei der Flo schon ein markiertes Ziel angetippt hat; gibt es nur
+     einen Löser, macht Flo nichts vor („Jetzt du!“, die Aufgabe zählt normal). Hat Flo eine
+     Aufgabe schon teilweise vorgemacht und kommt nicht weiter, macht das Kind sie fertig,
+     sie zählt aber nicht. Spiele, bei denen das nicht geht, setzen
+     def.noDemo: true (oder stehen in E.NO_DEMO). Einstellung „Erste Aufgabe vormachen“
+     (settings.demoFirst, Standard an). Im Testmodus aus, außer LT.test.demo(true).
 
    ctx.choices(items, opts)
      items: [{ content: '🍎' | Node, correct: true|false, say: 'Apfel', label, text: true, value }]
@@ -122,6 +138,17 @@
     'Du bist ja schon richtig fit! Hier ist eine Knobel-Aufgabe für dich.',
   ];
   E.STRETCH_SAY = STRETCH_SAY;
+  /** Sätze beim Vormachen der ersten Aufgabe (Reihenfolge: Ansage, Rückmeldung, Übergabe). */
+  const DEMO_SAY = ['Schau, ich zeige es dir einmal.', 'So geht das!', 'Jetzt du!'];
+  E.DEMO_SAY = DEMO_SAY;
+  /**
+   * Spiele ohne Vormachen: freie/einmalige Spiele (Malen, Memory, Filme, Forscherwelt) sind
+   * ohnehin ausgeschlossen (nur type 'tasks'). Hier zusätzlich Spiele mit Zeichnen/Nachspuren
+   * oder solche, die ihre richtige Antwort nur im Testmodus markieren.
+   */
+  const NO_DEMO = ['nachspuren', 'punkte-verbinden', 'ausmalen', 'memory', 'reime', 'silben', 'oberbegriffe'];
+  E.NO_DEMO = NO_DEMO;
+  E.testDemo = false; // Testmodus: Vormachen nur, wenn ein Test es gezielt einschaltet
 
   function stopCurrent() {
     const s = E.current;
@@ -142,7 +169,8 @@
    *         startFlow (−1: Runde startet leichter, z. B. zweiter Versuch einer Reise-Station),
    *         floor (Untergrenze für ctx.taskLevel, z. B. Stationsstufe: leichter heißt dann
    *         „weniger Auswahl auf derselben Stufe“, nicht „Inhalte der Stufe darunter“),
-   *         onExit(result|null), onAgain, exitLabel }
+   *         preSay (einmal vor dem Spiel sprechen, z. B. Flos 🌱-Tipp; nicht bei „Nochmal“),
+   *         demo: false (kein Vormachen), onExit(result|null), onAgain, exitLabel }
    */
   E.start = function (gameId, opts = {}) {
     if (LT.voice) LT.voice.preloadGame(gameId);
@@ -152,6 +180,7 @@
       return;
     }
     stopCurrent();
+    const demo = demoWanted(def, opts);
     const rec = LT.progress.game(gameId);
     const level = U.clamp(opts.level || rec.level || 1, 1, def.levels);
     const params = opts.params && typeof opts.params === 'object' ? opts.params : {};
@@ -174,6 +203,10 @@
       instruction: '',
       startedAt: Date.now(),
       opts,
+      demoPlanned: demo,
+      demo: null, // während des Vormachens: { ctx, marks, solver }
+      demoShown: false, // erste Aufgabe wurde vorgemacht (zählt nicht)
+      demoDone: false, // Vormachen ganz vorbei („Jetzt du!“ gesagt)
     };
     E.current = session;
 
@@ -226,6 +259,22 @@
     return typeof params.capLevel === 'number' ? Math.max(level, params.capLevel) : level;
   }
   E.flowCap = flowCap;
+
+  /** Ist Vormachen eingeschaltet (Elternbereich; im Testmodus nur auf Wunsch eines Tests)? */
+  E.demoEnabled = function () {
+    const s = LT.progress.settings();
+    if (s.demoFirst === false) return false;
+    return !LT.config.test || !!E.testDemo;
+  };
+  /** Kann Flo bei diesem Spiel die erste Aufgabe vormachen? (ohne Blick auf den Lernstand) */
+  E.canDemo = (def) => !!def && def.type === 'tasks' && !def.noDemo && def.area !== 'kino' && !/^film-/.test(def.id) && !NO_DEMO.includes(def.id);
+  /** Erster Kontakt: Spiel noch nie (auch nicht teilweise) gespielt, Vormachen eingeschaltet. */
+  function demoWanted(def, opts) {
+    if (!E.canDemo(def) || opts.demo === false || !E.demoEnabled()) return false;
+    const rec = LT.progress.profile.games[def.id];
+    return !rec || (!rec.rounds && !rec.tasks);
+  }
+  E.demoWanted = demoWanted;
 
   function exit(session, result) {
     if (E.current !== session) return;
@@ -292,6 +341,7 @@
       },
       async correct(node, o = {}) {
         if (session.aborted) return;
+        const demo = !!(session.demo && session.demo.ctx === ctx);
         correctCount++;
         session.stats.correct++;
         LT.sfx.play('correct');
@@ -299,9 +349,10 @@
         if (node && node.classList) {
           if (node.classList.contains('tile')) node.classList.add('is-correct');
           else LT.ui.animate(node, 'joy');
-          LT.ui.flyStar(node);
+          if (!demo) LT.ui.flyStar(node); // beim Vormachen gibt es keinen Stern
         }
-        const text = o.say || (o.praise === false ? '' : LT.ui.praise());
+        // Vormachen: kein Lob für Flo selbst – „So geht das!“ kommt am Ende der Aufgabe
+        const text = demo ? '' : o.say || (o.praise === false ? '' : LT.ui.praise());
         if (text) await ctx.say(text);
         else await U.sleep(500);
         await U.sleep(o.pause == null ? 250 : o.pause);
@@ -343,10 +394,16 @@
         session.cleanups.push(() => target.removeEventListener(ev, fn, o));
       },
       testSolve(fn) {
+        if (session.demo && session.demo.ctx === ctx) session.demo.solver = fn;
         if (LT.test) LT.test.solver = fn;
       },
       markTest(node, on = true) {
-        if (!LT.config.test || !node) return;
+        if (!node) return;
+        if (session.demo && session.demo.ctx === ctx) {
+          if (on) session.demo.marks.add(node);
+          else session.demo.marks.delete(node);
+        }
+        if (!LT.config.test) return;
         if (on) node.setAttribute('data-test-correct', '1');
         else node.removeAttribute('data-test-correct');
       },
@@ -524,22 +581,56 @@
     if (def.intro) {
       session.instruction = def.intro;
     }
+    if (session.opts.preSay) {
+      const pre = session.opts.preSay;
+      delete session.opts.preSay; // „Nochmal“ startet mit denselben opts – Tipp nur einmal
+      await LT.speech.say(pre);
+      if (session.aborted) return;
+    }
     let score = null;
     if (def.type === 'tasks') {
       const total = def.rounds;
+      // Erster Kontakt: Flo macht die erste Aufgabe vor (zählt nicht)
+      let carry = null;
+      if (session.demoPlanned) {
+        carry = await runDemo(session, total);
+        if (session.aborted) return;
+      }
       for (let i = 0; i < total; i++) {
         if (session.aborted) return;
         updateDots(session, i);
-        const ctx = makeCtx(session, i, total);
-        if (i === 0 && def.intro) await ctx.say(def.intro);
-        if (session.raised && ctx.stretch) {
-          session.raised = false;
-          await ctx.say(U.pickFresh('stretch-say', STRETCH_SAY, 1));
+        let ctx, taskDone, discard = false;
+        if (i === 0 && carry) {
+          // Vormachen kam nicht weiter: dieselbe Aufgabe löst das Kind selbst (zählt normal,
+          // außer Flo hatte sie schon teilweise vorgemacht → zählt nicht, siehe runDemo)
+          ctx = carry.ctx;
+          taskDone = carry.promise;
+          discard = !!carry.discard;
+          carry = null;
+        } else {
+          ctx = makeCtx(session, i, total);
+          if (i === 0 && def.intro && !session.demoShown) await ctx.say(def.intro);
+          if (session.raised && ctx.stretch) {
+            session.raised = false;
+            await ctx.say(U.pickFresh('stretch-say', STRETCH_SAY, 1));
+          }
+          if (ctx.stretch && session.dots && session.dots.children[i]) session.dots.children[i].classList.add('stretch');
+          if (session.aborted) return;
+          taskDone = def.task(ctx);
         }
-        if (ctx.stretch && session.dots && session.dots.children[i]) session.dots.children[i].classList.add('stretch');
+        await taskDone;
         if (session.aborted) return;
-        await def.task(ctx);
-        if (session.aborted) return;
+        if (discard) {
+          // teilweise vorgemachte Aufgabe: keine Wertung, keine Inhalte, keine Anpassung
+          session.stats = { correct: 0, wrong: 0 };
+          session.streakOk = 0;
+          session.streakBad = 0;
+          session.requeue = [];
+          if (LT.test) LT.test.solver = null;
+          await U.sleep(300);
+          i--;
+          continue;
+        }
         const firstTry = ctx.wrongCount === 0;
         afterTask(session, ctx, i, total, firstTry);
         session.results.push({ firstTry, wrong: ctx.wrongCount });
@@ -572,6 +663,147 @@
     LT.ui.bumpStars();
     if (LT.app && LT.app.onRoundFinished) LT.app.onRoundFinished(def.id, result);
     await showRoundEnd(session, result);
+  }
+
+  /* ------------------------------------------------------------------
+     Vormachen (Modelling) beim ersten Kontakt
+     ------------------------------------------------------------------ */
+  const reducedMotion = () => { try { return window.matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (e) { return false; } };
+  const visible = (n) => n && n.isConnected && n.getClientRects().length > 0 && !n.disabled
+    && !n.closest('[aria-disabled="true"], .is-out, .is-wrong, .is-correct, .locked');
+
+  /** Finger unter das Ziel setzen (fixiert, im sichtbaren Bereich). */
+  function demoFinger(node) {
+    const f = el('div.demo-finger', { 'aria-hidden': 'true' }, U.emoji('👆'));
+    const r = node.getBoundingClientRect();
+    const vw = window.innerWidth || 800, vh = window.innerHeight || 600;
+    const x = U.clamp(r.left + r.width / 2, 24, vw - 24);
+    const y = U.clamp(r.bottom - Math.min(18, r.height / 4), 8, vh - 64);
+    f.style.left = x + 'px';
+    f.style.top = y + 'px';
+    document.body.appendChild(f);
+    return f;
+  }
+
+  /**
+   * Flo zeigt auf node, „tippt“ es an (wie ein Finger: pointerdown/-up, click).
+   * Rückgabe: true, wenn das Antippen im Spielfeld etwas verändert hat (DOM-Änderung in der
+   * Bühne während/kurz nach dem Klick) – sonst false (z. B. Spiel war noch beschäftigt).
+   */
+  async function demoTap(session, node) {
+    node.classList.add('demo-target');
+    const f = demoFinger(node);
+    const off = () => { node.classList.remove('demo-target'); f.remove(); };
+    session.cleanups.push(off);
+    await U.sleep(reducedMotion() ? 1100 : 1400);
+    if (session.aborted || !session.demo) { off(); return false; }
+    f.classList.add('is-press');
+    await U.sleep(220);
+    let changed = false;
+    const root = session.stage || document.body;
+    const mo = typeof MutationObserver === 'function' ? new MutationObserver((ms) => { if (ms.length) changed = true; }) : null;
+    if (!session.aborted && session.demo && node.isConnected) {
+      if (mo) mo.observe(root, { subtree: true, childList: true, attributes: true, characterData: true });
+      else changed = true;
+      const o = { bubbles: true, cancelable: true, composed: true };
+      try {
+        node.dispatchEvent(new PointerEvent('pointerdown', o));
+        node.dispatchEvent(new PointerEvent('pointerup', o));
+      } catch (e) { /* ältere Browser ohne PointerEvent */ }
+      node.dispatchEvent(new MouseEvent('click', o));
+    }
+    await U.sleep(250);
+    if (mo) { if (mo.takeRecords().length) changed = true; mo.disconnect(); }
+    off();
+    return changed;
+  }
+
+  /**
+   * Erste Aufgabe vormachen. Rückgabe null (vorgemacht, zählt nicht) oder
+   * { ctx, promise }, wenn Flo nicht weiterkam: Dann löst das Kind diese Aufgabe selbst.
+   */
+  async function runDemo(session, total) {
+    const def = session.def;
+    const ctx = makeCtx(session, 0, total);
+    const demo = { ctx, marks: new Set(), solver: null, steps: 0 };
+    session.demo = demo;
+    const stage = session.stage;
+    stage.classList.add('is-demo'); // Kind schaut zu (keine Eingabe), Flos Klicks gehen durch
+    const endDemo = () => {
+      if (session.demo === demo) session.demo = null;
+      stage.classList.remove('is-demo');
+      document.querySelectorAll('.demo-finger').forEach((n) => n.remove());
+      if (LT.test) LT.test.solver = null;
+    };
+    session.cleanups.push(endDemo);
+    if (def.intro) await ctx.say(def.intro);
+    if (session.aborted) return null;
+    await ctx.say(DEMO_SAY[0]);
+    if (session.aborted) return null;
+    session.demoShown = true;
+    let done = false;
+    const promise = Promise.resolve().then(() => def.task(ctx));
+    promise.then(() => { done = true; }, () => { done = true; });
+    let idle = 0, waited = 0, quiet = 0;
+    // Antippen ohne Wirkung zählen (z. B. Spiel war noch beschäftigt): dasselbe Ziel höchstens
+    // dreimal wirkungslos. Ein Ziel, das wirkt, darf beliebig oft drankommen (z. B. dasselbe
+    // Bild in der Sudoku-Palette für mehrere Lücken).
+    const idleTaps = new Map();
+    let taps = 0; // sichtbar vorgemachte Schritte (Finger + Antippen)
+    while (!done && !session.aborted) {
+      await U.sleep(120);
+      if (done || session.aborted) break;
+      // erst die Frage (und ggf. das Benennen der Bilder) zu Ende hören – kurze Pausen zwischen
+      // zwei Sätzen zählen noch mit
+      if (LT.speech.speaking && waited < 300) { waited++; quiet = 0; continue; }
+      if (++quiet < 2 && waited < 300) continue;
+      const target = Array.from(demo.marks).find((n) => visible(n) && (idleTaps.get(n) || 0) < 3);
+      if (target) {
+        idle = 0;
+        demo.steps++;
+        taps++;
+        if (await demoTap(session, target)) idleTaps.delete(target);
+        else idleTaps.set(target, (idleTaps.get(target) || 0) + 1);
+      } else if (typeof demo.solver === 'function' && taps > 0) {
+        // Rest der schon sichtbar vorgemachten Aufgabe (der Löser allein zeigt nichts:
+        // ohne vorher gezeigtes Ziel würde die Lösung einfach „passieren“)
+        idle = 0;
+        demo.steps++;
+        try { await demo.solver(); } catch (e) { console.error('Vormachen: Löser fehlgeschlagen', e); }
+        await U.sleep(500);
+      } else {
+        idle++;
+        // nur ein unsichtbarer Löser (kein markiertes Ziel) → nichts vorzeigen, Kind löst selbst
+        if (typeof demo.solver === 'function' && idle > 12) break;
+      }
+      if (idle > 70 || demo.steps > 40) break; // nichts zu zeigen → Kind macht selbst weiter
+    }
+    if (session.aborted) return null;
+    if (!done) {
+      // Flo kam nicht weiter. Nichts gezeigt → diese Aufgabe zählt normal. Schon ein Teil
+      // vorgemacht → das Kind macht sie fertig, sie zählt aber nicht (keine geschenkten Treffer)
+      // und die Runde hat danach trotzdem die volle Aufgabenzahl.
+      endDemo();
+      session.demoShown = taps > 0;
+      session.stats = { correct: 0, wrong: 0 };
+      await ctx.say(DEMO_SAY[2]);
+      session.demoDone = true;
+      return { ctx, promise, discard: taps > 0 };
+    }
+    await promise; // Fehler im Spiel → wie sonst auch (run().catch)
+    if (session.aborted) return null;
+    endDemo();
+    // nichts davon zählt: keine Inhalte, keine Wertung, keine Anpassung
+    session.stats = { correct: 0, wrong: 0 };
+    session.streakOk = 0;
+    session.streakBad = 0;
+    session.requeue = [];
+    await ctx.say(DEMO_SAY[1]);
+    if (session.aborted) return null;
+    await U.sleep(300);
+    await ctx.say(DEMO_SAY[2]);
+    session.demoDone = true;
+    return null;
   }
 
   /** Nach jeder Aufgabe: Inhalte protokollieren, Fehler einplanen, Schwierigkeit nachsteuern. */
@@ -678,8 +910,10 @@
       /** ctx-Werte der laufenden Runde (Stufe, Obergrenze, params) */
       session() {
         const s = E.current;
-        return s ? { id: s.id, level: s.level, cap: s.cap, params: s.params, flow: s.flow, floor: s.floor } : null;
+        return s ? { id: s.id, level: s.level, cap: s.cap, params: s.params, flow: s.flow, floor: s.floor, demo: !!s.demo, demoPlanned: !!s.demoPlanned, demoShown: !!s.demoShown, demoDone: !!s.demoDone, results: s.results.length } : null;
       },
+      /** Vormachen im Testmodus gezielt ein-/ausschalten (Standard aus). */
+      demo(on) { E.testDemo = !!on; return E.testDemo; },
       solve() {
         if (typeof LT.test.solver === 'function') {
           const fn = LT.test.solver;

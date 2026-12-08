@@ -24,6 +24,7 @@
     praiseName: true,
     stage: 'vorschule', // Lernstufe: 'vorschule' | 'klasse1' (schaltet Schule + Reise Teil 2 frei)
     graphics: 'auto', // 3D-Welt (js/world3d): 'auto' | 'on' | 'off' – wirkt nach dem Neuladen
+    demoFirst: true, // Erste Aufgabe eines neuen Spiels vormachen (LT.engine, im Testmodus aus)
   };
 
   function freshProfile() {
@@ -195,6 +196,22 @@
     P.save();
   };
   P.todaySeconds = () => P.profile.daily[U.today()] || 0;
+
+  /**
+   * Einmal-pro-Tag-Merker (z. B. Flos 🌱-Tipp je Spiel): true, wenn kind/id heute
+   * noch NICHT dran war – und merkt es sich dann. Gespeichert im Profil (nur der heutige Tag).
+   */
+  P.oncePerDay = function (kind, id) {
+    const prof = P.profile;
+    const today = U.today();
+    const all = (prof.once && typeof prof.once === 'object') ? prof.once : (prof.once = {});
+    let m = all[kind];
+    if (!m || m.date !== today) m = all[kind] = { date: today, ids: [] };
+    if (m.ids.includes(id)) return false;
+    m.ids.push(id);
+    P.save();
+    return true;
+  };
 
   /* ---------------- Auswertung für Eltern ---------------- */
   /** Status eines Spiels: 'new' | 'practice' | 'grow' | 'solid' */
