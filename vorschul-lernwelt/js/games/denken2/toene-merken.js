@@ -67,6 +67,21 @@
       tip: 'Klatsch- und Klopfspiele: Klopfen Sie einen kurzen Rhythmus vor und lassen Sie Ihr Kind nachklopfen. Oder: „Ich packe meinen Koffer und nehme mit …“',
     },
 
+    /** Alle Sätze, die zur Laufzeit aus Tiernamen und der Tonanzahl zusammengesetzt werden. */
+    speechTexts() {
+      const out = [];
+      PADS.forEach((p) => out.push(U.cap(p.name) + '.', `Das war ${p.name}.`));
+      Object.values(LEVELS).forEach((len) => out.push(`Merk dir ${U.numberWord(len)} Töne und spiel sie mir nach.`,
+        `Du hast dir alle ${U.numberWord(len)} Töne gemerkt!`));
+      // „Super! Wal, Frosch. Genau richtig!“ bei zwei oder drei Tönen
+      const names = PADS.map((p) => p.short);
+      names.forEach((a) => names.forEach((b) => {
+        out.push(`${a}, ${b}.`);
+        names.forEach((c) => out.push(`${a}, ${b}, ${c}.`));
+      }));
+      return Array.from(new Set(out));
+    },
+
     async task(ctx) {
       const len = LEVELS[ctx.taskLevel] || 2;
       const seq = makeSequence(len);

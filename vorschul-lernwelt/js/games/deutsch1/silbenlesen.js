@@ -568,6 +568,35 @@
       tip: 'Lesen Sie gemeinsam in Silben und schwingen Sie dabei mit dem Arm einen Bogen pro Silbe. Bei Fehlern nicht das Wort vorsagen, sondern fragen: „Wie heißt die erste Silbe? Und die nächste? Jetzt zusammen!“',
     },
 
+    /** Alle Sätze, die zur Laufzeit aus Wörtern, Silben und Ablenker-Silben zusammengesetzt werden. */
+    speechTexts() {
+      const out = [];
+      const add = (...xs) => xs.forEach((x) => out.push(x));
+      /** alle Ablenker, die nearSyl(s) liefern kann */
+      const nears = (sy) => {
+        const low = sy.toLowerCase();
+        for (let i = 0; i < low.length; i++) {
+          for (const v of VOWELS) {
+            if (low.startsWith(v, i)) return SWAP[v].map((r) => low.slice(0, i) + r + low.slice(i + v.length));
+          }
+        }
+        return [];
+      };
+      LEX.forEach((w) => {
+        add(w.k, `Das Bild heißt ${w.k}.`, `${w.k} fängt mit ${sylSay(w.syls[0])} an.`, `Das Bild ist ${w.a} ${w.k}.`);
+        w.syls.forEach((sy, i) => {
+          add(sylSay(sy), `Da steht ${sylSay(sy)}.`, `Hör genau: Wir suchen ${sylSay(sy)}.`, `Schau, hier steht ${sylSay(sy)}.`);
+          if (i > 0) add(`Wir brauchen die ${ORD[i] || 'nächste'} Silbe von ${w.k}.`);
+          if (w.lv === 4) nears(sy).forEach((d) => add(sylSay(d), `Da steht ${sylSay(d)}.`));
+        });
+      });
+      SENTENCES.forEach((st) => {
+        add(st.k, `Zu diesem Bild passt: ${st.k}`);
+        st.words.forEach((x) => add(plain(x)));
+      });
+      return Array.from(new Set(out));
+    },
+
     async task(ctx) {
       if (ctx.index === 0) introduced = new Set();
       const lv = lvOf(ctx);

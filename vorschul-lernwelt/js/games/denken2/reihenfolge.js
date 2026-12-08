@@ -424,6 +424,16 @@
       ],
       tip: 'Erzählen Sie gemeinsam den Tag nach: „Was haben wir zuerst gemacht? Und dann?“ Auch beim Backen, Anziehen oder Pflanzen lassen sich die Schritte gut benennen.',
     },
+    /** Bildnamen und Erzählsätze, die zur Laufzeit einzeln gesprochen werden. */
+    speechTexts() {
+      const out = [];
+      STORIES.forEach((story) => story.steps.forEach((st) => {
+        out.push(st.n, `${bare(st.n)}.`, st.t);
+        if (st.t1) out.push(st.t1);
+      }));
+      return Array.from(new Set(out.filter(Boolean)));
+    },
+
     async task(ctx) {
       // Anpassung innerhalb der Runde: Stufen 1–3 bleiben beim Ordnen (2–4 Bilder),
       // Stufe 4 bleibt beim Auswählen – die Bedienung wechselt nie mitten in der Runde.

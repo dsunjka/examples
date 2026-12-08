@@ -361,6 +361,45 @@
       tip: 'Klatschen, stampfen oder hüpfen Sie gemeinsam Namen und Wörter: „Ma-ma“, „Scho-ko-la-de“. Wer hat den längsten Namen in der Familie? Beim Treppensteigen gibt es pro Silbe eine Stufe. Wichtig: langsam und deutlich sprechen – die Silben „hört“ man am besten am eigenen Mund.',
     },
 
+    /** Alle Sätze mit Wörtern und Silbenzahlen – für die Aufnahmeliste (tools/collect-speech.js). */
+    speechTexts() {
+      const out = [];
+      const add = (t) => { if (t && !out.includes(t)) out.push(t); };
+      for (let k = 1; k <= 6; k++) add(`Du hast ${S.times(k)} geklatscht.`);
+      for (let n = 1; n <= 5; n++) {
+        add(`Richtig! ${U.cap(S.silben(n))}!`);
+        add(`Richtig, du hast bei jeder Silbe geklatscht: ${S.silben(n)}.`);
+        add(`${U.cap(S.silben(n))}. Jetzt du! Klatsch mit und tippe dann auf den Haken.`);
+        add(n === 1 ? 'Das war nur eine Silbe. Tipp auf die Eins.' : `Das waren ${S.silben(n)}. Tipp auf die ${U.cap(U.numberWord(n))}.`);
+        add(`Welches Wort hat ${S.silben(n)}?`);
+        add(`Wir suchen ein Wort ${S.mitSilben(n)}.`);
+      }
+      ['Klatsch noch mal mit!', 'Sprich langsam mit und klatsche!'].forEach(add);
+      pool().forEach((x) => {
+        const n = x.s.length;
+        add(`${x.w}!`);
+        add(`Das ist ${S.withArticle(x)}.`);
+        add(`Klatsch mal: ${x.w}!`);
+        add(`Sprich ganz langsam mit: ${x.w}.`);
+        add(`Wie viele Silben hat ${x.w}?`);
+        ['mehr', 'weniger'].forEach((d) => add(`${x.w} hat ${d} Silben.`));
+        for (let k = 1; k <= 5; k++) if (k !== n) add(`${x.w} hat ${k < n ? 'mehr' : 'weniger'} als ${S.silben(k)}.`);
+        add(`Richtig, du hast die Silben genau gezählt: ${x.w} hat ${S.silben(n)}.`);
+        if (n === 1) {
+          add(`Richtig! ${x.w} hat nur eine Silbe.`);
+          add(`Schau: ${x.w} hat nur eine Silbe.`);
+          add(`${x.w} hat eine Silbe.`);
+        } else {
+          add(`${x.w} hat ${S.silben(n)}.`);
+          add(`Richtig, du hast die Silben genau gezählt: ${x.w} hat ${S.silben(n)}.`);
+          add(`${S.joinSyl(x.s)}.`);
+          add(`Schau: ${S.joinSyl(x.s)}.`);
+          add(`${S.joinSyl(x.s)}: ${x.w} hat ${S.silben(n)}.`);
+        }
+      });
+      return out;
+    },
+
     async task(ctx) {
       const lv = S.lv(ctx, kindOf);
       const cfg = LV[lv] || LV[1];

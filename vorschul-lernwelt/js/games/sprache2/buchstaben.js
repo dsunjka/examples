@@ -561,6 +561,63 @@
       ];
       [...BLEND_CONS, ...BLEND_VOW].forEach((L) => out.push(soundOf(L)));
       BLEND_CONS.forEach((c) => BLEND_VOW.forEach((v) => out.push(blendOf(c, v), sylOf(c, v))));
+      // Stufen 1–5: Buchstaben finden, groß/klein, Anlaut, Name (alle Buchstaben × feste Wörter)
+      const add = (t) => { if (t && !out.includes(t)) out.push(t); };
+      ['Schau genau auf die Form.', 'Schau in dein ABC. Dort steht neben jedem großen Buchstaben der kleine.',
+        'Das kommt in deinem Namen nicht vor.'].forEach(add);
+      Object.values(SHAPE).forEach(add);
+      // Kachel-Ansage „C wie Clown“ für jede Karte der Anlauttabelle
+      'ABCDEFGHIJKLMNOPQRSTUVWXYZÄÖÜ'.split('').forEach((L) => { const e = S2.abc(L); if (e) add(`${L} wie ${e.w}`); });
+      S2.LETTERS.forEach((L) => {
+        const e = S2.abc(L);
+        if (!e) return;
+        const w = e.w;
+        const l = S2.lower(L);
+        add(`Wo ist das ${L} wie ${w}?`);
+        add(`Das ist das ${L} wie ${w}.`);
+        add(`Wir suchen das ${L} wie ${w}.`);
+        add(`${L} wie ${w}.`);
+        add(`${L} wie ${w}!`);
+        add(`Schau, hier ist das ${L}.`);
+        add(`Richtig! ${L} wie ${w}.`);
+        add(`Richtig, du hast genau auf die Form geschaut: ${L} wie ${w}.`);
+        add(`Schau: ${L} wie ${w}!`);
+        ['große', 'kleine'].forEach((size) => {
+          const other = size === 'große' ? 'kleine' : 'große';
+          add(`Das ist das ${size} ${L} wie ${w}.`);
+          add(`Wo ist das ${size} ${L}?`);
+          add(`Das ist das ${size} ${L}.`);
+          add(`Wir suchen das ${size} ${L}.`);
+          add(`Schau, hier ist das ${size} ${L}.`);
+          add(`Es gehört zum ${other}n ${L}.`);
+        });
+        add(`Richtig! Das große ${L} und das kleine ${L} gehören zusammen.`);
+        // Stufe 5 (Buchstabe mit Bild, auch klein)
+        [`das ${L}`, `das kleine ${L}`].forEach((label) => {
+          add(`Wo ist ${label} wie ${w}?`);
+          add(`Schau, hier ist ${label} wie ${w}.`);
+          add(`Richtig! ${U.cap(label)} wie ${w}.`);
+          add(`Richtig, du hast genau auf die Form geschaut: ${label} wie ${w}.`);
+          add(`${U.cap(label)} wie ${w}.`);
+        });
+        // Name: fehlender Buchstabe
+        ['', 'kleine '].forEach((k) => {
+          add(`Das ist das ${k}${S2.sayLetter(k ? l : L)}.`);
+          add(`Es fehlt das ${k}${S2.sayLetter(k ? l : L)}.`);
+          add(`Schau, hier ist das ${k}${S2.sayLetter(k ? l : L)}.`);
+        });
+      });
+      ANLAUT_WORDS.forEach((x) => {
+        const t = S2.abc(x.L);
+        add(`Hör gut zu: ${x.w}.`);
+        add(`Mit welchem Buchstaben fängt ${x.w} an?`);
+        add(`${x.w} fängt anders an.`);
+        add(`Schau in dein ABC. Welches Bild fängt so an wie ${x.w}?`);
+        add(`${x.w} fängt mit ${x.L} an.`);
+        add(`Richtig! ${x.w} fängt mit ${x.L} an.`);
+        add(`Genau, du hast gut auf den Anfang gehört: ${x.w} fängt mit ${x.L} an.`);
+        if (t && t.w !== x.w) add(`${x.w} fängt an wie ${t.w}.`);
+      });
       return out;
     },
 

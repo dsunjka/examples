@@ -138,19 +138,25 @@
     }));
   }
 
+  // Zahlen als Wörter: feste, ganze Sätze für die Aufnahmen (speechTexts)
+  const sumSay = (a, b) => `${Z.Word(a)} und ${Z.word(b)} sind zusammen ${Z.word(a + b)}.`;
+  const goalSay = (N, box) => (box ? `In der Schüttelbox sind aber ${Z.word(N)}.` : `Im Dach wohnt aber die ${Z.Word(N)}.`);
+  const tenQ = (a) => `Im Dach wohnt die Zehn. ${a === 1 ? 'Ein Plättchen ist' : Z.Word(a) + ' Plättchen sind'} schon rot. Wie viele fehlen bis zur Zehn?`;
+  const boxQ = (N, a, it) => `In der Schüttelbox sind ${Z.word(N)} ${it.pl}. Du siehst ${Z.acc(a, it)}. Wie viele ${it.pl} sind unter dem Deckel versteckt?`;
+  const CHEERS = ['Das sind Zehnerfreunde!', 'Zusammen sind sie zehn – Zehnerfreunde!', 'Die beiden sind Zehnerfreunde!'];
+
   /** Informative Fehler-Rückmeldung: Was ergibt die gewählte Zahl mit dem bekannten Teil? */
   function wrongSay(known, N, box = false) {
     return (item) => {
       const k = item.value;
-      const goal = box ? `In der Schüttelbox sind aber ${N}.` : `Im Dach wohnt aber die ${Z.Word(N)}.`;
-      return `${Z.oops()} ${known} und ${k} sind zusammen ${known + k}. ${goal}`;
+      return `${Z.oops()} ${sumSay(known, k)} ${goalSay(N, box)}`;
     };
   }
 
   /** Lesbarer Schlüssel einer Zerlegung: '5 = 2 + 3' */
   const comboKey = (c) => `${c.N} = ${c.a} + ${c.N - c.a}`;
   /** Vormachen: Zerlegung aussprechen */
-  const modelSay = (a, b, N) => () => `${Z.Word(a)} und ${Z.word(b)} sind zusammen ${Z.word(N)}.`;
+  const modelSay = (a, b) => () => sumSay(a, b);
 
   /** Raum nach richtiger Antwort füllen (mit kleiner Animation). */
   function reveal(room, n, mode) {
@@ -185,10 +191,10 @@
     const ha = Z.hintAfterFor(ctx, items.length);
     await ctx.choices(items, {
       container: box, shuffle: false, size: 'small', hintAfter: ha,
-      correctSay: () => (ctx.wrongCount === 0 && U.chance(0.25) ? `Richtig, du hast die leeren Kreise genau gezählt! ${a} und ${b} sind zusammen ${N}.` : `Richtig! ${a} und ${b} sind zusammen ${N}.`),
+      correctSay: () => (ctx.wrongCount === 0 && U.chance(0.25) ? `Richtig, du hast die leeren Kreise genau gezählt! ${sumSay(a, b)}` : `Richtig! ${sumSay(a, b)}`),
       explain: wrongSay(a, N),
       hintSay: 'Schau auf die Kreise oben. Wie viele sind noch leer?',
-      modelSay: modelSay(a, b, N),
+      modelSay: modelSay(a, b),
       onCorrect: () => {
         Z.clearBadges(H.house);
         empties.forEach((t) => { t.classList.remove('z2-hl'); Z.setTok(t, 'b'); });
@@ -216,7 +222,7 @@
     const { N, a } = ctx.item(POOL2, comboKey, { avoid: 5 });
     const b = N - a;
     const it = U.pickFresh('zh-item', BOX_ITEMS, 2, (x) => x.id);
-    const q = `In der Schüttelbox sind ${N} ${it.pl}. Du siehst ${Z.acc(a, it)}. Wie viele ${it.pl} sind unter dem Deckel versteckt?`;
+    const q = boxQ(N, a, it);
 
     // --- Schüttelbox: zuerst liegen alle Dinge sichtbar in der Box ---
     const inner = el('div.zh-box-in');
@@ -234,7 +240,7 @@
 
     await intro(ctx, 2);
     if (!ctx.active) return;
-    await ctx.say(`In der Schüttelbox sind ${N} ${it.pl}. Ich schüttle die Box.`);
+    await ctx.say(`In der Schüttelbox sind ${Z.word(N)} ${it.pl}. Ich schüttle die Box.`);
     if (!ctx.active) return;
 
     // --- Schütteln: danach liegen a Dinge links, b Dinge rechts unter dem Deckel ---
@@ -269,8 +275,8 @@
       container: box, shuffle: false, size: 'small', hintAfter: ha,
       explain: wrongSay(a, N, true),
       hintSay: `Ich mache den Deckel durchsichtig. Zähle die versteckten ${it.pl}.`,
-      modelSay: () => `Unter dem Deckel ${Z.verb(b, 'ist', 'sind')} ${Z.nom(b, it)}. ${Z.Word(a)} und ${Z.word(b)} sind zusammen ${Z.word(N)}.`,
-      correctSay: `Richtig! Unter dem Deckel ${Z.verb(b, 'war', 'waren')} ${Z.nom(b, it)}. ${a} und ${b} sind zusammen ${N}.`,
+      modelSay: () => `Unter dem Deckel ${Z.verb(b, 'ist', 'sind')} ${Z.nom(b, it)}. ${sumSay(a, b)}`,
+      correctSay: `Richtig! Unter dem Deckel ${Z.verb(b, 'war', 'waren')} ${Z.nom(b, it)}. ${sumSay(a, b)}`,
       onCorrect: () => {
         Z.clearBadges(boxEl);
         lid.classList.add('zh-open');
@@ -292,7 +298,7 @@
   async function levelTen(ctx) {
     const { a } = ctx.item(POOL3, comboKey, { avoid: 4 });
     const b = 10 - a;
-    const q = `Im Dach wohnt die Zehn. ${a === 1 ? 'Ein Plättchen ist' : a + ' Plättchen sind'} schon rot. Wie viele fehlen bis zur Zehn?`;
+    const q = tenQ(a);
     const H = buildHouse(ctx, 10, [{ l: { n: a, mode: 'digit' }, r: { mode: 'unknown' } }], {}, () => q);
     const tf = Z.tenFrame(U.range(0, 9).map((i) => (i < a ? 'a' : '')), 'zh-ten');
     const row = el('div.zh-row', H.house, tf.node);
@@ -303,15 +309,14 @@
     if (!ctx.active) return;
     ctx.instruct(q);
     const empties = tf.toks.slice(a);
-    const cheers = ['Das sind Zehnerfreunde!', 'Zusammen sind sie zehn – Zehnerfreunde!', 'Die beiden sind Zehnerfreunde!'];
     const items = numberItems(b, 4, 1, 10, [a, b + 1, b - 1]);
     const ha = Z.hintAfterFor(ctx, items.length);
     await ctx.choices(items, {
       container: box, shuffle: false, size: 'small', hintAfter: ha,
-      correctSay: `Richtig! ${a} und ${b} sind zusammen 10. ${U.pick(cheers)}`,
+      correctSay: `Richtig! ${sumSay(a, b)} ${U.pick(CHEERS)}`,
       explain: wrongSay(a, 10),
       hintSay: 'Schau aufs Zehnerfeld. Wie viele Felder sind noch leer?',
-      modelSay: modelSay(a, b, 10),
+      modelSay: modelSay(a, b),
       onCorrect: () => {
         Z.clearBadges(tf.node);
         empties.forEach((t) => { t.classList.remove('z2-hl'); Z.setTok(t, 'b'); });
@@ -350,10 +355,10 @@
     const ha = Z.hintAfterFor(ctx, items.length);
     await ctx.choices(items, {
       container: box, shuffle: false, size: 'small', hintAfter: ha,
-      correctSay: `Richtig! ${a} und ${b} sind zusammen ${N}.`,
+      correctSay: `Richtig! ${sumSay(a, b)}`,
       explain: wrongSay(known, N),
       hintSay: () => stripHint(N, known),
-      modelSay: modelSay(a, b, N),
+      modelSay: modelSay(a, b),
       onCorrect: () => {
         if (empties) empties.forEach((t) => Z.setTok(t, 'b'));
         Z.clearBadges(ctx.stage);
@@ -410,10 +415,10 @@
       ctx.modelShown = false;
       await ctx.choices(items, {
         container: box, shuffle: false, size: 'small', hintAfter: ha,
-        correctSay: `Richtig! ${f.a} und ${f.b} sind zusammen ${N}.`,
+        correctSay: `Richtig! ${sumSay(f.a, f.b)}`,
         explain: wrongSay(known, N),
         hintSay: () => stripHint(N, known),
-        modelSay: modelSay(f.a, f.b, N),
+        modelSay: modelSay(f.a, f.b),
         onCorrect: () => {
           if (empties) empties.forEach((t) => Z.setTok(t, 'b'));
           reveal(f.miss === 'r' ? rowEls.r : rowEls.l, ans, 'digit');
@@ -478,6 +483,40 @@
         'Ganze Zahlenhäuser: mehrere Stockwerke ergänzen',
       ],
       tip: 'Basteln Sie eine Schüttelbox: 5 Knöpfe in eine Dose, schütteln, Deckel halb öffnen – wie viele sind noch versteckt? Oder verstecken Sie einige von 10 Gummibärchen unter der Hand: „Ich sehe 6. Wie viele sind unter meiner Hand?“',
+    },
+
+    /** Alle Sätze mit Zahlen und Dingen – für die Aufnahmeliste (tools/collect-speech.js). */
+    speechTexts() {
+      const out = [];
+      const add = (t) => { if (t && !out.includes(t)) out.push(t); };
+      const oops = ['Hmm, noch nicht.', 'Nicht ganz.', 'Oh, noch nicht ganz.'];
+      for (let a = 0; a <= 10; a++) for (let b = 0; b <= 10; b++) add(sumSay(a, b));
+      for (let a = 0; a <= 10; a++) for (let b = 0; a + b <= 10; b++) { add(`Richtig! ${sumSay(a, b)}`); add(`Richtig, du hast die leeren Kreise genau gezählt! ${sumSay(a, b)}`); }
+      for (let N = 2; N <= 10; N++) {
+        [false, true].forEach((box) => add(goalSay(N, box)));
+        oops.forEach((o) => add(`${o} ${sumSay(1, 1)} ${goalSay(N, false)}`));
+        add(`Im Dach wohnt die ${Z.Word(N)}.`);
+        add(`Im Dach wohnt die ${Z.Word(N)}. Wie viele Punkte gehören in das leere Zimmer?`);
+        add(`Im Dach wohnt die ${Z.Word(N)}. Welche Zahl gehört in das leere Zimmer?`);
+        add(`In jedem Stockwerk sind es zusammen ${Z.word(N)}. Welche Zahl fehlt im gelben Stockwerk?`);
+        for (let k = 1; k < N; k++) add(stripHint(N, k));
+      }
+      for (let k = 0; k <= 10; k++) add(`Und hier? Neben der ${Z.Word(k)} fehlt eine Zahl.`);
+      for (let a = 1; a <= 9; a++) { add(tenQ(a)); CHEERS.forEach((c) => add(`Richtig! ${sumSay(a, 10 - a)} ${c}`)); }
+      BOX_ITEMS.forEach((it) => {
+        for (let N = 3; N <= 7; N++) {
+          add(`In der Schüttelbox sind ${Z.word(N)} ${it.pl}. Ich schüttle die Box.`);
+          for (let a = 1; a < N; a++) {
+            const b = N - a;
+            add(boxQ(N, a, it));
+            add(`Du siehst ${Z.acc(a, it)}. Wie viele ${it.pl} sind unter dem Deckel versteckt?`);
+            add(`Unter dem Deckel ${Z.verb(b, 'ist', 'sind')} ${Z.nom(b, it)}. ${sumSay(a, b)}`);
+            add(`Richtig! Unter dem Deckel ${Z.verb(b, 'war', 'waren')} ${Z.nom(b, it)}. ${sumSay(a, b)}`);
+          }
+        }
+        add(`Ich mache den Deckel durchsichtig. Zähle die versteckten ${it.pl}.`);
+      });
+      return out;
     },
 
     async task(ctx) {

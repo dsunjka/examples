@@ -100,6 +100,23 @@
       tip: 'Spielen Sie zu Hause echtes Memory und sprechen Sie dabei laut („Hier war doch die Katze!“). Kim-Spiele helfen ebenso: Legen Sie 4–6 Dinge auf ein Tuch, ein Ding verschwindet – was fehlt?',
     },
 
+    /** Alle Sätze, die zur Laufzeit aus Bildwörtern und Zahlen zusammengesetzt werden. */
+    speechTexts() {
+      const out = [];
+      THEMES.forEach((t) => {
+        out.push(`Memory mit ${t.name}!`);
+        D.words(t.ids).filter((w) => w.p).forEach((w) => out.push(D.art(w), `Zwei ${w.p}!`, `Ein Paar: zwei ${w.p}!`,
+          `Super, zwei ${w.p}!`, `${U.cap(D.denAnderen(w))} hast du schon einmal aufgedeckt.`,
+          `${U.cap(D.denAnderen(w))} hast du schon gesehen.`));
+      });
+      for (let k = 1; k <= 10; k++) {
+        out.push(D.Num(k));
+        if (k > 1) out.push(`Die ${D.Num(k)} und ${U.numberWord(k)} Punkte.`);
+      }
+      Object.values(LEVELS).forEach((c) => out.push(`Du hast alle ${U.numberWord(c.pairs)} Paare gefunden!`));
+      return Array.from(new Set(out));
+    },
+
     async play(ctx) {
       const cfg = LEVELS[ctx.taskLevel] || LEVELS[1];
       const zahl = cfg.mode === 'zahl';

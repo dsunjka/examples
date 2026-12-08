@@ -79,6 +79,15 @@
   }
 
   const cnt = (n, w) => Z.count(n, w);
+  /** Lob beim Teller-Vergleich (nur Zahlwörter → endlich viele ganze Sätze). */
+  function plateSay(a, b, ask, proc) {
+    if (a === b) return `Richtig! Auf beiden Tellern sind es ${nw(a)}. Das sind gleich viele.`;
+    const big = Math.max(a, b);
+    const small = Math.min(a, b);
+    if (proc) return `Richtig, du hast genau verglichen: ${nw(big)} und ${nw(small)}.`;
+    if (ask === 'more') return `Richtig! ${NW(big)} ${verb(big)} mehr als ${nw(small)}.`;
+    return `Richtig! ${NW(small)} ${verb(small)} weniger als ${nw(big)}.`;
+  }
   const verb = (n) => (n === 1 ? 'ist' : 'sind');
 
   /* ------------------------------------------------------------------
@@ -174,6 +183,68 @@
       tip: 'Beim Tischdecken: „Haben wir gleich viele Teller wie Stühle?“ Legen Sie zu jedem Teller einen Löffel (Paare bilden). Legen Sie zwei gleich lange Reihen mit Knöpfen und ziehen Sie eine davon auseinander: „Sind es jetzt mehr?“',
     },
 
+    /** Alle Sätze mit Zahlen und Dingen – für die Aufnahmeliste (tools/collect-speech.js). */
+    speechTexts() {
+      const out = [];
+      const add = (t) => { if (t && !out.includes(t)) out.push(t); };
+      // Stufe 1–3: Teller
+      const plates = pairsL1().concat(pairsL2(), pairsL3(), U.range(3, 9).map((x) => [x, x]));
+      plates.forEach(([a, b]) => ['more', 'less'].forEach((ask) => [false, true].forEach((p) => add(plateSay(a, b, ask, p)))));
+      for (let e = 1; e <= 9; e++) {
+        ['in der anderen Reihe', 'auf dem anderen Teller'].forEach((other) => ['', ` Also sind ${other} weniger.`].forEach((tail) =>
+          add(`${e === 1 ? 'Eins bleibt' : NW(e) + ' bleiben'} übrig. Da, wo welche übrig bleiben, sind mehr.${tail}`)));
+      }
+      Z.foods().forEach((t) => ['mehr', 'weniger'].forEach((word) => {
+        const q = `Auf welchem Teller sind ${word} ${t.p}?`;
+        const qe = `Auf welchem Teller sind ${word} ${t.p} – oder sind es gleich viele?`;
+        add(q); add(qe);
+        add(`${q} Tippe auf den Teller.`);
+        add(`${qe} Wenn es gleich viele sind, tippe auf die Waage.`);
+        add(`Es sind nicht gleich viele. Auf einem Teller sind ${word} ${t.p}.`);
+        add(`Auf diesem Teller sind nicht ${word} ${t.p}. Zähle beide Teller genau.`);
+        add(`Auf diesem Teller sind ${word} ${t.p}.`);
+      }));
+      // Stufe 4: Reihen
+      const rowQ = (word, g) => `Wo sind ${word} ${g} – oben oder unten? Oder sind es gleich viele?`;
+      const groups = SIZE_PAIRS.map((p) => p[2]).concat(Z.countables().map((w) => w.p));
+      groups.forEach((g) => ['mehr', 'weniger'].forEach((word) => { add(rowQ(word, g)); add(`Achtung, jetzt wird es knifflig! ${rowQ(word, g)}`); }));
+      SIZE_PAIRS.forEach(([bigId, smallId]) => {
+        const B = LT.lexikon.get(bigId), S = LT.lexikon.get(smallId);
+        if (!B || !S) return;
+        add(`Die ${B.p} sind nur größer. Es kommt aber auf die Anzahl an.`);
+        for (let n = 4; n <= 6; n++) add(`Richtig! Oben ${nw(n)}, unten ${nw(n)} – das sind gleich viele, auch wenn die ${B.p} viel größer sind.`);
+        for (let small = 3; small <= 5; small++) for (let d = 1; d <= 2; d++) {
+          const large = small + d;
+          // Falle: die großen Dinge sind weniger; ehrlich: die großen sind mehr
+          add(`Richtig! ${U.cap(cnt(large, S))} sind mehr als ${cnt(small, B)} – auch wenn die ${B.p} viel größer sind.`);
+          add(`Richtig! ${U.cap(cnt(small, B))} sind weniger als ${cnt(large, S)} – auch wenn die ${B.p} viel größer sind.`);
+          add(`Richtig! ${U.cap(cnt(large, B))} sind mehr als ${cnt(small, S)}.`);
+          add(`Richtig! ${U.cap(cnt(small, S))} sind weniger als ${cnt(large, B)}.`);
+        }
+      });
+      for (let n = 4; n <= 6; n++) add(`Richtig! Oben und unten sind es ${nw(n)} – gleich viele. Eine Reihe ist nur weiter auseinandergezogen.`);
+      for (let small = 3; small <= 5; small++) for (let d = 1; d <= 2; d++) {
+        const large = small + d;
+        add(`Richtig! ${NW(large)} sind mehr als ${nw(small)}.`);
+        add(`Richtig! ${NW(small)} sind weniger als ${nw(large)}.`);
+        ['obere', 'untere'].forEach((r) => {
+          add(`Richtig! ${NW(large)} sind mehr als ${nw(small)} – auch wenn die ${r} Reihe länger ist.`);
+          add(`Richtig! ${NW(small)} sind weniger als ${nw(large)} – auch wenn die ${r} Reihe länger ist.`);
+        });
+      }
+      // Stufe 5: Ziffern
+      for (let x = 0; x <= 10; x++) for (let y = x + 1; y <= 10 && y - x <= 5; y++) {
+        add(`Die ${NW(y)} ist größer. Wir suchen die kleinere Zahl.`);
+        add(`Die ${NW(x)} ist kleiner. Wir suchen die größere Zahl.`);
+        add(`Schau auf den Zahlenstrahl: Die ${NW(x)} kommt zuerst, die ${NW(y)} kommt später. Je weiter rechts eine Zahl steht, desto größer ist sie.`);
+        [[x, y], [y, x]].forEach(([a, b]) => [`Also ist die ${NW(y)} größer.`, `Also ist die ${NW(x)} kleiner.`].forEach((tail) =>
+          add(`Und so viele sind das: ${nw(a)} und ${nw(b)}. ${NW(y)} ${y === 1 ? 'ist' : 'sind'} mehr als ${nw(x)}. ${tail}`)));
+        add(`Richtig! ${NW(y)} ist größer als ${nw(x)}.`);
+        add(`Richtig! ${NW(x)} ist kleiner als ${nw(y)}.`);
+      }
+      return out;
+    },
+
     async task(ctx) {
       const cfg = LEVELS[ctx.taskLevel] || LEVELS[1];
       if (cfg.mode === 'digits') return digitsTask(ctx, cfg);
@@ -246,14 +317,8 @@
         showCount(tl, a);
         showCount(tr, b);
       },
-      correctSay: () => {
-        if (a === b) return `Richtig! Auf beiden Tellern sind ${cnt(a, thing)}. Das sind gleich viele.`;
-        const big = Math.max(a, b);
-        const small = Math.min(a, b);
-        if (ctx.wrongCount === 0 && U.chance(0.3)) return `Richtig, du hast genau verglichen: ${cnt(big, thing)} und ${cnt(small, thing)}.`;
-        if (ask === 'more') return `Richtig! ${U.cap(cnt(big, thing))} ${verb(big)} mehr als ${cnt(small, thing)}.`;
-        return `Richtig! ${U.cap(cnt(small, thing))} ${verb(small)} weniger als ${cnt(big, thing)}.`;
-      },
+      // nur Zahlwörter (nicht „sieben Äpfel …“): so bleibt jeder Satz eine ganze Aufnahme
+      correctSay: () => plateSay(a, b, ask, ctx.wrongCount === 0 && U.chance(0.3)),
     });
     await ctx.sleep(500);
   }
@@ -383,9 +448,11 @@
     }
     const more = top.n > bot.n ? top : bot;
     const less = top.n > bot.n ? bot : top;
+    // Groß/klein: wenige feste Tierpaare → mit Namen; lange/kurze Reihe: beliebige Dinge → nur Zahlwörter
+    const say = (n, w) => (type === 'size' ? cnt(n, w) : nw(n));
     let sentence = ask === 'more'
-      ? `${U.cap(cnt(more.n, more.thing))} sind mehr als ${cnt(less.n, less.thing)}`
-      : `${U.cap(cnt(less.n, less.thing))} sind weniger als ${cnt(more.n, more.thing)}`;
+      ? `${U.cap(say(more.n, more.thing))} sind mehr als ${say(less.n, less.thing)}`
+      : `${U.cap(say(less.n, less.thing))} sind weniger als ${say(more.n, more.thing)}`;
     const visIsLess = less.thing === thingVis && (type === 'size' || less.row.classList.contains('spread'));
     if (visIsLess) {
       sentence += type === 'size'

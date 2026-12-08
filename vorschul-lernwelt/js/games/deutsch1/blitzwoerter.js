@@ -118,6 +118,11 @@
     if (ch === 'ß') return 'das scharfe S';
     return ch === ch.toLowerCase() ? `das kleine ${upper(ch)}` : `das große ${ch}`;
   };
+  /** Dativ für „… fängt mit dem großen K an“ */
+  const letterNameDat = (ch) => {
+    if (ch === 'ß') return 'dem scharfen S';
+    return ch === ch.toLowerCase() ? `dem kleinen ${upper(ch)}` : `dem großen ${ch}`;
+  };
   /** Buchstaben einzeln zum Vorsprechen: „D – e – r“ → Sprachausgabe nennt die Buchstaben. */
   const spell = (w) => Array.from(w).map((c) => (c === 'ß' ? 'scharfes S' : upper(c))).join(' – ');
   // Wörter, die die Sprachausgabe allein leicht falsch liest, im Satzrahmen sprechen
@@ -381,7 +386,7 @@
       else if (step === 2) say = `Schau, dieser Buchstabe kommt jetzt.`;
       else {
         say = pos === 0
-          ? `Ich schaue ins Wort: ${word} fängt mit ${letterName(need)} an. Hier ist es. Tipp es an!`
+          ? `Ich schaue ins Wort: ${word} fängt mit ${letterNameDat(need)} an. Hier ist es. Tipp es an!`
           : `Ich schaue ins Wort: Nach ${spell(chars.slice(0, pos).join(''))} kommt ${letterName(need)}. Hier ist es. Tipp es an!`;
       }
       await ctx.wrong(t, { keep: true, say });
@@ -413,7 +418,7 @@
     // 2 verdecken
     card.classList.remove('bli-show');
     await ctx.sleep(200);
-    ctx.instruct(ctx.index === 0 ? `Jetzt ist es verdeckt. Lege ${word} aus den Buchstaben. Mit den Augen kannst du nochmal schauen.` : `Lege ${word}.`);
+    ctx.instruct(ctx.index === 0 ? `Jetzt ist es verdeckt. Lege ${word} aus den Buchstaben. Mit den Augen kannst du nochmal schauen.` : `Lege das Wort ${word}.`);
     busy = false;
     // Löser erst jetzt (nach dem Merken): beim Vormachen gibt Flo sonst in der stillen
     // Merkpause auf, weil es nur einen Löser und noch kein markiertes Ziel gibt
@@ -491,6 +496,33 @@
         'Blitzwörter im Satz: das passende Wort in die Lücke setzen (ein/eine, der/die/das, groß/klein) – Niveau Ende Klasse 1',
       ],
       tip: 'Schreiben Sie jede Woche drei Blitzwörter auf Karten und hängen Sie sie an den Kühlschrank. Beim Vorlesen darf Ihr Kind „seine“ Blitzwörter im Buch suchen und laut mitlesen. Beim Abschreiben hilft der Dreischritt: anschauen, umdrehen, aufschreiben, vergleichen.',
+    },
+
+    /** Alle Sätze, die zur Laufzeit aus Wörtern, Buchstaben und Lückensätzen zusammengesetzt werden. */
+    speechTexts() {
+      const out = [];
+      const add = (...xs) => xs.forEach((x) => out.push(x));
+      const words = new Set(BANK);
+      BANK.filter(isNoun).forEach((w) => words.add(w.toLowerCase()));
+      words.forEach((w) => add(`Das Wort heißt ${w}.`));
+      [1, 2, 3].forEach((lv) => POOL[lv].forEach((t) => add(sayWord(t), `Ich vergleiche Buchstabe für Buchstabe: ${spell(t)}.`,
+        `Das ist das Blitzwort: ${t}.`, `Tipp: Das Blitzwort hat ${U.numberWord(t.length)} Buchstaben und fängt groß an.`,
+        `Tipp: Das Blitzwort hat ${U.numberWord(t.length)} Buchstaben.`)));
+      const letters = 'abcdefghijklmnopqrstuvwxyzäöüß'.split('');
+      letters.concat(letters.filter((c) => c !== 'ß').map((c) => c.toUpperCase())).forEach((c) => add(`Das ist ${letterName(c)}.`));
+      WRITE.forEach((w) => {
+        const chars = Array.from(w);
+        add(`Es heißt ${w}.`, `Das Wort heißt ${w}.`, `Merk dir dieses Wort: ${w}.`, `Hier steht ${w}.`, `Lege ${w} aus den Buchstaben.`,
+          `Lege das Wort ${w}.`, `Vergleiche: Oben und unten steht ${w}.`, `Ich schaue ins Wort: ${w} fängt mit ${letterNameDat(chars[0])} an.`);
+        for (let p = 1; p < chars.length; p++) add(`Ich schaue ins Wort: Nach ${spell(chars.slice(0, p).join(''))} kommt ${letterName(chars[p])}.`);
+      });
+      GAPS.forEach((g) => {
+        const [before, after] = g.t.split('_');
+        const fill = (w) => (before + w + after).replace(/\s+/g, ' ').trim();
+        [g.a].concat(g.d).forEach((w) => add(fill(w), `Hör mal: ${fill(w)}`));
+        add(`Ja, nur mit ${g.a} passt es!`, g.tip);
+      });
+      return Array.from(new Set(out));
     },
 
     async task(ctx) {

@@ -451,6 +451,25 @@ async function unit(env) {
       const open3 = b3.stations.filter((s) => s.state !== 'done').map((s) => s.key);
       add('Reise Teil 2: nur durchgespielte Grundlagen → Startklar nicht übersprungen, nur diese offen', !b3.skipped && !b3.opened && s3.chapter && s3.chapter.id === b3.id && open3.join() === 'rechnen@2,erstes-lesen@1', JSON.stringify({ c: s3.chapter && s3.chapter.id, open3 }));
       R.reset();
+      // Startklar: Silben bauen (buchstaben@6, Paket der zwölf) als Brücken-Station vor erstes-lesen@1
+      {
+        const st = R.summary('schule').chapters[0].stations;
+        const iB6 = st.findIndex((x) => x.game === 'buchstaben' && x.level === 6);
+        const iEL = st.findIndex((x) => x.game === 'erstes-lesen' && x.level === 1);
+        const iB4 = st.findIndex((x) => x.game === 'buchstaben' && x.level === 4);
+        const b6 = st[iB6];
+        const p1Key = b6 && b6.key;
+        const stateOf = () => R.summary('schule').chapters[0].stations[iB6].state;
+        const fresh = b6 ? stateOf() : null;
+        T.state('reise').done[p1Key] = 'tries';
+        const tried = b6 ? stateOf() : null;
+        T.state('reise').done[p1Key] = 'pass';
+        const passed = b6 ? stateOf() : null;
+        add('Reise Teil 2: Startklar mit Silben bauen nach den Buchstaben-Grundlagen, vor erstes-lesen@1; gilt als erledigt, wenn in Teil 1 bestanden',
+          iB6 > iB4 && iB4 >= 0 && iEL > iB6 && st.length <= 10 && b6.params && b6.params.letters && fresh !== 'done' && tried !== 'done' && passed === 'done',
+          JSON.stringify({ iB4, iB6, iEL, n: st.length, p1Key, fresh, tried, passed }));
+        R.reset();
+      }
       // Voraussetzungen (weich): erstes-lesen erst „bereit“ nach Buchstaben
       P.reset();
       const before = R.ready('erstes-lesen');
@@ -607,6 +626,184 @@ async function unit(env) {
       document.querySelectorAll('.overlay').forEach((o) => o.remove());
       E.stop();
       delete LT.games[PROBE];
+      P.reset();
+      // Vormach-Ansage nur, wenn es wirklich ein markiertes Ziel gibt
+      const runProbe = async (id, task, opts = {}) => {
+        LT.games[id] = { id, title: 'Probe', icon: '🧪', area: LT.games.zaehlen.area, type: 'tasks', rounds: 2, levels: 1, task };
+        P.reset();
+        said.length = 0;
+        LT.test.demo(true);
+        LT.test.start(id, 1);
+        const s = E.current;
+        const tq = performance.now();
+        while (!s.demoDone && !s.aborted && performance.now() - tq < 20000) await sleep(10);
+        const mid = { done: s.demoDone, shown: s.demoShown, results: s.results.length, demoClass: s.stage.classList.contains('is-demo'), finger: !!document.querySelector('.demo-finger'), schau: said.indexOf(D[0]), so: said.indexOf(D[1]), jetzt: said.indexOf(D[2]), frage: said.indexOf('Probe-Frage') };
+        if (opts.onMid) opts.onMid(s);
+        LT.test.demo(false);
+        let clicks = 0;
+        const tc = performance.now();
+        while (opts.play && s.results.length < 2 && !s.aborted && performance.now() - tc < 15000) {
+          const b = s.stage.querySelector('.probe-go');
+          if (b) { clicks++; b.dispatchEvent(new MouseEvent('click', { bubbles: true })); }
+          await sleep(30);
+          if (clicks > 6) break;
+        }
+        const end = { results: s.results.length, firstTry: s.results.filter((r) => r.firstTry).length, clicks, tasks: P.game(id).tasks };
+        document.querySelectorAll('.overlay').forEach((o) => o.remove());
+        E.stop();
+        delete LT.games[id];
+        return { mid, end };
+      };
+      const plainTask = (solver) => (ctx) => new Promise((res) => {
+        ctx.stage.replaceChildren();
+        const go = U.el('button.probe-go', { type: 'button' }, 'Los');
+        go.addEventListener('click', async () => { go.remove(); await ctx.correct(null, { praise: false }); res(); });
+        ctx.stage.append(go);
+        if (solver) ctx.testSolve(() => go.click());
+      });
+      for (const [label, solver] of [['ohne Ziel', false], ['nur Auto-Löser', true]]) {
+        const r = await runProbe('__demo-none', plainTask(solver), { play: true });
+        add(`Vormachen: Spiel ${label} → keine Vormach-Ansage, keine verlorene Aufgabe`,
+          r.mid.done && !r.mid.shown && r.mid.schau < 0 && r.mid.so < 0 && r.mid.jetzt < 0 && !r.mid.demoClass && !r.mid.finger
+            && r.end.clicks === 2 && r.end.results === 2 && r.end.firstTry === 2 && r.end.tasks === 2,
+          JSON.stringify(r));
+      }
+      // Ziel vorhanden: Ansage VOR der Frage der Aufgabe, dann vormachen (zählt nicht)
+      {
+        const r = await runProbe('__demo-ask', (ctx) => new Promise((res) => {
+          ctx.stage.replaceChildren();
+          const go = U.el('button.probe-go', { type: 'button' }, 'Los');
+          go.addEventListener('click', async () => { ctx.markTest(go, false); go.remove(); await ctx.correct(null, { praise: false }); res(); });
+          ctx.stage.append(go);
+          ctx.markTest(go);
+          ctx.say('Probe-Frage');
+        }), { play: true });
+        add('Vormachen: mit Ziel „Schau …“ vor der Frage, vorgemachte Aufgabe zählt nicht',
+          r.mid.done && r.mid.shown && r.mid.schau >= 0 && r.mid.frage > r.mid.schau && r.mid.so > r.mid.frage && r.mid.jetzt > r.mid.so && r.mid.results === 0
+            && r.end.clicks === 2 && r.end.results === 2 && r.end.tasks === 2,
+          JSON.stringify(r));
+      }
+      // Mehrschrittig: nächstes Ziel erscheint erst, wenn das Spiel fertig reagiert hat
+      {
+        const tapped = [];
+        const r = await runProbe('__demo-steps', (ctx) => new Promise((res) => {
+          ctx.stage.replaceChildren();
+          let n = 0;
+          const next = () => {
+            const b = U.el('button.probe-step', { type: 'button' }, String(n + 1));
+            b.addEventListener('click', async () => {
+              tapped.push(b.textContent);
+              ctx.markTest(b, false);
+              b.remove();
+              await new Promise((r2) => setTimeout(r2, 40)); // Spiel ist kurz beschäftigt
+              if (++n < 3) next();
+              else { await ctx.correct(null, { praise: false }); res(); }
+            });
+            ctx.stage.append(b);
+            ctx.markTest(b);
+          };
+          next();
+        }));
+        add('Vormachen: mehrschrittige Aufgabe – Flo zeigt jedes Ziel der Reihe nach',
+          r.mid.done && r.mid.shown && tapped.join() === '1,2,3' && r.mid.so >= 0 && r.mid.results === 0, JSON.stringify({ r, tapped }));
+      }
+      // Ziehen: markTest(teil, true, { to }) + ctx.demoStep(fn) – das Spiel führt Flos Schritt aus
+      {
+        const calls = [];
+        const r = await runProbe('__demo-drag', (ctx) => new Promise((res) => {
+          ctx.stage.replaceChildren();
+          const teil = U.el('div.probe-teil', {}, 'Teil');
+          const ablage = U.el('div.probe-ablage', {}, 'Ablage');
+          ctx.stage.append(teil, ablage);
+          const drop = async () => { ablage.append(teil); ctx.markTest(teil, false); await ctx.correct(null, { praise: false }); res(); };
+          ctx.demoStep(async (node, to) => { calls.push([node === teil, to === ablage]); await drop(); });
+          ctx.markTest(teil, true, { to: ablage });
+        }));
+        add('Vormachen: Ziehen über markTest({ to }) und ctx.demoStep',
+          r.mid.done && r.mid.shown && calls.length === 1 && calls[0][0] && calls[0][1] && r.mid.so >= 0, JSON.stringify({ r, calls }));
+      }
+      // Lange Aufgabe: ctx.demoEnough() nach dem ersten Schritt → „Jetzt du!“, Kind macht fertig
+      {
+        const tapped = [];
+        const r = await runProbe('__demo-enough', (ctx) => new Promise((res) => {
+          ctx.stage.replaceChildren();
+          let n = 0;
+          const next = () => {
+            const b = U.el('button.probe-step', { type: 'button' }, String(n + 1));
+            b.addEventListener('click', async () => {
+              tapped.push(b.textContent);
+              ctx.markTest(b, false);
+              b.remove();
+              ctx.demoEnough();
+              if (++n < 3) next();
+              else { await ctx.correct(null, { praise: false }); res(); }
+            });
+            ctx.stage.append(b);
+            ctx.markTest(b);
+          };
+          next();
+        }));
+        add('Vormachen: ctx.demoEnough() – Flo zeigt nur den ersten Schritt, dann „Jetzt du!“',
+          r.mid.done && r.mid.shown && tapped.join() === '1' && r.mid.so < 0 && r.mid.jetzt >= 0 && r.mid.results === 0, JSON.stringify({ r, tapped }));
+      }
+      // Stumme Vorführung vor dem Ziel (Melodie/Merkzeit: ctx.sleep) → Flo wartet, statt aufzugeben
+      {
+        let tapped = 0;
+        const r = await runProbe('__demo-silent', async (ctx) => {
+          ctx.stage.replaceChildren();
+          await ctx.sleep(6000);
+          await new Promise((res) => {
+            const go = U.el('button.probe-go', { type: 'button' }, 'Los');
+            go.addEventListener('click', async () => { tapped++; ctx.markTest(go, false); go.remove(); await ctx.correct(null, { praise: false }); res(); });
+            ctx.stage.append(go);
+            ctx.markTest(go);
+          });
+        });
+        add('Vormachen: stumme Vorführphase (ctx.sleep) vor dem Ziel → Flo wartet und macht vor',
+          r.mid.done && r.mid.shown && tapped === 1 && r.mid.so >= 0 && r.mid.results === 0, JSON.stringify({ r, tapped }));
+      }
+      // Nur Auto-Löser: nach dem (abgebrochenen) Vormachen bleibt der Löser für den Testmodus erhalten
+      {
+        let solverAfter = false;
+        const r = await runProbe('__demo-solver', (ctx) => new Promise((res) => {
+          ctx.stage.replaceChildren();
+          const go = U.el('button.probe-go', { type: 'button' }, 'Los');
+          go.addEventListener('click', async () => { go.remove(); await ctx.correct(null, { praise: false }); res(); });
+          ctx.stage.append(go);
+          ctx.testSolve(() => go.click());
+        }), { onMid: () => { solverAfter = typeof LT.test.solver === 'function'; } });
+        add('Vormachen: nur Auto-Löser → Löser bleibt danach für den Testmodus angemeldet',
+          r.mid.done && !r.mid.shown && solverAfter, JSON.stringify({ r, solverAfter }));
+      }
+      // Einführung in der Aufgabe (if (ctx.index === 0) ctx.say(INTRO)), Kacheln schon vorher
+      // markiert: Einführung kommt VOR „Schau …“, die Frage danach; nach „Jetzt du!“ keine
+      // zweite Einführung (die Frage aber schon), ctx.introDone/introOnce in der echten Aufgabe
+      {
+        const INTRO = 'Probe-Einführung: Das ist eine lange Erklärung für das Spiel.';
+        const INTRO2 = 'Probe-Einführung zwei: Auch die sagt Flo nur einmal am Anfang.';
+        const flags = [];
+        const r = await runProbe('__demo-intro', async (ctx) => {
+          ctx.stage.replaceChildren();
+          const go = U.el('button.probe-go', { type: 'button' }, 'Los');
+          ctx.stage.append(go);
+          ctx.markTest(go);
+          flags.push(ctx.introDone);
+          if (ctx.index === 0) await ctx.say(INTRO);
+          await ctx.introOnce(INTRO2);
+          await ctx.instruct('Probe-Frage: Tippe auf den Knopf, auf dem Los steht.');
+          await new Promise((res) => go.addEventListener('click', async () => { ctx.markTest(go, false); go.remove(); await ctx.correct(null, { praise: false }); res(); }));
+        }, { play: true });
+        const s = said.filter((t) => t !== '[F]');
+        const count = (t) => s.filter((x) => x === t).length;
+        const iIntro = s.indexOf(INTRO), iSchau = s.indexOf(D[0]), iFrage = s.indexOf('Probe-Frage: Tippe auf den Knopf, auf dem Los steht.');
+        const iJetzt = s.indexOf(D[2]);
+        const afterJetzt = s.slice(iJetzt + 1);
+        add('Vormachen: Einführung vor „Schau …“, Frage danach; nach „Jetzt du!“ keine zweite Einführung',
+          r.mid.shown && iIntro >= 0 && iIntro < iSchau && s.indexOf(INTRO2) < iSchau && iSchau < iFrage && iJetzt > iFrage
+            && count(INTRO) === 1 && count(INTRO2) === 1 && afterJetzt.includes('Probe-Frage: Tippe auf den Knopf, auf dem Los steht.')
+            && flags.join() === 'false,true,false' && r.end.results === 2,
+          JSON.stringify({ r, flags, s }));
+      }
       P.reset();
       LT.test.demo(true);
       LT.test.demo(false);

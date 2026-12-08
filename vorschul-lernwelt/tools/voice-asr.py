@@ -14,6 +14,10 @@ Aufruf:
   python3 tools/voice-asr.py --jobs jobs.json [--model small] [--max-err 0.35] [--json bericht.json]
   python3 tools/voice-asr.py --jobs jobs.json --no-asr        # nur Plausibilität
 jobs.json wie bei tts_generate.py: [["Text", "pfad.wav"], ...]
+Gedehnte Wörter („Mooond“, „Hör mal: Huuut.“ – ein Buchstabe 3× hintereinander):
+  verglichen wird ohne Buchstaben-Wiederholungen (Mooond ≙ Mond). Steht als drittes
+  Element die WAV des normal gesprochenen Worts dabei (["Mooond", "a.wav", "mond.wav"]),
+  muss die gedehnte Aufnahme mindestens --min-stretch (1,4) mal so lang sein.
 Das Modell (Standard „small“, ≈ 0,5 GB) lädt beim ersten Mal von Hugging Face.
 Exit-Code 1, wenn etwas auffällt – auffällige Sätze neu erzeugen (WAV löschen,
 tts_generate.py erneut starten; ggf. Text fürs Sprachmodell umformulieren) und erneut prüfen.
@@ -30,6 +34,7 @@ p.add_argument('--max-err', type=float, default=0.35)
 p.add_argument('--json', default=None, help='Bericht als JSON schreiben')
 p.add_argument('--no-asr', action='store_true', help='nur Plausibilitätsprüfung')
 p.add_argument('--all', action='store_true', help='auch unauffällige Sätze ausgeben')
+p.add_argument('--min-stretch', type=float, default=1.4, help='gedehnt : normal (Sprechdauer), wenn die normale WAV angegeben ist')
 a = p.parse_args()
 
 ONES = ['null', 'eins', 'zwei', 'drei', 'vier', 'fünf', 'sechs', 'sieben', 'acht', 'neun', 'zehn', 'elf', 'zwölf',
@@ -65,12 +70,32 @@ def lev(x, y):
     return prev[-1]
 
 
+STRETCHED = re.compile(r'([a-zäöüß])\1\1', re.I)
+
+
+def collapse(words):
+    return [re.sub(r'(.)\1+', r'\1', w) for w in words]
+
+
 def error_rate(ref, hyp):
     r, h = norm(ref), norm(hyp)
+    if STRETCHED.search(ref):  # gedehnt: Mooond ≙ Mond ≙ Moond
+        r, h = collapse(r), collapse(h)
     if len(r) <= 3:  # kurze Texte: Zeichenfehler (ein falsches Wort wäre sonst gleich 33–100 %)
         rs, hs = ' '.join(r), ' '.join(h)
         return lev(rs, hs) / max(1, len(rs)), 'CER'
     return lev(r, h) / max(1, len(r)), 'WER'
+
+
+def speech_secs(wav):
+    """Sprechdauer ohne Stille vorn/hinten (20-ms-Fenster über −45 dB relativ zur Spitze)."""
+    x, sr = sf.read(wav, dtype='float32', always_2d=True)
+    x = x.mean(axis=1)
+    win = max(1, int(sr * 0.02)); n = len(x) // win
+    if not n: return len(x) / sr
+    rms = np.sqrt(np.mean(x[: n * win].reshape(n, win) ** 2, axis=1))
+    idx = np.flatnonzero(rms > max(float(np.max(np.abs(x))), 1e-6) * 10 ** (-45 / 20))
+    return (idx[-1] - idx[0] + 1) * 0.02 if len(idx) else 0.0
 
 
 def plausibility(text, wav):
@@ -136,9 +161,15 @@ if not a.no_asr:
         print(asr_note, file=sys.stderr)
 
 report = []
-for text, wav in jobs:
+for job in jobs:
+    text, wav = job[0], job[1]
     issues, dur = plausibility(text, wav)
     r = {'text': text, 'wav': wav, 'duration': round(dur, 2) if dur else dur, 'issues': issues}
+    if len(job) > 2 and job[2] and dur and os.path.exists(job[2]):
+        ratio = speech_secs(wav) / max(0.05, speech_secs(job[2]))
+        r['stretch'] = round(ratio, 2)
+        if ratio < a.min_stretch:
+            issues.append(f'kaum gedehnt ({ratio:.2f}× so lang wie das normale Wort, mindestens {a.min_stretch}×)')
     if model is not None and dur and dur >= 0.15:
         segs, _ = model.transcribe(load16k(wav), language='de', beam_size=5, vad_filter=False, condition_on_previous_text=False)
         hyp = ' '.join(s.text.strip() for s in segs).strip()

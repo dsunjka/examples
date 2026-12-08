@@ -358,7 +358,6 @@
       const cur = words();
       const orderOk = valid.some((v) => v.every((w, i) => w === cur[i]));
       const punctOk = level !== 4 || (punct && punct._p === tgt);
-      const built = sentenceOf(cur, level === 4 ? punct._p : '.');
       if (orderOk && punctOk) {
         done = true; mark();
         train.classList.add('sat-go');
@@ -397,7 +396,8 @@
         tip = vary('mid', ['Der Anfang stimmt schon! Was passt danach?', 'Fast! Der Anfang ist richtig. Lies weiter: Was kommt dann?']);
       }
       if (nw === 1) {
-        await ctx.say(`Flo liest: ${built}`);
+        // Wort für Wort vorlesen: so bleibt jede Reihenfolge mit endlich vielen Aufnahmen sprechbar
+        await ctx.say(['Flo liest Wort für Wort.'].concat(cur.map((w) => `${cap(w)}.`)).join(' '));
         if (!ctx.active) return;
         await ctx.say(tip);
       } else if (nw === 2) {
@@ -722,6 +722,9 @@
     Hase: 'der', Möhre: 'die', Zoo: 'der', Ball: 'der', Tür: 'die', Hunger: 'der', Erdbeeren: 'die', Fußball: 'der',
     Kind: 'das', Blume: 'die', Vogel: 'der', Baum: 'der', Junge: 'der', Stall: 'der', Wiese: 'die', Sonne: 'die',
     Baby: 'das', Teddy: 'der', Mond: 'der', Schneemann: 'der',
+    Bild: 'das', Blumen: 'die', Bücher: 'die', Eis: 'das', Hose: 'die', Pizza: 'die', Rad: 'das', Suppe: 'die',
+    Zeitung: 'die', Äpfel: 'die', Mama: 'die', Oma: 'die', Papa: 'der', Opa: 'der', Lea: 'die', Mia: 'die',
+    Tim: 'der', Ben: 'der', Flo: 'der', Bus: 'der', Schuh: 'der', Tee: 'der', Kuchen: 'der',
   };
   const artOf = (w) => ART[w] || 'der';
 
@@ -746,6 +749,46 @@
         'Fehler finden: kleiner Satzanfang, kleines Namenwort, großes Tunwort oder falsches Satzzeichen – Niveau Ende Klasse 1',
       ],
       tip: 'Spielen Sie „Satz-Zug“ mit Zetteln: Jedes Wort auf eine Karte, Ihr Kind legt den Satz und liest ihn vor. Fragen Sie: „Wer tut etwas? Was tut er?“ Für die Großschreibung hilft die Probe: „Passt der, die oder das davor? Dann ist es ein Namenwort.“',
+    },
+
+    /** Alle Sätze, die zur Laufzeit aus den Satz- und Wortlisten zusammengesetzt werden. */
+    speechTexts() {
+      const out = [];
+      const add = (...xs) => xs.forEach((x) => out.push(x));
+      add('Flo liest Wort für Wort.');
+      const sents = [];
+      L1.concat(L2).forEach((x) => [x.w].concat(x.alt || []).forEach((w) => sents.push([w, '.'])));
+      L3.forEach((x) => { sents.push([x.w, x.t]); sents.push([x.w, x.t === '.' ? '?' : '.']); });
+      L4POOL.forEach((x) => [x.w].concat(x.alt || []).forEach((w) => sents.push([w, x.t])));
+      L4N.forEach((x) => sents.push([x.w, '.']));
+      sents.forEach(([w, t]) => { const st = sentenceOf(w, t); add(st, `Hör mal: ${st}`); });
+      L4N.forEach((x) => {
+        const names = x.w.filter((w, k) => k > 0 && isNounBase(w));
+        if (names.length > 1) add(names.map((n) => `${artOf(n)} ${n}`).join(', ') + '.');
+      });
+      [2, 3].forEach((n) => add(`${NUMW[n]} Namenwörter sind noch klein.`));
+      const words = new Set(DISTRACT.concat(W_WORDS));
+      const starts = new Set(sents.map(([w]) => w[0]));
+      [L1, L2, L3, L4, L4N].forEach((list) => list.forEach((x) => x.w.forEach((w) => words.add(w))));
+      words.forEach((w) => {
+        const C = cap(w);
+        const l = low(w);
+        add(`${w}.`, `${C}.`, `${l}.`);
+        if (starts.has(w)) add(`Am Satzanfang schreiben wir groß: ${C}.`, `${C} steht am Satzanfang.`,
+          `${C} steht am Satzanfang und ist groß.`, `Schau mal auf das erste Wort: ${C}.`);
+        if (W_WORDS.includes(w)) add(`Du hast das Fragewort ${C} entdeckt.`);
+        if (!isNounBase(w)) add(`${l} ist klein geschrieben.`, `${C} ist kein Namenwort.`);
+        if (DISTRACT.includes(w)) add(`Das Wort ${w} passt nicht in diesen Satz.`);
+        if (isNounBase(w)) {
+          add(`${artOf(w)} ${w}.`, `${w} ist ein Namenwort.`, `Man kann sagen: ${artOf(w)} ${w}.`, `Hör mal: ${artOf(w)} ${w}.`,
+            `${w} ist ein Namenwort und groß geschrieben.`);
+        } else if (BEGLEITER.includes(w)) {
+          add(`${w} ist ein Begleiter.`);
+        } else {
+          add(`der ${w}?`, `die ${w}?`, `das ${w}?`, `Mach die Probe: der ${w}?`, `Also bleibt ${w} klein.`);
+        }
+      });
+      return Array.from(new Set(out));
     },
 
     async task(ctx) {

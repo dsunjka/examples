@@ -440,11 +440,21 @@
     /* Nächster richtiger Schritt (Testmodus und Flos Vormachen): erst die Zehner, dann die
        Einer, dann „Fertig“ – nach jedem Tippen wandert die Markierung weiter. */
     let armed = false;
+    let handedOver = false; // Vormachen: Übergabe-Satz schon gesagt
     function remark() {
       [zPlus, zMinus, ePlus, eMinus, check].forEach((b) => ctx.markTest(b, false));
       if (!armed || finished) return;
       const next = z < tz ? zPlus : z > tz ? zMinus : e < te ? ePlus : e > te ? eMinus : check;
       ctx.markTest(next);
+      // Vormachen: Zehner stimmen, viele Einer fehlen noch → Flo hört auf, das Kind baut fertig.
+      // Kurz sagen, was Flo gemacht hat und was das Kind macht (danach „Jetzt du!“ der Engine).
+      if (z === tz && Math.abs(e - te) > 2) {
+        ctx.demoEnough();
+        if (!handedOver && tz === 1 && ctx.stage.classList.contains('is-demo')) {
+          handedOver = true;
+          ctx.say('Den Zehner habe ich gelegt. Die Einer legst du.');
+        }
+      }
     }
     async function bundle() {
       busy = true;

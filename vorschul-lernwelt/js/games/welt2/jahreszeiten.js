@@ -381,6 +381,41 @@
       ],
       tip: 'Sprechen Sie morgens über den Tag: „Heute ist Dienstag – morgen ist Mittwoch, da ist Turnen.“ Ein Wochenplan mit Bildern an der Kühlschranktür und ein Jahreszeiten-Baum, den Sie gemeinsam immer wieder anschauen, machen Zeit greifbar.',
     },
+    /** Alle Sätze, die zur Laufzeit aus Jahreszeiten, Tageszeiten und Wochentagen zusammengesetzt werden. */
+    speechTexts() {
+      const out = [];
+      const add = (...xs) => xs.forEach((x) => out.push(x));
+      W.SEASONS.forEach((s, k) => {
+        const next = W.SEASONS[(k + 1) % 4];
+        add(`Das ist der ${s.name}.`, `Es ist ${s.name}.`, `Was passt zum ${s.name}?`, `Wir suchen etwas für den ${s.name}.`,
+          `Welche Jahreszeit kommt vor dem ${s.name}?`, `Gerade ist ${s.name}.`, `Welche Jahreszeit kommt nach dem ${s.name}?`,
+          `Vor dem ${next.name} kommt der ${s.name}.`, `Nach dem ${s.name} kommt der ${next.name}.`,
+          `Richtig! Vor dem ${next.name} kommt der ${s.name}.`, `Richtig! Nach dem ${s.name} kommt der ${next.name}.`,
+          `Schau: Vor dem ${next.name} kommt der ${s.name}.`, `Schau: Nach dem ${s.name} kommt der ${next.name}.`,
+          `Der ${s.name} kommt vor dem ${next.name}.`, `Der ${next.name} kommt nach dem ${s.name}.`,
+          `Wir suchen die Jahreszeit vor dem ${s.name}.`, `Wir suchen die Jahreszeit nach dem ${s.name}.`);
+      });
+      SEASON_ITEMS.concat(DAY_ITEMS).forEach((x) => {
+        if (x.a) add(`Schau: ${x.a}`);
+        if (x.q) add(`Hör noch mal: ${x.q}`);
+      });
+      W.DAYTIMES.forEach((d) => add(`Das ist ${d.id === 'nacht' ? 'die' : 'der'} ${d.name}.`, `Es ist ${d.name}.`,
+        `Was machst du ${d.dat}?`, `Was machst du immer ${d.dat}?`));
+      DAYS.forEach((day, k) => {
+        const nx = DAYS[mod7(k + 1)];
+        add(day, `Welcher Tag kommt nach ${day}?`, `Welcher Tag kommt vor ${day}?`, `Stell dir vor, heute ist ${day}.`,
+          `Richtig! Nach ${day} kommt ${nx}.`, `Richtig! Vor ${nx} kommt ${day}.`, `Nach ${day} kommt ${nx}.`, `Vor ${nx} kommt ${day}.`,
+          `Richtig! Wenn heute ${day} ist, dann ist morgen ${nx}.`, `Richtig! Wenn heute ${nx} ist, dann war gestern ${day}.`,
+          `Welcher Waggon steht direkt hinter ${day}?`, `Welcher Waggon steht direkt vor ${day}?`,
+          `Welcher Tag kommt direkt nach ${day}?`, `Welcher Tag kommt direkt vor ${day}?`,
+          `${nx} kommt nach ${day}.`, `${day} kommt vor ${nx}.`, `Wir suchen den Tag nach ${day}.`, `Wir suchen den Tag vor ${day}.`,
+          `Wir suchen den Tag vor ${day}.`);
+        if (k < 5) add(`Am ${day} gehen viele Kinder in den Kindergarten.`, `${day} gehört nicht zum Wochenende.`);
+        else add(`Richtig! ${day} gehört zum Wochenende.`, `Schau: ${day} ist ein Tag vom Wochenende.`);
+      });
+      return Array.from(new Set(out));
+    },
+
     async task(ctx) {
       if (ctx.taskLevel === 1) return taskSeasons(ctx);
       if (ctx.taskLevel === 2) return taskDay(ctx);

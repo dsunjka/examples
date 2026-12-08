@@ -524,6 +524,31 @@
       tip: 'Gehen Sie auf „Formen-Jagd“: Welche Kreise, Rechtecke und Dreiecke findet Ihr Kind in der Küche oder auf dem Spielplatz? Fragen Sie nach: „Woran erkennst du das?“ (Ecken zählen!). Auch Legen mit Bauklötzen oder Ausstechformen festigt die Formen.',
     },
 
+    /** Alle Sätze mit Formen und Dingen – für die Aufnahmeliste (tools/collect-speech.js). */
+    speechTexts() {
+      const out = [];
+      const add = (t) => { if (t && !out.includes(t)) out.push(t); };
+      Object.keys(FM.SHAPES).forEach((k) => {
+        const fact = FM.SHAPES[k].fact;
+        [`Tippe auf ${FM.acc(k)}!`, `Wo ist ${FM.def(k)}?`, `Finde ${FM.acc(k)}!`, `Richtig, das ist ${FM.def(k)}!`, `Richtig, ${FM.def(k)}!`,
+          `Das ist ${FM.indef(k)}.`, `Wir suchen ${FM.acc(k)}.`, `Schau, hier ist ${FM.def(k)}.`, `Schau, hier ist noch ${FM.indef(k)}.`,
+          `Auch gedreht bleibt ${FM.indef(k)} ${FM.indef(k)}!`, `Finde alle ${FM.plural(k)}!`, `Finde alle ${FM.plural(k)}.`,
+          `Wir suchen ${FM.plural(k)}.`, `Super! Du hast beide ${FM.plural(k)} gefunden!`, fact].forEach(add);
+        for (let n = 3; n <= 8; n++) add(`Super! Du hast alle ${FM.nw(n)} ${FM.plural(k)} gefunden!`);
+      });
+      for (let n = 1; n <= 8; n++) add(`Es sind ${FM.nw(n)}.`);
+      THINGS.forEach((t) => {
+        add(`Das ist ${indefNom(t)}.`);
+        add(`Welche Form hat ${t.a} ${t.w}?`);
+        add(`Schau dir ${defAcc(t)} noch mal genau an.`);
+        add(t.say);
+        add(`Schau: ${t.say}`);
+        add(`Richtig! ${t.say}`);
+      });
+      PICTURES.forEach((p) => add(p.intro));
+      return out;
+    },
+
     async task(ctx) {
       if (ctx.taskLevel <= 3) return tapShape(ctx);
       if (ctx.taskLevel === 4) return everyday(ctx);

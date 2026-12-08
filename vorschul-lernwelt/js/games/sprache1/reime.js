@@ -124,6 +124,9 @@
     }
     return out;
   }
+  /** Zwei Wörter, die sich nicht reimen: einzeln nennen (statt „Maus – Kuh.“ – das gäbe
+      tausende Paare), dann die Erklärung. Jeder Satz ist eine ganze Aufnahme. */
+  const differ = (a, b) => `${a}. ${b}. Das klingt am Ende anders.`;
   const join = (list) => (list.length <= 1 ? list.join('') : list.slice(0, -1).join(', ') + ' und ' + list[list.length - 1]);
 
   /** Bilder zeigen, Frage vorlesen, Bilder benennen, dann antworten lassen. */
@@ -175,7 +178,7 @@
         `Super! ${target.w} und ${it.x.w} klingen am Ende gleich.`,
       ]), `Richtig, du hast genau auf das Ende gehört: ${target.w} – ${it.x.w}.`),
       // Hilfe-Leiter: Klangvergleich → Denkanstoß (aufs Ende hören) → vormachen
-      explain: (it) => `${target.w} – ${it.x.w}. Das klingt am Ende anders.`,
+      explain: (it) => differ(target.w, it.x.w),
       hintSay: () => `Sprich die Wörter leise nach und hör genau auf das Ende: ${target.w}.`,
       modelSay: () => `Schau: ${target.w} – ${rhyme.w}. Beide klingen am Ende gleich. Das reimt sich!`,
       onCorrect: () => LT.ui.animate(card, 'joy'),
@@ -195,10 +198,11 @@
     let odd = distractors(g.v, 1, (y) => y.n === len, [gi])[0] || distractors(g.v, 1, () => true, [gi])[0];
     const items = rhymers.concat([odd]).map((x) => ({ content: x.e, say: x.w, correct: x === odd, x }));
     ctx.stage.appendChild(el('div.s1-head', U.emoji('👂'), el('span', 'Was reimt sich nicht?')));
-    const names = rhymers.map((x) => x.w);
+    // in fester Reihenfolge (wie in der Reimgruppe) → endlich viele ganze Sätze (speechTexts)
+    const names = g.items.filter((x) => rhymers.includes(x)).map((x) => x.w);
     await askChoices(ctx, items, 'Hör gut zu! Welches Wort reimt sich nicht?', {
       correctSay: () => S.proc(ctx, S.vary('reime-odd-ok', [
-        `Richtig! ${join(names)} reimen sich – ${odd.w} nicht.`,
+        `Richtig! ${join(names)} reimen sich. ${odd.w} reimt sich nicht.`,
         `Genau! ${odd.w} klingt am Ende anders.`,
       ]), `Richtig, du hast genau auf das Ende gehört: ${odd.w} reimt sich nicht.`),
       explain: (it) => {
@@ -310,7 +314,7 @@
           missed.add(a._c.g);
           missed.add(b._c.g);
           // Stufe 1: Klangvergleich
-          await ctx.wrong(null, { say: `${a._c.w} – ${b._c.w}. Das klingt am Ende anders.` });
+          await ctx.wrong(null, { say: differ(a._c.w, b._c.w) });
           LT.ui.animate(a, 'shake');
           LT.ui.animate(b, 'shake');
           a.classList.remove('s1-sel');
@@ -362,6 +366,48 @@
         'Stufe 5: Reimpaare finden – 6 Bilder, je zwei reimen sich',
       ],
       tip: 'Reimen Sie im Alltag: „Ich kenne ein Wort, das reimt sich auf Maus …“ Lesen Sie Reimgeschichten und Kinderverse vor und lassen Sie Ihr Kind das letzte Reimwort ergänzen. Auch Quatschreime („Tisch – Wisch – Pisch“) sind ausdrücklich erlaubt: Sie zeigen, dass Ihr Kind auf den Klang achtet!',
+    },
+
+    /** Alle Sätze mit Wörtern (Reimpaare, Erklärungen, Lob) – für die Aufnahmeliste. */
+    speechTexts() {
+      const out = [];
+      const add = (t) => { if (t && !out.includes(t)) out.push(t); };
+      ALL.forEach((x) => {
+        add(x.w); add(x.w + '.');
+        add(`Was reimt sich auf ${x.w}?`);
+        add(`Sprich die Wörter leise nach und hör genau auf das Ende: ${x.w}.`);
+        add(`${x.w} klingt am Ende anders.`);
+        add(`Genau! ${x.w} klingt am Ende anders.`);
+        add(`${x.w} reimt sich nicht.`);
+        add(`Richtig, du hast genau auf das Ende gehört: ${x.w} reimt sich nicht.`);
+      });
+      add('Das klingt am Ende anders.');
+      GROUPS.forEach((g) => {
+        const it = g.items;
+        it.forEach((a) => it.forEach((b) => {
+          if (a === b) return;
+          const A = a.w, B = b.w;
+          add(`Richtig! ${A} reimt sich auf ${B}.`);
+          add(`Genau! ${A} – ${B}. Das reimt sich!`);
+          add(`Super! ${A} und ${B} klingen am Ende gleich.`);
+          add(`Richtig, du hast genau auf das Ende gehört: ${A} – ${B}.`);
+          add(`Schau: ${A} – ${B}. Beide klingen am Ende gleich. Das reimt sich!`);
+          add(`Schau: ${A} – ${B}. Beide klingen am Ende gleich. Tippe ${B} an!`);
+          add(`${A} – ${B}. Das reimt sich!`);
+          add(`${A} – ${B}. Die zwei reimen sich. Wir suchen das Wort, das am Ende anders klingt.`);
+        }));
+        // Teilgruppen (2 oder 3 Wörter) in Gruppenreihenfolge
+        const subsets = [];
+        for (let m = 1; m < (1 << it.length); m++) {
+          const sub = it.filter((x, i) => m & (1 << i));
+          if (sub.length >= 2 && sub.length <= 3) subsets.push(sub.map((x) => x.w));
+        }
+        subsets.forEach((names) => {
+          add(`${join(names)} reimen sich.`);
+          add(`Schau: ${join(names)} reimen sich.`);
+        });
+      });
+      return out;
     },
 
     async task(ctx) {

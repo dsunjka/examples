@@ -90,11 +90,13 @@
     w._units = node._units;
     return w;
   }
-  /** Sprechbare Mengenangabe passend zur Darstellung */
-  function qtyPhrase(rep, v, env) {
+  /** Sprechbare Mengenangabe passend zur Darstellung. Bei Dingen (Äpfel, Autos …) null:
+      „sieben Äpfel“ gäbe zu viele verschiedene Sätze für ganze Aufnahmen (speechTexts) –
+      dort sagt Flo nur die Zahl. */
+  function qtyPhrase(rep, v) {
     if (v === 0) return 'gar nichts';
     if (rep === 'hands') return v === 1 ? 'ein Finger' : `${nw(v)} Finger`;
-    if (rep === 'objects') return Z.count(v, env.thing);
+    if (rep === 'objects') return null;
     if (rep === 'twenty' && v === 20) return 'zwei volle Zehnerfelder';
     if (rep === 'twenty' && v > 10) return `zehn und ${nw(v - 10)}`;
     if (rep === 'twenty' && v === 10) return 'ein volles Zehnerfeld, also zehn';
@@ -272,6 +274,61 @@
       tip: 'Gehen Sie auf Zahlen-Detektivjagd: Hausnummern, Preisschilder, Autokennzeichen, die Fernbedienung oder Kalender. Fragen Sie: „Wo siehst du eine Sieben?“ und lassen Sie Ihr Kind danach sieben Dinge holen.',
     },
 
+    /** Alle Sätze mit Zahlen (0–20, Zahlendreher bis 91) – für die Aufnahmeliste. */
+    speechTexts() {
+      const out = [];
+      const add = (t) => { if (t && !out.includes(t)) out.push(t); };
+      const N = U.range(0, 20);
+      const K = N.concat([31, 41, 51, 61, 71, 81, 91]);
+      const REPS = ['dice', 'hands', 'frame', 'twenty'];
+      K.forEach((k) => {
+        add(NW(k));
+        add(`Das ist die ${NW(k)}.`);
+        add(`${NW(k)} passt nicht. Schau genau: Da ist gar nichts.`);
+        (k === 0 ? ['mehr'] : ['weniger', 'mehr']).forEach((d) => add(`${NW(k)} passt nicht. Es sind ${d} als ${nw(k)}.`));
+      });
+      add(`Das ist die Sechs. ${BELLY}`);
+      add(`Das ist die Neun. ${BELLY}`);
+      N.forEach((n) => {
+        const note = writeNote(n);
+        add(thereAre(n));
+        add(`Wo ist die ${NW(n)}?`);
+        add(`Hör gut zu! Wo ist die ${NW(n)}? Tippe sie an.`);
+        add(`Wir suchen die ${NW(n)}.`);
+        add(`Hier ist die ${NW(n)}. Tipp sie an.`);
+        add(digitHintSay(n));
+        add(`Richtig, das ist die ${NW(n)}!${n >= 10 || n === 0 ? ' ' + note : ''}`);
+        add(`Richtig, das ist die ${NW(n)}!`);
+        if (n >= 13 && n <= 19) add(`Vorsicht! Bei ${nw(n)} hörst du zuerst die ${NW(n - 10)}. Aber vorne steht die Eins für die Zehn.`);
+        if (n === 0) ['In der Lupe steht die Null.', 'Wir suchen null, also gar nichts.', 'Such das Bild, auf dem gar nichts ist.'].forEach(add);
+        if (n > 0) {
+          add(`In der Lupe steht die ${NW(n)}.`);
+          add(`Wir suchen ${nw(n)}.`);
+          add(`Wo siehst du ${nw(n)}? Tippe auf das Bild.`);
+          add(`Schau, hier sind ${nw(n)}. Ich zähle:`);
+          if (n === 1) add('Schau, hier ist genau eins.', 'Richtig! Das ist genau eins.');
+          add(`Richtig! Das ist die ${NW(n)}.`);
+          add(`Richtig, du hast genau hingeschaut! Das ist die ${NW(n)}.`);
+          add(`Richtig! Das sind ${nw(n)}.`);
+          add('Wir zählen zusammen bis ' + nw(n) + '.');
+          add(`So sieht die ${NW(n)} aus.`);
+          if (n > 10 && n < 20) add(`${NW(n)} ist zehn und ${nw(n - 10)}. ${note}`);
+          REPS.filter((r) => validRep(r, n)).forEach((r) => {
+            const ph = qtyPhrase(r, n);
+            add(`Richtig! Das ist die ${NW(n)} – ${ph}.`);
+            if (n > 10) add(`Richtig! Das sind ${nw(n)}: ${ph}.`);
+            add(`Richtig! Das ${n <= 1 || (r === 'twenty' && n === 10) ? 'ist' : 'sind'} ${ph}.`);
+            add(`Richtig, du hast genau hingeschaut! ${U.cap(ph)}, das ist die ${NW(n)}.`);
+            add(`Richtig! ${U.cap(ph)} – das ist die ${NW(n)}.`);
+          });
+        }
+      });
+      add('Zwanzig sind zwei volle Zehnerfelder. ' + writeNote(20));
+      const units = ['Finger', 'Punkte'].concat(Z.countables().map((w) => w.p));
+      units.forEach((u) => add(`Wie viele ${u} sind das? Tippe auf die passende Zahl.`));
+      return out;
+    },
+
     async task(ctx) {
       const lv = ctx.taskLevel;
       const cfg = LEVELS[lv] || LEVELS[1];
@@ -384,9 +441,10 @@
             }
           },
           correctSay: (item) => {
-            const ph = qtyPhrase(item.rep, n, env);
-            if (type === 'digit-qty') return `Richtig! Das ist die ${NW(n)} – ${ph}.`;
+            const ph = qtyPhrase(item.rep, n);
             if (n === 0) return 'Richtig! Da ist gar nichts – das ist null.';
+            if (!ph) return type === 'digit-qty' ? `Richtig! Das ist die ${NW(n)}.` : n === 1 ? 'Richtig! Das ist genau eins.' : `Richtig! Das sind ${nw(n)}.`;
+            if (type === 'digit-qty') return `Richtig! Das ist die ${NW(n)} – ${ph}.`;
             if (n > 10) return `Richtig! Das sind ${nw(n)}: ${ph}.`;
             const verb = n <= 1 || (item.rep === 'twenty' && n === 10) ? 'ist' : 'sind';
             return `Richtig! Das ${verb} ${ph}.`;
@@ -421,9 +479,13 @@
             await countQty(ctx, qty, n);
           }
         },
-        correctSay: () => (ctx.wrongCount === 0 && n > 0 && U.chance(0.3)
-          ? `Richtig, du hast genau hingeschaut! ${U.cap(qtyPhrase(rep, n, env))}, das ist die ${NW(n)}.`
-          : `Richtig! ${U.cap(qtyPhrase(rep, n, env))} – das ist die ${NW(n)}.`),
+        correctSay: () => {
+          const ph = qtyPhrase(rep, n);
+          if (ctx.wrongCount === 0 && n > 0 && U.chance(0.3)) {
+            return ph ? `Richtig, du hast genau hingeschaut! ${U.cap(ph)}, das ist die ${NW(n)}.` : `Richtig, du hast genau hingeschaut! Das ist die ${NW(n)}.`;
+          }
+          return ph ? `Richtig! ${U.cap(ph)} – das ist die ${NW(n)}.` : `Richtig! Das ist die ${NW(n)}.`;
+        },
       });
       await ctx.sleep(400);
     },

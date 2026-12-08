@@ -37,7 +37,9 @@
      Jede Szene: Emoji, Singular/Plural, Genus (für ein/eine/einen), Hintergrund,
      Animation beim Dazukommen (in) und Weggehen (out) und Satzbausteine.
      s.nom(n) → „ein Vogel“ / „3 Vögel“, s.acc(n) → „einen Apfel“ / „3 Äpfel“,
-     p = Person { n: Name, g } – nur für Szenen mit handelnder Person.             */
+     p = Person { n: Name, g } – nur für Szenen mit handelnder Person (fest je Szene: who).
+     Zahlen werden als Wörter gesprochen; mit fester Person bleibt die Zahl der Sätze
+     endlich → alle sind über speechTexts() als ganze Aufnahmen vorhanden.          */
   const SCENES = [
     {
       id: 'voegel', e: '🐦', sg: 'Vogel', pl: 'Vögel', g: 'm', bg: 'ast', in: 'fly', out: 'fly',
@@ -52,25 +54,25 @@
       minus: (b, s) => `Dann ${v(b, 'schwimmt', 'schwimmen')} ${s.nom(b)} weg.`,
     },
     {
-      id: 'aepfel', e: '🍎', sg: 'Apfel', pl: 'Äpfel', g: 'm', bg: 'korb', in: 'drop', out: 'up', person: true,
+      id: 'aepfel', e: '🍎', sg: 'Apfel', pl: 'Äpfel', g: 'm', bg: 'korb', in: 'drop', out: 'up', person: true, who: { n: 'Mama', g: 'f' },
       start: (a, s) => `Im Korb ${v(a, 'liegt', 'liegen')} ${s.nom(a)}.`,
       plus: (b, s, p) => `Dann legt ${p.n} ${s.acc(b)} dazu.`,
       minus: (b, s, p) => `Dann nimmt ${p.n} ${s.acc(b)} heraus.`,
     },
     {
-      id: 'kekse', e: '🍪', sg: 'Keks', pl: 'Kekse', g: 'm', bg: 'teller', in: 'drop', out: 'eat', person: true,
+      id: 'kekse', e: '🍪', sg: 'Keks', pl: 'Kekse', g: 'm', bg: 'teller', in: 'drop', out: 'eat', person: true, who: { n: 'Opa', g: 'm' },
       start: (a, s) => `Auf dem Teller ${v(a, 'liegt', 'liegen')} ${s.nom(a)}.`,
       plus: (b, s, p) => `Dann legt ${p.n} ${s.acc(b)} dazu.`,
       minus: (b, s, p) => `Dann isst ${p.n} ${s.acc(b)}.`,
     },
     {
-      id: 'erdbeeren', e: '🍓', sg: 'Erdbeere', pl: 'Erdbeeren', g: 'f', bg: 'schuessel', in: 'drop', out: 'eat', person: true,
+      id: 'erdbeeren', e: '🍓', sg: 'Erdbeere', pl: 'Erdbeeren', g: 'f', bg: 'schuessel', in: 'drop', out: 'eat', person: true, who: { n: 'Lena', g: 'f' },
       start: (a, s) => `In der Schüssel ${v(a, 'liegt', 'liegen')} ${s.nom(a)}.`,
       plus: (b, s, p) => `Dann legt ${p.n} ${s.acc(b)} dazu.`,
       minus: (b, s, p) => `Dann isst ${p.n} ${s.acc(b)}.`,
     },
     {
-      id: 'ballons', e: '🎈', sg: 'Luftballon', pl: 'Luftballons', g: 'm', bg: 'himmel', in: 'rise', out: 'float', person: true,
+      id: 'ballons', e: '🎈', sg: 'Luftballon', pl: 'Luftballons', g: 'm', bg: 'himmel', in: 'rise', out: 'float', person: true, who: { n: 'Ben', g: 'm' },
       start: (a, s, p) => `${p.n} hat ${s.acc(a)}.`,
       plus: (b, s, p) => `Dann bekommt ${Z.pron(p)} ${s.acc(b)} dazu.`,
       minus: (b, s) => `Dann ${v(b, 'fliegt', 'fliegen')} ${s.nom(b)} weg.`,
@@ -125,7 +127,7 @@
       minus: (b, s) => `Dann ${v(b, 'fliegt', 'fliegen')} ${s.nom(b)} weg.`,
     },
     {
-      id: 'muscheln', e: '🐚', sg: 'Muschel', pl: 'Muscheln', g: 'f', bg: 'strand', in: 'drop', out: 'up', person: true,
+      id: 'muscheln', e: '🐚', sg: 'Muschel', pl: 'Muscheln', g: 'f', bg: 'strand', in: 'drop', out: 'up', person: true, who: { n: 'Mia', g: 'f' },
       start: (a, s, p) => `${p.n} hat ${s.acc(a)} gesammelt.`,
       plus: (b, s, p) => `Dann findet ${Z.pron(p)} noch ${s.acc(b)}.`,
       minus: (b, s, p) => `Dann verschenkt ${Z.pron(p)} ${s.acc(b)}.`,
@@ -161,6 +163,17 @@
     '5+': pairsPlus(3, 10),
     '5-': pairsMinus(3, 10, 6),
   };
+
+  /** Rechnung sprechen: „drei plus zwei gleich fünf.“ / mit '?' „… gleich wie viel?“ */
+  const eqSay = (t, q) => `${Z.Word(t.a)} ${t.op === '+' ? 'plus' : 'minus'} ${Z.word(t.b)} gleich ${q ? 'wie viel?' : Z.word(t.c) + '.'}`;
+  /** Bestätigung je Stufe (Zahlen als Wörter). */
+  function okSay(t, level, scene) {
+    const W = Z.Word, w = Z.word;
+    if (level === 1) return `Richtig! ${W(t.a)} und ${w(t.b)} sind zusammen ${w(t.c)}.`;
+    if (level === 3) return t.c === 1 ? `Genau! Jetzt ist nur noch ${Z.nom(1, scene)} da.` : `Genau! Jetzt sind noch ${w(t.c)} ${scene.pl} da.`;
+    if (level === 4) return `Genau, noch ${w(t.c)}! ${eqSay(t)}`;
+    return `Richtig! ${eqSay(t)}`;
+  }
 
   const INTRO = {
     1: 'Hier kommen Rechengeschichten! Hör gut zu und schau genau hin.',
@@ -227,11 +240,52 @@
       tip: 'Erfinden Sie Rechengeschichten im Alltag: „Auf dem Teller liegen 4 Erdbeeren. Du isst eine. Wie viele sind noch da?“ Lassen Sie Ihr Kind mit Fingern, Bausteinen oder Nudeln nachspielen – erst handeln, dann rechnen.',
     },
 
+    /** Alle Sätze der Geschichten, Rechnungen und Rückmeldungen – für die Aufnahmeliste. */
+    speechTexts() {
+      const out = [];
+      const add = (t) => { if (t && !out.includes(t)) out.push(t); };
+      const oops = ['Hmm, noch nicht.', 'Nicht ganz.', 'Oh, noch nicht ganz.'];
+      oops.forEach(add);
+      SCENES.forEach((scene) => {
+        const p = scene.who || null;
+        const s = { nom: (n) => Z.nom(n, scene), acc: (n) => Z.acc(n, scene) };
+        for (let n = 1; n <= 10; n++) { add(scene.start(n, s, p)); add(scene.plus(n, s, p)); add(scene.minus(n, s, p)); }
+        add(scene.question ? scene.question(s, p) : `Wie viele ${scene.pl} sind es jetzt?`);
+        add(`Wie viele ${scene.pl} sind jetzt noch da?`);
+        for (let c = 1; c <= 10; c++) add(okSay({ op: '-', a: c + 1, b: 1, c }, 3, scene));
+      });
+      const tasks = [];
+      for (let a = 0; a <= 10; a++) for (let b = 0; b <= 10; b++) {
+        if (a + b <= 10) tasks.push({ op: '+', a, b, c: a + b });
+        if (b <= a) tasks.push({ op: '-', a, b, c: a - b });
+      }
+      tasks.forEach((t) => {
+        add(eqSay(t)); add(eqSay(t, '?'));
+        add(`Die Rechnung heißt: ${Z.word(t.a)} ${t.op === '+' ? 'plus' : 'minus'} ${Z.word(t.b)}.`);
+        [1, 2, 4, 5].forEach((lv) => {
+          const ok = okSay(t, lv, SCENES[0]);
+          add(ok);
+          add(`${ok} ${t.op === '+' ? 'Du hast alle zusammengezählt.' : 'Du hast genau gezählt, wie viele noch da sind.'}`);
+        });
+        if (t.op === '+') add(`${Z.Word(t.a)} und ${Z.word(t.b)} sind zusammen ${Z.word(t.c)}.`);
+      });
+      for (let k = 0; k <= 10; k++) {
+        add(k === 1 ? 'Es ist nur noch eins da.' : `Es sind noch ${Z.word(k)} da.`);
+        ['weniger', 'mehr'].forEach((d) => add(`Es sind ${d} als ${Z.word(k)}.`));
+      }
+      [['dazugekommen', 'Wie viele sind es jetzt zusammen?'], ['weg', 'Wie viele sind jetzt noch da?']].forEach(([moved, what]) => {
+        add(`So viele waren es am Anfang, und so viele sind ${moved}. ${what}`);
+        add(`So viele waren es am Anfang. Dann sind welche ${moved}. ${what}`);
+        add(`So viele sind ${moved}. ${what}`);
+      });
+      return out;
+    },
+
     async task(ctx) {
       const level = ctx.taskLevel;
       const t = makeTask(ctx, level);
       const scene = U.pickFresh('rc-scene', SCENES, 6, (x) => x.id);
-      const person = Z.name();
+      const person = scene.who || null;
       const s = { nom: (n) => Z.nom(n, scene), acc: (n) => Z.acc(n, scene) };
       const plus = t.op === '+';
       const showEqFirst = level === 5;
@@ -245,12 +299,8 @@
       const question = scene.question
         ? scene.question(s, person)
         : plus ? `Wie viele ${scene.pl} sind es jetzt?` : `Wie viele ${scene.pl} sind jetzt noch da?`;
-      const eqText = `${t.a} ${opWord} ${t.b} gleich wie viel?`;
-      let okText;
-      if (level === 1) okText = `Richtig! ${t.a} und ${t.b} sind zusammen ${t.c}.`;
-      else if (level === 3) okText = t.c === 1 ? `Genau! Jetzt ist nur noch ${s.nom(1)} da.` : `Genau! Jetzt sind noch ${t.c} ${scene.pl} da.`;
-      else if (level === 4) okText = `Genau, noch ${t.c}! ${t.a} minus ${t.b} gleich ${t.c}.`;
-      else okText = `Richtig! ${t.a} ${opWord} ${t.b} gleich ${t.c}.`;
+      const eqText = eqSay(t, '?');
+      const okText = okSay(t, level, scene);
       ctx.setInstruction(`${startText} ${changeText} ${showEqFirst ? eqText + ' ' : ''}${question}`);
 
       // --- Szene aufbauen ---
@@ -376,7 +426,7 @@
         const eq = el('button.rc-eq', { type: 'button', 'aria-label': `${t.a} ${opWord} ${t.b} gleich ${withAnswer ? t.c : 'wie viel'}` },
           el('span.rc-eq-n', String(t.a)), el('span.rc-eq-op', opSign), el('span.rc-eq-n', String(t.b)),
           el('span.rc-eq-op', '='), eqQ);
-        ctx.listen(eq, 'click', () => ctx.say(eqQ.textContent === '?' ? eqText : `${t.a} ${opWord} ${t.b} gleich ${t.c}.`));
+        ctx.listen(eq, 'click', () => ctx.say(eqQ.textContent === '?' ? eqText : eqSay(t)));
         eqBox.appendChild(eq);
         if (withAnswer) eqQ.classList.add('rc-eq-done');
       }
@@ -393,7 +443,7 @@
       if (!ctx.active) return;
       if (showEqFirst) {
         showEquation(false);
-        await ctx.say(`Die Rechnung heißt: ${t.a} ${opWord} ${t.b}.`);
+        await ctx.say(`Die Rechnung heißt: ${Z.word(t.a)} ${opWord} ${Z.word(t.b)}.`);
         if (!ctx.active) return;
       }
       ctx.say(question);

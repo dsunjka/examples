@@ -529,6 +529,7 @@
         remark();
         binTiles.forEach((x) => ctx.unhint(x));
         if (t._bin === it.b) {
+          if (left > 1) ctx.demoEnough(); // Vormachen: ein Ding reicht, den Rest sortiert das Kind
           ctx.track(it.k, b._w === 0);
           b.classList.remove('mue-sel');
           selected = null;
@@ -550,9 +551,13 @@
             resolve();
             return;
           }
-          // Fallen kurz begründen, sonst nur ein kurzes Lob
+          // Fallen kurz begründen, sonst nur ein kurzes Lob. Beim Vormachen (Flo sortiert ein
+          // Ding, dann das Kind) kein Lob für Flo selbst, sondern der Abschluss „So geht das!“
+          // (danach sagt die Engine „Jetzt du!“).
+          const demoing = ctx.stage.classList.contains('is-demo');
           if (it.d >= 3 || b._w > 0) await ctx.say(it.why);
-          else await ctx.say(vary('okb', OK));
+          else if (!demoing) await ctx.say(vary('okb', OK));
+          if (demoing && ctx.active) await ctx.say(LT.engine.DEMO_SAY[1]);
           if (!ctx.active) return;
           busy = false;
           remark();

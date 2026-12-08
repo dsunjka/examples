@@ -351,6 +351,30 @@
       tip: 'Spielen Sie „Gegenteil-Ping-Pong“: Sie sagen ein Wort (laut), Ihr Kind antwortet mit dem Gegenteil (leise) – und flüstert oder ruft es passend dazu. Auch beim Anziehen oder Kochen lassen sich Gegenteile entdecken (warm/kalt, nass/trocken).',
     },
 
+    /** Alle Sätze mit den Gegensatz-Wörtern – für die Aufnahmeliste (tools/collect-speech.js). */
+    speechTexts() {
+      const out = [];
+      const add = (t) => { if (t && !out.includes(t)) out.push(t); };
+      add('Wir suchen das Gegenteil.');
+      PAIRS.forEach((p) => [[p.a, p.b], [p.b, p.a]].forEach(([g, t]) => {
+        const G = g.w, T = t.w;
+        add(`Das ist ja genau ${G}!`);
+        add(`Aber ${p.who ? 'wer' : 'was'} ist ${T}?`);
+        add(`${p.who ? 'Wer' : 'Was'} ist ${T}?`);
+        add(`Was ist das Gegenteil von ${G}?`);
+        add(`Hör gut zu! Was ist das Gegenteil von ${G}?`);
+        add(`Wir suchen das Gegenteil von ${G}.`);
+        add(`Schau dir jedes Bild genau an und frag dich: Ist das ${T}?`);
+        add(`Überleg mal: Was ist ganz anders als ${G}?`);
+        add(`Schau: Das Gegenteil von ${G} ist ${T}.`);
+        add(`Richtig! ${Cap(G)} und ${T} sind Gegenteile.`);
+        add(`Richtig! Das Gegenteil von ${G} ist ${T}.`);
+        add(`${Cap(G)} steht schon vorne im Satz.`);
+        add(`${Cap(G)} passt hier nicht.`);
+      }));
+      return out;
+    },
+
     async task(ctx) {
       const lv = S2.lv(ctx, (l) => (l <= 3 ? 'picture' : 'sentence'));
       if (lv <= 3) return pictureTask(ctx, lv);

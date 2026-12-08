@@ -246,6 +246,25 @@
       tip: 'Spielen Sie „Was passt nicht?“ unterwegs mit Wörtern: „Apfel, Birne, Auto, Banane“. Fragen Sie immer nach: „Warum passt das nicht?“ – das Begründen ist wertvoller als die Lösung selbst.',
     },
 
+    /** Alle Sätze, die zur Laufzeit aus Wörtern und Prädikaten zusammengesetzt werden. */
+    speechTexts() {
+      const out = [];
+      const add = (...xs) => xs.forEach((x) => out.push(x));
+      [3, 4].forEach((k) => add(`${D.Num(k)} Bilder gehören zusammen.`));
+      Object.values(LEVELS).forEach((cfg) => cfg.sets.forEach((set) => {
+        const k = D.Num(cfg.n - 1);
+        add(`Die anderen ${set.aPl}.`, `Ich helfe dir: ${k} davon ${set.aPl}.`);
+        set.a.forEach((id) => { const w = D.word(id); if (w) add(`${D.Art(w)} ${D.auch(set.aSg)}.`, D.art(w)); });
+        set.b.forEach((o) => {
+          const w = D.word(o.id);
+          if (!w) return;
+          add(`${D.Art(w)} ${o.pred}.`, `Schau: ${D.Art(w)} ${o.pred}.`, D.art(w));
+          if (o.extra) add(o.extra);
+        });
+      }));
+      return Array.from(new Set(out));
+    },
+
     async task(ctx) {
       const lv = ctx.taskLevel;
       const cfg = LEVELS[lv] || LEVELS[1];
