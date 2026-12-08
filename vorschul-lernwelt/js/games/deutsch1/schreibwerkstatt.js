@@ -229,7 +229,7 @@
     id: 'schreibwerkstatt',
     area: 'deutsch1',
     title: 'Schreibwerkstatt',
-    icon: '✏️',
+    icon: '📝',
     levels: 5,
     rounds: 6,
     type: 'tasks',

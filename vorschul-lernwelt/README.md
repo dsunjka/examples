@@ -80,7 +80,7 @@ Der große orange Knopf auf der Weltkarte öffnet einen geschwungenen Pfad durch
   mischt Zahlen, Sprache, Formen, Denken, Sachwissen und Malen.
 - Die freie Wahl der Inseln und das Tagesabenteuer bleiben erhalten. Spielt das Kind eine
   Station unter seiner schon erreichten Stufe, bleibt die höhere Stufe gespeichert.
-- **Freies Spiel weich gelenkt:** Eine kleine Liste von Voraussetzungen (`REQUIRES` in
+- **Freies Spiel weich gelenkt (nur bei „Alles freischalten“):** Eine kleine Liste von Voraussetzungen (`REQUIRES` in
   `js/core/reise.js`, z. B. Erstes Lesen ← Buchstaben, Rechenrakete ← Zwanzigerfeld,
   Zehnerbrücke ← Zehnerfreunde) markiert noch nicht „bereite“ Spiele auf der Insel mit 🌱 und
   sortiert sie nach hinten – gesperrt wird nichts. Das Tagesabenteuer wählt bevorzugt bereite Spiele.
@@ -92,6 +92,40 @@ Der große orange Knopf auf der Weltkarte öffnet einen geschwungenen Pfad durch
   neu hinzugekommene Stationen erscheinen offen, ein schon erreichtes Kapitel bleibt erreichbar.
 - Im Elternbereich (Überblick) stehen Fortschritt („Station x von y“), die Lernschwerpunkte je
   Kapitel und ein Knopf zum Zurücksetzen der Reise.
+
+### Schritt für Schritt freischalten (für Kinder, die noch nicht lesen) 🔓
+
+Auf der Weltkarte und den Inseln ist nur zu sehen, was das Kind schon kennengelernt hat
+(`js/core/unlock.js`, `LT.unlock`). Neues kommt mit der Reise – Flo macht es auf der Station
+vor – und erscheint dann mit einer kleinen Feier.
+
+- **Spiel frei**, sobald es einmal gespielt wurde oder seine Reise-Station geschafft ist.
+  Freigeschaltetes wird nie wieder weggenommen. Sonderfälle ohne Station: *Körper* kommt mit
+  *Gefühle*, *Ausmalen* mit dem geschafften Zauberwald.
+- **Insel offen**, sobald eins ihrer Spiele frei ist (Flos Insel immer). Davor liegt höchstens
+  **eine Nebelinsel**: die Insel, auf der die Reise als Nächstes etwas Neues zeigt. Sie öffnet nicht.
+- **Verteilung:** Der Zauberwald öffnet nacheinander alle sieben Kita-Inseln (9 Spiele plus
+  Körper und Ausmalen), danach kommen pro Kapitel 1 bis 8 Spiele dazu (Teil 1: 48 Spiele). Die
+  Schul-Inseln und das Kino erscheinen mit Teil 2 ab „Erster Schultag“; nach Teil 2 sind alle 80 frei.
+- **Tagesabenteuer** erst ab drei offenen Inseln; der Reiter „Teil 2“ erscheint für die
+  Vorschul-Stufe erst nach Teil 1.
+- **Stufen im freien Spiel:** Bei Spielen, die in der Reise auf mehreren Stufen vorkommen
+  (33 Spiralspiele), steigt die freie Stufe höchstens eine Stufe über die höchste geschaffte
+  Reise-Stufe (schon Erreichtes bleibt). Buchstaben-Spiele nutzen im freien Spiel die schon
+  gelernten Buchstaben-Pakete (`LT.unlock.learnedLetters()`).
+- **Lernstufe „Klasse 1“** öffnet alle Kita-Spiele auf einmal (eine Sammelfeier); Schule und
+  Kino kommen weiter über Teil 2.
+- **Elternbereich:** „Alles freischalten (mit 🌱-Hinweisen)“ (`settings.unlockAll`) zeigt alles
+  wie früher; „Erst vorlesen, dann starten“ (`settings.previewTap`, Standard an): 1. Tippen = Flo
+  sagt, was es ist, 2. Tippen = los. Neue Profile zeigen keinen Text in Flos Sprechblase
+  (`showText` aus), bestehende behalten ihre Einstellung.
+- **Bestehende Spielstände:** Beim ersten Laden wird einmalig alles Gespielte und auf der Reise
+  Geschaffte freigeschaltet und als schon gesehen markiert – nichts verschwindet, keine Feier-Flut.
+- Gespeichert im Profil: `unlocked`, `unlockSeen`, `unlockQueue` (Feiern für die Weltkarte),
+  `unlockVersion`. Neues meldet das Ereignis `lt:unlock` (`detail: { games, islands, items }`).
+- **Tests:** Im Testmodus (`?test`) ist alles frei und die Vorschau aus, damit die bestehenden
+  Tests unverändert laufen; `&unlock=real` schaltet das echte Modell ein, `&preview=1` die
+  Zwei-Tipp-Vorschau (Prüfungen `unlock` in der Suite unit, `unlock-data` in data).
 
 ## Die sieben Lernwelten
 
@@ -323,6 +357,7 @@ vorschul-lernwelt/
 │   ├── engine.js           Spiel-Schnittstelle & Rundenablauf  ← hier dokumentiert
 │   └── reise.js            Flos Reise: Kapitel, Stationen, Schatzkisten (Lernpfad)
 ├── js/data/lexikon.js      Bild-Wort-Lexikon (≈ 200 Wörter mit Artikel, Plural, Silben)
+├── js/data/teaser.js       Kurzbeschreibung je Spiel (ein Satz, Flo sagt ihn in der Spielkarten-Vorschau)
 ├── js/games/<gruppe>/      Die Spiele (je Spiel eine Datei)
 ├── js/games/wissen/        Forscherwelt: Wissens-Engine (_shared.js), Inhalte (natur/mensch/welt.js), Forscherbuch (buch.js)
 ├── js/voice/             Vorab erzeugte Sprachaufnahmen (index.js + ein Paket je Spiel)
@@ -482,6 +517,12 @@ node tools/voice-check.js --in=said.json --only=fehlt,teile     # Kontrolle: gan
   (Wort- bzw. bei kurzen Texten Zeichenfehler; Groß/klein, Satzzeichen, Zahlen normalisiert), dazu leere,
   stille, übersteuerte oder zur Textlänge unpassende Aufnahmen. Ohne faster-whisper (oder mit `--no-asr`)
   nur diese Plausibilitätsprüfung. Auffällige WAV löschen und neu erzeugen.
+- Feste Sätze der Bildschirme, die im Testmodus nicht von selbst fallen (Vorschau „Tipp nochmal …“,
+  Freischalt-Feiern, Nebelinsel, Insel- und Themen-Sätze, Rundenende, Kino-Vorschau), liefern
+  `LT.app.speechTexts()`, `LT.app.gameSay(id)` (Spieltitel + Kurzbeschreibung aus `js/data/teaser.js`),
+  `LT.reise.chapterSayTexts()`, `LT.engine.ROUND_SAY` und `LT.kino.SAY`. Sie gehören zusätzlich zu
+  `collect-speech` in die Eingabe von `missing`/`add` und in `tests/voice-required.json`.
+  Neue Kurzbeschreibungen in `js/data/teaser.js` (höchstens 8 Wörter) immer ganz aufnehmen.
 - Sätze, die immer ganz aufgenommen sein müssen, in `tests/voice-required.json` eintragen; die
   Suite `voice` prüft sie und alle festen Sätze aus `LT.reise.speechTexts()` (Reise, Startklar,
   🌱-Tipps aus `LT.reise.sproutTexts()`, Vormachen-Sätze aus `LT.engine.DEMO_SAY`). Spiele mit

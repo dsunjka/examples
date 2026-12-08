@@ -1100,28 +1100,61 @@
     else if (result.stars === 2) headline = 'Gut gemacht!';
     else headline = 'Toll, dass du drangeblieben bist!';
 
+    // Stufe ohne Lesen: 🚀 bzw. 👑 plus Stufen-Punkte (der neue Punkt leuchtet auf).
+    // Der Text bleibt nur als aria-label für Erwachsene; gesprochen wird wie bisher.
     const lines = [];
-    if (result.levelChange > 0) lines.push(el('p', U.emoji('🚀'), ` Neue Stufe: ${result.levelAfter} von ${def.levels}!`));
-    else if (result.levelAfter === def.levels && def.levels > 1 && result.stars === 3) lines.push(el('p', U.emoji('👑'), ' Höchste Stufe – du bist ein Profi!'));
+    let newPip = null;
+    const levelRow = (icon, aria, upTo) => {
+      // Größen inline: die Rundenende-Gestaltung liegt in theme.css (nicht in Paket E)
+      const pips = el('span.level-pips.round-level-pips', { 'aria-hidden': 'true', style: { gap: '7px' } });
+      for (let i = 1; i <= def.levels; i++) pips.appendChild(el('i' + (i <= upTo ? '.on' : ''), { style: { width: '18px', height: '18px' } }));
+      const ic = U.emoji(icon, 'round-level-icon');
+      ic.style.fontSize = 'clamp(28px, 5vmin, 38px)';
+      return el('p.round-level', { role: 'img', 'aria-label': aria }, ic, pips);
+    };
+    if (result.levelChange > 0) {
+      const row = levelRow('🚀', `Neue Stufe: ${result.levelAfter} von ${def.levels}`, result.levelAfter);
+      newPip = row.querySelectorAll('.level-pips i')[result.levelAfter - 1] || null;
+      lines.push(row);
+    } else if (result.levelAfter === def.levels && def.levels > 1 && result.stars === 3) {
+      lines.push(levelRow('👑', 'Höchste Stufe – du bist ein Profi!', def.levels));
+    }
     const stickerBox = el('div');
+    // „Fertig“ führt dorthin zurück, woher das Spiel kam: Reise = 🗺️, sonst Insel 🏝️
+    const fromReise = session.opts.from === 'reise';
+    const againBtn = LT.ui.button('Nochmal', () => { ov.remove(); E.start(def.id, session.opts); }, { icon: '🔁', cls: 'btn-primary round-again', big: true });
+    const backBtn = LT.ui.button(fromReise ? 'Zur Reise' : 'Zur Insel', () => { ov.remove(); exit(session, result); }, { icon: fromReise ? '🗺️' : '🏝️', cls: 'round-back', big: true });
+    againBtn.setAttribute('aria-label', 'Nochmal spielen');
+    backBtn.setAttribute('aria-label', fromReise ? 'Zurück zur Reise' : 'Zurück zur Insel');
     const panel = [
       el('h2', headline),
       starsRow,
       ...lines,
       stickerBox,
-      el('div.actions',
-        LT.ui.button('Nochmal', () => { ov.remove(); E.start(def.id, session.opts); }, { icon: '🔁', cls: 'btn-primary', big: true }),
-        LT.ui.button('Fertig', () => { ov.remove(); exit(session, result); }, { icon: '✅', big: true })
-      ),
+      el('div.actions', againBtn, backBtn),
     ];
     const ov = LT.ui.overlay(panel, { className: 'round-end' });
     ov.dataset.test = 'round-end';
+    // Kein vorfokussierter Knopf: das Kind soll nicht „Nochmal“ markiert sehen, bevor Flo
+    // beide Knöpfe erklärt hat. Der Tastaturfokus bleibt im Dialog (auf dem Panel).
+    const panelEl = ov.querySelector('.panel');
+    if (panelEl && ov.contains(document.activeElement) && document.activeElement !== panelEl) {
+      panelEl.tabIndex = -1;
+      panelEl.style.outline = 'none';
+      try { panelEl.focus({ preventScroll: true }); } catch (e) { /* egal */ }
+    }
     const stars = starsRow.querySelectorAll('.emoji');
     if (def.type === 'free') starsRow.querySelectorAll('.emoji').forEach((s) => s.classList.add('on'));
     else for (let i = 0; i < result.stars; i++) {
       await U.sleep(350);
       stars[i].classList.add('on');
       LT.sfx.play('star');
+    }
+    if (newPip) {
+      newPip.classList.add('is-new');
+      if (!reducedMotion() && newPip.animate) {
+        try { newPip.animate([{ transform: 'scale(0.4)', opacity: 0.3 }, { transform: 'scale(1.7)', opacity: 1, offset: 0.6 }, { transform: 'scale(1)', opacity: 1 }], { duration: 900, easing: 'ease-out' }); } catch (e) { /* egal */ }
+      }
     }
     let speech = headline + (result.stars === 3 && def.type !== 'free' ? ' Drei Sterne!' : '');
     if (result.levelChange > 0) {
@@ -1139,8 +1172,26 @@
         speech += ` Du hast einen neuen Sticker bekommen: ${st.name}!`;
       }
     }
-    LT.speech.say(speech);
+    // Danach erklärt Flo die beiden Knöpfe – der jeweils gemeinte leuchtet dabei.
+    // Tippt das Kind vorher, ist der Dialog weg und die Kette endet.
+    const live = () => ov.isConnected;
+    const glow = (btn, on) => btn.classList.toggle('hint-glow', !!on);
+    await LT.speech.say(speech);
+    if (!live()) return;
+    glow(againBtn, true);
+    await LT.speech.say(E.ROUND_SAY.again);
+    glow(againBtn, false);
+    if (!live()) return;
+    glow(backBtn, true);
+    await LT.speech.say(fromReise ? E.ROUND_SAY.backReise : E.ROUND_SAY.back);
+    glow(backBtn, false);
   }
+  /** Feste Sätze am Rundenende (Paket D nimmt sie auf). */
+  E.ROUND_SAY = {
+    again: 'Nochmal spielen? Dann tipp auf die Pfeile.',
+    back: 'Oder tipp auf die Insel, dann gehen wir zurück.',
+    backReise: 'Oder tipp auf die Karte, dann reisen wir weiter.',
+  };
 
   /* ------------------------------------------------------------------
      Test-Schnittstelle (nur für automatisierte Tests, ?test)

@@ -44,6 +44,9 @@
      sparkle(el | {x, y}, opts)  opts: {gold, n}
      celebrate(opts)             opts: {el} (Fenster, neben dem es knallt)
      sticker(el)                 Sticker-Karte für ein .sticker-reveal
+     rise(id, opts)              Insel id hebt sich aus Nebel bzw. Wasser (Kern: W._riseIsland),
+                                 dazu Funkeln über der Insel → Promise (true: aufgetaucht).
+                                 Danach ist die Insel 'open' (W.setIslandState). opts: {dur}
      onPlace(place)              vom Kern bei jedem W.go: laufende Feiern enden
      stop()                      alles sofort beenden
      live()                      3D-Effekte möglich?
@@ -1340,6 +1343,16 @@
       sparkle,
       celebrate,
       sticker,
+      rise(id, opts) {
+        const I = W.islands && W.islands[id];
+        if (!I || typeof W._riseIsland !== 'function') return Promise.resolve(false);
+        const p = W._riseIsland(id, opts);
+        // Glitzer, wo die Insel auftaucht (Wasserlinie), und noch einmal, wenn sie steht
+        const at = (y) => { try { const s = W.toScreen(new W.THREE.Vector3(I.pos.x, y, I.pos.z)); if (s.visible && api.live()) sparkle({ x: s.x, y: s.y }, { n: 22 }); } catch (e) { /* egal */ } };
+        at(0.4);
+        p.then((ok) => { if (ok) at((I.top || 4) * 0.6); });
+        return p;
+      },
       /** neuer Ort (neuer Bildschirm): Feier und Flüge enden, fallendes Konfetti darf ausfallen */
       onPlace() {
         if (!S.L) return;

@@ -143,7 +143,7 @@
     id: 'schatten',
     area: 'denken',
     title: 'Schatten-Rätsel',
-    icon: '🌑',
+    icon: '👤',
     levels: 4,
     rounds: 5,
     parent: {

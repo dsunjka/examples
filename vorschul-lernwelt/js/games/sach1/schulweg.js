@@ -39,6 +39,8 @@
   const U = LT.util;
   const el = U.el;
   const w = (n) => U.numberWord(n);
+  /** Lernstufe nicht „Klasse 1“ (Kita/Vorschule): das Kind liest noch nicht selbst. */
+  const kitaStage = () => { try { return (LT.progress.settings().stage || 'vorschule') !== 'klasse1'; } catch (e) { return true; } };
 
   const S112 = 'eins, eins, zwei';
   const S110 = 'eins, eins, null';
@@ -838,7 +840,8 @@
     const pics = !!sc.pics;
     // Vorlesen: auf Stufe 1–3 liest Flo die Antworten vor; ab Stufe 4 liest das Kind selbst (🔊 hilft).
     // Beim Selbstlesen ohne Emoji, sonst verrät das Bild die Antwort.
-    const readSelf = !pics && ctx.taskLevel >= 4 && ctx.flow >= 0;
+    // Kita-Kind (Lernstufe nicht „Klasse 1“): kann noch nicht lesen – Flo liest immer vor.
+    const readSelf = !pics && !kitaStage() && ctx.taskLevel >= 4 && ctx.flow >= 0;
     const nameFirst = !pics && !readSelf;
     L.box.classList.add(pics ? 'swg-picopts' : 'swg-cardopts');
     if (pics && opts.length > 3) L.box.classList.add('swg-four');
@@ -1216,7 +1219,7 @@
     await ctx.choices(items, {
       container: L.box,
       sayButton: true,
-      nameFirst: ctx.flow < 0 || ctx.index === 0,
+      nameFirst: kitaStage() || ctx.flow < 0 || ctx.index === 0,
       hintAfter: ha(items.length),
       praise: false,
       correctSay: () => praiseSay(ctx, { proc: 'Du hast erst überlegt, ob es ein echter Notfall ist. Sehr klug!' }, sc.learn),
@@ -1381,7 +1384,7 @@
       await ctx.choices(items, {
         container: ans,
         sayButton: true,
-        nameFirst: ctx.flow < 0,
+        nameFirst: kitaStage() || ctx.flow < 0,
         hintAfter: 1,
         praise: false,
         correctSay: (it) => (i === praiseStep && ctx.wrongCount === before

@@ -76,7 +76,7 @@
     5: 'Jetzt geht es um das Rückgeld. Wer mit einem großen Schein bezahlt, bekommt Geld zurück.',
   };
   const KIND_INTRO = {
-    legen: 'Tippe auf das Geld im Geldbeutel. Dann landet es auf dem Teller. Wenn alles passt, tippe auf Bezahlen.',
+    legen: 'Tippe auf das Geld im Geldbeutel. Dann landet es auf dem Teller. Wenn alles passt, tippe auf den grünen Haken.',
     zaehlen: 'Wie viel Geld ist das? Zähle die Euro, nicht die Münzen!',
     vergleich: 'Wer hat mehr Geld? Achtung: Viele Münzen sind nicht immer viel Geld.',
     wenig: 'Ein Geldprofi bezahlt mit möglichst wenig Geldstücken. Nimm große Münzen und Scheine!',
@@ -479,7 +479,10 @@
       on: { click: () => { if (busy || finished) return; setTray([]); LT.sfx.play('flip'); } },
     }, U.emoji('↩️'));
     const pay = el('button.btn.btn-green.kau-pay', { type: 'button', on: { click: () => doCheck() } },
-      el('span.kau-pay-mark', '✓'), el('span', kind === 'kasse' ? 'Geben' : 'Bezahlen'));
+      el('span.kau-pay-mark', '✓'));
+    // nur das Symbol: Flo sagt „Tipp auf den grünen Haken“ (das Kind kann „Bezahlen“ nicht lesen)
+    pay.setAttribute('aria-label', kind === 'kasse' ? 'Geben' : 'Bezahlen');
+    pay.title = pay.getAttribute('aria-label');
     const actions = el('div.kau-actions', clear, pay);
     const bottom = el('div.kau-bottom', wallet, actions);
 
@@ -496,7 +499,6 @@
     else if (kind === 'anders') question = `Flo hat ${euroA(target)} gelegt. Lege ${euroA(target)} auf eine andere Art.`;
     else if (kind === 'zwei') question = `${priceSay} Du kaufst beides. Lege das Geld auf den Teller.`;
     else question = `${priceSay} Das Kind bezahlt mit ${euro(t.paid)}. Lege das Rückgeld hin.`;
-    const payWord = kind === 'kasse' ? 'Geben' : 'Bezahlen';
 
     function strategyHint() {
       const s = sum(trayVals());
@@ -616,7 +618,7 @@
         }
         await showCount(ctx, trayRow, 250);
         if (!ctx.active) return;
-        await ctx.say(`${modelSentence()} Tippe auf ${payWord}.`);
+        await ctx.say(`${modelSentence()} Tippe auf den grünen Haken.`);
         if (!ctx.active) return;
         ctx.hint(pay);
       }

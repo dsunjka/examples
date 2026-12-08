@@ -5,7 +5,7 @@
 
    Suiten:
      data    – Datenkonsistenz: Inseln, Spiele, Filme, Reise-Stationen, Sticker
-     unit    – Logik: Zahlwörter, Sterne/Sticker, Wiederholungsplan, Export/Import, Rückfrage-Dialog,
+     unit    – Logik (auch Freischaltung LT.unlock mit &unlock=real: unlock, unlock-data in data): Zahlwörter, Sterne/Sticker, Wiederholungsplan, Export/Import, Rückfrage-Dialog,
                Dialoge/Fokus (Barrierefreiheit), Beschriftungen im Elternbereich, Doppeltipp-Schutz
      storage – Speichern: Neuladen, Wiederherstellen aus IndexedDB, Sofort-Sichern, Zurücksetzen
      embed   – eingebettete Ansicht wie im Artefakt (fremder Ursprung, iframe ohne Pop-ups)
@@ -1331,6 +1331,593 @@ async function threeD(env) {
     flat: document.querySelectorAll('#app .content .areas .area-card').length, map: !!document.querySelector('.w3d-map'),
   }));
   add('Einstellung „Aus“: nach dem Neuladen keine 3D-Welt (flache Karte)', off.setting === 'off' && !off.enabled && off.reason === 'setting' && !off.canvas && !off.w3d && off.flat > 0 && !off.map, JSON.stringify(off));
+
+  // Freischaltung (W.setIslandState): neuer Stand = nur Flos Insel + eine Nebelinsel.
+  // hidden: unsichtbar, nicht antippbar, kein Schild; fog: zu sehen, ohne Schild, antippbar;
+  // die Weltkarte rahmt nur Sichtbares (nah heran). Budget und Bildzeit nicht schlechter als alles offen.
+  await page.evaluate(() => LT.app.showHome());
+  await frames(3);
+  const perf = () => page.evaluate(async () => {
+    const W = LT.w3d, px = W.debugPixels(), f0 = W.stats.frames, t0 = performance.now();
+    await new Promise((r) => { (function p() { if (W.stats.frames >= f0 + 6 || performance.now() - t0 > 20000) r(); else setTimeout(p, 10); })(); });
+    return { calls: px.calls, tri: px.triangles, ms: Math.round((performance.now() - t0) / Math.max(1, W.stats.frames - f0)) };
+  });
+  const open0 = await perf();
+  await page.evaluate(() => { const W = LT.w3d; Object.keys(W.islands).forEach((id) => W.setIslandState(id, id === 'zahlen' ? 'fog' : 'hidden')); });
+  await frames(3);
+  const st = await page.evaluate(() => {
+    const W = LT.w3d, I = W.islands, at = (id) => { const s = W.toScreen(I[id].pos.clone().setY(0.4)); return W.pickId(s.x, s.y); };
+    const lab = (id) => { const c = document.querySelector(`.w3d-map .area-card[data-area="${id}"]`); return !!c && c.style.visibility !== 'hidden'; };
+    const inView = (id) => { const s = W.toScreen(I[id].pos); return s.visible && s.x > 0 && s.x < innerWidth && s.y > 0 && s.y < innerHeight; };
+    return {
+      denken: { visible: I.denken.group.visible, picked: at('denken'), label: lab('denken'), state: W.islandState('denken') },
+      zahlen: { visible: I.zahlen.group.visible, picked: at('zahlen'), label: lab('zahlen'), veil: !!(I.zahlen.veil && I.zahlen.veil.visible), inView: inView('zahlen') },
+      hub: inView('hub'), place: W.place,
+    };
+  });
+  add('Freischaltung: hidden-Inseln unsichtbar, nicht antippbar, ohne Schild', !st.denken.visible && st.denken.picked !== 'denken' && !st.denken.label && st.denken.state === 'hidden', JSON.stringify(st.denken));
+  add('Freischaltung: Nebelinsel sichtbar mit Schleier, ohne Schild, antippbar; Karte rahmt Flos Insel und Nebel', st.zahlen.visible && st.zahlen.veil && !st.zahlen.label && st.zahlen.picked === 'zahlen' && st.zahlen.inView && st.hub, JSON.stringify(st));
+  const fog0 = await perf();
+  add(`Freischaltung: Budget neuer Stand ${fog0.calls} Draw-Calls / ${fog0.tri} Dreiecke (alles offen ${open0.calls} / ${open0.tri}), Bildzeit ${fog0.ms} ms (offen ${open0.ms} ms)`,
+    fog0.calls < 200 && fog0.tri < 150000 && fog0.calls <= open0.calls && fog0.tri <= open0.tri, JSON.stringify({ open0, fog0 }));
+  // Feier: Insel taucht aus dem Nebel auf, ist danach offen und trägt ihr Schild
+  const cel = await page.evaluate(async () => {
+    const W = LT.w3d;
+    const ok = await W.celebrateUnlock({ kind: 'island', id: 'zahlen' });
+    const other = await W.celebrateUnlock({ kind: 'adventure' });
+    for (let i = 0; i < 200 && W.rig.pending; i++) await new Promise((r) => setTimeout(r, 25));
+    await new Promise((r) => setTimeout(r, 120));
+    const c = document.querySelector('.w3d-map .area-card[data-area="zahlen"]');
+    return { ok, other, state: W.islandState('zahlen'), veil: !!(W.islands.zahlen.veil && W.islands.zahlen.veil.visible), y: W.islands.zahlen.group.position.y, label: !!c && c.style.visibility !== 'hidden', celebrating: W.debug().celebrating };
+  });
+  add('Freischaltung: Feier lässt die Nebelinsel auftauchen (offen, Schild, kein Schleier)', cel.ok === true && cel.other === true && cel.state === 'open' && !cel.veil && cel.y === 0 && cel.label && !cel.celebrating, JSON.stringify(cel));
+  await page.evaluate(() => { const W = LT.w3d; Object.keys(W.islands).forEach((id) => W.setIslandState(id, 'open')); });
+  const back = await page.evaluate(() => Object.values(LT.w3d.debug().states).every((x) => x === 'open'));
+  add('Freischaltung: zurück auf „alles offen“', back, '');
+  return out;
+}
+
+
+/* ------------------------------------------------------------------ unlock (Freischaltung)
+   Echtes Modell mit ?test&unlock=real (Testmodus-Standard = alles frei, siehe js/core/unlock.js).
+   Reise-Stand wird direkt gesetzt (done/chests) und dann LT.unlock.refresh() aufgerufen. */
+const UNLOCK_HELPERS = `
+  window.__ul = {
+    fresh() { LT.progress.reset(); LT.reise.reset(); LT.unlock.refresh(); },
+    done(jid, keys, chest) {
+      const st = LT.reise.test.state(jid);
+      keys.forEach((k) => { st.done[k] = 'pass'; });
+      if (chest) { st.chests[chest] = true; st.intros[chest] = true; }
+      LT.store.set(jid === 'reise' ? 'reise' : 'reise-schule', st);
+      return LT.unlock.refresh();
+    },
+    chapter(jid, idx) {
+      const ch = LT.reise.test.chapters(jid)[idx];
+      return window.__ul.done(jid, ch.stations.map((s) => s.key), ch.id);
+    },
+    drain() { while (LT.unlock.queue().length) LT.unlock.shift(); },
+  };`;
+
+async function unlockUnit(env) {
+  const out = [];
+  // Testmodus-Standard: alles frei, keine Vorschau; &preview=1 schaltet die Vorschau ein
+  let page = await boot(env);
+  let r = await page.evaluate(() => ({ all: LT.unlock.all(), preview: LT.unlock.preview(), isl: LT.unlock.openIslands().length, areas: LT.areas.length - 0, fog: LT.unlock.fogIsland(), cap: LT.unlock.levelCap('zahlenhaus'), letters: LT.unlock.learnedLetters() }));
+  out.push(res('Freischaltung: Testmodus-Standard all() === true, preview() === false', r.all === true && r.preview === false && r.isl === r.areas && r.fog === null && r.cap === 5 && r.letters === null, JSON.stringify(r)));
+  page = await boot(env, { url: env.url('/index.html?test&preview=1') });
+  r = await page.evaluate(() => LT.unlock.preview());
+  out.push(res('Freischaltung: &preview=1 schaltet die Zwei-Tipp-Vorschau ein', r === true, String(r)));
+
+  page = await boot(env, { url: env.url('/index.html?test&unlock=real') });
+  await page.evaluate(UNLOCK_HELPERS);
+  r = await page.evaluate(() => {
+    const U = LT.unlock, o = {};
+    __ul.fresh();
+    o.all = U.all();
+    o.islands = U.openIslands();
+    o.games = U.openGames().length;
+    o.fog = U.fogIsland();
+    o.states = ['hub', 'zahlen', 'sprache', 'mathe1'].map((a) => U.islandState(a));
+    o.hub = U.isIslandOpen('hub');
+    o.adv = U.adventureVisible();
+    o.queue = U.queue().length;
+    o.showText = LT.progress.settings().showText;
+    o.previewSetting = LT.progress.settings().previewTap;
+    return o;
+  });
+  out.push(res('Freischaltung: neuer Stand – 0 offene Inseln, Nebelinsel zahlen', !r.all && r.islands.length === 0 && r.games === 0 && r.fog === 'zahlen' && r.hub && r.states.join() === 'open,fog,hidden,hidden' && !r.adv && r.queue === 0, JSON.stringify(r)));
+  out.push(res('Freischaltung: neues Profil – Sprechblasen-Text aus, Vorschau an', r.showText === false && r.previewSetting === true, JSON.stringify(r)));
+
+  // Zauberwald Station für Station: Inseln einzeln, Tagesabenteuer erst ab 3 Inseln, Ereignis, Warteschlange
+  r = await page.evaluate(() => {
+    const U = LT.unlock, o = { adv: [], events: [] };
+    __ul.fresh();
+    const on = (e) => o.events.push(e.detail);
+    window.addEventListener('lt:unlock', on);
+    const wald = LT.reise.test.chapters('reise')[0];
+    wald.stations.slice(0, 3).forEach((s, i) => { __ul.done('reise', [s.key]); o.adv.push(U.adventureVisible()); if (i === 0) { o.q1 = U.queue(); o.again = U.refresh(); o.fog1 = U.fogIsland(); o.new1 = U.isNew('island', 'zahlen'); } });
+    window.removeEventListener('lt:unlock', on);
+    o.queue = U.queue().map((q) => q.kind + ':' + q.id);
+    o.first = U.shift();
+    o.seenAfterShift = !U.isNew('island', 'zahlen');
+    o.left = U.queue().length;
+    __ul.drain();
+    wald.stations.slice(3).forEach((s) => __ul.done('reise', [s.key]));
+    __ul.done('reise', [], 'wald');
+    o.games = U.openGames().length;
+    o.islands = U.openIslands().length;
+    o.fogAfter = U.fogIsland();
+    o.koerper = U.isGameOpen('koerper');
+    o.ausmalen = U.isGameOpen('ausmalen');
+    o.school = ['mathe1', 'deutsch1', 'sach1', 'kino'].some((a) => U.isIslandOpen(a));
+    o.order = U.openGames('welt');
+    return o;
+  });
+  out.push(res('Freischaltung: Station 1 → Insel zahlen in der Warteschlange, Nebel wandert weiter', r.q1.length === 1 && r.q1[0].kind === 'island' && r.q1[0].id === 'zahlen' && r.fog1 === 'formen' && r.new1, JSON.stringify(r)));
+  out.push(res('Freischaltung: refresh() ist idempotent', r.again && !r.again.games.length && !r.again.islands.length && !r.again.items.length, JSON.stringify(r.again)));
+  out.push(res('Freischaltung: Ereignis lt:unlock mit neuen Spielen und Inseln', r.events.length === 3 && r.events[0].games[0] === 'zaehlen' && r.events[0].islands[0] === 'zahlen', JSON.stringify(r.events)));
+  out.push(res('Freischaltung: Tagesabenteuer erst ab 3 offenen Inseln (mit Feier)', r.adv.join() === 'false,false,true' && r.queue.includes('adventure:adventure'), JSON.stringify(r)));
+  out.push(res('Freischaltung: shift() entnimmt den Eintrag und markiert ihn als gesehen', r.first && r.first.id === 'zahlen' && r.seenAfterShift && r.left === r.queue.length - 1, JSON.stringify(r)));
+  out.push(res('Freischaltung: nach Kapitel wald 9 + 2 Spiele und 7 Inseln offen, keine Schul-Insel', r.games === 11 && r.islands === 7 && r.koerper && r.ausmalen && !r.school && r.fogAfter === null, JSON.stringify(r)));
+  out.push(res('Freischaltung: openGames in Reise-Reihenfolge (koerper direkt nach gefuehle)', r.order.join() === 'gefuehle,koerper', r.order.join()));
+
+  // Stufen-Deckel und Buchstaben
+  r = await page.evaluate(() => {
+    const U = LT.unlock, P = LT.progress, o = {};
+    __ul.fresh();
+    o.cap0 = [U.levelCap('zahlenhaus'), U.levelCap('formen'), U.levelCap('zaehlen')];
+    o.spiral = U.spiralGames().length;
+    for (let i = 0; i < 4; i++) P.finishRound('zahlenhaus', { score: 1 });
+    o.lvlNoJourney = P.level('zahlenhaus');
+    __ul.done('reise', ['zahlenhaus@1']);
+    for (let i = 0; i < 4; i++) P.finishRound('zahlenhaus', { score: 1 });
+    o.lvlAfter1 = P.level('zahlenhaus');
+    for (let i = 0; i < 3; i++) P.finishRound('formen', { score: 1 });
+    o.formen = P.level('formen');
+    o.letters0 = U.learnedLetters();
+    __ul.fresh();
+    for (let i = 0; i < 4; i++) __ul.chapter('reise', i);
+    o.letters = U.learnedLetters();
+    for (let i = 4; i < 8; i++) __ul.chapter('reise', i);
+    LT.reise.test.chapters('schule').forEach((c, i) => __ul.chapter('schule', i));
+    o.capEnd = [U.levelCap('zahlenhaus'), U.levelCap('formen')];
+    return o;
+  });
+  out.push(res('Stufen-Deckel: levelCap zahlenhaus und formen (Ende der Reise) = 5', r.capEnd.join() === '5,5', JSON.stringify(r)));
+  out.push(res('Stufen-Deckel: neuer Stand zahlenhaus 1, formen frei (5), 33 Spiralspiele', r.cap0.join() === '1,5,1' && r.spiral === 33, JSON.stringify(r)));
+  out.push(res('Stufen-Deckel: freies Spiel höchstens eine Stufe über der Reise', r.lvlNoJourney === 1 && r.lvlAfter1 === 2 && r.formen === 4, JSON.stringify(r)));
+  out.push(res('learnedLetters: vorher null, nach berge M, A, O, L', r.letters0 === null && JSON.stringify(r.letters) === '["M","A","O","L"]', JSON.stringify(r)));
+
+  // Nur durchgespielt ('tries') zählt nicht für Stufen-Deckel und gelernte Buchstaben
+  r = await page.evaluate(() => {
+    const U = LT.unlock, o = {};
+    __ul.fresh();
+    const st = LT.reise.test.state('reise');
+    st.done['buchstaben@1:MAOL'] = 'tries';
+    st.done['zahlenhaus@1'] = 'tries';
+    LT.store.set('reise', st);
+    U.refresh();
+    o.tries = { levels: LT.reise.doneLevels('zahlenhaus'), cap: U.levelCap('zahlenhaus'), letters: U.learnedLetters(), open: U.isGameOpen('zahlenhaus') };
+    st.done['buchstaben@1:MAOL'] = 'pass';
+    st.done['zahlenhaus@1'] = true; // alter Stand: true = bestanden
+    LT.store.set('reise', st);
+    U.refresh();
+    o.pass = { levels: LT.reise.doneLevels('zahlenhaus'), cap: U.levelCap('zahlenhaus'), letters: U.learnedLetters() };
+    __ul.fresh();
+    return o;
+  });
+  out.push(res('Stufen-Deckel/learnedLetters: nur durchgespielt zählt nicht, bestanden schon (Spiel bleibt frei)',
+    JSON.stringify(r.tries.levels) === '[]' && r.tries.cap === 1 && r.tries.letters === null && r.tries.open === true &&
+    JSON.stringify(r.pass.levels) === '[1]' && r.pass.cap === 2 && JSON.stringify(r.pass.letters) === '["M","A","O","L"]', JSON.stringify(r)));
+
+  // Laden: Reise-Stand gespeichert, Freischaltung nicht (Abbruch dazwischen) – P.load holt es nach
+  r = await page.evaluate(() => {
+    const U = LT.unlock, P = LT.progress, o = {};
+    __ul.fresh();
+    o.before = U.openIslands().slice();
+    LT.store.set('reise', { done: { 'zaehlen@1': 'pass', 'farben@1': 'pass', 'reime@1': 'pass' }, chests: {}, intros: { wald: true }, tries: {} });
+    LT.reise.test.reload();
+    P.load();
+    o.islands = U.openIslands().slice();
+    o.games = ['zaehlen', 'farben', 'reime'].map((g) => U.isGameOpen(g));
+    o.queue = U.queue().length;
+    o.second = P.load() && U.queue().length;
+    __ul.fresh();
+    return o;
+  });
+  out.push(res('Laden: nach Reise-Speicher ohne Freischaltung rechnet P.load nach (Inseln offen, Feiern einmal eingereiht)',
+    r.islands.length > r.before.length && r.games.every(Boolean) && r.queue > 0 && r.second === r.queue, JSON.stringify(r)));
+
+  // Lernstufe „Klasse 1“ (U5) und Elternschalter (U6)
+  r = await page.evaluate(() => {
+    const U = LT.unlock, P = LT.progress, o = {};
+    __ul.fresh();
+    P.setSetting('stage', 'klasse1');
+    const kita = LT.areas.filter((a) => !a.grade && a.id !== 'kino');
+    o.kitaGames = Object.keys(LT.games).filter((id) => kita.some((a) => a.id === LT.games[id].area)).every((id) => U.isGameOpen(id));
+    o.islands = U.openIslands();
+    o.school = ['mathe1', 'deutsch1', 'sach1', 'kino'].filter((a) => U.isIslandOpen(a));
+    o.queue = U.queue().map((q) => q.kind + ':' + q.id);
+    o.fog = U.fogIsland();
+    P.setSetting('stage', 'vorschule');
+    o.kept = U.isGameOpen('zaehlen');
+    __ul.fresh();
+    P.setSetting('unlockAll', true);
+    o.allOn = [U.all(), U.isGameOpen('lesedetektiv'), U.isIslandOpen('kino'), U.fogIsland(), U.queue().length];
+    P.setSetting('unlockAll', false);
+    o.allOff = [U.all(), U.isGameOpen('lesedetektiv')];
+    P.setSetting('stage', 'vorschule');
+    return o;
+  });
+  out.push(res('Lernstufe Klasse 1 öffnet alle Kita-Spiele, aber keine Schul-Inseln (eine Sammelfeier)', r.kitaGames && r.islands.length === 7 && !r.school.length && r.queue[0] === 'stage:klasse1' && !r.queue.some((q) => /^(island|game):/.test(q)) && r.fog === 'kino', JSON.stringify(r)));
+  out.push(res('Freischaltung wird nie entzogen (Lernstufe zurück)', r.kept, JSON.stringify(r)));
+  out.push(res('Elternschalter „Alles freischalten“', r.allOn.join() === 'true,true,true,,0' && r.allOff.join() === 'false,false', JSON.stringify(r)));
+
+  // Teil-2-Reiter: für die Vorschul-Stufe erst nach Teil 1
+  r = await page.evaluate(() => {
+    __ul.fresh();
+    LT.reise.show({ journey: 'reise' });
+    const before = document.querySelectorAll('#app .reise-part').length;
+    LT.reise.test.completePart1();
+    LT.unlock.refresh();
+    const q = LT.unlock.queue().map((x) => x.kind);
+    LT.reise.show({ journey: 'reise' });
+    const after = document.querySelectorAll('#app .reise-part').length;
+    LT.app.showHome();
+    return { before, after, q };
+  });
+  out.push(res('Reise: Teil-2-Reiter erst nach Teil 1 (Feier part2)', r.before === 0 && r.after === 2 && r.q.includes('part2'), JSON.stringify(r)));
+
+  // Migration: alter Spielstand (209 Sterne) – nichts geht verloren, keine Feier-Flut
+  r = await page.evaluate(() => {
+    const P = LT.progress, U = LT.unlock;
+    __ul.fresh();
+    const old = JSON.parse(JSON.stringify(P.profile));
+    ['unlocked', 'unlockSeen', 'unlockQueue', 'unlockVersion'].forEach((k) => delete old[k]);
+    delete old.settings.showText;
+    old.stars = 209;
+    old.games = { rechnen: { level: 3, rounds: 12, tasks: 60, firstTry: 50, wrong: 3, maxLevelReached: 4, lastPlayed: 1, history: [], seconds: 0 }, uhr: { level: 1, rounds: 2, tasks: 10, firstTry: 9, wrong: 0, maxLevelReached: 1, lastPlayed: 1, history: [], seconds: 0 }, memory: { level: 1, rounds: 0, tasks: 0, firstTry: 0, wrong: 0, maxLevelReached: 1, lastPlayed: 0, history: [], seconds: 0 } };
+    LT.store.set('reise', { done: { 'zaehlen@1': true, 'farben@1': 'tries' }, chests: {}, intros: { wald: true }, tries: {} });
+    LT.reise.test.reload();
+    LT.store.set('profile', old);
+    P.load();
+    const o = {
+      rechnen: U.isGameOpen('rechnen'), uhr: U.isGameOpen('uhr'), memory: U.isGameOpen('memory'),
+      zaehlen: U.isGameOpen('zaehlen'), farben: U.isGameOpen('farben'),
+      islands: U.openIslands(), queue: U.queue().length, isNew: U.isNew('game', 'rechnen') || U.isNew('island', 'zahlen'),
+      version: P.profile.unlockVersion, showText: P.settings().showText, stars: P.profile.stars, cap: U.levelCap('rechnen'),
+    };
+    o.second = U.refresh();
+    __ul.fresh();
+    return o;
+  });
+  out.push(res('Migration: rounds > 0 und geschaffte Stationen bleiben frei, Warteschlange leer', r.rechnen && r.uhr && !r.memory && r.zaehlen && r.farben && r.queue === 0 && !r.isNew && r.version === 1 && r.stars === 209 && !r.second.games.length, JSON.stringify(r)));
+  out.push(res('Migration: Bestandsprofil behält Sprechblasen-Text, erreichte Stufe nie gedeckelt', r.showText === true && r.cap === 4, JSON.stringify(r)));
+  return out;
+}
+
+async function unlockData(env) {
+  const page = await boot(env, { url: env.url('/index.html?test&unlock=real') });
+  await page.evaluate(UNLOCK_HELPERS);
+  return page.evaluate(() => {
+    const LT = window.LT, U = LT.unlock, R = LT.reise, out = [];
+    const add = (name, ok, reason) => out.push({ name, ok: !!ok, reason: ok ? '' : reason });
+    // Jedes Spiel ist über die Reise (oder eine Sonderregel U4) erreichbar
+    const lost = LT.gameOrder.filter((id) => !R.firstStation(id) && !U.GRANT_WITH[id] && !U.GRANT_CHAPTER[id]);
+    add('Freischaltung: jedes Spiel hat eine Reise-Station oder Sonderregel', !lost.length, lost.join(', '));
+    // REQUIRES sind durch die Reise-Reihenfolge erfüllt (🌱 nur noch bei „Alles freischalten“)
+    const pos = (jid, ch, i) => (jid === 'reise' ? 0 : 1000) + R.test.chapters(jid).findIndex((c) => c.id === ch) * 50 + i;
+    const firstAt = (g, lv) => {
+      let best = Infinity;
+      ['reise', 'schule'].forEach((jid) => R.test.chapters(jid).forEach((c) => c.stations.forEach((s, i) => { if (s.game === g && s.level >= lv) best = Math.min(best, pos(jid, c.id, i)); })));
+      return best;
+    };
+    const bad = [];
+    Object.keys(R.REQUIRES).forEach((g) => {
+      const fs = R.firstStation(g);
+      if (!fs) return;
+      const at = pos(fs.journey, fs.chapter, fs.index);
+      R.REQUIRES[g].forEach(([pre, lv]) => { if (LT.games[pre] && !(firstAt(pre, lv) < at)) bad.push(`${g} ← ${pre} ${lv}`); });
+    });
+    add('Freischaltung: alle REQUIRES durch die Reise-Reihenfolge erfüllt', !bad.length, bad.join(', '));
+    // Verteilung je Kapitel (Simulation): höchstens 9 neue Spiele je Kapitel, am Ende alles frei
+    __ul.fresh();
+    const rows = [];
+    ['reise', 'schule'].forEach((jid) => R.test.chapters(jid).forEach((c, i) => { const r = __ul.chapter(jid, i); rows.push([c.id, r.games.length, U.openGames().length, U.openIslands().length]); __ul.drain(); }));
+    const exp = { wald: [11, 11, 7], hof: [8, 19, 7], schloss: [3, 48, 7], start: [0, 48, 7], klasse: [7, 55, 11], ausflug: [3, 80, 11] };
+    const wrong = rows.filter(([id, n, cum, isl]) => exp[id] && [n, cum, isl].join() !== exp[id].join());
+    add('Freischaltung: Verteilung je Kapitel (wald 11, hof +8 … Teil 2 bis 80)', !wrong.length && rows.every((r) => r[1] <= 11), JSON.stringify(wrong.length ? wrong : rows));
+    const st = U.stats();
+    add('Freischaltung: nach beiden Teilen alle Spiele und Inseln frei', st.games === st.gamesTotal && st.islands === st.islandsTotal, JSON.stringify(st));
+    __ul.fresh();
+    return out;
+  });
+}
+
+
+/* ------------------------------------------------------------------ nichtleser (Paket B)
+   Bildschirme im echten Freischalt-Modell (?test&unlock=real) und mit Zwei-Tipp-Vorschau
+   (&preview=1): Weltkarte nur Flos Insel + 1 Nebelinsel, Inseln erscheinen mit Feier,
+   Insel zeigt nur freie Spiele, Vorschau (1. Tippen erklärt, 2. Tippen startet),
+   Elternschalter, gesprochene Meldungen, Aufgabentext antippen, Elterntor, Bewegungspause. */
+const LT_SAY = {
+  W1: 'Hallo, ich bin Flo! Komm mit auf meine Reise. Tipp auf mich, dann geht es los!',
+  W2: 'Komm, wir reisen weiter! Tipp auf mich.',
+  W5: 'Tipp nochmal, dann fliegen wir hin!',
+  W6: 'Diese Insel ist noch im Nebel. Reise weiter mit mir, dann taucht sie auf!',
+  I1: 'Tipp auf ein Bild. Dann sage ich dir, was es ist.',
+  I2: 'Tipp nochmal, dann geht es los!',
+  F1: 'Schau mal, eine neue Insel!',
+  F2: 'Ein neues Spiel wartet auf dich!',
+  F3: 'Schau mal, die Sonne! Hier gibt es jeden Tag drei Spiele für dich. Schaffst du alle drei, bekommst du eine Schatzkiste.',
+  F6: 'Und noch mehr Neues! Schau dich ruhig um.',
+  E1: 'Das ist nur für Mama oder Papa. Tipp auf das Kreuz, dann spielen wir weiter.',
+  B1: 'Noch ein bisschen bewegen!',
+};
+async function nichtleser(env) {
+  const out = [];
+  const add = (name, ok, reason) => out.push(res('Nichtleser: ' + name, ok, reason));
+  const sleep = (page, ms) => page.waitForTimeout(ms);
+  const cards = (page) => page.evaluate(() => [...document.querySelectorAll('#app .home .area-card')].map((c) => c.dataset.area + (c.classList.contains('is-fog') ? ':fog' : '') + (c.classList.contains('is-pending') ? ':pending' : '')));
+  const SPY = `window.__said = []; if (!window.__spy) { window.__spy = 1; LT.speech.on('start', (t) => window.__said.push(t)); }`;
+
+  // ---------- echtes Modell, ohne Vorschau
+  let page = await boot(env, { url: env.url('/index.html?test&unlock=real') });
+  await page.evaluate(UNLOCK_HELPERS);
+  await page.evaluate(SPY);
+  await page.evaluate(() => { __ul.fresh(); window.__said = []; LT.app.showHome(); });
+  await sleep(page, 600);
+  let c = await cards(page);
+  add('neuer Stand: keine Inselkarte, genau eine Nebelkarte (Zahlenland)', c.length === 1 && c[0] === 'zahlen:fog', c.join(', '));
+  let r = await page.evaluate(() => ({ said: window.__said.slice(), daily: !!document.querySelector('#app .daily'), school: !!document.querySelector('#app .school-section'), book: !!document.querySelector('#app .book-cta'), hello: document.querySelector('#app .home-head') ? getComputedStyle(document.querySelector('#app .home-head')).position : '' }));
+  add('neuer Stand: Flo sagt S-W1, kein Tagesabenteuer, keine Schul-Reihe, kein Forscherbuch', r.said.includes(LT_SAY.W1) && !r.daily && !r.school && !r.book && r.hello === 'absolute', JSON.stringify(r));
+  r = await page.evaluate(() => { window.__said = []; document.querySelector('#app .area-card.is-fog').click(); return new Promise((ok) => setTimeout(() => ok({ screen: LT.app.screen, said: window.__said.slice() }), 80)); });
+  add('Nebelkarte antippen: öffnet nicht, Flo sagt S-W6', r.screen === 'home' && r.said.includes(LT_SAY.W6), JSON.stringify(r));
+  r = await page.evaluate(() => { LT.app.showArea('mathe1'); return LT.app.screen; });
+  add('gesperrte Insel lässt sich nicht öffnen (zurück zur Weltkarte)', r === 'home', r);
+  r = await page.evaluate(() => { window.__said = []; LT.ui.onMascotTap(); return { screen: LT.app.screen }; });
+  add('Flo antippen auf der Weltkarte startet die Reise (1× = los)', r.screen === 'reise', JSON.stringify(r));
+  await page.evaluate(() => { document.querySelectorAll('.overlay').forEach((o) => o.remove()); });
+
+  // eine Station geschafft → Feier, danach ist das Zahlenland offen, Formen & Farben im Nebel
+  await page.evaluate(() => { const ch = LT.reise.test.chapters('reise')[0]; __ul.done('reise', [ch.stations[0].key]); window.__said = []; LT.app.showHome(); });
+  await sleep(page, 700);
+  c = await cards(page);
+  r = await page.evaluate(() => ({ said: window.__said.slice(), q: LT.unlock.queue().length, shield: !!document.querySelector('.celebrate-shield'), fog: LT.unlock.fogIsland() }));
+  add('nach Station 1: Feier (S-F1 + Inselsatz), Zahlenland offen, nächste Insel im Nebel', c.join() === 'zahlen,' + r.fog + ':fog' && r.said[0] === LT_SAY.F1 + ' Das ist das Zahlenland.' && r.said.includes(LT_SAY.W2) && !r.q && !r.shield, JSON.stringify({ c, r }));
+  // Insel: nur freie Spiele, ✨ für neu, kein „neu“-Text, kein 🌱
+  r = await page.evaluate(() => {
+    window.__said = [];
+    LT.app.showArea('zahlen');
+    const ids = [...document.querySelectorAll('#app .game-card')].map((n) => n.getAttribute('aria-label'));
+    const open = LT.unlock.openGames('zahlen').map((id) => LT.games[id].title);
+    const sparks = document.querySelectorAll('#app .game-card .new-badge.is-spark').length;
+    return { ids, open, sparks, txt: /\bneu\b/i.test(document.querySelector('#app .grid').textContent), later: document.querySelectorAll('#app .game-card.is-later').length, isNewAfter: LT.unlock.openGames('zahlen').some((id) => LT.unlock.isNew('game', id)), said: window.__said.slice(), all: LT.gamesOfArea('zahlen').length };
+  });
+  add('Insel: nur freie Spiele (✨ statt „neu“, kein 🌱), danach als gesehen markiert', r.ids.join() === r.open.join() && r.ids.length >= 1 && r.ids.length < r.all && r.sparks === r.ids.length && !r.txt && !r.later && !r.isNewAfter, JSON.stringify(r));
+  add('erster Inselbesuch ohne Vorschau: kein „Tipp auf ein Bild“-Satz', !r.said.some((t) => t.includes(LT_SAY.I1)), r.said.join(' | '));
+  // Kopf antippen: Insel-Satz
+  r = await page.evaluate(() => { window.__said = []; document.querySelector('#app .area-screen .topbar .title').click(); return window.__said.slice(); });
+  add('Insel-Kopf antippen: S-W3 + S-W4', r[0] === 'Das ist das Zahlenland. Hier zählen wir.', r.join(' | '));
+  // drei Stationen → Tagesabenteuer erscheint (mit Feier S-F3), nur aus freien Spielen
+  await page.evaluate(() => { const ch = LT.reise.test.chapters('reise')[0]; __ul.done('reise', ch.stations.slice(0, 3).map((s) => s.key)); window.__said = []; LT.progress.profile.adventure = null; LT.app.showHome(); });
+  await sleep(page, 900);
+  r = await page.evaluate(() => ({ c: [...document.querySelectorAll('#app .home .area-card:not(.is-fog)')].length, daily: !!document.querySelector('#app .daily:not(.is-pending)'), games: (LT.progress.profile.adventure || { games: [] }).games, open: LT.unlock.openGames(), said: window.__said.slice() }));
+  add('nach Station 3: 3 Inseln, Tagesabenteuer mit Feier S-F3 und nur freien Spielen', r.c === 3 && r.daily && r.games.length >= 1 && r.games.every((g) => r.open.includes(g)) && r.said.includes(LT_SAY.F3), JSON.stringify(r));
+  // Kapitel wald → 7 Inseln; höchstens 3 Einzelfeiern, dann Sammelansage S-F6
+  await page.evaluate(() => { const ch = LT.reise.test.chapters('reise')[0]; __ul.done('reise', ch.stations.map((s) => s.key), ch.id); window.__said = []; LT.app.showHome(); });
+  await sleep(page, 900);
+  c = await cards(page);
+  r = await page.evaluate(() => ({ said: window.__said.slice(), q: LT.unlock.queue().length }));
+  const feiern = r.said.filter((t) => t.startsWith(LT_SAY.F1) || t === LT_SAY.F2).length;
+  add('nach Kapitel wald: 7 Inselkarten, höchstens 3 Feiern + Sammelansage, Warteschlange leer', c.filter((x) => !/:/.test(x)).length === 7 && feiern <= 3 && r.said.includes(LT_SAY.F6) && !r.q, JSON.stringify({ c, r }));
+  // Freies Spiel mit Buchstaben: nur gelernte Pakete (nach den Bergen M A O L)
+  r = await page.evaluate(async () => {
+    for (let i = 1; i <= 3; i++) __ul.chapter('reise', i);
+    __ul.drain();
+    const L = LT.unlock.learnedLetters();
+    LT.app.startGame('buchstaben', { from: 'area' });
+    await new Promise((ok) => setTimeout(ok, 120));
+    const got = LT.engine.current && LT.engine.current.opts && LT.engine.current.opts.params ? LT.engine.current.opts.params.letters : null;
+    LT.engine.stop();
+    return { L: L && L.join(''), got };
+  });
+  add('freies Spiel buchstaben: params.letters = gelernte Buchstaben', !!r.L && r.got === r.L, JSON.stringify(r));
+  // Meldung spricht auf Kind-Bildschirmen, im Elternbereich nicht
+  r = await page.evaluate(() => {
+    LT.app.screen = null; LT.app.showHome();
+    window.__said = []; LT.ui.toast('Hoppla! Da ist etwas schiefgelaufen.');
+    const kid = window.__said.slice();
+    LT.app.showParents('settings');
+    window.__said = []; LT.ui.toast('Gespeichert');
+    return { kid, parents: window.__said.slice() };
+  });
+  add('Toast spricht auf Kind-Bildschirmen, im Elternbereich stumm', r.kid.includes('Hoppla! Da ist etwas schiefgelaufen.') && !r.parents.length, JSON.stringify(r));
+  // Elternbereich: Schalter + Stand; „Alles freischalten“ öffnet alle Inseln, zurück → wieder Schritt für Schritt
+  r = await page.evaluate(() => {
+    const card = document.querySelector('.p-unlock');
+    const boxes = card ? [...card.querySelectorAll('input[type=checkbox]')] : [];
+    const stats0 = card ? card.querySelector('.p-unlock-stats').textContent : '';
+    const st = LT.unlock.stats();
+    boxes[0].click(); // Alles freischalten
+    const all = LT.unlock.all() && LT.progress.settings().unlockAll === true;
+    const stats1 = card.querySelector('.p-unlock-stats').textContent;
+    LT.app.screen = null; LT.app.showHome();
+    const n = document.querySelectorAll('#app .home .area-card:not(.is-fog)').length;
+    LT.app.showParents('settings');
+    const b2 = [...document.querySelectorAll('.p-unlock input[type=checkbox]')];
+    b2[0].click();
+    b2[1].click(); // Vorschau aus
+    const prev = LT.progress.settings().previewTap;
+    b2[1].click();
+    return { boxes: boxes.length, stats0, want: `${st.games} von ${st.gamesTotal} Spielen, ${st.islands} von ${st.islandsTotal} Inseln`, all, stats1, n, areas: LT.areas.filter((a) => LT.gamesOfArea(a.id).length).length, back: !LT.unlock.all(), prev, prevBack: LT.progress.settings().previewTap };
+  });
+  add('Elternbereich: Freischalt-Stand, „Alles freischalten“ und „zweimal tippen“ schalten', r.boxes === 2 && r.stats0.includes(r.want) && r.all && /(\d+) von \1 Spielen/.test(r.stats1) && r.n === r.areas && r.back && r.prev === false && r.prevBack === true, JSON.stringify(r));
+  // Elterntor: S-E1, ✖️ ≥ 64 px schließt, 3 Fehlversuche → ⏳ gesperrt
+  r = await page.evaluate(async () => {
+    LT.app.screen = null; LT.app.showHome();
+    window.__said = [];
+    LT.app.gateLockMs = 400;
+    let ok = false;
+    LT.app.parentGate(() => { ok = true; });
+    const ov = document.querySelector('.overlay.gate');
+    const x = ov.querySelector('.gate-close');
+    const xr = { width: x.offsetWidth, height: x.offsetHeight }; // ohne Aufpopp-Skalierung
+    const said = window.__said.slice();
+    const key = (k) => [...ov.querySelectorAll('.keypad button')].find((b) => b.textContent === k).click();
+    for (let i = 0; i < 3; i++) { key('1'); key('OK'); }
+    const locked = ov.classList.contains('is-locked') && !ov.querySelector('.gate-wait').hidden && ov.querySelector('.keypad button').disabled;
+    await new Promise((res) => setTimeout(res, 1200));
+    const unlocked = !ov.classList.contains('is-locked') && !ov.querySelector('.keypad button').disabled;
+    for (const ch of ov.dataset.answer) key(ch);
+    key('OK');
+    const opened = ok && !document.querySelector('.overlay.gate');
+    LT.app.parentGate(() => {});
+    document.querySelector('.overlay.gate .gate-close').click();
+    const closed = !document.querySelector('.overlay.gate');
+    LT.app.gateLockMs = null;
+    return { said, w: Math.round(xr.width), h: Math.round(xr.height), locked, unlocked, opened, closed };
+  });
+  add('Elterntor: S-E1, großer ✖️ schließt, nach 3 Fehlversuchen kurz gesperrt (⏳)', r.said.includes(LT_SAY.E1) && r.w >= 64 && r.h >= 64 && r.locked && r.unlocked && r.opened && r.closed, JSON.stringify(r));
+  // Bewegungspause: zu früh tippen → S-B1, bleibt; bei 0 S-B2, dann weiter
+  r = await page.evaluate(async () => {
+    window.__said = [];
+    LT.app.screen = null;
+    LT.app.showPause(LT.app.showHome);
+    const btn = document.querySelector('.overlay .btn-green');
+    btn.click();
+    const early = { still: !!document.querySelector('.overlay .break-ring'), said: window.__said.slice(), text: /Sekunden/.test(document.querySelector('.overlay .panel').innerText) };
+    await new Promise((res) => setTimeout(res, 1250));
+    const b2 = window.__said.includes(LT.app.SAY.B2);
+    btn.click();
+    return { early, b2, screen: LT.app.screen, gone: !document.querySelector('.overlay .break-ring') };
+  });
+  add('Bewegungspause: Ring statt Text, zu früh → S-B1, bei 0 → S-B2', r.early.still && r.early.said.includes(LT_SAY.B1) && !r.early.text && r.b2 && r.screen === 'home' && r.gone, JSON.stringify(r));
+  // Aufgabentext antippen → Wiederholung (LT.ui.onMascotTap)
+  r = await page.evaluate(async () => {
+    LT.app.startGame('zaehlen', { from: 'area' });
+    await new Promise((res) => setTimeout(res, 200));
+    let n = 0;
+    const was = LT.ui.onMascotTap;
+    LT.ui.onMascotTap = () => { n++; };
+    const t = document.querySelector('#app .game-screen > .topbar .title');
+    if (t) t.click();
+    const fake = document.createElement('p'); fake.className = 'prompt-text'; fake.textContent = 'x'; document.querySelector('#app .screen').appendChild(fake); fake.click(); fake.remove();
+    LT.ui.onMascotTap = was;
+    LT.engine.stop();
+    LT.app.screen = null; LT.app.showHome();
+    return { title: !!t, n };
+  });
+  add('Aufgabentext oder Spiel-Titel antippen wiederholt die Aufgabe', r.title && r.n === 2, JSON.stringify(r));
+  // Album: Sternenleiste statt Text, Themen sprechen
+  r = await page.evaluate(() => {
+    window.__said = [];
+    LT.app.showAlbum();
+    const stars = document.querySelectorAll('#app .album-stars .album-star').length;
+    const hello = window.__said.slice();
+    window.__said = [];
+    document.querySelector('#app .album-theme').click();
+    return { stars, per: LT.progress.STARS_PER_STICKER, hello, theme: window.__said.slice(), text: /bis zum nächsten/.test(document.querySelector('#app .album-progress').innerText) };
+  });
+  add('Album: Sternenleiste mit Plätzen, Satz „Noch … Sterne“, Thema antippen spricht', r.stars === r.per && r.hello.some((t) => /Noch (ein|zwei|drei|vier) Stern/.test(t)) && r.theme[0] === 'Das sind die Tierfreunde.' && !r.text, JSON.stringify(r));
+  await page.close();
+
+  // ---------- Zwei-Tipp-Vorschau (&preview=1)
+  page = await boot(env, { url: env.url('/index.html?test&unlock=real&preview=1') });
+  await page.evaluate(UNLOCK_HELPERS);
+  await page.evaluate(SPY);
+  await page.evaluate(() => { __ul.fresh(); __ul.chapter('reise', 0); __ul.drain(); LT.app.showHome(); });
+  await sleep(page, 500);
+  r = await page.evaluate(async () => {
+    const wait = (ms) => new Promise((res) => setTimeout(res, ms));
+    const card = () => document.querySelector('#app .home .area-card[data-area="zahlen"]');
+    window.__said = [];
+    card().click();
+    await wait(60);
+    const first = { screen: LT.app.screen, armed: card().classList.contains('is-armed'), said: window.__said.slice() };
+    // anderes Element: stellt das andere vor
+    document.querySelector('#app .home .area-card[data-area="sprache"]').click();
+    await wait(30);
+    const other = { screen: LT.app.screen, zahlen: card().classList.contains('is-armed') };
+    card().click();
+    await wait(30);
+    card().click();
+    await wait(60);
+    return { first, other, second: LT.app.screen };
+  });
+  add('Vorschau Insel: 1. Tippen erklärt (S-W3 + S-W4 + S-W5), anderes Element stellt das andere vor, 2. Tippen öffnet', r.first.screen === 'home' && r.first.armed && r.first.said[0] === 'Das ist das Zahlenland. Hier zählen wir. ' + LT_SAY.W5 && r.other.screen === 'home' && !r.other.zahlen && r.second === 'area', JSON.stringify(r));
+  r = await page.evaluate(async () => {
+    const wait = (ms) => new Promise((res) => setTimeout(res, ms));
+    const card = document.querySelector('#app .area-screen .game-card');
+    const title = card.getAttribute('aria-label');
+    window.__said = [];
+    card.click();
+    await wait(60);
+    const first = { game: !!LT.engine.current, armed: card.classList.contains('is-armed'), said: window.__said.slice() };
+    card.click();
+    await wait(150);
+    const second = !!LT.engine.current;
+    LT.engine.stop();
+    return { title, first, second };
+  });
+  add('Vorschau Spielkarte: 1. Tippen startet nicht (Titel + S-I2), 2. Tippen startet', !r.first.game && r.first.armed && r.first.said[0] && r.first.said[0].startsWith(r.title) && r.first.said[0].endsWith(LT_SAY.I2) && r.second, JSON.stringify(r));
+  r = await page.evaluate(async () => {
+    const wait = (ms) => new Promise((res) => setTimeout(res, ms));
+    LT.progress.profile.adventure = null;
+    LT.app.screen = null;
+    LT.app.showHome();
+    await wait(60);
+    const st = document.querySelector('#app .daily .station');
+    if (!st) return { st: false };
+    st.click();
+    await wait(60);
+    const first = !!LT.engine.current;
+    st.click();
+    await wait(150);
+    const second = !!LT.engine.current;
+    LT.engine.stop();
+    // Ablauf: Bildschirmwechsel räumt den ▶️-Rand ab
+    LT.app.screen = null; LT.app.showHome(); await wait(30);
+    document.querySelector('#app .daily .station').click();
+    LT.app.showAlbum();
+    const cleared = !LT.ui.armedKey() && !document.querySelector('.is-armed');
+    LT.app.showHome();
+    return { st: true, first, second, cleared };
+  });
+  add('Vorschau Tagesabenteuer-Station: 1. Tippen startet nicht, 2. Tippen startet; Bildschirmwechsel räumt auf', r.st && !r.first && r.second && r.cleared, JSON.stringify(r));
+  r = await page.evaluate(async () => {
+    const wait = (ms) => new Promise((res) => setTimeout(res, ms));
+    window.__said = [];
+    LT.app.greeted = {};
+    LT.store.set('nlHints', {});
+    LT.app.showArea('formen');
+    await wait(30);
+    return window.__said.slice();
+  });
+  add('erster Inselbesuch mit Vorschau: Willkommen + S-I1', r[0] && r[0].endsWith(LT_SAY.I1), r.join(' | '));
+  r = await page.evaluate(() => {
+    const ui = LT.ui, out = {};
+    let went = 0;
+    out.a = ui.armExternal('island:zahlen', 'x', () => went++);
+    out.b = ui.armExternal('island:zahlen', 'x', () => went++);
+    out.went = went;
+    return out;
+  });
+  add('LT.ui.armExternal: 1. Aufruf erklärt, 2. geht los', r.a === 'armed' && r.b === 'go' && r.went === 1, JSON.stringify(r));
+  await page.close();
+
+  // ---------- Testmodus-Standard: alles offen, 1 Tippen startet (bestehende Tests unverändert)
+  page = await boot(env);
+  r = await page.evaluate(async () => {
+    LT.app.showHome();
+    const n = document.querySelectorAll('#app .home .area-card:not(.is-fog)').length;
+    const fog = document.querySelectorAll('#app .home .area-card.is-fog').length;
+    document.querySelector('#app .home .area-card[data-area="zahlen"]').click();
+    const scr = LT.app.screen;
+    LT.app.showHome();
+    return { n, fog, scr, areas: LT.areas.filter((a) => LT.gamesOfArea(a.id).length).length };
+  });
+  add('Testmodus-Standard: alle Inseln als Karten, keine Nebelkarte, 1 Tippen öffnet', r.n === r.areas && !r.fog && r.scr === 'area', JSON.stringify(r));
   return out;
 }
 
@@ -1340,10 +1927,13 @@ module.exports = {
     const all = [
       ['data', { name: 'data', run: data }],
       ['unit', { name: 'unit', run: unit }],
+      ['unit', { name: 'unlock', run: unlockUnit }],
+      ['data', { name: 'unlock-data', run: unlockData }],
       ['storage', { name: 'storage', run: storage }],
       ['embed', { name: 'embed', run: embed }],
       ['voice', { name: 'voice', run: voice }],
       ['3d', { name: '3d', run: threeD }],
+      ['unit', { name: 'nichtleser', run: nichtleser }],
       ...layoutJobs().map((j) => ['layout', j]),
     ];
     return all.filter(([s]) => suites.includes(s)).map(([s, j]) => Object.assign({ suite: s }, j));

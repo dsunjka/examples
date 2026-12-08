@@ -422,7 +422,10 @@
       el('div.znb-pms', zMinus, zPlus), el('div.znb-pms', eMinus, ePlus));
     const clear = el('button.btn.znb-tool', { type: 'button', 'aria-label': 'Alles wegnehmen' }, U.emoji('🧽'));
     ctx.listen(clear, 'click', () => { if (busy || finished) return; z = 0; e = 0; render(); LT.sfx.play('flip'); });
-    const check = el('button.btn.btn-green.znb-check', { type: 'button' }, el('span.znb-check-mark', '✓'), el('span', 'Fertig'));
+    const check = el('button.btn.btn-green.znb-check', { type: 'button' }, el('span.znb-check-mark', '✓'));
+    // nur das Symbol: Flo sagt „Tipp auf den grünen Haken“ (das Kind kann „Fertig“ nicht lesen)
+    check.setAttribute('aria-label', 'Fertig');
+    check.title = 'Fertig';
     ctx.listen(check, 'click', () => doCheck());
     const tools = el('div.znb-tools', clear, check);
     ctx.stage.append(goal, el('div.znb-buildrow', table, tools));
@@ -513,7 +516,7 @@
         if (!ctx.active) return;
         for (let i = 0; i < tz; i++) { z++; render(); tone(560); await ctx.sleep(350); if (!ctx.active) return; }
         for (let i = 0; i < te; i++) { e++; render(); tone(480 + e * 20); await ctx.sleep(220); if (!ctx.active) return; }
-        await ctx.say(`${zeSay(n)} Tippe auf Fertig.`);
+        await ctx.say(`${zeSay(n)} Tippe auf den grünen Haken.`);
         if (!ctx.active) return;
         ctx.hint(check);
         remark();
@@ -526,7 +529,7 @@
     let resolveTask;
     const done = new Promise((r) => { resolveTask = r; });
     render();
-    await ctx.instruct(`Baue die Zahl ${w(n)}. Dann tippe auf Fertig.`);
+    await ctx.instruct(`Baue die Zahl ${w(n)}. Dann tippe auf den grünen Haken.`);
     if (!ctx.active) return;
     busy = false;
     armed = true;

@@ -335,7 +335,7 @@
     id: 'gegensaetze',
     area: 'sprache',
     title: 'Gegenteile',
-    icon: '↔️',
+    icon: '🐘',
     levels: 4,
     rounds: 5,
     intro: 'Wir suchen Gegenteile! Gegenteile sind ganz verschieden – wie Tag und Nacht.',

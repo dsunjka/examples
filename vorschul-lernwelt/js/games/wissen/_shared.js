@@ -87,10 +87,11 @@
   ];
 
   const STEPS = [
-    { id: 'entdecken', icon: '📖', name: 'Entdecken' },
-    { id: 'verstehen', icon: '❓', name: 'Verstehen' },
+    // Nur Symbole für das Kind (🔍 → 💡 → 🎲 → 🃏); der Name bleibt als aria-label
+    { id: 'entdecken', icon: '🔍', name: 'Entdecken' },
+    { id: 'verstehen', icon: '💡', name: 'Verstehen' },
     { id: 'spielen', icon: '🎲', name: 'Spielen' },
-    { id: 'karte', icon: '📇', name: 'Wissenskarte' },
+    { id: 'karte', icon: '🃏', name: 'Wissenskarte' },
   ];
 
   /* ------------------------------------------------------------------
@@ -360,9 +361,10 @@
     const trail = el('ol.wz-trail', { 'aria-label': 'Deine Forscher-Reise' });
     const steps = STEPS.map((s, i) => {
       const name = i === 0 && level === 2 ? 'Weißt du noch?' : i === 0 && level === 3 ? 'Erinnern' : s.name;
-      const li = el('li.wz-step', { 'aria-label': name },
-        el('span.wz-step-icon', U.emoji(s.icon), el('span.wz-step-check.emoji', { 'aria-hidden': 'true' }, '✔️')),
-        el('span.wz-step-name', name));
+      // Schritt 1 auf Stufe 2/3 ist „Erinnern“: 🧠 statt 🔍
+      const icon = i === 0 && level > 1 ? '🧠' : s.icon;
+      const li = el('li.wz-step', { 'aria-label': name, title: name },
+        el('span.wz-step-icon', U.emoji(icon), el('span.wz-step-check.emoji', { 'aria-hidden': 'true' }, '✔️')));
       return li;
     });
     steps.forEach((li, i) => {

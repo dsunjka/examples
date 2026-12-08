@@ -70,7 +70,7 @@
   /** Stufe 5 mit ctx.params.goal === 10 (Reise: „Zehnerfreunde“ vor dem Zehnerübergang): nur „bis 10“. */
   const INTRO_GOAL10 = 'Jetzt wird es knifflig! Wie viele fehlen noch bis zehn? Schau auf die leeren Kästchen.';
   const KIND_INTRO = {
-    lege: 'Jetzt legst du selbst! Tippe auf die Kästchen. Mit dem Fünferstreifen geht es schneller. Dann tippst du auf Fertig.',
+    lege: 'Jetzt legst du selbst! Tippe auf die Kästchen. Mit dem Fünferstreifen geht es schneller. Dann tippst du auf den grünen Haken.',
     lege20: 'Jetzt legst du im Zwanzigerfeld! Mit dem Zehnerstreifen füllst du ein ganzes Feld auf einmal.',
     nach: 'Jetzt legst du nach! Schau dir das Feld gut an. Dann legst du genau so viele Plättchen.',
   };
@@ -586,7 +586,10 @@
       type: 'button', 'aria-label': 'Alles wegnehmen',
       on: { click: () => { if (busy || finished) return; unglow(field); field.toks.forEach((x) => setTok(x, '')); LT.sfx.play('flip'); } },
     }, U.emoji('🧽'));
-    const check = el('button.btn.btn-green.zeh-check', { type: 'button', on: { click: () => doCheck() } }, el('span.zeh-check-mark', '✓'), el('span', 'Fertig'));
+    const check = el('button.btn.btn-green.zeh-check', { type: 'button', on: { click: () => doCheck() } }, el('span.zeh-check-mark', '✓'));
+    // nur das Symbol: Flo sagt „Tipp auf den grünen Haken“ (das Kind kann „Fertig“ nicht lesen)
+    check.setAttribute('aria-label', 'Fertig');
+    check.title = 'Fertig';
     tools.append(clear, check);
 
     ctx.stage.append(top, field.node, tools);
@@ -711,7 +714,7 @@
           fillCells(range(first, n - 1));
           glow(field.cells.slice(first, n), 'zeh-hl2');
         }
-        await ctx.say(`${buildSay(n)} Tippe auf Fertig.`);
+        await ctx.say(`${buildSay(n)} Tippe auf den grünen Haken.`);
         if (!ctx.active) return;
         ctx.hint(check);
         ctx.markTest(check);
@@ -726,7 +729,7 @@
 
     // --- Ablauf ---
     if (nach) {
-      ctx.setInstruction('Lege genau so viele Plättchen nach, wie du gesehen hast. Dann tippe auf Fertig.');
+      ctx.setInstruction('Lege genau so viele Plättchen nach, wie du gesehen hast. Dann tippe auf den grünen Haken.');
       await ctx.instruct('Schau genau hin!');
       if (!ctx.active) return;
       await countdown(ctx, cardObj);
@@ -736,7 +739,7 @@
       again.disabled = false;
       ctx.say('Jetzt lege nach, was du gesehen hast!');
     } else {
-      const q = `Lege ${w(n)} Plättchen. Dann tippe auf Fertig.`;
+      const q = `Lege ${w(n)} Plättchen. Dann tippe auf den grünen Haken.`;
       await ctx.instruct(q);
       if (!ctx.active) return;
     }

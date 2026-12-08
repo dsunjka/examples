@@ -410,7 +410,7 @@
     id: 'reihenfolge',
     area: 'denken',
     title: 'Was passiert zuerst?',
-    icon: '🎞️',
+    icon: '🥚',
     levels: 4,
     rounds: 4,
     parent: {
