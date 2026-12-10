@@ -385,17 +385,21 @@ Ein Bildwort begegnet dem Kind nie zum ersten Mal in einer Abfrage: Flo stellt e
 (großes Bild, hüpft, „Das ist der Hund.“ – ohne Lesen; Tippen auf das Bild wiederholt). Gemerkt wird
 es in `profile.vocab` (Export/Import, Altprofile: gekonnte Wörter gelten als bekannt). Elternbereich:
 „Neue Wörter vorstellen“ (`settings.wordIntro`, Standard an); Testmodus `?test` aus, `&words=1` an.
+Zentrales Prinzip für jede Auswahlmenge (Kacheln einer Aufgabe): höchstens 3 unbekannte Wörter, alle vor der
+Frage eingeführt; die Lösung ist nie das einzige neue Wort (ist sie neu, ist ein Ablenker auch neu; ist sie
+bekannt, sind die Ablenker bekannt-bevorzugt); Reihenfolge gemischt, Ziel und Lösung nie direkt aufeinander.
 ```js
-// am Anfang von task(ctx), vor dem Bau der Bühne:
-const n = await LT.vocab.introduce(ctx, [word], { syl: false, anlaut: false }); // word: { w, e, a, s } oder Wort
+// am Anfang von task(ctx), vor dem Bau der Bühne (synchrone Wortwahl, kein await davor):
+const dis = LT.vocab.steer(target, pool, 3);                 // Ablenker; steerSlots(target, [liste, …]) je Platz
+await LT.vocab.introduce(ctx, LT.vocab.order([target, ...dis], target)); // order: gemischt, Lösung/Frage nie nebeneinander
 if (!ctx.active) return;
-LT.vocab.pending(items, { max: 3 });        // unbekannte, einführbare Wörter
-LT.vocab.portion(pool, 3, (x) => x.w);      // Pool: bekannte + höchstens 3 neue (einfache zuerst)
-LT.vocab.isMet(w); LT.vocab.markMet(w); LT.vocab.info(w); LT.vocab.sentence(info);
+LT.vocab.pending(items, { max: 3 }); LT.vocab.isMet(w); LT.vocab.markMet(w); LT.vocab.info(w); LT.vocab.sentence(info);
 ```
+Artikel für Wörter ohne Lexikoneintrag: eine gemeinsame Tabelle `LT.vocab.ART`. Ohne Einführung (Testmodus ohne
+`&words=1`) wählt `steer` rein zufällig. Tests: `tests/suites/vocab-steer.js` (je Spiel/Stufe, mehrere Läufe).
 Die Szene läuft über `ctx.scene()` (Vormachen wartet darauf) und bricht beim Spielabbruch ab. Alle Sätze
 liefert `LT.vocab.speechTexts()` (für `tools/collect-speech.js`). Vollständige API: Kopfkommentar der Datei.
-Referenzintegration: `silben` (Stufe 1–4, ohne Silben vorsprechen – die Silben sind dort die Aufgabe).
+Referenzintegration: `silben`, `roboter`, `anlaut` (Silben/Anlaut werden nie vorgesprochen – sie sind die Aufgabe).
 
 ### Tests
 ```bash
