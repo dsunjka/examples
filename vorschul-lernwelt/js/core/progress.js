@@ -29,6 +29,15 @@
     previewTap: true, // „Erst vorlesen, dann starten“: 1. Tippen = Flo sagt, was es ist; 2. Tippen = los (LT.unlock.preview)
   };
 
+  /** Gibt es schon Reise-Daten (Teil 1 oder 2: Stationen geschafft oder Schatzkiste auf)? */
+  function hasJourney() {
+    return ['reise', 'reise-schule'].some((k) => {
+      const j = LT.store.get(k, null);
+      const filled = (o) => !!o && typeof o === 'object' && Object.keys(o).length > 0;
+      return !!j && typeof j === 'object' && (filled(j.done) || filled(j.chests));
+    });
+  }
+
   function freshProfile() {
     return {
       version: 1,
@@ -58,9 +67,16 @@
   P.load = function () {
     const stored = LT.store.get('profile', null);
     profile = stored && typeof stored === 'object' ? stored : freshProfile();
+    // Nur der Profil-Eintrag fehlt, die Reise ist aber da: unlockVersion weglassen, damit die
+    // einmalige Migration alles Bekannte still als gesehen markiert (keine Feier-Flut).
+    if (!stored && hasJourney()) delete profile.unlockVersion;
     // Bestandsprofil (vor der Freischaltung): Sprechblasen-Text wie bisher (an), wenn nie gesetzt
     if (stored && stored.unlockVersion == null && (!stored.settings || stored.settings.showText == null)) {
       profile.settings = Object.assign({}, profile.settings || {}, { showText: true });
+    }
+    // Bestandsprofil: Zwei-Tipp-Vorschau nicht ungefragt einführen (Eltern können sie einschalten)
+    if (stored && stored.unlockVersion == null && (!stored.settings || stored.settings.previewTap == null)) {
+      profile.settings = Object.assign({}, profile.settings || {}, { previewTap: false });
     }
     profile.settings = Object.assign({}, DEFAULT_SETTINGS, profile.settings || {});
     profile.games = profile.games || {};

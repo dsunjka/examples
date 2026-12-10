@@ -1593,6 +1593,38 @@ async function unlockUnit(env) {
   });
   out.push(res('Migration: rounds > 0 und geschaffte Stationen bleiben frei, Warteschlange leer', r.rechnen && r.uhr && !r.memory && r.zaehlen && r.farben && r.queue === 0 && !r.isNew && r.version === 1 && r.stars === 209 && !r.second.games.length, JSON.stringify(r)));
   out.push(res('Migration: Bestandsprofil behält Sprechblasen-Text, erreichte Stufe nie gedeckelt', r.showText === true && r.cap === 4, JSON.stringify(r)));
+
+  // Altprofil: Vorschau aus; neues Profil: Vorschau an; Reise-Daten ohne Profil: keine Feier-Flut
+  r = await page.evaluate(() => {
+    const P = LT.progress, U = LT.unlock, o = {};
+    __ul.fresh();
+    const old = JSON.parse(JSON.stringify(P.profile));
+    ['unlocked', 'unlockSeen', 'unlockQueue', 'unlockVersion'].forEach((k) => delete old[k]);
+    delete old.settings.previewTap;
+    LT.store.set('profile', old);
+    P.load();
+    o.oldPreview = P.settings().previewTap;
+    __ul.fresh();
+    LT.store.remove('profile'); LT.store.remove('reise'); LT.store.remove('reise-schule');
+    LT.reise.test.reload();
+    P.load();
+    o.newPreview = P.settings().previewTap;
+    o.newVersion = P.profile.unlockVersion;
+    __ul.fresh();
+    LT.store.set('reise', { done: { 'zaehlen@1': 'pass', 'farben@1': 'pass' }, chests: {}, intros: { wald: true }, tries: {} });
+    LT.store.remove('profile');
+    LT.reise.test.reload();
+    P.load();
+    o.lostQueue = U.queue().length;
+    o.lostGame = U.isGameOpen('zaehlen');
+    o.lostNew = U.isNew('game', 'zaehlen');
+    o.lostVersion = P.profile.unlockVersion;
+    o.lostPreview = P.settings().previewTap;
+    __ul.fresh();
+    return o;
+  });
+  out.push(res('Altprofil: Zwei-Tipp-Vorschau aus; neues Profil: an', r.oldPreview === false && r.newPreview === true && r.newVersion === 1, JSON.stringify(r)));
+  out.push(res('Reise-Daten ohne Profil-Eintrag: stille Migration, keine Feier-Flut', r.lostQueue === 0 && r.lostGame && !r.lostNew && r.lostVersion === 1 && r.lostPreview === true, JSON.stringify(r)));
   return out;
 }
 
@@ -1921,6 +1953,153 @@ async function nichtleser(env) {
   return out;
 }
 
+/* Service Worker: Update hinter einem Host mit Cache-Control max-age (z. B. GitHub Pages).
+   Alter Worker v alt -> neuer Worker: Neuladen und 2. Neuladen liefern die NEUEN Dateien. */
+async function swUpdate(env) {
+  const http = require('http');
+  const os = require('os');
+  const out = [];
+  const add = (name, ok, reason) => out.push(res('Service Worker: ' + name, ok, reason));
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'lt-sw-'));
+  const cp = (rel) => { fs.mkdirSync(path.dirname(path.join(dir, rel)), { recursive: true }); fs.copyFileSync(path.join(env.root, rel), path.join(dir, rel)); };
+  const swSrc = fs.readFileSync(path.join(env.root, 'sw.js'), 'utf8');
+  const base = Array.from(swSrc.match(/const BASE = \[([\s\S]*?)\];/)[1].matchAll(/'\.\/([^']+)'/g)).map((m) => m[1]).filter((f) => f && f !== 'index.html');
+  base.forEach(cp);
+  const mk = (ver, keepSw) => {
+    fs.writeFileSync(path.join(dir, 'index.html'), `<!doctype html><meta charset=utf-8><title>sw</title><script src="js/app.js"></script><body>HTML-${ver}`);
+    fs.mkdirSync(path.join(dir, 'js'), { recursive: true });
+    fs.writeFileSync(path.join(dir, 'js/app.js'), `window.VER='${ver}';navigator.serviceWorker.register('sw.js');`);
+    if (!keepSw) fs.writeFileSync(path.join(dir, 'sw.js'), swSrc.replace(/const CACHE = '[^']+'/, `const CACHE = 'lernwelt-vtest-${ver}'`));
+  };
+  const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.svg': 'image/svg+xml', '.png': 'image/png', '.woff2': 'font/woff2', '.webmanifest': 'application/manifest+json' };
+  const server = http.createServer((req, rs) => {
+    const u = decodeURIComponent(req.url.split('?')[0]);
+    const f = path.join(dir, u === '/' ? 'index.html' : u);
+    if (!f.startsWith(dir) || !fs.existsSync(f) || !fs.statSync(f).isFile()) { rs.writeHead(404); return rs.end(); }
+    // wie GitHub Pages: max-age=600 und ETag, damit no-cache per 304 revalidieren kann
+    const body = fs.readFileSync(f);
+    const etag = '"' + require('crypto').createHash('md5').update(body).digest('hex') + '"';
+    const h = { 'content-type': TYPES[path.extname(f)] || 'application/octet-stream', 'cache-control': 'max-age=600', etag };
+    if (req.headers['if-none-match'] === etag) { rs.writeHead(304, h); return rs.end(); }
+    rs.writeHead(200, h); rs.end(body);
+  });
+  await new Promise((r) => server.listen(0, '127.0.0.1', r));
+  const url = `http://localhost:${server.address().port}/index.html`;
+  try {
+    mk('alt');
+    const page = await env.newPage();
+    await page.goto(url);
+    await page.evaluate(() => navigator.serviceWorker.ready);
+    await page.reload();
+    const state = () => page.evaluate(async () => ({ v: window.VER, html: document.body.textContent, f: await (await fetch('js/app.js')).text(), keys: await caches.keys() }));
+    let st = await state();
+    add('alte Version läuft (v alt)', st.v === 'alt' && /alt/.test(st.f) && st.keys.includes('lernwelt-vtest-alt'), JSON.stringify(st));
+    mk('neu'); // Server liefert jetzt neue Dateien, der HTTP-Cache des Browsers hält aber noch die alten (max-age=600)
+    await page.evaluate(async () => { const r = await navigator.serviceWorker.getRegistration(); await r.update(); });
+    await page.evaluate(async () => { // warten, bis der neue Worker aktiv ist (alter Speicher ist dann gelöscht)
+      for (let i = 0; i < 150; i++) { const k = await caches.keys(); if (k.includes('lernwelt-vtest-neu') && !k.includes('lernwelt-vtest-alt')) return; await new Promise((r) => setTimeout(r, 100)); }
+      throw new Error('neuer Worker nicht aktiv');
+    });
+    st = await state();
+    add('neuer Worker legt neue Dateien ab (kein veralteter HTTP-Cache)', /neu/.test(st.f), JSON.stringify(st.f));
+    for (const n of [1, 2]) {
+      await page.reload();
+      await page.waitForLoadState('load');
+      st = await state();
+      add(`${n}. Neuladen nach Update liefert neue Version`, st.v === 'neu' && /HTML-neu/.test(st.html) && /neu/.test(st.f), JSON.stringify({ v: st.v, f: st.f }));
+    }
+    // Änderung im Betrieb: Stale-while-revalidate holt am HTTP-Cache vorbei (no-cache)
+    mk('neuer', true); // Worker bleibt gleich, nur die Dateien ändern sich
+    await page.reload(); // liefert noch die gespeicherte Datei, holt im Hintergrund die neue
+    await page.evaluate(async () => { // warten, bis die Revalidierung die neue Datei abgelegt hat
+      for (let i = 0; i < 100; i++) { const r = await caches.match('js/app.js'); if (r && /neuer/.test(await r.clone().text())) return; await new Promise((x) => setTimeout(x, 100)); }
+    });
+    for (let q = 0; q < 3 && st.v !== 'neuer'; q++) { await page.reload(); await page.waitForLoadState('load'); st = await state(); } // spätestens beim 2. Neuladen
+    add('Revalidierung im Fetch-Handler umgeht max-age (Änderung kommt spätestens beim 2. Neuladen)', st.v === 'neuer', JSON.stringify({ v: st.v, f: st.f, keys: st.keys }));
+  } finally {
+    server.close();
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+  return out;
+}
+
+/* Nichtleser-Oberfläche (Strang ui): Tipp-Leiste vs. Kapitelkopf, Abzeichen, Finger, Zentrierung, ☀️-Trefferfläche */
+async function uiNichtleser(env) {
+  const out = [];
+  const add = (name, ok, reason) => out.push(res(name, ok, reason));
+  for (const vp of [{ n: 'Tablet', w: 1180, h: 820 }, { n: 'Handy', w: 390, h: 844 }]) {
+    const page = await boot(env, { url: env.url('/index.html?test&preview=1&unlock=real'), viewport: { width: vp.w, height: vp.h } });
+    let r = await page.evaluate(async () => {
+      const wait = (ms) => new Promise((res) => setTimeout(res, ms));
+      const T = LT.reise.test, st = T.state();
+      st.intros.wald = true;
+      st.done[T.chapters('reise')[0].stations[0].key] = true;
+      LT.unlock.refresh();
+      const g = LT.progress.profile.games;
+      ['zaehlen', 'farben', 'formen', 'reime'].forEach((id) => { g[id] = Object.assign({ level: 1, rounds: 0, tasks: 0, firstTry: 0, wrong: 0, maxLevelReached: 1, lastPlayed: Date.now(), history: [], seconds: 0 }, g[id] || {}, { rounds: 3 }); });
+      const o = {};
+      LT.reise.show({ journey: 'reise', onBack: () => {} });
+      await wait(2600);
+      const tips = document.querySelector('.reise-tips'), head = document.querySelector('.reise-ch-head');
+      o.tips = !!tips;
+      o.overlap = tips ? tips.getBoundingClientRect().bottom - head.getBoundingClientRect().top : null;
+      o.sticky = tips ? getComputedStyle(tips).position : null;
+      const h2 = head.querySelector('h2');
+      o.snd = getComputedStyle(h2, '::after').content;
+      const hand = document.querySelector('.tap-hint');
+      const cur = document.querySelector('.reise-station.current');
+      o.finger = !!hand && hand.style.display !== 'none';
+      if (hand && cur) { const c = cur.getBoundingClientRect(); o.near = Math.abs(parseFloat(hand.style.left) - (c.left + c.width / 2)) < 4; }
+      document.dispatchEvent(new Event('pointerdown'));
+      o.gone = !document.querySelector('.tap-hint');
+      // Insel mit einer Karte: mittig + Finger
+      LT.app.showArea('zahlen');
+      await wait(2600);
+      const grid = document.querySelector('.area-screen .grid');
+      const cs = [...grid.children].map((c) => c.getBoundingClientRect());
+      o.cards = cs.length;
+      o.centerOff = Math.abs((cs[0].left + cs[cs.length - 1].right) / 2 - innerWidth / 2);
+      o.islandFinger = !!document.querySelector('.tap-hint');
+      return o;
+    });
+    add(`${vp.n}: Tipp-Leiste überlappt den Kapitelkopf nicht`, r.tips && r.overlap <= 0, JSON.stringify(r));
+    add(`${vp.n}: Kapitelkopf mit 🔊 und 👆 auf aktueller Station (weg beim Tippen)`, r.snd.includes('🔊') && r.finger && r.near && r.gone, JSON.stringify(r));
+    add(`${vp.n}: Insel mit 1 Karte mittig, 👆 darauf`, r.cards === 1 && r.centerOff < 3 && r.islandFinger, JSON.stringify(r));
+    await page.close();
+  }
+  // Handy: 🔊-Abzeichen der Antwortkacheln „Wie viele?“ innerhalb der Kachel
+  let page = await boot(env, { viewport: { width: 390, height: 844 } });
+  let r = await page.evaluate(async () => {
+    const wait = (ms) => new Promise((res) => setTimeout(res, ms));
+    const bad = [];
+    let n = 0;
+    for (let lv = 1; lv <= 2; lv++) {
+      LT.test.start('zaehlen', lv);
+      await wait(700);
+      document.querySelectorAll('.choices .tile').forEach((t) => {
+        const b = t.querySelector('.say-btn');
+        if (!b) return;
+        n++;
+        const tr = t.getBoundingClientRect(), br = b.getBoundingClientRect();
+        if (br.left < tr.left - 0.5 || br.right > tr.right + 0.5 || br.top < tr.top - 0.5 || br.bottom > tr.bottom + 0.5) bad.push(t.textContent);
+      });
+    }
+    LT.engine.stop();
+    return { n, bad };
+  });
+  add('Handy „Wie viele?“: 🔊-Abzeichen innerhalb der Kachel', r.n > 0 && !r.bad.length, JSON.stringify(r));
+  await page.close();
+  // 3D-Karte: ☀️ mindestens 48 × 48 px
+  for (const vp of [{ w: 1180, h: 820 }, { w: 390, h: 844 }]) {
+    page = await boot(env, { url: env.url('/index.html?test&3d=1'), viewport: { width: vp.w, height: vp.h } });
+    await page.waitForTimeout(2000);
+    r = await page.evaluate(() => { const b = document.querySelector('.daily-title'); const q = b.getBoundingClientRect(); return { w: q.width, h: q.height }; });
+    add(`${vp.w}×${vp.h}: ☀️ Tagesabenteuer-Kopf mindestens 48 × 48 px`, r.w >= 47.5 && r.h >= 47.5, JSON.stringify(r));
+    await page.close();
+  }
+  return out;
+}
+
 module.exports = {
   hostPage: (port) => `<!doctype html><meta charset=utf-8><title>Host</title><iframe id=f sandbox="allow-scripts allow-same-origin allow-downloads" src="http://127.0.0.1:${port}/index.html?test" style="width:1000px;height:740px;border:0"></iframe>`,
   jobs(suites) {
@@ -1934,6 +2113,8 @@ module.exports = {
       ['voice', { name: 'voice', run: voice }],
       ['3d', { name: '3d', run: threeD }],
       ['unit', { name: 'nichtleser', run: nichtleser }],
+      ['unit', { name: 'sw', run: swUpdate }],
+      ['layout', { name: 'ui-nichtleser', run: uiNichtleser }],
       ...layoutJobs().map((j) => ['layout', j]),
     ];
     return all.filter(([s]) => suites.includes(s)).map(([s, j]) => Object.assign({ suite: s }, j));

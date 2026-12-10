@@ -3,9 +3,10 @@
    http(s) ausgeliefert wird, z. B. GitHub Pages). Beim Installieren wird
    index.html gelesen und alle darin verlinkten Dateien werden gespeichert
    (dazu gehören js/world3d/** und css/theme|world3d|flo3d|fx3d.css).
+   Alle Kopien kommen mit cache:'reload' (install) bzw. 'no-cache' (Fetch).
    three.js wird erst zur Laufzeit nachgeladen und steht darum in BASE.
    ========================================================================== */
-const CACHE = 'lernwelt-v10';
+const CACHE = 'lernwelt-v11';
 const MEDIA = 'lernwelt-media-v2'; // Erklärfilme (videos/*): erst beim ersten Ansehen gespeichert, bleibt über Versionen erhalten (neu gerenderte Filme: siehe revalidateMedia)
 const BASE = [
   './', './index.html', './manifest.webmanifest', './assets/icon.svg', './assets/icon-192.png', './assets/icon-512.png',
@@ -14,15 +15,24 @@ const BASE = [
   './vendor/three.min.js', // 3D-Welt (js/world3d/core.js lädt es bei Bedarf nach)
 ];
 
+/* Dateien immer am HTTP-Cache vorbei holen (cache:'reload'): Hinter Hosts mit
+   Cache-Control max-age (z. B. GitHub Pages, 600 s) würde sonst auch der NEUE
+   Worker veraltete Kopien in seinen Speicher legen. */
+async function fetchFresh(cache, u) {
+  const res = await fetch(new Request(u, { cache: 'reload' }));
+  if (!res || !res.ok) throw new Error('HTTP ' + (res && res.status) + ' ' + u);
+  await cache.put(u, res);
+}
+
 self.addEventListener('install', (event) => {
   event.waitUntil(
     (async () => {
       const cache = await caches.open(CACHE);
-      await cache.addAll(BASE);
+      await Promise.all(BASE.map((u) => fetchFresh(cache, u))); // schlägt fehl → Install bricht ab (wie addAll)
       try {
-        const html = await (await fetch('./index.html', { cache: 'no-store' })).text();
+        const html = await (await fetch(new Request('./index.html', { cache: 'reload' }))).text();
         const urls = Array.from(html.matchAll(/(?:src|href)="([^"#?]+\.(?:js|css))"/g)).map((m) => './' + m[1]);
-        await Promise.all(urls.map((u) => cache.add(u).catch(() => null)));
+        await Promise.all(urls.map((u) => fetchFresh(cache, u).catch(() => null)));
       } catch (e) {
         /* offline beim Installieren – dann eben beim nächsten Mal */
       }
@@ -31,12 +41,45 @@ self.addEventListener('install', (event) => {
   );
 });
 
+/* Sprachpakete, die beim Start gebraucht werden (voice.js: app, common; fill und
+   parts sind zusammen > 60 MB und werden nur beim Gebrauch gespeichert). Best
+   effort im Hintergrund nach dem Aktivieren: einzelne Fehler schaden nicht, und
+   die Gesamtgröße bleibt unter VOICE_LIMIT. */
+const VOICE_LIMIT = 40 * 1024 * 1024;
+async function precacheVoice() {
+  try {
+    const cache = await caches.open(CACHE);
+    const txt = await (await fetch(new Request('./js/voice/index.js', { cache: 'reload' }))).text();
+    const m = /"packs":\[([^\]]*)\]/.exec(txt);
+    if (!m) return;
+    const names = (m[1].match(/"([^"]+)"/g) || []).map((x) => x.slice(1, -1)).filter((n) => /^(?:app|common)(?:-\d+)?$/.test(n));
+    let total = 0;
+    for (const n of names) {
+      const u = './js/voice/' + n + '.js';
+      try {
+        if (await cache.match(u)) continue;
+        const res = await fetch(new Request(u, { cache: 'reload' }));
+        if (!res || !res.ok) continue;
+        const len = Number(res.headers.get('Content-Length')) || 0;
+        if (total + len > VOICE_LIMIT) { if (res.body && res.body.cancel) res.body.cancel(); continue; }
+        total += len;
+        await cache.put(u, res);
+      } catch (e) {
+        /* dieses Paket später */
+      }
+    }
+  } catch (e) {
+    /* offline – später */
+  }
+}
+
 self.addEventListener('activate', (event) => {
   event.waitUntil(
     (async () => {
       const keys = await caches.keys();
       await Promise.all(keys.filter((k) => k !== CACHE && k !== MEDIA).map((k) => caches.delete(k)));
       await self.clients.claim();
+      await precacheVoice();
     })()
   );
 });
@@ -121,7 +164,7 @@ self.addEventListener('fetch', (event) => {
     (async () => {
       const cache = await caches.open(CACHE);
       const cached = await cache.match(req, { ignoreSearch: true });
-      const network = fetch(req)
+      const network = fetch(req, { cache: 'no-cache' }) // Revalidierung statt HTTP-Cache (max-age)
         .then((res) => {
           if (res && res.ok && res.status === 200) cache.put(req, res.clone());
           return res;
