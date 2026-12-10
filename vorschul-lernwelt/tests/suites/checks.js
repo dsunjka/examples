@@ -2101,7 +2101,7 @@ async function uiNichtleser(env) {
 }
 
 /* ------------------------------------------------------------------ vocab (Wort-Einführung, js/core/vocab.js)
-   Unit: Persistenz, pending, portion, Migration, Einstellung. Spiel: silben mit &words=1 stellt neue Wörter
+   Unit: Persistenz, pending, steer/order, Migration, Einstellung. Spiel: silben mit &words=1 stellt neue Wörter
    mit ganzem Satz „Das ist …“ vor (einmal je Wort), ist abbrechbar und zählt nicht. */
 async function vocabUnit(env) {
   const out = [];
@@ -2111,7 +2111,7 @@ async function vocabUnit(env) {
   page.on('pageerror', (e) => errs.push(String(e)));
   const r = await page.evaluate(() => {
     const V = LT.vocab, P = LT.progress, o = {};
-    o.exists = !!V && ['key', 'isMet', 'markMet', 'info', 'pending', 'portion', 'introduce', 'sentence', 'enabled', 'speechTexts'].every((k) => typeof V[k] === 'function');
+    o.exists = !!V && ['key', 'isMet', 'markMet', 'info', 'pending', 'steer', 'steerSlots', 'order', 'introduce', 'sentence', 'enabled', 'speechTexts'].every((k) => typeof V[k] === 'function');
     o.keys = [V.key('  Äpfel '), V.key('HUND'), V.key('Schöne  Maus')];
     P.reset();
     o.defSetting = P.settings().wordIntro;
@@ -2145,21 +2145,50 @@ async function vocabUnit(env) {
     o.p3 = names(V.pending(['Hund', 'Katze', 'Banane'], { max: 1 }));
     o.p4 = names(V.pending([{ w: 'Fantasia', e: '🧪', a: 'das' }, 'Katze']));
     o.p5 = V.pending(['Hund', 'Katze']).length; // Hund ist schon bekannt
-    // portion
+    // steer / steerSlots / order (zentrales Prinzip: ≤ 3 neue, Lösung nie das einzige neue, gemischte Reihenfolge)
     P.reset();
     const pool = LT.lexikon.words.slice(0, 60);
     const unk = (l) => l.filter((x) => !V.isMet(x.w));
-    const a0 = V.portion(pool, 3, (x) => x.w, { minKnown: 0 });
-    pool.slice(0, 12).forEach((x) => V.markMet(x.w));
-    const a1 = V.portion(pool, 3, (x) => x.w, { minKnown: 0 });
-    const a2 = V.portion(pool, 3, (x) => x.w);
-    const a3 = V.portion(pool, 3);
-    const c1 = [a1.length, unk(a1).length], c2 = [a2.length, unk(a2).length];
+    const F = { force: true };
+    const target = pool[0], rest = pool.slice(1);
+    // neues Kind: nichts bekannt → Ziel + höchstens 2 unbekannte Ablenker (weniger Kacheln statt mehr neue Wörter)
+    const s0 = V.steer(target, rest, 3, F);
+    o.steerFresh = { n: s0.length, unk: unk([target].concat(s0)).length };
+    rest.slice(0, 20).forEach((x) => V.markMet(x.w));
+    // Ziel unbekannt, genug bekannte: mindestens ein unbekannter Ablenker, insgesamt ≤ 3 neue, Rest bekannt
+    const runsA = [];
+    for (let i = 0; i < 30; i++) { const d = V.steer(target, rest, 3, F); runsA.push([d.length, unk(d).length, unk([target].concat(d)).length]); }
+    o.steerUnkTarget = { allLen3: runsA.every((r) => r[0] === 3), allHaveUnk: runsA.every((r) => r[1] >= 1), allMax3: runsA.every((r) => r[2] <= 3) };
+    // Ziel bekannt: Ablenker bekannt-bevorzugt (20 bekannte da → alle bekannt)
+    const known = rest[0];
+    const runsB = [];
+    for (let i = 0; i < 30; i++) runsB.push(unk(V.steer(known, rest.slice(1), 3, F)).length);
+    o.steerKnownTarget = runsB.every((n) => n === 0);
+    // feste Karte (Frage-Bild) zählt mit: Ziel + Frage-Bild unbekannt → höchstens 1 unbekannter Ablenker
+    const runsC = [];
+    for (let i = 0; i < 30; i++) { const d = V.steer(target, rest, 3, Object.assign({ fixed: [pool[40]] }, F)); runsC.push([unk(d).length, unk([target, pool[40]].concat(d)).length]); }
+    o.steerFixed = runsC.every((r) => r[0] === 1 && r[1] === 3);
+    // Slots: je Platz ein Wort, null wenn die Grenze nichts mehr zulässt; n begrenzt die Plätze
     P.reset();
-    const a4 = V.portion(pool, 3, (x) => x.w);
-    const hard = LT.lexikon.words.filter((x) => x.s.length >= 4).slice(0, 10).concat(LT.lexikon.words.filter((x) => x.s.length === 1).slice(0, 10));
-    const a5 = V.portion(hard, 3, (x) => x.w, { minKnown: 0 });
-    o.portion = { a0: a0.length, a1: c1[0], a1unk: c1[1], a1known: c1[0] - c1[1], a2: c2[0], a2unk: c2[1], a3: a3.length, a4: a4.length, easy: a5.every((x) => x.s.length === 1) };
+    const sl = V.steerSlots(target, [rest.slice(0, 5), rest.slice(5, 10), rest.slice(10, 15), rest.slice(15, 20)], F);
+    o.slots = { len: sl.length, filled: sl.filter(Boolean).length, unk: unk([target].concat(sl.filter(Boolean))).length };
+    const sl2 = V.steerSlots(target, [rest.slice(0, 5), rest.slice(5, 10), rest.slice(10, 15)], Object.assign({ n: 2 }, F));
+    o.slotsN = sl2.filter(Boolean).length;
+    // ohne Einführung (Testmodus, kein force): zufällige Ablenker, keine Steuerung (n verschiedene)
+    const sOff = V.steer(target, rest, 4);
+    o.steerOff = [V.enabled(), sOff.length, new Set(sOff.map((x) => x.w)).size];
+    // order: unbekannte Lösungs-Wörter nie direkt hintereinander (z. B. Ziel + Lösung), Lösung nicht an fester Stelle
+    const a3 = pool.slice(0, 3);
+    const pos = new Set(); let adj = false;
+    for (let i = 0; i < 60; i++) {
+      const ord = V.order(a3, [a3[0], a3[2]]);
+      pos.add(ord.indexOf(a3[2]));
+      if (ord[1] !== a3[1]) adj = true;
+    }
+    o.order = { adj, positions: pos.size };
+    // Artikel: eine gemeinsame Tabelle V.ART (Wörter ohne Lexikoneintrag)
+    o.art = [V.info({ w: 'Frau', e: '👩' }).a, V.info({ w: 'Mama', e: '👩' }).a, V.info({ w: 'Tor', e: '🥅' }).plural];
+    P.reset();
     // Altprofil: Wörter aus dem Lernstand gelten als bekannt (stille Migration), Einführung bleibt an
     const old = { version: 1, name: '', stars: 3, stickers: [], games: { silben: { level: 2, rounds: 2, tasks: 8, firstTry: 6, wrong: 2, maxLevelReached: 2, lastPlayed: 1, history: [], seconds: 9 } }, daily: {}, settings: { speech: true }, items: { silben: { Hund: { b: 3, d: 0, n: 2, w: 0, t: 5 }, Katze: { b: 0, d: 0, n: 2, w: 2, t: 5 }, Banane: { b: -1, d: 0, n: 0, w: 0, t: 0 } }, zahlenreihe: { 7: { b: 4, d: 0, n: 3, w: 0, t: 5 } } }, unlockVersion: 1 };
     LT.store.set('profile', old);
@@ -2186,7 +2215,7 @@ async function vocabUnit(env) {
     o.undef = [hd && hd.a, hd && hd.s.join('-'), hd && !hd.plural];
     const hd2 = V.info({ w: 'Hund', e: '🐶' });
     o.noPlural = [hd2.a, hd2.plural, V.info({ w: 'Erdbeeren', e: '🍓' }).plural];
-    o.many = typeof V.introduceMany === 'function';
+    o.many = typeof V.introduceMany === 'undefined'; // toter Alias entfernt
     P.reset();
     // Texte
     const tx = V.speechTexts();
@@ -2203,13 +2232,18 @@ async function vocabUnit(env) {
   add('sentence: „Das ist der Hund.“, Plural „Das sind Erdbeeren.“', r.sent[0] === 'Das ist der Hund.' && r.sent[1] === 'Das sind Erdbeeren.' && r.sent[2] === 'Das ist die Banane.', JSON.stringify(r.sent));
   add('pending: Reihenfolge, Duplikate/Groß-Klein weg, Bekannte und Bildlose raus, max. 3', r.p1 === 'Hund,Katze,Banane', r.p1);
   add('pending: bekannte Wörter fallen weg, max-Option, Wortobjekt als eigene Quelle, Standard max 3', r.p2 === 'Katze,Banane,Apfel' && r.p3 === 'Katze' && r.p4 === 'Fantasia,Katze' && r.p5 === 1, JSON.stringify([r.p2, r.p3, r.p4, r.p5]));
-  const q = r.portion;
-  add('portion: höchstens wantNew unbekannte; bekannte bleiben vollständig', q.a0 === 3 && q.a1unk === 3 && q.a1known === 12 && q.a1 === 15, JSON.stringify(q));
-  add('portion: zu wenige bekannte (neues Kind) → mehr einfache Wörter zugelassen, nicht den ganzen Pool', q.a4 === 9 && q.a2 === 15 && q.a3 === 15 && q.a2unk === 3, JSON.stringify(q));
-  add('portion: einfache Wörter (1 Silbe) vor langen', q.easy, JSON.stringify(q));
+  const st = r.steerFresh;
+  add('steer: neues Kind (nichts bekannt) → Ziel + höchstens 2 unbekannte Ablenker (weniger Kacheln statt mehr neue Wörter)', st.n === 2 && st.unk === 3, JSON.stringify(st));
+  add('steer: Ziel unbekannt → mindestens ein Ablenker ebenfalls unbekannt, insgesamt höchstens 3 neue, Rest bekannt', r.steerUnkTarget.allLen3 && r.steerUnkTarget.allHaveUnk && r.steerUnkTarget.allMax3, JSON.stringify(r.steerUnkTarget));
+  add('steer: Ziel bekannt → Ablenker bekannt-bevorzugt', r.steerKnownTarget, JSON.stringify(r.steerKnownTarget));
+  add('steer: feste Karten (fixed) zählen zu den höchstens 3 neuen mit', r.steerFixed, JSON.stringify(r.steerFixed));
+  add('steerSlots: ein Wort je Platz oder null; Grenze 3 neue; o.n begrenzt die Plätze', r.slots.len === 4 && r.slots.filled === 2 && r.slots.unk === 3 && r.slotsN === 2, JSON.stringify([r.slots, r.slotsN]));
+  add('steer ohne Einführung (Testmodus): zufällig, n verschiedene Ablenker', r.steerOff[0] === false && r.steerOff[1] === 4 && r.steerOff[2] === 4, JSON.stringify(r.steerOff));
+  add('order: unbekannte Lösungs-Wörter nie direkt hintereinander (Mittelwort immer dazwischen), Lösung nicht an fester Stelle', r.order.adj === false && r.order.positions === 2, JSON.stringify(r.order));
+  add('V.ART: gemeinsame Artikeltabelle (Frau → die, Mama → die, Tor → Einzahl)', r.art[0] === 'die' && r.art[1] === 'die' && r.art[2] === false, JSON.stringify(r.art));
   add('Altprofil-Migration: gekonnte Wörter bekannt, Fehlversuche/Zahlen/ungesehene nicht; einmalig; Einführung an', r.mig.hund && !r.mig.katze && !r.mig.banane && !r.mig.seven && r.mig.ver === 1 && r.mig.setting === true && r.migOnce === 0, JSON.stringify([r.mig, r.migOnce]));
   add('prototypsicher: constructor/__proto__/toString nicht „bekannt“, kein Prototyp-Eingriff, Import sicher', r.proto.every((x) => !x) && r.proto2.every(Boolean) && r.proto3[0] && r.proto3[1] && r.proto3[2] === '__proto__' && r.proto4[0] && r.proto4[1] && r.proto4[2] && !r.proto4[3], JSON.stringify([r.proto, r.proto2, r.proto3, r.proto4]));
-  add('info: fehlender Artikel/undefined überschreibt Lexikon nicht (kein Plural), Schlüssel nur in progress.vocabKey, introduceMany da', r.keyOne && r.undef[0] === 'der' && r.undef[1] === 'Hund' && r.undef[2] && r.noPlural[0] === 'der' && r.noPlural[1] === false && r.noPlural[2] === true && r.many, JSON.stringify([r.keyOne, r.undef, r.noPlural, r.many]));
+  add('info: fehlender Artikel/undefined überschreibt Lexikon nicht (kein Plural), Schlüssel nur in progress.vocabKey, kein toter Alias introduceMany', r.keyOne && r.undef[0] === 'der' && r.undef[1] === 'Hund' && r.undef[2] && r.noPlural[0] === 'der' && r.noPlural[1] === false && r.noPlural[2] === true && r.many, JSON.stringify([r.keyOne, r.undef, r.noPlural, r.many]));
   add('speechTexts: ganze Sätze „Das ist …“ / „… fängt mit … an.“', r.texts.every(Boolean), JSON.stringify(r.texts));
 
   // ---- Spiel (silben) mit &words=1
@@ -2441,6 +2475,7 @@ module.exports = {
       ['unit', { name: 'vocab', run: vocabUnit }],
       ['unit', { name: 'vocab-sprache2', run: (env) => require('./vocab-sprache2')(env, { boot }) }],
       ['unit', { name: 'vocab-deutsch1', run: (env) => require('./vocab-deutsch1')(env, { boot }) }],
+      ...['sprache1', 'sprache2', 'deutsch1'].map((g) => ['unit', { name: 'vocab-steer-' + g, run: (env) => require('./vocab-steer')(g)(env, { boot }) }]),
       ['data', { name: 'unlock-data', run: unlockData }],
       ['storage', { name: 'storage', run: storage }],
       ['embed', { name: 'embed', run: embed }],

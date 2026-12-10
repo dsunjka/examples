@@ -506,21 +506,23 @@
     const pool = WORDS.filter((x) => x.groups.some(okGroup));
     const target = ctx.item(pool, (x) => x.w, { avoid: 6 });
     const V = LT.vocab;
-    const unmet = (list) => V.pending(list, { max: 99, keyFn: (x) => x.w }).map((x) => x.w);
-    let groups = target.groups.filter(okGroup);
-    if (V.enabled()) {
-      // Gruppe wählen, in der nicht ausgerechnet nur das Zielbild unbekannt ist
-      const fine = groups.filter((g) => { const u = unmet(GROUPS[g].w.map((x) => wordObj(x[0]))); return !(u.length === 1 && u[0] === target.w); });
-      if (fine.length) groups = fine;
-    }
-    const gi = U.pick(groups);
-    const sibs = GROUPS[gi].w.map((x) => wordObj(x[0])).filter((x) => x !== target);
+    // Ähnliche Wörter der Gruppe als Ablenker; LT.vocab.steer wählt/ordnet sie: höchstens 3 neue Bilder, das Zielbild nie das
+    // einzige neue (nicht passende Gruppe → andere Gruppe). Ohne Einführung unverändert zufällig.
+    const tryGroup = (gi) => {
+      const gpool = GROUPS[gi].w.map((x) => wordObj(x[0])).filter((x) => x !== target);
+      return { sibs: V.steer(target, gpool, gpool.length) };
+    };
+    const gs = U.shuffle(target.groups.filter(okGroup));
+    let sel = V.enabled() ? gs.map(tryGroup).find((r) => r.sibs.length && (!V.unmet(target) || r.sibs.some((x) => V.unmet(x)))) : null;
+    if (!sel) sel = tryGroup(gs[0]); // Ausnahme: keine Gruppe gibt es her (Ziel dann evtl. das einzige neue)
+    const sibs = sel.sibs;
     const opts = [target, ...sibs];
     if (ctx.flow > 0) {
       // Zusatzbild: aus keiner Gruppe des Zielworts (keine Bedeutungs-Überschneidung), gleiche Stufe
-      const extra = U.pick(WORDS.filter((x) => !opts.includes(x) && x.e !== target.e && x.groups.some(okGroup)
-        && !x.groups.some((g) => target.groups.includes(g))));
-      if (extra && !(V.enabled() && unmet(opts.concat(extra)).length > 3)) opts.push(extra);
+      const extras = WORDS.filter((x) => !opts.includes(x) && x.e !== target.e && x.groups.some(okGroup)
+        && !x.groups.some((g) => target.groups.includes(g)));
+      const extra = V.steer(target, extras, 1, { fixed: sibs, solution: !sibs.some((x) => V.unmet(x)) })[0];
+      if (extra) opts.push(extra);
     }
     return { target, sibs, opts };
   }
@@ -1117,7 +1119,7 @@
       let pre = null;
       if (lv === 1 || lv === 6) {
         pre = pickWord(ctx, lv);
-        await LT.vocab.introduceMany(ctx, U.shuffle(pre.opts.slice()));
+        await LT.vocab.introduce(ctx, LT.vocab.order(pre.opts, pre.target));
         if (!ctx.active) return;
       }
       await levelIntro(ctx, lv);

@@ -171,19 +171,23 @@
     }
   }
 
-  /** Ablenker-Bilder: einer mit gleichem Anlaut (gegen Raten), Rest aus dem Pool. */
+  /** Auswahl-Steuerung (LT.vocab.steerSlots): unbekannt = Bildname (Lesewort ohne Bindestriche) noch nicht vorgestellt. */
+  const STEER = { keyFn: (w) => w.k, fresh: (w) => !!w.e && !LT.vocab.isMet(w.k) };
+  /** Ablenker-Bilder: einer mit gleichem Anlaut (gegen Raten), Rest aus dem Pool. Mit Wort-Einführung (LT.vocab.steerSlots):
+      höchstens 3 neue Bilder je Aufgabe, das Zielbild nie das einzige neue (auch bei nur 2 Bildern: Ziel bekannt oder beide
+      unbekannt); zu wenige erlaubte Bilder → weniger Ablenker. */
   function pickDistractors(target, pool, n, level) {
     const pics = LEX.filter((w) => w.k !== target.k && w.e !== target.e);
-    const res = [];
     const sameStart = pics.filter((w) => w.k.slice(0, 2).toLowerCase() === target.k.slice(0, 2).toLowerCase());
     const sameFirst = pics.filter((w) => w.k[0].toLowerCase() === target.k[0].toLowerCase());
     const prefer = level >= 3 && sameStart.length ? sameStart : sameFirst.length ? sameFirst : sameStart;
-    if (prefer.length) res.push(U.pick(prefer.filter((w) => w.lv === target.lv).length ? prefer.filter((w) => w.lv === target.lv) : prefer));
-    const rest = U.shuffle(pool.filter((w) => w.k !== target.k && w.e !== target.e && !res.includes(w)));
-    // zweiten Ablenker bevorzugt mit anderem Anlaut (Vielfalt)
-    rest.sort((x, y) => (x.k[0] === target.k[0]) - (y.k[0] === target.k[0]));
-    while (res.length < n && rest.length) res.push(rest.shift());
-    return res;
+    const slots = [];
+    if (prefer.length) slots.push(prefer.filter((w) => w.lv === target.lv).length ? prefer.filter((w) => w.lv === target.lv) : prefer);
+    // weitere Ablenker bevorzugt mit anderem Anlaut (Vielfalt)
+    const rest = pool.filter((w) => w.k !== target.k && w.e !== target.e);
+    const diff = rest.filter((w) => w.k[0] !== target.k[0]);
+    while (slots.length < n) slots.push(diff.length >= n ? diff : rest);
+    return LT.vocab.steerSlots(target, slots, STEER).filter(Boolean);
   }
 
   /* ======================================================================
@@ -191,7 +195,6 @@
      ====================================================================== */
   /** Wortobjekt für LT.vocab (Bildname = Lesewort ohne Bindestriche). */
   const vw = (w) => ({ w: w.k, e: w.e, a: w.a });
-  const unmetOf = (list) => LT.vocab.pending(list.map(vw), { max: 99 }).map((x) => x.w);
   /** Wortwahl (synchron, damit die Wort-Einführung das Allererste in task() ist): Zielwort + Ablenker. */
   function pickRead(ctx, level) {
     const pool = WORDS[level];
@@ -200,22 +203,6 @@
     if (level === 1 && ctx.flow < 0) nDis = 1;
     if (level >= 2 && ctx.flow > 0) nDis = 3;
     const others = pickDistractors(target, pool, nDis, level);
-    if (LT.vocab.enabled()) {
-      const used = () => [target].concat(others);
-      const free = (w) => !used().some((x) => x.k === w.k || x.e === w.e);
-      // höchstens 3 neue Bilder: unbekannte Ablenker (nicht der erste, ähnliche) gegen bekannte tauschen
-      for (let i = others.length - 1; i > 0 && unmetOf(used()).length > 3; i--) {
-        if (!unmetOf([others[i]]).length) continue;
-        const known = LEX.filter((w) => free(w) && !unmetOf([w]).length);
-        if (known.length) others[i] = U.pick(known);
-      }
-      // nur das Zielbild ist neu: ein weiteres neues Bild dazu, sonst verriete die Einführung die Lösung
-      const fresh = unmetOf(used());
-      if (fresh.length === 1 && fresh[0] === target.k && others.length > 1) {
-        const novel = LEX.filter((w) => free(w) && unmetOf([w]).length);
-        if (novel.length) others[others.length - 1] = U.pick(novel);
-      }
-    }
     return { target, others };
   }
 
@@ -634,7 +621,7 @@
       let pre = null;
       if (lv <= 3) {
         pre = pickRead(ctx, lv);
-        await LT.vocab.introduceMany(ctx, U.shuffle([pre.target].concat(pre.others)).map(vw));
+        await LT.vocab.introduce(ctx, LT.vocab.order([pre.target].concat(pre.others), pre.target, STEER).map(vw));
       } else if (lv === 4) {
         pre = ctx.item(WORDS[4], (w) => w.k, { avoid: 6 });
         await LT.vocab.introduce(ctx, [vw(pre)]);

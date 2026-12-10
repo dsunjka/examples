@@ -10,12 +10,12 @@
 const res = (name, ok, reason = '') => ({ name, ok: !!ok, reason: ok ? '' : reason });
 
 // mixed: nicht jede Aufgabe hat eine Einführung (z. B. Namenwörter finden/sortieren) – dann steht sie nicht am Anfang
-const MIXED = ['blitzwoerter 4', 'satzbaumeister 1', 'satzbaumeister 4', 'wortarten 2'];
+const MIXED = ['blitzwoerter 4', 'satzbaumeister 1', 'satzbaumeister 4'];
 const RUNS = [
   ['blitzwoerter', 4], ['hoerkoenig', 1], ['hoerkoenig', 2], ['hoerkoenig', 3], ['hoerkoenig', 4],
   ['lesedetektiv', 1], ['lesedetektiv', 6], ['satzbaumeister', 1], ['satzbaumeister', 4],
   ['schreibwerkstatt', 1], ['schreibwerkstatt', 4], ['silbenlesen', 1], ['silbenlesen', 4],
-  ['wortarten', 2], ['wortarten', 5],
+  ['wortarten', 5],
 ];
 
 module.exports = async function vocabDeutsch1(env, { boot }) {

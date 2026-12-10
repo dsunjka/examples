@@ -215,26 +215,10 @@
      (kein Text nötig), Flo sagt den ganzen Satz, Antippen wiederholt ihn, dann geht es automatisch weiter.
      Gemerkt wird das Adjektiv in LT.vocab („heiß“, „kalt“ …); je Aufgabe höchstens 3 neue. */
   const poleKnown = (pole) => LT.vocab.isMet(pole.w);
-  const INTRO_MAX = 3;
-  /** Pole des Paares + Ablenker (Pole: { pole, v }) vorstellen. Zählt nicht für Wertung/Sterne. */
-  async function introPoles(ctx, list) {
-    const V = LT.vocab;
-    if (!ctx || !V.enabled()) return 0;
-    const seen = new Set();
-    const todo = list.filter((x) => x && !seen.has(x.pole.w) && seen.add(x.pole.w) && !poleKnown(x.pole)).slice(0, INTRO_MAX);
-    if (!todo.length) return 0;
-    let n = 0;
-    await ctx.scene(async () => {
-      for (let i = 0; i < todo.length; i++) {
-        if (!ctx.active) return;
-        if (!(await poleScene(ctx, todo[i]))) return;
-        V.markMet(todo[i].pole.w);
-        n++;
-        if (i < todo.length - 1) await ctx.sleep(350);
-      }
-    });
-    return n;
-  }
+  /* Pole als Auswahl-Items { pole, v } für LT.vocab (steerSlots/order/introduce): eigene Prüfung statt Lexikonbild */
+  const PO = { keyFn: (x) => x.pole.w, fresh: (x) => !poleKnown(x.pole) };
+  /** Pole vorstellen (Szene poleScene), Reihenfolge schon gemischt (V.order). Zählt nicht für Wertung/Sterne. */
+  const introPoles = (ctx, list, solution) => LT.vocab.introduce(ctx, LT.vocab.order(list, solution, PO), Object.assign({ render: poleScene }, PO));
   /** Eine Szene: großes Bild, Flo spricht den Satz; Antippen wiederholt ihn. false = abgebrochen. */
   async function poleScene(ctx, { pole, v }) {
     const sentence = sayOf(pole, v);
@@ -271,30 +255,12 @@
     }
   }
 
-  /** Ablenker-Pole aus verträglichen Paaren (je Paar höchstens einer). Mit Wort-Einführung: bekannte
-      Pole zuerst; neue Ablenker nur, solange die Aufgabe (Paar + Ablenker) höchstens 3 neue Wörter hat
-      (`fresh` = schon feststehende neue Pole der Aufgabe; zu wenige passende → weniger Ablenker, mind. 1). */
-  function distractorPoles(pair, n, fresh = 0) {
-    const V = LT.vocab;
-    const intro = V.enabled();
-    let pairs = U.shuffle(PAIRS.filter((q) => compatible(pair, q)));
-    const choose = (q) => {
-      const known = [q.a, q.b].filter(poleKnown);
-      const pole = intro && known.length ? U.pick(known) : U.chance(0.5) ? q.a : q.b;
-      return { pole, v: q.variants ? U.pick(q.variants) : null };
-    };
-    if (!intro) return pairs.slice(0, n).map(choose);
-    const all = pairs.map(choose);
-    const out = all.filter((d) => poleKnown(d.pole)).slice(0, n);
-    let budget = Math.max(1, INTRO_MAX - fresh);
-    for (const d of all) {
-      if (out.length >= n || budget <= 0) break;
-      if (!out.includes(d)) { out.push(d); budget--; }
-    }
-    return out;
+  /** Ablenker-Pole aus verträglichen Paaren (je Paar höchstens einer, Pol zufällig): LT.vocab.steerSlots – höchstens
+      3 neue Pole je Aufgabe, das Gegenteil (Lösung) nie das einzige neue; zu wenige passende → weniger Ablenker. */
+  function distractorPoles(pair, n, solution, fixed) {
+    const slots = PAIRS.filter((q) => compatible(pair, q)).map((q) => { const v = q.variants ? U.pick(q.variants) : null; return [{ pole: q.a, v }, { pole: q.b, v }]; });
+    return LT.vocab.steerSlots(solution, slots, Object.assign({ fixed, n }, PO)).filter(Boolean);
   }
-  /** Neue Pole unter den gegebenen (zählt je Wort einmal). */
-  const freshCount = (poles) => new Set(poles.filter((p) => !poleKnown(p)).map((p) => p.w)).size;
 
   /** Karte mit Ausgangsbild + Wort. */
   function givenCard(ctx, pole, v) {
@@ -325,9 +291,12 @@
     const { pair, given, target, v } = pickPair(ctx);
     // Knobel-Aufgabe auf Stufe 3 (Stufe 4 ist eine andere Aufgabenart): ein Bild mehr
     const nDist = level === 1 ? 1 : level === 2 ? 2 : ctx.flow > 0 && ctx.level === 3 ? 2 : 1;
-    const dists = distractorPoles(pair, nDist, LT.vocab.enabled() ? freshCount([given, target]) : 0);
-    // Wort-Einführung ganz am Anfang (vor dem Aufbau der Bühne): Ausgangs-Pol, Gegenteil, dann Ablenker
-    await introPoles(ctx, [{ pole: given, v }, { pole: target, v }, ...dists]);
+    const givenP = { pole: given, v };
+    const targetP = { pole: target, v };
+    const dists = distractorPoles(pair, nDist, targetP, [givenP]);
+    // Wort-Einführung ganz am Anfang (vor dem Aufbau der Bühne): alle Pole der Aufgabe, gemischt, Ausgangspol und Gegenteil
+    // nie direkt hintereinander (ein Ablenker dazwischen) und das Gegenteil nie das einzige neue
+    await introPoles(ctx, [givenP, targetP, ...dists], [givenP, targetP]);
     if (!ctx.active) return;
     const items = [{ content: el('div.gg-tilepic', target.pic(v)), correct: true, say: target.w, aria: target.w }];
     if (level === 3) items.push({ content: el('div.gg-tilepic', given.pic(v)), correct: false, say: given.w, aria: given.w, sentence: sayOf(given, v), trap: true });
@@ -380,10 +349,13 @@
     const second = flip ? s.a : s.b;
     const start = `${first.t} ${first.w}, ${lowerStart(second)}`;
     const full = `${start} ${second.w}.`;
-    // Wort-Einführung (am Anfang): das Paar, dazu der Ablenker – bekannter Ablenker bevorzugt (max. 3 neue)
-    const known = s.safe.filter((w) => LT.vocab.isMet(w));
-    const safeWord = LT.vocab.enabled() && known.length ? U.pick(known) : U.pick(s.safe);
-    await introPoles(ctx, [first.w, second.w, safeWord].map((w) => poleOf(w)));
+    // Wort-Einführung (am Anfang): beide Pole und der Ablenker – gesteuert (höchstens 3 neue, das Gegenteil nie das einzige),
+    // gemischte Reihenfolge, Ausgangspol und Gegenteil nie direkt hintereinander
+    const firstP = poleOf(first.w);
+    const secondP = poleOf(second.w);
+    const safeP = LT.vocab.steer(secondP, s.safe.map(poleOf).filter(Boolean), 1, Object.assign({ fixed: [firstP] }, PO))[0];
+    const safeWord = safeP.pole.w;
+    await introPoles(ctx, [firstP, secondP, safeP], [firstP, secondP]);
     if (!ctx.active) return;
 
     const gap = el('div.gg-gap', '?');

@@ -206,7 +206,7 @@
   }
   /** Neue Inhaltswörter des Satzes (Namenwörter mit Bild) stellt Flo vorher vor: nur Bild + „Das ist der Hund.“,
       höchstens 3. Namen (Flo, Mia) und Mehrzahlformen ohne Bild bleiben außen vor. */
-  const meet = (ctx, words) => LT.vocab.introduce(ctx, words.filter(isNounBase));
+  const meet = (ctx, words) => LT.vocab.introduce(ctx, LT.vocab.order(words.filter(isNounBase), null)); // gemischt: nicht in Satzreihenfolge
 
   async function buildTask(ctx, level, target) {
     let valid;

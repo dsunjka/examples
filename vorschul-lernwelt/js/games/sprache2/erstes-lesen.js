@@ -81,8 +81,6 @@
       ['SEI-FE', '🧼'], ['PA-PA-GEI', '🦜'],
     ],
   };
-  /** Artikel für Bildwörter, die nicht im Lexikon stehen (für „Das ist die Mama.“). */
-  const ART_FB = { Mama: 'die', Tor: 'das', Lupe: 'die', Palme: 'die', Auge: 'das', Sofa: 'das' };
   const WORDS = {};
   Object.keys(RAW).forEach((lv) => {
     WORDS[lv] = RAW[lv].map(([t, e, svg]) => ({ t, e, svg, plain: S2.plain(t), say: S2.spoken(t) }));
@@ -132,38 +130,20 @@
     new Set(a).forEach((ch) => { if (setB.has(ch)) s += 0.5; });
     return s;
   }
-  /** n Ablenker: einer ähnlich (aus den Top 3), der Rest zufällig. */
+  /** Wortobjekt für LT.vocab („Oma“, Emoji des Bildes); SVG-Bilder sind nicht einführbar. Artikel: Lexikon/V.ART. */
+  const vWord = (w) => (w.svg ? null : { w: w.say, e: w.e });
+  /** Auswahl-Steuerung (LT.vocab.steerSlots): unbekannt = einführbares, noch nicht vorgestelltes Bildwort. */
+  const STEER = { keyFn: (w) => w.say, fresh: (w) => !!vWord(w) && !LT.vocab.isMet(w.say) };
+  /** n Ablenker: einer ähnlich (aus den Top 3), der Rest zufällig. Mit Wort-Einführung: höchstens 3 neue Bilder je Aufgabe,
+      das Zielbild nie das einzige neue (auch bei nur 2 Bildern: Ziel bekannt oder beide unbekannt). */
   function pickDistractors(target, pool, n) {
     const others = pool.filter((w) => w.plain !== target.plain && w.e !== target.e);
     const ranked = U.shuffle(others).sort((x, y) => similarity(target.plain, y.plain) - similarity(target.plain, x.plain));
-    const res = [U.pick(ranked.slice(0, 3))];
-    const rest = U.shuffle(others.filter((w) => !res.includes(w)));
-    while (res.length < n && rest.length) res.push(rest.shift());
-    return res;
-  }
-
-  /** Wortobjekt für LT.vocab („Oma“, Emoji des Bildes); SVG-Bilder sind nicht einführbar. */
-  const vWord = (w) => (w.svg ? null : { w: w.say, e: w.e, a: ART_FB[w.say] });
-  /** Einführbare (noch unbekannte) Bildwörter. */
-  const unmet = (words) => LT.vocab.pending(words.map(vWord).filter(Boolean), { max: 99 });
-  /** Bilder für die Auswahl so wählen, dass höchstens 3 neu sind und die Einführung die Lösung nicht verrät. */
-  function steerIntro(target, others, pool) {
-    if (!LT.vocab.enabled()) return others;
-    const used = () => [target, ...others];
-    const free = (w) => !used().some((x) => x === w || x.e === w.e || x.plain === w.plain);
-    // zu viele neue Ablenker (nicht der erste, ähnliche): gegen bekannte tauschen
-    for (let i = others.length - 1; i > 0 && unmet(used()).length > 3; i--) {
-      if (!unmet([others[i]]).length) continue;
-      const known = pool.filter((w) => free(w) && !w.svg && !unmet([w]).length);
-      if (known.length) others[i] = U.pick(known);
-    }
-    // nur das Zielbild ist neu: ein weiteres neues Bild dazu (sonst verrät die Einführung die Lösung)
-    const fresh = unmet(used());
-    if (fresh.length === 1 && vWord(target) && unmet([target]).length && others.length > 1) {
-      const novel = pool.filter((w) => free(w) && !w.svg && unmet([w]).length);
-      if (novel.length) others[others.length - 1] = U.pick(novel);
-    }
-    return others;
+    // ähnlicher Ablenker bevorzugt; ist das Zielbild neu, dürfen auch andere unbekannte Bilder die Lücke füllen (sonst wäre das Ziel allein neu)
+    const top = ranked.slice(0, 3);
+    const slots = [LT.vocab.enabled() && STEER.fresh(target) ? top.concat(others.filter((w) => !top.includes(w) && STEER.fresh(w))) : top];
+    while (slots.length < n) slots.push(others);
+    return LT.vocab.steerSlots(target, slots, STEER).filter(Boolean);
   }
 
   /** Großes Lesewort in einer Karte; Antippen startet den Lesefinger. */
@@ -213,11 +193,11 @@
     const target = ctx.item(letterPool(ctx, pool, (w) => [w.plain]) || targetPool(pool), (w) => w.say, { avoid: 6 });
     // Knobel-Aufgabe auf Stufe 3 (Stufe 4 ist eine andere Aufgabenart): ein Bild mehr
     const nDis = level === 1 ? 1 : level === 3 && ctx.flow > 0 && ctx.level === 3 ? 3 : 2;
-    const others = steerIntro(target, pickDistractors(target, pool, nDis), pool);
+    const others = pickDistractors(target, pool, nDis);
     const multi = target.t.includes('-');
     // Wort-Einführung ganz am Anfang (kein await davor): Bildnamen aller Auswahlbilder in gemischter
     // Reihenfolge, BEVOR das Lesewort erscheint. Das Zielwort selbst wird nicht vorgelesen.
-    await LT.vocab.introduceMany(ctx, U.shuffle([target, ...others]).map(vWord).filter(Boolean));
+    await LT.vocab.introduce(ctx, LT.vocab.order([target, ...others], target, STEER).map(vWord).filter(Boolean));
     if (!ctx.active) return;
     const { word } = wordCard(ctx, target.t);
 

@@ -358,20 +358,27 @@ Messer|🔪|e|K
   const proc = (ctx, normal, process) => (ctx.wrongCount === 0 && U.chance(0.3) ? process : normal);
   const nameOf = (w) => SPOKEN[w] || w;
 
-  /* Wort-Einführung: Artikel für Bildwörter, die nicht im Lexikon stehen („Das ist die Blume.“) */
-  const ART_FB = {
-    Arm: 'der', Bein: 'das', Blume: 'die', Boot: 'das', Fee: 'die', Hand: 'die', Herz: 'das', Kran: 'der', Lama: 'das',
-    Lupe: 'die', Messer: 'das', Mund: 'der', Nase: 'die', Pirat: 'der', Reis: 'der', Sofa: 'das', Tasse: 'die', Tee: 'der',
-    Turm: 'der', Zahn: 'der', Zelt: 'das', Kreis: 'der', Tor: 'das', Ohr: 'das', Ziegel: 'der', Dose: 'die', Rad: 'das',
-    Bad: 'das', Tasche: 'die', Flasche: 'die', Schein: 'der',
-  };
-  /** Wortobjekt für LT.vocab (Bild des Spiels, Artikel aus Lexikon oder ART_FB). */
-  const vw = (w, e) => (e && w ? { w, e, a: ART_FB[w] } : null);
+  /** Wortobjekt für LT.vocab (Bild des Spiels, Artikel aus Lexikon oder V.ART). */
+  const vw = (w, e) => (e && w ? { w, e } : null);
+  /** Bildwort aus PIC als Auswahl-Item für LT.vocab („rot“ ist kein Namenwort und nicht einführbar). */
+  const pObj = (w) => ({ w, e: w === 'rot' ? undefined : PIC[w] });
+  /** Ablenker für Stufe 3/4 (Bildwörter t.d): mit Wort-Einführung (LT.vocab.steer) höchstens 3 neue Bilder je Aufgabe, das
+      Lösungsbild nie das einzige neue; ohne Einführung unverändert die ersten n. */
+  function picDistractors(res, src, pool, n) {
+    if (!LT.vocab.enabled()) return pool.slice(0, n);
+    // das Ausgangswort selbst ist oft ein gewollter Ablenker („Das ist noch …“): bleibt dabei, zählt aber als feste Karte
+    const keep = src && pool.slice(0, n).includes(src) ? [src] : [];
+    const got = LT.vocab.steer(pObj(res), pool.filter((w) => w !== src).map(pObj), n - keep.length, { fixed: src ? [pObj(src)] : [] }).map((x) => x.w);
+    return got.concat(keep);
+  }
+  /** Wort-Einführung der Bilder von Stufe 3/4 (src = Ausgangswort, res = Lösung, dis = Ablenker): gemischt, Ausgangswort
+      und Lösung nie direkt hintereinander. */
+  const picIntro = (ctx, src, res, dis) => opening(ctx, LT.vocab.order([src, res].concat(dis).filter(Boolean).map(pObj), [src, res].filter(Boolean).map(pObj)).filter((x) => x.e).map((x) => vw(x.w, x.e)));
   /** Stufenansage, die erst NACH der Wort-Einführung kommt (die Einführung ist das Allererste in task()). */
   let pendingIntro = null;
   /** Wort-Einführung (Bild + „Das ist …“), danach die Ansage der neuen Stufe. false = Spiel abgebrochen. */
   async function opening(ctx, word) {
-    if (word) await LT.vocab.introduce(ctx, [word]);
+    if (word) await LT.vocab.introduce(ctx, Array.isArray(word) ? word : [word]); // Liste: Auswahlbilder, schon geordnet (V.order)
     if (!ctx.active) return false;
     if (pendingIntro != null) {
       const lv = pendingIntro;
@@ -644,16 +651,17 @@ Messer|🔪|e|K
     let pool = DELETE;
     if (ctx.flow < 0) pool = DELETE.filter((t) => t.pos === 'Anfang' && !t.nopic);
     const t = ctx.item(pool, (q) => q.key, { avoid: 4 });
-    if (!(await opening(ctx, t.nopic ? null : vw(t.src, PIC[t.src])))) return;
-    const D = sayL(t.del);
-    const bubble = el('span.hoe-bubble.hoe-del', el('s', disp(t.del)), U.emoji('✂️', 'hoe-sc'));
-    const c = card(t.nopic ? null : PIC[t.src], t.src, bubble);
-    ctx.stage.appendChild(c);
     let dis = t.d.slice(0, 2);
     if (ctx.flow > 0) {
       const extra = t.d[2] || U.pick(Object.keys(PIC).filter((k) => k !== t.res && !t.d.includes(k)));
       dis.push(extra);
     }
+    dis = picDistractors(t.res, t.nopic ? null : t.src, t.d.concat(ctx.flow > 0 && !t.d[2] ? dis.slice(2) : []), dis.length);
+    if (!(await picIntro(ctx, t.nopic ? null : t.src, t.res, dis))) return;
+    const D = sayL(t.del);
+    const bubble = el('span.hoe-bubble.hoe-del', el('s', disp(t.del)), U.emoji('✂️', 'hoe-sc'));
+    const c = card(t.nopic ? null : PIC[t.src], t.src, bubble);
+    ctx.stage.appendChild(c);
     const items = [t.res].concat(dis).map((w) => ({ content: picNode(w), say: nameOf(w), aria: nameOf(w), correct: w === t.res, w, className: 'hoe-ptile' }));
     const where = t.pos === 'Ende' ? 'am Ende' : t.pos === 'Mitte' ? 'in der Mitte' : 'am Anfang';
     await ask(ctx, items, `${t.src} ohne ${D}. Was bleibt übrig?`, {
@@ -681,14 +689,13 @@ Messer|🔪|e|K
     if (ctx.flow < 0) pool = SWAP.filter((t) => t.pos === 'Anfang');
     else if (ctx.flow > 0 || U.chance(0.4)) pool = SWAP.filter((t) => t.pos !== 'Anfang');
     const t = ctx.item(pool, (q) => q.key, { avoid: 4 });
-    if (!(await opening(ctx, vw(t.src, PIC[t.src])))) return;
+    const dis = picDistractors(t.res, t.src, t.d, ctx.flow > 0 ? 3 : 2);
+    if (!(await picIntro(ctx, t.src, t.res, dis))) return;
     const A = sayL(t.from);
     const B = sayL(t.to);
     const bubble = el('span.hoe-bubble.hoe-swap', el('span', disp(t.from)), el('span.hoe-arrow', '➜'), el('span.hoe-to', disp(t.to)));
     const c = card(PIC[t.src], t.src, bubble);
     ctx.stage.appendChild(c);
-    let dis = t.d.slice(0, 2);
-    if (ctx.flow > 0) dis = t.d.slice(0, 3);
     const items = [t.res].concat(dis).map((w) => ({ content: picNode(w), say: nameOf(w), aria: nameOf(w), correct: w === t.res, w, className: 'hoe-ptile' }));
     const where = t.pos === 'Ende' ? 'am Ende' : t.pos === 'Mitte' ? 'in der Mitte' : 'am Anfang';
     await ask(ctx, items, `${t.src}. Aus ${A} wird ${B}. Welches Wort hörst du jetzt?`, {
@@ -766,10 +773,11 @@ Messer|🔪|e|K
     const vowels = VOWEL5.filter((v) => LEN.some((x) => x.v === v && x.long === wantLong) && LEN.filter((x) => x.v === v && x.long !== wantLong).length >= 3);
     const pool = LEN.filter((x) => x.long === wantLong && vowels.includes(x.v));
     const x = ctx.item(pool, (q) => `${q.w} lang?`, { avoid: 5 });
-    if (!(await opening(ctx, null))) return; // Auswahlbilder werden beim Antippen benannt
     const V = x.v.toUpperCase();
     const nDis = ctx.flow > 0 ? 3 : 2;
-    const others = U.sample(LEN.filter((y) => y.v === x.v && y.long !== wantLong), nDis);
+    // Wort-Einführung der Auswahlbilder (LT.vocab.steer): höchstens 3 neue, das Lösungsbild nie das einzige neue, gemischt
+    const others = LT.vocab.steer(x, LEN.filter((y) => y.v === x.v && y.long !== wantLong), nDis);
+    if (!(await opening(ctx, LT.vocab.order([x].concat(others), x).map((y) => vw(y.w, y.e))))) return;
     const word = wantLong ? 'lang' : 'kurz';
     const c = el('div.prompt-box.hoe-card.hoe-q', lenMark(wantLong, V));
     c._word = el('div.hoe-word');
@@ -830,7 +838,7 @@ Messer|🔪|e|K
       const meet = (w, e) => { const inf = LT.vocab && e ? LT.vocab.info(vw(w, e)) : null; if (inf) add(LT.vocab.sentence(inf)); };
       WORDS.forEach((x) => meet(x.w, x.e));
       LEN.forEach((x) => meet(x.w, x.e));
-      DELETE.concat(SWAP).forEach((t) => { if (!t.nopic) meet(t.src, PIC[t.src]); });
+      Object.keys(PIC).forEach((w) => { if (w !== 'rot') meet(w, PIC[w]); }); // Bildwörter der Stufen 3/4 (Ausgangswort, Lösung, Ablenker)
       WORDS.forEach((x) => heard(x.w));
       WHERE.forEach((t) => {
         const x = t.x;

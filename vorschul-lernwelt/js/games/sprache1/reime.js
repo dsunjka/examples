@@ -71,18 +71,11 @@
     { v: 'o', w: [['☎️', 'Telefon', 3], ['🎤', 'Mikrofon', 3]] },
   ];
 
-  /* Wort-Einführung (LT.vocab): Diese Wörter stehen weder im Lexikon noch in der sprache1-Datenbank – ihren Artikel
-     liefert das Spiel selbst („Das ist die Frau.“). Alle anderen Wörter holt LT.vocab aus LT.lexikon / LT.s1.byWord. */
-  const ART = {
-    Frau: 'die', Reis: 'der', Boot: 'das', Nuss: 'die', Tor: 'das', Welt: 'die', Geld: 'das', Fee: 'die', Schnee: 'der',
-    Tee: 'der', Klee: 'der', Strand: 'der', Schraube: 'die', Fahne: 'die', Grille: 'die', Brücke: 'die',
-  };
   const V = LT.vocab;
   const ALL = [];
   GROUPS.forEach((g, gi) => {
     g.items = g.w.map(([e, w, n]) => {
-      const x = { e: S.fe0f(e), w, n, g: gi, v: g.v };
-      if (ART[w]) x.a = ART[w];
+      const x = { e: S.fe0f(e), w, n, g: gi, v: g.v }; // Artikel für die Einführung: LT.vocab (Lexikon, V.ART)
       ALL.push(x);
       return x;
     });
@@ -120,26 +113,18 @@
   /* ------------------------------------------------------------------
      Auswahl-Helfer
      ------------------------------------------------------------------ */
-  /** n Ablenker: anderer Vokal als `v`, jede aus einer anderen Gruppe. */
-  function distractors(v, n, filter, excludeGroups = []) {
-    const usedG = new Set(excludeGroups);
-    const out = [];
-    for (const x of knownFirst(U.shuffle(ALL.filter((y) => y.v !== v && filter(y))))) {
-      if (out.length >= n) break;
-      if (usedG.has(x.g)) continue;
-      usedG.add(x.g);
-      out.push(x);
-    }
-    return out;
+  /** n Ablenker: anderer Vokal als `v`, jeder aus einer anderen Gruppe. Gewählt über LT.vocab.steerSlots: höchstens
+      3 unbekannte Bilder je Aufgabe, die Lösung (solution) nie das einzige neue; fixed = weitere feste Karten. */
+  function distractors(solution, fixed, v, n, filter, excludeGroups = [], o = {}) {
+    const slots = GROUPS.map((g, gi) => (excludeGroups.includes(gi) || g.v === v ? [] : g.items.filter(filter)));
+    return V.steerSlots(solution, slots, Object.assign({ fixed, n }, o)).filter(Boolean);
   }
   /** Zwei Wörter, die sich nicht reimen: einzeln nennen (statt „Maus – Kuh.“ – das gäbe
       tausende Paare), dann die Erklärung. Jeder Satz ist eine ganze Aufnahme. */
   const differ = (a, b) => `${a}. ${b}. Das klingt am Ende anders.`;
-  /** Mit Einführung: dem Kind schon bekannte Wörter zuerst (höchstens 3 neue Bilder je Aufgabe); sonst unverändert. */
-  const knownFirst = (list) => (V.enabled() ? list.filter((x) => V.isMet(x.w)).concat(list.filter((x) => !V.isMet(x.w))) : list);
-  /** Einführung der Bilder einer Aufgabe: „Das ist die Maus.“ – Reihenfolge so, dass Zielwort und Reimwort nicht
-      direkt aufeinander folgen (das Reimen hörbar zu machen ist die Aufgabe). Ganz am Anfang von task(). */
-  const intro = (ctx, list) => V.introduceMany(ctx, list);
+  /** Einführung der Bilder einer Aufgabe: „Das ist die Maus.“ – gemischte Reihenfolge, Zielwort und Reimwort nie direkt
+      aufeinander (das Reimen hörbar zu machen ist die Aufgabe; apart: weitere Paare). Ganz am Anfang von task(). */
+  const intro = (ctx, list, solution, apart) => V.introduce(ctx, V.order(list, solution, { apart }));
   const join = (list) => (list.length <= 1 ? list.join('') : list.slice(0, -1).join(', ') + ' und ' + list[list.length - 1]);
 
   /** Bilder zeigen, Frage vorlesen, Bilder benennen, dann antworten lassen. */
@@ -168,7 +153,7 @@
     if (!multi) {
       const pair = ctx.item(MONO_PAIRS, pairKey);
       [target, rhyme] = U.shuffle(pair);
-      dis = distractors(target.v, (lv === 1 ? 1 : 2) + extra, (y) => y.n === 1);
+      dis = distractors(rhyme, [target], target.v, (lv === 1 ? 1 : 2) + extra, (y) => y.n === 1);
     } else {
       const pair = ctx.item(MULTI_PAIRS, pairKey);
       // Zielwort ist (wie im Bild gezeigt) ein längeres Wort
@@ -176,13 +161,13 @@
       target = U.pick(longs);
       rhyme = pair.find((x) => x !== target);
       // Ein Ablenker hat die gleiche Länge wie das Reimwort (keine Längen-Abkürzung)
-      const d1 = distractors(target.v, 1, (y) => y.n === rhyme.n, [target.g]);
+      const d1 = distractors(rhyme, [target], target.v, 1, (y) => y.n === rhyme.n, [target.g]);
       const n2 = (ctx.flow < 0 ? 0 : 1) + extra;
-      const d2 = distractors(target.v, n2, (y) => y.n >= 2, [target.g].concat(d1.map((d) => d.g)));
+      const d2 = distractors(rhyme, [target].concat(d1), target.v, n2, (y) => y.n >= 2, [target.g].concat(d1.map((d) => d.g)), { solution: !d1.some((d) => V.unmet(d)) });
       dis = d1.concat(d2);
     }
-    // Einführung: Zielwort zuerst, Reimwort zuletzt (dazwischen die Ablenker)
-    await intro(ctx, [target].concat(dis, [rhyme]));
+    // Einführung: alle Bilder (höchstens 3 neue, das Reimwort nie das einzige), gemischt, Zielwort und Reimwort nicht direkt aufeinander
+    await intro(ctx, [target, rhyme].concat(dis), [target, rhyme]);
     if (!ctx.active) return;
     const card = S.card(target);
     ctx.stage.appendChild(card);
@@ -209,11 +194,15 @@
     const g = GROUPS[gi];
     // leichter: nur zwei Reimwörter; Knobel-Aufgabe: möglichst drei
     const k = g.items.length >= 3 && ctx.flow >= 0 && (ctx.flow > 0 || U.chance(0.6)) ? 3 : 2;
-    const rhymers = knownFirst(U.shuffle(g.items.slice())).slice(0, k);
-    const len = rhymers[0].n;
-    let odd = distractors(g.v, 1, (y) => y.n === len, [gi])[0] || distractors(g.v, 1, () => true, [gi])[0];
+    // das abweichende Wort (Lösung) zuerst, bekannte bevorzugt; die Reimwörter steuert V.steer (Lösung nie das einzige neue)
+    const len = g.items[0].n;
+    const oddPool = (f) => ALL.filter((y) => y.v !== g.v && y.g !== gi && f(y));
+    const oddAll = oddPool((y) => y.n === len).length ? oddPool((y) => y.n === len) : oddPool(() => true);
+    const oddKnown = V.enabled() ? oddAll.filter((y) => !V.unmet(y)) : [];
+    let odd = U.pick(oddKnown.length ? oddKnown : oddAll);
+    const rhymers = V.steer(odd, g.items, k);
     // Einführung in gemischter Reihenfolge: das abweichende Wort ist daraus nicht abzulesen
-    await intro(ctx, U.shuffle(rhymers.concat([odd])));
+    await intro(ctx, rhymers.concat([odd]), odd);
     if (!ctx.active) return;
     const items = rhymers.concat([odd]).map((x) => ({ content: x.e, say: x.w, correct: x === odd, x }));
     ctx.stage.appendChild(el('div.s1-head', U.emoji('👂'), el('span', 'Was reimt sich nicht?')));
@@ -240,19 +229,28 @@
     // drei Gruppen mit verschiedenen Vokalen → keine Verwechslungsgefahr;
     // die erste Gruppe wählt ctx.item (Wiederholung früherer Fehler)
     const chosen = [ctx.item(groupIdx, groupKey)];
-    // Mit Einführung: Gruppen mit den meisten bekannten Wörtern zuerst (wenige neue Bilder je Aufgabe)
-    const unknownIn = (gi) => GROUPS[gi].items.filter((x) => !V.isMet(x.w)).length;
+    // Mit Einführung: Gruppen mit wenigen unbekannten Bildern zuerst, insgesamt höchstens 3 neue Karten (unbekannte
+    // Karten möglichst auf verschiedene Gruppen verteilt, damit die neuen nicht ein Paar ergeben). Neues Kind: weniger Paare.
+    const unknownIn = (gi) => GROUPS[gi].items.filter((x) => V.unmet(x)).length;
     const order = U.shuffle(groupIdx);
-    if (V.enabled()) order.sort((a, b) => unknownIn(a) - unknownIn(b));
+    const on = V.enabled();
+    if (on) order.sort((a, b) => Math.min(2, unknownIn(a)) - Math.min(2, unknownIn(b)));
+    const newOf = (gi) => Math.max(0, 2 - GROUPS[gi].items.filter((x) => !V.unmet(x)).length);
+    let newCards = on ? newOf(chosen[0]) : 0;
     for (const gi of order) {
       if (chosen.length >= 3) break;
-      if (chosen.some((c) => GROUPS[c].v === GROUPS[gi].v)) continue;
+      if (chosen.some((c) => GROUPS[c].v === GROUPS[gi].v) || chosen.includes(gi)) continue;
+      if (on && newCards + newOf(gi) > 3) continue;
+      newCards += on ? newOf(gi) : 0;
       chosen.push(gi);
     }
     const missed = new Set(); // Gruppen, bei denen etwas schiefging
-    const cards = U.shuffle(chosen.flatMap((gi) => knownFirst(U.shuffle(GROUPS[gi].items.slice())).slice(0, 2)));
-    // Einführung in der (gemischten) Reihenfolge der Bilder: Paare sind daraus nicht abzulesen
-    await intro(ctx, cards);
+    const cards = U.shuffle(chosen.flatMap((gi) => {
+      const items = U.shuffle(GROUPS[gi].items.slice());
+      return on ? items.filter((x) => !V.unmet(x)).concat(items.filter((x) => V.unmet(x))).slice(0, 2) : items.slice(0, 2);
+    }));
+    // Einführung gemischt: Reimpartner stehen nie direkt hintereinander (Paare sind daraus nicht abzulesen)
+    await intro(ctx, cards, null, (a, b) => a.g === b.g);
     if (!ctx.active) return;
     const head = el('div.s1-head', U.emoji('🎵'), el('span', 'Finde die Reimpaare!'));
     const grid = el('div.s1-pairs');
@@ -331,7 +329,7 @@
           ctx.track(groupKey(a._c.g), !missed.has(a._c.g));
           await ctx.correct(b, { say: `${a._c.w} – ${b._c.w}. Das reimt sich!` });
           a.classList.add('is-correct');
-          if (found >= 3) {
+          if (found >= chosen.length) {
             await ctx.say(S.vary('reime-alle', ['Super! Du hast alle Reimpaare gefunden!', 'Klasse! Alle Reime gefunden!']));
             finish();
             return;

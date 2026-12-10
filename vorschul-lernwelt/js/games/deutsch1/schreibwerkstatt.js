@@ -154,16 +154,11 @@
     return level <= 3 ? U.cap(lc(p)) : p;
   }
   const keyOf = (entry, level) => spoken(entry, level);
-  /** Artikel der Stufe-1–3-Bildwörter (Stufe 4 hat ihn im Eintrag; Lexikon kennt viele schon). */
-  const ART_FB = {
-    Oma: 'die', Opa: 'der', Uhu: 'der', Ufo: 'das', Mama: 'die', Papa: 'der', Sofa: 'das', Lama: 'das', Nase: 'die', Dose: 'die',
-    Lupe: 'die', Pirat: 'der', Blume: 'die', Zelt: 'das', Palme: 'die', Tasche: 'die', Kuchen: 'der',
-  };
   /** Wortobjekt für LT.vocab (nur Bildwörter; Diktat hat kein Bild). */
   const vocabWord = (entry, level) => {
     if (level > 4 || !entry.e) return null;
     const w = spoken(entry, level);
-    return { w, e: entry.e, a: entry.a || ART_FB[w] };
+    return { w, e: entry.e, a: entry.a };
   };
   const isNoun = (entry) => /^[A-ZÄÖÜ]/.test(entry.t) && !/^[A-ZÄÖÜ-]+$/.test(entry.t);
 

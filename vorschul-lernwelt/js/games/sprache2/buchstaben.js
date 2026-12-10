@@ -92,10 +92,9 @@
   /* ---------------- Wort-Einführung (LT.vocab) ----------------
      Bildwörter (Anlauttabelle, Anlautwörter) stellt Flo einmal vor („Das ist die Maus.“),
      BEVOR sie in einer Aufgabe gefragt werden – ohne Silben und ohne Anlaut (das ist die Aufgabe).
-     Artikel für Wörter, die weder im Lexikon noch in der Anlauttabelle stehen: */
-  const ART_FB = { Herz: 'das', Sofa: 'das' };
+     Artikel: Lexikon, sprache1-Datenbank oder LT.vocab.ART. Je Aufgabe nur ein Bild (die Kacheln sind Buchstaben). */
   /** Wortobjekt für LT.vocab; SVG-Bilder (Qualle, Xylofon, Yo-Yo) ohne Emoji sind nicht einführbar. */
-  const vWord = (w, e, a) => ({ w, e, a: a || ART_FB[w] });
+  const vWord = (w, e, a) => ({ w, e, a });
   const entryWord = (entry) => (entry && entry.e ? vWord(entry.w, entry.e, entry.a) : null);
   /** Einführung ganz am Anfang der Aufgabe (vor dem Aufbau der Bühne). */
   const introduce = (ctx, words) => LT.vocab.introduce(ctx, words.filter(Boolean));

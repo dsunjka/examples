@@ -36,8 +36,8 @@
      (ohne Lösung), 2. Strategie-Tipp, ein Ablenker verschwindet,
      3. Flo macht die Probe vor.
    - Wort-Einführung (LT.vocab): Namenwort-Bilder stellt Flo vorher vor („Das ist der Hund.“) – aber nur dort,
-     wo das die Lösung nicht verrät: bei „Tunwort finden“ (Stufe 2: die Namenwort-Bilder sind Ablenker)
-     und bei Einzahl/Mehrzahl (Stufe 5). Bei „Namenwort finden“ und beim Sortieren in Körbe entfällt sie
+     wo das die Lösung nicht verrät: bei Einzahl/Mehrzahl (Stufe 5). Bei „Namenwort finden“, „Tunwort finden“
+     und beim Sortieren in Körbe entfällt sie
      (Verben/Wiewörter werden nicht so vorgestellt: das eingeführte Bild wäre sofort die Antwort).
    - Lerninhalte (ctx.item): „Hund“, „laufen“, „groß → klein“,
      „Wiewort: Der Tee ist heiß.“, „Hund → Hunde“, „Groß? Katze“.
@@ -593,14 +593,13 @@
       const level = ctx.level >= 4 ? ctx.level : Math.min(ctx.level, ctx.taskLevel);
       if (ctx.index === 0) introduced = new Set();
       // Wortwahl synchron, Wort-Einführung als Allererstes (kein await davor). Nur dort, wo sie die Lösung nicht verrät:
-      // - Stufe 2 „Tunwort finden“: die Namenwort-Bilder (Ablenker) werden vorgestellt,
-      // - Stufe 5 Mehrzahl: das Bildwort. Bei „Namenwort finden/sortieren“ würde die Einführung das Namenwort
-      //   verraten (Verben/Wiewörter werden nicht mit „Das ist …“ vorgestellt) – dort entfällt sie.
+      // - Stufe 5 Mehrzahl: das Bildwort. Bei „Namenwort finden/sortieren“ und „Tunwort finden“ entfällt sie: Verben und
+      //   Wiewörter werden nicht mit „Das ist …“ vorgestellt, die Einführung nur der Namenwörter würde die Auswahl verraten
+      //   (alle vorgestellten Karten wären Namenwörter, das Tunwort bliebe übrig).
       const find = level === 1 ? 'N' : level === 2 && ctx.index % 2 === 1 ? 'T' : null;
       const plural = level === 5 && ctx.index % 3 !== 2;
       const pre = find ? pickFind(ctx, find) : plural ? pickPlural(ctx) : null;
-      if (find === 'T') await LT.vocab.introduceMany(ctx, U.shuffle(pre.others.filter((x) => x.kind === 'N')));
-      else if (plural) await LT.vocab.introduce(ctx, [pre]);
+      if (plural) await LT.vocab.introduce(ctx, [pre]);
       if (!ctx.active) return;
       if (!introduced.has(level)) {
         introduced.add(level);

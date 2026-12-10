@@ -316,20 +316,13 @@
     const rest = U.shuffle([1, 2, 3, 4, 5].filter((c) => c !== n));
     if (ctx.flow < 0) rest.sort((a, b) => Math.abs(b - n) - Math.abs(a - n));
     const counts = [n].concat(rest.slice(0, nOpts - 1));
-    const words = [goal];
-    counts.slice(1).forEach((c) => words.push(pickWord(c, words.map((w) => w.e))));
-    // Wort-Einführung (LT.vocab): höchstens 3 neue Bilder je Aufgabe – unbekannte Ablenker gegen bekannte
-    // gleicher Silbenzahl tauschen (das Ziel bleibt); Silben/Anlaut bleiben Aufgabe und werden nicht vorgesprochen.
+    // Wort-Einführung (LT.vocab.steerSlots): je Silbenzahl ein Platz; höchstens 3 neue Bilder je Aufgabe, das Zielbild
+    // nie das einzige neue; Silben/Anlaut bleiben Aufgabe und werden nicht vorgesprochen. Zu wenige Plätze → weniger Bilder.
     const V = LT.vocab;
-    if (V.enabled()) {
-      for (let i = words.length - 1; i > 0 && V.pending(words, { max: 99 }).length > 3; i--) {
-        if (V.isMet(words[i].w)) continue;
-        const known = byCount(words[i].s.length).filter((x) => V.isMet(x.w) && !words.some((w) => w.e === x.e));
-        if (known.length) words[i] = U.pick(known);
-      }
-    }
+    const dis = V.steerSlots(goal, counts.slice(1).map((c) => byCount(c)), {}).filter(Boolean);
+    const words = [goal].concat(dis);
     // Einführung ganz am Anfang (vor dem Aufbau der Bühne, ohne await davor)
-    await V.introduceMany(ctx, words);
+    await V.introduce(ctx, V.order(words, goal));
     if (!ctx.active) return;
     const target = el('div.prompt-box.s1-target', S.arcRow(n, 'big'), el('b', String(n)));
     const box = el('div.choices.s1-choices');

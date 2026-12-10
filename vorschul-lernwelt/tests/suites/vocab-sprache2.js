@@ -45,6 +45,7 @@ module.exports = async function vocabSprache2(env, { boot }) {
         if (!n.classList) return;
         if (n.classList.contains('vocab-intro')) {
           scenes.push(n.getAttribute('data-vocab'));
+          if (stageSeen && P.game(id).tasks === 0) o.lateScene = true; // Szene NACH der Frage-Bühne der ersten Aufgabe
           if (!n.querySelector('.big-emoji, .gg-tilepic, .emoji')) o.noPic = true;
           if (/[A-Za-zÄÖÜäöü]{2,}/.test((n.textContent || '').trim())) o.hasText = (n.textContent || '').trim(); // Nichtleser: kein Textlabel
         }
@@ -80,7 +81,7 @@ module.exports = async function vocabSprache2(env, { boot }) {
     const tag = `${id} Stufe ${level}`;
     const uniq = new Set(r.scenes).size === r.scenes.length;
     const metOk = r.met.length === r.scenes.length && r.scenes.every((w) => r.met.includes(w.toLowerCase()));
-    add(`${tag}: Einführung läuft, vor der ersten Frage, je Wort genau einmal, gemerkt`, r.ended && r.scenes.length > 0 && r.before != null && r.before === r.scenes.slice(0, r.before).length && r.before >= 1 && uniq && metOk, JSON.stringify({ ended: r.ended, scenes: r.scenes, before: r.before, met: r.met }));
+    add(`${tag}: Einführung läuft, vor der ersten Frage, je Wort genau einmal, gemerkt`, r.ended && r.scenes.length > 0 && r.before != null && r.before >= 1 && r.before <= r.scenes.length && !r.lateScene && uniq && metOk, JSON.stringify({ ended: r.ended, scenes: r.scenes, before: r.before, late: r.lateScene, met: r.met }));
     add(`${tag}: höchstens 3 neue Wörter vor der ersten Frage, kein Text im Bild, Bühne danach leer`, r.before != null && r.before <= 3 && !r.hasText && !r.noPic && r.left === 0, JSON.stringify({ before: r.before, hasText: r.hasText, noPic: r.noPic, left: r.left }));
     add(`${tag}: Aufgabenzähler/Sterne unberührt (alle Aufgaben, Einführung zählt nicht)`, r.tasks === r.rounds, JSON.stringify([r.tasks, r.rounds, r.stars]));
     if (kind === 'noun') {
