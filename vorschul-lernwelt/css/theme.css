@@ -1549,6 +1549,11 @@ body.no-bubble .mascot.talking .mascot-waves {
 
 /* Elternbereich: Freischalt-Stand */
 .p-unlock-stats { font-size: 17px; }
+/* Konto-Sicherung (nur Elternbereich) */
+.p-cloud { margin: 8px 0 14px; }
+.p-cloud-status { margin: 0 0 8px; font-weight: 600; }
+.p-cloud-status[data-phase="error"], .p-cloud-status[data-phase="behind"] { color: #9a4b00; }
+.p-backups { flex-direction: column; align-items: stretch; }
 
 @media (prefers-reduced-motion: reduce) {
   .screen:not(.is-map) .card-btn.is-armed, .station.is-armed, .kino-ticket.is-armed { animation: none; }

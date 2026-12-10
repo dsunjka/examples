@@ -2100,6 +2100,371 @@ async function uiNichtleser(env) {
   return out;
 }
 
+/* ------------------------------------------------------------------ vocab (Wort-Einführung, js/core/vocab.js)
+   Unit: Persistenz, pending, steer/order, Migration, Einstellung. Spiel: silben mit &words=1 stellt neue Wörter
+   mit ganzem Satz „Das ist …“ vor (einmal je Wort), ist abbrechbar und zählt nicht. */
+async function vocabUnit(env) {
+  const out = [];
+  const add = (name, ok, reason) => out.push(res('Wort-Einführung: ' + name, ok, reason));
+  let page = await boot(env);
+  const errs = [];
+  page.on('pageerror', (e) => errs.push(String(e)));
+  const r = await page.evaluate(() => {
+    const V = LT.vocab, P = LT.progress, o = {};
+    o.exists = !!V && ['key', 'isMet', 'markMet', 'info', 'pending', 'steer', 'steerSlots', 'order', 'introduce', 'sentence', 'enabled', 'speechTexts'].every((k) => typeof V[k] === 'function');
+    o.keys = [V.key('  Äpfel '), V.key('HUND'), V.key('Schöne  Maus')];
+    P.reset();
+    o.defSetting = P.settings().wordIntro;
+    o.testOff = V.enabled();
+    V.force(true); o.forced = V.enabled(); P.setSetting('wordIntro', false); o.settingOff = V.enabled(); P.setSetting('wordIntro', true); V.force(null);
+    // Persistenz
+    o.met0 = V.isMet('Hund');
+    V.markMet('Hund'); V.markMet('hund');
+    o.met1 = V.isMet('HUND'); o.n = P.profile.vocab.hund && P.profile.vocab.hund.n; o.t = P.profile.vocab.hund && P.profile.vocab.hund.t > 0;
+    P.save(true);
+    const exp = JSON.parse(P.exportJSON());
+    o.exported = !!exp.vocab && !!exp.vocab.hund;
+    P.reset(); o.afterReset = V.isMet('Hund');
+    P.importJSON(JSON.stringify(exp));
+    o.imported = V.isMet('Hund');
+    // Import mit kaputtem Feld wird bereinigt
+    const bad = Object.assign({}, exp, { vocab: { 'Katze ': { n: 'x', t: 'y' }, '': { n: 1 }, 'maus': 5 }, vocabVersion: 1 });
+    P.importJSON(JSON.stringify(bad));
+    o.cleaned = Object.keys(P.profile.vocab).join(',') + '|' + (P.profile.vocab.katze && P.profile.vocab.katze.n);
+    P.reset();
+    // info / sentence
+    const h = V.info('Hund'), b = V.info('Banane'), e = V.info('Erdbeere');
+    o.info = [h && h.a, h && h.s.length, b && b.s.join('-'), !!(e && e.e), V.info('Zzzxyz') === null];
+    o.own = V.info({ w: 'Fantasia', e: '🧪', a: 'das', s: ['Fan', 'ta', 'sia'] });
+    o.sent = [V.sentence(h), V.sentence(V.info({ w: 'Erdbeeren', e: '🍓' })), V.sentence(b)];
+    // pending
+    const names = (l) => l.map((x) => x.w).join(',');
+    o.p1 = names(V.pending(['Hund', 'Katze', 'hund', 'Banane', 'Apfel', 'Zzzxyz']));
+    V.markMet('hund');
+    o.p2 = names(V.pending(['Hund', 'Katze', 'Banane', 'Apfel']));
+    o.p3 = names(V.pending(['Hund', 'Katze', 'Banane'], { max: 1 }));
+    o.p4 = names(V.pending([{ w: 'Fantasia', e: '🧪', a: 'das' }, 'Katze']));
+    o.p5 = V.pending(['Hund', 'Katze']).length; // Hund ist schon bekannt
+    // steer / steerSlots / order (zentrales Prinzip: ≤ 3 neue, Lösung nie das einzige neue, gemischte Reihenfolge)
+    P.reset();
+    const pool = LT.lexikon.words.slice(0, 60);
+    const unk = (l) => l.filter((x) => !V.isMet(x.w));
+    const F = { force: true };
+    const target = pool[0], rest = pool.slice(1);
+    // neues Kind: nichts bekannt → Ziel + höchstens 2 unbekannte Ablenker (weniger Kacheln statt mehr neue Wörter)
+    const s0 = V.steer(target, rest, 3, F);
+    o.steerFresh = { n: s0.length, unk: unk([target].concat(s0)).length };
+    rest.slice(0, 20).forEach((x) => V.markMet(x.w));
+    // Ziel unbekannt, genug bekannte: mindestens ein unbekannter Ablenker, insgesamt ≤ 3 neue, Rest bekannt
+    const runsA = [];
+    for (let i = 0; i < 30; i++) { const d = V.steer(target, rest, 3, F); runsA.push([d.length, unk(d).length, unk([target].concat(d)).length]); }
+    o.steerUnkTarget = { allLen3: runsA.every((r) => r[0] === 3), allHaveUnk: runsA.every((r) => r[1] >= 1), allMax3: runsA.every((r) => r[2] <= 3) };
+    // Ziel bekannt: Ablenker bekannt-bevorzugt (20 bekannte da → alle bekannt)
+    const known = rest[0];
+    const runsB = [];
+    for (let i = 0; i < 30; i++) runsB.push(unk(V.steer(known, rest.slice(1), 3, F)).length);
+    o.steerKnownTarget = runsB.every((n) => n === 0);
+    // feste Karte (Frage-Bild) zählt mit: Ziel + Frage-Bild unbekannt → höchstens 1 unbekannter Ablenker
+    const runsC = [];
+    for (let i = 0; i < 30; i++) { const d = V.steer(target, rest, 3, Object.assign({ fixed: [pool[40]] }, F)); runsC.push([unk(d).length, unk([target, pool[40]].concat(d)).length]); }
+    o.steerFixed = runsC.every((r) => r[0] === 1 && r[1] === 3);
+    // Slots: je Platz ein Wort, null wenn die Grenze nichts mehr zulässt; n begrenzt die Plätze
+    P.reset();
+    const sl = V.steerSlots(target, [rest.slice(0, 5), rest.slice(5, 10), rest.slice(10, 15), rest.slice(15, 20)], F);
+    o.slots = { len: sl.length, filled: sl.filter(Boolean).length, unk: unk([target].concat(sl.filter(Boolean))).length };
+    const sl2 = V.steerSlots(target, [rest.slice(0, 5), rest.slice(5, 10), rest.slice(10, 15)], Object.assign({ n: 2 }, F));
+    o.slotsN = sl2.filter(Boolean).length;
+    // ohne Einführung (Testmodus, kein force): zufällige Ablenker, keine Steuerung (n verschiedene)
+    const sOff = V.steer(target, rest, 4);
+    o.steerOff = [V.enabled(), sOff.length, new Set(sOff.map((x) => x.w)).size];
+    // order: unbekannte Lösungs-Wörter nie direkt hintereinander (z. B. Ziel + Lösung), Lösung nicht an fester Stelle
+    const a3 = pool.slice(0, 3);
+    const pos = new Set(); let adj = false;
+    for (let i = 0; i < 60; i++) {
+      const ord = V.order(a3, [a3[0], a3[2]]);
+      pos.add(ord.indexOf(a3[2]));
+      if (ord[1] !== a3[1]) adj = true;
+    }
+    o.order = { adj, positions: pos.size };
+    // Artikel: eine gemeinsame Tabelle V.ART (Wörter ohne Lexikoneintrag)
+    o.art = [V.info({ w: 'Frau', e: '👩' }).a, V.info({ w: 'Mama', e: '👩' }).a, V.info({ w: 'Tor', e: '🥅' }).plural];
+    P.reset();
+    // Altprofil: Wörter aus dem Lernstand gelten als bekannt (stille Migration), Einführung bleibt an
+    const old = { version: 1, name: '', stars: 3, stickers: [], games: { silben: { level: 2, rounds: 2, tasks: 8, firstTry: 6, wrong: 2, maxLevelReached: 2, lastPlayed: 1, history: [], seconds: 9 } }, daily: {}, settings: { speech: true }, items: { silben: { Hund: { b: 3, d: 0, n: 2, w: 0, t: 5 }, Katze: { b: 0, d: 0, n: 2, w: 2, t: 5 }, Banane: { b: -1, d: 0, n: 0, w: 0, t: 0 } }, zahlenreihe: { 7: { b: 4, d: 0, n: 3, w: 0, t: 5 } } }, unlockVersion: 1 };
+    LT.store.set('profile', old);
+    P.load();
+    o.mig = { hund: V.isMet('Hund'), katze: V.isMet('Katze'), banane: V.isMet('Banane'), seven: V.isMet('7'), ver: P.profile.vocabVersion, setting: P.settings().wordIntro };
+    P.profile.vocab = {}; P.save(true);
+    P.load();
+    o.migOnce = Object.keys(P.profile.vocab).length;
+    P.reset();
+    // Kern-Härtung: Prototyp, Schlüssel, info ohne undefined-Überschreibung, introduceMany
+    P.reset();
+    o.proto = [V.isMet('constructor'), V.isMet('__proto__'), V.isMet('toString')];
+    V.markMet('__proto__'); V.markMet('constructor');
+    o.proto2 = [V.isMet('__proto__'), V.isMet('constructor'), Object.getPrototypeOf(P.vocab()) === null, ({}).polluted === undefined, Object.getPrototypeOf({}) === Object.prototype];
+    P.profile.vocab = {}; // von Hand gesetztes Objekt wird prototypsicher
+    V.markMet('__proto__');
+    o.proto3 = [Object.getPrototypeOf(P.vocab()) === null, V.isMet('__proto__'), Object.keys(P.profile.vocab).join(',')];
+    P.save(true);
+    P.importJSON('{"games":{},"vocab":{"__proto__":{"n":2,"t":5},"Hund":{"n":1,"t":1}},"vocabVersion":1}');
+    o.proto4 = [V.isMet('hund'), V.isMet('__proto__'), ({}).n === undefined, V.isMet('toString')];
+    P.reset();
+    o.keyOne = V.key === P.vocabKey;
+    const hd = V.info({ w: 'Hund', e: undefined, a: undefined, s: undefined });
+    o.undef = [hd && hd.a, hd && hd.s.join('-'), hd && !hd.plural];
+    const hd2 = V.info({ w: 'Hund', e: '🐶' });
+    o.noPlural = [hd2.a, hd2.plural, V.info({ w: 'Erdbeeren', e: '🍓' }).plural];
+    o.many = typeof V.introduceMany === 'undefined'; // toter Alias entfernt
+    P.reset();
+    // Texte
+    const tx = V.speechTexts();
+    o.texts = [tx.length > 100, tx.includes('Das ist der Hund.'), tx.every((t) => /^(Das (ist|sind) |\S+ fängt mit )/.test(t))];
+    return o;
+  });
+  add('API vorhanden', r.exists, JSON.stringify(r.exists));
+  add('key: kleingeschrieben, getrimmt, Umlaute bleiben', r.keys.join('|') === 'äpfel|hund|schöne maus', r.keys.join('|'));
+  add('Einstellung wordIntro: Standard an, im Testmodus aus, force an, Elternschalter aus', r.defSetting === true && r.testOff === false && r.forced === true && r.settingOff === false, JSON.stringify([r.defSetting, r.testOff, r.forced, r.settingOff]));
+  add('markMet/isMet: unabhängig von Groß-/Kleinschreibung, zählt n, merkt t', !r.met0 && r.met1 && r.n === 2 && r.t, JSON.stringify([r.met0, r.met1, r.n, r.t]));
+  add('Export enthält vocab, Reset leert, Import stellt her', r.exported && !r.afterReset && r.imported, JSON.stringify([r.exported, r.afterReset, r.imported]));
+  add('Import: kaputte vocab-Einträge werden bereinigt', r.cleaned === 'katze|1', r.cleaned);
+  add('info: Artikel, Silben, Lexikon; unbekanntes Wort ohne Bild → null; eigenes Wortobjekt', r.info[0] === 'der' && r.info[1] === 1 && r.info[2] === 'Ba-na-ne' && r.info[3] && r.info[4] && r.own && r.own.a === 'das' && r.own.s.length === 3, JSON.stringify([r.info, r.own]));
+  add('sentence: „Das ist der Hund.“, Plural „Das sind Erdbeeren.“', r.sent[0] === 'Das ist der Hund.' && r.sent[1] === 'Das sind Erdbeeren.' && r.sent[2] === 'Das ist die Banane.', JSON.stringify(r.sent));
+  add('pending: Reihenfolge, Duplikate/Groß-Klein weg, Bekannte und Bildlose raus, max. 3', r.p1 === 'Hund,Katze,Banane', r.p1);
+  add('pending: bekannte Wörter fallen weg, max-Option, Wortobjekt als eigene Quelle, Standard max 3', r.p2 === 'Katze,Banane,Apfel' && r.p3 === 'Katze' && r.p4 === 'Fantasia,Katze' && r.p5 === 1, JSON.stringify([r.p2, r.p3, r.p4, r.p5]));
+  const st = r.steerFresh;
+  add('steer: neues Kind (nichts bekannt) → Ziel + höchstens 2 unbekannte Ablenker (weniger Kacheln statt mehr neue Wörter)', st.n === 2 && st.unk === 3, JSON.stringify(st));
+  add('steer: Ziel unbekannt → mindestens ein Ablenker ebenfalls unbekannt, insgesamt höchstens 3 neue, Rest bekannt', r.steerUnkTarget.allLen3 && r.steerUnkTarget.allHaveUnk && r.steerUnkTarget.allMax3, JSON.stringify(r.steerUnkTarget));
+  add('steer: Ziel bekannt → Ablenker bekannt-bevorzugt', r.steerKnownTarget, JSON.stringify(r.steerKnownTarget));
+  add('steer: feste Karten (fixed) zählen zu den höchstens 3 neuen mit', r.steerFixed, JSON.stringify(r.steerFixed));
+  add('steerSlots: ein Wort je Platz oder null; Grenze 3 neue; o.n begrenzt die Plätze', r.slots.len === 4 && r.slots.filled === 2 && r.slots.unk === 3 && r.slotsN === 2, JSON.stringify([r.slots, r.slotsN]));
+  add('steer ohne Einführung (Testmodus): zufällig, n verschiedene Ablenker', r.steerOff[0] === false && r.steerOff[1] === 4 && r.steerOff[2] === 4, JSON.stringify(r.steerOff));
+  add('order: unbekannte Lösungs-Wörter nie direkt hintereinander (Mittelwort immer dazwischen), Lösung nicht an fester Stelle', r.order.adj === false && r.order.positions === 2, JSON.stringify(r.order));
+  add('V.ART: gemeinsame Artikeltabelle (Frau → die, Mama → die, Tor → Einzahl)', r.art[0] === 'die' && r.art[1] === 'die' && r.art[2] === false, JSON.stringify(r.art));
+  add('Altprofil-Migration: gekonnte Wörter bekannt, Fehlversuche/Zahlen/ungesehene nicht; einmalig; Einführung an', r.mig.hund && !r.mig.katze && !r.mig.banane && !r.mig.seven && r.mig.ver === 1 && r.mig.setting === true && r.migOnce === 0, JSON.stringify([r.mig, r.migOnce]));
+  add('prototypsicher: constructor/__proto__/toString nicht „bekannt“, kein Prototyp-Eingriff, Import sicher', r.proto.every((x) => !x) && r.proto2.every(Boolean) && r.proto3[0] && r.proto3[1] && r.proto3[2] === '__proto__' && r.proto4[0] && r.proto4[1] && r.proto4[2] && !r.proto4[3], JSON.stringify([r.proto, r.proto2, r.proto3, r.proto4]));
+  add('info: fehlender Artikel/undefined überschreibt Lexikon nicht (kein Plural), Schlüssel nur in progress.vocabKey, kein toter Alias introduceMany', r.keyOne && r.undef[0] === 'der' && r.undef[1] === 'Hund' && r.undef[2] && r.noPlural[0] === 'der' && r.noPlural[1] === false && r.noPlural[2] === true && r.many, JSON.stringify([r.keyOne, r.undef, r.noPlural, r.many]));
+  add('speechTexts: ganze Sätze „Das ist …“ / „… fängt mit … an.“', r.texts.every(Boolean), JSON.stringify(r.texts));
+
+  // ---- Spiel (silben) mit &words=1
+  page = await boot(env, { url: env.url('/index.html?test&words=1') });
+  page.on('pageerror', (e) => errs.push(String(e)));
+  const g = await page.evaluate(async () => {
+    const E = LT.engine, P = LT.progress, V = LT.vocab, o = {};
+    const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+    const said = [];
+    LT.speech.on('start', (t) => said.push(t));
+    const solveRest = async (ms = 20000) => {
+      const t0 = performance.now();
+      while (performance.now() - t0 < ms) {
+        const st = LT.test.state();
+        if (st.ended) return true;
+        if (st.hasMark) document.querySelector('[data-test-correct]').dispatchEvent(new MouseEvent('click', { bubbles: true }));
+        else if (st.hasSolver) LT.test.solve();
+        await sleep(20);
+      }
+      return false;
+    };
+    o.enabled = V.enabled();
+    // 1. neue Runde: Einführung läuft, mit ganzem Satz, vor der Frage, einmal je Wort
+    P.reset();
+    let scenes = 0, cards = 0;
+    const mo = new MutationObserver((ms) => ms.forEach((m) => m.addedNodes.forEach((n) => { if (n.classList && n.classList.contains('vocab-intro')) { scenes++; if (n.querySelector('.big-emoji') && n.querySelector('button.vocab-pic')) cards++; } })));
+    mo.observe(document.body, { subtree: true, childList: true });
+    LT.test.start('silben', 1);
+    o.ended = await solveRest();
+    mo.disconnect();
+    document.querySelectorAll('.overlay').forEach((x) => x.remove());
+    const intro = said.filter((t) => /^Das (ist (der|die|das)|sind) \S+\.$/.test(t));
+    const met = Object.keys(P.profile.vocab);
+    o.intro = intro.length; o.met = met.length; o.scenes = scenes; o.cards = cards;
+    o.unique = new Set(intro).size === intro.length;
+    o.matches = intro.every((t) => met.includes(t.replace(/^Das (?:ist (?:der|die|das)|sind) /, '').replace(/\.$/, '').toLowerCase()));
+    const firstKl = said.findIndex((t) => /^Klatsch mal: /.test(t) || /^Das ist \S+ \S+\. Klatsch mal: /.test(t));
+    o.before = intro.length > 0 && said.indexOf(intro[0]) < firstKl;
+    o.noDouble = !said.some((t) => /^Das ist \S+ \S+\. Klatsch mal/.test(t) && intro.includes(t.replace(/ Klatsch mal.*$/, '')));
+    o.left = document.querySelectorAll('.vocab-intro').length;
+    o.stars = P.profile.stars; o.results = P.game('silben').tasks;
+    // 2. alles bekannt → nichts mehr vorgestellt
+    LT.lexikon.words.concat(LT.s1.words, [{ w: 'Wassermelone' }, { w: 'Lokomotive' }, { w: 'Sonnenbrille' }]).forEach((x) => V.markMet(x.w));
+    said.length = 0;
+    LT.test.start('silben', 1);
+    await solveRest();
+    document.querySelectorAll('.overlay').forEach((x) => x.remove());
+    o.second = said.filter((t) => /^Das (ist (der|die|das)|sind) \S+\.$/.test(t)).length;
+    // 3. Elternschalter aus → keine Einführung, nichts gemerkt
+    P.reset(); P.setSetting('wordIntro', false); said.length = 0;
+    LT.test.start('silben', 1);
+    await solveRest();
+    document.querySelectorAll('.overlay').forEach((x) => x.remove());
+    o.offIntro = said.filter((t) => /^Das (ist|sind) \S+( \S+)?\.$/.test(t)).length; o.offMet = Object.keys(P.profile.vocab).length;
+    P.setSetting('wordIntro', true);
+    // 4. Abbruch mitten in der Szene: nichts gemerkt, nichts läuft weiter
+    E.stop(); await sleep(300);
+    P.reset(); said.length = 0;
+    const speed = LT.config.speed;
+    LT.config.speed = 1;
+    LT.test.start('silben', 1);
+    const t0 = performance.now();
+    while (!document.querySelector('.vocab-intro') && performance.now() - t0 < 3000) await sleep(10);
+    o.sawScene = !!document.querySelector('.vocab-intro');
+    E.stop();
+    const nSaid = said.length;
+    await sleep(1800);
+    o.abortMet = Object.keys(P.profile.vocab).length;
+    o.abortQuiet = said.length === nSaid && !said.some((t) => /Klatsch mal/.test(t)) && !LT.test.session();
+    o.dbg = [said.length, nSaid, said.slice(-3)];
+    LT.config.speed = speed;
+    // 5. Vormachen + Einführung: Einführung zuerst, danach Vormachen, volle Runde, zählt nicht
+    P.reset(); said.length = 0;
+    LT.test.demo(true);
+    LT.test.start('silben', 1);
+    const ses = E.current;
+    o.demoPlanned = ses.demoPlanned;
+    o.demoEnded = await solveRest(30000);
+    document.querySelectorAll('.overlay').forEach((x) => x.remove());
+    const D = E.DEMO_SAY;
+    const iIntro = said.findIndex((t) => /^Das ist (der|die|das) \S+\.$/.test(t));
+    const iDemo = said.indexOf(D[0]);
+    o.demoOrder = iIntro >= 0 && (iDemo < 0 || iIntro < iDemo);
+    o.demoRound = P.game('silben').tasks + '/' + LT.games.silben.rounds;
+    LT.test.demo(false);
+    // 6. Stufe 5 (Bildauswahl): Einführung für Ziel und Ablenker, max. 3 neue, je Wort einmal, Zähler unberührt
+    E.stop(); await sleep(200);
+    P.reset(); said.length = 0;
+    let pScenes = 0, pMax = 0;
+    const mo2 = new MutationObserver((ms) => ms.forEach((m) => m.addedNodes.forEach((n) => { if (n.classList && n.classList.contains('vocab-intro')) pScenes++; })));
+    mo2.observe(document.body, { subtree: true, childList: true });
+    LT.test.start('silben', 5);
+    o.pickEnded = await solveRest(30000);
+    mo2.disconnect();
+    document.querySelectorAll('.overlay').forEach((x) => x.remove());
+    const pIntro = said.filter((t) => /^Das (ist (der|die|das)|sind) \S+\.$/.test(t));
+    const pQ = said.findIndex((t) => /^Welches Wort hat /.test(t));
+    o.pick = { intro: pIntro.length, unique: new Set(pIntro).size === pIntro.length, scenes: pScenes, met: Object.keys(P.profile.vocab).length, before: pIntro.length > 0 && said.indexOf(pIntro[0]) < pQ, tasks: P.game('silben').tasks, stars: P.profile.stars };
+    // erste Aufgabe: höchstens 3 Szenen vor der ersten Frage
+    o.pick.first = said.slice(0, pQ < 0 ? said.length : pQ).filter((t) => /^Das (ist|sind) \S+/.test(t)).length;
+    // 7. Antippen: Szene endet erst nach dem Ende von Flos Wiederholung
+    E.stop(); await sleep(200);
+    P.reset(); said.length = 0;
+    const endAt = []; LT.speech.on('end', () => endAt.push(performance.now()));
+    LT.test.start('silben', 1);
+    const t1 = performance.now();
+    while (!document.querySelector('.vocab-pic') && performance.now() - t1 < 3000) await sleep(5);
+    const pic = document.querySelector('.vocab-pic');
+    let tapOk = false;
+    if (pic) {
+      // warten, bis Flo mit dem ersten Satz fertig ist (Tippen vorher wird ignoriert)
+      const w0 = performance.now();
+      while (performance.now() - w0 < 3000 && !said.length) await sleep(5);
+      await sleep(30);
+      const n0 = said.length;
+      pic.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+      await sleep(5);
+      const box = document.querySelector('.vocab-intro');
+      let gone = null;
+      const w1 = performance.now();
+      while (performance.now() - w1 < 4000) { if (!document.querySelector('.vocab-intro') || document.querySelector('.vocab-intro') !== box) { gone = performance.now(); break; } await sleep(2); }
+      tapOk = gone != null && said.length > n0 && endAt.length > 0 && endAt[endAt.length - 1] <= gone + 5;
+      o.tap = [said.length - n0, gone != null, endAt.length];
+    }
+    o.tapOk = tapOk;
+    E.stop(); await sleep(200);
+    return o;
+  });
+  add('Spiel silben Stufe 5 (Bildauswahl): Einführung vor der Frage, je Wort einmal, gemerkt, Aufgaben/Sterne unberührt', g.pickEnded && g.pick.intro > 0 && g.pick.unique && g.pick.scenes === g.pick.intro && g.pick.met === g.pick.intro && g.pick.before && g.pick.tasks === 5, JSON.stringify(g.pick));
+  add('Spiel silben Stufe 5: erste Aufgabe stellt höchstens 3 neue Wörter vor', g.pick.first >= 1 && g.pick.first <= 3, JSON.stringify(g.pick));
+  add('Einführung: nach dem Antippen endet die Szene erst nach Flos Wiederholung', g.tapOk, JSON.stringify(g.tap));
+  add('Spiel silben &words=1: Einführung aktiv, Runde läuft durch', g.enabled && g.ended && g.scenes > 0 && g.cards === g.scenes, JSON.stringify([g.enabled, g.ended, g.scenes, g.cards]));
+  add('Spiel silben: ctx.say mit ganzem Satz „Das ist der/die/das X.“, einmal je Wort, vor der Aufgabe', g.intro > 0 && g.unique && g.matches && g.before && g.noDouble, JSON.stringify([g.intro, g.unique, g.matches, g.before, g.noDouble]));
+  add('Spiel silben: eingeführte Wörter gemerkt (je Satz ein Wort), Bühne danach leer, Einführung zählt nicht als Aufgabe', g.met === g.intro && g.left === 0 && g.results === 5, JSON.stringify([g.met, g.left, g.results]));
+  add('Spiel silben: schon vorgestellte Wörter kommen nicht noch einmal', g.second === 0, String(g.second));
+  add('Spiel silben: Elternschalter aus → keine Einführung, nichts gemerkt', g.offIntro === 0 && g.offMet === 0, JSON.stringify([g.offIntro, g.offMet]));
+  add('Spiel silben: Abbruch mitten in der Szene (nichts gemerkt, nichts läuft weiter)', g.sawScene && g.abortMet === 0 && g.abortQuiet, JSON.stringify([g.sawScene, g.abortMet, g.abortQuiet, g.dbg]));
+  add('Spiel silben: Einführung vor dem Vormachen, volle Runde danach', g.demoPlanned && g.demoEnded && g.demoOrder && g.demoRound === '5/5', JSON.stringify([g.demoPlanned, g.demoEnded, g.demoOrder, g.demoRound]));
+
+  // ---- Restliche sprache1-Spiele (anlaut, roboter, reime) mit &words=1
+  page = await boot(env, { url: env.url('/index.html?test&words=1') });
+  page.on('pageerror', (e) => errs.push(String(e)));
+  const rest = await page.evaluate(async () => {
+    const E = LT.engine, P = LT.progress, V = LT.vocab, res = [];
+    const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+    const said = [];
+    LT.speech.on('start', (t) => said.push(t));
+    const SENT = /^Das (ist (der|die|das)|sind) \S+\.$/;
+    const solveRest = async (ms = 30000) => {
+      const t0 = performance.now();
+      while (performance.now() - t0 < ms) {
+        const st = LT.test.state();
+        if (st.ended) return true;
+        if (st.hasMark) document.querySelector('[data-test-correct]').dispatchEvent(new MouseEvent('click', { bubbles: true }));
+        else if (st.hasSolver) LT.test.solve();
+        await sleep(20);
+      }
+      return false;
+    };
+    for (const [id, lv] of [['anlaut', 1], ['anlaut', 3], ['anlaut', 5], ['roboter', 1], ['roboter', 3], ['roboter', 4], ['reime', 1], ['reime', 3], ['reime', 5]]) {
+      E.stop(); await sleep(150);
+      P.reset(); said.length = 0;
+      let scenes = 0, cards = 0;
+      const mo = new MutationObserver((ms) => ms.forEach((m) => m.addedNodes.forEach((n) => { if (n.classList && n.classList.contains('vocab-intro')) { scenes++; if (n.querySelector('.big-emoji') && n.querySelector('button.vocab-pic')) cards++; } })));
+      mo.observe(document.body, { subtree: true, childList: true });
+      LT.test.start(id, lv);
+      const ended = await solveRest();
+      mo.disconnect();
+      document.querySelectorAll('.overlay').forEach((x) => x.remove());
+      const intro = said.filter((t) => SENT.test(t));
+      let lead = 0;
+      while (lead < said.length && SENT.test(said[lead])) lead++;
+      const met = Object.keys(P.profile.vocab);
+      res.push({
+        id, lv, ended, intro: intro.length, scenes, cards, lead, met: met.length,
+        unique: new Set(intro).size === intro.length,
+        matches: intro.every((t) => met.includes(t.replace(/^Das (?:ist (?:der|die|das)|sind) /, '').replace(/\.$/, '').toLowerCase())),
+        // kein Anlaut-/Silben-/Reim-Hinweis in der Einführung (die Einführung ist nur Bild + „Das ist …“)
+        hintFree: !said.slice(0, lead).some((t) => /fängt|reimt|…/.test(t)),
+        articled: id !== 'reime' || intro.every((t) => /^Das ist (der|die|das) /.test(t)),
+        left: document.querySelectorAll('.vocab-intro').length,
+        tasks: P.game(id).tasks, rounds: LT.games[id].rounds, stars: P.profile.stars,
+      });
+    }
+    E.stop(); await sleep(150);
+    return res;
+  });
+  rest.forEach((r) => {
+    add(`Spiel ${r.id} Stufe ${r.lv} &words=1: Einführung vor der Frage (ganzer Satz „Das ist …“), je Wort einmal, gemerkt, erste Aufgabe höchstens 3`,
+      r.ended && r.intro > 0 && r.unique && r.matches && r.scenes === r.intro && r.cards === r.scenes && r.met === r.intro && r.lead >= 1 && r.lead <= 3 && r.hintFree && r.articled, JSON.stringify(r));
+    add(`Spiel ${r.id} Stufe ${r.lv} &words=1: Aufgabenzähler = Rundenlänge (Einführung zählt nicht), Bühne leer`, r.left === 0 && r.tasks === r.rounds, JSON.stringify([r.left, r.tasks, r.rounds, r.stars]));
+  });
+
+  // ---- Testmodus ohne &words=1: Einführung aus (Spiele-Tests bleiben schnell)
+  page = await boot(env);
+  page.on('pageerror', (e) => errs.push(String(e)));
+  const t = await page.evaluate(async () => {
+    const P = LT.progress, said = [];
+    LT.speech.on('start', (x) => said.push(x));
+    P.reset();
+    let scenes = 0;
+    const mo = new MutationObserver((ms) => ms.forEach((m) => m.addedNodes.forEach((n) => { if (n.classList && n.classList.contains('vocab-intro')) scenes++; })));
+    mo.observe(document.body, { subtree: true, childList: true });
+    LT.test.start('silben', 1);
+    const t0 = performance.now();
+    while (performance.now() - t0 < 20000) {
+      const st = LT.test.state();
+      if (st.ended) break;
+      if (st.hasMark) document.querySelector('[data-test-correct]').dispatchEvent(new MouseEvent('click', { bubbles: true }));
+      else if (st.hasSolver) LT.test.solve();
+      await new Promise((r) => setTimeout(r, 20));
+    }
+    mo.disconnect();
+    document.querySelectorAll('.overlay').forEach((x) => x.remove());
+    return { scenes, met: Object.keys(P.profile.vocab).length, ended: LT.test.state().ended };
+  });
+  add('Testmodus ohne &words=1: keine Einführung', t.scenes === 0 && t.met === 0, JSON.stringify(t));
+  add('keine Seitenfehler', !errs.length, errs.slice(0, 2).join(' | '));
+  return out;
+}
+
 module.exports = {
   hostPage: (port) => `<!doctype html><meta charset=utf-8><title>Host</title><iframe id=f sandbox="allow-scripts allow-same-origin allow-downloads" src="http://127.0.0.1:${port}/index.html?test" style="width:1000px;height:740px;border:0"></iframe>`,
   jobs(suites) {
@@ -2107,8 +2472,13 @@ module.exports = {
       ['data', { name: 'data', run: data }],
       ['unit', { name: 'unit', run: unit }],
       ['unit', { name: 'unlock', run: unlockUnit }],
+      ['unit', { name: 'vocab', run: vocabUnit }],
+      ['unit', { name: 'vocab-sprache2', run: (env) => require('./vocab-sprache2')(env, { boot }) }],
+      ['unit', { name: 'vocab-deutsch1', run: (env) => require('./vocab-deutsch1')(env, { boot }) }],
+      ...['sprache1', 'sprache2', 'deutsch1'].map((g) => ['unit', { name: 'vocab-steer-' + g, run: (env) => require('./vocab-steer')(g)(env, { boot }) }]),
       ['data', { name: 'unlock-data', run: unlockData }],
       ['storage', { name: 'storage', run: storage }],
+      ['storage', { name: 'cloud', run: (env) => require('./cloud')(env, { boot }) }],
       ['embed', { name: 'embed', run: embed }],
       ['voice', { name: 'voice', run: voice }],
       ['3d', { name: '3d', run: threeD }],

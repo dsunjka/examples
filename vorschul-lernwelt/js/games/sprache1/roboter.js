@@ -69,31 +69,26 @@
 
   /* Stufe 4/5: mögliche Zielwörter (beginnen mit Konsonant, erste Silbe klingt allein eindeutig) */
   const START_TARGETS = WORDS.filter((x) => x.on !== '-' && !x.g);
-  /** Wörter mit gleichem Anfangslaut, aber anderem Vokal (für Stufe 5) */
-  function sameOnsetOthers(t) {
+  /** Je Vokal eine Liste von Wörtern mit gleichem Anfangslaut, aber anderem Vokal (für Stufe 5) */
+  function sameOnsetSlots(t) {
     const byV = {};
     WORDS.forEach((x) => {
       if (x.on === t.on && x.v !== t.v && x !== t && x.e !== t.e) (byV[x.v] = byV[x.v] || []).push(x);
     });
-    return Object.values(byV).map((list) => U.pick(list));
+    return Object.values(byV);
   }
   const L5_TARGETS = START_TARGETS.filter((t) => {
     const vs = new Set(WORDS.filter((x) => x.on === t.on && x.v !== t.v).map((x) => x.v));
     return vs.size >= 2;
   });
 
-  /** Ablenker mit anderem ersten Laut (untereinander auch verschieden) */
+  /** Ablenker mit anderem ersten Laut (untereinander auch verschieden): je Anfangslaut ein Platz,
+      gewählt über LT.vocab.steerSlots (höchstens 3 unbekannte Bilder, Ziel nie das einzige neue). */
   function otherStarts(t, n, filter) {
-    const used = new Set([S.firstSound(t)]);
-    const out = [];
-    for (const x of U.shuffle(WORDS.filter((y) => y !== t && y.e !== t.e && filter(y)))) {
-      if (out.length >= n) break;
-      const fs = S.firstSound(x);
-      if (used.has(fs)) continue;
-      used.add(fs);
-      out.push(x);
-    }
-    return out;
+    const by = {};
+    WORDS.filter((y) => y !== t && y.e !== t.e && filter(y)).forEach((y) => { (by[S.firstSound(y)] = by[S.firstSound(y)] || []).push(y); });
+    delete by[S.firstSound(t)];
+    return V.steerSlots(t, Object.values(by), { n }).filter(Boolean);
   }
 
   /* ------------------------------------------------------------------
@@ -104,6 +99,8 @@
   const W3 = WORDS.filter((x) => x.s.length === 3);
   const L3_WORDS = Array.from(new Set(START_GROUPS.flat()));
   const key = (x) => x.w;
+  /* Wort-Einführung (LT.vocab.steer): höchstens 3 neue Bilder je Aufgabe, das Zielbild nie das einzige neue */
+  const V = LT.vocab;
 
   /** Zielwort über ctx.item (Wiederholung schwieriger Wörter), Ablenker passend zur Stufe. */
   function buildTask(ctx, level) {
@@ -120,7 +117,7 @@
     if (level === 3) {
       const t = ctx.item(L3_WORDS, key, { avoid: 10 });
       const g = U.pick(START_GROUPS.filter((gr) => gr.includes(t)));
-      const dis = U.sample(g.filter((x) => x !== t && x.e !== t.e), 3);
+      const dis = V.steer(t, g.filter((x) => x !== t && x.e !== t.e), 3);
       return { t, dis, mode: 'whole' };
     }
     if (level === 4) {
@@ -128,7 +125,7 @@
       return { t, dis: otherStarts(t, 2 + more, () => true), mode: 'start' };
     }
     const t = ctx.item(L5_TARGETS, key, { avoid: 10 });
-    return { t, dis: U.sample(sameOnsetOthers(t), 2 + more), mode: 'start' };
+    return { t, dis: V.steerSlots(t, sameOnsetSlots(t), { n: 2 + more }).filter(Boolean), mode: 'start' };
   }
 
   LT.registerGame({
@@ -156,6 +153,7 @@
       const out = [];
       const add = (t) => { if (t && !out.includes(t)) out.push(t); };
       add('Hör noch mal, was Robo sagt.');
+      LT.vocab.speechTexts().forEach(add);
       WORDS.forEach((x) => {
         const start = S.spokenSyls(x.s)[0];
         add(`${x.w} fängt mit ${start} an.`);
@@ -174,6 +172,10 @@
 
     async task(ctx) {
       const { t, dis, mode } = buildTask(ctx, S.lv(ctx, kindOf));
+      // Wort-Einführung: Zielwort UND Ablenker (alle Bilder der Auswahl, höchstens 3 neue, Ziel nicht das einzige), ohne
+      // Silben – das Silbenvorsprechen ist die Aufgabe. Gemischte Reihenfolge. Ganz am Anfang, ohne await davor.
+      await V.introduce(ctx, V.order([t].concat(dis), t));
+      if (!ctx.active) return;
       const syls = mode === 'start' ? [t.s[0]] : t.s;
       const shown = mode === 'start' ? `${t.s[0]} …` : syls.join(' … '); // Anzeige
       const voiced = S.spokenSyls(t.s); // Sprechform aller Silben

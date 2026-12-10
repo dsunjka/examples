@@ -166,6 +166,10 @@
   PAIRS.forEach((p) => { byId[p.id] = p; p.avoid = new Set(p.avoid); });
   PAIRS.forEach((p) => p.avoid.forEach((q) => byId[q] && byId[q].avoid.add(p.id)));
   const compatible = (p, q) => p !== q && !p.avoid.has(q.id);
+  /** Pol (Bild + Satz) zu einem Adjektiv aus den Gegensatzpaaren – für die Wort-Einführung in Stufe 4. */
+  const POLE = {};
+  PAIRS.forEach((p) => [p.a, p.b].forEach((pole) => { POLE[pole.w] = { pole, v: p.variants ? p.variants[0] : null }; }));
+  const poleOf = (w) => POLE[w] || null;
 
   /* ---------------- Satz-Ergänzung (Stufe 4) ----------------
      Hälften: t = Satzanfang (Großschreibung wie am Satzbeginn), n = beginnt mit Nomen
@@ -205,13 +209,57 @@
   }
   const sayOf = (pole, v) => (typeof pole.say === 'function' ? pole.say(v) : pole.say);
 
-  /** Ablenker-Pole aus verträglichen Paaren (je Paar höchstens einer). */
-  function distractorPoles(pair, n) {
-    const pairs = U.shuffle(PAIRS.filter((q) => compatible(pair, q))).slice(0, n);
-    return pairs.map((q) => {
-      const pole = U.chance(0.5) ? q.a : q.b;
-      return { pole, v: q.variants ? U.pick(q.variants) : null };
+  /* ---------------- Wort-Einführung (Vorstellrunde je Paar) ----------------
+     Die Pole sind Eigenschaftswörter – sie haben keinen Artikel und kein Lexikonbild. Darum stellt Flo
+     sie mit dem vorhandenen Satz zum Bild vor („Das Feuer ist heiß.“), BEVOR sie gefragt werden: Bild
+     (kein Text nötig), Flo sagt den ganzen Satz, Antippen wiederholt ihn, dann geht es automatisch weiter.
+     Gemerkt wird das Adjektiv in LT.vocab („heiß“, „kalt“ …); je Aufgabe höchstens 3 neue. */
+  const poleKnown = (pole) => LT.vocab.isMet(pole.w);
+  /* Pole als Auswahl-Items { pole, v } für LT.vocab (steerSlots/order/introduce): eigene Prüfung statt Lexikonbild */
+  const PO = { keyFn: (x) => x.pole.w, fresh: (x) => !poleKnown(x.pole) };
+  /** Pole vorstellen (Szene poleScene), Reihenfolge schon gemischt (V.order). Zählt nicht für Wertung/Sterne. */
+  const introPoles = (ctx, list, solution) => LT.vocab.introduce(ctx, LT.vocab.order(list, solution, PO), Object.assign({ render: poleScene }, PO));
+  /** Eine Szene: großes Bild, Flo spricht den Satz; Antippen wiederholt ihn. false = abgebrochen. */
+  async function poleScene(ctx, { pole, v }) {
+    const sentence = sayOf(pole, v);
+    const pic = el('button.vocab-pic.gg-intro-pic', { type: 'button', 'aria-label': sentence + ' anhören', title: sentence + ' anhören' }, el('div.gg-tilepic', pole.pic(v)));
+    const box = el('div.prompt-box.vocab-intro.gg-intro', { 'data-vocab': pole.w }, pic);
+    ctx.stage.appendChild(box);
+    const hop = () => { LT.ui.animate(pic, 'vocab-hop'); if (LT.ui.cheer) LT.ui.cheer(); };
+    let talking = false;
+    let tap = null;
+    ctx.listen(pic, 'click', () => {
+      if (talking || !ctx.active) return;
+      talking = true;
+      hop();
+      tap = Promise.resolve(ctx.say(sentence, { interrupt: true })).catch(() => {}).then(() => { talking = false; });
     });
+    try {
+      talking = true;
+      hop();
+      await ctx.say(sentence);
+      talking = false;
+      if (!ctx.active) return false;
+      await ctx.sleep(1200);
+      while (tap && ctx.active) {
+        const t = tap;
+        await t;
+        if (tap === t) tap = null;
+        else continue;
+        if (ctx.active) await ctx.sleep(500);
+      }
+      return ctx.active;
+    } finally {
+      talking = false;
+      if (box.parentNode) box.remove();
+    }
+  }
+
+  /** Ablenker-Pole aus verträglichen Paaren (je Paar höchstens einer, Pol zufällig): LT.vocab.steerSlots – höchstens
+      3 neue Pole je Aufgabe, das Gegenteil (Lösung) nie das einzige neue; zu wenige passende → weniger Ablenker. */
+  function distractorPoles(pair, n, solution, fixed) {
+    const slots = PAIRS.filter((q) => compatible(pair, q)).map((q) => { const v = q.variants ? U.pick(q.variants) : null; return [{ pole: q.a, v }, { pole: q.b, v }]; });
+    return LT.vocab.steerSlots(solution, slots, Object.assign({ fixed, n }, PO)).filter(Boolean);
   }
 
   /** Karte mit Ausgangsbild + Wort. */
@@ -243,7 +291,13 @@
     const { pair, given, target, v } = pickPair(ctx);
     // Knobel-Aufgabe auf Stufe 3 (Stufe 4 ist eine andere Aufgabenart): ein Bild mehr
     const nDist = level === 1 ? 1 : level === 2 ? 2 : ctx.flow > 0 && ctx.level === 3 ? 2 : 1;
-    const dists = distractorPoles(pair, nDist);
+    const givenP = { pole: given, v };
+    const targetP = { pole: target, v };
+    const dists = distractorPoles(pair, nDist, targetP, [givenP]);
+    // Wort-Einführung ganz am Anfang (vor dem Aufbau der Bühne): alle Pole der Aufgabe, gemischt, Ausgangspol und Gegenteil
+    // nie direkt hintereinander (ein Ablenker dazwischen) und das Gegenteil nie das einzige neue
+    await introPoles(ctx, [givenP, targetP, ...dists], [givenP, targetP]);
+    if (!ctx.active) return;
     const items = [{ content: el('div.gg-tilepic', target.pic(v)), correct: true, say: target.w, aria: target.w }];
     if (level === 3) items.push({ content: el('div.gg-tilepic', given.pic(v)), correct: false, say: given.w, aria: given.w, sentence: sayOf(given, v), trap: true });
     dists.forEach((d) => items.push({ content: el('div.gg-tilepic', d.pole.pic(d.v)), correct: false, say: d.pole.w, aria: d.pole.w, sentence: sayOf(d.pole, d.v) }));
@@ -295,6 +349,14 @@
     const second = flip ? s.a : s.b;
     const start = `${first.t} ${first.w}, ${lowerStart(second)}`;
     const full = `${start} ${second.w}.`;
+    // Wort-Einführung (am Anfang): beide Pole und der Ablenker – gesteuert (höchstens 3 neue, das Gegenteil nie das einzige),
+    // gemischte Reihenfolge, Ausgangspol und Gegenteil nie direkt hintereinander
+    const firstP = poleOf(first.w);
+    const secondP = poleOf(second.w);
+    const safeP = LT.vocab.steer(secondP, s.safe.map(poleOf).filter(Boolean), 1, Object.assign({ fixed: [firstP] }, PO))[0];
+    const safeWord = safeP.pole.w;
+    await introPoles(ctx, [firstP, secondP, safeP], [firstP, secondP]);
+    if (!ctx.active) return;
 
     const gap = el('div.gg-gap', '?');
     const card = el('div.prompt-box.gg-sentence',
@@ -306,7 +368,7 @@
 
     await ctx.instruct(`${start} …? Welches Wort passt?`);
     if (!ctx.active) return;
-    const words = [second.w, first.w, U.pick(s.safe)];
+    const words = [second.w, first.w, safeWord];
     const items = words.map((w, i) => ({
       content: el('span.gg-wordcard', w),
       correct: i === 0,
@@ -356,6 +418,8 @@
       const out = [];
       const add = (t) => { if (t && !out.includes(t)) out.push(t); };
       add('Wir suchen das Gegenteil.');
+      // Wort-Einführung: der Satz zum Bild je Pol (bei Größe: je Beispiel)
+      PAIRS.forEach((p) => [p.a, p.b].forEach((pole) => (p.variants || [null]).forEach((v) => add(sayOf(pole, v)))));
       PAIRS.forEach((p) => [[p.a, p.b], [p.b, p.a]].forEach(([g, t]) => {
         const G = g.w, T = t.w;
         add(`Das ist ja genau ${G}!`);

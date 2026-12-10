@@ -114,6 +114,12 @@
     return false;
   }
 
+  /* Beobachter (z. B. LT.cloud): werden nach jedem set/remove mit dem Schlüssel gerufen. */
+  const listeners = [];
+  function emit(key) {
+    for (const fn of listeners) { try { fn(key); } catch (e) { /* egal */ } }
+  }
+
   /* ---------------- öffentliche Schnittstelle ---------------- */
   LT.store = {
     persistent: !!ls,
@@ -135,6 +141,7 @@
         memory[key] = raw;
       }
       idbQueue(key, raw);
+      emit(key);
     },
     remove(key) {
       try {
@@ -142,7 +149,25 @@
       } catch (e) { /* egal */ }
       delete memory[key];
       idbQueue(key, null);
+      emit(key);
     },
+    /** Alle gespeicherten Schlüssel (ohne Präfix). */
+    keys() {
+      const out = new Set(Object.keys(memory));
+      try {
+        if (ls) {
+          for (let i = 0; i < ls.length; i++) {
+            const k = ls.key(i);
+            if (k && k.indexOf(PREFIX) === 0 && k !== STAMP) out.add(k.slice(PREFIX.length));
+          }
+        }
+      } catch (e) { /* egal */ }
+      return Array.from(out);
+    },
+    /** Zeitpunkt (ms) des letzten Schreibens in diesem Browser, 0 = unbekannt. */
+    stamp: lsStamp,
+    /** Beobachter anmelden: fn(key) nach jedem set/remove. */
+    onChange(fn) { if (typeof fn === 'function') listeners.push(fn); },
     /** Ausstehende Sicherungen sofort schreiben (z. B. beim Schließen). */
     flush: idbFlush,
     /** Wird erfüllt, sobald eine ggf. neuere Sicherung aus IndexedDB übernommen wurde. */

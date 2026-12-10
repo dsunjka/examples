@@ -232,6 +232,8 @@ const HOOK = () => {
       if (LT.kino && LT.kino.speechTexts) LT.kino.speechTexts().forEach(say);
       (LT.engine.STRETCH_SAY || []).forEach(say);
       (LT.engine.DEMO_SAY || []).forEach(say);
+      // Wort-Einführung („Das ist der Hund.“, „Maus fängt mit M an.“)
+      if (LT.vocab && LT.vocab.speechTexts) LT.vocab.speechTexts().forEach(say);
       if (LT.wissen && LT.wissen.bookTexts) LT.wissen.bookTexts().forEach(say);
     });
     await page.evaluate(() => { window.LT.app.showSplash(); });

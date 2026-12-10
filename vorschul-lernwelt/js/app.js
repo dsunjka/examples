@@ -1673,6 +1673,8 @@
     card.appendChild(row('Name beim Loben verwenden', toggle(s.praiseName, (v) => P.setSetting('praiseName', v))));
     card.appendChild(row('Erste Aufgabe vormachen', toggle(s.demoFirst !== false, (v) => P.setSetting('demoFirst', v))));
     card.appendChild(el('p.p-muted', 'Spielt Ihr Kind ein Spiel zum allerersten Mal, zeigt Flo die erste Aufgabe einmal vor („Schau, ich zeige es dir einmal.“) und tippt die richtige Antwort selbst an. Diese Aufgabe zählt nicht; danach spielt Ihr Kind die ganze Runde.'));
+    card.appendChild(row('Neue Wörter vorstellen', toggle(s.wordIntro !== false, (v) => P.setSetting('wordIntro', v))));
+    card.appendChild(el('p.p-muted', 'Bevor ein Bildwort zum ersten Mal abgefragt wird, stellt Flo es einmal vor („Das ist der Hund.“) – mit großem Bild und Sprache, ganz ohne Lesen. Danach kommt das Wort nicht noch einmal als Vorstellung. Die Einführung zählt nicht für Sterne. Das gilt in allen Sprachspielen. Dabei sind in einer Aufgabe nie mehr als drei neue Bilder, und die richtige Antwort ist nie das einzige neue.'));
     body.appendChild(card);
 
     const stage = el('div.p-card', el('h3', '🎒 Lernstufe'));
@@ -1730,7 +1732,9 @@
     body.appendChild(renderGraphicsCard(s));
 
     const data = el('div.p-card', el('h3', 'Daten'));
-    data.appendChild(el('p.p-muted', LT.store.persistent ? 'Alle Daten (Sterne, Sticker, Stufen, Reise, Forscherbuch, Einstellungen) bleiben ausschließlich auf diesem Gerät: im Browser gespeichert und zusätzlich doppelt gesichert. Es wird nichts ins Internet übertragen. Tipp: Ab und zu „Fortschritt sichern“ tippen – dann lässt sich alles jederzeit wiederherstellen.' : 'Achtung: Dieser Browser erlaubt keine dauerhafte Speicherung – der Fortschritt geht beim Schließen verloren.'));
+    const cloudOn = !!(LT.cloud && LT.cloud.available());
+    data.appendChild(el('p.p-muted', LT.store.persistent ? 'Alle Daten (Sterne, Sticker, Stufen, Reise, Forscherbuch, Einstellungen) werden im Browser dieses Geräts gespeichert und zusätzlich doppelt gesichert.' + (cloudOn ? ' Weil die Lernwelt hier als Artefakt in einem Konto läuft, wird der Spielstand außerdem privat in diesem Konto gesichert (nur die angemeldete Person kann ihn lesen).' : ' Es wird nichts ins Internet übertragen.') + ' Tipp: Ab und zu „Fortschritt sichern“ tippen – dann lässt sich alles jederzeit wiederherstellen.' : 'Achtung: Dieser Browser erlaubt keine dauerhafte Speicherung – der Fortschritt geht beim Schließen verloren.'));
+    if (cloudOn) data.appendChild(renderCloudRow());
     // Sterne nachtragen (z. B. wenn der Browser den Speicher geleert hat)
     const starsIn = el('input', { type: 'number', min: '0', max: '99999', step: '1', value: String(P.profile.stars || 0), style: { width: '110px' }, 'aria-label': 'Anzahl Sterne' });
     data.appendChild(row('⭐ Sterne', starsIn, el('button.p-btn.light', { on: { click: () => {
@@ -1765,6 +1769,7 @@
           LT.ui.ask('Wirklich den gesamten Fortschritt (Sterne, Sticker, Stufen) löschen?', { yes: 'Alles löschen', danger: true }).then((ok) => { if (ok) {
             P.reset();
             if (LT.reise) LT.reise.reset();
+            if (LT.cloud && LT.cloud.resetRemote) LT.cloud.resetRemote(); // gilt auch fürs Konto (Kopie bleibt als Sicherheitskopie)
             LT.ui.toast('Alles zurückgesetzt');
             A.showParents('settings');
           } });
@@ -1772,6 +1777,61 @@
       )
     );
     body.appendChild(data);
+  }
+  /** Konto-Sicherung im Elternbereich: Statuszeile + „Jetzt sichern“ / „Aus dem Konto laden“ (nur Erwachsene sehen das). */
+  function renderCloudRow() {
+    const line = el('p.p-cloud-status', { role: 'status', 'aria-live': 'polite' });
+    const draw = () => {
+      const st = LT.cloud.status();
+      line.textContent = st.icon + ' ' + st.text;
+      line.dataset.phase = st.phase;
+    };
+    draw();
+    const onStatus = () => { if (!line.isConnected) window.removeEventListener('lt:cloud', onStatus); else draw(); };
+    window.addEventListener('lt:cloud', onStatus);
+    const busy = (btn, fn) => {
+      btn.disabled = true;
+      Promise.resolve(fn()).catch(() => {}).then(() => { btn.disabled = false; draw(); });
+    };
+    const saveBtn = el('button.p-btn.light', { on: { click: () => busy(saveBtn, async () => {
+      const st = await LT.cloud.saveNow();
+      LT.ui.toast(st.phase === 'ok' ? '☁️ Im Konto gesichert' : st.icon + ' ' + st.text);
+    }) } }, '☁️ Jetzt sichern');
+    const loadBtn = el('button.p-btn.light', { on: { click: () => {
+      LT.ui.ask('Den im Konto gesicherten Spielstand laden? Der Stand auf diesem Gerät wird ersetzt (vorher wird er als Sicherheitskopie im Konto abgelegt).', { yes: 'Aus dem Konto laden' }).then((ok) => {
+        if (!ok) return;
+        busy(loadBtn, async () => {
+          const r = await LT.cloud.loadNow();
+          if (r.result === 'none') LT.ui.toast('Im Konto ist noch nichts gesichert');
+          else if (r.result === 'imported') LT.ui.toast('☁️ Spielstand geladen');
+          else LT.ui.toast(r.status.icon + ' ' + r.status.text);
+        });
+      });
+    } } }, '☁️ Aus dem Konto laden');
+    // Sicherheitskopie wiederherstellen: höchstens 3 Kopien (Uhrzeit + Sterne), nur Eltern; Bestätigung; der aktuelle Stand wird vorher selbst als Kopie gesichert
+    const restoreBtn = el('button.p-btn.light', { on: { click: () => busy(restoreBtn, async () => {
+      let list;
+      try { list = await LT.cloud.listBackups(); } catch (e) { list = null; }
+      if (!list) { LT.ui.toast('Die Sicherheitskopien konnten gerade nicht gelesen werden'); return; }
+      if (!list.length) { LT.ui.toast('Im Konto gibt es noch keine Sicherheitskopie'); return; }
+      const fmt = (ms) => new Date(ms).toLocaleString('de-DE', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) + ' Uhr';
+      const chosen = await new Promise((resolve) => {
+        const finish = (v) => { ov.remove(); resolve(v); };
+        const rows = list.map((b) => el('button.p-btn.light.p-backup', { on: { click: () => finish(b) } },
+          fmt(b.at) + ' – ' + (b.stars == null ? '? Sterne' : b.stars + (b.stars === 1 ? ' Stern' : ' Sterne')) + (b.kind === 'server' ? ' (früherer Konto-Stand)' : ' (früherer Stand dieses Geräts)')));
+        const ov = LT.ui.overlay([
+          el('p.ask-text', 'Welche Sicherheitskopie soll wiederhergestellt werden?'),
+          el('div.ask-buttons.p-backups', ...rows),
+          el('div.ask-buttons', el('button.p-btn.light', { on: { click: () => finish(null) } }, 'Abbrechen'))
+        ], { className: 'ask', cancel: () => finish(null) });
+      });
+      if (!chosen) return;
+      const ok = await LT.ui.ask('Den Stand vom ' + fmt(chosen.at) + (chosen.stars == null ? '' : ' (' + chosen.stars + ' Sterne)') + ' wiederherstellen? Der jetzige Stand wird vorher als neue Sicherheitskopie im Konto abgelegt.', { yes: 'Wiederherstellen' });
+      if (!ok) return;
+      const r = await LT.cloud.restoreBackup(chosen.id);
+      LT.ui.toast(r.result === 'imported' ? '☁️ Sicherheitskopie wiederhergestellt' : r.status.icon + ' ' + r.status.text);
+    }) } }, '🕘 Sicherheitskopie wiederherstellen');
+    return el('div.p-cloud', line, el('div.p-row', saveBtn, loadBtn), el('div.p-row', restoreBtn));
   }
   /** Freischalt-Stand für Erwachsene: „17 von 80 Spielen, 7 von 11 Inseln“ */
   function unlockStatsText() {
@@ -1938,7 +1998,7 @@
         ),
         el('p.p-muted', 'Für ein gutes Spielerlebnis: Tablet im Querformat, Lautstärke an, ruhige Umgebung. Bei sehr leisem oder fehlendem Vorlesen bitte die Einstellungen der Sprachausgabe des Geräts prüfen.'),
         el('h3', 'Datenschutz'),
-        el('p', 'Die Lernwelt sammelt keine Daten, enthält keine Werbung, keine Tracker und keine Käufe. Fortschritt und Einstellungen werden nur lokal im Browser dieses Geräts gespeichert.')
+        el('p', 'Die Lernwelt sammelt keine Daten, enthält keine Werbung, keine Tracker und keine Käufe. Fortschritt und Einstellungen werden im Browser dieses Geräts gespeichert.' + (LT.cloud && LT.cloud.available() ? ' Läuft die Lernwelt als Artefakt in einem Konto, wird der Spielstand zusätzlich privat in diesem Konto gesichert; er gehört nur der angemeldeten Person.' : ' Es wird nichts ins Internet übertragen.'))
       )
     );
   }
@@ -1946,11 +2006,16 @@
   /* ------------------------------------------------------------------
      Start
      ------------------------------------------------------------------ */
+  /** Konto-Sicherung (LT.cloud) im Hintergrund starten: nie blockierend, Fehler bleiben still. */
+  function startCloud() {
+    try { if (LT.cloud && LT.cloud.available()) LT.cloud.start(); } catch (e) { /* egal */ }
+  }
   function boot() {
     P.load();
     if (LT.store.restored && LT.voice) LT.voice.enabled = LT.store.get('naturalVoiceOn', true) !== false;
     P.applySettings();
     P.syncStickers();
+    P.settle();
     LT.ui.initMascot();
     wrapReise();
     document.addEventListener('pointerdown', () => { LT.sfx.unlock(); LT.speech.unlock(); }, { once: true });
@@ -1961,9 +2026,11 @@
     }
     if (LT.config.test) {
       A.showHome();
+      startCloud(); // nur mit &cloud=stub (siehe LT.cloud.available)
       return;
     }
     A.showSplash();
+    startCloud();
     if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) {
       navigator.serviceWorker.register('sw.js').catch(() => {});
     }

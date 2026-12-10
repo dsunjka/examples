@@ -16,6 +16,11 @@
        2  Dinge in 2 Körbe sortieren (antippen + Korb antippen ODER ziehen)
        3  Dinge in 3 Körbe sortieren
        4  Oberbegriff finden: „Apfel, Birne, Banane – das sind alles …?“
+   - Wort-Einführung (LT.vocab): Jedes Ding, das zum ersten Mal vorkommt, stellt Flo vorher einmal vor
+     („Das ist der Apfel.“, Bild + ganzer Satz). Höchstens 3 neue Wörter je Aufgabe, auch bei den bis zu
+     6 Dingen der Sortier-Stufen: Die Wortauswahl (pickThings) nimmt zuerst bekannte Dinge, neue nur bis
+     zur Portion, einfache (kurze) Wörter zuerst; reicht das nicht für 6 Dinge, wird die Aufgabe kleiner
+     (mindestens ein Ding je Korb). Ohne Einführung (Testmodus, Elternschalter) bleibt alles wie zuvor.
    - Hilfe-Leiter: 1. sagen, wohin das Gewählte gehört („Das Puzzle ist ein
      Spielzeug. Wir suchen Kleidung.“), 2. Denkanstoß (Merkmal der Kategorie,
      beim Oberbegriff ohne ihn zu verraten), 3. richtige Zuordnung zeigen und
@@ -124,6 +129,36 @@
     return [first].concat(['tiere', 'fahrzeuge', 'kleidung'].filter((c) => !conflicts(first, c))).slice(0, k);
   }
 
+  /** Dinge der Aufgabe wählen. Ohne Einführung: zufällig wie bisher. Mit Einführung: höchstens `fresh` neue
+      Wörter insgesamt (Rest bekannt); je Kategorie mindestens ein Ding. cats = [{ cat, n }]. */
+  function pickThings(cats, fresh = 3) {
+    const V = LT.vocab;
+    const intro = V.enabled();
+    const out = {};
+    if (!intro) { cats.forEach(({ cat, n, others }) => { out[cat] = U.sample(itemsOf(cat, others), n); }); return out; }
+    const unknown = (w) => !V.isMet(w.w);
+    let budget = fresh;
+    const plan = cats.map(({ cat, n, others }) => {
+      const list = U.shuffle(itemsOf(cat, others));
+      const known = list.filter((w) => !unknown(w));
+      const novel = list.filter(unknown).sort((a, b) => (a.s ? a.s.length : 2) - (b.s ? b.s.length : 2));
+      return { cat, n, got: known.slice(0, n), novel };
+    });
+    // mindestens ein Ding je Korb, dann auffüllen (neue Wörter nur im Rahmen der Portion)
+    for (let round = 0; round < 2; round++) {
+      U.shuffle(plan.slice()).forEach((p) => {
+        const want = round === 0 ? 1 : p.n;
+        while (p.got.length < want && p.novel.length && budget > 0) { p.got.push(p.novel.shift()); budget--; }
+      });
+    }
+    // Notfall (nichts Bekanntes und Portion aufgebraucht): ein Ding je Korb muss sein
+    plan.forEach((p) => { if (!p.got.length && p.novel.length) p.got.push(p.novel.shift()); });
+    plan.forEach((p) => { out[p.cat] = p.got; });
+    return out;
+  }
+  /** Wörter einer Aufgabe vorstellen (höchstens 3 neue): das Lexikonwort trägt w, e, a. */
+  const introduce = (ctx, words, solution) => LT.vocab.introduce(ctx, LT.vocab.order(words.map((w) => ({ w: w.w, e: w.e, a: w.a })), solution && { w: solution.w }));
+
   const Art = (w) => U.cap(w.a) + ' ' + w.w;
   const art = (w) => w.a + ' ' + w.w;
   /** Akkusativ für „… kann man essen“: „Den Käse kann man essen.“ */
@@ -162,14 +197,22 @@
   /* ---------------- Stufe 1: Was gehört dazu? ---------------- */
   async function whichBelongs(ctx) {
     const [cat, o1, o2] = pickCats(ctx, 3);
-    const target = U.pickFresh('sort-item-' + cat, itemsOf(cat, [o1, o2]), 4, (w) => w.id);
-    const d1 = U.pick(itemsOf(o1, [cat]));
-    const d2 = U.pick(itemsOf(o2, [cat]));
+    // Wort-Einführung (LT.vocab.steerSlots): bekanntes Ziel bevorzugt; höchstens 3 neue Bilder je Aufgabe, das Ziel nie das
+    // einzige neue. Je Korb-Ablenker ein Platz (entfällt, wenn die Grenze das nicht zulässt).
+    const V = LT.vocab;
+    const tAll = itemsOf(cat, [o1, o2]);
+    const tKnown = V.enabled() ? tAll.filter((w) => !V.unmet(w)) : [];
+    const target = U.pickFresh('sort-item-' + cat, tKnown.length ? tKnown : tAll, 4, (w) => w.id);
+    const dp = V.steerSlots(target, [itemsOf(o1, [cat]), itemsOf(o2, [cat])]);
+    const dists = [[dp[0], o1], [dp[1], o2]].filter(([w]) => w);
+    // alle Bilder vor der Frage, gemischte Reihenfolge (ganz am Anfang, kein await davor)
+    await introduce(ctx, [target].concat(dists.map(([w]) => w)), target);
+    if (!ctx.active) return;
     const card = el('div.prompt-box.sort-l1-card', el('div.sort-basket-big', el('span.emoji.sort-basket-emoji', '🧺'), catBadge(cat)));
     ctx.stage.appendChild(card);
     await ctx.instruct(CATS[cat].q);
     if (!ctx.active) return;
-    const items = [[target, cat], [d1, o1], [d2, o2]].map(([w, c]) => ({ content: w.e, correct: w === target, say: art(w), w, cat: c }));
+    const items = [[target, cat]].concat(dists).map(([w, c]) => ({ content: w.e, correct: w === target, say: art(w), w, cat: c }));
     await ctx.choices(items, {
       nameFirst: true,
       sayButton: true,
@@ -186,7 +229,9 @@
   /* ---------------- Stufe 4: Oberbegriff finden ---------------- */
   async function findTerm(ctx) {
     const [cat, o1, o2] = pickCats(ctx, 3);
-    const words = U.sample(itemsOf(cat, [o1, o2]), 3);
+    const words = pickThings([{ cat, n: 3, others: [o1, o2] }])[cat];
+    await introduce(ctx, words, null);
+    if (!ctx.active) return;
     const row = el('div.sort-trio', words.map((w) => el('div.sort-trio-item', U.emoji(w.e), el('span', w.w))));
     ctx.stage.appendChild(el('div.prompt-box.sort-trio-card', row));
     // jedes Wort als eigener kurzer Satz (ganze Aufnahmen), dann die Frage
@@ -211,10 +256,12 @@
     // leichter (Anpassung innerhalb der Runde): bei zwei Körben nur vier Dinge
     const perCat = nCats === 2 ? (ctx.flow < 0 ? 2 : 3) : 2;
     const things = [];
-    cats.forEach((c) => {
-      U.sample(itemsOf(c, cats.filter((x) => x !== c)), perCat).forEach((w) => things.push({ w, cat: c }));
-    });
+    const chosen = pickThings(cats.map((c) => ({ cat: c, n: perCat, others: cats.filter((x) => x !== c) })));
+    cats.forEach((c) => chosen[c].forEach((w) => things.push({ w, cat: c })));
     const list = U.shuffle(things);
+    // Wort-Einführung ganz am Anfang (kein await davor): höchstens 3 neue unter den Dingen
+    await introduce(ctx, list.map((t) => t.w), null);
+    if (!ctx.active) return;
 
     // --- Aufbau: oben die Dinge, unten die Körbe ---
     const pile = el('div.sort-pile' + (list.length > 6 ? '.many' : ''));
@@ -454,6 +501,9 @@
         itemsOf(c, []).forEach((w) => words.set(w.id, [w, c]));
       });
       words.forEach(([w, cat]) => {
+        // Wort-Einführung „Das ist der Apfel.“
+        const inf = LT.vocab && LT.vocab.info({ w: w.w, e: w.e, a: w.a });
+        if (inf) add(LT.vocab.sentence(inf));
         add(`${w.w}.`);
         add(because(w, cat));
         add(`Schau: ${because(w, cat)}`);

@@ -26,6 +26,7 @@
     graphics: 'auto', // 3D-Welt (js/world3d): 'auto' | 'on' | 'off' – wirkt nach dem Neuladen
     demoFirst: true, // Erste Aufgabe eines neuen Spiels vormachen (LT.engine, im Testmodus aus)
     unlockAll: false, // Elternschalter „Alles freischalten (mit 🌱-Hinweisen)“ (LT.unlock, im Testmodus Standard)
+    wordIntro: true, // Neue Bildwörter vor der ersten Abfrage vorstellen (LT.vocab, im Testmodus aus, &words=1 an)
     previewTap: true, // „Erst vorlesen, dann starten“: 1. Tippen = Flo sagt, was es ist; 2. Tippen = los (LT.unlock.preview)
   };
 
@@ -56,20 +57,81 @@
       unlockSeen: { games: {}, islands: {}, flags: {} },
       unlockQueue: [],
       unlockVersion: 1,
+      // Wort-Einführung (js/core/vocab.js): { 'wort': { n: Begegnungen, t: zuletzt (ms) } }
+      vocab: {},
+      vocabVersion: 1,
     };
+  }
+
+  /** Schlüssel eines Wortes für profile.vocab: Kleinbuchstaben, Umlaute bleiben (LT.vocab.key). */
+  const vocabKey = (w) => String(w == null ? '' : w).trim().replace(/\s+/g, ' ').toLowerCase();
+  const VOCAB_MAX = 1500;
+
+  /**
+   * profile.vocab bereinigen (Import, Altdaten) und einmalig aus dem Lernstand füllen:
+   * Wörter, die das Kind laut profile.items schon gekonnt hat, gelten als bekannt – keine
+   * Einführungsflut bei Altprofilen. Läuft einmal (vocabVersion), danach nur noch Bereinigung.
+   */
+  function migrateVocab(p) {
+    const clean = Object.create(null); // prototypsicher ('__proto__', 'constructor' sind normale Schlüssel)
+    const src = p.vocab && typeof p.vocab === 'object' && !Array.isArray(p.vocab) ? p.vocab : {};
+    Object.keys(src).forEach((k) => {
+      const v = Object.prototype.hasOwnProperty.call(src, k) ? src[k] : null;
+      const key = vocabKey(k);
+      if (!key || !v || typeof v !== 'object') return;
+      clean[key] = { n: Math.max(1, Math.round(Number(v.n) || 1)), t: Number(v.t) || 0 };
+    });
+    if (p.vocabVersion == null) {
+      const items = p.items && typeof p.items === 'object' ? p.items : {};
+      Object.keys(items).forEach((game) => {
+        const g = items[game];
+        if (!g || typeof g !== 'object') return;
+        Object.keys(g).forEach((k) => {
+          const it = g[k];
+          // nur Wörter (Buchstaben/Zahlen/Paare sind keine Bildwörter), die schon einmal richtig waren
+          if (!it || !(it.b >= 1) || !/^[A-Za-zÄÖÜäöüß]{2,}$/.test(k)) return;
+          const key = vocabKey(k);
+          if (!Object.prototype.hasOwnProperty.call(clean, key)) clean[key] = { n: Math.max(1, it.n || 1), t: it.t || 0 };
+        });
+      });
+      p.vocabVersion = 1;
+    }
+    const keys = Object.keys(clean);
+    if (keys.length > VOCAB_MAX) keys.sort((a, b) => clean[a].t - clean[b].t).slice(0, keys.length - VOCAB_MAX).forEach((k) => delete clean[k]);
+    p.vocab = clean;
   }
 
   let profile = null;
   let saveTimer = null;
+  /* Zeitstempel profile.savedAt (ms): wann sich der INHALT des Profils zuletzt geändert hat. Er dient der
+     Konto-Sicherung (LT.cloud) als Vergleichsgröße zwischen Geräten. Bewusst nur bei echter Änderung (Inhalt
+     ohne savedAt), damit bloßes Speichern oder Öffnen eines alten Standes ihn nicht „frischer“ macht.
+     Fehlt er (Altprofil), ist er 0 – kein Migrationsschritt nötig. */
+  let sig = '';
+  // Nicht zählen: reine Tages-/Anzeigeverwaltung, die schon beim bloßen Öffnen der App wechselt (Lernzeit, Tagesmerker, Feier-Warteschlange)
+  const SIG_SKIP = ['savedAt', 'once', 'daily', 'adventure', 'freshStickers', 'unlockSeen', 'unlockQueue'];
+  const contentSig = () => JSON.stringify(profile, function (k, v) { return this === profile && SIG_SKIP.indexOf(k) >= 0 ? undefined : v; });
+  let loading = false; // P.load läuft: Migrationen speichern schon, zählen aber nicht als Änderung
+  function persist() {
+    if (!loading) {
+      const s = contentSig();
+      if (s !== sig) { sig = s; profile.savedAt = Date.now(); }
+    }
+    LT.store.set('profile', profile);
+  }
 
   const P = {};
 
   P.load = function () {
+    loading = true;
+    try { return load(); } finally { loading = false; sig = contentSig(); }
+  };
+  function load() {
     const stored = LT.store.get('profile', null);
     profile = stored && typeof stored === 'object' ? stored : freshProfile();
     // Nur der Profil-Eintrag fehlt, die Reise ist aber da: unlockVersion weglassen, damit die
     // einmalige Migration alles Bekannte still als gesehen markiert (keine Feier-Flut).
-    if (!stored && hasJourney()) delete profile.unlockVersion;
+    if (!stored && hasJourney()) { delete profile.unlockVersion; delete profile.vocabVersion; }
     // Bestandsprofil (vor der Freischaltung): Sprechblasen-Text wie bisher (an), wenn nie gesetzt
     if (stored && stored.unlockVersion == null && (!stored.settings || stored.settings.showText == null)) {
       profile.settings = Object.assign({}, profile.settings || {}, { showText: true });
@@ -83,15 +145,23 @@
     profile.daily = profile.daily || {};
     profile.stickers = profile.stickers || [];
     profile.freshStickers = profile.freshStickers || [];
+    migrateVocab(profile);
     // Einmalige Migration der Freischaltung (alter Spielstand, Import); braucht LT.reise –
     // ist es noch nicht geladen, holt LT.unlock das beim ersten Aufruf nach.
     if (LT.unlock && LT.unlock.ensure) LT.unlock.ensure();
     return profile;
-  };
+  }
   P.save = function (immediate) {
     clearTimeout(saveTimer);
-    if (immediate) LT.store.set('profile', profile);
-    else saveTimer = setTimeout(() => { saveTimer = null; LT.store.set('profile', profile); }, 250);
+    if (immediate) persist();
+    else saveTimer = setTimeout(() => { saveTimer = null; persist(); }, 250);
+  };
+  /** Nach dem Start (Laden, Sticker-Abgleich): bisheriger Stand gilt als Ausgangspunkt, ohne savedAt zu verändern. */
+  P.settle = function () { if (profile) sig = contentSig(); };
+  /** Stempel auf „jetzt“ setzen (Änderung außerhalb des Profils, z. B. Reise-Stand; LT.cloud). */
+  P.touch = function () {
+    P.profile.savedAt = Date.now();
+    P.save();
   };
   /** Ausstehendes Speichern sofort ausführen (z. B. wenn die App geschlossen wird). */
   P.flush = function () {
@@ -327,15 +397,33 @@
     };
   };
 
+  /* ---------------- Wort-Einführung (LT.vocab) ---------------- */
+  P.vocabKey = vocabKey;
+  P.VOCAB_MAX = VOCAB_MAX;
+  P.vocab = function () {
+    const p = P.profile;
+    const v = p.vocab;
+    if (!v || typeof v !== 'object' || Array.isArray(v)) p.vocab = Object.create(null);
+    else if (Object.getPrototypeOf(v) !== null) { // z. B. von Hand gesetztes {}: prototypsicher umbauen
+      const m = Object.create(null);
+      Object.keys(v).forEach((k) => { m[k] = v[k]; });
+      p.vocab = m;
+    }
+    return p.vocab;
+  };
+
   P.reset = function () {
     profile = freshProfile();
+    sig = '';
     P.save(true);
     P.applySettings();
   };
   P.exportJSON = () => JSON.stringify(P.profile, null, 2);
-  P.importJSON = function (text) {
+  /** opts.keepStamp: savedAt der Daten behalten (Import aus dem Konto); sonst gilt der Import als „jetzt“ geändert. */
+  P.importJSON = function (text, opts) {
     const data = JSON.parse(text);
     if (!data || typeof data !== 'object' || !data.games) throw new Error('Ungültige Datei');
+    if (!(opts && opts.keepStamp) || !(data.savedAt > 0)) data.savedAt = Date.now();
     LT.store.set('profile', data);
     P.load();
     P.applySettings();

@@ -74,6 +74,16 @@
     return out;
   }
   const wordOf = (L, avoid = []) => U.pick(FAM[L].filter((x) => !avoid.includes(x)));
+  /* Wort-Einführung (LT.vocab): Mit Einführung bevorzugt Wörter, die das Kind schon kennt; die Auswahlmenge einer
+     Aufgabe steuert LT.vocab.steer/steerSlots (höchstens 3 neue Bilder, die Lösung nie das einzige neue, alle vor der
+     Frage vorgestellt). Im Testmodus ohne &words=1 unverändert zufällig. */
+  const V = LT.vocab;
+  const preferKnown = (cand) => {
+    if (!V.enabled()) return cand;
+    const k = cand.filter((x) => V.isMet(x.w));
+    return k.length ? k : cand;
+  };
+  const wordOfK = (L, avoid = []) => U.pick(preferKnown(FAM[L].filter((x) => !avoid.includes(x))));
   /** Ist der Satz als Ganzes aufgenommen? (ohne geladene Stimme: ja) */
   function recorded(text) {
     const V = LT.voice;
@@ -85,7 +95,7 @@
   function keyWordOf(L, avoid) {
     const cand = FAM[L].filter((x) => !avoid.includes(x));
     const rec = cand.filter((x) => recorded(`${L} wie ${x.w}`) && recorded(`Das ist das ${L}, wie ${x.w}.`));
-    return U.pick(rec.length ? rec : cand);
+    return U.pick(preferKnown(rec.length ? rec : cand));
   }
 
   const INTRO = {
@@ -116,7 +126,10 @@
   async function pictureTask(ctx, lv) {
     // Lerninhalt = der Anlaut (Schlüssel „M“), gewählt über ctx.item
     const T = ctx.item(lv === 1 ? EASY : lv === 4 ? SIM_TARGETS : CONS, (L) => L, { avoid: lv === 1 ? 3 : 5 });
-    const [prompt, match] = U.sample(FAM[T], 2);
+    // Frage-Bild und Lösung: mit Einführung bekannte Wörter zuerst (V.steerSlots ergänzt gleich ein unbekanntes Ablenkerbild, wenn nötig)
+    const famT = U.shuffle(FAM[T].slice());
+    if (V.enabled()) famT.sort((a, b) => (V.unmet(a) ? 1 : 0) - (V.unmet(b) ? 1 : 0));
+    const [prompt, match] = V.enabled() ? famT.slice(0, 2) : U.sample(FAM[T], 2);
     let disLetters;
     if (lv === 4) {
       const sim = U.pick((SIMILAR[T] || []).filter((s) => LETTERS.includes(s)));
@@ -126,7 +139,11 @@
     } else {
       disLetters = clearContrasts(T, lv === 1 ? 1 : 2, CONS);
     }
-    const dis = disLetters.map((L) => wordOf(L));
+    const dis = V.steerSlots(match, disLetters.map((L) => FAM[L]), { fixed: [prompt] }).filter(Boolean);
+    // Wort-Einführung: Bild + Artikel + Wort („Das ist der Mond.“) – OHNE Anlaut-Hinweis (der Anlaut ist die Aufgabe).
+    // Alle unbekannten Bilder der Auswahl (höchstens 3), gemischt; Frage-Bild und Lösung nie direkt hintereinander.
+    await V.introduce(ctx, V.order([prompt, match].concat(dis), [prompt, match]));
+    if (!ctx.active) return;
     const card = S.card(prompt);
     ctx.stage.appendChild(card);
     const items = [match].concat(dis).map((x) => ({ content: x.e, say: x.w, correct: x === match, x }));
@@ -201,11 +218,27 @@
       }
     }
     // Reise-Paket: bevorzugt Bildwörter, deren Sätze ganz aufgenommen sind (nicht Wort für Wort)
-    const prompt = pack ? (U.pick(FAM[T].filter((x) => recorded(`Mit welchem Buchstaben fängt ${x.w} an?`)
-      && recorded(`${x.w} fängt mit ${T} an. ${T} wie ${x.w}!`) && recorded(`${x.w} fängt anders an.`))) || wordOf(T)) : wordOf(T);
+    const prompt = pack ? (U.pick(preferKnown(FAM[T].filter((x) => recorded(`Mit welchem Buchstaben fängt ${x.w} an?`)
+      && recorded(`${x.w} fängt mit ${T} an. ${T} wie ${x.w}!`) && recorded(`${x.w} fängt anders an.`)))) || wordOfK(T)) : wordOfK(T);
     // Schlüsselwort je Buchstabe („M wie Mond“) – nie das gefragte Wort selbst
     const key = {};
-    [T].concat(others).forEach((L) => { key[L] = pack ? keyWordOf(L, [prompt]) : wordOf(L, [prompt]); });
+    if (lv === 3) {
+      // Stufe 3 zeigt die Schlüsselbilder an den Buchstaben: sie bilden die Auswahlmenge (Lösung = Schlüsselbild von T)
+      const cands = (L) => {
+        const c = FAM[L].filter((x) => x !== prompt);
+        const rec = pack ? c.filter((x) => recorded(`${L} wie ${x.w}`) && recorded(`Das ist das ${L}, wie ${x.w}.`)) : c;
+        return rec.length ? rec : c;
+      };
+      key[T] = U.pick(preferKnown(cands(T)));
+      const ks = V.steerSlots(key[T], others.map(cands), { fixed: [prompt] });
+      others = others.filter((L, i) => ks[i] && (key[L] = ks[i]));
+    } else {
+      [T].concat(others).forEach((L) => { key[L] = pack ? keyWordOf(L, [prompt]) : wordOfK(L, [prompt]); });
+    }
+    // Wort-Einführung: gefragtes Wort und (Stufe 3) die Schlüsselbilder an den Buchstaben – ohne Anlaut-Hinweis;
+    // gemischt, gefragtes Wort und Schlüsselbild des Ziels nie direkt hintereinander
+    await V.introduce(ctx, V.order(lv === 3 ? [prompt, key[T]].concat(others.map((L) => key[L])) : [prompt], [prompt, key[T]]));
+    if (!ctx.active) return;
 
     // Ohne geschriebenes Wort: Sonst könnte das Kind den ersten Buchstaben
     // einfach optisch vergleichen, statt auf den Anlaut zu hören.
@@ -256,6 +289,9 @@
       const out = [];
       const add = (t) => { if (t && !out.includes(t)) out.push(t); };
       add('Das klingt am Anfang anders.');
+      // Wort-Einführung: „Das ist der Mond.“ für alle Bildwörter dieses Spiels
+      LT.vocab.speechTexts().forEach(add);
+      S.words.forEach((x) => { const inf = LT.vocab.info(x); if (inf) add(LT.vocab.sentence(inf)); });
       LETTERS.forEach((L) => FAM[L].forEach((x) => {
         const w = x.w;
         add(`${w}.`);

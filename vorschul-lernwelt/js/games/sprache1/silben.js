@@ -173,7 +173,7 @@
   /* ------------------------------------------------------------------
      Stufen 1–3: Klatschen
      ------------------------------------------------------------------ */
-  async function clapTask(ctx, word) {
+  async function clapTask(ctx, word, introduced) {
     const n = word.s.length;
     const card = S.card(word);
     const clapper = makeClapper(ctx);
@@ -248,7 +248,7 @@
     if (ctx.index === 0) {
       await ctx.say('Wir klatschen Silben! Sprich das Wort langsam. Bei jeder Silbe tippst du einmal auf die klatschenden Hände. Zum Schluss tippst du auf den grünen Haken.');
     }
-    await ctx.instruct(`Das ist ${S.withArticle(word)}. Klatsch mal: ${word.w}!`);
+    await ctx.instruct(introduced ? `Klatsch mal: ${word.w}!` : `Das ist ${S.withArticle(word)}. Klatsch mal: ${word.w}!`);
     setBusy(false);
     return done;
   }
@@ -316,8 +316,14 @@
     const rest = U.shuffle([1, 2, 3, 4, 5].filter((c) => c !== n));
     if (ctx.flow < 0) rest.sort((a, b) => Math.abs(b - n) - Math.abs(a - n));
     const counts = [n].concat(rest.slice(0, nOpts - 1));
-    const words = [goal];
-    counts.slice(1).forEach((c) => words.push(pickWord(c, words.map((w) => w.e))));
+    // Wort-Einführung (LT.vocab.steerSlots): je Silbenzahl ein Platz; höchstens 3 neue Bilder je Aufgabe, das Zielbild
+    // nie das einzige neue; Silben/Anlaut bleiben Aufgabe und werden nicht vorgesprochen. Zu wenige Plätze → weniger Bilder.
+    const V = LT.vocab;
+    const dis = V.steerSlots(goal, counts.slice(1).map((c) => byCount(c)), {}).filter(Boolean);
+    const words = [goal].concat(dis);
+    // Einführung ganz am Anfang (vor dem Aufbau der Bühne, ohne await davor)
+    await V.introduce(ctx, V.order(words, goal));
+    if (!ctx.active) return;
     const target = el('div.prompt-box.s1-target', S.arcRow(n, 'big'), el('b', String(n)));
     const box = el('div.choices.s1-choices');
     ctx.stage.append(target, box);
@@ -410,8 +416,12 @@
       if (lv === ctx.level && ctx.flow > 0 && lv === 3) counts = [4, 4, 5];
       if (lv === ctx.level && ctx.flow > 0 && lv === 4) counts = [3, 4, 5];
       const word = chooseWord(ctx, counts);
+      // Wort-Einführung (LT.vocab): neues Bildwort zuerst vorstellen – nur Bild, Artikel und Wort;
+      // die Silben bleiben die Aufgabe (nicht vorsprechen)
+      const introduced = await LT.vocab.introduce(ctx, [word]);
+      if (!ctx.active) return;
       if (cfg.mode === 'count') return countTask(ctx, word);
-      return clapTask(ctx, word);
+      return clapTask(ctx, word, introduced > 0);
     },
   });
 })();

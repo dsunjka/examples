@@ -35,6 +35,10 @@
    - Hilfe-Leiter über ctx.choices: 1. Erklärung mit passender Probe
      (ohne Lösung), 2. Strategie-Tipp, ein Ablenker verschwindet,
      3. Flo macht die Probe vor.
+   - Wort-Einführung (LT.vocab): Namenwort-Bilder stellt Flo vorher vor („Das ist der Hund.“) – aber nur dort,
+     wo das die Lösung nicht verrät: bei Einzahl/Mehrzahl (Stufe 5). Bei „Namenwort finden“, „Tunwort finden“
+     und beim Sortieren in Körbe entfällt sie
+     (Verben/Wiewörter werden nicht so vorgestellt: das eingeführte Bild wäre sofort die Antwort).
    - Lerninhalte (ctx.item): „Hund“, „laufen“, „groß → klein“,
      „Wiewort: Der Tee ist heiß.“, „Hund → Hunde“, „Groß? Katze“.
    ========================================================================== */
@@ -213,7 +217,8 @@
   }
 
   /* ---------------- Stufe 1 und 2: Wort finden ---------------- */
-  async function taskFind(ctx, want) {
+  /** Wortwahl (synchron, damit die Wort-Einführung das Allererste in task() sein kann). */
+  function pickFind(ctx, want) {
     const pool = want === 'N' ? NOUNS : VERBS;
     const target = ctx.item(pool, (x) => x.w, { avoid: 5 });
     let others;
@@ -229,6 +234,10 @@
       others.push(pickFit(ADJ_SORT, [target, ...others]));
       if (ctx.flow > 0) others.push(pickFit(NOUNS, [target, ...others]));
     }
+    return { target, others };
+  }
+  async function taskFind(ctx, want, pre) {
+    const { target, others } = pre;
     const K = KIND[want];
     const prompt = el('div.prompt-box.wor-prompt',
       el('span.wor-badge.' + K.cls, U.emoji(K.icon), el('span', K.name)),
@@ -408,9 +417,8 @@
 
   /* ---------------- Stufe 5: Einzahl und Mehrzahl ---------------- */
   const hasUml = (s) => /[äöüÄÖÜ]/.test(s);
-  async function taskPlural(ctx) {
-    const pool = NOUNS.filter((n) => n.pl);
-    const target = ctx.item(pool, (x) => `${x.w} → ${x.pl}`, { avoid: 6 });
+  const pickPlural = (ctx) => ctx.item(NOUNS.filter((n) => n.pl), (x) => `${x.w} → ${x.pl}`, { avoid: 6 });
+  async function taskPlural(ctx, target) {
     const wrongs = [{ w: target.w, same: true }, ...target.bad.map((b) => ({ w: b }))];
     const nW = ctx.flow > 0 ? 3 : 2;
     const chosen = [wrongs[0]].concat(U.sample(wrongs.slice(1), nW - 1));
@@ -526,6 +534,8 @@
       const sortQ = (x) => `${cap(x.w)}. In welchen Korb gehört das Wort?`;
       NOUNS.forEach((x) => {
         const pl = x.pl ? `, viele ${x.pl}` : '';
+        const inf = LT.vocab && LT.vocab.info(x);
+        if (inf) add(LT.vocab.sentence(inf)); // Wort-Einführung „Das ist der Hund.“
         add(x.w, `${cap(x.a)} ${x.w}.`, `${cap(x.a)} ${x.w} ist ein Namenwort.`, sortQ(x), `Kann man ${x.w} tun?`,
           `Oder kann etwas ${x.w} sein?`, `Oder passt: Ich kann ${x.w}?`, `Schau: ${ein(x)} ${x.w}${pl}.`, `Aber: Ich kann ${x.w}?`,
           `${cap(x.w)} ist ein Namenwort.`, `Tipp auf ${x.w}.`);
@@ -582,16 +592,25 @@
       // leichter werden; 4 und 5 bleiben stabil.
       const level = ctx.level >= 4 ? ctx.level : Math.min(ctx.level, ctx.taskLevel);
       if (ctx.index === 0) introduced = new Set();
+      // Wortwahl synchron, Wort-Einführung als Allererstes (kein await davor). Nur dort, wo sie die Lösung nicht verrät:
+      // - Stufe 5 Mehrzahl: das Bildwort. Bei „Namenwort finden/sortieren“ und „Tunwort finden“ entfällt sie: Verben und
+      //   Wiewörter werden nicht mit „Das ist …“ vorgestellt, die Einführung nur der Namenwörter würde die Auswahl verraten
+      //   (alle vorgestellten Karten wären Namenwörter, das Tunwort bliebe übrig).
+      const find = level === 1 ? 'N' : level === 2 && ctx.index % 2 === 1 ? 'T' : null;
+      const plural = level === 5 && ctx.index % 3 !== 2;
+      const pre = find ? pickFind(ctx, find) : plural ? pickPlural(ctx) : null;
+      if (plural) await LT.vocab.introduce(ctx, [pre]);
+      if (!ctx.active) return;
       if (!introduced.has(level)) {
         introduced.add(level);
         await ctx.say(INTRO[level]);
         if (!ctx.active) return;
       }
-      if (level === 1) return taskFind(ctx, 'N');
-      if (level === 2) return ctx.index % 2 === 0 ? taskSort(ctx, ['N', 'T']) : taskFind(ctx, 'T');
+      if (level === 1) return taskFind(ctx, 'N', pre);
+      if (level === 2) return ctx.index % 2 === 0 ? taskSort(ctx, ['N', 'T']) : taskFind(ctx, 'T', pre);
       if (level === 3) return taskSort(ctx, ['N', 'T', 'W']);
       if (level === 4) return ctx.index % 2 === 0 ? taskOpposite(ctx) : taskSentence(ctx);
-      return ctx.index % 3 === 2 ? taskCaps(ctx) : taskPlural(ctx);
+      return ctx.index % 3 === 2 ? taskCaps(ctx) : taskPlural(ctx, pre);
     },
   });
 })();

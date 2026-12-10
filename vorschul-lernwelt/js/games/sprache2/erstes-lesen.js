@@ -29,6 +29,13 @@
      Stufe mindestens zwei solche Wörter hat; sonst bisheriges Verhalten.
    - Die Stufe zieht innerhalb der Runde nicht über die gewählte Stufe hinaus
      (def.noFlowUp): Eine Reise-Station auf Stufe 1 bringt nie Wörter aus Stufe 2.
+   - Wort-Einführung (LT.vocab): Die Namen der Auswahlbilder lernt das Kind VOR der Aufgabe kennen
+     („Das ist die Oma.“ – nur Bild und Flos Satz, ohne Text, in gemischter Reihenfolge, nicht Zielbild
+     zuerst), also bevor das Lesewort überhaupt auf dem Bildschirm steht. Das geschriebene Zielwort wird
+     NIE vorgelesen (Lesen ist die Aufgabe). Höchstens 3 neue Bilder je Aufgabe (unbekannte Ablenker
+     werden gegen bekannte getauscht); ist nur das Zielbild neu, kommt ein weiteres neues Bild dazu,
+     damit die Einführung die Lösung nicht verrät. SVG-Bilder (Esel) sind nicht einführbar.
+     Stufe 4 (Bild → Wort) braucht keine Einführung: Flo benennt das Bild ohnehin im Aufgabensatz.
    ========================================================================== */
 (function () {
   'use strict';
@@ -123,14 +130,20 @@
     new Set(a).forEach((ch) => { if (setB.has(ch)) s += 0.5; });
     return s;
   }
-  /** n Ablenker: einer ähnlich (aus den Top 3), der Rest zufällig. */
+  /** Wortobjekt für LT.vocab („Oma“, Emoji des Bildes); SVG-Bilder sind nicht einführbar. Artikel: Lexikon/V.ART. */
+  const vWord = (w) => (w.svg ? null : { w: w.say, e: w.e });
+  /** Auswahl-Steuerung (LT.vocab.steerSlots): unbekannt = einführbares, noch nicht vorgestelltes Bildwort. */
+  const STEER = { keyFn: (w) => w.say, fresh: (w) => !!vWord(w) && !LT.vocab.isMet(w.say) };
+  /** n Ablenker: einer ähnlich (aus den Top 3), der Rest zufällig. Mit Wort-Einführung: höchstens 3 neue Bilder je Aufgabe,
+      das Zielbild nie das einzige neue (auch bei nur 2 Bildern: Ziel bekannt oder beide unbekannt). */
   function pickDistractors(target, pool, n) {
     const others = pool.filter((w) => w.plain !== target.plain && w.e !== target.e);
     const ranked = U.shuffle(others).sort((x, y) => similarity(target.plain, y.plain) - similarity(target.plain, x.plain));
-    const res = [U.pick(ranked.slice(0, 3))];
-    const rest = U.shuffle(others.filter((w) => !res.includes(w)));
-    while (res.length < n && rest.length) res.push(rest.shift());
-    return res;
+    // ähnlicher Ablenker bevorzugt; ist das Zielbild neu, dürfen auch andere unbekannte Bilder die Lücke füllen (sonst wäre das Ziel allein neu)
+    const top = ranked.slice(0, 3);
+    const slots = [LT.vocab.enabled() && STEER.fresh(target) ? top.concat(others.filter((w) => !top.includes(w) && STEER.fresh(w))) : top];
+    while (slots.length < n) slots.push(others);
+    return LT.vocab.steerSlots(target, slots, STEER).filter(Boolean);
   }
 
   /** Großes Lesewort in einer Karte; Antippen startet den Lesefinger. */
@@ -182,6 +195,10 @@
     const nDis = level === 1 ? 1 : level === 3 && ctx.flow > 0 && ctx.level === 3 ? 3 : 2;
     const others = pickDistractors(target, pool, nDis);
     const multi = target.t.includes('-');
+    // Wort-Einführung ganz am Anfang (kein await davor): Bildnamen aller Auswahlbilder in gemischter
+    // Reihenfolge, BEVOR das Lesewort erscheint. Das Zielwort selbst wird nicht vorgelesen.
+    await LT.vocab.introduce(ctx, LT.vocab.order([target, ...others], target, STEER).map(vWord).filter(Boolean));
+    if (!ctx.active) return;
     const { word } = wordCard(ctx, target.t);
 
     const first = ctx.index === 0 && level === 1;
@@ -306,6 +323,9 @@
         add(w.say);
         sylls(w.t);
         add(`Das Bild heißt ${w.say}.`);
+        // Wort-Einführung „Das ist die Oma.“ (Bildname, nicht das Lesewort)
+        const iw = vWord(w), inf = iw && LT.vocab && LT.vocab.info(iw);
+        if (inf) add(LT.vocab.sentence(inf));
         if (!PACK_START.test(w.plain)) add(`${w.say} fängt mit ${w.plain[0]} an.`);
       }));
       REVERSE.forEach((w) => {

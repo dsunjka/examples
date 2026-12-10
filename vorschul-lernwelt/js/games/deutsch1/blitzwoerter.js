@@ -32,6 +32,10 @@
      Wort, 3. Flo zeigt den Buchstaben im Wort und die passende Kachel
      (die Stufe zählt je Buchstabe, nicht fürs ganze Wort). Stufe 5: 1. Satz mit dem gewählten
      Wort vorlesen („Passt das?“), 2. Denkanstoß, 3. vormachen.
+   - Wort-Einführung (LT.vocab): Blitzwörter mit Bild (Namenwörter wie Hund, Ball, Oma – Stufe 1–4) stellt Flo
+     vorher einmal vor: nur Bild und „Das ist der Hund.“ – das Schriftbild bleibt die Aufgabe und kommt in der
+     Einführung nicht vor. Funktionswörter (ich, und, ist …) haben kein Bild und werden nicht eingeführt.
+     Stufe 5 (Lückensatz) braucht keine Einführung (Lösungswörter wie Haus würden verraten).
    - Lerninhalte (ctx.item): Wort ('nicht'), Schreibwort ('✍ Haus'),
      Lückensatz ('Das ist _ Hund.').
    ========================================================================== */
@@ -236,8 +240,8 @@
   /* ==================================================================
      Stufe 1–3: Blitz → Wort wählen
      ================================================================== */
-  async function flashTask(ctx, level) {
-    const target = ctx.item(POOL[level], (w) => w, { avoid: level === 1 ? 3 : 5 });
+  const pickFlash = (ctx, level) => ctx.item(POOL[level], (w) => w, { avoid: level === 1 ? 3 : 5 });
+  async function flashTask(ctx, level, target) {
     let ms = FLASH_MS[level];
     if (ctx.flow > 0) ms *= 0.8;
     if (ctx.flow < 0) ms *= 1.35;
@@ -318,11 +322,13 @@
     return [res[0]].concat(U.shuffle(res.slice(1)).slice(0, n - 1)).slice(0, n);
   }
 
-  async function writeTask(ctx) {
+  function pickWrite(ctx) {
     let pool = WRITE;
     if (ctx.flow < 0) pool = WRITE.filter((w) => w.length <= 4);
     else if (ctx.flow > 0) pool = WRITE.filter((w) => w.length >= 4);
-    const word = ctx.item(pool, (w) => '✍ ' + w, { avoid: 5 });
+    return ctx.item(pool, (w) => '✍ ' + w, { avoid: 5 });
+  }
+  async function writeTask(ctx, word) {
     const chars = Array.from(word);
     let viewMs = 1800 + chars.length * 350;
     if (ctx.flow > 0) viewMs *= 0.8;
@@ -516,6 +522,10 @@
           `Lege das Wort ${w}.`, `Vergleiche: Oben und unten steht ${w}.`, `Ich schaue ins Wort: ${w} fängt mit ${letterNameDat(chars[0])} an.`);
         for (let p = 1; p < chars.length; p++) add(`Ich schaue ins Wort: Nach ${spell(chars.slice(0, p).join(''))} kommt ${letterName(chars[p])}.`);
       });
+      WRITE.concat(POOL[3]).filter(isNoun).forEach((w) => {
+        const inf = LT.vocab && LT.vocab.info(w);
+        if (inf) add(LT.vocab.sentence(inf)); // Wort-Einführung
+      });
       GAPS.forEach((g) => {
         const [before, after] = g.t.split('_');
         const fill = (w) => (before + w + after).replace(/\s+/g, ' ').trim();
@@ -533,13 +543,19 @@
         for (let i = 1; i < ctx.level; i++) if (KIND(i) === KIND(ctx.level)) introduced.add(i);
       }
       ctx.stage.classList.add('bli-stage');
+      // Wortwahl synchron, dann Wort-Einführung als Allererstes (kein await davor): nur Namenwörter mit Bild
+      const target = level <= 3 ? pickFlash(ctx, level) : level === 4 ? pickWrite(ctx) : null;
+      if (target && isNoun(target)) {
+        await LT.vocab.introduce(ctx, [target]);
+        if (!ctx.active) return;
+      }
       if (!introduced.has(level)) {
         introduced.add(level);
         await ctx.say(INTRO[level]);
         if (!ctx.active) return;
       }
-      if (level <= 3) return flashTask(ctx, level);
-      if (level === 4) return writeTask(ctx);
+      if (level <= 3) return flashTask(ctx, level, target);
+      if (level === 4) return writeTask(ctx, target);
       return gapTask(ctx);
     },
   });

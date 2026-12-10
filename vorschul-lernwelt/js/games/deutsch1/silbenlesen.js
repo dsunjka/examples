@@ -32,6 +32,10 @@
      Stufe 4: 1. gewählte Silbe und das Bild benennen, 2. gesuchte Silbe
      vorsprechen und eine Ablenker-Karte verschwindet, 3. richtige Karte leuchtet.
      Wiederholtes Tippen derselben falschen Karte zählt nicht doppelt.
+   - Wort-Einführung (LT.vocab): Vor dem Lesen stellt Flo die Bildnamen vor („Das ist die Rose.“, nur Bild und
+     Satz, in gemischter Reihenfolge, höchstens 3 neue Bilder; unbekannte Ablenker werden gegen bekannte
+     getauscht, und nie ist nur das Zielbild neu – das verriete die Lösung). Das LESEWORT wird nie vorgelesen:
+     Stufe 1–3 liest das Kind selbst, Stufe 4 (Baustelle) stellt nur das Bild vor. Stufe 5 (Sätze) ohne Einführung.
    - Lerninhalte (ctx.item): Wort ('Rose') bzw. Satz ('Die Katze schläft.').
    ========================================================================== */
 (function () {
@@ -167,31 +171,43 @@
     }
   }
 
-  /** Ablenker-Bilder: einer mit gleichem Anlaut (gegen Raten), Rest aus dem Pool. */
+  /** Auswahl-Steuerung (LT.vocab.steerSlots): unbekannt = Bildname (Lesewort ohne Bindestriche) noch nicht vorgestellt. */
+  const STEER = { keyFn: (w) => w.k, fresh: (w) => !!w.e && !LT.vocab.isMet(w.k) };
+  /** Ablenker-Bilder: einer mit gleichem Anlaut (gegen Raten), Rest aus dem Pool. Mit Wort-Einführung (LT.vocab.steerSlots):
+      höchstens 3 neue Bilder je Aufgabe, das Zielbild nie das einzige neue (auch bei nur 2 Bildern: Ziel bekannt oder beide
+      unbekannt); zu wenige erlaubte Bilder → weniger Ablenker. */
   function pickDistractors(target, pool, n, level) {
     const pics = LEX.filter((w) => w.k !== target.k && w.e !== target.e);
-    const res = [];
     const sameStart = pics.filter((w) => w.k.slice(0, 2).toLowerCase() === target.k.slice(0, 2).toLowerCase());
     const sameFirst = pics.filter((w) => w.k[0].toLowerCase() === target.k[0].toLowerCase());
     const prefer = level >= 3 && sameStart.length ? sameStart : sameFirst.length ? sameFirst : sameStart;
-    if (prefer.length) res.push(U.pick(prefer.filter((w) => w.lv === target.lv).length ? prefer.filter((w) => w.lv === target.lv) : prefer));
-    const rest = U.shuffle(pool.filter((w) => w.k !== target.k && w.e !== target.e && !res.includes(w)));
-    // zweiten Ablenker bevorzugt mit anderem Anlaut (Vielfalt)
-    rest.sort((x, y) => (x.k[0] === target.k[0]) - (y.k[0] === target.k[0]));
-    while (res.length < n && rest.length) res.push(rest.shift());
-    return res;
+    const slots = [];
+    if (prefer.length) slots.push(prefer.filter((w) => w.lv === target.lv).length ? prefer.filter((w) => w.lv === target.lv) : prefer);
+    // weitere Ablenker bevorzugt mit anderem Anlaut (Vielfalt)
+    const rest = pool.filter((w) => w.k !== target.k && w.e !== target.e);
+    const diff = rest.filter((w) => w.k[0] !== target.k[0]);
+    while (slots.length < n) slots.push(diff.length >= n ? diff : rest);
+    return LT.vocab.steerSlots(target, slots, STEER).filter(Boolean);
   }
 
   /* ======================================================================
      Stufe 1–3: Silben antippen → Bogen schwingen → Bild wählen
      ====================================================================== */
-  async function readWord(ctx, level) {
+  /** Wortobjekt für LT.vocab (Bildname = Lesewort ohne Bindestriche). */
+  const vw = (w) => ({ w: w.k, e: w.e, a: w.a });
+  /** Wortwahl (synchron, damit die Wort-Einführung das Allererste in task() ist): Zielwort + Ablenker. */
+  function pickRead(ctx, level) {
     const pool = WORDS[level];
     const target = ctx.item(pool, (w) => w.k, { avoid: 6 });
     let nDis = 2;
     if (level === 1 && ctx.flow < 0) nDis = 1;
     if (level >= 2 && ctx.flow > 0) nDis = 3;
     const others = pickDistractors(target, pool, nDis, level);
+    return { target, others };
+  }
+
+  async function readWord(ctx, level, pre) {
+    const { target, others } = pre;
 
     const word = wordNode(target.t, 'sil-big');
     const bow = el('button.sil-bow', { type: 'button', 'aria-label': 'Bogen schwingen' },
@@ -339,8 +355,7 @@
     return out;
   }
 
-  async function buildWord(ctx) {
-    const target = ctx.item(WORDS[4], (w) => w.k, { avoid: 6 });
+  async function buildWord(ctx, target) {
     const syls = target.syls;
     let nDis = ctx.flow < 0 ? 1 : ctx.flow > 0 ? 3 : 2;
     const dis = [];
@@ -583,6 +598,8 @@
         return [];
       };
       LEX.forEach((w) => {
+        const inf = LT.vocab && LT.vocab.info(vw(w));
+        if (inf) add(LT.vocab.sentence(inf)); // Wort-Einführung „Das ist die Rose.“
         add(w.k, `Das Bild heißt ${w.k}.`, `${w.k} fängt mit ${sylSay(w.syls[0])} an.`, `Das Bild ist ${w.a} ${w.k}.`);
         w.syls.forEach((sy, i) => {
           add(sylSay(sy), `Da steht ${sylSay(sy)}.`, `Hör genau: Wir suchen ${sylSay(sy)}.`, `Schau, hier steht ${sylSay(sy)}.`);
@@ -600,13 +617,23 @@
     async task(ctx) {
       if (ctx.index === 0) introduced = new Set();
       const lv = lvOf(ctx);
+      // Wortwahl synchron, Wort-Einführung als Allererstes (kein await davor): Bildnamen, nie das Lesewort
+      let pre = null;
+      if (lv <= 3) {
+        pre = pickRead(ctx, lv);
+        await LT.vocab.introduce(ctx, LT.vocab.order([pre.target].concat(pre.others), pre.target, STEER).map(vw));
+      } else if (lv === 4) {
+        pre = ctx.item(WORDS[4], (w) => w.k, { avoid: 6 });
+        await LT.vocab.introduce(ctx, [vw(pre)]);
+      }
+      if (!ctx.active) return;
       if (!introduced.has(lv)) {
         introduced.add(lv);
         await ctx.say(INTRO[lv]);
         if (!ctx.active) return;
       }
-      if (lv <= 3) return readWord(ctx, lv);
-      if (lv === 4) return buildWord(ctx);
+      if (lv <= 3) return readWord(ctx, lv, pre);
+      if (lv === 4) return buildWord(ctx, pre);
       return readSentence(ctx);
     },
   });

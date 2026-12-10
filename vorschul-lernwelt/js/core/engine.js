@@ -83,6 +83,7 @@
      Danach kommt derselbe Inhalt in der Runde noch einmal („Zwillingsaufgabe“), wenn ctx.item benutzt wird.
      Bereits falsch angetippte Kacheln zählen nicht doppelt. Bei ctx.flow < 0 und ≥ 4 Kacheln
      fällt eine falsche Kachel weg (opts.ease: false schaltet das ab).
+     ctx.scene(fn)       – Einführungsszene vor der Aufgabe (LT.vocab.introduce): Vormachen wartet darauf
      ctx.markTest(node)  – im Testmodus Element als „als Nächstes antippen“ markieren
                            (dieselbe Markierung nutzt Flo beim Vormachen, siehe unten)
 
@@ -371,7 +372,7 @@
       say(text, opts) {
         if (session.aborted) return Promise.resolve();
         const d = session.demo;
-        if (d && d.ctx === ctx) {
+        if (d && d.ctx === ctx && !session.scene) {
           // Vormachen: Während Flo prüft, ob es etwas vorzumachen gibt, bzw. ansagt, wartet die
           // Aufgabe mit dem Sprechen (sonst würde ein Satz den anderen abschneiden)
           const e = { text, instr: ctx._instructing === text, done: false };
@@ -391,6 +392,14 @@
           return Promise.resolve();
         }
         return guard(LT.speech.say(text, opts));
+      },
+      /**
+       * Einführungsszene (LT.vocab.introduce): läuft vor der Aufgabe. Das Vormachen wartet, bis sie
+       * vorbei ist, Tippen darin zählt nicht als „Kind war schneller“, und ctx.say spricht direkt.
+       */
+      async scene(fn) {
+        session.scene = (session.scene || 0) + 1;
+        try { return await fn(); } finally { session.scene--; }
       },
       /** true in der ersten echten Aufgabe nach dem Vormachen: Die Einführung kam schon. */
       get introDone() { return !!ctx.afterDemo; },
@@ -915,7 +924,7 @@
     if (session.aborted) return null;
     // Kind tippt selbst, bevor Flo etwas angesagt hat → kein Vormachen, Aufgabe zählt normal
     let childFirst = false;
-    const onChild = () => { if (!demo.active) childFirst = true; };
+    const onChild = () => { if (!demo.active && !session.scene) childFirst = true; };
     for (const ev of ['pointerdown', 'click', 'keydown']) ctx.listen(stage, ev, onChild, true);
     const hold = () => { demo.gate = new Promise((r) => { demo.openGate = () => { demo.gate = null; demo.openGate = null; r(); }; }); };
     const release = () => { if (demo.openGate) demo.openGate(); };
@@ -936,6 +945,7 @@
     // 1. kurz auf ein markiertes Ziel warten (Aufgabe rendert meist sofort)
     for (let t = 0; t < 6 && !done && !session.aborted && !childFirst; t++) {
       await U.sleep(120);
+      while (session.scene > 0 && !done && !session.aborted) await U.sleep(60); // Wort-Einführung zuerst
       if (findTarget()) break;
     }
     if (session.aborted) return null;
