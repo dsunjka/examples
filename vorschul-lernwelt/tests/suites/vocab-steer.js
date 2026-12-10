@@ -24,7 +24,7 @@ const GROUPS = {
     ['gegensaetze', 1, { whole: true, prompt: 'pole' }], ['gegensaetze', 2, { whole: true, prompt: 'pole' }], ['gegensaetze', 3, { whole: true, prompt: 'pole' }], ['gegensaetze', 4, { whole: true, prompt: 'pole' }],
   ],
   deutsch1: [
-    ['lesedetektiv', 1], ['lesedetektiv', 6], ['silbenlesen', 1], ['silbenlesen', 2], ['silbenlesen', 3],
+    ['lesedetektiv', 1, { small: true }], ['lesedetektiv', 6, { small: true }], ['silbenlesen', 1], ['silbenlesen', 2], ['silbenlesen', 3],
     ['hoerkoenig', 1, { noTiles: true }], ['hoerkoenig', 2], ['hoerkoenig', 3], ['hoerkoenig', 4], ['hoerkoenig', 5],
     ['wortarten', 2, { none: true }],
   ],
