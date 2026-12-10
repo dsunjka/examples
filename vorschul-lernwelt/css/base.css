@@ -241,6 +241,9 @@ input, select, textarea { font-family: inherit; }
   grid-template-columns: repeat(auto-fill, minmax(min(100%, clamp(150px, 26vmin, 240px)), 1fr));
 }
 
+.grid.is-few { display: flex; flex-wrap: wrap; justify-content: center; }
+.grid.is-few > .card-btn { flex: 0 1 clamp(150px, 26vmin, 240px); }
+
 .card-btn {
   appearance: none;
   border: 0;

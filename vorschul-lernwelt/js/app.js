@@ -301,6 +301,41 @@
     const r = LT.ui.armExternal('island:' + id, islandSay(id).concat(SAY.W5), () => { LT.sfx.play('click'); A.showArea(id); }, sign);
     if (r === 'armed' && world() && LT.w3d.peek) LT.w3d.peek(id);
   }
+  /**
+   * 👆 etwas nach der Ansage auf ein Ziel zeigen (verschwindet beim ersten Tippen oder nach ~8 s,
+   * siehe LT.ui.pointAt; bei reduzierter Bewegung steht die Hand still). Im Testmodus nur mit Vorschau.
+   * getTarget liefert das Ziel oder null (Bildschirm inzwischen gewechselt / Einleitung offen).
+   */
+  function pointLater(getTarget, delay = 1400) {
+    if (LT.config.test && !LT.ui.previewOn()) return;
+    setTimeout(() => {
+      if (LT.ui.armedKey() || celebrating || document.querySelector('.overlay')) return;
+      const t = getTarget();
+      if (t && t.isConnected) LT.ui.pointAt(t, { ms: 8000 });
+    }, delay);
+  }
+  /** Reise-Bildschirm: Finger auf die aktuelle Station (bzw. die bereite Kiste); Kapitelsymbol spricht wie der Name */
+  function wrapReise() {
+    const R = LT.reise;
+    if (!R || !R.show || R.show._ui) return;
+    const orig = R.show;
+    R.show = function () {
+      const out = orig.apply(this, arguments);
+      pointLater(() => {
+        const sc = document.querySelector('.reise-screen');
+        return sc && (sc.querySelector('.reise-station.current') || sc.querySelector('.reise-chest.ready'));
+      }, 1800);
+      return out;
+    };
+    R.show._ui = true;
+    // Symbol und Nummer des Kapitelkopfs antippen = Namen hören (wie der Text daneben)
+    document.addEventListener('click', (e) => {
+      const t = e.target && e.target.closest ? e.target.closest('.reise-ch-icon, .reise-ch-num') : null;
+      const h2 = t && t.parentElement && t.parentElement.querySelector('h2');
+      if (h2 && !t.closest('.is-veiled')) h2.click();
+    });
+  }
+
   /** Hauptziel der Weltkarte: Flos Reise (1× = los, keine Vorschau) */
   function goReise() {
     if (!LT.reise) return;
@@ -1172,6 +1207,8 @@
       if (isReal && isNew) { card.classList.add('is-fresh'); freshCards.push(g.id); }
       grid.appendChild(card);
     });
+    // Nur 1–2 Karten: mittig statt links (CSS .grid.is-few)
+    if (grid.children.length <= 2) grid.classList.add('is-few');
     content.appendChild(grid);
     fitHero();
     // neu freigeschaltete Karten haben sich jetzt gezeigt (sie hüpfen einmal mit ✨)
@@ -1187,6 +1224,9 @@
     // neue Karte neben schon bekannten (auf einer ganz neuen Insel ist ohnehin alles neu)
     if (freshCards.length && freshCards.length < grid.children.length) lines.push(SAY.F2b);
     LT.ui.sayAll(lines);
+    // 👆 nach der Ansage auf die einzige bzw. die eine neue Karte (Prinzip 4)
+    const aimCard = grid.children.length === 1 ? grid.firstElementChild : freshCards.length === 1 ? grid.querySelector('.game-card.is-fresh') : null;
+    if (aimCard) pointLater(() => (A.screen === 'area' && A.lastArea === areaId ? aimCard : null));
   };
 
   /**
@@ -1912,6 +1952,7 @@
     P.applySettings();
     P.syncStickers();
     LT.ui.initMascot();
+    wrapReise();
     document.addEventListener('pointerdown', () => { LT.sfx.unlock(); LT.speech.unlock(); }, { once: true });
     // 3D-Welt im Hintergrund aufbauen (nicht blockierend: die App ist sofort bedienbar)
     if (LT.w3d) {

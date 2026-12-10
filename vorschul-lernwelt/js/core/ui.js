@@ -490,7 +490,7 @@
     const place = () => {
       if (!target.isConnected) return UI.clearPoint();
       const r = target.getBoundingClientRect();
-      if (!r.width) { hand.style.display = 'none'; return; }
+      if (!r.width || r.bottom < 0 || r.top > window.innerHeight) { hand.style.display = 'none'; return; }
       hand.style.display = '';
       hand.style.left = Math.round(r.left + r.width * 0.5) + 'px';
       hand.style.top = Math.round(Math.min(window.innerHeight - 60, r.top + r.height * 0.62)) + 'px';

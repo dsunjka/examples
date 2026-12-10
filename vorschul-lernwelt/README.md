@@ -25,6 +25,8 @@ das Kind Wissenskarten. Für Schulkinder gibt es **drei Schul-Inseln mit 20 weit
 | **Lokaler Server** (für Offline-App/Installation) | Im Ordner `python3 -m http.server 8000` ausführen und `http://localhost:8000` öffnen. |
 | **Im Netz (z. B. GitHub Pages)** | Ordner veröffentlichen. Über HTTPS lässt sich die Lernwelt auf dem Tablet als App installieren und läuft danach offline (Service Worker). |
 
+**Offline/Service Worker:** `sw.js` holt beim Installieren alle Dateien mit `cache: 'reload'` (am HTTP-Cache vorbei, auch hinter Hosts mit `Cache-Control: max-age`, z. B. GitHub Pages) und revalidiert im Betrieb mit `no-cache`. Nach einer Änderung die Version `CACHE` in `sw.js` erhöhen (aktuell `lernwelt-v11`). Die Sprachpakete `app*` und `common*` (ca. 30 MB, beim Start gebraucht) werden nach dem Aktivieren im Hintergrund vorab gespeichert (best effort, Obergrenze 40 MB); `fill*`/`parts*` (zusammen > 60 MB) und Filme erst beim Gebrauch. Test: Suite `unit`, Prüfung „sw“ (lokaler Server mit `max-age=600`).
+
 **Vorlesestimme:** Flo spricht mit einer natürlichen, neuronalen Stimme. Alle Sätze der App
 wurden vorab mit [Kyutai Pocket TTS](https://github.com/kyutai-labs/pocket-tts) aufgenommen und
 liegen als kleine MP3-Pakete in `js/voice/`. Es braucht also weder Internet noch ein Konto oder
@@ -121,6 +123,10 @@ vor – und erscheint dann mit einer kleinen Feier.
   (`showText` aus), bestehende behalten ihre Einstellung.
 - **Bestehende Spielstände:** Beim ersten Laden wird einmalig alles Gespielte und auf der Reise
   Geschaffte freigeschaltet und als schon gesehen markiert – nichts verschwindet, keine Feier-Flut.
+  Das gilt auch, wenn nur der Profil-Eintrag fehlt, die Reise aber erhalten ist (z. B. Wiederherstellung
+  nur eines Schlüssels): dann wird ein frisches Profil ohne `unlockVersion` angelegt und still migriert.
+  Bestandsprofile bekommen die Zwei-Tipp-Vorschau nicht ungefragt (`previewTap` aus, Eltern können sie
+  einschalten); neue Profile haben sie an.
 - Gespeichert im Profil: `unlocked`, `unlockSeen`, `unlockQueue` (Feiern für die Weltkarte),
   `unlockVersion`. Neues meldet das Ereignis `lt:unlock` (`detail: { games, islands, items }`).
 - **Tests:** Im Testmodus (`?test`) ist alles frei und die Vorschau aus, damit die bestehenden
