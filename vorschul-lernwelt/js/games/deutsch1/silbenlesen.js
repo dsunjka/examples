@@ -32,6 +32,10 @@
      Stufe 4: 1. gewählte Silbe und das Bild benennen, 2. gesuchte Silbe
      vorsprechen und eine Ablenker-Karte verschwindet, 3. richtige Karte leuchtet.
      Wiederholtes Tippen derselben falschen Karte zählt nicht doppelt.
+   - Wort-Einführung (LT.vocab): Vor dem Lesen stellt Flo die Bildnamen vor („Das ist die Rose.“, nur Bild und
+     Satz, in gemischter Reihenfolge, höchstens 3 neue Bilder; unbekannte Ablenker werden gegen bekannte
+     getauscht, und nie ist nur das Zielbild neu – das verriete die Lösung). Das LESEWORT wird nie vorgelesen:
+     Stufe 1–3 liest das Kind selbst, Stufe 4 (Baustelle) stellt nur das Bild vor. Stufe 5 (Sätze) ohne Einführung.
    - Lerninhalte (ctx.item): Wort ('Rose') bzw. Satz ('Die Katze schläft.').
    ========================================================================== */
 (function () {
@@ -185,13 +189,38 @@
   /* ======================================================================
      Stufe 1–3: Silben antippen → Bogen schwingen → Bild wählen
      ====================================================================== */
-  async function readWord(ctx, level) {
+  /** Wortobjekt für LT.vocab (Bildname = Lesewort ohne Bindestriche). */
+  const vw = (w) => ({ w: w.k, e: w.e, a: w.a });
+  const unmetOf = (list) => LT.vocab.pending(list.map(vw), { max: 99 }).map((x) => x.w);
+  /** Wortwahl (synchron, damit die Wort-Einführung das Allererste in task() ist): Zielwort + Ablenker. */
+  function pickRead(ctx, level) {
     const pool = WORDS[level];
     const target = ctx.item(pool, (w) => w.k, { avoid: 6 });
     let nDis = 2;
     if (level === 1 && ctx.flow < 0) nDis = 1;
     if (level >= 2 && ctx.flow > 0) nDis = 3;
     const others = pickDistractors(target, pool, nDis, level);
+    if (LT.vocab.enabled()) {
+      const used = () => [target].concat(others);
+      const free = (w) => !used().some((x) => x.k === w.k || x.e === w.e);
+      // höchstens 3 neue Bilder: unbekannte Ablenker (nicht der erste, ähnliche) gegen bekannte tauschen
+      for (let i = others.length - 1; i > 0 && unmetOf(used()).length > 3; i--) {
+        if (!unmetOf([others[i]]).length) continue;
+        const known = LEX.filter((w) => free(w) && !unmetOf([w]).length);
+        if (known.length) others[i] = U.pick(known);
+      }
+      // nur das Zielbild ist neu: ein weiteres neues Bild dazu, sonst verriete die Einführung die Lösung
+      const fresh = unmetOf(used());
+      if (fresh.length === 1 && fresh[0] === target.k && others.length > 1) {
+        const novel = LEX.filter((w) => free(w) && unmetOf([w]).length);
+        if (novel.length) others[others.length - 1] = U.pick(novel);
+      }
+    }
+    return { target, others };
+  }
+
+  async function readWord(ctx, level, pre) {
+    const { target, others } = pre;
 
     const word = wordNode(target.t, 'sil-big');
     const bow = el('button.sil-bow', { type: 'button', 'aria-label': 'Bogen schwingen' },
@@ -339,8 +368,7 @@
     return out;
   }
 
-  async function buildWord(ctx) {
-    const target = ctx.item(WORDS[4], (w) => w.k, { avoid: 6 });
+  async function buildWord(ctx, target) {
     const syls = target.syls;
     let nDis = ctx.flow < 0 ? 1 : ctx.flow > 0 ? 3 : 2;
     const dis = [];
@@ -583,6 +611,8 @@
         return [];
       };
       LEX.forEach((w) => {
+        const inf = LT.vocab && LT.vocab.info(vw(w));
+        if (inf) add(LT.vocab.sentence(inf)); // Wort-Einführung „Das ist die Rose.“
         add(w.k, `Das Bild heißt ${w.k}.`, `${w.k} fängt mit ${sylSay(w.syls[0])} an.`, `Das Bild ist ${w.a} ${w.k}.`);
         w.syls.forEach((sy, i) => {
           add(sylSay(sy), `Da steht ${sylSay(sy)}.`, `Hör genau: Wir suchen ${sylSay(sy)}.`, `Schau, hier steht ${sylSay(sy)}.`);
@@ -600,13 +630,23 @@
     async task(ctx) {
       if (ctx.index === 0) introduced = new Set();
       const lv = lvOf(ctx);
+      // Wortwahl synchron, Wort-Einführung als Allererstes (kein await davor): Bildnamen, nie das Lesewort
+      let pre = null;
+      if (lv <= 3) {
+        pre = pickRead(ctx, lv);
+        await LT.vocab.introduceMany(ctx, U.shuffle([pre.target].concat(pre.others)).map(vw));
+      } else if (lv === 4) {
+        pre = ctx.item(WORDS[4], (w) => w.k, { avoid: 6 });
+        await LT.vocab.introduce(ctx, [vw(pre)]);
+      }
+      if (!ctx.active) return;
       if (!introduced.has(lv)) {
         introduced.add(lv);
         await ctx.say(INTRO[lv]);
         if (!ctx.active) return;
       }
-      if (lv <= 3) return readWord(ctx, lv);
-      if (lv === 4) return buildWord(ctx);
+      if (lv <= 3) return readWord(ctx, lv, pre);
+      if (lv === 4) return buildWord(ctx, pre);
       return readSentence(ctx);
     },
   });

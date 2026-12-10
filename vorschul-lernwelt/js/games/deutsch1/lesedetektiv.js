@@ -442,7 +442,6 @@
 
   /** Begrüßung je Stufe + einmal der Hinweis auf den Hilfe-Knopf. */
   async function levelIntro(ctx, lv) {
-    if (ctx.index === 0) { introduced = new Set(); l3off = U.randInt(0, 2); }
     if (!introduced.has(lv)) {
       introduced.add(lv);
       await ctx.say(INTRO[lv]);
@@ -496,7 +495,9 @@
   /** „Das Bild heißt Mama.“ – ganz aufgenommen? sonst nur das Wort („Mama.“). */
   const picName = (a) => (recorded(`Das Bild heißt ${a}.`) ? `Das Bild heißt ${a}.` : `${a}.`);
 
-  async function wordTask(ctx, lv) {
+  /** Wortwahl (synchron): Zielwort + Auswahlbilder. Mit Wort-Einführung: nie nur das Zielbild neu (sonst verrät die
+      Einführung die Lösung) und höchstens 3 neue Bilder (das Zusatzbild bei flow > 0 entfällt sonst). */
+  function pickWord(ctx, lv) {
     // Stufe 1: nur lauttreue Wörter ohne Lautpakete (tier 1) – auch bei Knobel-Aufgaben.
     // Stufe 6: zuerst Lautpakete (tier 2), ab der 4. Aufgabe auch Häufungen/Umlaute (3); bei flow < 0 nur 2.
     const minTier = lv === 6 ? 2 : 1;
@@ -504,15 +505,28 @@
     const okGroup = (g) => GROUPS[g].tier >= minTier && GROUPS[g].tier <= maxTier;
     const pool = WORDS.filter((x) => x.groups.some(okGroup));
     const target = ctx.item(pool, (x) => x.w, { avoid: 6 });
-    const gi = U.pick(target.groups.filter(okGroup));
+    const V = LT.vocab;
+    const unmet = (list) => V.pending(list, { max: 99, keyFn: (x) => x.w }).map((x) => x.w);
+    let groups = target.groups.filter(okGroup);
+    if (V.enabled()) {
+      // Gruppe wählen, in der nicht ausgerechnet nur das Zielbild unbekannt ist
+      const fine = groups.filter((g) => { const u = unmet(GROUPS[g].w.map((x) => wordObj(x[0]))); return !(u.length === 1 && u[0] === target.w); });
+      if (fine.length) groups = fine;
+    }
+    const gi = U.pick(groups);
     const sibs = GROUPS[gi].w.map((x) => wordObj(x[0])).filter((x) => x !== target);
     const opts = [target, ...sibs];
     if (ctx.flow > 0) {
       // Zusatzbild: aus keiner Gruppe des Zielworts (keine Bedeutungs-Überschneidung), gleiche Stufe
       const extra = U.pick(WORDS.filter((x) => !opts.includes(x) && x.e !== target.e && x.groups.some(okGroup)
         && !x.groups.some((g) => target.groups.includes(g))));
-      if (extra) opts.push(extra);
+      if (extra && !(V.enabled() && unmet(opts.concat(extra)).length > 3)) opts.push(extra);
     }
+    return { target, sibs, opts };
+  }
+
+  async function wordTask(ctx, lv, pre) {
+    const { target, sibs, opts } = pre;
     const letters = el('div.les-word', { 'aria-label': 'Lesewort' }, ...Array.from(target.w).map((ch) => el('span.les-ch', ch)));
     const card = readCard(ctx, letters, () => target.w, 'les-wordcard');
     ctx.stage.appendChild(card);
@@ -1026,6 +1040,8 @@
       WORDS.forEach((x) => {
         add(x.w);
         add(`Das Bild heißt ${x.w}.`);
+        const inf = LT.vocab && LT.vocab.info(x);
+        if (inf) add(LT.vocab.sentence(inf)); // Wort-Einführung
         if (!/^(sch|ch|ei|ai|au|eu|äu|ie)/i.test(x.w)) add(`${x.w} fängt mit ${x.w[0].toUpperCase()} an.`);
       });
       GROUPS.forEach((g) => g.w.forEach(([t]) => g.w.forEach(([o]) => { if (o !== t) add(wordContrast(wordObj(t), wordObj(o))); })));
@@ -1094,10 +1110,19 @@
 
     async task(ctx) {
       const lv = lvOf(ctx);
+      if (ctx.index === 0) { introduced = new Set(); l3off = U.randInt(0, 2); }
       ctx.stage.classList.add('les-stage');
+      // Wort-Einführung als Allererstes (kein await davor): Bildnamen der Auswahl in gemischter Reihenfolge,
+      // BEVOR das Lesewort erscheint. Das Lesewort selbst wird nie vorgelesen (Lesen ist die Aufgabe).
+      let pre = null;
+      if (lv === 1 || lv === 6) {
+        pre = pickWord(ctx, lv);
+        await LT.vocab.introduceMany(ctx, U.shuffle(pre.opts.slice()));
+        if (!ctx.active) return;
+      }
       await levelIntro(ctx, lv);
       if (!ctx.active) return;
-      if (lv === 1 || lv === 6) return wordTask(ctx, lv);
+      if (pre) return wordTask(ctx, lv, pre);
       if (lv === 2) return sentTask(ctx);
       if (lv === 3) {
         // Mal-Aufträge nur, wenn Stufe 3 die eigentliche Stufe ist (nicht als Knobel-Aufgabe)

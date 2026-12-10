@@ -73,10 +73,10 @@
    * Einführungsflut bei Altprofilen. Läuft einmal (vocabVersion), danach nur noch Bereinigung.
    */
   function migrateVocab(p) {
-    const clean = {};
+    const clean = Object.create(null); // prototypsicher ('__proto__', 'constructor' sind normale Schlüssel)
     const src = p.vocab && typeof p.vocab === 'object' && !Array.isArray(p.vocab) ? p.vocab : {};
     Object.keys(src).forEach((k) => {
-      const v = src[k];
+      const v = Object.prototype.hasOwnProperty.call(src, k) ? src[k] : null;
       const key = vocabKey(k);
       if (!key || !v || typeof v !== 'object') return;
       clean[key] = { n: Math.max(1, Math.round(Number(v.n) || 1)), t: Number(v.t) || 0 };
@@ -91,7 +91,7 @@
           // nur Wörter (Buchstaben/Zahlen/Paare sind keine Bildwörter), die schon einmal richtig waren
           if (!it || !(it.b >= 1) || !/^[A-Za-zÄÖÜäöüß]{2,}$/.test(k)) return;
           const key = vocabKey(k);
-          if (!clean[key]) clean[key] = { n: Math.max(1, it.n || 1), t: it.t || 0 };
+          if (!Object.prototype.hasOwnProperty.call(clean, key)) clean[key] = { n: Math.max(1, it.n || 1), t: it.t || 0 };
         });
       });
       p.vocabVersion = 1;
@@ -375,7 +375,13 @@
   P.VOCAB_MAX = VOCAB_MAX;
   P.vocab = function () {
     const p = P.profile;
-    if (!p.vocab || typeof p.vocab !== 'object') p.vocab = {};
+    const v = p.vocab;
+    if (!v || typeof v !== 'object' || Array.isArray(v)) p.vocab = Object.create(null);
+    else if (Object.getPrototypeOf(v) !== null) { // z. B. von Hand gesetztes {}: prototypsicher umbauen
+      const m = Object.create(null);
+      Object.keys(v).forEach((k) => { m[k] = v[k]; });
+      p.vocab = m;
+    }
     return p.vocab;
   };
 

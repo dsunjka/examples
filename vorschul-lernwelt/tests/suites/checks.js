@@ -2169,6 +2169,25 @@ async function vocabUnit(env) {
     P.load();
     o.migOnce = Object.keys(P.profile.vocab).length;
     P.reset();
+    // Kern-Härtung: Prototyp, Schlüssel, info ohne undefined-Überschreibung, introduceMany
+    P.reset();
+    o.proto = [V.isMet('constructor'), V.isMet('__proto__'), V.isMet('toString')];
+    V.markMet('__proto__'); V.markMet('constructor');
+    o.proto2 = [V.isMet('__proto__'), V.isMet('constructor'), Object.getPrototypeOf(P.vocab()) === null, ({}).polluted === undefined, Object.getPrototypeOf({}) === Object.prototype];
+    P.profile.vocab = {}; // von Hand gesetztes Objekt wird prototypsicher
+    V.markMet('__proto__');
+    o.proto3 = [Object.getPrototypeOf(P.vocab()) === null, V.isMet('__proto__'), Object.keys(P.profile.vocab).join(',')];
+    P.save(true);
+    P.importJSON('{"games":{},"vocab":{"__proto__":{"n":2,"t":5},"Hund":{"n":1,"t":1}},"vocabVersion":1}');
+    o.proto4 = [V.isMet('hund'), V.isMet('__proto__'), ({}).n === undefined, V.isMet('toString')];
+    P.reset();
+    o.keyOne = V.key === P.vocabKey;
+    const hd = V.info({ w: 'Hund', e: undefined, a: undefined, s: undefined });
+    o.undef = [hd && hd.a, hd && hd.s.join('-'), hd && !hd.plural];
+    const hd2 = V.info({ w: 'Hund', e: '🐶' });
+    o.noPlural = [hd2.a, hd2.plural, V.info({ w: 'Erdbeeren', e: '🍓' }).plural];
+    o.many = typeof V.introduceMany === 'function';
+    P.reset();
     // Texte
     const tx = V.speechTexts();
     o.texts = [tx.length > 100, tx.includes('Das ist der Hund.'), tx.every((t) => /^(Das (ist|sind) |\S+ fängt mit )/.test(t))];
@@ -2189,6 +2208,8 @@ async function vocabUnit(env) {
   add('portion: zu wenige bekannte (neues Kind) → mehr einfache Wörter zugelassen, nicht den ganzen Pool', q.a4 === 9 && q.a2 === 15 && q.a3 === 15 && q.a2unk === 3, JSON.stringify(q));
   add('portion: einfache Wörter (1 Silbe) vor langen', q.easy, JSON.stringify(q));
   add('Altprofil-Migration: gekonnte Wörter bekannt, Fehlversuche/Zahlen/ungesehene nicht; einmalig; Einführung an', r.mig.hund && !r.mig.katze && !r.mig.banane && !r.mig.seven && r.mig.ver === 1 && r.mig.setting === true && r.migOnce === 0, JSON.stringify([r.mig, r.migOnce]));
+  add('prototypsicher: constructor/__proto__/toString nicht „bekannt“, kein Prototyp-Eingriff, Import sicher', r.proto.every((x) => !x) && r.proto2.every(Boolean) && r.proto3[0] && r.proto3[1] && r.proto3[2] === '__proto__' && r.proto4[0] && r.proto4[1] && r.proto4[2] && !r.proto4[3], JSON.stringify([r.proto, r.proto2, r.proto3, r.proto4]));
+  add('info: fehlender Artikel/undefined überschreibt Lexikon nicht (kein Plural), Schlüssel nur in progress.vocabKey, introduceMany da', r.keyOne && r.undef[0] === 'der' && r.undef[1] === 'Hund' && r.undef[2] && r.noPlural[0] === 'der' && r.noPlural[1] === false && r.noPlural[2] === true && r.many, JSON.stringify([r.keyOne, r.undef, r.noPlural, r.many]));
   add('speechTexts: ganze Sätze „Das ist …“ / „… fängt mit … an.“', r.texts.every(Boolean), JSON.stringify(r.texts));
 
   // ---- Spiel (silben) mit &words=1
@@ -2274,8 +2295,52 @@ async function vocabUnit(env) {
     o.demoOrder = iIntro >= 0 && (iDemo < 0 || iIntro < iDemo);
     o.demoRound = P.game('silben').tasks + '/' + LT.games.silben.rounds;
     LT.test.demo(false);
+    // 6. Stufe 5 (Bildauswahl): Einführung für Ziel und Ablenker, max. 3 neue, je Wort einmal, Zähler unberührt
+    E.stop(); await sleep(200);
+    P.reset(); said.length = 0;
+    let pScenes = 0, pMax = 0;
+    const mo2 = new MutationObserver((ms) => ms.forEach((m) => m.addedNodes.forEach((n) => { if (n.classList && n.classList.contains('vocab-intro')) pScenes++; })));
+    mo2.observe(document.body, { subtree: true, childList: true });
+    LT.test.start('silben', 5);
+    o.pickEnded = await solveRest(30000);
+    mo2.disconnect();
+    document.querySelectorAll('.overlay').forEach((x) => x.remove());
+    const pIntro = said.filter((t) => /^Das (ist (der|die|das)|sind) \S+\.$/.test(t));
+    const pQ = said.findIndex((t) => /^Welches Wort hat /.test(t));
+    o.pick = { intro: pIntro.length, unique: new Set(pIntro).size === pIntro.length, scenes: pScenes, met: Object.keys(P.profile.vocab).length, before: pIntro.length > 0 && said.indexOf(pIntro[0]) < pQ, tasks: P.game('silben').tasks, stars: P.profile.stars };
+    // erste Aufgabe: höchstens 3 Szenen vor der ersten Frage
+    o.pick.first = said.slice(0, pQ < 0 ? said.length : pQ).filter((t) => /^Das (ist|sind) \S+/.test(t)).length;
+    // 7. Antippen: Szene endet erst nach dem Ende von Flos Wiederholung
+    E.stop(); await sleep(200);
+    P.reset(); said.length = 0;
+    const endAt = []; LT.speech.on('end', () => endAt.push(performance.now()));
+    LT.test.start('silben', 1);
+    const t1 = performance.now();
+    while (!document.querySelector('.vocab-pic') && performance.now() - t1 < 3000) await sleep(5);
+    const pic = document.querySelector('.vocab-pic');
+    let tapOk = false;
+    if (pic) {
+      // warten, bis Flo mit dem ersten Satz fertig ist (Tippen vorher wird ignoriert)
+      const w0 = performance.now();
+      while (performance.now() - w0 < 3000 && !said.length) await sleep(5);
+      await sleep(30);
+      const n0 = said.length;
+      pic.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+      await sleep(5);
+      const box = document.querySelector('.vocab-intro');
+      let gone = null;
+      const w1 = performance.now();
+      while (performance.now() - w1 < 4000) { if (!document.querySelector('.vocab-intro') || document.querySelector('.vocab-intro') !== box) { gone = performance.now(); break; } await sleep(2); }
+      tapOk = gone != null && said.length > n0 && endAt.length > 0 && endAt[endAt.length - 1] <= gone + 5;
+      o.tap = [said.length - n0, gone != null, endAt.length];
+    }
+    o.tapOk = tapOk;
+    E.stop(); await sleep(200);
     return o;
   });
+  add('Spiel silben Stufe 5 (Bildauswahl): Einführung vor der Frage, je Wort einmal, gemerkt, Aufgaben/Sterne unberührt', g.pickEnded && g.pick.intro > 0 && g.pick.unique && g.pick.scenes === g.pick.intro && g.pick.met === g.pick.intro && g.pick.before && g.pick.tasks === 5, JSON.stringify(g.pick));
+  add('Spiel silben Stufe 5: erste Aufgabe stellt höchstens 3 neue Wörter vor', g.pick.first >= 1 && g.pick.first <= 3, JSON.stringify(g.pick));
+  add('Einführung: nach dem Antippen endet die Szene erst nach Flos Wiederholung', g.tapOk, JSON.stringify(g.tap));
   add('Spiel silben &words=1: Einführung aktiv, Runde läuft durch', g.enabled && g.ended && g.scenes > 0 && g.cards === g.scenes, JSON.stringify([g.enabled, g.ended, g.scenes, g.cards]));
   add('Spiel silben: ctx.say mit ganzem Satz „Das ist der/die/das X.“, einmal je Wort, vor der Aufgabe', g.intro > 0 && g.unique && g.matches && g.before && g.noDouble, JSON.stringify([g.intro, g.unique, g.matches, g.before, g.noDouble]));
   add('Spiel silben: eingeführte Wörter gemerkt (je Satz ein Wort), Bühne danach leer, Einführung zählt nicht als Aufgabe', g.met === g.intro && g.left === 0 && g.results === 5, JSON.stringify([g.met, g.left, g.results]));
@@ -2283,6 +2348,60 @@ async function vocabUnit(env) {
   add('Spiel silben: Elternschalter aus → keine Einführung, nichts gemerkt', g.offIntro === 0 && g.offMet === 0, JSON.stringify([g.offIntro, g.offMet]));
   add('Spiel silben: Abbruch mitten in der Szene (nichts gemerkt, nichts läuft weiter)', g.sawScene && g.abortMet === 0 && g.abortQuiet, JSON.stringify([g.sawScene, g.abortMet, g.abortQuiet, g.dbg]));
   add('Spiel silben: Einführung vor dem Vormachen, volle Runde danach', g.demoPlanned && g.demoEnded && g.demoOrder && g.demoRound === '5/5', JSON.stringify([g.demoPlanned, g.demoEnded, g.demoOrder, g.demoRound]));
+
+  // ---- Restliche sprache1-Spiele (anlaut, roboter, reime) mit &words=1
+  page = await boot(env, { url: env.url('/index.html?test&words=1') });
+  page.on('pageerror', (e) => errs.push(String(e)));
+  const rest = await page.evaluate(async () => {
+    const E = LT.engine, P = LT.progress, V = LT.vocab, res = [];
+    const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+    const said = [];
+    LT.speech.on('start', (t) => said.push(t));
+    const SENT = /^Das (ist (der|die|das)|sind) \S+\.$/;
+    const solveRest = async (ms = 30000) => {
+      const t0 = performance.now();
+      while (performance.now() - t0 < ms) {
+        const st = LT.test.state();
+        if (st.ended) return true;
+        if (st.hasMark) document.querySelector('[data-test-correct]').dispatchEvent(new MouseEvent('click', { bubbles: true }));
+        else if (st.hasSolver) LT.test.solve();
+        await sleep(20);
+      }
+      return false;
+    };
+    for (const [id, lv] of [['anlaut', 1], ['anlaut', 3], ['anlaut', 5], ['roboter', 1], ['roboter', 3], ['roboter', 4], ['reime', 1], ['reime', 3], ['reime', 5]]) {
+      E.stop(); await sleep(150);
+      P.reset(); said.length = 0;
+      let scenes = 0, cards = 0;
+      const mo = new MutationObserver((ms) => ms.forEach((m) => m.addedNodes.forEach((n) => { if (n.classList && n.classList.contains('vocab-intro')) { scenes++; if (n.querySelector('.big-emoji') && n.querySelector('button.vocab-pic')) cards++; } })));
+      mo.observe(document.body, { subtree: true, childList: true });
+      LT.test.start(id, lv);
+      const ended = await solveRest();
+      mo.disconnect();
+      document.querySelectorAll('.overlay').forEach((x) => x.remove());
+      const intro = said.filter((t) => SENT.test(t));
+      let lead = 0;
+      while (lead < said.length && SENT.test(said[lead])) lead++;
+      const met = Object.keys(P.profile.vocab);
+      res.push({
+        id, lv, ended, intro: intro.length, scenes, cards, lead, met: met.length,
+        unique: new Set(intro).size === intro.length,
+        matches: intro.every((t) => met.includes(t.replace(/^Das (?:ist (?:der|die|das)|sind) /, '').replace(/\.$/, '').toLowerCase())),
+        // kein Anlaut-/Silben-/Reim-Hinweis in der Einführung (die Einführung ist nur Bild + „Das ist …“)
+        hintFree: !said.slice(0, lead).some((t) => /fängt|reimt|…/.test(t)),
+        articled: id !== 'reime' || intro.every((t) => /^Das ist (der|die|das) /.test(t)),
+        left: document.querySelectorAll('.vocab-intro').length,
+        tasks: P.game(id).tasks, rounds: LT.games[id].rounds, stars: P.profile.stars,
+      });
+    }
+    E.stop(); await sleep(150);
+    return res;
+  });
+  rest.forEach((r) => {
+    add(`Spiel ${r.id} Stufe ${r.lv} &words=1: Einführung vor der Frage (ganzer Satz „Das ist …“), je Wort einmal, gemerkt, erste Aufgabe höchstens 3`,
+      r.ended && r.intro > 0 && r.unique && r.matches && r.scenes === r.intro && r.cards === r.scenes && r.met === r.intro && r.lead >= 1 && r.lead <= 3 && r.hintFree && r.articled, JSON.stringify(r));
+    add(`Spiel ${r.id} Stufe ${r.lv} &words=1: Aufgabenzähler = Rundenlänge (Einführung zählt nicht), Bühne leer`, r.left === 0 && r.tasks === r.rounds, JSON.stringify([r.left, r.tasks, r.rounds, r.stars]));
+  });
 
   // ---- Testmodus ohne &words=1: Einführung aus (Spiele-Tests bleiben schnell)
   page = await boot(env);
@@ -2320,6 +2439,8 @@ module.exports = {
       ['unit', { name: 'unit', run: unit }],
       ['unit', { name: 'unlock', run: unlockUnit }],
       ['unit', { name: 'vocab', run: vocabUnit }],
+      ['unit', { name: 'vocab-sprache2', run: (env) => require('./vocab-sprache2')(env, { boot }) }],
+      ['unit', { name: 'vocab-deutsch1', run: (env) => require('./vocab-deutsch1')(env, { boot }) }],
       ['data', { name: 'unlock-data', run: unlockData }],
       ['storage', { name: 'storage', run: storage }],
       ['embed', { name: 'embed', run: embed }],

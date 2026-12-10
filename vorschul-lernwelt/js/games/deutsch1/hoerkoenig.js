@@ -37,6 +37,10 @@
          Ablenker „altes Wort“ und „gleicher Anfang“ mit eigener Erklärung
        1. Fehler: erklären, was an der Wahl nicht passt; 2.: Strategie
        („Sprich ganz langsam, wie eine Schnecke“); 3.: Flo macht es vor.
+   - Wort-Einführung (LT.vocab): Das Bild-Wort der Aufgabe stellt Flo vorher einmal vor („Das ist die Maus.“ –
+     nur Bild und ganzer Satz, KEIN Anlaut- und Silbenhinweis: der Laut ist die Aufgabe). Eingeführt wird
+     das Wort auf der Karte (Stufe 1, 2, 5; Stufe 3/4: das Ausgangswort mit Bild). Die Auswahlbilder werden
+     beim Antippen ohnehin benannt. Reihenfolge je Aufgabe: Einführung → (ggf. Stufenansage) → Frage.
    - Lerninhalte (ctx.item): „Maus: S“, „Hut: U“, „Laute: Affe“,
      „Reis ohne R“, „Maus zu Haus“, „Hase lang?“.
    ========================================================================== */
@@ -354,6 +358,29 @@ Messer|🔪|e|K
   const proc = (ctx, normal, process) => (ctx.wrongCount === 0 && U.chance(0.3) ? process : normal);
   const nameOf = (w) => SPOKEN[w] || w;
 
+  /* Wort-Einführung: Artikel für Bildwörter, die nicht im Lexikon stehen („Das ist die Blume.“) */
+  const ART_FB = {
+    Arm: 'der', Bein: 'das', Blume: 'die', Boot: 'das', Fee: 'die', Hand: 'die', Herz: 'das', Kran: 'der', Lama: 'das',
+    Lupe: 'die', Messer: 'das', Mund: 'der', Nase: 'die', Pirat: 'der', Reis: 'der', Sofa: 'das', Tasse: 'die', Tee: 'der',
+    Turm: 'der', Zahn: 'der', Zelt: 'das', Kreis: 'der', Tor: 'das', Ohr: 'das', Ziegel: 'der', Dose: 'die', Rad: 'das',
+    Bad: 'das', Tasche: 'die', Flasche: 'die', Schein: 'der',
+  };
+  /** Wortobjekt für LT.vocab (Bild des Spiels, Artikel aus Lexikon oder ART_FB). */
+  const vw = (w, e) => (e && w ? { w, e, a: ART_FB[w] } : null);
+  /** Stufenansage, die erst NACH der Wort-Einführung kommt (die Einführung ist das Allererste in task()). */
+  let pendingIntro = null;
+  /** Wort-Einführung (Bild + „Das ist …“), danach die Ansage der neuen Stufe. false = Spiel abgebrochen. */
+  async function opening(ctx, word) {
+    if (word) await LT.vocab.introduce(ctx, [word]);
+    if (!ctx.active) return false;
+    if (pendingIntro != null) {
+      const lv = pendingIntro;
+      pendingIntro = null;
+      await ctx.say(INTRO[lv]);
+    }
+    return ctx.active;
+  }
+
   /* ------------------------------------------------------------------
      Bausteine
      ------------------------------------------------------------------ */
@@ -481,6 +508,7 @@ Messer|🔪|e|K
     const pool = WHERE.filter((t) => t.pos === want && (lv >= 2 || !t.x.toks[t.i].v || t.pos === 'Anfang'));
     const t = ctx.item(pool, (q) => q.key, { avoid: 4 });
     const x = t.x;
+    if (!(await opening(ctx, vw(x.w, x.e)))) return;
     const L = disp(t.c);
     const Ls = sayL(t.c);
     const c = card(x.e, x.w, el('span.hoe-bubble', L));
@@ -514,6 +542,7 @@ Messer|🔪|e|K
   async function vowelTask(ctx) {
     const t = ctx.item(VOWEL_TASKS, (q) => q.key, { avoid: 4 });
     const x = t.x;
+    if (!(await opening(ctx, vw(x.w, x.e)))) return;
     const V = t.v.toUpperCase();
     const row = boxes(x.toks.length, t.i);
     const c = card(x.e, x.w, row);
@@ -552,6 +581,7 @@ Messer|🔪|e|K
     if (U.chance(0.5) && pool.some((t) => t.x.letters !== t.n)) pool = pool.filter((t) => t.x.letters !== t.n);
     const t = ctx.item(pool, (q) => q.key, { avoid: 4 });
     const x = t.x;
+    if (!(await opening(ctx, vw(x.w, x.e)))) return;
     const row = boxes(x.toks.length);
     row.classList.add('hoe-hidden');
     const c = card(x.e, x.w, row);
@@ -614,6 +644,7 @@ Messer|🔪|e|K
     let pool = DELETE;
     if (ctx.flow < 0) pool = DELETE.filter((t) => t.pos === 'Anfang' && !t.nopic);
     const t = ctx.item(pool, (q) => q.key, { avoid: 4 });
+    if (!(await opening(ctx, t.nopic ? null : vw(t.src, PIC[t.src])))) return;
     const D = sayL(t.del);
     const bubble = el('span.hoe-bubble.hoe-del', el('s', disp(t.del)), U.emoji('✂️', 'hoe-sc'));
     const c = card(t.nopic ? null : PIC[t.src], t.src, bubble);
@@ -650,6 +681,7 @@ Messer|🔪|e|K
     if (ctx.flow < 0) pool = SWAP.filter((t) => t.pos === 'Anfang');
     else if (ctx.flow > 0 || U.chance(0.4)) pool = SWAP.filter((t) => t.pos !== 'Anfang');
     const t = ctx.item(pool, (q) => q.key, { avoid: 4 });
+    if (!(await opening(ctx, vw(t.src, PIC[t.src])))) return;
     const A = sayL(t.from);
     const B = sayL(t.to);
     const bubble = el('span.hoe-bubble.hoe-swap', el('span', disp(t.from)), el('span.hoe-arrow', '➜'), el('span.hoe-to', disp(t.to)));
@@ -706,6 +738,7 @@ Messer|🔪|e|K
 
   async function lengthClassify(ctx) {
     const x = ctx.item(LEN, (q) => `${q.w} lang?`, { avoid: 5 });
+    if (!(await opening(ctx, vw(x.w, x.e)))) return;
     const V = x.v.toUpperCase();
     const c = card(x.e, x.w, el('span.hoe-bubble', V));
     ctx.stage.appendChild(c);
@@ -733,6 +766,7 @@ Messer|🔪|e|K
     const vowels = VOWEL5.filter((v) => LEN.some((x) => x.v === v && x.long === wantLong) && LEN.filter((x) => x.v === v && x.long !== wantLong).length >= 3);
     const pool = LEN.filter((x) => x.long === wantLong && vowels.includes(x.v));
     const x = ctx.item(pool, (q) => `${q.w} lang?`, { avoid: 5 });
+    if (!(await opening(ctx, null))) return; // Auswahlbilder werden beim Antippen benannt
     const V = x.v.toUpperCase();
     const nDis = ctx.flow > 0 ? 3 : 2;
     const others = U.sample(LEN.filter((y) => y.v === x.v && y.long !== wantLong), nDis);
@@ -792,6 +826,11 @@ Messer|🔪|e|K
       const add = (...xs) => xs.forEach((x) => out.push(x));
       const where = (pos) => (pos === 'Ende' ? 'am Ende' : pos === 'Mitte' ? 'in der Mitte' : 'am Anfang');
       const heard = (w) => add(`${hear(w)}.`, stretch(w), w, `${w}.`, `${slow(w)}.`);
+      // Wort-Einführung „Das ist die Maus.“
+      const meet = (w, e) => { const inf = LT.vocab && e ? LT.vocab.info(vw(w, e)) : null; if (inf) add(LT.vocab.sentence(inf)); };
+      WORDS.forEach((x) => meet(x.w, x.e));
+      LEN.forEach((x) => meet(x.w, x.e));
+      DELETE.concat(SWAP).forEach((t) => { if (!t.nopic) meet(t.src, PIC[t.src]); });
       WORDS.forEach((x) => heard(x.w));
       WHERE.forEach((t) => {
         const x = t.x;
@@ -856,10 +895,11 @@ Messer|🔪|e|K
     async task(ctx) {
       const lv = ctx.taskLevel;
       if (ctx.index === 0) { introduced = new Set(); offset = U.randInt(0, 2); }
+      // Stufenansage erst in der Aufgabe (nach der Wort-Einführung, die das Allererste ist)
+      pendingIntro = null;
       if (!introduced.has(lv)) {
         introduced.add(lv);
-        await ctx.say(INTRO[lv]);
-        if (!ctx.active) return;
+        pendingIntro = lv;
       }
       if (lv === 1) return whereTask(ctx, 1);
       if (lv === 2) {

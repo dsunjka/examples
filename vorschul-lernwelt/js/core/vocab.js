@@ -9,7 +9,9 @@
    als Einführung (Wiederholung läuft über das vorhandene System ctx.item / dueItems).
 
    Einbindung in ein Spiel (Beispiel: js/games/sprache1/silben.js), am Anfang von task(ctx),
-   BEVOR die Bühne gebaut wird:
+   BEVOR die Bühne gebaut wird.
+   REGEL: introduce/introduceMany ist das ALLERERSTE in task() – kein await davor (nur synchrone
+   Wortwahl wie ctx.item). Sonst startet das Vormachen der Engine (nach ~120 ms) vor der Szene.
 
        const word = chooseWord(ctx, counts);                 // Wort der Aufgabe (Objekt mit w, e, a, s)
        await LT.vocab.introduce(ctx, [word], { syl: true }); // fehlt nichts → kehrt sofort zurück
@@ -38,10 +40,19 @@
                                      und merkt sie. Rückgabe: Anzahl vorgestellter Wörter (0 = nichts zu tun
                                      oder ausgeschaltet). Optionen o: syl (Silben danach, nur ab 2 Silben),
                                      anlaut („M“-Satz „Maus fängt mit M an.“ – nur wenn dieser Satz aufgenommen ist),
-                                     max, keyFn, fallback, force (Einstellung/Testmodus ignorieren).
+                                     max, keyFn, fallback, force (Einstellung/Testmodus ignorieren),
+                                     scenes (Alias für max: höchstens so viele Szenen je Aufruf).
+                                     Nach dem Antippen des Bildes wartet die Szene das Ende von Flos
+                                     Wiederholung ab, bevor sie endet; Pause nach jeder Szene ca. 1,2 s.
                                      Stoppbar: bricht ab, sobald ctx.active false wird (Spielabbruch); das
                                      gerade laufende Wort wird dann NICHT als bekannt gemerkt. Die Bühne ist
                                      danach wieder leer.
+     LT.vocab.introduceMany(ctx, items, o)
+                                     = introduce für eine Auswahlmenge (z. B. Zielbild + Ablenker einer
+                                     Bildauswahl): unbekannte Wörter in der Reihenfolge von items (Ziel zuerst),
+                                     höchstens eine Portion (max, Standard 3) je Aufruf. Wer mehr als 3
+                                     unbekannte Bilder anbietet, tauscht Ablenker vorher gegen bekannte
+                                     (siehe pickTask in silben.js) – sonst bleibt der Rest unvorgestellt.
      LT.vocab.enabled()              Einstellung wordIntro (Elternbereich „Neue Wörter vorstellen“, Standard an)
                                      – im Testmodus (?test) aus, mit &words=1 an.
      LT.vocab.force(on)              Nur Testmodus: Einführung gezielt ein-/ausschalten (null = zurück zur URL).
@@ -67,19 +78,22 @@
   let forced = null; // Testmodus: null = URL entscheidet
 
   const V = {};
-  const vkey = (w) => (P().vocabKey ? P().vocabKey(w) : String(w == null ? '' : w).trim().replace(/\s+/g, ' ').toLowerCase());
+  // Schlüssel-Normalisierung nur an EINER Stelle: LT.progress.vocabKey (progress.js)
+  const vkey = LT.progress.vocabKey;
+  const has = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
   const wordOf = (x) => (x && typeof x === 'object' ? x.w : x);
 
   V.key = vkey;
   V.isMet = (w) => {
     const k = vkey(wordOf(w));
-    return !!k && !!P().vocab()[k];
+    return !!k && has(P().vocab(), k);
   };
   V.markMet = function (w) {
     const k = vkey(wordOf(w));
     if (!k) return;
     const m = P().vocab();
-    const it = m[k] || (m[k] = { n: 0, t: 0 });
+    if (!has(m, k)) m[k] = { n: 0, t: 0 }; // P().vocab() ist ohne Prototyp: auch '__proto__' ist ein normaler Schlüssel
+    const it = m[k];
     it.n++;
     it.t = Date.now();
     const keys = Object.keys(m);
@@ -87,7 +101,7 @@
     P().save();
   };
   V.reset = function () {
-    P().profile.vocab = {};
+    P().profile.vocab = Object.create(null);
     P().save();
   };
 
@@ -113,9 +127,13 @@
     if (!word) return null;
     const lx = (lexIndex() && lexIndex().get(vkey(word))) || null;
     const s1 = LT.s1 && LT.s1.byWord ? LT.s1.byWord[word] : null;
-    const src = Object.assign({}, lx || s1 || {}, fallback || {}, own || {});
+    // nur definierte Felder überschreiben (kein undefined über Lexikon-Daten)
+    const src = {};
+    [lx || s1, fallback, own].forEach((o) => { if (o) Object.keys(o).forEach((k) => { if (o[k] !== undefined && o[k] !== null) src[k] = o[k]; }); });
     if (!src.e) return null;
-    const a = src.a === 'der' || src.a === 'die' || src.a === 'das' ? src.a : '';
+    const isArt = (x) => x === 'der' || x === 'die' || x === 'das';
+    // Artikel fehlt im eigenen Objekt: Lexikon/sprache1 kennen ihn evtl. → kein Plural
+    const a = isArt(src.a) ? src.a : [lx, s1].map((o) => o && o.a).find(isArt) || '';
     const syl = Array.isArray(src.s) && src.s.length ? src.s.slice() : null;
     return { w: word, e: src.e, a, s: syl || [word], hasSyl: !!syl, anlaut: anlautOf(word), plural: !a };
   };
@@ -187,7 +205,7 @@
   /* ---------------- Szene ---------------- */
   V.introduce = async function (ctx, items, o = {}) {
     if (!ctx || (!o.force && !V.enabled())) return 0;
-    const list = V.pending(items, o);
+    const list = V.pending(items, o.scenes != null && o.max == null ? Object.assign({}, o, { max: o.scenes }) : o);
     if (!list.length) return 0;
     const S = LT.s1;
     let n = 0;
@@ -204,6 +222,9 @@
     return n;
   };
 
+  /** Auswahlmenge vorstellen (Bildauswahl): wie introduce – Portion max. 3, Reihenfolge = Reihenfolge von items (Ziel zuerst). */
+  V.introduceMany = (ctx, items, o) => V.introduce(ctx, items, o);
+
   /** Eine Wortszene. false = abgebrochen. */
   async function scene(ctx, inf, o, S, idx) {
     const speak = (t, opts) => ctx.say(t, opts);
@@ -216,12 +237,12 @@
       if (LT.ui.cheer) LT.ui.cheer();
     };
     let talking = false;
-    ctx.listen(pic, 'click', async () => {
+    let tap = null; // laufende Wiederholung nach dem Antippen
+    ctx.listen(pic, 'click', () => {
       if (talking || !ctx.active) return; // Flo spricht gerade: nicht dazwischenreden
       talking = true;
       hop();
-      await speak(V.sentence(inf), { interrupt: true });
-      talking = false;
+      tap = Promise.resolve(speak(V.sentence(inf), { interrupt: true })).catch(() => {}).then(() => { talking = false; });
     });
     try {
       talking = true;
@@ -247,7 +268,16 @@
         if (!ctx.active) return false;
       }
       talking = false;
-      await ctx.sleep(idx === 0 ? 900 : 700); // Zeit zum Antippen; dann geht es von selbst weiter
+      // Zeit zum Antippen (Vorschulkind: großzügig; ctx.sleep wird in der Testbeschleunigung gekürzt)
+      await ctx.sleep(1200);
+      // Wurde angetippt, erst das Sprechen zu Ende lassen (und danach noch kurz Luft), dann geht es weiter
+      while (tap && ctx.active) {
+        const t = tap;
+        await t;
+        if (tap === t) tap = null;
+        else continue;
+        if (ctx.active) await ctx.sleep(500);
+      }
       return ctx.active;
     } finally {
       talking = false;

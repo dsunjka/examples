@@ -40,6 +40,10 @@
      3. → Flo schreibt das Wort vor und zeigt dabei die Strategie (Laut
      sprechen – hören – Buchstaben suchen), danach schreibt das Kind
      es geführt nach (Kachel leuchtet jeweils), ctx.modelShown.
+   - Wort-Einführung (LT.vocab, Stufe 1–4 mit Bild): Vor dem Schreiben stellt Flo das Bildwort vor: Bild und
+     ganzer Satz „Das ist die Oma.“ (Artikel inklusive). Das Schriftbild und die Silben-Buchstaben kommen
+     dabei NIE auf den Bildschirm (Schreiben ist die Aufgabe); die Silben zeigt das Spiel wie bisher erst
+     nach dem Schreiben. Stufe 5 (Diktat ohne Bild) hat keine Einführung.
    - Lerninhalte (ctx.item): das Wort, z. B. „Sofa“, „Brot“, „Fisch“, „mit“.
    ========================================================================== */
 (function () {
@@ -150,6 +154,17 @@
     return level <= 3 ? U.cap(lc(p)) : p;
   }
   const keyOf = (entry, level) => spoken(entry, level);
+  /** Artikel der Stufe-1–3-Bildwörter (Stufe 4 hat ihn im Eintrag; Lexikon kennt viele schon). */
+  const ART_FB = {
+    Oma: 'die', Opa: 'der', Uhu: 'der', Ufo: 'das', Mama: 'die', Papa: 'der', Sofa: 'das', Lama: 'das', Nase: 'die', Dose: 'die',
+    Lupe: 'die', Pirat: 'der', Blume: 'die', Zelt: 'das', Palme: 'die', Tasche: 'die', Kuchen: 'der',
+  };
+  /** Wortobjekt für LT.vocab (nur Bildwörter; Diktat hat kein Bild). */
+  const vocabWord = (entry, level) => {
+    if (level > 4 || !entry.e) return null;
+    const w = spoken(entry, level);
+    return { w, e: entry.e, a: entry.a || ART_FB[w] };
+  };
   const isNoun = (entry) => /^[A-ZÄÖÜ]/.test(entry.t) && !/^[A-ZÄÖÜ-]+$/.test(entry.t);
 
   /** Wort in Laut-Kacheln zerlegen (Lautpakete als eine Kachel), Groß/klein bleibt erhalten. */
@@ -275,6 +290,8 @@
           if (k > 0 && stretchy) add(U.cap(lc(target.slice(0, k).join('')) + lc(soundSay(t))));
         });
         if (entry.s) add(entry.s);
+        const vw = vocabWord(entry, level), inf = vw && LT.vocab && LT.vocab.info(vw);
+        if (inf) add(LT.vocab.sentence(inf)); // Wort-Einführung „Das ist die Oma.“
       }));
       toks.forEach((t) => {
         add(tokenSay(t), `Du hast ${tokenName(t)} genommen, ${tokenSay(t)}.`,
@@ -290,16 +307,22 @@
         for (let i = 1; i < ctx.level; i++) introduced.add(i);
       }
       ctx.stage.classList.add('swk-stage');
-      if (!introduced.has(level)) {
-        introduced.add(level);
-        await ctx.say(INTRO[level]);
-        if (!ctx.active) return;
-      }
       let pool = WORDS[level];
       if (level === 2 && ctx.flow <= 0) pool = pool.filter((x) => plain(x.t).length <= 5);
       if (level === 3 && ctx.flow < 0) pool = pool.filter((x) => plain(x.t).length <= 5);
       if (level === 3 && ctx.flow <= 0) pool = pool.filter((x) => plain(x.t).length <= 6);
       const entry = ctx.item(pool, (x) => keyOf(x, level), { avoid: 4 });
+      // Wort-Einführung als Allererstes (kein await davor): Bild + „Das ist die Oma.“, ohne Schriftbild
+      const vw = vocabWord(entry, level);
+      if (vw) {
+        await LT.vocab.introduce(ctx, [vw]);
+        if (!ctx.active) return;
+      }
+      if (!introduced.has(level)) {
+        introduced.add(level);
+        await ctx.say(INTRO[level]);
+        if (!ctx.active) return;
+      }
       await writeTask(ctx, entry, level);
     },
   });

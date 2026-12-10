@@ -29,6 +29,13 @@
      Stufe mindestens zwei solche Wörter hat; sonst bisheriges Verhalten.
    - Die Stufe zieht innerhalb der Runde nicht über die gewählte Stufe hinaus
      (def.noFlowUp): Eine Reise-Station auf Stufe 1 bringt nie Wörter aus Stufe 2.
+   - Wort-Einführung (LT.vocab): Die Namen der Auswahlbilder lernt das Kind VOR der Aufgabe kennen
+     („Das ist die Oma.“ – nur Bild und Flos Satz, ohne Text, in gemischter Reihenfolge, nicht Zielbild
+     zuerst), also bevor das Lesewort überhaupt auf dem Bildschirm steht. Das geschriebene Zielwort wird
+     NIE vorgelesen (Lesen ist die Aufgabe). Höchstens 3 neue Bilder je Aufgabe (unbekannte Ablenker
+     werden gegen bekannte getauscht); ist nur das Zielbild neu, kommt ein weiteres neues Bild dazu,
+     damit die Einführung die Lösung nicht verrät. SVG-Bilder (Esel) sind nicht einführbar.
+     Stufe 4 (Bild → Wort) braucht keine Einführung: Flo benennt das Bild ohnehin im Aufgabensatz.
    ========================================================================== */
 (function () {
   'use strict';
@@ -74,6 +81,8 @@
       ['SEI-FE', '🧼'], ['PA-PA-GEI', '🦜'],
     ],
   };
+  /** Artikel für Bildwörter, die nicht im Lexikon stehen (für „Das ist die Mama.“). */
+  const ART_FB = { Mama: 'die', Tor: 'das', Lupe: 'die', Palme: 'die', Auge: 'das', Sofa: 'das' };
   const WORDS = {};
   Object.keys(RAW).forEach((lv) => {
     WORDS[lv] = RAW[lv].map(([t, e, svg]) => ({ t, e, svg, plain: S2.plain(t), say: S2.spoken(t) }));
@@ -133,6 +142,30 @@
     return res;
   }
 
+  /** Wortobjekt für LT.vocab („Oma“, Emoji des Bildes); SVG-Bilder sind nicht einführbar. */
+  const vWord = (w) => (w.svg ? null : { w: w.say, e: w.e, a: ART_FB[w.say] });
+  /** Einführbare (noch unbekannte) Bildwörter. */
+  const unmet = (words) => LT.vocab.pending(words.map(vWord).filter(Boolean), { max: 99 });
+  /** Bilder für die Auswahl so wählen, dass höchstens 3 neu sind und die Einführung die Lösung nicht verrät. */
+  function steerIntro(target, others, pool) {
+    if (!LT.vocab.enabled()) return others;
+    const used = () => [target, ...others];
+    const free = (w) => !used().some((x) => x === w || x.e === w.e || x.plain === w.plain);
+    // zu viele neue Ablenker (nicht der erste, ähnliche): gegen bekannte tauschen
+    for (let i = others.length - 1; i > 0 && unmet(used()).length > 3; i--) {
+      if (!unmet([others[i]]).length) continue;
+      const known = pool.filter((w) => free(w) && !w.svg && !unmet([w]).length);
+      if (known.length) others[i] = U.pick(known);
+    }
+    // nur das Zielbild ist neu: ein weiteres neues Bild dazu (sonst verrät die Einführung die Lösung)
+    const fresh = unmet(used());
+    if (fresh.length === 1 && vWord(target) && unmet([target]).length && others.length > 1) {
+      const novel = pool.filter((w) => free(w) && !w.svg && unmet([w]).length);
+      if (novel.length) others[others.length - 1] = U.pick(novel);
+    }
+    return others;
+  }
+
   /** Großes Lesewort in einer Karte; Antippen startet den Lesefinger. */
   function wordCard(ctx, text) {
     const word = S2.wordNode(text, { cls: 'lesen-big' });
@@ -180,8 +213,12 @@
     const target = ctx.item(letterPool(ctx, pool, (w) => [w.plain]) || targetPool(pool), (w) => w.say, { avoid: 6 });
     // Knobel-Aufgabe auf Stufe 3 (Stufe 4 ist eine andere Aufgabenart): ein Bild mehr
     const nDis = level === 1 ? 1 : level === 3 && ctx.flow > 0 && ctx.level === 3 ? 3 : 2;
-    const others = pickDistractors(target, pool, nDis);
+    const others = steerIntro(target, pickDistractors(target, pool, nDis), pool);
     const multi = target.t.includes('-');
+    // Wort-Einführung ganz am Anfang (kein await davor): Bildnamen aller Auswahlbilder in gemischter
+    // Reihenfolge, BEVOR das Lesewort erscheint. Das Zielwort selbst wird nicht vorgelesen.
+    await LT.vocab.introduceMany(ctx, U.shuffle([target, ...others]).map(vWord).filter(Boolean));
+    if (!ctx.active) return;
     const { word } = wordCard(ctx, target.t);
 
     const first = ctx.index === 0 && level === 1;
@@ -306,6 +343,9 @@
         add(w.say);
         sylls(w.t);
         add(`Das Bild heißt ${w.say}.`);
+        // Wort-Einführung „Das ist die Oma.“ (Bildname, nicht das Lesewort)
+        const iw = vWord(w), inf = iw && LT.vocab && LT.vocab.info(iw);
+        if (inf) add(LT.vocab.sentence(inf));
         if (!PACK_START.test(w.plain)) add(`${w.say} fängt mit ${w.plain[0]} an.`);
       }));
       REVERSE.forEach((w) => {

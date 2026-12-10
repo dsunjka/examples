@@ -31,6 +31,9 @@
      richtig?“) + gezielter Denkanstoß, falsche Wagen fahren zurück,
      2. nächste passende Karte leuchtet + Strategie, 3. Flo spricht den Satz
      vor und zeigt Karte für Karte.
+   - Wort-Einführung (LT.vocab): Beim Satzbauen (Stufe 1, 2, 4 Satz/Frage) stellt Flo neue Namenwörter des
+     Satzes vorher vor (Bild + „Das ist der Hund.“, höchstens 3, nie die Satzwörter vorgelesen). Beim
+     Namenwörter-Finden, Satzzeichen und Fehler-Finden entfällt sie (verriete die Lösung).
    - Lerninhalte (ctx.item): der richtige Satz, z. B. „Flo isst Eis.“ oder
      „Isst Flo Eis?“; Stufe 4a Satz + „/ Namenwörter“; Stufe 5 Satz + Fehlerart
      („Der Hund bellt. / Namenwort“).
@@ -194,21 +197,27 @@
   /* ==========================================================================
      Bauen (Stufe 1, 2, 4)
      ========================================================================== */
-  async function buildTask(ctx, level) {
-    let target;
+  /** Satzwahl (synchron, damit die Wort-Einführung das Allererste in task() sein kann). */
+  function pickBuild(ctx, level) {
+    if (level <= 2) return ctx.item(level === 1 ? L1 : L2, (x) => sentenceOf(x.w, '.'), { avoid: 5 });
+    let pool = L4POOL;
+    if (ctx.flow < 0) pool = L4POOL.filter((x) => x.w.length === 3);
+    return ctx.item(pool, (x) => x.key, { avoid: 5 });
+  }
+  /** Neue Inhaltswörter des Satzes (Namenwörter mit Bild) stellt Flo vorher vor: nur Bild + „Das ist der Hund.“,
+      höchstens 3. Namen (Flo, Mia) und Mehrzahlformen ohne Bild bleiben außen vor. */
+  const meet = (ctx, words) => LT.vocab.introduce(ctx, words.filter(isNounBase));
+
+  async function buildTask(ctx, level, target) {
     let valid;
     let cardWords;
     let mode = null;
     let picture;
     if (level <= 2) {
-      target = ctx.item(level === 1 ? L1 : L2, (x) => sentenceOf(x.w, '.'), { avoid: 5 });
       valid = [target.w].concat(target.alt || []);
       cardWords = target.w.slice();
       picture = target.e;
     } else {
-      let pool = L4POOL;
-      if (ctx.flow < 0) pool = L4POOL.filter((x) => x.w.length === 3);
-      target = ctx.item(pool, (x) => x.key, { avoid: 5 });
       mode = target.mode;
       valid = [target.w].concat(target.alt || []);
       cardWords = target.cards.slice();
@@ -780,6 +789,8 @@
         if (!isNounBase(w)) add(`${l} ist klein geschrieben.`, `${C} ist kein Namenwort.`);
         if (DISTRACT.includes(w)) add(`Das Wort ${w} passt nicht in diesen Satz.`);
         if (isNounBase(w)) {
+          const inf = LT.vocab && LT.vocab.info(w);
+          if (inf) add(LT.vocab.sentence(inf)); // Wort-Einführung
           add(`${artOf(w)} ${w}.`, `${w} ist ein Namenwort.`, `Man kann sagen: ${artOf(w)} ${w}.`, `Hör mal: ${artOf(w)} ${w}.`,
             `${w} ist ein Namenwort und groß geschrieben.`);
         } else if (BEGLEITER.includes(w)) {
@@ -801,14 +812,22 @@
       // Stufe 4 wechselt ab: Namenwörter (Artikelprobe, zuerst) und Frage/Erzählsatz bauen
       const noun = level === 4 && ctx.index % 2 === 0;
       const ik = noun ? '4n' : level;
+      // Wortwahl synchron, Wort-Einführung als Allererstes (kein await davor); nur beim Satzbauen (Stufe 1, 2, 4 Satz):
+      // beim Namenwörter-Suchen und Fehler-Finden würde sie die Lösung verraten.
+      const build = level <= 2 || (level === 4 && !noun);
+      const target = build ? pickBuild(ctx, level) : null;
+      if (target) {
+        await meet(ctx, target.w);
+        if (!ctx.active) return;
+      }
       if (!introduced.has(ik)) {
         introduced.add(ik);
         await ctx.say(INTRO[ik]);
         if (!ctx.active) return;
       }
-      if (level <= 2) return buildTask(ctx, level);
+      if (level <= 2) return buildTask(ctx, level, target);
       if (level === 3) return punctTask(ctx);
-      if (level === 4) return noun ? nounTask(ctx) : buildTask(ctx, 4);
+      if (level === 4) return noun ? nounTask(ctx) : buildTask(ctx, 4, target);
       return fixTask(ctx);
     },
   });

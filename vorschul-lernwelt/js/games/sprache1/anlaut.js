@@ -74,6 +74,15 @@
     return out;
   }
   const wordOf = (L, avoid = []) => U.pick(FAM[L].filter((x) => !avoid.includes(x)));
+  /* Wort-Einführung (LT.vocab): Mit Einführung bevorzugt Wörter, die das Kind schon kennt – so kommen je Aufgabe
+     höchstens drei neue Bilder vor (Ziel und Reimbild zuerst). Im Testmodus ohne &words=1 unverändert zufällig. */
+  const V = LT.vocab;
+  const preferKnown = (cand) => {
+    if (!V.enabled()) return cand;
+    const k = cand.filter((x) => V.isMet(x.w));
+    return k.length ? k : cand;
+  };
+  const wordOfK = (L, avoid = []) => U.pick(preferKnown(FAM[L].filter((x) => !avoid.includes(x))));
   /** Ist der Satz als Ganzes aufgenommen? (ohne geladene Stimme: ja) */
   function recorded(text) {
     const V = LT.voice;
@@ -85,7 +94,7 @@
   function keyWordOf(L, avoid) {
     const cand = FAM[L].filter((x) => !avoid.includes(x));
     const rec = cand.filter((x) => recorded(`${L} wie ${x.w}`) && recorded(`Das ist das ${L}, wie ${x.w}.`));
-    return U.pick(rec.length ? rec : cand);
+    return U.pick(preferKnown(rec.length ? rec : cand));
   }
 
   const INTRO = {
@@ -126,7 +135,11 @@
     } else {
       disLetters = clearContrasts(T, lv === 1 ? 1 : 2, CONS);
     }
-    const dis = disLetters.map((L) => wordOf(L));
+    const dis = disLetters.map((L) => wordOfK(L));
+    // Wort-Einführung: Bild + Artikel + Wort („Das ist der Mond.“) – OHNE Anlaut-Hinweis (der Anlaut ist die Aufgabe).
+    // Reihenfolge: Zielbild und Lösung nie direkt hintereinander (ein Ablenker dazwischen); mehr als 3 neue werden nicht gezeigt.
+    await V.introduceMany(ctx, [prompt, dis[0], match].concat(dis.slice(1)));
+    if (!ctx.active) return;
     const card = S.card(prompt);
     ctx.stage.appendChild(card);
     const items = [match].concat(dis).map((x) => ({ content: x.e, say: x.w, correct: x === match, x }));
@@ -205,7 +218,12 @@
       && recorded(`${x.w} fängt mit ${T} an. ${T} wie ${x.w}!`) && recorded(`${x.w} fängt anders an.`))) || wordOf(T)) : wordOf(T);
     // Schlüsselwort je Buchstabe („M wie Mond“) – nie das gefragte Wort selbst
     const key = {};
-    [T].concat(others).forEach((L) => { key[L] = pack ? keyWordOf(L, [prompt]) : wordOf(L, [prompt]); });
+    [T].concat(others).forEach((L) => { key[L] = pack ? keyWordOf(L, [prompt]) : wordOfK(L, [prompt]); });
+    // Wort-Einführung: gefragtes Wort und (Stufe 3) die Schlüsselbilder an den Buchstaben – ohne Anlaut-Hinweis;
+    // das Schlüsselbild des Ziels steht nie direkt hinter dem gefragten Wort
+    const introList = lv === 3 ? [prompt, key[others[0]], key[T]].concat(others.slice(1).map((L) => key[L])) : [prompt];
+    await V.introduceMany(ctx, introList);
+    if (!ctx.active) return;
 
     // Ohne geschriebenes Wort: Sonst könnte das Kind den ersten Buchstaben
     // einfach optisch vergleichen, statt auf den Anlaut zu hören.
@@ -256,6 +274,9 @@
       const out = [];
       const add = (t) => { if (t && !out.includes(t)) out.push(t); };
       add('Das klingt am Anfang anders.');
+      // Wort-Einführung: „Das ist der Mond.“ für alle Bildwörter dieses Spiels
+      LT.vocab.speechTexts().forEach(add);
+      S.words.forEach((x) => { const inf = LT.vocab.info(x); if (inf) add(LT.vocab.sentence(inf)); });
       LETTERS.forEach((L) => FAM[L].forEach((x) => {
         const w = x.w;
         add(`${w}.`);

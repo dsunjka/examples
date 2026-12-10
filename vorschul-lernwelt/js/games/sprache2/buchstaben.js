@@ -88,6 +88,17 @@
   const ANLAUT_WORDS = [];
   Object.keys(ANLAUT).forEach((L) => ANLAUT[L].forEach(([e, w]) => ANLAUT_WORDS.push({ L, e, w })));
   const ANLAUT_LETTERS = Object.keys(ANLAUT);
+
+  /* ---------------- Wort-Einführung (LT.vocab) ----------------
+     Bildwörter (Anlauttabelle, Anlautwörter) stellt Flo einmal vor („Das ist die Maus.“),
+     BEVOR sie in einer Aufgabe gefragt werden – ohne Silben und ohne Anlaut (das ist die Aufgabe).
+     Artikel für Wörter, die weder im Lexikon noch in der Anlauttabelle stehen: */
+  const ART_FB = { Herz: 'das', Sofa: 'das' };
+  /** Wortobjekt für LT.vocab; SVG-Bilder (Qualle, Xylofon, Yo-Yo) ohne Emoji sind nicht einführbar. */
+  const vWord = (w, e, a) => ({ w, e, a: a || ART_FB[w] });
+  const entryWord = (entry) => (entry && entry.e ? vWord(entry.w, entry.e, entry.a) : null);
+  /** Einführung ganz am Anfang der Aufgabe (vor dem Aufbau der Bühne). */
+  const introduce = (ctx, words) => LT.vocab.introduce(ctx, words.filter(Boolean));
   /** Ähnlich klingende Anlaute nicht gemeinsam anbieten (b/p, d/t, g/k, m/n, s/z, e/i, o/u, f/w). */
   const SOUND_AVOID = { B: ['P'], P: ['B'], D: ['T'], T: ['D'], G: ['K'], K: ['G'], M: ['N'], N: ['M'], S: ['Z'], Z: ['S'], E: ['I'], I: ['E'], O: ['U'], U: ['O'], F: ['W'], W: ['F'] };
 
@@ -233,11 +244,15 @@
   }
 
   // Stufe 1 + 2: „Wo ist das M wie Maus?“
-  async function findLetter(ctx, level) {
+  async function findLetter(ctx, level, pre) {
     const pack = paramLetters(ctx);
     const pool = pack || (level === 1 ? FREQ : S2.LETTERS);
     const L = ctx.item(pool, (x) => x, { avoid: Math.min(6, pool.length - 1) });
     const entry = S2.abc(L);
+    await introduce(ctx, [entryWord(entry)]);
+    if (!ctx.active) return;
+    if (pre) await pre();
+    if (!ctx.active) return;
     const { slot } = promptCard(ctx, entry);
     let others;
     if (pack) {
@@ -270,10 +285,14 @@
   }
 
   // Stufe 3: Groß- und Kleinbuchstaben zuordnen
-  async function matchCase(ctx) {
+  async function matchCase(ctx, pre) {
     const pack = paramLetters(ctx);
     const L = ctx.item(pack || S2.LETTERS, (x) => `${x} – ${S2.lower(x)}`, { avoid: pack ? Math.min(8, pack.length - 1) : 8 });
     const entry = S2.abc(L);
+    await introduce(ctx, [entryWord(entry)]);
+    if (!ctx.active) return;
+    if (pre) await pre();
+    if (!ctx.active) return;
     const toLower = ctx.index % 2 === 0 ? U.chance(0.75) : U.chance(0.4);
     const shown = toLower ? L : S2.lower(L);
     const target = toLower ? S2.lower(L) : L;
@@ -306,7 +325,7 @@
   }
 
   // Stufe 4: Anlaut hören → Buchstabe
-  async function hearAnlaut(ctx) {
+  async function hearAnlaut(ctx, pre) {
     // Paket: nur Wörter, deren Anlaut-Buchstabe im Paket ist (ohne passende Wörter: alle)
     const pack = paramLetters(ctx);
     const packWords = pack ? ANLAUT_WORDS.filter((x) => pack.includes(x.L)) : [];
@@ -314,6 +333,11 @@
     const word = ctx.item(wordPool, (x) => x.w, { avoid: Math.min(10, wordPool.length - 1) });
     const L = word.L;
     const table = S2.abc(L);
+    // Das Bild kennenlernen – ohne Anlaut-Hinweis (den Anfangsbuchstaben soll das Kind selbst hören)
+    await introduce(ctx, [vWord(word.w, word.e)]);
+    if (!ctx.active) return;
+    if (pre) await pre();
+    if (!ctx.active) return;
     const ear = el('button.btn-round.abc-ear', { type: 'button', 'aria-label': 'Wort nochmal hören', on: { click: () => ctx.say(word.w, { rate: 0.7 }) } }, U.emoji('👂'));
     const helper = el('div.abc-helper');
     const card = el('div.prompt-box.abc-prompt', el('div.abc-pic', U.emoji(word.e)), ear, helper);
@@ -398,10 +422,14 @@
   }
 
   // Stufe 5b: leicht verwechselbare Buchstaben
-  async function confuseTask(ctx) {
+  async function confuseTask(ctx, pre) {
     const { set, ch: target } = ctx.item(CONFUSE_ITEMS, (x) => x.ch, { avoid: 6 });
     const L = S2.upper(target);
     const entry = S2.abc(L);
+    await introduce(ctx, [entryWord(entry)]);
+    if (!ctx.active) return;
+    if (pre) await pre();
+    if (!ctx.active) return;
     const small = S2.isLower(target);
     const { slot } = promptCard(ctx, entry);
     const label = small ? `das kleine ${L}` : `das ${L}`;
@@ -607,6 +635,11 @@
           add(`Schau, hier ist das ${k}${S2.sayLetter(k ? l : L)}.`);
         });
       });
+      // Wort-Einführung „Das ist die Maus.“ für alle Bildwörter dieses Spiels (Anlauttabelle + Anlautwörter)
+      const V = LT.vocab;
+      const introTexts = (o) => { const inf = o && V && V.info(o); if (inf) add(V.sentence(inf)); };
+      S2.ABC.forEach((x) => introTexts(entryWord(x)));
+      ANLAUT_WORDS.forEach((x) => introTexts(vWord(x.w, x.e)));
       ANLAUT_WORDS.forEach((x) => {
         const t = S2.abc(x.L);
         add(`Hör gut zu: ${x.w}.`);
@@ -624,22 +657,30 @@
     async task(ctx) {
       U.clear(ctx.stage);
       const abcBtn = S2.abcButton(ctx);
-      // Den ABC-Knopf beim ersten Mal kurz vorstellen
+      // Den ABC-Knopf beim ersten Mal kurz vorstellen – aber erst NACH der Wort-Einführung
+      // (introduce ist das Allererste der Aufgabe, kein await davor)
+      let hintDue = false;
       if (!abcIntroDone && ctx.index === 0) {
         abcIntroDone = true;
+        hintDue = true;
         abcBtn.classList.add('pulse');
         ctx.timeout(() => abcBtn.classList.remove('pulse'), 6000);
-        await ctx.say('Schau mal, der Knopf, der jetzt leuchtet, ist dein ABC. Da kannst du alle Buchstaben entdecken.');
-        if (!ctx.active) return;
       }
+      const abcHint = async () => {
+        if (!hintDue) return;
+        hintDue = false;
+        await ctx.say('Schau mal, der Knopf, der jetzt leuchtet, ist dein ABC. Da kannst du alle Buchstaben entdecken.');
+      };
       const lv = S2.lv(ctx, kindOf);
+      if (lv <= 2) return findLetter(ctx, lv, abcHint);
+      if (lv === 3) return matchCase(ctx, abcHint);
+      if (lv === 4) return hearAnlaut(ctx, abcHint);
+      await abcHint();
+      if (!ctx.active) return;
       if (lv >= 6) return blendTask(ctx);
-      if (lv <= 2) return findLetter(ctx, lv);
-      if (lv === 3) return matchCase(ctx);
-      if (lv === 4) return hearAnlaut(ctx);
       const name = cleanName(ctx.name);
       if (name && ctx.index % 2 === 0) return nameTask(ctx, name);
-      return confuseTask(ctx);
+      return confuseTask(ctx, abcHint);
     },
   });
 })();

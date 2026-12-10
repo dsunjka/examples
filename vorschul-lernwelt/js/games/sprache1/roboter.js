@@ -86,7 +86,7 @@
   function otherStarts(t, n, filter) {
     const used = new Set([S.firstSound(t)]);
     const out = [];
-    for (const x of U.shuffle(WORDS.filter((y) => y !== t && y.e !== t.e && filter(y)))) {
+    for (const x of knownFirst(U.shuffle(WORDS.filter((y) => y !== t && y.e !== t.e && filter(y))))) {
       if (out.length >= n) break;
       const fs = S.firstSound(x);
       if (used.has(fs)) continue;
@@ -104,6 +104,9 @@
   const W3 = WORDS.filter((x) => x.s.length === 3);
   const L3_WORDS = Array.from(new Set(START_GROUPS.flat()));
   const key = (x) => x.w;
+  /* Wort-Einführung (LT.vocab): mit Einführung bevorzugt dem Kind schon bekannte Ablenker (höchstens 3 neue Bilder je Aufgabe) */
+  const V = LT.vocab;
+  const knownFirst = (list) => (V.enabled() ? list.filter((x) => V.isMet(x.w)).concat(list.filter((x) => !V.isMet(x.w))) : list);
 
   /** Zielwort über ctx.item (Wiederholung schwieriger Wörter), Ablenker passend zur Stufe. */
   function buildTask(ctx, level) {
@@ -120,7 +123,7 @@
     if (level === 3) {
       const t = ctx.item(L3_WORDS, key, { avoid: 10 });
       const g = U.pick(START_GROUPS.filter((gr) => gr.includes(t)));
-      const dis = U.sample(g.filter((x) => x !== t && x.e !== t.e), 3);
+      const dis = knownFirst(U.shuffle(g.filter((x) => x !== t && x.e !== t.e))).slice(0, 3);
       return { t, dis, mode: 'whole' };
     }
     if (level === 4) {
@@ -156,6 +159,7 @@
       const out = [];
       const add = (t) => { if (t && !out.includes(t)) out.push(t); };
       add('Hör noch mal, was Robo sagt.');
+      LT.vocab.speechTexts().forEach(add);
       WORDS.forEach((x) => {
         const start = S.spokenSyls(x.s)[0];
         add(`${x.w} fängt mit ${start} an.`);
@@ -174,6 +178,10 @@
 
     async task(ctx) {
       const { t, dis, mode } = buildTask(ctx, S.lv(ctx, kindOf));
+      // Wort-Einführung: Zielwort UND Ablenker (alle Bilder der Auswahl), ohne Silben – das Silbenvorsprechen ist die Aufgabe.
+      // Gemischte Reihenfolge: aus der Reihenfolge ist das Zielwort nicht abzulesen. Ganz am Anfang, ohne await davor.
+      await V.introduceMany(ctx, U.shuffle([t].concat(dis)));
+      if (!ctx.active) return;
       const syls = mode === 'start' ? [t.s[0]] : t.s;
       const shown = mode === 'start' ? `${t.s[0]} …` : syls.join(' … '); // Anzeige
       const voiced = S.spokenSyls(t.s); // Sprechform aller Silben

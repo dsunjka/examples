@@ -318,6 +318,19 @@
     const counts = [n].concat(rest.slice(0, nOpts - 1));
     const words = [goal];
     counts.slice(1).forEach((c) => words.push(pickWord(c, words.map((w) => w.e))));
+    // Wort-Einführung (LT.vocab): höchstens 3 neue Bilder je Aufgabe – unbekannte Ablenker gegen bekannte
+    // gleicher Silbenzahl tauschen (das Ziel bleibt); Silben/Anlaut bleiben Aufgabe und werden nicht vorgesprochen.
+    const V = LT.vocab;
+    if (V.enabled()) {
+      for (let i = words.length - 1; i > 0 && V.pending(words, { max: 99 }).length > 3; i--) {
+        if (V.isMet(words[i].w)) continue;
+        const known = byCount(words[i].s.length).filter((x) => V.isMet(x.w) && !words.some((w) => w.e === x.e));
+        if (known.length) words[i] = U.pick(known);
+      }
+    }
+    // Einführung ganz am Anfang (vor dem Aufbau der Bühne, ohne await davor)
+    await V.introduceMany(ctx, words);
+    if (!ctx.active) return;
     const target = el('div.prompt-box.s1-target', S.arcRow(n, 'big'), el('b', String(n)));
     const box = el('div.choices.s1-choices');
     ctx.stage.append(target, box);
