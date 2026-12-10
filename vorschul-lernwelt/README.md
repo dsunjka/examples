@@ -380,6 +380,23 @@ vorschul-lernwelt/
    Kapitel ergänzen (fehlende Spiele werden dort automatisch übersprungen).
 3. Testen: `node tests/smoke.js --game=<id> --repeat=3`, danach einmal alles: `node tests/smoke.js --quiet`.
 
+### Wort-Einführung (`js/core/vocab.js`, `LT.vocab`)
+Ein Bildwort begegnet dem Kind nie zum ersten Mal in einer Abfrage: Flo stellt es vorher einmal vor
+(großes Bild, hüpft, „Das ist der Hund.“ – ohne Lesen; Tippen auf das Bild wiederholt). Gemerkt wird
+es in `profile.vocab` (Export/Import, Altprofile: gekonnte Wörter gelten als bekannt). Elternbereich:
+„Neue Wörter vorstellen“ (`settings.wordIntro`, Standard an); Testmodus `?test` aus, `&words=1` an.
+```js
+// am Anfang von task(ctx), vor dem Bau der Bühne:
+const n = await LT.vocab.introduce(ctx, [word], { syl: false, anlaut: false }); // word: { w, e, a, s } oder Wort
+if (!ctx.active) return;
+LT.vocab.pending(items, { max: 3 });        // unbekannte, einführbare Wörter
+LT.vocab.portion(pool, 3, (x) => x.w);      // Pool: bekannte + höchstens 3 neue (einfache zuerst)
+LT.vocab.isMet(w); LT.vocab.markMet(w); LT.vocab.info(w); LT.vocab.sentence(info);
+```
+Die Szene läuft über `ctx.scene()` (Vormachen wartet darauf) und bricht beim Spielabbruch ab. Alle Sätze
+liefert `LT.vocab.speechTexts()` (für `tools/collect-speech.js`). Vollständige API: Kopfkommentar der Datei.
+Referenzintegration: `silben` (Stufe 1–4, ohne Silben vorsprechen – die Silben sind dort die Aufgabe).
+
 ### Tests
 ```bash
 cd vorschul-lernwelt

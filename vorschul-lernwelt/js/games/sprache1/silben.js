@@ -173,7 +173,7 @@
   /* ------------------------------------------------------------------
      Stufen 1–3: Klatschen
      ------------------------------------------------------------------ */
-  async function clapTask(ctx, word) {
+  async function clapTask(ctx, word, introduced) {
     const n = word.s.length;
     const card = S.card(word);
     const clapper = makeClapper(ctx);
@@ -248,7 +248,7 @@
     if (ctx.index === 0) {
       await ctx.say('Wir klatschen Silben! Sprich das Wort langsam. Bei jeder Silbe tippst du einmal auf die klatschenden Hände. Zum Schluss tippst du auf den grünen Haken.');
     }
-    await ctx.instruct(`Das ist ${S.withArticle(word)}. Klatsch mal: ${word.w}!`);
+    await ctx.instruct(introduced ? `Klatsch mal: ${word.w}!` : `Das ist ${S.withArticle(word)}. Klatsch mal: ${word.w}!`);
     setBusy(false);
     return done;
   }
@@ -410,8 +410,12 @@
       if (lv === ctx.level && ctx.flow > 0 && lv === 3) counts = [4, 4, 5];
       if (lv === ctx.level && ctx.flow > 0 && lv === 4) counts = [3, 4, 5];
       const word = chooseWord(ctx, counts);
+      // Wort-Einführung (LT.vocab): neues Bildwort zuerst vorstellen – nur Bild, Artikel und Wort;
+      // die Silben bleiben die Aufgabe (nicht vorsprechen)
+      const introduced = await LT.vocab.introduce(ctx, [word]);
+      if (!ctx.active) return;
       if (cfg.mode === 'count') return countTask(ctx, word);
-      return clapTask(ctx, word);
+      return clapTask(ctx, word, introduced > 0);
     },
   });
 })();

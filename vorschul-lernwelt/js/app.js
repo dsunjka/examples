@@ -1673,6 +1673,8 @@
     card.appendChild(row('Name beim Loben verwenden', toggle(s.praiseName, (v) => P.setSetting('praiseName', v))));
     card.appendChild(row('Erste Aufgabe vormachen', toggle(s.demoFirst !== false, (v) => P.setSetting('demoFirst', v))));
     card.appendChild(el('p.p-muted', 'Spielt Ihr Kind ein Spiel zum allerersten Mal, zeigt Flo die erste Aufgabe einmal vor („Schau, ich zeige es dir einmal.“) und tippt die richtige Antwort selbst an. Diese Aufgabe zählt nicht; danach spielt Ihr Kind die ganze Runde.'));
+    card.appendChild(row('Neue Wörter vorstellen', toggle(s.wordIntro !== false, (v) => P.setSetting('wordIntro', v))));
+    card.appendChild(el('p.p-muted', 'Bevor ein Bildwort zum ersten Mal abgefragt wird, stellt Flo es einmal vor („Das ist der Hund.“) – mit großem Bild und Sprache, ganz ohne Lesen. Danach kommt das Wort nicht noch einmal als Vorstellung. Die Einführung zählt nicht für Sterne. Aktuell in „Silben klatschen“, weitere Spiele folgen.'));
     body.appendChild(card);
 
     const stage = el('div.p-card', el('h3', '🎒 Lernstufe'));
