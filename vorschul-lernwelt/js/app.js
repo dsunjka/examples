@@ -1808,7 +1808,30 @@
         });
       });
     } } }, '☁️ Aus dem Konto laden');
-    return el('div.p-cloud', line, el('div.p-row', saveBtn, loadBtn));
+    // Sicherheitskopie wiederherstellen: höchstens 3 Kopien (Uhrzeit + Sterne), nur Eltern; Bestätigung; der aktuelle Stand wird vorher selbst als Kopie gesichert
+    const restoreBtn = el('button.p-btn.light', { on: { click: () => busy(restoreBtn, async () => {
+      let list;
+      try { list = await LT.cloud.listBackups(); } catch (e) { list = null; }
+      if (!list) { LT.ui.toast('Die Sicherheitskopien konnten gerade nicht gelesen werden'); return; }
+      if (!list.length) { LT.ui.toast('Im Konto gibt es noch keine Sicherheitskopie'); return; }
+      const fmt = (ms) => new Date(ms).toLocaleString('de-DE', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) + ' Uhr';
+      const chosen = await new Promise((resolve) => {
+        const finish = (v) => { ov.remove(); resolve(v); };
+        const rows = list.map((b) => el('button.p-btn.light.p-backup', { on: { click: () => finish(b) } },
+          fmt(b.at) + ' – ' + (b.stars == null ? '? Sterne' : b.stars + (b.stars === 1 ? ' Stern' : ' Sterne')) + (b.kind === 'server' ? ' (früherer Konto-Stand)' : ' (früherer Stand dieses Geräts)')));
+        const ov = LT.ui.overlay([
+          el('p.ask-text', 'Welche Sicherheitskopie soll wiederhergestellt werden?'),
+          el('div.ask-buttons.p-backups', ...rows),
+          el('div.ask-buttons', el('button.p-btn.light', { on: { click: () => finish(null) } }, 'Abbrechen'))
+        ], { className: 'ask', cancel: () => finish(null) });
+      });
+      if (!chosen) return;
+      const ok = await LT.ui.ask('Den Stand vom ' + fmt(chosen.at) + (chosen.stars == null ? '' : ' (' + chosen.stars + ' Sterne)') + ' wiederherstellen? Der jetzige Stand wird vorher als neue Sicherheitskopie im Konto abgelegt.', { yes: 'Wiederherstellen' });
+      if (!ok) return;
+      const r = await LT.cloud.restoreBackup(chosen.id);
+      LT.ui.toast(r.result === 'imported' ? '☁️ Sicherheitskopie wiederhergestellt' : r.status.icon + ' ' + r.status.text);
+    }) } }, '🕘 Sicherheitskopie wiederherstellen');
+    return el('div.p-cloud', line, el('div.p-row', saveBtn, loadBtn), el('div.p-row', restoreBtn));
   }
   /** Freischalt-Stand für Erwachsene: „17 von 80 Spielen, 7 von 11 Inseln“ */
   function unlockStatsText() {
