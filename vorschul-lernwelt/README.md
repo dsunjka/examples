@@ -330,7 +330,8 @@ an gut belegten Erkenntnissen der Lernforschung:
 - **Lernstand:** Stufe, Runden, Quote „auf Anhieb richtig“ und Verlauf je Spiel; Stufe kann
   manuell gesetzt werden.
 - **Einstellungen:** Name, „Erste Aufgabe vormachen“, Stimme, Sprechtempo, Ton, Sprechblase,
-  Bewegungspause, Tageslimit, Fortschritt sichern/laden/zurücksetzen.
+  Bewegungspause, Tageslimit, Fortschritt sichern/laden/zurücksetzen und – nur als Artefakt in
+  einem Konto – die **Konto-Sicherung** (Statuszeile, „Jetzt sichern“, „Aus dem Konto laden“).
 - **Pädagogik:** Lernziele, Stufenbeschreibung und Alltagsideen zu jedem einzelnen Spiel.
 
 ---
@@ -401,6 +402,31 @@ Die Szene läuft über `ctx.scene()` (Vormachen wartet darauf) und bricht beim S
 liefert `LT.vocab.speechTexts()` (für `tools/collect-speech.js`). Vollständige API: Kopfkommentar der Datei.
 Referenzintegration: `silben`, `roboter`, `anlaut` (Silben/Anlaut werden nie vorgesprochen – sie sind die Aufgabe).
 
+### Konto-Sicherung für das Artefakt (`js/core/cloud.js`, `LT.cloud`)
+Als claude.ai-Artefakt läuft die App in einem eingebetteten Rahmen, in dem Browser localStorage **und**
+IndexedDB gern verwerfen (der Spielstand ging verloren). Deshalb sichert `LT.cloud` den Stand zusätzlich
+im Konto der angemeldeten Person über die Artefakt-Fähigkeiten `db` und `user`
+(beim Veröffentlichen `capabilities: {db: {}, user: {}}`). Ohne `window.claude`, ohne Anmeldung oder ohne
+die Fähigkeiten passiert nichts – die App arbeitet dann wie bisher nur mit dem Gerätespeicher. Das Kind
+sieht davon nichts; die Statuszeile und die Knöpfe stehen nur im Elternbereich (Einstellungen → Daten).
+
+- **Ablage:** Sammlung `data/users/<id>` (privat, auch die Besitzerin kann sie nicht lesen). Dokumente:
+  `state` (Kopf: `savedAt`, `rev`, `hash`, `parts`), `s-<hash>` (Teile des Stands, je ≤ 200 000 Byte wegen der
+  256-KiB-Grenze), `backup-<ms>` + `b<ms>-<i>` (Sicherheitskopien, höchstens 3). Der Stand ist ein JSON-Text
+  mit allen `LT.store`-Schlüsseln außer gerätebezogenen (`voiceName`, `naturalVoiceOn`); der Kopf wird zuletzt
+  geschrieben.
+- **Start:** `LT.cloud.start()` (aus `boot()`, nicht blockierend). Erst nach einer bestätigten Leseantwort
+  (`fromCache: false`, 10-s-Zeitlimit) wird entschieden: Konto leer → lokal hochladen; lokal leer/frisch →
+  Konto laden und die App **einmal** neu laden (Marker `#lt-cloud` bzw. `window.name` verhindert Schleifen; ist der
+  Marker schon gesetzt, wird ohne Neuladen im Seitenkontext neu aufgebaut); sonst der **neuere Zeitstempel**
+  (`profile.savedAt`, wächst nur bei echter Änderung des Profils), bei Gleichstand der lokale. Vor jedem
+  Überschreiben wird der überschriebene Stand als Sicherheitskopie ins Konto gelegt.
+- **Speichern:** bei jeder Änderung eines `LT.store`-Eintrags, auf 5 s entprellt, sofort bei `visibilitychange`
+  hidden / `pagehide`; nur bei geändertem Inhalt (Prüfsumme), ein Ablauf nach dem anderen, vor jedem Schreiben
+  wird der Kopf neu gelesen. Während des Spielens wird nie geladen (nur „Aus dem Konto laden“ oder der Start).
+- **Fehler/Timeout:** kein Schreiben, App läuft weiter, Statuszeile zeigt „Konto-Sicherung gerade nicht möglich“.
+- **Tests:** Suite `storage`, Datei `tests/suites/cloud.js`, Stub für `window.claude` mit `?test&cloud=stub`.
+
 ### Tests
 ```bash
 cd vorschul-lernwelt
@@ -418,7 +444,7 @@ node tests/smoke.js --shots=out         # Screenshots je Spiel und Stufe (mit ec
 | `app` | Weltkarte, Inseln, Flos Reise Teil 1 und 2, Kino, Forscherbuch, Album, Elternbereich |
 | `data` | Inseln ↔ Spiele, Metadaten jedes Spiels, Filme (Quiz mit genau einer richtigen Antwort, Video und Vorschaubild erreichbar), Reise-Stationen (Spiel + Stufe vorhanden, Spiralen ohne Lücke, Reihenfolge-Regeln, Buchstaben-Lehrgang vs. Wortliste von Erstes Lesen, neue Buchstaben-Pakete ≤ 5, Groß/klein nur mit eingeführten Buchstaben, P D K F W vor Silbenlesen, Uhr 1 gedeckelt), gesprochene Sätze (Startklar-Einleitung/-Geschichte, 🌱-Tipps, Vormachen in `speechTexts()`), Sticker |
 | `unit` | Zahlwörter, Sterne/Sticker, Sterne nachtragen, Wiederholungsplan, Stufen-Grenzen, Export/Import, Rückfrage-Dialog, Dialoge und Fokus (Barrierefreiheit), Beschriftungen im Elternbereich, Doppeltipp-Schutz, Reise (Schlüssel mit params, Score < 0,6 bleibt offen und wird leichter – Stufe tiefer oder flow −1 mit Untergrenze –, 2. Runde schließt als „durchgespielt“, Ansage passt zu „Nochmal“, Startklar bei nur durchgespielten Grundlagen, ctx.params/Stufen-Deckel, alte Spielstände, Brücke, Teil 2 gesperrt, Voraussetzungen 🌱, 🌱-Tipp gesprochen/einmal am Tag/Spiel startet trotzdem), Vormachen beim ersten Kontakt (zählt nicht, danach volle Runde, Einstellung aus, im Testmodus aus, Ansage nur mit Ziel, mehrschrittig, Ziehen über `demoStep`), Startklar: Silben bauen als Brücken-Station vor erstes-lesen |
-| `storage` | Fortschritt bleibt nach Neuladen, Wiederherstellen aus IndexedDB (ganz/teilweise geleert), Sofort-Sichern, Zurücksetzen |
+| `storage` | Fortschritt bleibt nach Neuladen, Wiederherstellen aus IndexedDB (ganz/teilweise geleert), Sofort-Sichern, Zurücksetzen; Konto-Sicherung mit Stub (`&cloud=stub`): Erstladen, Import (209 Sterne), lokal neuer/älter, Sicherheitskopien (max. 3), Fehler/Timeout/`fromCache`, `db = null`, Drosselung, Doc-Aufteilung, Elternbereich |
 | `embed` | App eingebettet wie im Artefakt (fremder Ursprung, iframe ohne Pop-ups); kein `confirm()/alert()` im Code |
 | `layout` | Handy, Tablet hoch/quer: kein Bildschirm und kein Spiel ragt seitlich heraus |
 | `voice` | Stimmpakete vollständig und benutzt (Map ↔ Paketdateien), Spiel-Einleitungen und Film-Sätze aufgenommen, feste Reise-Sätze und `tests/voice-required.json` ganz aufgenommen |

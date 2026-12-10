@@ -1433,6 +1433,14 @@
       missing: jr.chapters.flatMap((c) => c.stations.map(parseStation).filter((s) => !LT.games[s.game]).map((s) => s.game)),
     };
   };
+  /** Zwischengespeicherten Stand verwerfen und neu aus LT.store lesen (nach einem Import aus dem Konto). */
+  R.reloadState = function () {
+    JOURNEY_IDS.forEach((id) => { delete states[id]; });
+    run = null;
+    justDone = null;
+    justTip = false;
+    viewing = null;
+  };
   /** Liste der Teile (für Elternbereich). */
   R.journeyList = () => JOURNEY_IDS.map((id) => J(id));
   /** Heutige Tipps (für Startseite und Elternbereich). */

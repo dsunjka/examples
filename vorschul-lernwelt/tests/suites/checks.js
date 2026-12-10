@@ -2478,6 +2478,7 @@ module.exports = {
       ...['sprache1', 'sprache2', 'deutsch1'].map((g) => ['unit', { name: 'vocab-steer-' + g, run: (env) => require('./vocab-steer')(g)(env, { boot }) }]),
       ['data', { name: 'unlock-data', run: unlockData }],
       ['storage', { name: 'storage', run: storage }],
+      ['storage', { name: 'cloud', run: (env) => require('./cloud')(env, { boot }) }],
       ['embed', { name: 'embed', run: embed }],
       ['voice', { name: 'voice', run: voice }],
       ['3d', { name: '3d', run: threeD }],

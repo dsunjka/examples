@@ -1732,7 +1732,9 @@
     body.appendChild(renderGraphicsCard(s));
 
     const data = el('div.p-card', el('h3', 'Daten'));
-    data.appendChild(el('p.p-muted', LT.store.persistent ? 'Alle Daten (Sterne, Sticker, Stufen, Reise, Forscherbuch, Einstellungen) bleiben ausschließlich auf diesem Gerät: im Browser gespeichert und zusätzlich doppelt gesichert. Es wird nichts ins Internet übertragen. Tipp: Ab und zu „Fortschritt sichern“ tippen – dann lässt sich alles jederzeit wiederherstellen.' : 'Achtung: Dieser Browser erlaubt keine dauerhafte Speicherung – der Fortschritt geht beim Schließen verloren.'));
+    const cloudOn = !!(LT.cloud && LT.cloud.available());
+    data.appendChild(el('p.p-muted', LT.store.persistent ? 'Alle Daten (Sterne, Sticker, Stufen, Reise, Forscherbuch, Einstellungen) werden im Browser dieses Geräts gespeichert und zusätzlich doppelt gesichert.' + (cloudOn ? ' Weil die Lernwelt hier als Artefakt in einem Konto läuft, wird der Spielstand außerdem privat in diesem Konto gesichert (nur die angemeldete Person kann ihn lesen).' : ' Es wird nichts ins Internet übertragen.') + ' Tipp: Ab und zu „Fortschritt sichern“ tippen – dann lässt sich alles jederzeit wiederherstellen.' : 'Achtung: Dieser Browser erlaubt keine dauerhafte Speicherung – der Fortschritt geht beim Schließen verloren.'));
+    if (cloudOn) data.appendChild(renderCloudRow());
     // Sterne nachtragen (z. B. wenn der Browser den Speicher geleert hat)
     const starsIn = el('input', { type: 'number', min: '0', max: '99999', step: '1', value: String(P.profile.stars || 0), style: { width: '110px' }, 'aria-label': 'Anzahl Sterne' });
     data.appendChild(row('⭐ Sterne', starsIn, el('button.p-btn.light', { on: { click: () => {
@@ -1767,6 +1769,7 @@
           LT.ui.ask('Wirklich den gesamten Fortschritt (Sterne, Sticker, Stufen) löschen?', { yes: 'Alles löschen', danger: true }).then((ok) => { if (ok) {
             P.reset();
             if (LT.reise) LT.reise.reset();
+            if (LT.cloud && LT.cloud.resetRemote) LT.cloud.resetRemote(); // gilt auch fürs Konto (Kopie bleibt als Sicherheitskopie)
             LT.ui.toast('Alles zurückgesetzt');
             A.showParents('settings');
           } });
@@ -1774,6 +1777,38 @@
       )
     );
     body.appendChild(data);
+  }
+  /** Konto-Sicherung im Elternbereich: Statuszeile + „Jetzt sichern“ / „Aus dem Konto laden“ (nur Erwachsene sehen das). */
+  function renderCloudRow() {
+    const line = el('p.p-cloud-status', { role: 'status', 'aria-live': 'polite' });
+    const draw = () => {
+      const st = LT.cloud.status();
+      line.textContent = st.icon + ' ' + st.text;
+      line.dataset.phase = st.phase;
+    };
+    draw();
+    const onStatus = () => { if (!line.isConnected) window.removeEventListener('lt:cloud', onStatus); else draw(); };
+    window.addEventListener('lt:cloud', onStatus);
+    const busy = (btn, fn) => {
+      btn.disabled = true;
+      Promise.resolve(fn()).catch(() => {}).then(() => { btn.disabled = false; draw(); });
+    };
+    const saveBtn = el('button.p-btn.light', { on: { click: () => busy(saveBtn, async () => {
+      const st = await LT.cloud.saveNow();
+      LT.ui.toast(st.phase === 'ok' ? '☁️ Im Konto gesichert' : st.icon + ' ' + st.text);
+    }) } }, '☁️ Jetzt sichern');
+    const loadBtn = el('button.p-btn.light', { on: { click: () => {
+      LT.ui.ask('Den im Konto gesicherten Spielstand laden? Der Stand auf diesem Gerät wird ersetzt (vorher wird er als Sicherheitskopie im Konto abgelegt).', { yes: 'Aus dem Konto laden' }).then((ok) => {
+        if (!ok) return;
+        busy(loadBtn, async () => {
+          const r = await LT.cloud.loadNow();
+          if (r.result === 'none') LT.ui.toast('Im Konto ist noch nichts gesichert');
+          else if (r.result === 'imported') LT.ui.toast('☁️ Spielstand geladen');
+          else LT.ui.toast(r.status.icon + ' ' + r.status.text);
+        });
+      });
+    } } }, '☁️ Aus dem Konto laden');
+    return el('div.p-cloud', line, el('div.p-row', saveBtn, loadBtn));
   }
   /** Freischalt-Stand für Erwachsene: „17 von 80 Spielen, 7 von 11 Inseln“ */
   function unlockStatsText() {
@@ -1940,7 +1975,7 @@
         ),
         el('p.p-muted', 'Für ein gutes Spielerlebnis: Tablet im Querformat, Lautstärke an, ruhige Umgebung. Bei sehr leisem oder fehlendem Vorlesen bitte die Einstellungen der Sprachausgabe des Geräts prüfen.'),
         el('h3', 'Datenschutz'),
-        el('p', 'Die Lernwelt sammelt keine Daten, enthält keine Werbung, keine Tracker und keine Käufe. Fortschritt und Einstellungen werden nur lokal im Browser dieses Geräts gespeichert.')
+        el('p', 'Die Lernwelt sammelt keine Daten, enthält keine Werbung, keine Tracker und keine Käufe. Fortschritt und Einstellungen werden im Browser dieses Geräts gespeichert.' + (LT.cloud && LT.cloud.available() ? ' Läuft die Lernwelt als Artefakt in einem Konto, wird der Spielstand zusätzlich privat in diesem Konto gesichert; er gehört nur der angemeldeten Person.' : ' Es wird nichts ins Internet übertragen.'))
       )
     );
   }
@@ -1948,11 +1983,16 @@
   /* ------------------------------------------------------------------
      Start
      ------------------------------------------------------------------ */
+  /** Konto-Sicherung (LT.cloud) im Hintergrund starten: nie blockierend, Fehler bleiben still. */
+  function startCloud() {
+    try { if (LT.cloud && LT.cloud.available()) LT.cloud.start(); } catch (e) { /* egal */ }
+  }
   function boot() {
     P.load();
     if (LT.store.restored && LT.voice) LT.voice.enabled = LT.store.get('naturalVoiceOn', true) !== false;
     P.applySettings();
     P.syncStickers();
+    P.settle();
     LT.ui.initMascot();
     wrapReise();
     document.addEventListener('pointerdown', () => { LT.sfx.unlock(); LT.speech.unlock(); }, { once: true });
@@ -1963,9 +2003,11 @@
     }
     if (LT.config.test) {
       A.showHome();
+      startCloud(); // nur mit &cloud=stub (siehe LT.cloud.available)
       return;
     }
     A.showSplash();
+    startCloud();
     if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) {
       navigator.serviceWorker.register('sw.js').catch(() => {});
     }

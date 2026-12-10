@@ -103,10 +103,30 @@
 
   let profile = null;
   let saveTimer = null;
+  /* Zeitstempel profile.savedAt (ms): wann sich der INHALT des Profils zuletzt geändert hat. Er dient der
+     Konto-Sicherung (LT.cloud) als Vergleichsgröße zwischen Geräten. Bewusst nur bei echter Änderung (Inhalt
+     ohne savedAt), damit bloßes Speichern oder Öffnen eines alten Standes ihn nicht „frischer“ macht.
+     Fehlt er (Altprofil), ist er 0 – kein Migrationsschritt nötig. */
+  let sig = '';
+  // Nicht zählen: reine Tages-/Anzeigeverwaltung, die schon beim bloßen Öffnen der App wechselt (Lernzeit, Tagesmerker, Feier-Warteschlange)
+  const SIG_SKIP = ['savedAt', 'once', 'daily', 'adventure', 'freshStickers', 'unlockSeen', 'unlockQueue'];
+  const contentSig = () => JSON.stringify(profile, function (k, v) { return this === profile && SIG_SKIP.indexOf(k) >= 0 ? undefined : v; });
+  let loading = false; // P.load läuft: Migrationen speichern schon, zählen aber nicht als Änderung
+  function persist() {
+    if (!loading) {
+      const s = contentSig();
+      if (s !== sig) { sig = s; profile.savedAt = Date.now(); }
+    }
+    LT.store.set('profile', profile);
+  }
 
   const P = {};
 
   P.load = function () {
+    loading = true;
+    try { return load(); } finally { loading = false; sig = contentSig(); }
+  };
+  function load() {
     const stored = LT.store.get('profile', null);
     profile = stored && typeof stored === 'object' ? stored : freshProfile();
     // Nur der Profil-Eintrag fehlt, die Reise ist aber da: unlockVersion weglassen, damit die
@@ -130,11 +150,18 @@
     // ist es noch nicht geladen, holt LT.unlock das beim ersten Aufruf nach.
     if (LT.unlock && LT.unlock.ensure) LT.unlock.ensure();
     return profile;
-  };
+  }
   P.save = function (immediate) {
     clearTimeout(saveTimer);
-    if (immediate) LT.store.set('profile', profile);
-    else saveTimer = setTimeout(() => { saveTimer = null; LT.store.set('profile', profile); }, 250);
+    if (immediate) persist();
+    else saveTimer = setTimeout(() => { saveTimer = null; persist(); }, 250);
+  };
+  /** Nach dem Start (Laden, Sticker-Abgleich): bisheriger Stand gilt als Ausgangspunkt, ohne savedAt zu verändern. */
+  P.settle = function () { if (profile) sig = contentSig(); };
+  /** Stempel auf „jetzt“ setzen (Änderung außerhalb des Profils, z. B. Reise-Stand; LT.cloud). */
+  P.touch = function () {
+    P.profile.savedAt = Date.now();
+    P.save();
   };
   /** Ausstehendes Speichern sofort ausführen (z. B. wenn die App geschlossen wird). */
   P.flush = function () {
@@ -387,13 +414,16 @@
 
   P.reset = function () {
     profile = freshProfile();
+    sig = '';
     P.save(true);
     P.applySettings();
   };
   P.exportJSON = () => JSON.stringify(P.profile, null, 2);
-  P.importJSON = function (text) {
+  /** opts.keepStamp: savedAt der Daten behalten (Import aus dem Konto); sonst gilt der Import als „jetzt“ geändert. */
+  P.importJSON = function (text, opts) {
     const data = JSON.parse(text);
     if (!data || typeof data !== 'object' || !data.games) throw new Error('Ungültige Datei');
+    if (!(opts && opts.keepStamp) || !(data.savedAt > 0)) data.savedAt = Date.now();
     LT.store.set('profile', data);
     P.load();
     P.applySettings();
