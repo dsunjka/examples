@@ -8,7 +8,16 @@
    Ohne window.claude, ohne Anmeldung oder ohne die Fähigkeiten tut dieses Modul nichts: die App
    arbeitet dann wie bisher nur mit dem Gerätespeicher. Das Kind sieht davon nichts.
 
-   Datenformat (Sammlung data/users/<id>, Dokumente = gerade Segmentzahl):
+   Mehrere Kinder (js/core/profiles.js): Je Profil ein eigener Stand. Nur das AKTIVE Profil dieses Geräts wird
+   abgeglichen (das Profil wechselt nie im Betrieb: Wechsel = Neuladen), zusätzlich die Liste der Profile.
+     Profil p1 (Standard)  : Dokumente wie unten (state, s-<hash>, backup-<ms>, b<ms>-<i>) – unverändert
+     weitere Profile       : dieselben Namen mit Präfix '<profil-id>.' (z. B. p3k9.state, p3k9.s-<hash>, p3k9.backup-<ms>)
+     profiles              : die Liste der Kinder { v, list: [{ id, name, avatar, created, u }], tombs: { id: ms }, savedAt, device, writtenAt }
+   Die Listen werden vereinigt (nie ein Kind verloren; gelöscht wird nur mit Grabstein; je Kind gewinnt die neuere
+   Änderung u). Ein gelöschtes Profil verliert seine Konto-Dokumente bis auf EINE letzte Sicherheitskopie.
+   Marker cloudSync, startedFresh/everSynced und alle Schutzregeln gelten je Profil (cloudSync liegt im Namensraum des Profils).
+
+   Datenformat eines Profil-Stands (Sammlung data/users/<id>, Dokumente = gerade Segmentzahl):
      state              Kopf: { v, savedAt, rev, hash, bytes, parts: [id …], device, writtenAt, progress, stars }
      s-<hash>           Teil des Stands: { i, s: "<Textstück>", t: <Schreibzeit ms> } – Stand = JSON-Text, in Stücke ≤ 200 000 Byte
                         geteilt (Dokumentgrenze 256 KiB). Inhaltsadressiert: gleiche Stücke werden nicht neu geschrieben.
@@ -55,7 +64,7 @@
   });
   if (TEST && LT.config.cloud && typeof LT.config.cloud === 'object') Object.assign(cfg, LT.config.cloud); // Tests: window.LT = { config: { cloud: {…} } } vor dem Laden
   /** Schlüssel, die nicht ins Konto gehören (gerätebezogen) bzw. nur Verwaltung sind. */
-  const EXCLUDE = ['voiceName', 'naturalVoiceOn', 'cloudSync'];
+  const EXCLUDE = ['voiceName', 'naturalVoiceOn', 'cloudSync', 'profiles', 'profileActive', 'profileDevice'];
   const MARK = 'lt-cloud';
 
   /* ---------------- Zustand ---------------- */
@@ -78,6 +87,7 @@
   let retryTimer = null;
   let retryCount = 0;
   const locks = new Map(); // Dokumentpfad → laufender Schreibvorgang (Doc-Sperre)
+  let regKnown = null; // Signatur der Profilliste beim letzten erfolgreichen Abgleich
   const device = 'd' + Math.random().toString(36).slice(2, 10);
   const stats = (C.stats = { writes: 0, reads: 0, syncs: 0, imports: 0, backups: 0 });
 
@@ -226,11 +236,15 @@
       throw e;
     }
   }
-  const ref = (name) => db.doc(base + '/' + name);
+  const myPid = () => (LT.store && LT.store.profile ? LT.store.profile() : 'p1');
+  /** Dokumentname im Konto: Profil p1 unverändert, andere mit Präfix '<id>.'; die Profilliste ist geräteübergreifend. */
+  const nm = (name, p) => { p = p || myPid(); return name === 'profiles' || p === 'p1' ? name : p + '.' + name; };
+  const OTHER = /^p[0-9a-z]{1,10}\./;
+  const ref = (name, p) => db.doc(base + '/' + nm(name, p));
 
   /** Dokument lesen; nur eine vom Server bestätigte Antwort (fromCache: false) zählt. */
-  async function readDoc(run, name) {
-    const r = ref(name);
+  async function readDoc(run, name, p) {
+    const r = ref(name, p);
     stats.reads++;
     let snap = await call(run, () => r.get());
     alive(run);
@@ -246,59 +260,67 @@
     return snap;
   }
   /** Doc-Sperre: je Dokument höchstens ein Schreibvorgang. Ein nach Zeitüberschreitung noch laufender blockiert den nächsten. */
-  async function locked(run, name, fn) {
-    const path = base + '/' + name;
+  async function locked(run, name, fn, p) {
+    const path = base + '/' + nm(name, p);
     while (locks.has(path)) {
       await Promise.race([locks.get(path), run.deadP]);
       alive(run);
     }
     alive(run);
-    const p = Promise.resolve().then(fn);
-    const slot = p.then(() => {}, () => {}).then(() => { if (locks.get(path) === slot) locks.delete(path); });
+    const job = Promise.resolve().then(fn);
+    const slot = job.then(() => {}, () => {}).then(() => { if (locks.get(path) === slot) locks.delete(path); });
     locks.set(path, slot);
-    return p;
+    return job;
   }
-  async function putDoc(run, name, data) {
+  async function putDoc(run, name, data, p) {
     const myUid = uid;
     await locked(run, name, async () => {
       stats.writes++;
-      await call({ dead: false }, () => ref(name).set(data)); // läuft zu Ende, auch wenn der Abschnitt abgelaufen ist
-      if (run.dead && name === 'state' && data && data.hash && uid === myUid) {
+      await call({ dead: false }, () => ref(name, p).set(data)); // läuft zu Ende, auch wenn der Abschnitt abgelaufen ist
+      if (run.dead && name === 'state' && (!p || p === myPid()) && data && data.hash && uid === myUid) {
         // Verspätet gelandet: der Kopf liegt jetzt im Konto – als bekannt zählen (kein zweites Schreiben desselben Stands)
         known = { hash: data.hash };
         writeSync(data.hash, data.savedAt);
         stats.late = (stats.late || 0) + 1;
       }
-    });
+    }, p);
     alive(run);
   }
-  async function delDoc(run, name) {
-    await locked(run, name, () => call({ dead: false }, () => ref(name).delete()));
+  async function delDoc(run, name, p) {
+    await locked(run, name, () => call({ dead: false }, () => ref(name, p).delete()), p);
     alive(run);
   }
-  /** Alle Dokumente der privaten Sammlung (nur wenn der Server vollständig antwortet) – sonst null. */
-  async function listDocs(run) {
+  /** Alle Dokumente EINES Profils (Standard: das aktive) mit Namen ohne Präfix – nur wenn der Server vollständig antwortet, sonst null. */
+  async function listDocs(run, p) {
+    p = p || myPid();
     const snap = await call(run, () => db.collection(base).get());
     alive(run);
     if (!snap || (snap.metadata && snap.metadata.fromCache)) return null;
-    return snap.docs.map((d) => ({ id: d.id, data: d.data() || {} }));
+    const out = [];
+    snap.docs.forEach((d) => {
+      let id = d.id;
+      if (id === 'profiles') return;
+      if (p === 'p1') { if (OTHER.test(id)) return; } else { if (id.indexOf(p + '.') !== 0) return; id = id.slice(p.length + 1); }
+      out.push({ id, data: d.data() || {} });
+    });
+    return out;
   }
 
   /* ---------------- Konto-Stand lesen / schreiben ---------------- */
   /** Kopf (und mit full auch den Stand-Text) lesen. Rückgabe: { empty } | { meta, payload? }. */
-  async function readServer(run, full) {
-    const snap = await readDoc(run, 'state');
+  async function readServer(run, full, p) {
+    const snap = await readDoc(run, 'state', p);
     if (!snap.exists) return { empty: true };
     const meta = snap.data() || {};
     if (!meta.hash || !Array.isArray(meta.parts)) throw new Error('Konto-Stand unlesbar');
     const out = { meta };
-    if (full) out.payload = await readParts(run, meta);
+    if (full) out.payload = await readParts(run, meta, p);
     return out;
   }
-  async function readParts(run, meta) {
+  async function readParts(run, meta, p) {
     let text = '';
     for (const id of meta.parts) {
-      const s = await readDoc(run, id);
+      const s = await readDoc(run, id, p);
       if (!s.exists || typeof (s.data() || {}).s !== 'string') throw new Error('Teil fehlt: ' + id);
       text += s.data().s;
     }
@@ -320,21 +342,22 @@
     return { savedAt, ids };
   }
   /** Sicherheitskopie ablegen (Kopf zuletzt); überzählige alte Kopien löschen. */
-  async function writeBackup(run, payload, hash, savedAt, kind) {
-    const docs = await listDocs(run).catch((e) => { if (run.dead) throw e; return null; });
+  async function writeBackup(run, payload, hash, savedAt, kind, p, keep) {
+    keep = keep || cfg.keepBackups;
+    const docs = await listDocs(run, p).catch((e) => { if (run.dead) throw e; return null; });
     const heads = docs ? docs.filter((d) => /^backup-\d+$/.test(d.id)).sort((a, b) => a.id.localeCompare(b.id, 'en', { numeric: true })) : [];
     if (heads.length && heads[heads.length - 1].data.hash === hash) return; // gleicher Stand schon gesichert
     const t = Date.now();
     const chunks = split(payload, cfg.chunkBytes);
     const ids = chunks.map((_, i) => 'b' + t + '-' + i);
-    for (let i = 0; i < chunks.length; i++) await putDoc(run, ids[i], { i, s: chunks[i], t });
+    for (let i = 0; i < chunks.length; i++) await putDoc(run, ids[i], { i, s: chunks[i], t }, p);
     const sum = summarize(payload) || {};
-    await putDoc(run, 'backup-' + t, { v: 1, kind, savedAt: savedAt || 0, hash, bytes: bytes(payload), parts: ids, writtenAt: t, stars: sum.stars, progress: sum.progress });
+    await putDoc(run, 'backup-' + t, { v: 1, kind, savedAt: savedAt || 0, hash, bytes: bytes(payload), parts: ids, writtenAt: t, stars: sum.stars, progress: sum.progress }, p);
     stats.backups++;
-    const old = heads.slice(0, Math.max(0, heads.length + 1 - cfg.keepBackups));
+    const old = heads.slice(0, Math.max(0, heads.length + 1 - keep));
     for (const h of old) {
-      for (const id of h.data.parts || []) await delDoc(run, id).catch(() => {});
-      await delDoc(run, h.id).catch(() => {});
+      for (const id of h.data.parts || []) await delDoc(run, id, p).catch(() => {});
+      await delDoc(run, h.id, p).catch(() => {});
     }
   }
   /** Verwaiste Teile des Stands entfernen (best effort). */
@@ -353,6 +376,60 @@
       if (!force && !(Number(d.data.t) > 0 && now - Number(d.data.t) > cfg.garbageMinAgeMs)) continue;
       await delDoc(run, d.id).catch(() => {});
     }
+  }
+
+  /* ---------------- Profilliste (Kinder) ---------------- */
+  /** Liste der Kinder mit dem Konto vereinigen (Doc 'profiles'); bei Bedarf zurückschreiben. */
+  async function syncRegistry(run) {
+    const Pr = LT.profiles;
+    if (!Pr) return;
+    for (let round = 0; round < 2; round++) {
+      const snap = await readDoc(run, 'profiles');
+      const remote = snap.exists ? snap.data() : null;
+      const merged = Pr.merge(Pr.raw(), remote);
+      if (Pr.applyMerged(merged)) stats.regMerges = (stats.regMerges || 0) + 1;
+      const remoteSig = remote ? Pr.sigOf(remote) : null;
+      const mergedSig = Pr.sigOf(merged);
+      // nur schreiben, wenn es etwas zu sagen gibt (Bestandsnutzer mit einem Kind schreiben nichts)
+      if (remoteSig !== mergedSig && (remote || Pr.isStored() || merged.list.length > 1 || Object.keys(merged.tombs).length)) {
+        const r = Pr.toRemote();
+        await putDoc(run, 'profiles', { v: 1, list: r.list, tombs: r.tombs, savedAt: Date.now(), device, writtenAt: Date.now() });
+        stats.regWrites = (stats.regWrites || 0) + 1;
+        if (round === 0) continue; // kurz gegenprüfen: hat ein anderes Gerät gleichzeitig geschrieben?
+      }
+      break;
+    }
+    regKnown = Pr.snapshotHash();
+    await purgeDeleted(run);
+  }
+  /** Konto-Dokumente gelöschter Kinder entfernen; EINE letzte Sicherheitskopie (der letzte Stand) bleibt. */
+  async function purgeDeleted(run) {
+    const Pr = LT.profiles;
+    for (const id of Pr.pendingCloudPurge()) {
+      if (id === myPid() && !Pr.isDeleted(id)) continue;
+      const docs = await listDocs(run, id);
+      if (!docs) continue; // Server hat nicht vollständig geantwortet: später
+      const head = docs.find((d) => d.id === 'state');
+      if (head && head.data.hash && Array.isArray(head.data.parts)) {
+        let payload = null;
+        try { payload = await readParts(run, head.data, id); } catch (e) { if (run.dead) throw e; }
+        if (payload) await writeBackup(run, payload, head.data.hash, head.data.savedAt, 'deleted', id, 1);
+      }
+      const left = await listDocs(run, id);
+      if (!left) continue;
+      const backs = left.filter((d) => /^backup-\d+$/.test(d.id)).sort((a, b) => a.id.localeCompare(b.id, 'en', { numeric: true }));
+      const keepDocs = new Set();
+      if (backs.length) { const k = backs[backs.length - 1]; keepDocs.add(k.id); (k.data.parts || []).forEach((x) => keepDocs.add(x)); }
+      for (const d of left) { if (!keepDocs.has(d.id)) await delDoc(run, d.id, id).catch((e) => { if (run.dead) throw e; }); }
+      Pr.markCloudPurged(id);
+      stats.purged = (stats.purged || 0) + 1;
+    }
+  }
+  const regDirty = () => !!LT.profiles && regKnown !== LT.profiles.snapshotHash();
+  /** Abschnitt „Kinder-Liste“ eines Abgleichs: Fehler hier dürfen den Stand-Abgleich nicht verhindern. */
+  async function regPhase() {
+    if (!LT.profiles) return;
+    try { await timed((run) => syncRegistry(run)); } catch (e) { stats.regErrors = (stats.regErrors || 0) + 1; }
   }
 
   /* ---------------- Entscheidung ---------------- */
@@ -414,6 +491,10 @@
     if (!(await connect())) return state.phase;
     if (mode === 'restore') return runRestore(arg);
     if (mode === 'start') setState({ phase: 'loading', message: '' });
+    if (mode !== 'reset') await regPhase();
+    if (mode === 'registry') { if (state.phase === 'loading') setState({ phase: 'ok', syncedAt: Date.now() }); return state.phase; }
+    // Dieses Kind wurde (auf einem anderen Gerät) gelöscht: nichts mehr ins Konto schreiben
+    if (LT.profiles && LT.profiles.isDeleted(myPid()) && !(LT.config.test && /[?&]profile=/.test(location.search))) { setState({ phase: 'ok', syncedAt: Date.now(), message: '' }); return 'ok'; }
     // Abschnitt 1: Konto lesen und entscheiden
     const plan = await timed(async (run) => {
       const local = localSnapshot();
@@ -580,7 +661,7 @@
       const A = LT.app;
       const check = () => {
         const s = A && A.screen;
-        if (!A || s == null || s === 'splash' || s === 'home' || s === 'parents') resolve();
+        if (!A || s == null || s === 'splash' || s === 'who' || s === 'home' || s === 'parents') resolve();
         else setTimeout(check, 1000);
       };
       check();
@@ -625,7 +706,7 @@
   /** Abgleich einreihen: immer nur einer gleichzeitig; Änderungen währenddessen lösen danach genau einen weiteren aus. */
   function sync(mode, arg) {
     if (syncing) {
-      if (mode === 'import' || mode === 'reset' || mode === 'push' || mode === 'restore') return syncing.then(() => sync(mode, arg)); // ausdrückliche Wünsche gehen nicht verloren
+      if (mode === 'import' || mode === 'reset' || mode === 'push' || mode === 'restore' || mode === 'registry') return syncing.then(() => sync(mode, arg)); // ausdrückliche Wünsche gehen nicht verloren
       if (mode === 'retry') return syncing;
       again = true;
       return syncing;
@@ -646,7 +727,7 @@
   }
   /* Start-Abgleich wiederholen, solange das Kind frisch gestartet ist und noch nie ein Abgleich gelang (Backoff cfg.retryMs). */
   const wantRetry = () => started && startedFresh === true && !everSynced && retryCount < (cfg.retryMs || []).length && state.phase !== 'off' && state.phase !== 'anon';
-  const idleScreen = () => { const A = LT.app, sc = A && A.screen; return !A || sc == null || sc === 'splash' || sc === 'home' || sc === 'parents'; };
+  const idleScreen = () => { const A = LT.app, sc = A && A.screen; return !A || sc == null || sc === 'splash' || sc === 'who' || sc === 'home' || sc === 'parents'; };
   function scheduleRetry() {
     if (retryTimer || !wantRetry()) return;
     retryTimer = setTimeout(function fire() {
@@ -658,7 +739,7 @@
       sync('retry');
     }, cfg.retryMs[retryCount]);
   }
-  function dirty() { return !known || known.hash !== localSnapshot().hash; }
+  function dirty() { return !known || known.hash !== localSnapshot().hash || regDirty(); }
   function schedule() {
     if (!started || importing) return;
     clearTimeout(timer);
@@ -684,6 +765,7 @@
     started = true;
     setState({ phase: 'loading', message: '' });
     LT.store.onChange((key) => {
+      if (key === 'profiles') { if (!importing) schedule(); return; } // Kinder-Liste geändert: beim nächsten Abgleich ins Konto
       if (importing || !included(key)) return;
       if (key !== 'profile' && state.phase !== 'off' && state.phase !== 'anon' && LT.progress && LT.progress.touch) { importing = true; try { LT.progress.touch(); } finally { importing = false; } }
       schedule();
@@ -711,8 +793,15 @@
     if (!started || state.phase === 'off' || state.phase === 'anon') return Promise.resolve('off');
     return sync('reset');
   };
+  /** Kinder-Liste sofort abgleichen (nach Anlegen/Ändern/Löschen im Elternbereich); entfernt auch Konto-Dokumente gelöschter Kinder. */
+  C.syncProfiles = function () {
+    clearTimeout(timer);
+    timer = null;
+    if (!started || state.phase === 'off' || state.phase === 'anon') return Promise.resolve('off');
+    return sync('registry');
+  };
   /** Nur für Tests: Zustand vollständig zurücksetzen, damit C.start() erneut läuft. */
-  C._reset = function () { startedFresh = null; everSynced = false; retryCount = 0; clearTimeout(retryTimer); retryTimer = null; locks.clear(); started = false; db = null; base = null; uid = null; known = null; syncing = null; again = false; clearTimeout(timer); timer = null; setState({ phase: 'off', syncedAt: 0, message: '' }); };
+  C._reset = function () { startedFresh = null; regKnown = null; everSynced = false; retryCount = 0; clearTimeout(retryTimer); retryTimer = null; locks.clear(); started = false; db = null; base = null; uid = null; known = null; syncing = null; again = false; clearTimeout(timer); timer = null; setState({ phase: 'off', syncedAt: 0, message: '' }); };
   C._decideLocal = localSnapshot;
   C._known = () => known;
 })();

@@ -1,0 +1,75 @@
+/* Kinderprofile: „Wer spielt?“ und die Karte „Kinder“ im Elternbereich (js/core/profiles-ui.js) */
+
+/* ---------- Wer spielt? (Nichtleser: große Tier-Bilder, Name nur klein) ---------- */
+.who {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: clamp(16px, 4vmin, 36px);
+  padding: 20px;
+  text-align: center;
+  overflow: auto;
+}
+.who-head { display: flex; align-items: center; gap: 16px; }
+.who-head h1 {
+  margin: 0;
+  font-size: clamp(30px, 7vmin, 60px);
+  color: #fff;
+  text-shadow: 0 4px 0 #ff8a3d, 0 8px 18px rgba(0, 0, 0, 0.15);
+}
+.who-ear {
+  appearance: none; border: 0; cursor: pointer;
+  width: 64px; height: 64px; border-radius: 50%;
+  background: #fff; box-shadow: 0 3px 10px rgba(0, 0, 0, .18);
+  font-size: 32px; line-height: 1;
+}
+.who-grid {
+  display: flex; flex-wrap: wrap; justify-content: center;
+  gap: clamp(14px, 3.5vmin, 30px);
+  max-width: 940px;
+}
+.who-card {
+  appearance: none; border: 0; cursor: pointer; font: inherit; color: var(--ink);
+  min-width: 128px; min-height: 128px;
+  width: clamp(128px, 26vmin, 220px);
+  padding: 12px 10px 8px;
+  border-radius: 28px;
+  background: #fff;
+  box-shadow: 0 6px 0 rgba(43, 45, 66, .16), 0 10px 22px rgba(0, 0, 0, .14);
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
+  transition: transform .12s;
+}
+.who-card:active { transform: translateY(3px) scale(.97); }
+.who-card:focus-visible { outline: 5px solid #ff8a3d; outline-offset: 3px; }
+.who-animal { font-size: clamp(72px, 16vmin, 130px); line-height: 1.05; }
+.who-animal .emoji { font-size: 1em; }
+.who-name { font-size: 14px; font-weight: 600; color: var(--ink-soft); max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+@media (max-width: 420px) {
+  .who-card { width: calc(50% - 10px); min-width: 128px; }
+}
+
+/* ---------- Elternbereich: Karte „Kinder“ ---------- */
+.kids-card .kid-row {
+  display: flex; align-items: center; gap: 12px; flex-wrap: wrap;
+  padding: 10px 0; border-top: 1px solid var(--line);
+}
+.kids-card .kid-row.active { background: linear-gradient(90deg, #fff7d6, transparent); border-radius: 12px; padding-left: 8px; }
+.kid-avatar {
+  appearance: none; border: 2px solid var(--line); background: #fff; border-radius: 14px; cursor: pointer;
+  width: 56px; height: 56px; font-size: 32px; line-height: 1; padding: 0;
+}
+.kid-main { flex: 1; min-width: 160px; display: flex; flex-direction: column; gap: 6px; }
+.kid-main input[type=text], .kids-card .kid-new input[type=text] { font-size: 16px; padding: 8px 12px; border-radius: 10px; border: 2px solid var(--line); background: #fff; min-width: 150px; }
+.kid-badges { display: flex; gap: 6px; flex-wrap: wrap; }
+.kid-badge { font-size: 12px; padding: 2px 8px; border-radius: 99px; background: #eef0f7; color: var(--ink-soft); }
+.kid-badge.on { background: #d9f3e2; color: #1d6b3b; }
+.kid-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+.kid-avatar-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin: 10px 0 14px; }
+.kid-avatar-opt {
+  appearance: none; border: 3px solid var(--line); background: #fff; border-radius: 16px; cursor: pointer;
+  min-height: 64px; font-size: 38px; line-height: 1.1; padding: 6px 2px; display: flex; flex-direction: column; align-items: center;
+}
+.kid-avatar-opt.on { border-color: #ff8a3d; }
+.kid-avatar-opt small { font-size: 10px; color: var(--ink-soft); max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

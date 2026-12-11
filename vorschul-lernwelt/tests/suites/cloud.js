@@ -57,6 +57,7 @@ function initScript(o) {
   }
   window.LT = window.LT || {};
   window.LT.config = Object.assign({ cloud: Object.assign({ reload: false, debounceMs: 150, timeoutMs: 1200 }, o.cfg || {}) }, window.LT.config || {});
+  if (o.picked) { try { sessionStorage.setItem('lt-picked', '1'); } catch (e) { /* egal */ } }
   if (o.local) {
     try { for (const k of Object.keys(o.local)) if (localStorage.getItem('lernwelt-test.' + k) === null) localStorage.setItem('lernwelt-test.' + k, JSON.stringify(o.local[k])); } catch (e) { /* egal */ }
   }
@@ -585,3 +586,5 @@ module.exports = async function cloud(env, { boot }) {
   add('keine Seitenfehler', !errs.length, errs.slice(0, 2).join(' | '));
   return out;
 };
+module.exports.initScript = initScript;
+module.exports.profileWith = profileWith;

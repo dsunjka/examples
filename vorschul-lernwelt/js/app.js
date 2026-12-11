@@ -45,6 +45,7 @@
     B1: 'Noch ein bisschen bewegen!',
     B2: 'Super! Jetzt geht es weiter.',
     HELLO: 'Hallo! Ich bin Flo, der Fuchs. Schön, dass du da bist!',
+    WHO: 'Wer spielt heute?',
     CHEST: 'Du hast alle drei Stationen geschafft! Tippe auf die Schatzkiste!',
   };
   /** Sterne bis zum nächsten Sticker (1–4) */
@@ -353,7 +354,7 @@
 
   function tick() {
     if (document.hidden) return;
-    if (A.screen === 'splash' || A.screen === 'parents' || A.screen === 'pause' || A.screen === 'limit') return;
+    if (A.screen === 'splash' || A.screen === 'who' || A.screen === 'parents' || A.screen === 'pause' || A.screen === 'limit') return;
     continuous++;
     pending++;
     if (pending >= 10) {
@@ -506,6 +507,8 @@
       LT.speech.unlock();
       LT.sfx.play('pop');
       A.screen = null;
+      // Mehrere Kinder, Gerät nicht fest zugeordnet: erst „Wer spielt?“ (LT.profilesUI), sonst wie bisher
+      if (LT.profiles && LT.profiles.needPicker()) { LT.profilesUI.showWho(() => A.showHome(true)); return; }
       // Begrüßung und das eine Hauptziel sagt die Weltkarte selbst (homeAnnounce)
       A.showHome(true);
     };
@@ -1666,9 +1669,18 @@
 
   function renderSettings(body) {
     const s = P.settings();
-    const card = el('div.p-card', el('h3', 'Kind'));
+    if (LT.profilesUI) body.appendChild(LT.profilesUI.renderCard(() => A.showParents('settings')));
+    const multi = !!LT.profiles && LT.profiles.count() > 1;
+    const kindTitle = el('h3', multi ? 'Kind: ' + LT.profiles.active().avatar + ' ' + LT.profiles.label(LT.profiles.active()) + ' (spielt gerade)' : 'Kind');
+    const card = el('div.p-card', kindTitle);
     const nameInput = el('input', { type: 'text', value: P.profile.name || '', placeholder: 'z. B. Max', maxLength: 20 });
-    nameInput.addEventListener('change', () => { P.profile.name = nameInput.value.trim(); P.save(true); LT.ui.toast('Name gespeichert'); });
+    nameInput.addEventListener('change', () => {
+      P.profile.name = nameInput.value.trim();
+      P.save(true);
+      if (LT.profiles) LT.profiles.renameActive(P.profile.name); // Liste der Kinder (nur bei mehreren)
+      LT.ui.toast('Name gespeichert');
+      if (multi) kindTitle.textContent = 'Kind: ' + LT.profiles.active().avatar + ' ' + LT.profiles.label(LT.profiles.active()) + ' (spielt gerade)';
+    });
     card.appendChild(row('Name (wird vorgelesen)', nameInput));
     card.appendChild(row('Name beim Loben verwenden', toggle(s.praiseName, (v) => P.setSetting('praiseName', v))));
     card.appendChild(row('Erste Aufgabe vormachen', toggle(s.demoFirst !== false, (v) => P.setSetting('demoFirst', v))));
@@ -1733,7 +1745,7 @@
 
     const data = el('div.p-card', el('h3', 'Daten'));
     const cloudOn = !!(LT.cloud && LT.cloud.available());
-    data.appendChild(el('p.p-muted', LT.store.persistent ? 'Alle Daten (Sterne, Sticker, Stufen, Reise, Forscherbuch, Einstellungen) werden im Browser dieses Geräts gespeichert und zusätzlich doppelt gesichert.' + (cloudOn ? ' Weil die Lernwelt hier als Artefakt in einem Konto läuft, wird der Spielstand außerdem privat in diesem Konto gesichert (nur die angemeldete Person kann ihn lesen).' : ' Es wird nichts ins Internet übertragen.') + ' Tipp: Ab und zu „Fortschritt sichern“ tippen – dann lässt sich alles jederzeit wiederherstellen.' : 'Achtung: Dieser Browser erlaubt keine dauerhafte Speicherung – der Fortschritt geht beim Schließen verloren.'));
+    data.appendChild(el('p.p-muted', LT.store.persistent ? (LT.profiles && LT.profiles.count() > 1 ? 'Sicherung, Laden und Zurücksetzen gelten nur für ' + LT.profiles.label(LT.profiles.active()) + ' (das Kind, das gerade spielt). ' : '') + 'Alle Daten (Sterne, Sticker, Stufen, Reise, Forscherbuch, Einstellungen) werden im Browser dieses Geräts gespeichert und zusätzlich doppelt gesichert.' + (cloudOn ? ' Weil die Lernwelt hier als Artefakt in einem Konto läuft, wird der Spielstand außerdem privat in diesem Konto gesichert (nur die angemeldete Person kann ihn lesen).' : ' Es wird nichts ins Internet übertragen.') + ' Tipp: Ab und zu „Fortschritt sichern“ tippen – dann lässt sich alles jederzeit wiederherstellen.' : 'Achtung: Dieser Browser erlaubt keine dauerhafte Speicherung – der Fortschritt geht beim Schließen verloren.'));
     if (cloudOn) data.appendChild(renderCloudRow());
     // Sterne nachtragen (z. B. wenn der Browser den Speicher geleert hat)
     const starsIn = el('input', { type: 'number', min: '0', max: '99999', step: '1', value: String(P.profile.stars || 0), style: { width: '110px' }, 'aria-label': 'Anzahl Sterne' });
@@ -1899,7 +1911,9 @@
 
   function exportData() {
     const blob = new Blob([P.exportJSON()], { type: 'application/json' });
-    const a = el('a', { href: URL.createObjectURL(blob), download: `lernwelt-fortschritt-${U.today()}.json` });
+    const Pr = LT.profiles;
+    const who = Pr && Pr.count() > 1 ? '-' + (Pr.label(Pr.active()).toLowerCase().replace(/[^a-z0-9äöüß]+/g, '-').replace(/^-|-$/g, '') || Pr.activeId()) : '';
+    const a = el('a', { href: URL.createObjectURL(blob), download: `lernwelt-fortschritt${who}-${U.today()}.json` });
     document.body.appendChild(a);
     a.click();
     setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 500);
@@ -2011,6 +2025,8 @@
     try { if (LT.cloud && LT.cloud.available()) LT.cloud.start(); } catch (e) { /* egal */ }
   }
   function boot() {
+    // Kinderprofile: aktives Profil bestimmen (Gerätebindung/zuletzt aktiv), bevor irgendein Spielstand geladen wird
+    try { if (LT.profiles) { LT.profiles.init(); if (LT.reise && LT.reise.reloadState) LT.reise.reloadState(); } } catch (e) { /* egal */ }
     P.load();
     if (LT.store.restored && LT.voice) LT.voice.enabled = LT.store.get('naturalVoiceOn', true) !== false;
     P.applySettings();
@@ -2025,7 +2041,8 @@
       whenWorld((ok) => { if (ok) document.body.classList.toggle('w3d-flo', !!LT.w3d.flo); });
     }
     if (LT.config.test) {
-      A.showHome();
+      if (LT.profiles && LT.profiles.needPicker()) LT.profilesUI.showWho(() => A.showHome());
+      else A.showHome();
       startCloud(); // nur mit &cloud=stub (siehe LT.cloud.available)
       return;
     }

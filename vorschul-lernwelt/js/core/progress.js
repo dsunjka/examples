@@ -63,6 +63,14 @@
     };
   }
 
+  /** Name des Kindes aus der Profilliste (LT.profiles), wenn das Profil noch keinen hat (neues Kind, Zurücksetzen). */
+  function seedName(p) {
+    try {
+      const Pr = LT.profiles;
+      if (!p.name && Pr && Pr.count() > 1) { const e = Pr.get(LT.store.profile()); if (e && e.name) p.name = e.name; }
+    } catch (e) { /* egal */ }
+  }
+
   /** Schlüssel eines Wortes für profile.vocab: Kleinbuchstaben, Umlaute bleiben (LT.vocab.key). */
   const vocabKey = (w) => String(w == null ? '' : w).trim().replace(/\s+/g, ' ').toLowerCase();
   const VOCAB_MAX = 1500;
@@ -129,6 +137,7 @@
   function load() {
     const stored = LT.store.get('profile', null);
     profile = stored && typeof stored === 'object' ? stored : freshProfile();
+    if (!stored) seedName(profile);
     // Nur der Profil-Eintrag fehlt, die Reise ist aber da: unlockVersion weglassen, damit die
     // einmalige Migration alles Bekannte still als gesehen markiert (keine Feier-Flut).
     if (!stored && hasJourney()) { delete profile.unlockVersion; delete profile.vocabVersion; }
@@ -414,6 +423,7 @@
 
   P.reset = function () {
     profile = freshProfile();
+    seedName(profile);
     sig = '';
     P.save(true);
     P.applySettings();

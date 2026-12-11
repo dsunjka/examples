@@ -8,6 +8,15 @@
    - Der Browser wird um dauerhaften Speicher gebeten (storage.persist).
    Ist gar nichts erlaubt (privater Modus), läuft die App trotzdem – dann eben
    nur für diese Sitzung.
+
+   Mehrere Kinder (Profile, siehe js/core/profiles.js): Alle Schlüssel gehören zum AKTIVEN
+   Profil und werden hier zentral aufgelöst – kein Spiel-Code kennt das Schema.
+     - Profil 'p1' (Standard) nutzt die bisherigen, unpräfixierten Schlüssel (keine Migration).
+     - Jedes weitere Profil nutzt 'p:<id>:<schlüssel>' für ALLE Schlüssel.
+     - Geräteweit (immer unpräfixiert, gehören zu keinem Kind): GLOBAL_KEYS – Stimme, Profilliste,
+       aktives Profil, Gerätebindung.
+   Das aktive Profil wird beim Start gewählt (Gerätebindung > zuletzt aktives; im Testmodus
+   zusätzlich ?profile=<id>) und wechselt nie live: Wechsel = speichern, merken, Seite neu laden.
    ========================================================================== */
 (function () {
   'use strict';
@@ -16,6 +25,16 @@
   const STAMP = PREFIX + '__saved'; // Zeitpunkt des letzten Schreibens (localStorage)
   const DB_NAME = PREFIX + 'db';
   const memory = {};
+
+  /* ---------------- Profile (Namensraum der Schlüssel) ---------------- */
+  /** Geräteweite Schlüssel: gehören keinem Kind und werden nie präfixiert. */
+  const GLOBAL_KEYS = ['voiceName', 'naturalVoiceOn', 'profiles', 'profileActive', 'profileDevice'];
+  const ID_RE = /^p[0-9a-z]{1,10}$/;
+  const nsOf = (id) => 'p:' + id + ':';
+  let pid = 'p1';
+  const isGlobal = (key) => GLOBAL_KEYS.indexOf(key) >= 0;
+  const physFor = (id, key) => (id === 'p1' || isGlobal(key) ? key : nsOf(id) + key);
+  const phys = (key) => physFor(pid, key);
 
   function backend() {
     try {
@@ -28,6 +47,31 @@
     }
   }
   const ls = backend();
+
+  /** Rohwert eines Schlüssels (physisch, ohne Präfix der Anwendung) lesen. */
+  function rawGet(physKey) {
+    try { const raw = ls ? ls.getItem(PREFIX + physKey) : memory[physKey]; return raw === null || raw === undefined ? null : JSON.parse(raw); } catch (e) { return null; }
+  }
+  /** Hat diese Sitzung (Tab) schon ein Kind gewählt oder gewechselt? (sessionStorage, ersatzweise window.name) */
+  function sessionPicked() {
+    try { if (window.sessionStorage.getItem('lt-picked') === '1') return true; } catch (e) { /* egal */ }
+    try { if (String(window.name).indexOf('lt-picked') === 0) return true; } catch (e) { /* egal */ }
+    return false;
+  }
+  /** Profil dieser Sitzung: Testmodus ?profile=<id> > (Kind in dieser Sitzung gewählt) > Gerätebindung > zuletzt aktives Profil > p1. */
+  function pickProfile() {
+    try {
+      if (LT.config.test) {
+        const q = new URLSearchParams(location.search).get('profile');
+        if (q && ID_RE.test(q)) return q;
+      }
+    } catch (e) { /* egal */ }
+    const bound = rawGet('profileDevice'), active = rawGet('profileActive');
+    const okId = (v) => typeof v === 'string' && ID_RE.test(v);
+    if (okId(active) && sessionPicked()) return active; // Wechsel im Elternbereich gilt für diese Sitzung, auch auf einem fest zugeordneten Gerät
+    return okId(bound) ? bound : okId(active) ? active : 'p1';
+  }
+  pid = pickProfile();
 
   /* ---------------- IndexedDB-Spiegel ---------------- */
   let dbPromise = null;
@@ -114,6 +158,40 @@
     return false;
   }
 
+  function writeRaw(physKey, raw) {
+    try {
+      if (ls) { ls.setItem(PREFIX + physKey, raw); ls.setItem(STAMP, String(Date.now())); }
+      else memory[physKey] = raw;
+    } catch (e) {
+      memory[physKey] = raw;
+    }
+    idbQueue(physKey, raw);
+  }
+  function removeRaw(physKey) {
+    try { if (ls) { ls.removeItem(PREFIX + physKey); ls.setItem(STAMP, String(Date.now())); } } catch (e) { /* egal */ }
+    delete memory[physKey];
+    idbQueue(physKey, null);
+  }
+  /** Logische Schlüssel eines Profils (+ geräteweite): fremde Profile bleiben unsichtbar. */
+  function logicalKeys(id) {
+    const all = new Set(Object.keys(memory));
+    try {
+      if (ls) {
+        for (let i = 0; i < ls.length; i++) {
+          const k = ls.key(i);
+          if (k && k.indexOf(PREFIX) === 0 && k !== STAMP) all.add(k.slice(PREFIX.length));
+        }
+      }
+    } catch (e) { /* egal */ }
+    const out = [];
+    const ns = nsOf(id);
+    all.forEach((k) => {
+      if (k.indexOf('p:') === 0) { if (id !== 'p1' && k.indexOf(ns) === 0) out.push(k.slice(ns.length)); } // 'p:<id>:…'
+      else if (id === 'p1' || isGlobal(k)) out.push(k);
+    });
+    return out;
+  }
+
   /* Beobachter (z. B. LT.cloud): werden nach jedem set/remove mit dem Schlüssel gerufen. */
   const listeners = [];
   function emit(key) {
@@ -125,44 +203,36 @@
     persistent: !!ls,
     get(key, fallback) {
       try {
-        const raw = ls ? ls.getItem(PREFIX + key) : memory[key];
+        const raw = ls ? ls.getItem(PREFIX + phys(key)) : memory[phys(key)];
         if (raw === null || raw === undefined) return fallback;
         return JSON.parse(raw);
       } catch (e) {
         return fallback;
       }
     },
-    set(key, value) {
-      const raw = JSON.stringify(value);
-      try {
-        if (ls) { ls.setItem(PREFIX + key, raw); ls.setItem(STAMP, String(Date.now())); }
-        else memory[key] = raw;
-      } catch (e) {
-        memory[key] = raw;
-      }
-      idbQueue(key, raw);
-      emit(key);
+    set(key, value) { writeRaw(phys(key), JSON.stringify(value)); emit(key); },
+    remove(key) { removeRaw(phys(key)); emit(key); },
+    /** Alle gespeicherten Schlüssel des aktiven Profils (ohne Präfix) plus die geräteweiten. */
+    keys() { return logicalKeys(pid); },
+
+    /* ---- Profile: Namensraum ---- */
+    /** Id des aktiven Profils. */
+    profile() { return pid; },
+    /** Aktives Profil setzen (nur beim Start, vor dem Laden des Spielstands; Wechsel im Betrieb = Neuladen). */
+    useProfile(id) { pid = ID_RE.test(String(id)) ? String(id) : 'p1'; return pid; },
+    /** Profil nach einer Wiederherstellung aus der Sicherung (IndexedDB) neu bestimmen. */
+    reselect() { pid = pickProfile(); return pid; },
+    isGlobal,
+    sessionPicked,
+    /** Lesen/Schreiben im Namensraum eines ANDEREN Profils (Export, Anlegen, Löschen); löst keine Beobachter aus. */
+    getFor(id, key, fallback) {
+      try { const raw = ls ? ls.getItem(PREFIX + physFor(id, key)) : memory[physFor(id, key)]; return raw === null || raw === undefined ? fallback : JSON.parse(raw); } catch (e) { return fallback; }
     },
-    remove(key) {
-      try {
-        if (ls) { ls.removeItem(PREFIX + key); ls.setItem(STAMP, String(Date.now())); }
-      } catch (e) { /* egal */ }
-      delete memory[key];
-      idbQueue(key, null);
-      emit(key);
-    },
-    /** Alle gespeicherten Schlüssel (ohne Präfix). */
-    keys() {
-      const out = new Set(Object.keys(memory));
-      try {
-        if (ls) {
-          for (let i = 0; i < ls.length; i++) {
-            const k = ls.key(i);
-            if (k && k.indexOf(PREFIX) === 0 && k !== STAMP) out.add(k.slice(PREFIX.length));
-          }
-        }
-      } catch (e) { /* egal */ }
-      return Array.from(out);
+    setFor(id, key, value) { writeRaw(physFor(id, key), JSON.stringify(value)); },
+    keysFor(id) { return logicalKeys(id).filter((k) => !isGlobal(k)); },
+    /** Alle Daten eines Profils löschen (nie die geräteweiten Schlüssel, nie ein anderes Profil). */
+    removeProfile(id) {
+      logicalKeys(id).filter((k) => !isGlobal(k)).forEach((k) => removeRaw(physFor(id, k)));
     },
     /** Zeitpunkt (ms) des letzten Schreibens in diesem Browser, 0 = unbekannt. */
     stamp: lsStamp,

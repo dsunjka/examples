@@ -332,6 +332,8 @@ an gut belegten Erkenntnissen der Lernforschung:
 - **Einstellungen:** Name, „Erste Aufgabe vormachen“, Stimme, Sprechtempo, Ton, Sprechblase,
   Bewegungspause, Tageslimit, Fortschritt sichern/laden/zurücksetzen und – nur als Artefakt in
   einem Konto – die **Konto-Sicherung** (Statuszeile, „Jetzt sichern“, „Aus dem Konto laden“).
+- **Kinder** (oben in den Einstellungen): Profile anlegen, umbenennen, Tier ändern, löschen, Gerät fest
+  einem Kind zuordnen, zu einem Kind wechseln – siehe „Mehrere Kinder“.
 - **Pädagogik:** Lernziele, Stufenbeschreibung und Alltagsideen zu jedem einzelnen Spiel.
 
 ---
@@ -427,12 +429,44 @@ sieht davon nichts; die Statuszeile und die Knöpfe stehen nur im Elternbereich 
 - **Fehler/Timeout:** kein Schreiben, App läuft weiter, Statuszeile zeigt „Konto-Sicherung gerade nicht möglich“.
 - **Tests:** Suite `storage`, Datei `tests/suites/cloud.js`, Stub für `window.claude` mit `?test&cloud=stub`.
 
+### Mehrere Kinder (`js/core/profiles.js`, `js/core/profiles-ui.js`, `LT.profiles`)
+Zwei Kinder, zwei Geräte, ein Konto: Jedes Kind hat ein eigenes **Profil** mit eigenem Spielstand. Verwaltet wird
+das nur im Elternbereich (hinter der Eltern-Schranke, Karte „Kinder“): anlegen (Name + Tier aus 12), umbenennen,
+Tier ändern, löschen (zweistufig, vorher Angebot „Spielstand sichern“), „Dieses Gerät gehört fest: <Kind>“,
+Wechsel. Höchstens 6 Kinder. Das Kind selbst kann nichts anlegen oder löschen.
+
+- **Start:** Gibt es nur ein Kind, startet alles wie bisher – kein Zusatzschritt, nichts wird gespeichert, der
+  bisherige Spielstand bleibt unverändert (Profil `p1`). Bei mehreren Kindern und nicht fest zugeordnetem Gerät
+  fragt Flo nach dem Titelbild „Wer spielt heute?“ (ganzer Satz aufgenommen, Paket `common-6`): große Tier-Bilder
+  (jede Tippfläche ≥ 96 px, der Name nur klein darunter), einmal je Sitzung. Ist das Gerät fest zugeordnet,
+  geht es direkt los (ein Wechsel im Elternbereich gilt trotzdem für die laufende Sitzung).
+- **Wechsel:** erst speichern (und, mit Konto, kurz ins Konto sichern, höchstens 3 s warten), dann das aktive
+  Profil merken und die Seite **neu laden** – nie live umbauen.
+- **Schlüssel (zentral in `LT.store`, kein Spiel kennt das Schema):** `p1` nutzt die bisherigen unpräfixierten
+  Schlüssel (`profile`, `reise`, `reise-schule`, `wissenKarten`, `ausmalen-*`, `nlHints`, `cloudSync` …), jedes weitere
+  Profil `p:<id>:<schlüssel>` für ALLE. Geräteweit (immer unpräfixiert, nie im Konto): `voiceName`,
+  `naturalVoiceOn`, `profiles` (Liste), `profileActive` (aktives Kind), `profileDevice` (Gerät fest bei Kind X).
+- **Liste** (`profiles`): `{ v, list: [{ id, name, avatar, created, u }], tombs: { id: ms }, purged, cpurged, savedAt }`.
+  `u` = letzte Änderung von Name/Tier. Ohne gespeicherte Liste gibt es virtuell nur `p1`.
+- **Konto (`LT.cloud`):** je Profil ein eigener Stand. `p1`: Dokumente unverändert (`state`, `s-<hash>`,
+  `backup-<ms>`, `b<ms>-<i>`); andere Kinder mit Präfix `<id>.` (`pk2.state`, `pk2.s-<hash>`, `pk2.backup-<ms>` …).
+  Zusätzlich das Dokument `profiles` (Liste + Grabsteine). Abgeglichen wird nur das **aktive** Profil dieses Geräts
+  plus die Liste; Marker `cloudSync`, „frisch“-Schutz, „Fortschritt entscheidet“, Sicherheitskopien, Wiederholung
+  gelten je Profil. Listen werden nach `id` vereinigt (nie ein Kind verloren, die neueste Namens-/Tieränderung
+  gewinnt); gelöscht wird nur mit Grabstein. Beim Löschen verliert das Kind seine Konto-Dokumente bis auf eine
+  letzte Sicherheitskopie (`kind: 'deleted'`); andere Geräte entfernen es beim nächsten Abgleich.
+- **Zweites Gerät einrichten:** Gerät öffnen (es lernt die Kinder aus dem Konto kennen), im Elternbereich
+  „Dieses Gerät gehört fest“ auf das Kind stellen – ab dann startet es direkt mit diesem Kind.
+- **Testmodus:** `?test` ohne weiteres: ein Profil, unveränderte Schlüssel; `&profile=<id>` wählt nur im Testmodus
+  einen Namensraum. Tests: Suite `storage`, Dateien `tests/suites/profiles*.js` (`--job=profiles,profiles-ui,profiles-cloud`).
+
 ### Tests
 ```bash
 cd vorschul-lernwelt
 node tests/smoke.js                     # alles, parallel (≈ 790 Prüfungen, gut 1 Minute)
 node tests/smoke.js --quiet             # nur Fehler und Zusammenfassung ausgeben
 node tests/smoke.js --suite=games,unit  # nur bestimmte Suiten
+node tests/smoke.js --suite=storage --job=profiles   # nur eine Prüfung einer Suite
 node tests/smoke.js --game=<id> --repeat=3
 node tests/smoke.js --workers=8         # mehr parallele Browser-Seiten (Standard: CPU-Kerne, max. 6)
 node tests/smoke.js --real              # echte Mausklicks statt Klicks im Seitenkontext (langsamer)
