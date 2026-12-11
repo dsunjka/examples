@@ -25,7 +25,7 @@ das Kind Wissenskarten. Für Schulkinder gibt es **drei Schul-Inseln mit 20 weit
 | **Lokaler Server** (für Offline-App/Installation) | Im Ordner `python3 -m http.server 8000` ausführen und `http://localhost:8000` öffnen. |
 | **Im Netz (z. B. GitHub Pages)** | Ordner veröffentlichen. Über HTTPS lässt sich die Lernwelt auf dem Tablet als App installieren und läuft danach offline (Service Worker). |
 
-**Offline/Service Worker:** `sw.js` holt beim Installieren alle Dateien mit `cache: 'reload'` (am HTTP-Cache vorbei, auch hinter Hosts mit `Cache-Control: max-age`, z. B. GitHub Pages) und revalidiert im Betrieb mit `no-cache`. Nach einer Änderung die Version `CACHE` in `sw.js` erhöhen (aktuell `lernwelt-v11`). Die Sprachpakete `app*` und `common*` (ca. 30 MB, beim Start gebraucht) werden nach dem Aktivieren im Hintergrund vorab gespeichert (best effort, Obergrenze 40 MB); `fill*`/`parts*` (zusammen > 60 MB) und Filme erst beim Gebrauch. Test: Suite `unit`, Prüfung „sw“ (lokaler Server mit `max-age=600`).
+**Offline/Service Worker:** `sw.js` holt beim Installieren alle Dateien mit `cache: 'reload'` (am HTTP-Cache vorbei, auch hinter Hosts mit `Cache-Control: max-age`, z. B. GitHub Pages) und revalidiert im Betrieb mit `no-cache`. Nach einer Änderung die Version `CACHE` in `sw.js` erhöhen (aktuell `lernwelt-v16`). Die Sprachpakete `app*` und `common*` (ca. 30 MB, beim Start gebraucht) werden nach dem Aktivieren im Hintergrund vorab gespeichert (best effort, Obergrenze 40 MB); `fill*`/`parts*` (zusammen > 60 MB) und Filme erst beim Gebrauch. Test: Suite `unit`, Prüfung „sw“ (lokaler Server mit `max-age=600`).
 
 **Vorlesestimme:** Flo spricht mit einer natürlichen, neuronalen Stimme. Alle Sätze der App
 wurden vorab mit [Kyutai Pocket TTS](https://github.com/kyutai-labs/pocket-tts) aufgenommen und
@@ -447,12 +447,18 @@ Nach dem Titelbild (der Tipp darauf schaltet Ton und Stimme frei) gibt es drei F
   anlegen). Danach das Anlage-Formular `UI.showForm`: **Tierbild** (vergebene gesperrt), **Name** (Pflicht, ≤ 20 Zeichen,
   Schrift ≥ 16 px gegen iOS-Zoom), **Alter** (große Zahlenknöpfe 3 bis 10, Pflicht). „Fertig“ legt das Kind an und startet es
   sofort (Wechsel + Neuladen, keine Zusatzfrage), „Abbrechen“ führt zurück zur Auswahl. Fehlt Name oder Alter, steht ein
-  Hinweis unter dem Formular (der Knopf bleibt antippbar). Bei offener Tastatur bleibt unten Platz (Klasse `kb`), das Feld
-  wird in die Mitte gerollt, Enter schließt die Tastatur.
+  Hinweis unter dem Formular (der Knopf bleibt antippbar). Bei offener Tastatur bleibt unter der Karte Platz (Klasse `kb`: `margin-bottom: 55vh` an der Karte, nicht als Innenabstand des Scrollbereichs –
+  sonst klebte die Aktionsleiste mitten auf dem Schirm), das Feld wird ohne Weichscrollen nur soweit nötig sichtbar gemacht
+  (`scrollIntoView({ block: 'nearest' })`, `scroll-margin` lässt die Leiste frei), Enter schließt die Tastatur.
 - **`first` (Erststart):** frische Installation (ein unbenanntes `p1`, nie gespielt, keine Einstellung geändert, kein Alter): statt der Auswahl
-  dasselbe Formular, **ohne** Schranke davor („Willkommen!“). **Mit Konto** zeigt ein kurzer Wartebildschirm („Einen Moment …“)
+  dasselbe Formular, **ohne** Schranke davor („Willkommen!“). **Mit Konto** zeigt ein kurzer Wartebildschirm („Einen Moment …“, heller Kartengrund, hüpfende Punkte, bei „Bewegung reduzieren“ ohne Animation)
   zuerst die erste Konto-Lesung ab (`LT.cloud.registryState()`: `none`/`pending`/`read`/`failed`, höchstens 4 s,
-  `LT.profiles.WAIT_MS`); liegen im Konto schon Kinder, folgt die Auswahl, nie das Formular. Läuft die Lesung nach dem Zeitlimit
+  `LT.profiles.WAIT_MS`); er endet nur mit dem Ende der Lesung (`lt:cloudreg`) oder dem Zeitlimit, nicht schon bei der Kinderliste
+  (danach folgt noch der Stand-Abgleich). Das gilt auch für ein frisches Gerät, dessen Liste schon da ist (`LT.profiles.waitForAccount()`:
+  Lesung offen und noch nie gespielt): spielt der Start-Abgleich den Konto-Stand von `p1` ein, lädt die Seite neu und die Lesung bleibt bis
+  dahin `pending` – die Auswahl erscheint erst nach dem Neuladen (kein Flackern, kein Tipp auf einen laufenden Import). Zusätzlich hält
+  `LT.profiles.switchTo()` die Wahl sofort fest (`profileActive` vor dem Warten aufs Konto): auch bei einem Tipp mitten im Import spielt nach
+  dem Neuladen das gewählte Kind (nie als ein anderes Kind weiterspielen). Liegen im Konto schon Kinder, folgt die Auswahl, nie das Formular. Läuft die Lesung nach dem Zeitlimit
   noch (oder ist sie fehlgeschlagen), erscheint das Formular trotzdem, aber „Fertig“ füllt dann **nicht** `p1`, sondern legt ein
   neues Kind mit eigener Id an (`LT.profiles.canFillFirst()`): so überschreibt ein frisches Zweitgerät nie die Identität eines
   Kindes aus dem Konto. Ohne Konto oder nach erfolgreicher Lesung füllt „Fertig“ `p1`. Ein Profil, dessen Einstellungen schon
@@ -464,7 +470,7 @@ Nach dem Titelbild (der Tipp darauf schaltet Ton und Stimme frei) gibt es drei F
   Name im Spielstand oder in der Liste, Reise-/Forscherbuch-Stand) sind nie „frisch“: sie sehen die Auswahl mit ihrem Kind
   + „➕ Neu“, der Spielstand bleibt unverändert, ein fehlendes Alter bleibt leer und ändert nie Einstellungen. Kommt die
   Kinderliste erst nach dem Start aus dem Konto (frisches Zweitgerät), wird ein noch leeres Formular zur Auswahl
-  (nichts doppelt anlegen); ein schon begonnenes bleibt stehen. Ein einmal gesetztes Alter lässt sich im Elternbereich nur ändern, nicht auf „leer“ zurücksetzen (das Konto-Merge behält ein bekanntes Alter).
+  (nichts doppelt anlegen); ein schon begonnenes bleibt stehen. **Platzhalter-`p1`** (unbenannt, nie gespielt, kein Alter, neben anderen Kindern; Rest einer Anlage bei offener oder fehlgeschlagener Konto-Lesung): erscheint nicht in „Wer spielt?“, im Wechsel-Dialog und in der Kopfzeile (`LT.profiles.isGhost`/`shown`), bleibt aber in der Registry (nur Anzeige, **kein Grabstein**: ein Grabstein `p1` würde ein Konto-`p1` „Anna“ auf allen Geräten löschen). Im Elternbereich ist er als Zeile „Platzhalter, nie gespielt“ sichtbar (ohne Wechseln/Sichern; Löschen nur ohne Konto oder nach gelesenem Konto), die Obergrenze von 6 zählt ihn mit. Bekommt `p1` aus dem Konto einen Namen, ist es wieder ein echtes Kind und erscheint sofort. Ein einmal gesetztes Alter lässt sich im Elternbereich nur ändern, nicht auf „leer“ zurücksetzen (das Konto-Merge behält ein bekanntes Alter).
 - **`play`:** das Gerät ist **fest** einem Kind zugeordnet („Dieses Gerät gehört fest“, bewusste Ausnahme, Standard aus,
   auch mit nur einem Kind einstellbar; der Elternbereich sagt, dass dies die Regel „beim Start immer fragen“ aufhebt) oder in
   dieser Sitzung wurde schon gewählt (auch nach Neuladen).

@@ -22,7 +22,8 @@
    Ohne gespeicherte Liste gibt es genau ein Profil 'p1' (virtuell, nichts wird geschrieben:
    Bestandsnutzer merken nichts).
 
-   Wechsel: nie live umbauen. switchTo() sichert, merkt das Profil (profileActive) und lädt die Seite neu.
+   Wechsel: nie live umbauen. switchTo() merkt das Profil SOFORT (profileActive; ein laufender Import-Neuladen des Start-Abgleichs
+   darf die Wahl nie verlieren), sichert und lädt die Seite neu.
 
    Start („Wer spielt?“ bei JEDEM Start, siehe startMode()):
      'play'  – Gerät fest einem Kind zugeordnet (Ausnahme, Standard aus), oder in dieser Sitzung schon gewählt
@@ -224,13 +225,29 @@
    * Hat dieses Kind schon etwas gespielt oder eingerichtet? (Name, Sterne, Sticker, Spiele, Wörter, Reise, Forscherbuch, geänderte Einstellungen …)
    * Dient dem Erststart: ein Bestandsprofil (209 Sterne, nur ein Name, nur Reise-Stand …) ist nie „frisch“.
    */
-  Pr.hasPlayed = function () {
-    const p = LT.progress && LT.progress.profile ? LT.progress.profile : S.get('profile', null);
+  Pr.hasPlayed = function (id) {
+    const own = id == null || id === S.profile();
+    const p = own ? (LT.progress && LT.progress.profile ? LT.progress.profile : S.get('profile', null)) : S.getFor(id, 'profile', null);
     const n = (o) => (o && typeof o === 'object' ? Object.keys(o).length : 0);
     if (p && (cleanName(p.name) || p.stars > 0 || p.bonusStickers > 0 || n(p.games) || n(p.items) || n(p.vocab) || (p.stickers && p.stickers.length))) return true;
     if (p && customSettings(p)) return true; // Eltern haben schon eingerichtet (Lernstufe, Limit, Pause …): nie überschreiben, Auswahl statt Formular
-    return S.keys().some((k) => k !== 'profile' && k !== 'nlHints' && k !== 'cloudSync' && !S.isGlobal(k) && n(S.get(k, null)) > 0 && /^(reise|reise-schule|wissenKarten|ausmalen-.*)$/.test(k));
+    const keys = own ? S.keys() : S.keysFor(id);
+    return keys.some((k) => k !== 'profile' && k !== 'nlHints' && k !== 'cloudSync' && !S.isGlobal(k) && n(own ? S.get(k, null) : S.getFor(id, k, null)) > 0 && /^(reise|reise-schule|wissenKarten|ausmalen-.*)$/.test(k));
   };
+  /**
+   * Platzhalter-Kind: das unbenannte, nie gespielte Standardprofil p1 ohne Alter, wenn es neben anderen Kindern in der Liste steht
+   * (Rest einer Anlage bei offener/fehlgeschlagener Konto-Lesung: „Fertig“ legt dann ein neues Kind mit eigener Id an, p1 bleibt leer).
+   * Es wird nur NICHT ANGEZEIGT (Auswahl, Wechsel, Kopfzeile) – nie gelöscht und nie mit Grabstein versehen: ein Grabstein p1 würde ein
+   * Konto-p1 „Anna“ auf allen Geräten löschen. Bekommt p1 aus dem Konto einen Namen (neueres u), ist es kein Platzhalter mehr.
+   */
+  Pr.isGhost = function (e) {
+    if (typeof e === 'string') e = Pr.get(e);
+    if (!e || e.id !== 'p1' || e.name || e.age || Pr.count() < 2) return false;
+    return !Pr.shownName(e) && !Pr.hasPlayed('p1');
+  };
+  /** Kinder, die Auswahl und Wechsel zeigen (ohne Platzhalter-p1; die Registry und die Obergrenze MAX zählen ihn mit). */
+  Pr.shown = () => Pr.list().filter((e) => !Pr.isGhost(e));
+  Pr.shownCount = () => Pr.shown().length;
   /**
    * Erststart: frische Installation – genau ein unbenanntes, nie gespieltes Standardprofil ohne Alter, Gerät nicht fest
    * zugeordnet. Dann gibt es nichts zum Auswählen: sofort das Anlage-Formular für das erste Kind.
@@ -256,6 +273,12 @@
   /** Erste Konto-Lesung: 'none' (kein Konto), 'pending', 'read' (Kinderliste und Stand gelesen) oder 'failed' (nicht lesbar). */
   Pr.accountState = () => { try { return LT.cloud && LT.cloud.registryState ? LT.cloud.registryState() : 'none'; } catch (e) { return 'none'; } };
   Pr.accountPending = () => Pr.accountState() === 'pending';
+  /**
+   * Soll der Start auf die erste Konto-Lesung warten (Wartebildschirm)? Ja, solange sie läuft UND dieses Gerät noch nichts Eigenes
+   * hat (frische Installation, nie gespielt): dann kennt es die Kinder des Kontos noch nicht (Erststart) bzw. der Start-Abgleich
+   * spielt gleich den Konto-Stand ein und lädt neu – ein Tipp auf ein Kind träfe sonst auf diesen laufenden Import.
+   */
+  Pr.waitForAccount = () => Pr.accountPending() && (Pr.firstRun() || !Pr.hasPlayed());
   /**
    * Darf „Fertig“ im Erststart-Formular das Standardprofil p1 füllen? Nur wenn es wirklich frisch ist UND das Konto
    * nicht im Spiel ist oder schon gelesen wurde (dann steht fest, dass dort kein Kind liegt, das p1 gehört). Solange die
@@ -539,19 +562,24 @@
   };
 
   /* ---------------- Wechsel ---------------- */
-  /** Sichern, Profil merken, neu laden. Bricht nichts ab: ohne Konto/ohne Antwort geht es nach kurzer Wartezeit trotzdem weiter. */
+  /**
+   * Sichern, Profil merken, neu laden. Bricht nichts ab: ohne Konto/ohne Antwort geht es nach kurzer Wartezeit trotzdem weiter.
+   * Die Wahl wird SOFORT festgehalten (profileActive, vor dem Warten aufs Konto): läuft gerade der Start-Abgleich und spielt einen
+   * Konto-Stand ein, lädt die Seite von dort aus neu – dann muss das gewählte Kind spielen, nicht das bisherige (nie vermischen).
+   */
   Pr.switchTo = function (id, opts) {
     opts = opts || {};
     if (!Pr.get(id)) return Promise.reject(new Error('Profil unbekannt'));
     try { if (LT.progress && LT.progress.flush) LT.progress.flush(); } catch (e) { /* egal */ }
     Pr.markPicked();
+    if (id === S.profile()) { Pr.lastSwitch = id; return Promise.resolve(false); }
+    S.set('profileActive', id);
+    Pr.lastSwitch = id;
     const go = () => {
-      S.set('profileActive', id);
-      Pr.lastSwitch = id;
+      S.set('profileActive', id); // erneut (Elternbereich: Löschen/Bereinigen darf die Wahl nicht überholt haben)
       const done = () => { if (opts.reload === false) return; try { location.reload(); } catch (e) { /* egal */ } };
       return Promise.resolve(S.flush ? S.flush() : null).then(done, done);
     };
-    if (id === S.profile()) { Pr.lastSwitch = id; return Promise.resolve(false); }
     const cloud = LT.cloud && LT.cloud.available && LT.cloud.available() && LT.cloud.saveNow;
     const wait = cloud ? Promise.race([LT.cloud.saveNow().catch(() => null), new Promise((r) => setTimeout(r, opts.cloudWaitMs == null ? 3000 : opts.cloudWaitMs))]) : Promise.resolve();
     return wait.then(go).then(() => true);

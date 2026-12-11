@@ -431,7 +431,17 @@ module.exports = async function profilesStart(env) {
       const page = await ctx.newPage();
       page.on('pageerror', (e) => errs.push(String(e)));
       await page.addInitScript((w) => { window.LT = window.LT || {}; window.LT.config = Object.assign(window.LT.config || {}, { profilesWaitMs: w }); window.__sawForm = false; new MutationObserver(() => { if (document.querySelector('.newkid')) window.__sawForm = true; }).observe(document, { childList: true, subtree: true }); }, init.waitMs);
-      await page.addInitScript(initScript, { seed: init.seed || {}, stub: init.stub || {}, cfg: { timeoutMs: 15000 }, local: init.local });
+      await page.addInitScript(initScript, { seed: init.seed || {}, stub: init.stub || {}, cfg: Object.assign({ timeoutMs: 15000 }, init.cfg || {}), local: init.local });
+      if (init.persist) {
+        // Neuladen (Import) darf den Stub-Server nicht zurücksetzen: Stand in den Seitenspeicher spiegeln; je Seitenlauf zählen und merken, ob je eine Kachel zu sehen war
+        await page.addInitScript(() => {
+          try { const x = localStorage.getItem('__stubsrv'); if (x) window.__srv = JSON.parse(x); } catch (e) { /* egal */ }
+          setInterval(() => { try { localStorage.setItem('__stubsrv', JSON.stringify(window.__srv)); } catch (e) { /* egal */ } }, 40);
+          let n = 1;
+          try { n = Number(sessionStorage.getItem('__load') || 0) + 1; sessionStorage.setItem('__load', String(n)); } catch (e) { /* egal */ }
+          new MutationObserver(() => { if (document.querySelector('.who-card')) { try { sessionStorage.setItem('__cards' + n, '1'); } catch (e) { /* egal */ } } }).observe(document, { childList: true, subtree: true });
+        });
+      }
       await page.goto(env.url('/index.html?test&cloud=stub&picker=1' + (init.query || '')));
       await page.waitForFunction(() => window.LT && window.LT.app && document.querySelector('#app') && document.querySelector('#app').children.length);
       return page;
@@ -502,6 +512,102 @@ module.exports = async function profilesStart(env) {
       add('ohne Konto: kein Wartebildschirm, sofort das Formular, p1 füllbar (unverändert)', r.state === 'none' && r.fill && !r.wait && r.form, JSON.stringify(r));
       await page.context().close();
     }
+
+    // 6) Befund „Tipp auf Ben bei laufendem Import“: Wartebildschirm bis zum Neuladen, nie Auswahl vor dem Import; danach spielt Ben mit eigenem Stand
+    for (const lat of [300, 1500]) {
+      const page = await fresh({ seed: await seedAcc(), stub: { latency: lat }, waitMs: 30000, cfg: { reload: true }, persist: true });
+      const w = await page.evaluate(() => ({ wait: !!document.querySelector('[data-who-wait]'), cards: document.querySelectorAll('.who-card').length }));
+      await page.waitForFunction(() => sessionStorage.getItem('__load') === '1' && window.__srv, null, { timeout: 5000 });
+      // der erste Seitenlauf endet im Import-Neuladen; die Auswahl erscheint erst danach (zweiter Seitenlauf)
+      await page.waitForFunction(() => sessionStorage.getItem('__load') === '2' && document.querySelector('.who-card'), null, { timeout: 40000 });
+      const before = await page.evaluate(() => ({ cards1: sessionStorage.getItem('__cards1'), stars: LT.progress.profile.stars, name: LT.progress.profile.name, active: LT.profiles.activeId(), srvStars: (window.__srv['data/users/u1/state'] || {}).stars }));
+      add(`Zweitgerät, Konto mit Anna + Ben, ${lat} ms Latenz: der Wartebildschirm trägt bis zum Import-Neuladen, die Auswahl war im ersten Lauf nie zu sehen (kein Flackern)`, w.wait && !w.cards && before.cards1 === null && before.stars === 180 && before.name === 'Anna', JSON.stringify([w, before]));
+      await page.click('.who-card[data-profile="pk2"]');
+      await page.waitForFunction(() => sessionStorage.getItem('__load') === '3' && window.LT && window.LT.app && document.querySelector('#app').children.length, null, { timeout: 20000 });
+      await page.waitForTimeout(lat * 4 + 1500);
+      const r = await page.evaluate(() => ({ load: sessionStorage.getItem('__load'), active: LT.profiles.activeId(), name: LT.progress.profile.name, stars: LT.progress.profile.stars, screen: LT.app.screen, annaLocal: (LT.store.getFor('p1', 'profile', null) || {}).stars, srvStars: (window.__srv['data/users/u1/state'] || {}).stars, srvList: window.__srv['data/users/u1/profiles'].list.map((e) => e.id + ':' + e.name).join() }));
+      add(`… Tipp auf Ben ⇒ nach dem Neuladen spielt Ben mit eigenem Stand (0 Sterne, nicht Annas 180); Annas Stand lokal und im Konto unverändert (${lat} ms)`, r.active === 'pk2' && r.name === 'Ben' && r.stars === 0 && r.screen !== 'who' && r.annaLocal === 180 && r.srvStars === 180 && r.srvList === 'p1:Anna,pk2:Ben', JSON.stringify(r));
+      await page.context().close();
+    }
+    // 6b) Zeitlimit kürzer als der Import: die Auswahl erscheint mitten im Import; ein Tipp auf Ben darf nie als Anna enden
+    {
+      const page = await fresh({ seed: await seedAcc(), stub: { latency: 1500 }, waitMs: 300, cfg: { reload: true }, persist: true });
+      await page.waitForSelector('.who-card', { timeout: 20000 }); // zuerst Formular (Liste fehlt), dann die Auswahl, sobald die Liste da ist
+      const mid = await page.evaluate(() => ({ state: LT.profiles.accountState(), stars: LT.progress.profile.stars, load: sessionStorage.getItem('__load') }));
+      await page.click('.who-card[data-profile="pk2"]');
+      const at = await page.evaluate(() => ({ active: LT.store.get('profileActive', null), picked: sessionStorage.getItem('lt-picked') }));
+      await page.waitForFunction(() => Number(sessionStorage.getItem('__load')) >= 2 && window.LT && window.LT.app && document.querySelector('#app').children.length, null, { timeout: 30000 });
+      await page.waitForTimeout(7000);
+      const r = await page.evaluate(() => ({ load: sessionStorage.getItem('__load'), active: LT.profiles.activeId(), name: LT.progress.profile.name, stars: LT.progress.profile.stars, annaLocal: (LT.store.getFor('p1', 'profile', null) || {}).stars, srvStars: (window.__srv['data/users/u1/state'] || {}).stars }));
+      add('Auswahl mitten im Import (Zeitlimit kurz): der Tipp merkt Ben sofort (profileActive vor dem Warten aufs Konto), nach dem Import-Neuladen spielt Ben, nicht Anna', mid.state === 'pending' && at.active === 'pk2' && at.picked === '1' && r.active === 'pk2' && r.name === 'Ben' && r.stars === 0 && r.annaLocal === 180 && r.srvStars === 180, JSON.stringify([mid, at, r]));
+      await page.context().close();
+    }
+    // 6c) switchTo selbst: die Wahl steht schon vor dem Warten aufs Konto fest (kein Zustand, in dem sie bei einem Neuladen verloren geht)
+    {
+      const page = await watched({ local: { profile: kid(5, { name: 'Mia' }), profiles: registry([entry('p1', 'Mia', '🦊', 0), entry('pk1', 'Ben', '🐻', 10)]) }, picked: true });
+      const r = await page.evaluate(() => { LT.cloud = { available: () => true, saveNow: () => new Promise(() => {}) }; LT.profiles.switchTo('pk1', { reload: false, cloudWaitMs: 60000 }); return { active: LT.store.get('profileActive', null), last: LT.profiles.lastSwitch, mem: LT.profiles.activeId() }; });
+      add('switchTo: profileActive und „gewählt“ stehen sofort fest, auch wenn das Konto noch nicht geantwortet hat (läuft im Hintergrund ein Import-Neuladen, gilt die Wahl)', r.active === 'pk1' && r.last === 'pk1' && r.mem === 'p1', JSON.stringify(r));
+      await page.context().close();
+    }
+    // 7) Wartebildschirm: Lebenszeichen, Kontrast, Querformat
+    for (const [label, viewport] of [['Handy 390×780', { width: 390, height: 780 }], ['Handy klein 320×568', { width: 320, height: 568 }], ['quer 568×320', { width: 568, height: 320 }]]) {
+      const ctx = await env.newContext({ viewport });
+      const page = await ctx.newPage();
+      page.on('pageerror', (e) => errs.push(String(e)));
+      await page.addInitScript((w) => { window.LT = window.LT || {}; window.LT.config = Object.assign(window.LT.config || {}, { profilesWaitMs: w }); }, 30000);
+      await page.addInitScript(initScript, { seed: await seedAcc(), stub: { latency: 4000 }, cfg: { timeoutMs: 15000 } });
+      await page.goto(env.url('/index.html?test&cloud=stub&picker=1'));
+      await page.waitForSelector('[data-who-wait]');
+      const r = await page.evaluate(() => {
+        const card = document.querySelector('.who-waitcard');
+        const h = card.querySelector('h1');
+        const note = card.querySelector('.who-waitnote');
+        const dot = card.querySelector('.wait-dots i');
+        const rgb = (c) => (c.match(/[\d.]+/g) || []).slice(0, 3).map(Number);
+        const L = (c) => { const [r, g, b] = rgb(c).map((v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); }); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
+        const ratio = (a, b) => { const x = L(a), y = L(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); };
+        const cb = card.getBoundingClientRect();
+        const cs = getComputedStyle(card);
+        return { bg: cs.backgroundColor, hRatio: ratio(getComputedStyle(h).color, cs.backgroundColor), nRatio: ratio(getComputedStyle(note).color, cs.backgroundColor), anim: getComputedStyle(dot).animationName, inside: cb.left >= 0 && cb.right <= innerWidth && cb.top >= 0 && cb.bottom <= innerHeight, noHScroll: document.documentElement.scrollWidth <= innerWidth + 1, top: Math.round(cb.top), bottom: Math.round(cb.bottom), fs: parseFloat(getComputedStyle(note).fontSize) };
+      });
+      add(`Wartebildschirm ${label}: heller Kartengrund mit dunkler Schrift (Kontrast ≥ 7), hüpfende Punkte (Animation), Karte vollständig im Bild, nichts ragt heraus`, r.hRatio >= 7 && r.nRatio >= 7 && /wait-hop/.test(r.anim) && r.inside && r.noHScroll, JSON.stringify(r));
+      await page.emulateMedia({ reducedMotion: 'reduce' });
+      const rm = await page.evaluate(() => getComputedStyle(document.querySelector('.wait-dots i')).animationName);
+      add(`Wartebildschirm ${label}: bei „Bewegung reduzieren“ keine Animation`, rm === 'none', rm);
+      await ctx.close();
+    }
+  }
+
+  /* ---------- Platzhalter-p1 („Geisterkind“): unbenannt, nie gespielt, neben anderen Kindern ---------- */
+  {
+    const e = (id, name, av, created, u, extra) => Object.assign(entry(id, name, av, created, u), extra || {});
+    const local = { profileActive: 'pk3', 'p:pk3:profile': kid(2, { name: 'Cleo' }), profiles: registry([e('p1', '', '🦊', 0, 0), e('pk3', 'Cleo', '🐼', 10, 10, { age: 5 })]) };
+    const page = await watched({ local, query: PICK });
+    const g = await page.evaluate(() => ({ screen: LT.app.screen, active: LT.profiles.activeId(), ids: Array.from(document.querySelectorAll('.who-card')).map((c) => c.dataset.profile || 'new').join(), names: Array.from(document.querySelectorAll('.who-name')).map((n) => n.textContent).join(), ghost: LT.profiles.isGhost('p1'), count: LT.profiles.count(), shown: LT.profiles.shownCount(), tombs: Object.keys(LT.profiles.raw().tombs).length, inRemote: LT.profiles.toRemote().list.map((x) => x.id).join() }));
+    add('Platzhalter-p1 (unbenannt, nie gespielt, kein Alter) neben Cleo: nicht in „Wer spielt?“ (nur Cleo + Neu), aber kein Grabstein und weiter in der Registry (Konto-Kopie bleibt)', g.screen === 'who' && g.ids === 'pk3,new' && g.names === 'Cleo,Neu' && g.ghost && g.count === 2 && g.shown === 1 && g.tombs === 0 && g.inRemote === 'p1,pk3', JSON.stringify(g));
+    // Das Konto liefert p1 als „Anna“ (neueres u): Aus dem Platzhalter wird das echte Kind, die Auswahl zeigt es sofort
+    await page.evaluate(() => { const Pr = LT.profiles; Pr.applyMerged(Pr.merge(Pr.raw(), { v: 1, list: [{ id: 'p1', name: 'Anna', avatar: '🦊', created: 0, u: 100, age: 8 }], tombs: {}, savedAt: 100 })); window.dispatchEvent(new CustomEvent('lt:profiles')); });
+    await page.waitForTimeout(150);
+    const a = await page.evaluate(() => ({ ids: Array.from(document.querySelectorAll('.who-card')).map((c) => c.dataset.profile || 'new').join(), names: Array.from(document.querySelectorAll('.who-name')).map((n) => n.textContent).join(), ghost: LT.profiles.isGhost('p1'), list: LT.profiles.list().map((x) => x.id + ':' + x.name).join(), tombs: Object.keys(LT.profiles.raw().tombs).length }));
+    add('… kommt p1 danach als „Anna“ aus dem Konto, erscheint Anna sofort in der Auswahl (kein Platzhalter mehr, kein Grabstein, p1 behält seine Id)', a.ids === 'p1,pk3,new' && a.names === 'Anna,Cleo,Neu' && !a.ghost && a.list === 'p1:Anna,pk3:Cleo' && a.tombs === 0, JSON.stringify(a));
+    await page.context().close();
+    // Elternbereich und Zählung: der Platzhalter ist dort sichtbar (nichts versteckt), aber kein Wechsel/Sichern; Löschen (Grabstein p1) nur nach gelesenem Konto; Obergrenze zählt ihn mit
+    const p2 = await watched({ local: Object.assign({}, local, { profiles: registry([e('p1', '', '🦊', 0, 0), e('pk3', 'Cleo', '🐼', 10, 10, { age: 5 }), e('pk4', 'Ben', '🐻', 11), e('pk5', 'Zoe', '🐰', 12), e('pk6', 'Max', '🐱', 13), e('pk7', 'Lea', '🐶', 14)]) }), picked: true });
+    await p2.evaluate(() => LT.app.showParents('settings'));
+    const q = await p2.evaluate(() => { const row = document.querySelector('.kid-row[data-kid="p1"]'); return { row: !!row, badge: !!document.querySelector('[data-kid-ghost="p1"]'), sw: !!document.querySelector('[data-kid-switch="p1"]'), ex: !!document.querySelector('[data-kid-export="p1"]'), del: !!document.querySelector('[data-kid-delete="p1"]'), rows: document.querySelectorAll('.kid-row').length, canAdd: LT.profiles.canAdd(), count: LT.profiles.count(), shown: LT.profiles.shownCount(), bind: Array.from(document.querySelector('[data-bind]').options).map((o) => o.value).join(), state: LT.profiles.accountState() }; });
+    add('Elternbereich: der Platzhalter-p1 ist als Zeile sichtbar („Platzhalter, nie gespielt“), ohne Wechseln/Sichern; ohne Konto darf er gelöscht werden; die Obergrenze 6 zählt ihn mit (6 Einträge → „Neu“ gesperrt); „Gerät fest“ bietet ihn nicht an', q.row && q.badge && !q.sw && !q.ex && q.del && q.rows === 6 && !q.canAdd && q.count === 6 && q.shown === 5 && q.bind === ',pk3,pk4,pk5,pk6,pk7', JSON.stringify(q));
+    await p2.context().close();
+    // nicht gespeichert, aber gespielt / benannt / mit Alter / aktiv + einziges Kind: nie ein Platzhalter
+    const p3 = await watched({ local: { 'p:pk3:profile': kid(2, { name: 'Cleo' }), profileActive: 'pk3', profiles: registry([e('p1', '', '🦊', 0, 0), e('pk3', 'Cleo', '🐼', 10)]), profile: kid(3) }, query: PICK });
+    const n1 = await p3.evaluate(() => ({ played: LT.profiles.hasPlayed('p1'), ghost: LT.profiles.isGhost('p1'), ids: Array.from(document.querySelectorAll('.who-card')).map((c) => c.dataset.profile || 'new').join() }));
+    add('p1 mit Sternen (gespielt) ist kein Platzhalter: bleibt in der Auswahl (auch ohne Namen)', n1.played && !n1.ghost && n1.ids === 'p1,pk3,new', JSON.stringify(n1));
+    await p3.evaluate(() => { const Pr = LT.profiles; Pr.setAge('p1', 6); });
+    const n2 = await p3.evaluate(() => LT.profiles.isGhost('p1'));
+    add('p1 mit Alter ist kein Platzhalter; ein einziges Kind nie', n2 === false, String(n2));
+    await p3.context().close();
+    const p4 = await watched({ local: { profile: kid(0), profiles: registry([e('p1', '', '🦊', 0, 0)]) }, query: PICK });
+    add('einziges (unbenanntes) Kind: kein Platzhalter', await p4.evaluate(() => !LT.profiles.isGhost('p1') && LT.profiles.shownCount() === 1));
+    await p4.context().close();
   }
 
   /* ---------- Bestandsprofil mit geänderten Einstellungen, noch nichts gespielt ---------- */
@@ -641,19 +747,50 @@ module.exports = async function profilesStart(env) {
       const inp = document.querySelector('[data-new-kid=name]');
       const root = document.querySelector('.who.newkid');
       const b = inp.getBoundingClientRect();
-      const o = { focused: document.activeElement === inp, kb: root.classList.contains('kb'), padBottom: parseFloat(getComputedStyle(root).paddingBottom), visible: b.top >= 0 && b.bottom <= window.innerHeight, fs: parseFloat(getComputedStyle(inp).fontSize) };
+      const o = { focused: document.activeElement === inp, kb: root.classList.contains('kb'), padBottom: parseFloat(getComputedStyle(root).paddingBottom), cardMb: parseFloat(getComputedStyle(document.querySelector('.newkid-card')).marginBottom), visible: b.top >= 0 && b.bottom <= window.innerHeight, fs: parseFloat(getComputedStyle(inp).fontSize) };
       root.scrollTop = root.scrollHeight;
       const d = document.querySelector('[data-new-kid=done]').getBoundingClientRect();
       o.doneReach = d.top >= 0 && d.bottom <= window.innerHeight + 1;
       return o;
     });
-    add('Tastatur (Viewport verkleinert): das Namensfeld wird in den sichtbaren Bereich gerollt, Platz unten bleibt, „Fertig“ bleibt erreichbar, Schrift ≥ 16 px', r.focused && r.kb && r.padBottom > 100 && r.visible && r.doneReach && r.fs >= 16, JSON.stringify(r));
+    add('Tastatur (Viewport verkleinert): das Namensfeld wird in den sichtbaren Bereich gerollt, Platz unter der Karte (nicht als Innenabstand), „Fertig“ bleibt erreichbar, Schrift ≥ 16 px', r.focused && r.kb && r.padBottom === 0 && r.cardMb > 100 && r.visible && r.doneReach && r.fs >= 16, JSON.stringify(r));
     await page.type('[data-new-kid=name]', 'Lena Sophie Maria Anna Extra Lang Name');
     await page.keyboard.press('Enter');
     await page.waitForTimeout(800);
     const e = await page.evaluate(() => ({ len: document.querySelector('[data-new-kid=name]').value.length, focused: document.activeElement === document.querySelector('[data-new-kid=name]'), kb: document.querySelector('.who.newkid').classList.contains('kb') }));
     add('Name: höchstens 20 Zeichen, die Eingabetaste schließt die Tastatur (Feld verliert den Fokus)', e.len === 20 && !e.focused && !e.kb, JSON.stringify(e));
     await page.context().close();
+  }
+
+  {
+    // Tastatur simuliert (niedriger Viewport): die angeheftete Leiste klebt am unteren Rand und überdeckt weder das Namensfeld noch
+    // „Fertig“ ist verdeckt; jeder Altersknopf lässt sich in eine Lage ohne Überdeckung bringen (Befund: Leiste mitten auf dem Schirm)
+    for (const [label, viewport, kbH] of [['Handy 390×780, Tastatur → 450 hoch', { width: 390, height: 780 }, 450], ['Handy klein 320×568 → 308', { width: 320, height: 568 }, 308], ['quer 568×320 → 170', { width: 568, height: 320 }, 170]]) {
+      const page = await watched({ viewport, query: PICK });
+      await page.click('[data-new-kid=name]');
+      await page.setViewportSize({ width: viewport.width, height: kbH });
+      await page.waitForTimeout(800);
+      const r = await page.evaluate(() => {
+        const root = document.querySelector('.who.newkid');
+        const bar = document.querySelector('.nk-bar');
+        const inp = document.querySelector('[data-new-kid=name]');
+        const done = document.querySelector('[data-new-kid=done]');
+        const hit = (n) => { const b = n.getBoundingClientRect(); return n.contains(document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2)); };
+        const ov = (a, b) => a.bottom > b.top && a.top < b.bottom;
+        const bb = bar.getBoundingClientRect();
+        const o = {
+          vh: innerHeight, focused: document.activeElement === inp,
+          barAtBottom: Math.abs(bb.bottom - innerHeight) <= 1,
+          fieldFree: !ov(inp.getBoundingClientRect(), bb) && inp.getBoundingClientRect().top >= 0 && hit(inp),
+          doneTap: done.getBoundingClientRect().bottom <= innerHeight + 1 && hit(done),
+        };
+        // jeder Altersknopf: oben im Scrollbereich ausrichten, dann weder verdeckt noch von der Leiste überlagert
+        o.agesFree = Array.from(document.querySelectorAll('.nk-age')).every((a) => { root.scrollTop += a.getBoundingClientRect().top - root.getBoundingClientRect().top - 8; return !ov(a.getBoundingClientRect(), bar.getBoundingClientRect()) && hit(a); });
+        return o;
+      });
+      add(`Tastatur ${label}: die Leiste „Fertig“/„Abbrechen“ klebt unten, überdeckt das fokussierte Namensfeld nicht, „Fertig“ ist tippbar, alle Altersknöpfe erreichbar`, r.focused && r.barAtBottom && r.fieldFree && r.doneTap && r.agesFree, JSON.stringify(r));
+      await page.context().close();
+    }
   }
 
   add('keine Seitenfehler', !errs.length, errs.slice(0, 2).join(' | '));

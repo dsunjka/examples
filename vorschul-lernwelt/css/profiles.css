@@ -72,12 +72,36 @@
 .who-plus::before, .who-plus::after { content: ''; position: absolute; left: 50%; top: 50%; background: #ff8a3d; border-radius: .06em; transform: translate(-50%, -50%); }
 .who-plus::before { width: .6em; height: .14em; }
 .who-plus::after { width: .14em; height: .6em; }
-.who-waitnote { margin: 0; font-size: 20px; line-height: 1.4; color: #fff; text-shadow: 0 2px 6px rgba(0, 0, 0, .25); max-width: 28em; }
+/* Wartebildschirm: heller Kartengrund mit dunkler Schrift (gut lesbar auf Himmel und Wolke), hüpfende Punkte als Lebenszeichen */
+.who-waitcard {
+  background: #fff; color: var(--ink); border-radius: 28px; padding: 22px 26px 20px; max-width: min(30em, 100%); box-sizing: border-box;
+  box-shadow: 0 6px 0 rgba(43, 45, 66, .16), 0 10px 22px rgba(0, 0, 0, .14);
+  display: flex; flex-direction: column; align-items: center; gap: 12px;
+}
+.who-waitcard h1 { margin: 0; font-size: clamp(28px, 6vmin, 44px); color: var(--ink); text-shadow: none; }
+.who-waitnote { margin: 0; font-size: 20px; line-height: 1.4; color: var(--ink); max-width: 28em; }
+.wait-dots { display: flex; gap: 12px; height: 26px; align-items: flex-end; }
+.wait-dots i { display: block; width: 16px; height: 16px; border-radius: 50%; background: #ff8a3d; animation: wait-hop 1s ease-in-out infinite; }
+.wait-dots i:nth-child(2) { animation-delay: .15s; background: #ffc43d; }
+.wait-dots i:nth-child(3) { animation-delay: .3s; background: #3db4ff; }
+@keyframes wait-hop { 0%, 60%, 100% { transform: translateY(0); } 30% { transform: translateY(-10px); } }
+@media (prefers-reduced-motion: reduce) { .wait-dots i { animation: none; opacity: .85; } }
+/* Querformat auf kleinen Handys: kompakt, Punkte neben der Überschrift sparen Höhe */
+@media (max-height: 460px) {
+  .who-waitcard { padding: 12px 18px 12px; gap: 6px; }
+  .who-waitcard h1 { font-size: 26px; }
+  .who-waitnote { font-size: 16px; line-height: 1.3; }
+  .wait-dots { height: 20px; }
+  .wait-dots i { width: 12px; height: 12px; }
+}
 
 /* ---------- Anlage-Formular (Erststart und „➕ Neu“; für Erwachsene) ---------- */
 .newkid { align-items: stretch; text-align: left; max-width: 640px; margin-left: auto; margin-right: auto; width: 100%; box-sizing: border-box; }
 .newkid .who-head { justify-content: center; }
-.newkid.kb { padding-bottom: 55vh; } /* Platz für die Bildschirmtastatur: Feld und „Fertig“ bleiben erreichbar */
+.newkid.kb { padding-bottom: 0; }
+/* Platz für die Bildschirmtastatur UNTER der Karte (nicht als Innenabstand des Scrollbereichs: sonst klebt die Aktionsleiste mitten auf dem Schirm und verdeckt Felder) */
+.newkid.kb .newkid-card { margin-bottom: 55vh; }
+.newkid-card input[type=text] { scroll-margin-bottom: 120px; scroll-margin-top: 12px; } /* beim Sichtbarmachen die angeheftete Leiste freilassen */
 .newkid-card {
   --px: 18px; --pb: 18px;
   background: #fff; color: var(--ink); border-radius: 26px; padding: 16px var(--px) var(--pb);

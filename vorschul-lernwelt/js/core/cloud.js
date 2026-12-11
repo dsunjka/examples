@@ -739,13 +739,14 @@
     return false;
   }
   C._relaunches = 0;
+  let reloading = false; // die Seite lädt nach einem Import gerade neu (die erste Lesung gilt erst danach als abgeschlossen)
   function relaunch() {
     C._relaunches++;
     if (cfg.reload && !marked()) {
       let set = false;
       try { history.replaceState(null, '', '#' + MARK); set = location.hash.indexOf(MARK) >= 0; } catch (e) { /* egal */ }
       if (!set) { try { if (!window.name) { window.name = MARK; set = true; } } catch (e) { /* egal */ } }
-      if (set) { try { location.reload(); return; } catch (e) { /* weiter */ } }
+      if (set) { try { reloading = true; location.reload(); return; } catch (e) { reloading = false; /* weiter */ } }
     }
     rebuild();
   }
@@ -784,7 +785,9 @@
         res = 'error';
       }
       // Erste Lesung abgeschlossen? Nur ein vollständiger Start-Abgleich (Liste gelesen, Konto-Stand ohne Fehler/Halt) zählt als „gelesen“.
-      if ((mode === 'start' || mode === 'retry') && regState !== 'none') setReg(regOk && (res === 'ok' || res === 'imported' || res === 'none') ? 'read' : 'failed');
+      // Nach einem Import mit Neuladen bleibt die Lesung „pending“: bis zum Neuladen darf keine Auswahl erscheinen oder gelten
+      // (ein Tipp auf „Wer spielt?“ träfe sonst auf einen laufenden Import; siehe LT.profilesUI.showWait).
+      if ((mode === 'start' || mode === 'retry') && regState !== 'none' && !(res === 'imported' && reloading)) setReg(regOk && (res === 'ok' || res === 'imported' || res === 'none') ? 'read' : 'failed');
       syncing = null;
       if (again && res !== 'imported') { again = false; schedule(); }
       if (res !== 'imported') scheduleRetry();
@@ -869,7 +872,7 @@
     return sync('registry');
   };
   /** Nur für Tests: Zustand vollständig zurücksetzen, damit C.start() erneut läuft. */
-  C._reset = function () { startedFresh = null; regKnown = null; everSynced = false; retryCount = 0; clearTimeout(retryTimer); retryTimer = null; locks.clear(); started = false; db = null; base = null; uid = null; known = null; syncing = null; again = false; clearTimeout(timer); timer = null; regState = 'pending'; regOk = false; setState({ phase: 'off', syncedAt: 0, message: '' }); };
+  C._reset = function () { startedFresh = null; regKnown = null; everSynced = false; retryCount = 0; clearTimeout(retryTimer); retryTimer = null; locks.clear(); started = false; db = null; base = null; uid = null; known = null; syncing = null; again = false; reloading = false; clearTimeout(timer); timer = null; regState = 'pending'; regOk = false; setState({ phase: 'off', syncedAt: 0, message: '' }); };
   C._decideLocal = localSnapshot;
   C._known = () => known;
 })();

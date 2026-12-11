@@ -21,7 +21,7 @@
   const fmtDate = () => U.today();
 
   /* ---------------- „Wer spielt?“ und Anlage-Formular ---------------- */
-  const sigOfList = () => JSON.stringify(Pr.list().map((e) => [e.id, e.avatar, Pr.shownName(e)]));
+  const sigOfList = () => JSON.stringify(Pr.shown().map((e) => [e.id, e.avatar, Pr.shownName(e)]));
   const STAGE_LABEL = { vorschule: 'Vorschule', klasse1: 'Klasse 1' };
   /** „Vorschule, Pause nach 15 Min., Tageslimit 30 Min.“ – die Startvoreinstellungen zu einem Alter in Worten. */
   UI.presetText = function (age) {
@@ -36,11 +36,10 @@
    * next() läuft, wenn ein Kind gewählt ist, das schon spielt (kein Neuladen nötig).
    */
   UI.showWho = function (next, opts) {
-    if (Pr.firstRun()) {
-      // Mit Konto zuerst die erste Konto-Lesung abwarten (kurz, mit Zeitlimit): ein frisches Zweitgerät kennt die Kinder noch nicht
-      if (!(opts && opts.waited) && Pr.accountPending()) return UI.showWait(next);
-      return UI.showForm(next, { first: true });
-    }
+    // Mit Konto zuerst die erste Konto-Lesung abwarten (kurz, mit Zeitlimit): ein frisches Zweitgerät kennt die Kinder noch nicht
+    // (Erststart) bzw. bekommt gleich den Stand von p1 aus dem Konto eingespielt (Neuladen). Nur der erste Aufruf wartet (opts.waited).
+    if (!(opts && opts.waited) && Pr.waitForAccount()) return UI.showWait(next);
+    if (Pr.firstRun()) return UI.showForm(next, { first: true });
     const A = LT.app;
     A.screen = 'who';
     const { screen } = LT.ui.screen({ className: 'who-screen', place: 'sky' });
@@ -53,7 +52,7 @@
       if (id === Pr.activeId()) { A.screen = null; next(); return; }
       Pr.switchTo(id).catch(() => { A.screen = null; next(); });
     };
-    const cards = Pr.list().map((e) => {
+    const cards = Pr.shown().map((e) => { // ohne Platzhalter-p1 (nie gespielt, unbenannt): kein namenloses Geisterkind in der Auswahl
       const nm = Pr.shownName(e);
       return el('button.who-card', {
         type: 'button',
@@ -73,14 +72,18 @@
     }
     const again = el('button.who-ear', { type: 'button', 'aria-label': 'Nochmal anhören', title: 'Nochmal anhören', on: { click: say } }, U.emoji('🔊'));
     screen.appendChild(el('div.who', el('div.who-head', el('h1', 'Wer spielt?'), again), el('div.who-grid.n' + cards.length, ...cards)));
-    current = { kind: 'who', next, sig: sigOfList(), rerender: () => UI.showWho(next, { quiet: true }) };
+    current = { kind: 'who', next, sig: sigOfList(), rerender: () => UI.showWho(next, { quiet: true, waited: true }) };
     if (!(opts && opts.quiet)) setTimeout(say, 250);
   };
   /**
    * Erststart mit Konto, erste Konto-Lesung läuft noch: kurzer Wartebildschirm („Einen Moment …“) statt des Formulars.
-   * Weiter geht es, sobald die Lesung durch ist (Auswahl, wenn dort Kinder liegen, sonst das Formular) – spätestens nach
-   * Pr.WAIT_MS; dann gibt es das Formular trotzdem, aber „Fertig“ füllt p1 nicht (Pr.canFillFirst).
+   * Weiter geht es NUR, wenn die Lesung durch ist (lt:cloudreg 'read'/'failed'/'none': Auswahl, wenn dort Kinder liegen, sonst das
+   * Formular) – spätestens nach Pr.waitMs(); dann gibt es das Formular trotzdem, aber „Fertig“ füllt p1 nicht (Pr.canFillFirst).
+   * Nicht schon bei Ankunft der Kinderliste (lt:profiles): danach folgt noch der Abgleich des Standes, und ein Tipp auf ein Kind
+   * träfe auf einen laufenden Import. Spielt der Start-Abgleich einen Konto-Stand ein, lädt die Seite neu (die Lesung bleibt bis
+   * dahin „pending“, siehe LT.cloud): der Wartebildschirm bleibt stehen, bis die Auswahl nach dem Neuladen erscheint.
    * Der Bildschirm heißt weiter 'who' (LT.cloud darf in dieser Phase nachladen, siehe idleScreen).
+   * Hüpfender Punkt als Lebenszeichen (nicht bei „Bewegung reduzieren“), heller Kartengrund mit dunkler Schrift.
    */
   UI.showWait = function (next) {
     const A = LT.app;
@@ -98,8 +101,10 @@
     };
     me.resume = resume;
     screen.appendChild(el('div.who', { 'data-who-wait': '1' },
-      el('div.who-head', el('h1', 'Einen Moment …')),
-      el('p.who-waitnote', { role: 'status' }, U.emoji('☁️'), ' Flo schaut kurz im Konto nach, wer schon dabei ist.')));
+      el('div.who-waitcard',
+        el('h1', 'Einen Moment …'),
+        el('div.wait-dots', { 'aria-hidden': 'true' }, el('i'), el('i'), el('i')),
+        el('p.who-waitnote', { role: 'status' }, U.emoji('☁️'), ' Flo schaut kurz im Konto nach, wer schon dabei ist.'))));
     current = me;
     timer = setTimeout(resume, Pr.waitMs());
   };
@@ -109,7 +114,7 @@
     try {
       const A = LT.app;
       if (!current || !A) return;
-      if (current.kind === 'wait') { if (!Pr.firstRun() && current.resume) current.resume(); return; }
+      if (current.kind === 'wait') return; // der Wartebildschirm endet nur mit der Konto-Lesung (lt:cloudreg) bzw. dem Zeitlimit
       if (current.kind === 'who' && A.screen === 'who' && current.sig !== sigOfList()) current.rerender();
       else if (current.kind === 'first' && A.screen === 'newkid') current.rerender();
     } catch (e) { /* egal */ }
@@ -174,7 +179,7 @@
       if (busy) return;
       LT.sfx.play('click');
       if (first) { Pr.markPicked(); A.screen = null; current = null; next(); return; } // „Später“: das unbenannte Standardprofil p1 spielt wie bisher
-      UI.showWho(next, { quiet: true });
+      UI.showWho(next, { quiet: true, waited: true });
     });
     const submit = () => {
       if (busy) return;
@@ -199,13 +204,16 @@
     };
     done.addEventListener('click', submit);
     nameIn.addEventListener('keydown', (ev) => { if (ev.key === 'Enter') { ev.preventDefault(); nameIn.blur(); } });
-    // Tastatur: Feld und „Fertig“ bleiben erreichbar (Platz unten, Feld in die Mitte scrollen)
+    // Tastatur: Feld und „Fertig“ bleiben erreichbar (Platz unten, Feld sichtbar halten). Kein Weichscrollen und nur das Nötigste
+    // (block 'nearest', scroll-margin im CSS lässt die angeheftete Leiste frei): nichts verschiebt sich unter dem Finger. Der Aufruf
+    // ist verzögert (Tastatur fährt erst ein), prüft aber den Fokus und verwirft nie einen Tipp (er tut nichts außer zu scrollen).
     const root = el('div.who.newkid');
     let kbOff = 0;
-    nameIn.addEventListener('focus', () => { clearTimeout(kbOff); root.classList.add('kb'); setTimeout(() => { try { nameIn.scrollIntoView({ block: 'center', behavior: 'smooth' }); } catch (e) { /* egal */ } }, 250); });
+    const reveal = () => { if (document.activeElement !== nameIn) return; try { nameIn.scrollIntoView({ block: 'nearest', behavior: 'auto' }); } catch (e) { /* egal */ } };
+    nameIn.addEventListener('focus', () => { clearTimeout(kbOff); root.classList.add('kb'); setTimeout(reveal, 250); });
     // Verzögert zurücknehmen: tippt man bei offener Tastatur direkt auf „Fertig“, darf sich das Layout nicht unter dem Finger verschieben
     nameIn.addEventListener('blur', () => { clearTimeout(kbOff); kbOff = setTimeout(() => root.classList.remove('kb'), 500); });
-    if (window.visualViewport) window.visualViewport.addEventListener('resize', () => { if (document.activeElement === nameIn) { try { nameIn.scrollIntoView({ block: 'center' }); } catch (e) { /* egal */ } } });
+    if (window.visualViewport) window.visualViewport.addEventListener('resize', reveal);
 
     const head = el('div.who-head', el('h1', first ? 'Willkommen!' : 'Neues Kind'));
     const card = el('div.newkid-card',
@@ -219,24 +227,24 @@
     nameIn.id = 'nk-name';
     root.append(head, card);
     screen.appendChild(root);
-    current = { kind: first ? 'first' : 'form', next, sig: '', rerender: () => { if (!Pr.firstRun() && !nameIn.value.trim()) UI.showWho(next, { quiet: true }); } };
+    current = { kind: first ? 'first' : 'form', next, sig: '', rerender: () => { if (!Pr.firstRun() && !nameIn.value.trim()) UI.showWho(next, { quiet: true, waited: true }); } };
   };
 
   /* ---------------- Kopfzeile, Chip, Namen ---------------- */
   /** „🦊 Mia“ (Tier + Name) für Rückfragen; mit mehreren Kindern das spielende Kind, sonst leer. */
   UI.tag = (e) => (e ? e.avatar + ' ' + Pr.label(e) : '');
-  UI.activeTag = () => (Pr.count() > 1 ? UI.tag(Pr.active()) : '');
+  UI.activeTag = () => (Pr.shownCount() > 1 ? UI.tag(Pr.active()) : '');
   const headText = () => { const e = Pr.active(); return [U.emoji(e.avatar), ' ' + Pr.label(e), el('small', ' (spielt gerade)')]; };
   /** Feste Kopfzeile im Elternbereich (nur bei mehreren Kindern): wessen Daten man gerade sieht, mit Wechsel. */
   UI.renderHead = function () {
-    if (Pr.count() < 2) return null;
+    if (Pr.shownCount() < 2) return null;
     const name = el('span.kid-head-name', { 'data-kid-head-name': '1' }, ...headText());
     return el('div.kid-head', { 'data-kid-head': '1', role: 'group', 'aria-label': 'Es wird das Kind angezeigt, das gerade spielt' }, name,
       el('button.p-btn.light.small', { type: 'button', 'data-kid-head-switch': '1', on: { click: () => UI.pickKid() } }, '🔁 Wechseln'));
   };
   /** Kleines Tier in der Kopfzeile der Weltkarte (nur bei mehreren Kindern; kein Knopf – Wechsel gibt es nur im Elternbereich). */
   UI.chip = function () {
-    if (Pr.count() < 2) return null;
+    if (Pr.shownCount() < 2) return null;
     const e = Pr.active();
     return el('span.kid-chip', { role: 'img', 'aria-label': 'Es spielt ' + Pr.label(e), 'data-kid-chip': e.id }, U.emoji(e.avatar));
   };
@@ -256,7 +264,7 @@
   }
   UI.syncNames = syncNames;
   /** Überschrift der Karte „Kind“ im Elternbereich. */
-  UI.titleText = () => (Pr.count() > 1 ? 'Kind: ' + UI.tag(Pr.active()) + ' (spielt gerade)' : 'Kind');
+  UI.titleText = () => (Pr.shownCount() > 1 ? 'Kind: ' + UI.tag(Pr.active()) + ' (spielt gerade)' : 'Kind');
   window.addEventListener('lt:profiles', () => { try { syncNames(); } catch (e) { /* egal */ } });
 
   /* ---------------- Elternbereich: Karte „Kinder“ ---------------- */
@@ -310,7 +318,7 @@
   UI.pickKid = function () {
     const act = Pr.activeId();
     const finish = (v) => { ov.remove(); if (v) confirmSwitch(v); };
-    const rows = Pr.list().filter((e) => e.id !== act).map((e) => el('button.p-btn.light.kid-pick', { type: 'button', 'data-kid-pick': e.id, on: { click: () => finish(e) } }, U.emoji(e.avatar), ' ' + Pr.label(e)));
+    const rows = Pr.shown().filter((e) => e.id !== act).map((e) => el('button.p-btn.light.kid-pick', { type: 'button', 'data-kid-pick': e.id, on: { click: () => finish(e) } }, U.emoji(e.avatar), ' ' + Pr.label(e)));
     const ov = LT.ui.overlay([
       el('p.ask-text', 'Zu welchem Kind wechseln? Jetzt spielt ' + UI.tag(Pr.active()) + '.'),
       el('div.ask-buttons.kid-picks', ...rows),
@@ -423,13 +431,18 @@
         Pr.setAge(e.id, Number(ageSel.value));
         toast('Alter gespeichert – Lernstufe und Zeiten bleiben, wie sie sind');
       });
+      // Platzhalter-p1 (unbenannt, nie gespielt): in „Wer spielt?“ ausgeblendet, hier sichtbar (Name eintragen = echtes Kind). Löschen (Grabstein p1!)
+      // nur, wenn das Konto gelesen wurde (oder es keins gibt): sonst könnte dort ein p1 „Anna“ liegen, das der Grabstein auf allen Geräten löschen würde.
+      const ghost = Pr.isGhost(e);
+      const mayDelete = !ghost || Pr.accountState() === 'none' || Pr.accountState() === 'read';
       const badges = el('span.kid-badges',
+        ghost ? el('span.kid-badge', { 'data-kid-ghost': e.id, title: 'Noch nie gespielt, ohne Name: erscheint nicht in „Wer spielt?“. Name eintragen, um das Kind zu nutzen.' }, 'Platzhalter, nie gespielt') : null,
         isActive ? el('span.kid-badge.on', 'spielt gerade') : null,
         bound === e.id ? el('span.kid-badge', '📌 dieses Gerät') : null);
       const actions = el('div.kid-actions',
-        isActive ? null : el('button.p-btn.light.small', { type: 'button', 'data-kid-switch': e.id, on: { click: () => { confirmSwitch(e); } } }, 'Wechseln'),
-        el('button.p-btn.light.small', { type: 'button', 'data-kid-export': e.id, on: { click: () => exportKid(e) } }, '⬇ Sichern'),
-        list.length > 1 ? el('button.p-btn.danger.small', { type: 'button', 'data-kid-delete': e.id, on: { click: () => deleteKid(e, redraw) } }, '🗑 Löschen') : null);
+        isActive || ghost ? null : el('button.p-btn.light.small', { type: 'button', 'data-kid-switch': e.id, on: { click: () => { confirmSwitch(e); } } }, 'Wechseln'),
+        ghost ? null : el('button.p-btn.light.small', { type: 'button', 'data-kid-export': e.id, on: { click: () => exportKid(e) } }, '⬇ Sichern'),
+        list.length > 1 && mayDelete ? el('button.p-btn.danger.small', { type: 'button', 'data-kid-delete': e.id, on: { click: () => deleteKid(e, redraw) } }, '🗑 Löschen') : null);
       card.appendChild(el('div.kid-row' + (isActive ? '.active' : ''), { 'data-kid': e.id }, av, el('div.kid-main', name, el('div.kid-sub', ageSel, badges)), actions));
     });
 
@@ -437,7 +450,7 @@
     {
       const sel = el('select', { 'aria-label': 'Dieses Gerät gehört fest', 'data-bind': '1' });
       sel.appendChild(el('option', { value: '', selected: !bound }, 'Niemand – beim Start fragen „Wer spielt?“'));
-      list.forEach((e) => sel.appendChild(el('option', { value: e.id, selected: bound === e.id }, e.avatar + ' ' + Pr.label(e))));
+      Pr.shown().forEach((e) => sel.appendChild(el('option', { value: e.id, selected: bound === e.id }, e.avatar + ' ' + Pr.label(e))));
       sel.addEventListener('change', () => {
         const id = sel.value;
         if (!id) { Pr.bind(null); toast('Dieses Gerät fragt beim Start wieder „Wer spielt?“'); redraw(); return; }
