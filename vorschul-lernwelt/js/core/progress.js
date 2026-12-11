@@ -63,11 +63,19 @@
     };
   }
 
-  /** Name des Kindes aus der Profilliste (LT.profiles), wenn das Profil noch keinen hat (neues Kind, Zurücksetzen). */
+  /**
+   * Neuer Spielstand (neues Kind, Zurücksetzen): Name aus der Profilliste (LT.profiles) und – wenn dort ein Alter steht –
+   * die Startvoreinstellungen zum Alter (Lernstufe, Bewegungspause, Tageslimit; Tabelle in js/core/profiles.js).
+   * Bestandsprofile haben schon einen Spielstand und kommen hier nie vorbei; ohne Alter bleibt alles wie die Vorgaben.
+   */
   function seedName(p) {
     try {
       const Pr = LT.profiles;
-      if (!p.name && Pr && Pr.count() > 1) { const e = Pr.get(LT.store.profile()); if (e && e.name) p.name = e.name; }
+      if (!Pr) return;
+      const e = Pr.get(LT.store.profile());
+      if (!p.name && Pr.count() > 1 && e && e.name) p.name = e.name;
+      const pre = e && e.age ? Pr.presetFor(e.age) : null;
+      if (pre) Object.assign(p.settings, pre);
     } catch (e) { /* egal */ }
   }
 

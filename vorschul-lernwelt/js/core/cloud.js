@@ -427,8 +427,8 @@
       stats.purged = (stats.purged || 0) + 1;
     }
   }
-  /** Mehrere Kinder und noch keine Wahl in dieser Sitzung (Gerät nicht fest zugeordnet): Wer spielt, ist offen. */
-  const unconfirmedKid = () => !!LT.profiles && LT.profiles.needPicker();
+  /** Mehrere Kinder und noch keine Wahl in dieser Sitzung (Gerät nicht fest zugeordnet): Wer spielt, ist offen (mit einem Kind nie). */
+  const unconfirmedKid = () => !!LT.profiles && LT.profiles.ambiguous();
   const regDirty = () => !!LT.profiles && regKnown !== LT.profiles.snapshotHash();
   /** Abschnitt „Kinder-Liste“ eines Abgleichs: Fehler hier dürfen den Stand-Abgleich nicht verhindern. */
   async function regPhase() {

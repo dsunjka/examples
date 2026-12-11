@@ -11,9 +11,10 @@
                         profileDevice (Gerät gehört fest zu Profil X), setupHints (neue Kinder, deren Einstellungen Eltern noch prüfen
                         sollen): nie im Konto, nie je Kind
    Liste (Schlüssel 'profiles'):
-     { v: 1, list: [{ id, name, avatar, created, u }], extra: [ … ], tombs: { id: gelöscht-am-ms },
+     { v: 1, list: [{ id, name, avatar, age?, created, u }], extra: [ … ], tombs: { id: gelöscht-am-ms },
        purged: { id: ms }, cpurged: { id: ms }, savedAt }
-     u = Zeitpunkt der letzten Änderung von Name/Tier (neueste gewinnt beim Abgleich);
+     u = Zeitpunkt der letzten Änderung von Name/Tier/Alter (neueste gewinnt beim Abgleich);
+     age = Alter in Jahren (ganze Zahl 3 bis 10), fehlt bei Bestandsprofilen und bleibt dann leer (ändert nie Einstellungen);
      extra = Überzählige: mehr als MAX Kinder (z. B. nach dem Vereinigen zweier Geräte) – die ältesten (created) bleiben in
              list, der Rest geht nie verloren, sondern liegt hier (Hinweis im Elternbereich; nach dem Löschen eines Kindes rücken sie nach);
      purged/cpurged = nur lokal: lokale Daten / Konto-Dokumente eines gelöschten Profils sind schon entfernt.
@@ -22,6 +23,26 @@
    Bestandsnutzer merken nichts).
 
    Wechsel: nie live umbauen. switchTo() sichert, merkt das Profil (profileActive) und lädt die Seite neu.
+
+   Start („Wer spielt?“ bei JEDEM Start, siehe startMode()):
+     'play'  – Gerät fest einem Kind zugeordnet (Ausnahme, Standard aus), oder in dieser Sitzung schon gewählt
+     'first' – frische Installation (ein unbenanntes p1, nie gespielt): sofort das Anlage-Formular für das erste Kind,
+               OHNE Elternschranke (flüssige Einrichtung); „Später“ behält das unbenannte Standardprofil p1
+     'pick'  – alle anderen: die vorhandenen Kinder als große Tierbilder + Kachel „➕ Neu“ (hinter der Elternschranke)
+   Testmodus (?test): nur bei mehreren Kindern (wie bisher) oder mit &picker=1 (dann auch Erststart-Formular).
+
+   Alter → Startvoreinstellungen eines NEUEN Kindes (AGE_PRESETS; gilt nur beim allerersten Laden des Spielstands bzw. im
+   Erststart-Formular, alles bleibt im Elternbereich änderbar; ohne Alter ändert sich nichts):
+     Alter | Lernstufe  | Bewegungspause nach | Tageslimit | Gedanke
+       3   | Vorschule  | 10 Min.             | 15 Min.    | sehr kurze Einheiten
+       4   | Vorschule  | 10 Min.             | 20 Min.    |
+       5   | Vorschule  | 15 Min.             | 30 Min.    | Kita-Stoff, Reise Teil 1
+       6   | Vorschule  | 15 Min.             | 30 Min.    | letztes Vorschuljahr: Reise Teil 1 (Teil 2 öffnet danach)
+       7   | Klasse 1   | 20 Min.             | 30 Min.    | Schulkind: Kita-Inseln frei, Reise Teil 2 (mit „Startklar“)
+       8   | Klasse 1   | 20 Min.             | 45 Min.    | Klasse 1 ist die höchste Stufe der Lernwelt
+       9   | Klasse 1   | 30 Min.             | 45 Min.    |
+      10   | Klasse 1   | 30 Min.             | 60 Min.    |
+   Ist das Alter bekannt, entfällt der Hinweis „Lernstufe und Tageslimit prüfen“ (Pr.addHint nur ohne ableitbare Werte).
    ========================================================================== */
 (function () {
   'use strict';
@@ -32,6 +53,19 @@
   const AVATARS = ['🦊', '🐻', '🐼', '🐰', '🐱', '🐶', '🦁', '🐸', '🐵', '🐨', '🐯', '🦄'];
   const MAX = 6;
   const NAME_MAX = 20;
+  const AGE_MIN = 3;
+  const AGE_MAX = 10;
+  /** Alter → Startvoreinstellungen (Lernstufe, Bewegungspause nach n Minuten, Tageslimit in Minuten); Tabelle siehe Kopfkommentar. */
+  const AGE_PRESETS = {
+    3: { stage: 'vorschule', breakMinutes: 10, dailyLimit: 15 },
+    4: { stage: 'vorschule', breakMinutes: 10, dailyLimit: 20 },
+    5: { stage: 'vorschule', breakMinutes: 15, dailyLimit: 30 },
+    6: { stage: 'vorschule', breakMinutes: 15, dailyLimit: 30 },
+    7: { stage: 'klasse1', breakMinutes: 20, dailyLimit: 30 },
+    8: { stage: 'klasse1', breakMinutes: 20, dailyLimit: 45 },
+    9: { stage: 'klasse1', breakMinutes: 30, dailyLimit: 45 },
+    10: { stage: 'klasse1', breakMinutes: 30, dailyLimit: 60 },
+  };
   const ID_RE = /^p[0-9a-z]{1,10}$/;
   const PICKED = 'lt-picked';
 
@@ -40,7 +74,16 @@
   Pr.AVATARS = AVATARS;
   Pr.MAX = MAX;
   Pr.NAME_MAX = NAME_MAX;
+  Pr.AGE_MIN = AGE_MIN;
+  Pr.AGE_MAX = AGE_MAX;
+  Pr.AGES = Array.from({ length: AGE_MAX - AGE_MIN + 1 }, (_, i) => AGE_MIN + i);
+  Pr.AGE_PRESETS = AGE_PRESETS;
+  /** Startvoreinstellungen für ein Alter ({ stage, breakMinutes, dailyLimit }) oder null (Alter fehlt/unbekannt). */
+  Pr.presetFor = (age) => { const a = cleanAge(age); return a ? Object.assign({}, AGE_PRESETS[a]) : null; };
 
+  /** Alter: ganze Zahl AGE_MIN..AGE_MAX, sonst 0 (= unbekannt). */
+  function cleanAge(a) { const n = Math.round(Number(a)); return n >= AGE_MIN && n <= AGE_MAX ? n : 0; }
+  Pr.cleanAge = cleanAge;
   const cleanName = (n) => String(n == null ? '' : n).replace(/\s+/g, ' ').trim().slice(0, NAME_MAX);
   const cleanAvatar = (a, fallback) => (AVATARS.indexOf(a) >= 0 ? a : fallback || AVATARS[0]);
 
@@ -66,7 +109,10 @@
     [r.list, r.extra].forEach((src) => (Array.isArray(src) ? src : []).forEach((e) => {
       if (!e || typeof e !== 'object' || !ID_RE.test(String(e.id)) || seen[e.id] || tombs[e.id]) return;
       seen[e.id] = true;
-      all.push({ id: e.id, name: cleanName(e.name), avatar: cleanAvatar(e.avatar, AVATARS[all.length % AVATARS.length]), created: Number(e.created) || 0, u: Number(e.u) || 0 });
+      const o = { id: e.id, name: cleanName(e.name), avatar: cleanAvatar(e.avatar, AVATARS[all.length % AVATARS.length]), created: Number(e.created) || 0, u: Number(e.u) || 0 };
+      const age = cleanAge(e.age);
+      if (age) o.age = age; // ohne Alter bleibt das Feld ganz weg (Bestandsprofile, alte Konto-Listen)
+      all.push(o);
     }));
     let list = all;
     let extra = [];
@@ -124,6 +170,13 @@
   Pr.active = () => Pr.get(S.profile()) || { id: S.profile(), name: '', avatar: AVATARS[0], created: 0, u: 0 };
   /** Anzeigename für Erwachsene (nie leer). */
   Pr.label = (e) => { if (!e) return ''; if (e.name) return e.name; const i = read().list.findIndex((x) => x.id === e.id); return 'Kind ' + (i < 0 ? '?' : i + 1); };
+  /** Name zum Anzeigen in der Auswahl: aus der Liste, sonst (Bestandsprofil p1 ohne Eintrag) aus dem Spielstand des Kindes; sonst leer. */
+  Pr.shownName = (e) => {
+    if (!e) return '';
+    if (e.name) return e.name;
+    const p = e.id === S.profile() && LT.progress && LT.progress.profile ? LT.progress.profile : S.getFor(e.id, 'profile', null);
+    return p && typeof p.name === 'string' ? cleanName(p.name) : '';
+  };
   Pr.canAdd = () => Pr.count() < MAX;
   /** Registry im Format für das Konto (ohne lokale Felder). */
   Pr.toRemote = () => { const r = read(); const o = { v: 1, list: clone(r.list), tombs: clone(r.tombs), savedAt: r.savedAt }; if (r.extra.length) o.extra = clone(r.extra); return o; };
@@ -155,8 +208,44 @@
     if (!ok) { try { if (!window.name) window.name = PICKED; } catch (e) { /* egal */ } }
     try { window.dispatchEvent(new CustomEvent('lt:picked')); } catch (e) { /* egal */ }
   };
-  /** „Wer spielt?“ zeigen? Nur bei mehreren Kindern, ohne feste Gerätebindung und einmal je Sitzung. */
-  Pr.needPicker = () => Pr.count() > 1 && !Pr.bound() && !pickedFlag();
+  /** Test-Schalter &picker=1: zeigt im Testmodus auch bei nur einem Kind den echten Start (Auswahl bzw. Erststart-Formular). */
+  const testPicker = () => { try { return /[?&]picker=1(&|$)/.test(location.search); } catch (e) { return false; } };
+  /**
+   * Hat dieses Kind schon etwas gespielt oder eingerichtet? (Name, Sterne, Sticker, Spiele, Wörter, Reise, Forscherbuch …)
+   * Dient dem Erststart: ein Bestandsprofil (209 Sterne, nur ein Name, nur Reise-Stand …) ist nie „frisch“.
+   */
+  Pr.hasPlayed = function () {
+    const p = LT.progress && LT.progress.profile ? LT.progress.profile : S.get('profile', null);
+    const n = (o) => (o && typeof o === 'object' ? Object.keys(o).length : 0);
+    if (p && (cleanName(p.name) || p.stars > 0 || p.bonusStickers > 0 || n(p.games) || n(p.items) || n(p.vocab) || (p.stickers && p.stickers.length))) return true;
+    return S.keys().some((k) => k !== 'profile' && k !== 'nlHints' && k !== 'cloudSync' && !S.isGlobal(k) && n(S.get(k, null)) > 0 && /^(reise|reise-schule|wissenKarten|ausmalen-.*)$/.test(k));
+  };
+  /**
+   * Erststart: frische Installation – genau ein unbenanntes, nie gespieltes Standardprofil ohne Alter, Gerät nicht fest
+   * zugeordnet. Dann gibt es nichts zum Auswählen: sofort das Anlage-Formular für das erste Kind.
+   */
+  Pr.firstRun = function () {
+    if (Pr.count() !== 1 || Pr.bound()) return false;
+    const e = read().list[0];
+    return e.id === S.profile() && !e.name && !e.age && !Pr.hasPlayed();
+  };
+  /**
+   * Wie startet diese Sitzung? 'play' (direkt spielen: Gerät fest zugeordnet oder schon gewählt), 'first' (Erststart:
+   * Anlage-Formular) oder 'pick' („Wer spielt?“ mit den Kindern und „➕ Neu“) – bei JEDEM Start, auch mit nur einem Kind.
+   * Testmodus: nur bei mehreren Kindern (wie bisher) oder mit &picker=1.
+   */
+  Pr.startMode = function () {
+    if (pickedFlag() || Pr.bound()) return 'play';
+    if (LT.config.test && !testPicker() && Pr.count() < 2) return 'play';
+    return Pr.firstRun() ? 'first' : 'pick';
+  };
+  /** „Wer spielt?“ bzw. das Erststart-Formular zeigen? */
+  Pr.needPicker = () => Pr.startMode() !== 'play';
+  /**
+   * Ist unklar, WELCHES von mehreren Kindern an diesem Gerät spielt? (mehrere Kinder, nicht fest zugeordnet, noch nicht gewählt)
+   * Nur dann hält LT.cloud Änderungen zurück; mit einem Kind gibt es nichts zu verwechseln.
+   */
+  Pr.ambiguous = () => Pr.count() > 1 && !Pr.bound() && !pickedFlag();
 
   /* ---------------- Start ---------------- */
   /**
@@ -202,16 +291,57 @@
     const used = reg.list.filter((e) => e.id !== exceptId).map((e) => e.avatar);
     return AVATARS.filter((a) => used.indexOf(a) < 0)[0] || AVATARS[0];
   };
-  Pr.create = function (name, avatar) {
+  /**
+   * Neues Kind anlegen (Name, Tier, Alter). Das Alter (3 bis 10) steuert beim ersten Laden des Spielstands die
+   * Startvoreinstellungen (AGE_PRESETS); ohne Alter bleibt der Hinweis „Lernstufe/Tageslimit prüfen“ für die Eltern.
+   */
+  Pr.create = function (name, avatar, age) {
     if (!Pr.canAdd()) throw new Error('Höchstens ' + MAX + ' Kinder');
+    const a = cleanAge(age);
     const e = edit((reg) => {
       adoptName(reg);
       const taken = reg.list.some((x) => x.avatar === avatar);
       const e = { id: newId(reg), name: cleanName(name), avatar: AVATARS.indexOf(avatar) >= 0 && !taken ? avatar : freeAvatar(reg, null), created: Date.now(), u: Date.now() };
+      if (a) e.age = a;
       reg.list.push(e);
       return Object.assign({}, e);
     });
-    Pr.addHint(e.id);
+    if (!a) Pr.addHint(e.id);
+    return e;
+  };
+  /** Alter eines Kindes ändern (0/leer = unbekannt). Ändert KEINE Einstellungen: die bleiben im Elternbereich in Elternhand. */
+  Pr.setAge = function (id, age) {
+    return edit((reg) => {
+      const e = reg.list.find((x) => x.id === id);
+      if (!e) return false;
+      const a = cleanAge(age);
+      if (a) e.age = a; else delete e.age;
+      e.u = Date.now();
+      return true;
+    });
+  };
+  /**
+   * Erststart (frische Installation): das unbenannte Standardprofil mit Name, Tier und Alter füllen – ohne Neuladen.
+   * Die Startvoreinstellungen zum Alter gelten sofort für das laufende Kind.
+   */
+  Pr.setupFirst = function (name, avatar, age) {
+    const id = S.profile();
+    const a = cleanAge(age);
+    const e = edit((reg) => {
+      let x = reg.list.find((y) => y.id === id) || reg.list[0];
+      x.name = cleanName(name);
+      x.avatar = cleanAvatar(avatar, x.avatar);
+      if (a) x.age = a; else delete x.age;
+      x.u = Date.now();
+      return Object.assign({}, x);
+    });
+    const P = LT.progress;
+    if (P && P.profile) {
+      if (e.name) P.profile.name = e.name;
+      const pre = Pr.presetFor(a);
+      if (pre) Object.keys(pre).forEach((k) => P.setSetting(k, pre[k]));
+      P.save(true);
+    }
     return e;
   };
   Pr.rename = function (id, name) {
@@ -228,9 +358,9 @@
     }
     return ok;
   };
-  /** Name des AKTIVEN Kindes ändern (Namensfeld im Elternbereich): nur eintragen, wenn es überhaupt mehrere gibt. */
+  /** Name des AKTIVEN Kindes ändern (Namensfeld im Elternbereich): nur eintragen, wenn es mehrere gibt oder die Liste schon gespeichert ist (Erststart-Formular). */
   Pr.renameActive = function (name) {
-    if (Pr.count() < 2) return false;
+    if (Pr.count() < 2 && !Pr.isStored()) return false;
     return Pr.rename(S.profile(), name);
   };
   /** Tier ändern; ist es schon vergeben, bekommt das Kind stattdessen ein freies (kein Kind verliert sein Tier). */
@@ -406,8 +536,9 @@
       if (tombs[e.id]) return;
       const cur = byId[e.id];
       if (!cur) { byId[e.id] = Object.assign({}, e); order.push(e.id); return; }
-      if (e.u > cur.u || (e.u === cur.u && !cur.name && e.name)) byId[e.id] = Object.assign({}, e, { created: cur.created && e.created ? Math.min(cur.created, e.created) : cur.created || e.created });
-      else cur.created = cur.created && e.created ? Math.min(cur.created, e.created) : cur.created || e.created;
+      const created = cur.created && e.created ? Math.min(cur.created, e.created) : cur.created || e.created;
+      if (e.u > cur.u || (e.u === cur.u && !cur.name && e.name)) { byId[e.id] = Object.assign({}, e, { created }); if (!e.age && cur.age) byId[e.id].age = cur.age; } // ein Alter geht nie verloren (z. B. Zweitgerät mit älterer App)
+      else { cur.created = created; if (!cur.age && e.age) cur.age = e.age; }
     });
     // Reihenfolge: nach Anlegezeit (p1 = 0 zuerst), stabil. Mehr als MAX: normalize() behält die ältesten, der Rest wandert nach extra.
     const list = order.map((id) => byId[id]).sort((x, y) => x.created - y.created);

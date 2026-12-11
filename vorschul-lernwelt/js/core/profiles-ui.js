@@ -1,6 +1,7 @@
 /* ==========================================================================
    Oberfläche der Kinderprofile (Daten und Regeln: js/core/profiles.js)
-   - „Wer spielt?“ (LT.app.showWho): große Tier-Bilder, Flo spricht den ganzen Satz (Nichtleser)
+   - „Wer spielt?“ (UI.showWho) bei JEDEM Start: große Tier-Bilder + gleich große Kachel „➕ Neu“ (hinter der Eltern-Schranke),
+     Flo spricht den ganzen Satz (Nichtleser); „Neu“ und der Erststart öffnen UI.showForm (Tier, Name, Alter 3–10, Pflichtfelder)
    - Karte „Kinder“ im Elternbereich (hinter der Eltern-Schranke): anlegen, umbenennen, Tier ändern (vergebene Tiere gesperrt),
      löschen (zweistufig, vorher Export des KOMPLETTEN Standes), gelöschtes Kind aus der Konto-Kopie wiederherstellen,
      Gerät fest einem Kind zuordnen, Wechsel, Hinweis „Lernstufe/Tageslimit prüfen“ für neue Kinder
@@ -19,8 +20,23 @@
   const toast = (t) => LT.ui.toast(t, 2200, { say: false });
   const fmtDate = () => U.today();
 
-  /* ---------------- „Wer spielt?“ ---------------- */
-  UI.showWho = function (next) {
+  /* ---------------- „Wer spielt?“ und Anlage-Formular ---------------- */
+  const sigOfList = () => JSON.stringify(Pr.list().map((e) => [e.id, e.avatar, Pr.shownName(e)]));
+  const STAGE_LABEL = { vorschule: 'Vorschule', klasse1: 'Klasse 1' };
+  /** „Vorschule, Pause nach 15 Min., Tageslimit 30 Min.“ – die Startvoreinstellungen zu einem Alter in Worten. */
+  UI.presetText = function (age) {
+    const p = Pr.presetFor(age);
+    if (!p) return '';
+    return 'Lernstufe ' + (STAGE_LABEL[p.stage] || p.stage) + ', Bewegungspause nach ' + p.breakMinutes + ' Minuten, Tageslimit ' + p.dailyLimit + ' Minuten';
+  };
+  let current = null; // { kind: 'who' | 'first', next, sig, rerender } – für den Abgleich, wenn die Kinderliste aus dem Konto nachkommt
+
+  /**
+   * Start: „Wer spielt?“ (bei JEDEM Start, auch mit nur einem Kind) bzw. beim Erststart das Anlage-Formular.
+   * next() läuft, wenn ein Kind gewählt ist, das schon spielt (kein Neuladen nötig).
+   */
+  UI.showWho = function (next, opts) {
+    if (Pr.firstRun()) return UI.showForm(next, { first: true });
     const A = LT.app;
     A.screen = 'who';
     const { screen } = LT.ui.screen({ className: 'who-screen', place: 'sky' });
@@ -33,15 +49,144 @@
       if (id === Pr.activeId()) { A.screen = null; next(); return; }
       Pr.switchTo(id).catch(() => { A.screen = null; next(); });
     };
-    const cards = Pr.list().map((e) => el('button.who-card', {
-      type: 'button',
-      'aria-label': Pr.label(e),
-      'data-profile': e.id,
-      on: { click: () => pick(e.id) },
-    }, el('span.who-animal', U.emoji(e.avatar)), e.name ? el('span.who-name', e.name) : null));
+    const cards = Pr.list().map((e) => {
+      const nm = Pr.shownName(e);
+      return el('button.who-card', {
+        type: 'button',
+        'aria-label': Pr.label(e),
+        'data-profile': e.id,
+        on: { click: () => pick(e.id) },
+      }, el('span.who-animal', U.emoji(e.avatar)), nm ? el('span.who-name', nm) : null);
+    });
+    // „➕ Neu“: gleich große Kachel, aber nur hinter der Eltern-Schranke (ein Kind kann keinen Namen tippen und keine Zufallsprofile anlegen)
+    if (Pr.canAdd()) {
+      cards.push(el('button.who-card.who-new', {
+        type: 'button',
+        'aria-label': 'Neues Kind anlegen (für Erwachsene)',
+        'data-who-new': '1',
+        on: { click: () => { LT.sfx.play('click'); LT.app.parentGate(() => UI.showForm(next, { first: false })); } },
+      }, el('span.who-animal', U.emoji('➕')), el('span.who-name', 'Neu')));
+    }
     const again = el('button.who-ear', { type: 'button', 'aria-label': 'Nochmal anhören', title: 'Nochmal anhören', on: { click: say } }, U.emoji('🔊'));
     screen.appendChild(el('div.who', el('div.who-head', el('h1', 'Wer spielt?'), again), el('div.who-grid.n' + cards.length, ...cards)));
-    setTimeout(say, 250);
+    current = { kind: 'who', next, sig: sigOfList(), rerender: () => UI.showWho(next, { quiet: true }) };
+    if (!(opts && opts.quiet)) setTimeout(say, 250);
+  };
+  // Die Kinderliste kommt erst nach dem Start aus dem Konto (frisches Zweitgerät): Auswahl bzw. Erststart-Formular angleichen
+  window.addEventListener('lt:profiles', () => {
+    try {
+      const A = LT.app;
+      if (!current || !A) return;
+      if (current.kind === 'who' && A.screen === 'who' && current.sig !== sigOfList()) current.rerender();
+      else if (current.kind === 'first' && A.screen === 'newkid') current.rerender();
+    } catch (e) { /* egal */ }
+  });
+
+  /**
+   * Anlage-Formular: Tierbild (vergebene Tiere gesperrt), Name, Alter (3 bis 10, Pflicht), „Fertig“.
+   * opts.first: Erststart (keine Elternschranke davor, „Später“ behält das unbenannte Standardprofil und das Kind spielt sofort);
+   * sonst: aus der Auswahl hinter der Elternschranke – „Fertig“ legt das Kind an und startet es sofort (Wechsel + Neuladen),
+   * „Abbrechen“ führt zurück zur Auswahl.
+   */
+  UI.showForm = function (next, opts) {
+    const A = LT.app;
+    const first = !!(opts && opts.first) && Pr.firstRun();
+    A.screen = 'newkid';
+    LT.speech.stop();
+    const { screen } = LT.ui.screen({ className: 'who-screen newkid-screen', place: 'sky' });
+    screen.style.setProperty('--area', '#ff8a3d');
+    LT.ui.setMascot({ hidden: true });
+    const own = first ? Pr.activeId() : null; // das unbenannte Standardprofil belegt sein Tier nicht (es wird ja gerade ausgefüllt)
+    const taken = takenMap(own);
+    let avatar = Pr.AVATARS.filter((a) => !taken[a])[0] || Pr.AVATARS[0];
+    let age = 0;
+    let busy = false;
+
+    const avBtns = Pr.AVATARS.map((a) => {
+      const by = taken[a];
+      const b = el('button.kid-avatar-opt' + (by ? '.taken' : ''), {
+        type: 'button', 'data-avatar': a, 'aria-pressed': String(a === avatar),
+        'aria-label': a + (by ? ' – schon vergeben an ' + by : ''),
+        on: { click: () => { if (by || busy) return; avatar = a; paintAvatars(); } },
+      }, U.emoji(a), by ? el('span.kid-taken-mark', { 'aria-hidden': 'true' }, '✓') : null, by ? el('small', by) : null);
+      if (by) { b.disabled = true; b.setAttribute('aria-disabled', 'true'); }
+      return b;
+    });
+    const paintAvatars = () => avBtns.forEach((b) => { const on = b.dataset.avatar === avatar; b.classList.toggle('on', on); b.setAttribute('aria-pressed', String(on)); });
+    paintAvatars();
+
+    const nameIn = el('input', {
+      type: 'text', maxLength: Pr.NAME_MAX, placeholder: 'Name', autocomplete: 'off', autocapitalize: 'words', autocorrect: 'off', spellcheck: 'false',
+      enterkeyhint: 'done', 'aria-label': 'Name des Kindes', 'data-new-kid': 'name',
+    });
+    const ageBtns = Pr.AGES.map((n) => el('button.nk-age', {
+      type: 'button', 'data-age': String(n), 'aria-pressed': 'false', 'aria-label': n + ' Jahre',
+      on: { click: () => { if (busy) return; age = n; paintAges(); } },
+    }, String(n)));
+    const presetNote = el('p.nk-note', { 'aria-live': 'polite', 'data-new-kid': 'preset' }, 'Das Alter stellt Lernstufe und Spielzeit passend ein (später im Elternbereich änderbar).');
+    const paintAges = () => {
+      ageBtns.forEach((b) => { const on = Number(b.dataset.age) === age; b.classList.toggle('on', on); b.setAttribute('aria-pressed', String(on)); });
+      if (age) presetNote.textContent = 'Startet mit: ' + UI.presetText(age) + '. Später im Elternbereich änderbar.';
+      msg.textContent = '';
+    };
+    const msg = el('p.nk-msg', { role: 'alert', 'data-new-kid': 'msg' });
+    const ageRow = el('div.nk-ages', { role: 'group', 'aria-label': 'Alter in Jahren' }, ...ageBtns);
+    const avRow = el('div.kid-avatar-grid.nk-avatars', { role: 'group', 'aria-label': 'Tier auswählen' }, ...avBtns);
+
+    const done = el('button.nk-btn.nk-ok', { type: 'button', 'data-new-kid': 'done' }, '✅ Fertig');
+    const back = el('button.nk-btn.nk-back', { type: 'button', 'data-new-kid': first ? 'later' : 'cancel' }, first ? 'Später' : 'Abbrechen');
+    const lock = (on) => { busy = on; [done, back, nameIn].concat(ageBtns, avBtns.filter((b) => !taken[b.dataset.avatar])).forEach((n) => { n.disabled = on; }); };
+
+    back.addEventListener('click', () => {
+      if (busy) return;
+      LT.sfx.play('click');
+      if (first) { Pr.markPicked(); A.screen = null; current = null; next(); return; } // „Später“: das unbenannte Standardprofil p1 spielt wie bisher
+      UI.showWho(next, { quiet: true });
+    });
+    const submit = () => {
+      if (busy) return;
+      const name = nameIn.value.replace(/\s+/g, ' ').trim();
+      if (!name) { msg.textContent = 'Bitte einen Namen eingeben.'; nameIn.focus(); return; }
+      if (!age) { msg.textContent = 'Bitte das Alter auswählen.'; try { ageRow.scrollIntoView({ block: 'center' }); } catch (e) { /* egal */ } const b = ageBtns[0]; if (b) b.focus({ preventScroll: true }); return; }
+      lock(true);
+      LT.sfx.play('pop');
+      if (first && Pr.firstRun()) {
+        Pr.setupFirst(name, avatar, age);
+        Pr.markPicked();
+        A.screen = null;
+        current = null;
+        next();
+        return;
+      }
+      let e;
+      try { e = Pr.create(name, avatar, age); } catch (x) { lock(false); msg.textContent = String(x.message || x); return; }
+      done.textContent = '⏳';
+      Pr.switchTo(e.id).catch(() => { A.screen = null; current = null; next(); }); // Wechsel = sichern + Neuladen; das neue Kind startet sofort
+    };
+    done.addEventListener('click', submit);
+    nameIn.addEventListener('keydown', (ev) => { if (ev.key === 'Enter') { ev.preventDefault(); nameIn.blur(); } });
+    // Tastatur: Feld und „Fertig“ bleiben erreichbar (Platz unten, Feld in die Mitte scrollen)
+    const root = el('div.who.newkid');
+    let kbOff = 0;
+    nameIn.addEventListener('focus', () => { clearTimeout(kbOff); root.classList.add('kb'); setTimeout(() => { try { nameIn.scrollIntoView({ block: 'center', behavior: 'smooth' }); } catch (e) { /* egal */ } }, 250); });
+    // Verzögert zurücknehmen: tippt man bei offener Tastatur direkt auf „Fertig“, darf sich das Layout nicht unter dem Finger verschieben
+    nameIn.addEventListener('blur', () => { clearTimeout(kbOff); kbOff = setTimeout(() => root.classList.remove('kb'), 500); });
+    if (window.visualViewport) window.visualViewport.addEventListener('resize', () => { if (document.activeElement === nameIn) { try { nameIn.scrollIntoView({ block: 'center' }); } catch (e) { /* egal */ } } });
+
+    const head = el('div.who-head', el('h1', first ? 'Willkommen!' : 'Neues Kind'));
+    const card = el('div.newkid-card',
+      el('p.nk-lead', first
+        ? 'Für Erwachsene: Wer spielt hier? Tier, Name und Alter genügen. Das Alter stellt Lernstufe und Spielzeit passend ein.'
+        : 'Für Erwachsene: Tier, Name und Alter wählen. Danach startet das Kind sofort.'),
+      el('div.nk-field', el('h2.nk-label', '1. Tier'), avRow),
+      el('div.nk-field', el('label.nk-label', { for: 'nk-name' }, '2. Name'), nameIn),
+      el('div.nk-field', el('h2.nk-label', '3. Alter (Jahre)'), ageRow, presetNote),
+      msg,
+      el('div.nk-actions', back, done));
+    nameIn.id = 'nk-name';
+    root.append(head, card);
+    screen.appendChild(root);
+    current = { kind: first ? 'first' : 'form', next, sig: '', rerender: () => { if (!Pr.firstRun() && !nameIn.value.trim()) UI.showWho(next, { quiet: true }); } };
   };
 
   /* ---------------- Kopfzeile, Chip, Namen ---------------- */
@@ -210,7 +355,7 @@
     const cloudOn = !!(LT.cloud && LT.cloud.available && LT.cloud.available());
     card.appendChild(el('p.p-muted', list.length > 1
       ? 'Jedes Kind hat seinen eigenen Spielstand (Sterne, Sticker, Reise) und seine eigenen Einstellungen (Lernstufe, Tageslimit, Vorlesen …). Auf allen Geräten im selben Konto sind dieselben Kinder bekannt. Spielstand-Sicherung, Export/Import und „Alles zurücksetzen“ im Bereich „Daten“ gelten nur für das Kind, das gerade spielt.'
-      : 'Spielen mehrere Kinder (auch auf mehreren Geräten im selben Konto), legen Sie hier für jedes Kind ein eigenes Profil an. Mit nur einem Kind startet die Lernwelt wie bisher ohne Nachfrage.'));
+      : 'Spielen mehrere Kinder (auch auf mehreren Geräten im selben Konto), legen Sie hier für jedes Kind ein eigenes Profil an (Tier, Name, Alter). Beim Start fragt Flo bei jedem Start „Wer spielt?“; neue Kinder legt man dort mit „➕ Neu“ hinter der Eltern-Schranke an.'));
 
     // Mehr Kinder als erlaubt (z. B. beim Vereinigen zweier Geräte): nichts geht verloren, aber nicht alle sind spielbar
     const extra = Pr.overflow();
@@ -237,6 +382,14 @@
         const a = await chooseAvatar(e.avatar, takenMap(e.id));
         if (a && a !== e.avatar) { Pr.setAvatar(e.id, a); if (LT.cloud && LT.cloud.syncProfiles) LT.cloud.syncProfiles().catch(() => {}); redraw(); }
       } } }, U.emoji(e.avatar));
+      const ageSel = el('select.kid-age', { 'aria-label': 'Alter von ' + Pr.label(e), 'data-kid-age': e.id });
+      if (!e.age) ageSel.appendChild(el('option', { value: '', selected: true }, 'Alter?'));
+      Pr.AGES.forEach((n) => ageSel.appendChild(el('option', { value: String(n), selected: e.age === n }, n + ' Jahre')));
+      ageSel.addEventListener('change', () => {
+        if (!ageSel.value) return;
+        Pr.setAge(e.id, Number(ageSel.value));
+        toast('Alter gespeichert – Lernstufe und Zeiten bleiben, wie sie sind');
+      });
       const badges = el('span.kid-badges',
         isActive ? el('span.kid-badge.on', 'spielt gerade') : null,
         bound === e.id ? el('span.kid-badge', '📌 dieses Gerät') : null);
@@ -244,11 +397,11 @@
         isActive ? null : el('button.p-btn.light.small', { type: 'button', 'data-kid-switch': e.id, on: { click: () => { confirmSwitch(e); } } }, 'Wechseln'),
         el('button.p-btn.light.small', { type: 'button', 'data-kid-export': e.id, on: { click: () => exportKid(e) } }, '⬇ Sichern'),
         list.length > 1 ? el('button.p-btn.danger.small', { type: 'button', 'data-kid-delete': e.id, on: { click: () => deleteKid(e, redraw) } }, '🗑 Löschen') : null);
-      card.appendChild(el('div.kid-row' + (isActive ? '.active' : ''), { 'data-kid': e.id }, av, el('div.kid-main', name, badges), actions));
+      card.appendChild(el('div.kid-row' + (isActive ? '.active' : ''), { 'data-kid': e.id }, av, el('div.kid-main', name, el('div.kid-sub', ageSel, badges)), actions));
     });
 
-    // Gerät fest einem Kind zuordnen
-    if (list.length > 1) {
+    // Gerät fest einem Kind zuordnen (bewusste Ausnahme, Standard aus: hebt „beim Start immer fragen“ für dieses Gerät auf)
+    {
       const sel = el('select', { 'aria-label': 'Dieses Gerät gehört fest', 'data-bind': '1' });
       sel.appendChild(el('option', { value: '', selected: !bound }, 'Niemand – beim Start fragen „Wer spielt?“'));
       list.forEach((e) => sel.appendChild(el('option', { value: e.id, selected: bound === e.id }, e.avatar + ' ' + Pr.label(e))));
@@ -257,7 +410,7 @@
         if (!id) { Pr.bind(null); toast('Dieses Gerät fragt beim Start wieder „Wer spielt?“'); redraw(); return; }
         const e = Pr.get(id);
         const move = id !== activeId;
-        LT.ui.ask('Dieses Gerät gehört fest zu ' + UI.tag(e) + '. Es startet dann immer direkt mit diesem Kind' + (move ? ' (die Lernwelt lädt jetzt neu).' : '.'), { yes: 'Festlegen' }).then((ok) => {
+        LT.ui.ask('Dieses Gerät gehört fest zu ' + UI.tag(e) + '. Es startet dann immer direkt mit diesem Kind' + (move ? ' (die Lernwelt lädt jetzt neu).' : '.') + ' Damit entfällt „Wer spielt?“ beim Start: Die Regel „immer fragen“ gilt für dieses Gerät nicht mehr.', { yes: 'Festlegen' }).then((ok) => {
           if (!ok) { redraw(); return; }
           Pr.bind(id);
           if (move) Pr.switchTo(id); else { toast('Gerät gehört jetzt fest zu ' + Pr.label(e)); redraw(); }
@@ -267,7 +420,7 @@
       sel.id = 'kids-bind';
       lab.htmlFor = sel.id;
       card.appendChild(el('div.p-row', lab, sel));
-      card.appendChild(el('p.p-muted', 'Geräte-Zuordnung: ' + (bound ? '📌 startet immer direkt mit ' + Pr.label(Pr.get(bound)) + ' (ohne Nachfrage).' : 'nicht fest – beim Start wählt das Kind sein Tier („Wer spielt?“). Empfehlung: Gehört ein Gerät meist einem Kind, hier fest zuordnen – dann kann sich niemand versehentlich in den Spielstand des anderen Kindes spielen.') + ' Die Zuordnung gilt nur für dieses Gerät und wird nicht im Konto gespeichert.'));
+      card.appendChild(el('p.p-muted', 'Geräte-Zuordnung: ' + (bound ? '📌 startet immer direkt mit ' + Pr.label(Pr.get(bound)) + ' (ohne Nachfrage). Achtung: Das hebt die Regel „beim Start immer fragen“ für dieses Gerät auf; neue Kinder legen Sie dann hier in der Karte an.' : 'nicht fest – beim Start fragt Flo bei jedem Start „Wer spielt?“, das Kind wählt sein Tier. Empfehlung: Gehört ein Gerät immer demselben Kind, kann man es hier bewusst fest zuordnen (Ausnahme, Standard ist „Niemand“) – dann startet es ohne Nachfrage.') + ' Die Zuordnung gilt nur für dieses Gerät und wird nicht im Konto gespeichert.'));
     }
 
     // Kind hinzufügen
@@ -279,15 +432,21 @@
         const a = await chooseAvatar(avatar, takenMap(null));
         if (a) { avatar = a; avBtn.replaceChildren(U.emoji(a)); }
       } } }, U.emoji(avatar));
+      const ageIn = el('select.kid-age', { 'aria-label': 'Alter des neuen Kindes', 'data-kid-new': 'age' });
+      ageIn.appendChild(el('option', { value: '', selected: true }, 'Alter?'));
+      Pr.AGES.forEach((n) => ageIn.appendChild(el('option', { value: String(n) }, n + ' Jahre')));
       const add = el('button.p-btn', { type: 'button', 'data-kid-new': 'add', on: { click: async () => {
         let e;
-        try { e = Pr.create(nameIn.value, avatar); } catch (x) { toast(String(x.message || x)); return; }
+        try { e = Pr.create(nameIn.value, avatar, ageIn.value); } catch (x) { toast(String(x.message || x)); return; }
         if (LT.cloud && LT.cloud.syncProfiles) LT.cloud.syncProfiles().catch(() => {});
-        toast('➕ ' + Pr.label(e) + ' hinzugefügt – bitte Lernstufe und Tageslimit prüfen');
-        const go = await LT.ui.ask('Jetzt zu ' + Pr.label(e) + ' wechseln? (Der Spielstand von ' + Pr.label(Pr.active()) + ' wird vorher gesichert.) Lernstufe und Tageslimit gelten je Kind: Danach können Sie sie für ' + Pr.label(e) + ' prüfen.', { yes: 'Wechseln', no: 'Später' });
+        // Mit Alter sind Lernstufe und Zeiten schon abgeleitet (Tabelle in js/core/profiles.js); ohne Alter bleibt der Hinweis „prüfen“
+        toast('➕ ' + Pr.label(e) + ' hinzugefügt – ' + (e.age ? 'Einstellungen für ' + e.age + ' Jahre vorbereitet' : 'bitte Lernstufe und Tageslimit prüfen'));
+        const go = await LT.ui.ask('Jetzt zu ' + Pr.label(e) + ' wechseln? (Der Spielstand von ' + Pr.label(Pr.active()) + ' wird vorher gesichert.) ' + (e.age
+          ? 'Lernstufe und Tageslimit sind passend zum Alter (' + UI.presetText(e.age) + ') vorbereitet; im Elternbereich weiter änderbar.'
+          : 'Lernstufe und Tageslimit gelten je Kind: Danach können Sie sie für ' + Pr.label(e) + ' prüfen.'), { yes: 'Wechseln', no: 'Später' });
         if (go) Pr.switchTo(e.id); else { Pr.markPicked(); redraw(); } // „Später“: das Kind, das jetzt spielt, bleibt dran (kein „Wer spielt?“ gleich danach)
       } } }, '➕ Kind hinzufügen');
-      card.appendChild(el('div.p-row.kid-new', avBtn, nameIn, add));
+      card.appendChild(el('div.p-row.kid-new', avBtn, nameIn, ageIn, add));
     } else {
       card.appendChild(el('p.p-muted', 'Es sind höchstens ' + Pr.MAX + ' Kinder möglich.'));
     }

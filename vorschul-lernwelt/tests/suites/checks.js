@@ -2489,6 +2489,8 @@ module.exports = {
       ['unit', { name: 'sw', run: swUpdate }],
       ['layout', { name: 'ui-nichtleser', run: uiNichtleser }],
       ...layoutJobs().map((j) => ['layout', j]),
+      // bewusst zuletzt: die zeitempfindlichen Auswahl-Steuerungs-Prüfungen (vocab-steer-*) vertragen keine zusätzliche Last neben sich
+      ['storage', { name: 'profiles-start', run: (env) => require('./profiles-start')(env, { boot }) }],
     ];
     return all.filter(([s]) => suites.includes(s)).map(([s, j]) => Object.assign({ suite: s }, j));
   },

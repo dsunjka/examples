@@ -354,7 +354,7 @@
 
   function tick() {
     if (document.hidden) return;
-    if (A.screen === 'splash' || A.screen === 'who' || A.screen === 'parents' || A.screen === 'pause' || A.screen === 'limit') return;
+    if (A.screen === 'splash' || A.screen === 'who' || A.screen === 'newkid' || A.screen === 'parents' || A.screen === 'pause' || A.screen === 'limit') return;
     continuous++;
     pending++;
     if (pending >= 10) {
@@ -507,7 +507,7 @@
       LT.speech.unlock();
       LT.sfx.play('pop');
       A.screen = null;
-      // Mehrere Kinder, Gerät nicht fest zugeordnet: erst „Wer spielt?“ (LT.profilesUI), sonst wie bisher
+      // Bei jedem Start (auch mit einem Kind), Gerät nicht fest zugeordnet: erst „Wer spielt?“ bzw. beim Erststart das Anlage-Formular (LT.profilesUI)
       if (LT.profiles && LT.profiles.needPicker()) { LT.profilesUI.showWho(() => A.showHome(true)); return; }
       // Begrüßung und das eine Hauptziel sagt die Weltkarte selbst (homeAnnounce)
       A.showHome(true);

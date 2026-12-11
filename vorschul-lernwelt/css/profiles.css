@@ -64,6 +64,68 @@
   .who-name { font-size: 12px; }
 }
 
+/* „➕ Neu“: gleich groß wie ein Kind, aber erkennbar anders (gestrichelter Rahmen, hell) */
+.who-card.who-new { background: rgba(255, 255, 255, .72); border: 4px dashed #ff8a3d; box-sizing: border-box; box-shadow: 0 6px 0 rgba(43, 45, 66, .10), 0 10px 22px rgba(0, 0, 0, .10); }
+.who-card.who-new .who-animal { opacity: .9; }
+
+/* ---------- Anlage-Formular (Erststart und „➕ Neu“; für Erwachsene) ---------- */
+.newkid { align-items: stretch; text-align: left; max-width: 640px; margin-left: auto; margin-right: auto; width: 100%; box-sizing: border-box; }
+.newkid .who-head { justify-content: center; }
+.newkid.kb { padding-bottom: 55vh; } /* Platz für die Bildschirmtastatur: Feld und „Fertig“ bleiben erreichbar */
+.newkid-card {
+  background: #fff; color: var(--ink); border-radius: 26px; padding: 16px 18px 18px;
+  box-shadow: 0 6px 0 rgba(43, 45, 66, .16), 0 10px 22px rgba(0, 0, 0, .14);
+  display: flex; flex-direction: column; gap: 14px;
+}
+.nk-lead { margin: 0; font-size: 16px; line-height: 1.4; color: var(--ink-soft); }
+.nk-field { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.nk-label { margin: 0; font-size: 18px; font-weight: 700; color: var(--ink); }
+.nk-avatars { margin: 0; }
+.newkid .kid-avatar-opt { min-height: 64px; }
+.newkid-card input[type=text] {
+  font: inherit; font-size: 20px; /* ≥ 16 px: kein Zoomen beim Antippen auf dem iPhone */
+  padding: 12px 14px; border-radius: 14px; border: 3px solid var(--line); background: #fff; color: var(--ink);
+  width: 100%; box-sizing: border-box; min-height: 56px;
+}
+.newkid-card input[type=text]:focus { outline: none; border-color: #ff8a3d; box-shadow: 0 0 0 4px rgba(255, 138, 61, .25); }
+.nk-ages { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+.nk-age {
+  appearance: none; cursor: pointer; font: inherit; font-size: 30px; font-weight: 800; color: var(--ink);
+  min-height: 64px; border-radius: 16px; border: 3px solid var(--line); background: #fff; padding: 0;
+}
+.nk-age.on { background: #ff8a3d; border-color: #ff8a3d; color: #fff; }
+.nk-age:focus-visible, .newkid .kid-avatar-opt:focus-visible, .nk-btn:focus-visible { outline: 5px solid #ff8a3d; outline-offset: 3px; }
+.nk-note { margin: 0; font-size: 14px; color: var(--ink-soft); min-height: 1.4em; }
+.nk-msg { margin: 0; min-height: 0; font-size: 16px; font-weight: 700; color: #c0392b; }
+.nk-msg:empty { display: none; }
+.nk-actions { display: flex; gap: 12px; flex-wrap: wrap; justify-content: flex-end; }
+.nk-btn {
+  appearance: none; border: 0; cursor: pointer; font: inherit; font-size: 20px; font-weight: 700;
+  min-height: 60px; min-width: 140px; padding: 10px 22px; border-radius: 18px; flex: 1 1 140px;
+}
+.nk-back { background: #eef0f7; color: var(--ink); }
+.nk-ok { background: #2fa84f; color: #fff; box-shadow: 0 4px 0 #1f7a38; }
+.nk-btn:disabled, .nk-age:disabled { opacity: .6; cursor: default; }
+@media (max-width: 380px) {
+  .who.newkid { padding-left: 10px; padding-right: 10px; }
+  .newkid-card { padding: 12px; }
+  .nk-ages, .newkid .kid-avatar-grid { gap: 6px; }
+}
+@media (min-width: 520px) {
+  .newkid .kid-avatar-grid.nk-avatars { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+}
+@media (min-width: 560px) and (max-height: 460px) {
+  .nk-ages { grid-template-columns: repeat(8, minmax(0, 1fr)); }
+}
+@media (max-height: 460px) {
+  .newkid .who-head h1 { font-size: 24px; }
+  .newkid-card { padding: 10px 14px 12px; gap: 8px; }
+  .nk-lead { display: none; }
+  .nk-age { min-height: 56px; font-size: 26px; }
+  .newkid .kid-avatar-opt { min-height: 56px; }
+  .nk-btn { min-height: 56px; }
+}
+
 /* ---------- Elternbereich: Karte „Kinder“ ---------- */
 .kids-card .kid-row {
   display: flex; align-items: center; gap: 12px; flex-wrap: wrap;
@@ -77,6 +139,9 @@
 .kid-main { flex: 1; min-width: min(160px, 100%); display: flex; flex-direction: column; gap: 6px; }
 .kid-main input[type=text], .kids-card .kid-new input[type=text] { font-size: 16px; padding: 8px 12px; border-radius: 10px; border: 2px solid var(--line); background: #fff; min-width: 0; width: 100%; box-sizing: border-box; text-overflow: ellipsis; }
 .kids-card .kid-new input[type=text] { flex: 1 1 140px; width: auto; }
+.kid-sub { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.kid-age { font-size: 16px; padding: 6px 10px; border-radius: 10px; border: 2px solid var(--line); background: #fff; min-width: 0; max-width: 100%; }
+.kids-card .kid-new .kid-age { flex: 0 1 auto; }
 .kid-badges { display: flex; gap: 6px; flex-wrap: wrap; }
 .kid-badge { font-size: 12px; padding: 2px 8px; border-radius: 99px; background: #eef0f7; color: var(--ink-soft); }
 .kid-badge.on { background: #d9f3e2; color: #1d6b3b; }

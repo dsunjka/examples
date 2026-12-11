@@ -23,7 +23,8 @@ module.exports = async function profilesUi(env) {
       const name = document.querySelector('.who-name');
       return { screen: LT.app.screen, n: cards.length, rects, minW: Math.min(...rects.map((x) => x[0])), minH: Math.min(...rects.map((x) => x[1])), within: rects.every((x) => x[2] >= 0 && x[4] <= window.innerWidth + 1), noHScroll: document.documentElement.scrollWidth <= window.innerWidth + 1, nameSize: name ? parseFloat(getComputedStyle(name).fontSize) : 0, animalSize: parseFloat(getComputedStyle(document.querySelector('.who-animal')).fontSize), scrollable: scr ? scr.scrollHeight : 0 };
     });
-    add(`Wer spielt? (${label}): ${n} große Tier-Bilder, jede Tippfläche ≥ 96 px, nichts ragt heraus`, r.screen === 'who' && r.n === n && r.minW >= 96 && r.minH >= 96 && r.within && r.noHScroll, JSON.stringify(r));
+    const tiles = n < 6 ? n + 1 : n; // dazu die Kachel „➕ Neu“ (bei der Obergrenze von 6 Kindern entfällt sie)
+    add(`Wer spielt? (${label}): ${n} große Tier-Bilder (+ „➕ Neu“), jede Tippfläche ≥ 96 px, nichts ragt heraus`, r.screen === 'who' && r.n === tiles && r.minW >= 96 && r.minH >= 96 && r.within && r.noHScroll, JSON.stringify(r));
     add(`Wer spielt? (${label}): Tier groß (≥ 64 px), Name nur klein als Zusatz (≤ 16 px)`, r.animalSize >= 64 && r.nameSize > 0 && r.nameSize <= 16, JSON.stringify(r));
     if (n === 6) {
       // erreichbar: jede Karte lässt sich in den sichtbaren Bereich scrollen und tippen
@@ -122,7 +123,7 @@ module.exports = async function profilesUi(env) {
     await page.evaluate(() => LT.app.showParents('settings'));
     const q = (sel) => page.$(sel);
     let r = await page.evaluate(() => ({ card: !!document.querySelector('.kids-card'), rows: document.querySelectorAll('.kids-card .kid-row').length, del: document.querySelectorAll('[data-kid-delete]').length, bind: !!document.querySelector('[data-bind]'), add: !!document.querySelector('[data-kid-new=add]') }));
-    add('Elternbereich: Karte „Kinder“ mit dem einen Kind, Hinzufügen möglich, Löschen/Gerätebindung erst ab zwei Kindern', r.card && r.rows === 1 && r.del === 0 && !r.bind && r.add, JSON.stringify(r));
+    add('Elternbereich: Karte „Kinder“ mit dem einen Kind, Hinzufügen und „Gerät fest“ möglich, Löschen erst ab zwei Kindern', r.card && r.rows === 1 && r.del === 0 && r.bind && r.add, JSON.stringify(r));
 
     // anlegen
     await page.fill('[data-kid-new=name]', 'Ben');

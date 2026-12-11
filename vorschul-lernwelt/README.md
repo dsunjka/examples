@@ -433,35 +433,84 @@ sieht davon nichts; die Statuszeile und die Knöpfe stehen nur im Elternbereich 
 Zwei Kinder, zwei Geräte, ein Konto: Jedes Kind hat ein eigenes **Profil** mit eigenem Spielstand. Verwaltet wird
 das nur im Elternbereich (hinter der Eltern-Schranke, Karte „Kinder“): anlegen (Name + Tier aus 12), umbenennen,
 Tier ändern, löschen (zweistufig, vorher Angebot „Spielstand sichern“), „Dieses Gerät gehört fest: <Kind>“,
-Wechsel. Höchstens 6 Kinder, jedes mit **eigenem Tier** (vergebene Tiere sind im Auswahldialog gesperrt: ausgegraut
+Wechsel; dazu das **Alter** (3 bis 10, in der Karte änderbar). Höchstens 6 Kinder, jedes mit **eigenem Tier** (vergebene Tiere sind im Auswahldialog gesperrt: ausgegraut
 mit ✓ und dem Namen; beim Anlegen, Ändern und Vereinigen bekommt ein Duplikat automatisch ein freies Tier – das ältere
 Kind behält seins). Das Kind selbst kann nichts anlegen oder löschen.
 
+**Start: „Wer spielt?“ bei jedem Start (`LT.profiles.startMode()`)**
+Nach dem Titelbild (der Tipp darauf schaltet Ton und Stimme frei) gibt es drei Fälle:
+- **`pick` (Normalfall, auch mit nur einem Kind):** „Wer spielt?“ (Flo: „Wer spielt heute?“) mit den vorhandenen Kindern als
+  große Tierbilder (≥ 96 px, Name klein darunter) und einer gleich großen Kachel **„➕ Neu“** (gestrichelter Rahmen, ohne
+  Ansage). Ein Kind antippen startet es (dasselbe wie zuletzt: ohne Neuladen; ein anderes: sichern + Neuladen, danach wieder
+  Titelbild). Bei sechs Kindern entfällt „➕ Neu“.
+- **„➕ Neu“** ist durch die **Eltern-Schranke** geschützt (ein Kind kann keinen Namen tippen und keine Zufallsprofile
+  anlegen). Danach das Anlage-Formular `UI.showForm`: **Tierbild** (vergebene gesperrt), **Name** (Pflicht, ≤ 20 Zeichen,
+  Schrift ≥ 16 px gegen iOS-Zoom), **Alter** (große Zahlenknöpfe 3 bis 10, Pflicht). „Fertig“ legt das Kind an und startet es
+  sofort (Wechsel + Neuladen, keine Zusatzfrage), „Abbrechen“ führt zurück zur Auswahl. Fehlt Name oder Alter, steht ein
+  Hinweis unter dem Formular (der Knopf bleibt antippbar). Bei offener Tastatur bleibt unten Platz (Klasse `kb`), das Feld
+  wird in die Mitte gerollt, Enter schließt die Tastatur.
+- **`first` (Erststart):** frische Installation (ein unbenanntes `p1`, nie gespielt, kein Alter): statt der Auswahl sofort
+  dasselbe Formular, **ohne** Schranke davor („Willkommen!“). „Fertig“ füllt das Standardprofil `p1` (kein Neuladen,
+  Spielstand und Schlüssel bleiben die bisherigen), „Später“ behält das unbenannte `p1` (nichts wird gespeichert; solange noch
+  nichts gespielt wurde, erscheint das Formular beim nächsten Start wieder). **Bestandsnutzer** (Sterne, Sticker, Spiele,
+  Name im Spielstand oder in der Liste, Reise-/Forscherbuch-Stand) sind nie „frisch“: sie sehen die Auswahl mit ihrem Kind
+  + „➕ Neu“, der Spielstand bleibt unverändert, ein fehlendes Alter bleibt leer und ändert nie Einstellungen. Kommt die
+  Kinderliste erst nach dem Start aus dem Konto (frisches Zweitgerät), wird ein noch leeres Formular zur Auswahl
+  (nichts doppelt anlegen); ein schon begonnenes bleibt stehen.
+- **`play`:** das Gerät ist **fest** einem Kind zugeordnet („Dieses Gerät gehört fest“, bewusste Ausnahme, Standard aus,
+  auch mit nur einem Kind einstellbar; der Elternbereich sagt, dass dies die Regel „beim Start immer fragen“ aufhebt) oder in
+  dieser Sitzung wurde schon gewählt (auch nach Neuladen).
+- **Testmodus:** `?test` bleibt unberührt (Auswahl nur bei mehreren Kindern, `?profile=<id>` wie bisher); der
+  Test-Schalter **`&picker=1`** zeigt den echten Start auch bei einem Kind (Auswahl bzw. Erststart-Formular).
+- **Warum doppeltes Titelbild bleibt:** „Wer spielt?“ kommt NACH dem Titelbild, weil erst dessen Tipp Ton und Stimme
+  freischaltet (Flo spricht die Frage). Nach einem Wechsel/der Anlage lädt die Seite neu (Namensraum der Schlüssel, nie live
+  umbauen) – ein neues Dokument braucht auf iOS wieder einen Tipp für Ton, ein Überspringen des Titelbilds wäre ohne Ton
+  riskant. Dasselbe Kind wie zuletzt (Normalfall) braucht kein Neuladen, es gibt also nur das eine Titelbild; der Erststart
+  braucht ebenfalls keins.
+
+**Alter → Startvoreinstellungen** (`Pr.AGE_PRESETS`, `Pr.presetFor(age)`; Registry-Feld `age`, Konto-Dokument `profiles` und
+Merge inklusive; ein bekanntes Alter geht beim Vereinigen nie verloren). Gilt nur für **neue** Kinder: beim ersten Laden ihres
+Spielstands (`progress.js`, `seedName`) bzw. beim Erststart sofort. Im Elternbereich bleibt alles änderbar; das Alter dort zu
+ändern ändert **keine** Einstellungen. Der Hinweis „Lernstufe und Tageslimit prüfen“ erscheint nur noch für Kinder ohne Alter.
+
+| Alter | Lernstufe | Bewegungspause nach | Tageslimit | Gedanke |
+|---|---|---|---|---|
+| 3 | Vorschule | 10 Min. | 15 Min. | sehr kurze Einheiten |
+| 4 | Vorschule | 10 Min. | 20 Min. | |
+| 5 | Vorschule | 15 Min. | 30 Min. | Kita-Stoff, Flos Reise Teil 1 |
+| 6 | Vorschule | 15 Min. | 30 Min. | letztes Vorschuljahr: Reise Teil 1 (Teil 2 öffnet danach von selbst) |
+| 7 | Klasse 1 | 20 Min. | 30 Min. | Schulkind: Kita-Inseln frei, Reise Teil 2 inkl. „Startklar“ |
+| 8 | Klasse 1 | 20 Min. | 45 Min. | Klasse 1 ist die höchste Stufe |
+| 9 | Klasse 1 | 30 Min. | 45 Min. | |
+| 10 | Klasse 1 | 30 Min. | 60 Min. | |
+
+Es gibt nur die Lernstufen „Vorschule“ und „Klasse 1“ (`settings.stage`). „Sprechblasen-Text zeigen“ bleibt für alle aus
+(Nichtleser-Vorgabe), auch ältere Kinder: das stellen Eltern bei Bedarf selbst ein.
+
 **Hinweise für Eltern**
 - **Geschwister können sich umentscheiden:** Wer nach „Wer spielt?“ ein anderes Tier antippt, wechselt (Neuladen). Damit
-  sich niemand versehentlich in den Spielstand des anderen spielt, empfiehlt sich bei Geräten, die meist einem Kind
-  gehören, **„Dieses Gerät gehört fest: <Kind>“** (Elternbereich → Einstellungen → Kinder). Dann startet das Gerät
-  ohne Nachfrage mit diesem Kind.
+  sich niemand versehentlich in den Spielstand des anderen spielt, kann man bei Geräten, die immer einem Kind
+  gehören, **„Dieses Gerät gehört fest: <Kind>“** (Elternbereich → Einstellungen → Kinder) bewusst einschalten. Dann startet das Gerät
+  ohne Nachfrage mit diesem Kind (hebt „beim Start immer fragen“ für dieses Gerät auf; Standard: „Niemand“).
 - **Nach jedem Wechsel lädt die Lernwelt neu und zeigt wieder das Titelbild** (nötig, damit der Browser Ton erlaubt:
   Ton startet erst nach einem Tipp). Das Kind tippt also einmal mehr.
-- **Neues Kind:** Lernstufe und Tageslimit gelten **je Kind** (Einstellungen liegen im Spielstand des Kindes). Nach dem
-  Anlegen erinnert die Karte „Kinder“ (bis „Erledigt“): „Lernstufe/Tageslimit für <Kind> prüfen“ – erst zu dem Kind
-  wechseln, dann einstellen.
+- **Neues Kind:** Lernstufe und Tageslimit gelten **je Kind** (Einstellungen liegen im Spielstand des Kindes). Mit Alter
+  (Auswahl-Formular immer, in der Karte „Kinder“ optional) sind sie aus der Tabelle oben vorbelegt. Ohne Alter erinnert
+  die Karte „Kinder“ (bis „Erledigt“): „Lernstufe/Tageslimit für <Kind> prüfen“ – erst zu dem Kind wechseln, dann einstellen.
 - **Orientierung:** Bei ≥ 2 Kindern zeigt der Elternbereich (Überblick, Lernstand, Pädagogik, Einstellungen) oben eine feste
   Kopfzeile „🦊 <Name> (spielt gerade)“ mit „Wechseln“; die Rückfragen „Alles zurücksetzen“, „Aus dem Konto laden“,
   „Sicherheitskopie wiederherstellen“ und „Sicherung laden“ nennen Name und Tier. Auf der Weltkarte steht in der Kopfzeile
   ein kleines Tier-Chip (nur Bild, nicht antippbar), damit das Kind sich erkennt.
 
-- **Start:** Gibt es nur ein Kind, startet alles wie bisher – kein Zusatzschritt, nichts wird gespeichert, der
-  bisherige Spielstand bleibt unverändert (Profil `p1`). Bei mehreren Kindern und nicht fest zugeordnetem Gerät
-  fragt Flo nach dem Titelbild „Wer spielt heute?“ (ganzer Satz aufgenommen, Paket `common-6`): große Tier-Bilder
-  (jede Tippfläche ≥ 96 px, der Name nur klein darunter), einmal je Sitzung. Ist das Gerät fest zugeordnet,
-  geht es direkt los (ein Wechsel im Elternbereich gilt trotzdem für die laufende Sitzung).
+- **Start:** siehe „Start: Wer spielt? bei jedem Start“ oben (einmal je Sitzung; „Wer spielt heute?“ ist ein ganzer
+  aufgenommener Satz, Paket `common-6`; die Kachel „➕ Neu“ und das Formular haben bewusst keine Ansage). Ist das Gerät fest
+  zugeordnet, geht es direkt los (ein Wechsel im Elternbereich gilt trotzdem für die laufende Sitzung). Die Konto-Sicherung
+  hält nur bei MEHREREN Kindern ohne Wahl Änderungen zurück (`Pr.ambiguous()`), mit einem Kind gibt es nichts zu verwechseln.
 - **Zweitgerät (Kernszenario: 2 Geräte, 2 Kinder, ein Konto):** Ein frisches zweites Gerät startet zuerst als `p1`, lernt
   die Kinderliste erst aus dem Konto kennen. Sobald die Liste auf ≥ 2 Kinder wächst, in dieser Sitzung noch niemand
   gewählt hat und das Gerät nicht fest zugeordnet ist, erscheint **noch vor dem Spielen „Wer spielt?“** (auf der
   Weltkarte sofort, am Titelbild beim Tippen, aus einem Spiel erst bei der Rückkehr – nie mitten im Spiel). Bis zur Wahl
-  **schreibt `LT.cloud` nichts** (`needPicker()` → `unconfirmedKid`, Zähler `stats.held`): Der Stand von Kind 1 im Konto
+  **schreibt `LT.cloud` nichts** (`Pr.ambiguous()` → `unconfirmedKid`, Zähler `stats.held`): Der Stand von Kind 1 im Konto
   bleibt unberührt, zurückgehaltene Änderungen werden nach der Wahl (`lt:picked`) nachgeholt. Lesen/Importieren (Startschutz)
   bleibt erlaubt. Offen: Was ein Kind in dieser Zeit im Spiel lokal als `p1` gesammelt hat, bleibt lokal bei `p1`.
 - **Wechsel:** erst speichern (und, mit Konto, kurz ins Konto sichern, höchstens 3 s warten), dann das aktive
@@ -470,8 +519,8 @@ Kind behält seins). Das Kind selbst kann nichts anlegen oder löschen.
   Schlüssel (`profile`, `reise`, `reise-schule`, `wissenKarten`, `ausmalen-*`, `nlHints`, `cloudSync` …), jedes weitere
   Profil `p:<id>:<schlüssel>` für ALLE. Geräteweit (immer unpräfixiert, nie im Konto): `voiceName`,
   `naturalVoiceOn`, `profiles` (Liste), `profileActive` (aktives Kind), `profileDevice` (Gerät fest bei Kind X).
-- **Liste** (`profiles`): `{ v, list: [{ id, name, avatar, created, u }], extra, tombs: { id: ms }, purged, cpurged, savedAt }`.
-  `u` = letzte Änderung von Name/Tier. Ohne gespeicherte Liste gibt es virtuell nur `p1`. Obergrenze 6 gilt auch beim
+- **Liste** (`profiles`): `{ v, list: [{ id, name, avatar, age?, created, u }], extra, tombs: { id: ms }, purged, cpurged, savedAt }`.
+  `u` = letzte Änderung von Name/Tier/Alter; `age` fehlt bei Bestandsprofilen. Ohne gespeicherte Liste gibt es virtuell nur `p1`. Obergrenze 6 gilt auch beim
   Vereinigen zweier Geräte: die **ältesten** (`created`) bleiben in `list`, **Überzählige liegen in `extra`** (gehen nie
   verloren, stehen als Hinweis in der Karte „Kinder“ und rücken nach dem Löschen eines Kindes nach; auch im Konto-Dokument).
   Sind alle Kinder gelöscht, entsteht ein Ersatzkind mit **stabiler Id** (`p1`, sonst `pz<letzter Grabstein>`; auf jedem Gerät
@@ -497,7 +546,9 @@ Kind behält seins). Das Kind selbst kann nichts anlegen oder löschen.
 - **Zweites Gerät einrichten:** Gerät öffnen (es lernt die Kinder aus dem Konto kennen), im Elternbereich
   „Dieses Gerät gehört fest“ auf das Kind stellen – ab dann startet es direkt mit diesem Kind (bis dahin fragt es „Wer spielt?“, siehe Zweitgerät).
 - **Testmodus:** `?test` ohne weiteres: ein Profil, unveränderte Schlüssel; `&profile=<id>` wählt nur im Testmodus
-  einen Namensraum. Tests: Suite `storage`, Dateien `tests/suites/profiles*.js` (`--job=profiles,profiles-ui,profiles-cloud`).
+  einen Namensraum. Tests: Suite `storage`, Dateien `tests/suites/profiles*.js` (`--job=profiles,profiles-ui,profiles-cloud,profiles-start`;
+  `profiles-start`: Auswahl bei jedem Start, „➕ Neu“ + Schranke, Formular, Altersabbildung, Erststart, Bestandsnutzer, Gerät fest,
+  Konto-Liste mit Alter, Layout/Tastatur).
 
 ### Tests
 ```bash
