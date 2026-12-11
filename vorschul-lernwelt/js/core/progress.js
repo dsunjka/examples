@@ -75,7 +75,12 @@
       const e = Pr.get(LT.store.profile());
       if (!p.name && Pr.count() > 1 && e && e.name) p.name = e.name;
       const pre = e && e.age ? Pr.presetFor(e.age) : null;
-      if (pre) Object.assign(p.settings, pre);
+      if (pre) {
+        Object.assign(p.settings, pre); // p ist ein frischer Spielstand: alle Werte sind noch Vorgaben
+        // Startstufe Klasse 1 (ab 7): die Migration in js/core/unlock.js (unlockVersion fehlt) setzt Freischaltung und „gesehen“
+        // still – sonst feiert die Weltkarte beim ersten Besuch „Hurra, jetzt sind alle Inseln aus Teil eins offen!“
+        if (p.settings.stage === 'klasse1') delete p.unlockVersion;
+      }
     } catch (e) { /* egal */ }
   }
 
@@ -168,6 +173,7 @@
     if (LT.unlock && LT.unlock.ensure) LT.unlock.ensure();
     return profile;
   }
+  P.DEFAULT_SETTINGS = DEFAULT_SETTINGS;
   P.save = function (immediate) {
     clearTimeout(saveTimer);
     if (immediate) persist();

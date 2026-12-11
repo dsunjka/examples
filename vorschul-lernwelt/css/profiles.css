@@ -67,13 +67,20 @@
 /* „➕ Neu“: gleich groß wie ein Kind, aber erkennbar anders (gestrichelter Rahmen, hell) */
 .who-card.who-new { background: rgba(255, 255, 255, .72); border: 4px dashed #ff8a3d; box-sizing: border-box; box-shadow: 0 6px 0 rgba(43, 45, 66, .10), 0 10px 22px rgba(0, 0, 0, .10); }
 .who-card.who-new .who-animal { opacity: .9; }
+/* „Plus“ als CSS-Zeichen in der Akzentfarbe statt ➕-Emoji (das auf manchen Geräten grau/ausgegraut aussieht) */
+.who-plus { position: relative; display: block; width: 1em; height: 1.05em; }
+.who-plus::before, .who-plus::after { content: ''; position: absolute; left: 50%; top: 50%; background: #ff8a3d; border-radius: .06em; transform: translate(-50%, -50%); }
+.who-plus::before { width: .6em; height: .14em; }
+.who-plus::after { width: .14em; height: .6em; }
+.who-waitnote { margin: 0; font-size: 20px; line-height: 1.4; color: #fff; text-shadow: 0 2px 6px rgba(0, 0, 0, .25); max-width: 28em; }
 
 /* ---------- Anlage-Formular (Erststart und „➕ Neu“; für Erwachsene) ---------- */
 .newkid { align-items: stretch; text-align: left; max-width: 640px; margin-left: auto; margin-right: auto; width: 100%; box-sizing: border-box; }
 .newkid .who-head { justify-content: center; }
 .newkid.kb { padding-bottom: 55vh; } /* Platz für die Bildschirmtastatur: Feld und „Fertig“ bleiben erreichbar */
 .newkid-card {
-  background: #fff; color: var(--ink); border-radius: 26px; padding: 16px 18px 18px;
+  --px: 18px; --pb: 18px;
+  background: #fff; color: var(--ink); border-radius: 26px; padding: 16px var(--px) var(--pb);
   box-shadow: 0 6px 0 rgba(43, 45, 66, .16), 0 10px 22px rgba(0, 0, 0, .14);
   display: flex; flex-direction: column; gap: 14px;
 }
@@ -98,6 +105,13 @@
 .nk-note { margin: 0; font-size: 14px; color: var(--ink-soft); min-height: 1.4em; }
 .nk-msg { margin: 0; min-height: 0; font-size: 16px; font-weight: 700; color: #c0392b; }
 .nk-msg:empty { display: none; }
+/* Aktionsleiste unten im Scrollbereich angeheftet (klebt am unteren Rand, bis das Formular zu Ende ist) */
+.nk-bar {
+  position: sticky; bottom: 0; z-index: 2;
+  margin: 0 calc(-1 * var(--px)) calc(-1 * var(--pb)); padding: 10px var(--px) var(--pb);
+  background: linear-gradient(to bottom, rgba(255, 255, 255, 0), #fff 12px); border-radius: 0 0 26px 26px;
+  display: flex; flex-direction: column; gap: 8px;
+}
 .nk-actions { display: flex; gap: 12px; flex-wrap: wrap; justify-content: flex-end; }
 .nk-btn {
   appearance: none; border: 0; cursor: pointer; font: inherit; font-size: 20px; font-weight: 700;
@@ -108,7 +122,7 @@
 .nk-btn:disabled, .nk-age:disabled { opacity: .6; cursor: default; }
 @media (max-width: 380px) {
   .who.newkid { padding-left: 10px; padding-right: 10px; }
-  .newkid-card { padding: 12px; }
+  .newkid-card { --px: 12px; --pb: 12px; padding: 12px var(--px) var(--pb); }
   .nk-ages, .newkid .kid-avatar-grid { gap: 6px; }
 }
 @media (min-width: 520px) {
@@ -119,7 +133,8 @@
 }
 @media (max-height: 460px) {
   .newkid .who-head h1 { font-size: 24px; }
-  .newkid-card { padding: 10px 14px 12px; gap: 8px; }
+  .newkid-card { --px: 14px; --pb: 12px; padding: 10px var(--px) var(--pb); gap: 8px; }
+  .nk-bar { padding-top: 6px; }
   .nk-lead { display: none; }
   .nk-age { min-height: 56px; font-size: 26px; }
   .newkid .kid-avatar-opt { min-height: 56px; }

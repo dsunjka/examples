@@ -449,14 +449,22 @@ Nach dem Titelbild (der Tipp darauf schaltet Ton und Stimme frei) gibt es drei F
   sofort (Wechsel + Neuladen, keine Zusatzfrage), „Abbrechen“ führt zurück zur Auswahl. Fehlt Name oder Alter, steht ein
   Hinweis unter dem Formular (der Knopf bleibt antippbar). Bei offener Tastatur bleibt unten Platz (Klasse `kb`), das Feld
   wird in die Mitte gerollt, Enter schließt die Tastatur.
-- **`first` (Erststart):** frische Installation (ein unbenanntes `p1`, nie gespielt, kein Alter): statt der Auswahl sofort
-  dasselbe Formular, **ohne** Schranke davor („Willkommen!“). „Fertig“ füllt das Standardprofil `p1` (kein Neuladen,
+- **`first` (Erststart):** frische Installation (ein unbenanntes `p1`, nie gespielt, keine Einstellung geändert, kein Alter): statt der Auswahl
+  dasselbe Formular, **ohne** Schranke davor („Willkommen!“). **Mit Konto** zeigt ein kurzer Wartebildschirm („Einen Moment …“)
+  zuerst die erste Konto-Lesung ab (`LT.cloud.registryState()`: `none`/`pending`/`read`/`failed`, höchstens 4 s,
+  `LT.profiles.WAIT_MS`); liegen im Konto schon Kinder, folgt die Auswahl, nie das Formular. Läuft die Lesung nach dem Zeitlimit
+  noch (oder ist sie fehlgeschlagen), erscheint das Formular trotzdem, aber „Fertig“ füllt dann **nicht** `p1`, sondern legt ein
+  neues Kind mit eigener Id an (`LT.profiles.canFillFirst()`): so überschreibt ein frisches Zweitgerät nie die Identität eines
+  Kindes aus dem Konto. Ohne Konto oder nach erfolgreicher Lesung füllt „Fertig“ `p1`. Ein Profil, dessen Einstellungen schon
+  von den Vorgaben abweichen (Lernstufe, Tageslimit …), gilt als eingerichtet (Auswahl statt Formular); die Startvoreinstellungen
+  zum Alter ersetzen nur Werte, die noch der Vorgabe entsprechen. Ab Alter 7 (Klasse 1) setzt der Start die Freischaltung still
+  (keine Feier „Hurra, jetzt sind alle Inseln aus Teil eins offen!“ beim ersten Besuch der Weltkarte). „Fertig“ füllt das Standardprofil `p1` (kein Neuladen,
   Spielstand und Schlüssel bleiben die bisherigen), „Später“ behält das unbenannte `p1` (nichts wird gespeichert; solange noch
   nichts gespielt wurde, erscheint das Formular beim nächsten Start wieder). **Bestandsnutzer** (Sterne, Sticker, Spiele,
   Name im Spielstand oder in der Liste, Reise-/Forscherbuch-Stand) sind nie „frisch“: sie sehen die Auswahl mit ihrem Kind
   + „➕ Neu“, der Spielstand bleibt unverändert, ein fehlendes Alter bleibt leer und ändert nie Einstellungen. Kommt die
   Kinderliste erst nach dem Start aus dem Konto (frisches Zweitgerät), wird ein noch leeres Formular zur Auswahl
-  (nichts doppelt anlegen); ein schon begonnenes bleibt stehen.
+  (nichts doppelt anlegen); ein schon begonnenes bleibt stehen. Ein einmal gesetztes Alter lässt sich im Elternbereich nur ändern, nicht auf „leer“ zurücksetzen (das Konto-Merge behält ein bekanntes Alter).
 - **`play`:** das Gerät ist **fest** einem Kind zugeordnet („Dieses Gerät gehört fest“, bewusste Ausnahme, Standard aus,
   auch mit nur einem Kind einstellbar; der Elternbereich sagt, dass dies die Regel „beim Start immer fragen“ aufhebt) oder in
   dieser Sitzung wurde schon gewählt (auch nach Neuladen).

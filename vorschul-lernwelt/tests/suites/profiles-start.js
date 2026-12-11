@@ -407,6 +407,179 @@ module.exports = async function profilesStart(env) {
     await ctx.close();
   }
 
+  /* ---------- Erststart mit Konto: erst die Konto-Lesung abwarten, p1 nie blind füllen ---------- */
+  {
+    const reg = (list) => ({ v: 1, list, tombs: {}, savedAt: 50, device: 'x', writtenAt: 50 });
+    const anna = { id: 'p1', name: 'Anna', avatar: '🦊', created: 0, u: 100, age: 8 };
+    const ben = { id: 'pk2', name: 'Ben', avatar: '🐻', created: 10, u: 10, age: 5 };
+    // Konto mit Kinderliste UND Spielstand von Anna (180 Sterne, wie im Befund 150–209): von einem „alten Gerät“ wirklich ins Stub geschrieben
+    const seedAcc = async () => {
+      const ctx = await env.newContext();
+      const a = await ctx.newPage();
+      a.on('pageerror', (e) => errs.push(String(e)));
+      await a.addInitScript(initScript, { seed: {}, picked: true, cfg: { timeoutMs: 15000 }, local: { profile: profileWith(180, 5000, { name: 'Anna' }), profiles: reg([anna, ben]) } });
+      await a.goto(env.url('/index.html?test&cloud=stub'));
+      await a.waitForFunction(() => window.__srv && !!window.__srv['data/users/u1/state'] && !!window.__srv['data/users/u1/profiles'], null, { timeout: 12000 });
+      await a.waitForTimeout(300);
+      const srv = await a.evaluate(() => window.__srv);
+      await ctx.close();
+      return srv;
+    };
+    /** Frisches Gerät mit Stub-Konto; init.waitMs = Wartezeit am Titelbild, init.stub = Stub-Optionen. */
+    const fresh = async (init) => {
+      const ctx = await env.newContext();
+      const page = await ctx.newPage();
+      page.on('pageerror', (e) => errs.push(String(e)));
+      await page.addInitScript((w) => { window.LT = window.LT || {}; window.LT.config = Object.assign(window.LT.config || {}, { profilesWaitMs: w }); window.__sawForm = false; new MutationObserver(() => { if (document.querySelector('.newkid')) window.__sawForm = true; }).observe(document, { childList: true, subtree: true }); }, init.waitMs);
+      await page.addInitScript(initScript, { seed: init.seed || {}, stub: init.stub || {}, cfg: { timeoutMs: 15000 }, local: init.local });
+      await page.goto(env.url('/index.html?test&cloud=stub&picker=1' + (init.query || '')));
+      await page.waitForFunction(() => window.LT && window.LT.app && document.querySelector('#app') && document.querySelector('#app').children.length);
+      return page;
+    };
+    // 1) Konto mit Kindern, langsame Antworten, lange Wartezeit: Wartebildschirm, nie das Formular; danach die Auswahl mit Anna und Ben
+    {
+      const page = await fresh({ seed: await seedAcc(), stub: { latency: 1500 }, waitMs: 20000 });
+      const w = await page.evaluate(() => ({ wait: !!document.querySelector('[data-who-wait]'), form: !!document.querySelector('.newkid'), state: LT.profiles.accountState(), screen: LT.app.screen }));
+      add('Erststart mit Konto: solange die erste Konto-Lesung läuft, erscheint ein Wartebildschirm statt des Formulars', w.wait && !w.form && w.state === 'pending', JSON.stringify(w));
+      await page.waitForSelector('.who-card', { timeout: 12000 });
+      await page.waitForFunction(() => LT.profiles.accountState() === 'read', null, { timeout: 25000 });
+      const r = await page.evaluate(() => ({ sawForm: window.__sawForm, ids: Array.from(document.querySelectorAll('.who-card')).map((c) => c.dataset.profile || 'new').join(), names: Array.from(document.querySelectorAll('.who-name')).map((n) => n.textContent).join(), state: LT.profiles.accountState(), list: LT.profiles.list().map((e) => e.id + ':' + e.name).join(), wait: !!document.querySelector('[data-who-wait]') }));
+      add('Zweitgerät, Konto hat Kinder: nach der Lesung die Auswahl (Anna, Ben, Neu) – das Formular war nie zu sehen, nichts überschrieben', !r.sawForm && !r.wait && r.ids === 'p1,pk2,new' && /Anna/.test(r.names) && /Ben/.test(r.names) && r.list === 'p1:Anna,pk2:Ben' && r.state === 'read', JSON.stringify(r));
+      await page.waitForTimeout(600);
+      const srv = await page.evaluate(() => window.__srv['data/users/u1/profiles'].list.map((e) => e.id + ':' + e.name + ':' + (e.age || '-')).join());
+      add('… und die Kinderliste im Konto bleibt unverändert (p1 = Anna, Alter 8)', srv === 'p1:Anna:8,pk2:Ben:5', srv);
+      await page.context().close();
+    }
+    // 2) Zeitlimit: Formular erscheint trotz offener Lesung; „Fertig“ füllt p1 NICHT, sondern legt ein neues Kind mit eigener Id an
+    {
+      const page = await fresh({ seed: await seedAcc(), stub: { latency: 2000 }, waitMs: 250 });
+      await page.waitForSelector('.newkid', { timeout: 5000 });
+      const f = await page.evaluate(() => ({ state: LT.profiles.accountState(), fill: LT.profiles.canFillFirst(), first: LT.profiles.firstRun() }));
+      add('Zeitlimit am Wartebildschirm: das Formular erscheint trotzdem, aber p1 darf noch nicht gefüllt werden (Lesung offen)', f.state === 'pending' && f.first && !f.fill, JSON.stringify(f));
+      await page.fill('[data-new-kid=name]', 'Zoe');
+      await page.click('.nk-avatars [data-avatar="🐼"]');
+      await page.click('[data-age="6"]');
+      await page.evaluate(() => { window.__before = 1; });
+      await page.click('[data-new-kid=done]');
+      await page.waitForFunction(() => !window.__before && window.LT && window.LT.profiles && window.LT.profiles.accountState() === 'read', null, { timeout: 45000 }); // nach dem Neuladen: Konto-Lesung der neuen Sitzung
+      await page.waitForTimeout(500);
+      const r = await page.evaluate(() => ({ list: LT.profiles.list().map((e) => e.id.slice(0, 2) + ':' + e.name + ':' + e.avatar).join(), active: LT.profiles.activeId(), name: LT.progress.profile.name, stars: LT.progress.profile.stars, srv: ((window.__srv['data/users/u1/profiles'] || {}).list || []).map((e) => e.id.slice(0, 2) + ':' + e.name).join() }));
+      add('„Fertig“ bei offener Konto-Lesung: neues Kind Zoe mit eigener Id (nicht p1), Anna und Ben bleiben, Zoe spielt', /p1:Anna/.test(r.list) && /pk:Ben/.test(r.list) && /:Zoe:🐼/.test(r.list) && r.active !== 'p1' && r.name === 'Zoe' && r.stars === 0, JSON.stringify(r));
+      add('… und im Konto bleibt p1 = Anna (die Identität des vorhandenen Kindes wird nicht überschrieben)', /^p1:Anna/.test(r.srv) && /pk:Ben/.test(r.srv), r.srv);
+      await page.context().close();
+    }
+    // 3) Konto erreichbar, aber leer: nach der Lesung das Formular; „Fertig“ füllt p1 (wie ohne Konto) und schreibt die Liste ins Konto
+    {
+      const page = await fresh({ seed: {}, stub: { latency: 200 }, waitMs: 20000 });
+      await page.waitForSelector('.newkid', { timeout: 8000 });
+      const f = await page.evaluate(() => ({ state: LT.profiles.accountState(), fill: LT.profiles.canFillFirst(), later: !!document.querySelector('[data-new-kid=later]') }));
+      add('Konto erreichbar, aber leer: nach der Lesung erscheint das Erststart-Formular (mit „Später“), p1 darf gefüllt werden', f.state === 'read' && f.fill && f.later, JSON.stringify(f));
+      await page.fill('[data-new-kid=name]', 'Mia');
+      await page.click('[data-age="5"]');
+      await page.evaluate(() => { window.__keep = 1; });
+      await page.click('[data-new-kid=done]');
+      await page.waitForTimeout(300);
+      const r = await page.evaluate(() => ({ kept: window.__keep === 1, screen: LT.app.screen, list: LT.profiles.list().map((e) => e.id + ':' + e.name).join(), active: LT.profiles.activeId() }));
+      add('… „Fertig“ füllt dort p1 (ohne Neuladen, direkt die Weltkarte)', r.kept && r.screen === 'home' && r.list === 'p1:Mia' && r.active === 'p1', JSON.stringify(r));
+      await page.context().close();
+    }
+    // 4) Konto nicht lesbar (Fehler): Formular nach dem Fehlschlag, p1 wird nicht gefüllt; „Später“ geht wie immer
+    {
+      const page = await fresh({ seed: await seedAcc(), stub: { failRead: true }, waitMs: 20000 });
+      await page.waitForSelector('.newkid', { timeout: 10000 });
+      const f = await page.evaluate(() => ({ state: LT.profiles.accountState(), fill: LT.profiles.canFillFirst() }));
+      add('Konto nicht lesbar: Formular nach dem Fehlschlag (kein endloses Warten), p1 bleibt geschützt', f.state === 'failed' && !f.fill, JSON.stringify(f));
+      await page.click('[data-new-kid=later]');
+      await page.waitForTimeout(200);
+      const r = await page.evaluate(() => ({ screen: LT.app.screen, name: LT.progress.profile.name, active: LT.profiles.activeId() }));
+      add('… „Später“ funktioniert unverändert (unbenanntes p1 spielt)', r.screen === 'home' && !r.name && r.active === 'p1', JSON.stringify(r));
+      await page.context().close();
+    }
+    // 5) ohne Konto (kein window.claude): kein Wartebildschirm, p1 füllbar
+    {
+      const page = await watched({ query: PICK });
+      const r = await page.evaluate(() => ({ state: LT.profiles.accountState(), fill: LT.profiles.canFillFirst(), wait: !!document.querySelector('[data-who-wait]'), form: !!document.querySelector('.newkid') }));
+      add('ohne Konto: kein Wartebildschirm, sofort das Formular, p1 füllbar (unverändert)', r.state === 'none' && r.fill && !r.wait && r.form, JSON.stringify(r));
+      await page.context().close();
+    }
+  }
+
+  /* ---------- Bestandsprofil mit geänderten Einstellungen, noch nichts gespielt ---------- */
+  {
+    const settings = { speech: true, speechRate: 0.8, sound: true, showText: true, breakMinutes: 25, dailyLimit: 40, praiseName: true, stage: 'klasse1', graphics: 'auto', demoFirst: true, unlockAll: false, wordIntro: true, previewTap: true };
+    const page = await watched({ local: { profile: kid(0, { settings }) }, query: PICK });
+    const r = await page.evaluate(() => ({ screen: LT.app.screen, first: LT.profiles.firstRun(), played: LT.profiles.hasPlayed(), form: !!document.querySelector('.newkid') }));
+    add('Bestandsprofil ohne Spiel, aber mit Eltern-Einstellungen (Klasse 1, Limit 40, Pause 25): Auswahl statt Erststart-Formular', r.screen === 'who' && !r.first && r.played && !r.form, JSON.stringify(r));
+    // setupFirst (Direktaufruf) überschreibt nur Werte, die noch der Vorgabe entsprechen
+    const s = await page.evaluate(() => { LT.profiles.setupFirst('Lea', '🐼', 4); const st = LT.progress.settings(); return { stage: st.stage, lim: st.dailyLimit, brk: st.breakMinutes, rate: st.speechRate, name: LT.progress.profile.name }; });
+    add('setupFirst überschreibt keine geänderte Eltern-Einstellung (Lernstufe, Tageslimit bleiben; nur Vorgaben-Werte wie die Pause folgen dem Alter)', s.stage === 'klasse1' && s.lim === 40 && s.brk === 25 && s.rate === 0.8 && s.name === 'Lea', JSON.stringify(s));
+    await page.context().close();
+    // nur ein einziger geänderter Wert (Tageslimit) reicht: das Profil gilt als eingerichtet; die übrigen Vorgaben folgen dem Alter
+    const p2 = await watched({ local: { profile: kid(0, { settings: Object.assign({}, settings, { stage: 'vorschule', breakMinutes: 20, dailyLimit: 40, showText: false, previewTap: true }) }) }, query: PICK });
+    const t = await p2.evaluate(() => ({ screen: LT.app.screen, played: LT.profiles.hasPlayed() }));
+    const u = await p2.evaluate(() => { LT.profiles.setupFirst('Lea', '🐼', 4); const st = LT.progress.settings(); return { lim: st.dailyLimit, brk: st.breakMinutes }; });
+    add('schon ein geändertes Tageslimit zählt als „eingerichtet“; setupFirst lässt es stehen, die Pause (noch Vorgabe) folgt dem Alter 4 (10 Min.)', t.screen === 'who' && t.played && u.lim === 40 && u.brk === 10, JSON.stringify([t, u]));
+    await p2.context().close();
+  }
+
+  /* ---------- Alter ab 7: keine Freischalt-Feier beim ersten Besuch der Weltkarte ---------- */
+  {
+    // Erststart-Formular, Alter 7, echtes Freischaltmodell (&unlock=real)
+    const page = await watched({ query: PICK + '&unlock=real' });
+    await page.fill('[data-new-kid=name]', 'Max');
+    await page.click('[data-age="7"]');
+    await page.click('[data-new-kid=done]');
+    await page.waitForTimeout(600);
+    const r = await page.evaluate(() => ({ screen: LT.app.screen, stage: LT.progress.settings().stage, queue: LT.unlock.queue().map((q) => q.kind).join(), celeb: LT.app.celebrating(), isNew: LT.unlock.isNew('stage', 'klasse1'), islands: LT.unlock.openIslands().length, flag: !!LT.progress.profile.unlocked.flags.stage, overlay: !!document.querySelector('.overlay'), all: LT.unlock.all() }));
+    add('Erststart mit Alter 7: Klasse 1, Kita-Inseln offen, aber keine Freischalt-Feier (Warteschlange leer, nichts gefeiert)', r.screen === 'home' && r.stage === 'klasse1' && r.islands >= 3 && r.flag && !r.queue && !r.celeb && !r.isNew && !r.overlay && !r.all, JSON.stringify(r));
+    await page.context().close();
+    // neues Kind mit Alter 7 (Spielstand wird geladen, wie nach „Fertig“ + Neuladen) und Alter 6 als Gegenprobe
+    const p2 = await watched({ local: { profile: kid(5, { name: 'Mia' }), profiles: reg1() }, picked: true, query: '&unlock=real' });
+    const o = await p2.evaluate(() => {
+      const Pr = LT.profiles, S = LT.store, P = LT.progress, res = {};
+      [7, 6].forEach((a) => {
+        const e = Pr.create('K' + a, Pr.AVATARS[a % 6 + 1], a);
+        S.useProfile(e.id);
+        P.load();
+        LT.unlock.refresh();
+        res[a] = { queue: LT.unlock.queue().length, islands: LT.unlock.openIslands().length, stage: P.settings().stage, seen: !!P.profile.unlockSeen.flags.stage, flag: !!P.profile.unlocked.flags.stage };
+        S.removeProfile(e.id); S.useProfile('p1'); Pr.remove(e.id);
+      });
+      P.load();
+      return res;
+    });
+    add('neues Kind Alter 7 (Spielstand laden): Inseln offen, Stufe still gesetzt und als gesehen markiert, Warteschlange leer; Alter 6 bleibt bei Vorschule ohne Inseln', o[7].queue === 0 && o[7].islands >= 3 && o[7].stage === 'klasse1' && o[7].seen && o[7].flag && o[6].stage === 'vorschule' && o[6].queue === 0 && o[6].islands === 0, JSON.stringify(o));
+    await p2.context().close();
+  }
+
+  /* ---------- Kleinigkeiten: gleiche Namen im Formular, „Neu“-Kachel mit farbigem Plus ---------- */
+  {
+    // p1 ohne Namen in der Liste, aber „Mia“ im Spielstand: das Formular nennt sie wie „Wer spielt?“ (nicht „Kind 1“)
+    const page = await watched({ local: { profile: kid(5, { name: 'Mia' }), profiles: registry([entry('p1', '', '🦊', 0), entry('pk1', 'Ben', '🐻', 10)]) }, query: PICK });
+    const pl = await page.evaluate(() => { const n = document.querySelector('[data-who-new] .who-animal'); const cs = getComputedStyle(n, '::before'); const b = n.getBoundingClientRect(); return { text: n.textContent, bg: cs.backgroundColor, w: Math.round(b.width), h: Math.round(b.height), who: Array.from(document.querySelectorAll('.who-card:not([data-who-new]) .who-name')).map((x) => x.textContent).join() }; });
+    add('„Neu“-Kachel: Plus als CSS-Zeichen in der Akzentfarbe (kein ausgegrautes Emoji), gut sichtbar groß', pl.text === '' && pl.bg === 'rgb(255, 138, 61)' && pl.w >= 40 && pl.h >= 40, JSON.stringify(pl));
+    await page.click('[data-who-new]');
+    await page.waitForSelector('.overlay.gate');
+    await solveGate(page);
+    await page.waitForSelector('.newkid');
+    const t = await page.evaluate(() => Array.from(document.querySelectorAll('.nk-avatars .kid-avatar-opt:disabled')).map((o) => o.dataset.avatar + '=' + (o.querySelector('small') || {}).textContent).join());
+    add('Formular nennt vergebene Tiere mit demselben Namen wie „Wer spielt?“ (🦊 = Mia aus dem Spielstand, nicht „Kind 1“)', pl.who === 'Mia,Ben' && t === '🦊=Mia,🐻=Ben', t + ' / ' + pl.who);
+    await page.context().close();
+  }
+  {
+    // Formular hinter „Neu“: „Fertig“ und „Abbrechen“ ohne Scrollen sichtbar (auch kleine Handys/quer)
+    for (const [label, viewport] of [['Handy klein 320×568', { width: 320, height: 568 }], ['quer 568×320', { width: 568, height: 320 }]]) {
+      const page = await watched({ viewport, local: { profile: kid(5, { name: 'Mia' }), profiles: reg1() }, query: PICK });
+      await page.click('[data-who-new]');
+      await page.waitForSelector('.overlay.gate');
+      await solveGate(page);
+      await page.waitForSelector('.newkid');
+      const v = await page.evaluate(() => { const seen = (n) => { const b = n.getBoundingClientRect(); return b.top >= 0 && b.bottom <= window.innerHeight + 1 && n.contains(document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2)); }; return { done: seen(document.querySelector('[data-new-kid=done]')), cancel: seen(document.querySelector('[data-new-kid=cancel]')), top: document.querySelector('.who.newkid').scrollTop }; });
+      add(`Formular „Neues Kind“ ${label}: „Fertig“ und „Abbrechen“ sofort sichtbar und tippbar (ohne Scrollen)`, v.done && v.cancel && v.top === 0, JSON.stringify(v));
+      await page.context().close();
+    }
+  }
+
   /* ---------- Layout und Tastatur ---------- */
   for (const [label, viewport] of [['Handy 390×780', { width: 390, height: 780 }], ['Handy klein 320×568', { width: 320, height: 568 }], ['quer 568×320', { width: 568, height: 320 }], ['quer 844×390', { width: 844, height: 390 }], ['Tablet 1024×768', { width: 1024, height: 768 }], ['Tablet hoch 768×1024', { width: 768, height: 1024 }]]) {
     const page = await watched({ viewport, query: PICK });
@@ -424,6 +597,9 @@ module.exports = async function profilesStart(env) {
         scrollable: root.scrollHeight > root.clientHeight + 1,
         headTop: Math.round(root.querySelector('.who-head').getBoundingClientRect().top),
       };
+      // OHNE Scrollen (Anfangszustand): „Fertig“ und „Später“ liegen im sichtbaren Bereich und sind tippbar
+      const seen = (n) => { const b = n.getBoundingClientRect(); return b.top >= 0 && b.bottom <= window.innerHeight + 1 && b.left >= 0 && b.right <= window.innerWidth + 1 && n.contains(document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2)); };
+      o.barVisible = root.scrollTop === 0 && seen(document.querySelector('[data-new-kid=done]')) && seen(document.querySelector('[data-new-kid=later]'));
       root.scrollTop = root.scrollHeight;
       const done = document.querySelector('[data-new-kid=done]');
       const db = done.getBoundingClientRect();
@@ -434,7 +610,7 @@ module.exports = async function profilesStart(env) {
       o.agesReach = Array.from(document.querySelectorAll('.nk-age')).every((a) => { a.scrollIntoView({ block: 'center' }); const b = a.getBoundingClientRect(); return a.contains(document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2)); });
       return o;
     });
-    add(`Formular ${label}: nichts ragt seitlich heraus, alle Knöpfe ≥ 56 px, Feld ≥ 16 px, „Fertig“ und Überschrift erreichbar, alle Altersknöpfe tippbar`, r.noHScroll && r.within && r.minTouch >= 56 && r.fs >= 16 && r.doneReach && r.headReach && r.agesReach, JSON.stringify(r));
+    add(`Formular ${label}: nichts ragt seitlich heraus, alle Knöpfe ≥ 56 px, Feld ≥ 16 px, „Fertig“ und Überschrift erreichbar, alle Altersknöpfe tippbar, „Fertig“ und „Später“ ohne Scrollen sichtbar`, r.noHScroll && r.within && r.minTouch >= 56 && r.fs >= 16 && r.doneReach && r.headReach && r.agesReach && r.barVisible, JSON.stringify(r));
     await page.context().close();
   }
   for (const [label, viewport, n] of [['Handy 390×780', { width: 390, height: 780 }, 1], ['Handy klein 320×568, 5 Kinder + Neu', { width: 320, height: 568 }, 5], ['quer 568×320, 5 Kinder + Neu', { width: 568, height: 320 }, 5], ['Tablet 1024×768', { width: 1024, height: 768 }, 2], ['Tablet hoch 768×1024, 5 Kinder + Neu', { width: 768, height: 1024 }, 5]]) {

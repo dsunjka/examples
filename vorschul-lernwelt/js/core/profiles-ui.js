@@ -29,14 +29,18 @@
     if (!p) return '';
     return 'Lernstufe ' + (STAGE_LABEL[p.stage] || p.stage) + ', Bewegungspause nach ' + p.breakMinutes + ' Minuten, Tageslimit ' + p.dailyLimit + ' Minuten';
   };
-  let current = null; // { kind: 'who' | 'first', next, sig, rerender } – für den Abgleich, wenn die Kinderliste aus dem Konto nachkommt
+  let current = null; // { kind: 'who' | 'wait' | 'first' | 'form', next, sig, rerender } – für den Abgleich, wenn die Kinderliste aus dem Konto nachkommt
 
   /**
    * Start: „Wer spielt?“ (bei JEDEM Start, auch mit nur einem Kind) bzw. beim Erststart das Anlage-Formular.
    * next() läuft, wenn ein Kind gewählt ist, das schon spielt (kein Neuladen nötig).
    */
   UI.showWho = function (next, opts) {
-    if (Pr.firstRun()) return UI.showForm(next, { first: true });
+    if (Pr.firstRun()) {
+      // Mit Konto zuerst die erste Konto-Lesung abwarten (kurz, mit Zeitlimit): ein frisches Zweitgerät kennt die Kinder noch nicht
+      if (!(opts && opts.waited) && Pr.accountPending()) return UI.showWait(next);
+      return UI.showForm(next, { first: true });
+    }
     const A = LT.app;
     A.screen = 'who';
     const { screen } = LT.ui.screen({ className: 'who-screen', place: 'sky' });
@@ -65,18 +69,47 @@
         'aria-label': 'Neues Kind anlegen (für Erwachsene)',
         'data-who-new': '1',
         on: { click: () => { LT.sfx.play('click'); LT.app.parentGate(() => UI.showForm(next, { first: false })); } },
-      }, el('span.who-animal', U.emoji('➕')), el('span.who-name', 'Neu')));
+      }, el('span.who-animal.who-plus', { 'aria-hidden': 'true' }), el('span.who-name', 'Neu'))); // Plus per CSS in Akzentfarbe (das ➕-Emoji wirkt auf manchen Geräten grau)
     }
     const again = el('button.who-ear', { type: 'button', 'aria-label': 'Nochmal anhören', title: 'Nochmal anhören', on: { click: say } }, U.emoji('🔊'));
     screen.appendChild(el('div.who', el('div.who-head', el('h1', 'Wer spielt?'), again), el('div.who-grid.n' + cards.length, ...cards)));
     current = { kind: 'who', next, sig: sigOfList(), rerender: () => UI.showWho(next, { quiet: true }) };
     if (!(opts && opts.quiet)) setTimeout(say, 250);
   };
+  /**
+   * Erststart mit Konto, erste Konto-Lesung läuft noch: kurzer Wartebildschirm („Einen Moment …“) statt des Formulars.
+   * Weiter geht es, sobald die Lesung durch ist (Auswahl, wenn dort Kinder liegen, sonst das Formular) – spätestens nach
+   * Pr.WAIT_MS; dann gibt es das Formular trotzdem, aber „Fertig“ füllt p1 nicht (Pr.canFillFirst).
+   * Der Bildschirm heißt weiter 'who' (LT.cloud darf in dieser Phase nachladen, siehe idleScreen).
+   */
+  UI.showWait = function (next) {
+    const A = LT.app;
+    A.screen = 'who';
+    const { screen } = LT.ui.screen({ className: 'who-screen', place: 'sky' });
+    screen.style.setProperty('--area', '#ff8a3d');
+    LT.ui.setMascot({ hidden: true });
+    let timer = 0;
+    const me = { kind: 'wait', next, sig: '', rerender: () => {} };
+    const resume = () => {
+      clearTimeout(timer);
+      if (current !== me || A.screen !== 'who') return;
+      current = null;
+      UI.showWho(next, { waited: true });
+    };
+    me.resume = resume;
+    screen.appendChild(el('div.who', { 'data-who-wait': '1' },
+      el('div.who-head', el('h1', 'Einen Moment …')),
+      el('p.who-waitnote', { role: 'status' }, U.emoji('☁️'), ' Flo schaut kurz im Konto nach, wer schon dabei ist.')));
+    current = me;
+    timer = setTimeout(resume, Pr.waitMs());
+  };
   // Die Kinderliste kommt erst nach dem Start aus dem Konto (frisches Zweitgerät): Auswahl bzw. Erststart-Formular angleichen
+  window.addEventListener('lt:cloudreg', () => { try { if (current && current.kind === 'wait' && current.resume) current.resume(); } catch (e) { /* egal */ } });
   window.addEventListener('lt:profiles', () => {
     try {
       const A = LT.app;
       if (!current || !A) return;
+      if (current.kind === 'wait') { if (!Pr.firstRun() && current.resume) current.resume(); return; }
       if (current.kind === 'who' && A.screen === 'who' && current.sig !== sigOfList()) current.rerender();
       else if (current.kind === 'first' && A.screen === 'newkid') current.rerender();
     } catch (e) { /* egal */ }
@@ -150,7 +183,8 @@
       if (!age) { msg.textContent = 'Bitte das Alter auswählen.'; try { ageRow.scrollIntoView({ block: 'center' }); } catch (e) { /* egal */ } const b = ageBtns[0]; if (b) b.focus({ preventScroll: true }); return; }
       lock(true);
       LT.sfx.play('pop');
-      if (first && Pr.firstRun()) {
+      // p1 füllen nur ohne Konto oder nach der ersten Konto-Lesung; sonst (Lesung offen/fehlgeschlagen) unten: neues Kind mit eigener Id
+      if (first && Pr.canFillFirst()) {
         Pr.setupFirst(name, avatar, age);
         Pr.markPicked();
         A.screen = null;
@@ -181,8 +215,7 @@
       el('div.nk-field', el('h2.nk-label', '1. Tier'), avRow),
       el('div.nk-field', el('label.nk-label', { for: 'nk-name' }, '2. Name'), nameIn),
       el('div.nk-field', el('h2.nk-label', '3. Alter (Jahre)'), ageRow, presetNote),
-      msg,
-      el('div.nk-actions', back, done));
+      el('div.nk-bar', msg, el('div.nk-actions', back, done))); // unten angeheftet: „Fertig“/„Abbrechen“ sind ohne Scrollen sichtbar
     nameIn.id = 'nk-name';
     root.append(head, card);
     screen.appendChild(root);
@@ -266,7 +299,7 @@
   }
   function takenMap(exceptId) {
     const m = {};
-    Pr.list().forEach((e) => { if (e.id !== exceptId) m[e.avatar] = Pr.label(e); });
+    Pr.list().forEach((e) => { if (e.id !== exceptId) m[e.avatar] = Pr.shownName(e) || Pr.label(e); }); // wie „Wer spielt?“ (Name auch aus dem Spielstand)
     return m;
   }
   /** Wechsel zu einem Kind mit Rückfrage (Eltern). */

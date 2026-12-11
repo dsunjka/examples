@@ -88,6 +88,10 @@
   let retryCount = 0;
   const locks = new Map(); // Dokumentpfad → laufender Schreibvorgang (Doc-Sperre)
   let regKnown = null; // Signatur der Profilliste beim letzten erfolgreichen Abgleich
+  /* Erste Lesung des Kontos für den Start („Wer spielt?“, siehe LT.profiles.accountState): 'pending' (läuft), 'read' (Kinderliste UND
+     Stand gelesen, Entscheidung ausgeführt), 'failed' (Konto da, aber nicht lesbar/Abgleich unvollständig: ein Retry folgt), 'none' (kein Konto). */
+  let regState = 'pending';
+  let regOk = false; // die Kinderliste wurde im aktuellen Start-Abgleich wirklich vom Server gelesen
   const device = 'd' + Math.random().toString(36).slice(2, 10);
   const stats = (C.stats = { writes: 0, reads: 0, syncs: 0, imports: 0, backups: 0 });
 
@@ -111,6 +115,13 @@
   };
   /** Läuft die App in einer Umgebung mit Konto-Fähigkeiten (window.claude)? Nur dann zeigt der Elternbereich etwas. */
   C.available = () => (!TEST || STUB) && !!(window.claude && typeof window.claude.use === 'function');
+  function setReg(v) {
+    if (regState === v) return;
+    regState = v;
+    try { window.dispatchEvent(new CustomEvent('lt:cloudreg', { detail: v })); } catch (e) { /* egal */ }
+  }
+  /** Erste Konto-Lesung für den Start: 'none' (kein Konto), 'pending', 'read' oder 'failed' (siehe regState). */
+  C.registryState = () => (C.available() ? regState : 'none');
 
   /* ---------------- Helfer ---------------- */
   /** 53-Bit-Prüfsumme (cyrb53) als Text – für Vergleich und Teil-Namen, keine Sicherheitsfunktion. */
@@ -387,6 +398,7 @@
     if (!Pr) return;
     for (let round = 0; round < 2; round++) {
       const snap = await readDoc(run, 'profiles');
+      regOk = true;
       const remote = snap.exists ? snap.data() : null;
       const merged = Pr.merge(Pr.raw(), remote);
       if (Pr.applyMerged(merged)) stats.regMerges = (stats.regMerges || 0) + 1;
@@ -492,7 +504,7 @@
   async function runSync(mode, arg) {
     stats.syncs++;
     if (startedFresh === null) startedFresh = !!localSnapshot().fresh; // Zustand beim allerersten Abgleich
-    if (!(await connect())) return state.phase;
+    if (!(await connect())) { if (mode === 'start' || mode === 'retry') setReg('none'); return state.phase; }
     if (mode === 'restore') return runRestore(arg);
     if (mode === 'start') setState({ phase: 'loading', message: '' });
     if (mode !== 'reset') await regPhase();
@@ -765,11 +777,14 @@
     }
     syncing = (async () => {
       let res;
+      if (mode === 'start' || mode === 'retry') regOk = false;
       try { res = await runSync(mode, arg); } catch (e) {
         const msg = e && e.code === 'timeout' ? 'keine Antwort' : e && e.code === 'revoked' ? 'Zugriff beendet' : e && e.message ? String(e.message).slice(0, 60) : 'Fehler';
         setState({ phase: 'error', message: msg });
         res = 'error';
       }
+      // Erste Lesung abgeschlossen? Nur ein vollständiger Start-Abgleich (Liste gelesen, Konto-Stand ohne Fehler/Halt) zählt als „gelesen“.
+      if ((mode === 'start' || mode === 'retry') && regState !== 'none') setReg(regOk && (res === 'ok' || res === 'imported' || res === 'none') ? 'read' : 'failed');
       syncing = null;
       if (again && res !== 'imported') { again = false; schedule(); }
       if (res !== 'imported') scheduleRetry();
@@ -854,7 +869,7 @@
     return sync('registry');
   };
   /** Nur für Tests: Zustand vollständig zurücksetzen, damit C.start() erneut läuft. */
-  C._reset = function () { startedFresh = null; regKnown = null; everSynced = false; retryCount = 0; clearTimeout(retryTimer); retryTimer = null; locks.clear(); started = false; db = null; base = null; uid = null; known = null; syncing = null; again = false; clearTimeout(timer); timer = null; setState({ phase: 'off', syncedAt: 0, message: '' }); };
+  C._reset = function () { startedFresh = null; regKnown = null; everSynced = false; retryCount = 0; clearTimeout(retryTimer); retryTimer = null; locks.clear(); started = false; db = null; base = null; uid = null; known = null; syncing = null; again = false; clearTimeout(timer); timer = null; regState = 'pending'; regOk = false; setState({ phase: 'off', syncedAt: 0, message: '' }); };
   C._decideLocal = localSnapshot;
   C._known = () => known;
 })();

@@ -26,8 +26,11 @@
 
    Start („Wer spielt?“ bei JEDEM Start, siehe startMode()):
      'play'  – Gerät fest einem Kind zugeordnet (Ausnahme, Standard aus), oder in dieser Sitzung schon gewählt
-     'first' – frische Installation (ein unbenanntes p1, nie gespielt): sofort das Anlage-Formular für das erste Kind,
-               OHNE Elternschranke (flüssige Einrichtung); „Später“ behält das unbenannte Standardprofil p1
+     'first' – frische Installation (ein unbenanntes p1, nie gespielt, auch keine Einstellung geändert): das Anlage-Formular für
+               das erste Kind, OHNE Elternschranke (flüssige Einrichtung); „Später“ behält das unbenannte Standardprofil p1.
+               Mit Konto erst, wenn die erste Konto-Lesung durch ist (accountState, höchstens WAIT_MS Wartezeit): sonst wüsste ein
+               frisches Zweitgerät nicht, dass im Konto schon Kinder liegen. Ohne diese Gewissheit füllt „Fertig“ NIE p1,
+               sondern legt ein neues Kind mit eigener Id an (canFillFirst)
      'pick'  – alle anderen: die vorhandenen Kinder als große Tierbilder + Kachel „➕ Neu“ (hinter der Elternschranke)
    Testmodus (?test): nur bei mehreren Kindern (wie bisher) oder mit &picker=1 (dann auch Erststart-Formular).
 
@@ -210,14 +213,22 @@
   };
   /** Test-Schalter &picker=1: zeigt im Testmodus auch bei nur einem Kind den echten Start (Auswahl bzw. Erststart-Formular). */
   const testPicker = () => { try { return /[?&]picker=1(&|$)/.test(location.search); } catch (e) { return false; } };
+  /** Hat ein Elternteil schon Einstellungen dieses Spielstands geändert (irgendein Wert ≠ Vorgabe, LT.progress.DEFAULT_SETTINGS)? */
+  function customSettings(p) {
+    const def = LT.progress && LT.progress.DEFAULT_SETTINGS;
+    const st = p && p.settings;
+    if (!def || !st || typeof st !== 'object') return false;
+    return Object.keys(def).some((k) => st[k] !== undefined && st[k] !== def[k]);
+  }
   /**
-   * Hat dieses Kind schon etwas gespielt oder eingerichtet? (Name, Sterne, Sticker, Spiele, Wörter, Reise, Forscherbuch …)
+   * Hat dieses Kind schon etwas gespielt oder eingerichtet? (Name, Sterne, Sticker, Spiele, Wörter, Reise, Forscherbuch, geänderte Einstellungen …)
    * Dient dem Erststart: ein Bestandsprofil (209 Sterne, nur ein Name, nur Reise-Stand …) ist nie „frisch“.
    */
   Pr.hasPlayed = function () {
     const p = LT.progress && LT.progress.profile ? LT.progress.profile : S.get('profile', null);
     const n = (o) => (o && typeof o === 'object' ? Object.keys(o).length : 0);
     if (p && (cleanName(p.name) || p.stars > 0 || p.bonusStickers > 0 || n(p.games) || n(p.items) || n(p.vocab) || (p.stickers && p.stickers.length))) return true;
+    if (p && customSettings(p)) return true; // Eltern haben schon eingerichtet (Lernstufe, Limit, Pause …): nie überschreiben, Auswahl statt Formular
     return S.keys().some((k) => k !== 'profile' && k !== 'nlHints' && k !== 'cloudSync' && !S.isGlobal(k) && n(S.get(k, null)) > 0 && /^(reise|reise-schule|wissenKarten|ausmalen-.*)$/.test(k));
   };
   /**
@@ -239,6 +250,20 @@
     if (LT.config.test && !testPicker() && Pr.count() < 2) return 'play';
     return Pr.firstRun() ? 'first' : 'pick';
   };
+  /** Wartezeit (ms) am Titelbild auf die erste Konto-Lesung, bevor das Erststart-Formular trotzdem erscheint (dann ohne p1 zu füllen). */
+  Pr.WAIT_MS = 4000;
+  Pr.waitMs = () => { const t = LT.config && Number(LT.config.profilesWaitMs); return t > 0 ? t : Pr.WAIT_MS; }; // LT.config.profilesWaitMs: nur für Tests
+  /** Erste Konto-Lesung: 'none' (kein Konto), 'pending', 'read' (Kinderliste und Stand gelesen) oder 'failed' (nicht lesbar). */
+  Pr.accountState = () => { try { return LT.cloud && LT.cloud.registryState ? LT.cloud.registryState() : 'none'; } catch (e) { return 'none'; } };
+  Pr.accountPending = () => Pr.accountState() === 'pending';
+  /**
+   * Darf „Fertig“ im Erststart-Formular das Standardprofil p1 füllen? Nur wenn es wirklich frisch ist UND das Konto
+   * nicht im Spiel ist oder schon gelesen wurde (dann steht fest, dass dort kein Kind liegt, das p1 gehört). Solange die
+   * Lesung offen oder fehlgeschlagen ist, wäre p1 mit neuem Namen und neuerem u die Identität eines vorhandenen Kindes im Konto
+   * überschrieben worden (Merge: neueres u gewinnt) – dann legt „Fertig“ ein NEUES Kind mit eigener Id an (robuster als p1
+   * später „zurückzuholen“: nichts wird überschrieben, ein leeres p1 verliert gegen das Konto-p1 mit u > 0).
+   */
+  Pr.canFillFirst = () => Pr.firstRun() && (Pr.accountState() === 'none' || Pr.accountState() === 'read');
   /** „Wer spielt?“ bzw. das Erststart-Formular zeigen? */
   Pr.needPicker = () => Pr.startMode() !== 'play';
   /**
@@ -309,7 +334,11 @@
     if (!a) Pr.addHint(e.id);
     return e;
   };
-  /** Alter eines Kindes ändern (0/leer = unbekannt). Ändert KEINE Einstellungen: die bleiben im Elternbereich in Elternhand. */
+  /**
+   * Alter eines Kindes ändern (0/leer = unbekannt). Ändert KEINE Einstellungen: die bleiben im Elternbereich in Elternhand.
+   * Bekanntes Alter wieder auf „leer“ zu setzen wirkt nur lokal: Pr.merge behält ein bekanntes Alter (Schutz vor älteren
+   * Geräten ohne Alter), das Konto stellt es zurück. Der Elternbereich bietet daher keinen leeren Eintrag an (ein Alter lässt sich nur ändern, nicht entfernen).
+   */
   Pr.setAge = function (id, age) {
     return edit((reg) => {
       const e = reg.list.find((x) => x.id === id);
@@ -339,7 +368,15 @@
     if (P && P.profile) {
       if (e.name) P.profile.name = e.name;
       const pre = Pr.presetFor(a);
-      if (pre) Object.keys(pre).forEach((k) => P.setSetting(k, pre[k]));
+      if (pre) {
+        // nur Werte, die noch der Vorgabe entsprechen (nie eine Eltern-Einstellung überschreiben; firstRun lässt solche Profile ohnehin nicht zu)
+        const st = P.profile.settings;
+        const def = P.DEFAULT_SETTINGS || {};
+        Object.keys(pre).forEach((k) => { if (st[k] === def[k]) st[k] = pre[k]; });
+        P.applySettings();
+        // Startstufe Klasse 1 (ab 7): Kita-Inseln und Teil 2 gelten als „schon da“ – keine Freischalt-Feier beim ersten Besuch der Weltkarte
+        if (st.stage === 'klasse1' && LT.unlock && LT.unlock.settleSilently) LT.unlock.settleSilently();
+      }
       P.save(true);
     }
     return e;
