@@ -8,12 +8,16 @@
      Profil 'p1'      – die bisherigen, unpräfixierten Schlüssel (Bestandsstand ohne Migration)
      weitere Profile  – 'p:<id>:<schlüssel>' für ALLE Schlüssel (profile, reise, reise-schule, wissenKarten, ausmalen-*, nlHints, cloudSync …)
      geräteweit       – voiceName, naturalVoiceOn, profiles (diese Liste), profileActive (aktives Profil),
-                        profileDevice (Gerät gehört fest zu Profil X): nie im Konto, nie je Kind
+                        profileDevice (Gerät gehört fest zu Profil X), setupHints (neue Kinder, deren Einstellungen Eltern noch prüfen
+                        sollen): nie im Konto, nie je Kind
    Liste (Schlüssel 'profiles'):
-     { v: 1, list: [{ id, name, avatar, created, u }], tombs: { id: gelöscht-am-ms },
+     { v: 1, list: [{ id, name, avatar, created, u }], extra: [ … ], tombs: { id: gelöscht-am-ms },
        purged: { id: ms }, cpurged: { id: ms }, savedAt }
      u = Zeitpunkt der letzten Änderung von Name/Tier (neueste gewinnt beim Abgleich);
+     extra = Überzählige: mehr als MAX Kinder (z. B. nach dem Vereinigen zweier Geräte) – die ältesten (created) bleiben in
+             list, der Rest geht nie verloren, sondern liegt hier (Hinweis im Elternbereich; nach dem Löschen eines Kindes rücken sie nach);
      purged/cpurged = nur lokal: lokale Daten / Konto-Dokumente eines gelöschten Profils sind schon entfernt.
+     Jedes Kind hat ein eigenes Tier (Duplikate werden beim Normalisieren auf ein freies Tier umgelegt: das ältere Kind behält seins).
    Ohne gespeicherte Liste gibt es genau ein Profil 'p1' (virtuell, nichts wird geschrieben:
    Bestandsnutzer merken nichts).
 
@@ -41,29 +45,57 @@
   const cleanAvatar = (a, fallback) => (AVATARS.indexOf(a) >= 0 ? a : fallback || AVATARS[0]);
 
   /* ---------------- Liste lesen / normalisieren ---------------- */
+  /** Tiere eindeutig machen: das ältere Kind (created, dann Position) behält seins, jedes weitere mit gleichem Tier bekommt ein freies. */
+  function uniqueAvatars(list) {
+    const order = list.map((e, i) => ({ e, i })).sort((a, b) => a.e.created - b.e.created || a.i - b.i);
+    const used = {};
+    const dups = [];
+    order.forEach((x) => { if (used[x.e.avatar]) dups.push(x.e); else used[x.e.avatar] = true; });
+    dups.forEach((e) => {
+      const free = AVATARS.filter((a) => !used[a])[0];
+      if (free) e.avatar = free;
+      used[e.avatar] = true;
+    });
+  }
   function normalize(raw) {
     const r = raw && typeof raw === 'object' ? raw : {};
     const tombs = {};
     if (r.tombs && typeof r.tombs === 'object') Object.keys(r.tombs).forEach((id) => { if (ID_RE.test(id)) tombs[id] = Number(r.tombs[id]) || 1; });
     const seen = {};
-    const list = [];
-    (Array.isArray(r.list) ? r.list : []).forEach((e) => {
+    const all = [];
+    [r.list, r.extra].forEach((src) => (Array.isArray(src) ? src : []).forEach((e) => {
       if (!e || typeof e !== 'object' || !ID_RE.test(String(e.id)) || seen[e.id] || tombs[e.id]) return;
       seen[e.id] = true;
-      list.push({ id: e.id, name: cleanName(e.name), avatar: cleanAvatar(e.avatar, AVATARS[list.length % AVATARS.length]), created: Number(e.created) || 0, u: Number(e.u) || 0 });
-    });
+      all.push({ id: e.id, name: cleanName(e.name), avatar: cleanAvatar(e.avatar, AVATARS[all.length % AVATARS.length]), created: Number(e.created) || 0, u: Number(e.u) || 0 });
+    }));
+    let list = all;
+    let extra = [];
+    if (all.length > MAX) { // Obergrenze auch beim Vereinigen: die ältesten bleiben, die übrigen werden aufgehoben
+      const keep = {};
+      all.map((e, i) => ({ e, i })).sort((a, b) => a.e.created - b.e.created || a.i - b.i).slice(0, MAX).forEach((x) => { keep[x.e.id] = true; });
+      list = all.filter((e) => keep[e.id]);
+      extra = all.filter((e) => !keep[e.id]);
+    }
+    uniqueAvatars(list);
     const map = (o) => { const m = {}; if (o && typeof o === 'object') Object.keys(o).forEach((id) => { if (ID_RE.test(id)) m[id] = Number(o[id]) || 1; }); return m; };
-    const out = { v: 1, list, tombs, purged: map(r.purged), cpurged: map(r.cpurged), savedAt: Number(r.savedAt) || 0 };
-    if (!out.list.length) { // nie ohne Kind: Standardprofil (nur wenn es nicht ausdrücklich gelöscht wurde, sonst ein neues)
-      const id = out.tombs.p1 ? newId(out) : 'p1';
-      out.list.push({ id, name: '', avatar: AVATARS[0], created: 0, u: 0 });
+    const out = { v: 1, list, extra, tombs, purged: map(r.purged), cpurged: map(r.cpurged), savedAt: Number(r.savedAt) || 0 };
+    if (!out.list.length) { // nie ohne Kind: Standardprofil p1 (nur wenn es nicht ausdrücklich gelöscht wurde, sonst ein neues – auf allen Geräten dieselbe Id)
+      out.list.push({ id: fallbackId(out.tombs), name: '', avatar: AVATARS[0], created: 0, u: 0 });
     }
     return out;
+  }
+  /** Id des Ersatz-Kindes bei leerer Liste: deterministisch aus den Grabsteinen (gleich nach jedem Neuladen und auf jedem Gerät). */
+  function fallbackId(tombs) {
+    if (!tombs.p1) return 'p1';
+    const t = Object.keys(tombs).reduce((m, k) => Math.max(m, tombs[k]), 1).toString(36);
+    let id = 'pz' + t;
+    for (let n = 1; tombs[id] && n < 10; n++) id = 'pz' + t + n;
+    return id;
   }
   function newId(reg) {
     for (let i = 0; i < 50; i++) {
       const id = 'p' + Math.random().toString(36).slice(2, 6).padEnd(4, '0');
-      if (id !== 'p1' && !reg.tombs[id] && !reg.list.some((e) => e.id === id) && !S.keysFor(id).length) return id;
+      if (id !== 'p1' && !reg.tombs[id] && !reg.list.some((e) => e.id === id) && !(reg.extra || []).some((e) => e.id === id) && !S.keysFor(id).length) return id;
     }
     return 'p' + Date.now().toString(36);
   }
@@ -94,13 +126,18 @@
   Pr.label = (e) => { if (!e) return ''; if (e.name) return e.name; const i = read().list.findIndex((x) => x.id === e.id); return 'Kind ' + (i < 0 ? '?' : i + 1); };
   Pr.canAdd = () => Pr.count() < MAX;
   /** Registry im Format für das Konto (ohne lokale Felder). */
-  Pr.toRemote = () => { const r = read(); return { v: 1, list: clone(r.list), tombs: clone(r.tombs), savedAt: r.savedAt }; };
-  const sigOf = (reg) => { const r = normalize(reg); return JSON.stringify([r.list.slice().sort((a, b) => (a.id < b.id ? -1 : 1)), Object.keys(r.tombs).sort().map((k) => [k, r.tombs[k]])]); };
+  Pr.toRemote = () => { const r = read(); const o = { v: 1, list: clone(r.list), tombs: clone(r.tombs), savedAt: r.savedAt }; if (r.extra.length) o.extra = clone(r.extra); return o; };
+  const byId = (a, b) => (a.id < b.id ? -1 : 1);
+  const sigOf = (reg) => { const r = normalize(reg); return JSON.stringify([r.list.slice().sort(byId), Object.keys(r.tombs).sort().map((k) => [k, r.tombs[k]]), r.extra.slice().sort(byId)]); };
   Pr.sigOf = sigOf;
   Pr.snapshotHash = () => sigOf(read());
   Pr.raw = () => clone(read());
   Pr.isStored = () => S.get('profiles', null) != null;
   Pr.isDeleted = (id) => !!read().tombs[id];
+  /** Überzählige Kinder (mehr als MAX im Konto/auf anderen Geräten): nicht gespielt, aber nicht verloren. */
+  Pr.overflow = () => read().extra.map((e) => Object.assign({}, e));
+  /** Gibt es gelöschte Kinder (Grabsteine)? */
+  Pr.deletedIds = () => Object.keys(read().tombs);
 
   /* ---------------- Gerätebindung & Auswahl beim Start ---------------- */
   Pr.bound = () => { const b = S.get('profileDevice', null); return typeof b === 'string' && read().list.some((e) => e.id === b) ? b : null; };
@@ -109,11 +146,14 @@
     if (!Pr.get(id)) throw new Error('Profil unbekannt');
     S.set('profileDevice', id);
   };
-  const pickedFlag = () => S.sessionPicked();
+  let memPicked = false; // gewählt in diesem Seitenlauf (auch wenn der Sitzungsspeicher fehlt: nie zweimal fragen)
+  const pickedFlag = () => memPicked || S.sessionPicked();
   Pr.markPicked = function () {
+    memPicked = true;
     let ok = false;
     try { window.sessionStorage.setItem(PICKED, '1'); ok = true; } catch (e) { /* egal */ }
     if (!ok) { try { if (!window.name) window.name = PICKED; } catch (e) { /* egal */ } }
+    try { window.dispatchEvent(new CustomEvent('lt:picked')); } catch (e) { /* egal */ }
   };
   /** „Wer spielt?“ zeigen? Nur bei mehreren Kindern, ohne feste Gerätebindung und einmal je Sitzung. */
   Pr.needPicker = () => Pr.count() > 1 && !Pr.bound() && !pickedFlag();
@@ -157,16 +197,22 @@
     const p = S.get('profile', null);
     if (p && typeof p.name === 'string' && cleanName(p.name)) { e.name = cleanName(p.name); e.u = Date.now(); }
   }
+  /** Erstes Tier, das kein anderes Kind (exceptId) schon hat. */
+  const freeAvatar = (reg, exceptId) => {
+    const used = reg.list.filter((e) => e.id !== exceptId).map((e) => e.avatar);
+    return AVATARS.filter((a) => used.indexOf(a) < 0)[0] || AVATARS[0];
+  };
   Pr.create = function (name, avatar) {
     if (!Pr.canAdd()) throw new Error('Höchstens ' + MAX + ' Kinder');
-    return edit((reg) => {
+    const e = edit((reg) => {
       adoptName(reg);
-      const used = reg.list.map((e) => e.avatar);
-      const free = AVATARS.filter((a) => used.indexOf(a) < 0);
-      const e = { id: newId(reg), name: cleanName(name), avatar: cleanAvatar(avatar, free[0] || AVATARS[reg.list.length % AVATARS.length]), created: Date.now(), u: Date.now() };
+      const taken = reg.list.some((x) => x.avatar === avatar);
+      const e = { id: newId(reg), name: cleanName(name), avatar: AVATARS.indexOf(avatar) >= 0 && !taken ? avatar : freeAvatar(reg, null), created: Date.now(), u: Date.now() };
       reg.list.push(e);
       return Object.assign({}, e);
     });
+    Pr.addHint(e.id);
+    return e;
   };
   Pr.rename = function (id, name) {
     const ok = edit((reg) => {
@@ -187,19 +233,119 @@
     if (Pr.count() < 2) return false;
     return Pr.rename(S.profile(), name);
   };
+  /** Tier ändern; ist es schon vergeben, bekommt das Kind stattdessen ein freies (kein Kind verliert sein Tier). */
   Pr.setAvatar = function (id, avatar) {
     return edit((reg) => {
       const e = reg.list.find((x) => x.id === id);
       if (!e || AVATARS.indexOf(avatar) < 0) return false;
-      e.avatar = avatar; e.u = Date.now();
+      e.avatar = reg.list.some((x) => x.id !== id && x.avatar === avatar) ? freeAvatar(reg, id) : avatar;
+      e.u = Date.now();
       return true;
     });
   };
-  /** Spielstand eines Profils als Datei-Text (wie LT.progress.exportJSON); null, wenn es noch nichts gibt. */
+  /** Nur das Profil (Sterne, Sticker, Lernstand) als Datei-Text (wie LT.progress.exportJSON); null, wenn es noch nichts gibt. */
   Pr.exportData = function (id) {
     const p = id === S.profile() && LT.progress ? LT.progress.profile : S.getFor(id, 'profile', null);
     return p ? JSON.stringify(p, null, 2) : null;
   };
+  /** Dateiformat des kompletten Kind-Standes: { lernwelt: 'kind', v: 2, kid: { id, name, avatar }, exportedAt, keys: { profile, reise, … } }. */
+  const BACKUP = 'kind';
+  /** Schlüssel eines Kindes, die zu seinem Stand gehören (ohne geräteweite und ohne Abgleich-Marker). */
+  const dataKeys = (id) => S.keysFor(id).filter((k) => k !== 'cloudSync');
+  /**
+   * KOMPLETTER Stand eines Kindes als Datei-Text: profile, reise, reise-schule, wissenKarten, ausmalen-*, nlHints …
+   * (alles, was LT.store für dieses Kind hält). null, wenn es noch gar nichts gibt.
+   */
+  Pr.exportFull = function (id) {
+    const active = id === S.profile();
+    if (active) { try { if (LT.progress && LT.progress.flush) LT.progress.flush(); } catch (e) { /* egal */ } }
+    const keys = {};
+    dataKeys(id).sort().forEach((k) => {
+      const v = k === 'profile' && active && LT.progress ? LT.progress.profile : S.getFor(id, k, null);
+      if (v !== null && v !== undefined) keys[k] = v;
+    });
+    if (active && LT.progress && !keys.profile) keys.profile = LT.progress.profile;
+    if (!keys.profile) return null;
+    const e = Pr.get(id) || { id, name: '', avatar: AVATARS[0] };
+    return JSON.stringify({ lernwelt: BACKUP, v: 2, kid: { id: e.id, name: e.name || keys.profile.name || '', avatar: e.avatar }, exportedAt: Date.now(), keys }, null, 2);
+  };
+  /**
+   * Sicherungsdatei lesen: komplett (exportFull) oder das bisherige reine Profil.
+   * Liefert { full, profile, keys, kid }; wirft bei ungültigem Inhalt.
+   */
+  Pr.parseBackup = function (text) {
+    const data = JSON.parse(text);
+    if (!data || typeof data !== 'object') throw new Error('Ungültige Datei');
+    if (data.lernwelt === BACKUP && data.keys && typeof data.keys === 'object') {
+      const p = data.keys.profile;
+      if (!p || typeof p !== 'object' || !p.games) throw new Error('Ungültige Datei');
+      const kid = data.kid && typeof data.kid === 'object' ? { id: String(data.kid.id || ''), name: cleanName(data.kid.name), avatar: data.kid.avatar } : null;
+      return { full: true, profile: p, keys: data.keys, kid };
+    }
+    if (!data.games) throw new Error('Ungültige Datei');
+    return { full: false, profile: data, keys: null, kid: null };
+  };
+  const slug = (t) => String(t || '').toLowerCase().replace(/[^a-z0-9äöüß]+/g, '-').replace(/^-|-$/g, '');
+  Pr.slug = slug;
+  /**
+   * Gehört die Datei erkennbar zu einem ANDEREN Kind als dem aktiven? Nur bei mehreren Kindern.
+   * Inhalt (Kind-Kennung, Name) vor Dateiname. Liefert null (nichts Auffälliges) oder { name, avatar, id?, why }.
+   */
+  Pr.backupOwner = function (parsed, fileName) {
+    if (Pr.count() < 2) return null;
+    const act = Pr.active();
+    const actName = cleanName(act.name).toLowerCase();
+    const list = Pr.list();
+    const byName = (n) => { const k = cleanName(n).toLowerCase(); return k ? list.find((e) => e.name.toLowerCase() === k) : null; };
+    const asOther = (e, why) => ({ id: e.id, name: Pr.label(e), avatar: e.avatar, why });
+    if (parsed && parsed.kid && parsed.kid.id) {
+      if (parsed.kid.id !== act.id) {
+        const e = Pr.get(parsed.kid.id) || byName(parsed.kid.name);
+        if (e && e.id !== act.id) return asOther(e, 'inhalt');
+        if (!e && parsed.kid.name && parsed.kid.name.toLowerCase() !== actName) return { id: '', name: parsed.kid.name, avatar: parsed.kid.avatar || '', why: 'inhalt' };
+      }
+      return null; // die Datei sagt ausdrücklich, zu wem sie gehört
+    }
+    const pn = parsed && parsed.profile ? cleanName(parsed.profile.name) : '';
+    if (pn && actName && pn.toLowerCase() !== actName) { const e = byName(pn); return e ? asOther(e, 'inhalt') : { id: '', name: pn, avatar: '', why: 'inhalt' }; }
+    const f = '-' + slug(String(fileName || '').replace(/\.[a-z0-9]+$/i, '')) + '-';
+    if (fileName) {
+      const mine = slug(Pr.label(act));
+      if (!mine || f.indexOf('-' + mine + '-') < 0) {
+        const hit = list.find((e) => e.id !== act.id && slug(Pr.label(e)) && f.indexOf('-' + slug(Pr.label(e)) + '-') >= 0);
+        if (hit) return asOther(hit, 'datei');
+      }
+    }
+    return null;
+  };
+  /** Datei für das AKTIVE Kind einspielen (komplett: alle Schlüssel; bisheriges Profil-Format: nur das Profil). */
+  Pr.applyBackup = function (parsed) {
+    const keep = (k) => k !== 'profile' && k !== 'cloudSync' && !S.isGlobal(k);
+    if (parsed.full) {
+      S.keys().filter(keep).forEach((k) => { if (!(k in parsed.keys)) S.remove(k); });
+      Object.keys(parsed.keys).filter(keep).forEach((k) => S.set(k, parsed.keys[k]));
+    }
+    LT.progress.importJSON(JSON.stringify(parsed.profile));
+    if (parsed.full && LT.reise && LT.reise.reloadState) LT.reise.reloadState();
+    if (Pr.count() > 1) { // das Kind behält seinen Namen aus der Liste (auch wenn die Datei von einem anderen Kind stammt)
+      const mine = Pr.active().name;
+      if (mine) { if (LT.progress.profile.name !== mine) { LT.progress.profile.name = mine; LT.progress.save(true); } } else if (cleanName(LT.progress.profile.name)) Pr.rename(S.profile(), LT.progress.profile.name);
+    }
+  };
+  /** Neues Kind aus gesicherten Schlüsseln anlegen (z. B. gelöschtes Kind aus der Konto-Kopie). Wirft bei voller Liste. */
+  Pr.createFromKeys = function (name, avatar, keys) {
+    const e = Pr.create(name, avatar);
+    Object.keys(keys || {}).forEach((k) => { if (k !== 'cloudSync' && !S.isGlobal(k) && keys[k] !== null && keys[k] !== undefined) S.setFor(e.id, k, keys[k]); });
+    const p = S.getFor(e.id, 'profile', null);
+    if (p && p.name !== e.name && e.name) { p.name = e.name; S.setFor(e.id, 'profile', p); }
+    return e;
+  };
+
+  /* ---------------- Hinweis „Einstellungen prüfen“ für neue Kinder (nur dieses Gerät) ---------------- */
+  Pr.addHint = (id) => { const h = Object.assign({}, S.get('setupHints', null) || {}); h[id] = Date.now(); S.set('setupHints', h); };
+  Pr.clearHint = (id) => { const h = Object.assign({}, S.get('setupHints', null) || {}); if (h[id]) { delete h[id]; if (Object.keys(h).length) S.set('setupHints', h); else S.remove('setupHints'); } };
+  /** Kinder, deren Lernstufe/Tageslimit die Eltern noch prüfen sollen (neueste zuerst). */
+  Pr.hints = () => { const h = S.get('setupHints', null) || {}; return read().list.filter((e) => h[e.id]).sort((a, b) => h[b.id] - h[a.id]).map((e) => Object.assign({}, e)); };
   /**
    * Profil löschen (Rückfragen stellt der Elternbereich): Grabstein in der Liste, lokale Daten weg.
    * Das letzte Kind kann nicht gelöscht werden. Ist es das aktive, muss danach neu geladen werden (Pr.afterRemoveActive).
@@ -213,6 +359,7 @@
       reg.tombs[id] = Date.now();
     });
     if (S.get('profileDevice', null) === id) S.remove('profileDevice');
+    Pr.clearHint(id);
     if (!wasActive) {
       S.removeProfile(id);
       edit((r) => { r.purged[id] = Date.now(); });
@@ -255,14 +402,14 @@
     Object.keys(B.tombs).forEach((id) => { tombs[id] = Math.max(tombs[id] || 0, B.tombs[id]); });
     const byId = {};
     const order = [];
-    A.list.concat(B.list).forEach((e) => {
+    A.list.concat(A.extra, B.list, B.extra).forEach((e) => {
       if (tombs[e.id]) return;
       const cur = byId[e.id];
       if (!cur) { byId[e.id] = Object.assign({}, e); order.push(e.id); return; }
       if (e.u > cur.u || (e.u === cur.u && !cur.name && e.name)) byId[e.id] = Object.assign({}, e, { created: cur.created && e.created ? Math.min(cur.created, e.created) : cur.created || e.created });
       else cur.created = cur.created && e.created ? Math.min(cur.created, e.created) : cur.created || e.created;
     });
-    // Reihenfolge: nach Anlegezeit (p1 = 0 zuerst), stabil
+    // Reihenfolge: nach Anlegezeit (p1 = 0 zuerst), stabil. Mehr als MAX: normalize() behält die ältesten, der Rest wandert nach extra.
     const list = order.map((id) => byId[id]).sort((x, y) => x.created - y.created);
     return normalize({ list, tombs, purged: A.purged, cpurged: A.cpurged, savedAt: Math.max(A.savedAt, B.savedAt) });
   };

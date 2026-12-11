@@ -212,6 +212,145 @@ module.exports = async function profilesCloud(env) {
     await r.context().close();
   }
 
+  /* ---------- Zweitgerät: nie raten, wer spielt (Kernszenario: 2 Geräte, 2 Kinder, ein Konto) ---------- */
+  {
+    // Konto: beide Kinder, Kind 1 hat 101 Sterne. Gerät B ist frisch, kennt nur „p1“, niemand hat gewählt.
+    const P1_DOCS = /^data\/users\/u1\/(state|s-|backup-|b\d)/;
+    const b = await device({ srv: afterA.srv, local: {}, picked: false });
+    const ok = await waitFor(b, () => LT.app.screen === 'who');
+    const r = await b.evaluate(() => ({ screen: LT.app.screen, n: LT.profiles.count(), picker: LT.profiles.needPicker(), active: LT.profiles.activeId() }));
+    add('Zweitgerät: die Kinderliste kommt aus dem Konto → „Wer spielt?“ erscheint noch vor dem Spielen (nicht die Weltkarte von Kind 1)', ok && r.screen === 'who' && r.n === 2 && r.picker, JSON.stringify(r));
+    // auch wenn etwas nachläuft: das Gerät schreibt nichts von p1 ins Konto
+    await b.evaluate(() => LT.progress.setStars(LT.progress.profile.stars + 3)); // schlimmster Fall: trotzdem eine Änderung an p1
+    await b.waitForTimeout(700);
+    const wr = await writesTo(b, P1_DOCS);
+    const srvB = await b.evaluate(() => window.__srv['data/users/u1/state'].stars);
+    add('Zweitgerät vor der Wahl: im Konto wird nichts von Kind 1 überschrieben (kein Schreiben auf state/s-*/backup-*, Sterne bleiben 101)', !wr.length && srvB === 101, wr.join() + ' ' + srvB);
+    const held = await b.evaluate(() => LT.cloud.stats.held || 0);
+    add('Zweitgerät vor der Wahl: die Änderung wird zurückgehalten (nicht verworfen)', held >= 1, String(held));
+    // Kind 2 tippt sein Tier: Neuladen als Kind 2, es hängt nichts an Kind 1
+    await b.evaluate(() => { window.__before = 1; });
+    await b.click('.who-card[data-profile="pk2"]');
+    await b.waitForFunction(() => !window.__before && window.LT && window.LT.app && document.querySelector('#app').children.length, null, { timeout: 8000 });
+    const r2 = await b.evaluate(() => ({ active: LT.profiles.activeId(), stars: LT.progress.profile.stars, picker: LT.profiles.needPicker(), screen: LT.app.screen }));
+    add('Zweitgerät: Kind 2 wählt sein Tier → spielt als Kind 2 mit eigenem, leerem Stand (nicht die Sterne von Kind 1)', r2.active === 'pk2' && r2.stars === 0 && !r2.picker && r2.screen === 'home', JSON.stringify(r2));
+    await b.context().close();
+  }
+  {
+    // Die Liste trifft ein, während das Kind schon im Spiel ist: nicht unterbrechen; bei der Rückkehr zur Weltkarte erst „Wer spielt?“
+    const base = Object.assign({}, afterA.srv);
+    const reg0 = base[U + 'profiles'];
+    delete base[U + 'profiles'];
+    const local1 = Object.assign({}, afterA.local);
+    delete local1.profiles; delete local1.profileActive; delete local1.profileDevice;
+    const g = await device({ srv: base, local: local1, picked: false });
+    const r0 = await g.evaluate(() => ({ n: LT.profiles.count(), screen: LT.app.screen, picker: LT.profiles.needPicker() }));
+    await g.evaluate(() => { LT.app.showArea(LT.areas[0].id); });
+    await g.evaluate((reg) => { window.__srv['data/users/u1/profiles'] = reg; return LT.cloud.syncProfiles(); }, reg0);
+    await waitFor(g, () => LT.profiles.count() === 2);
+    const mid = await g.evaluate(() => ({ screen: LT.app.screen, picker: LT.profiles.needPicker() }));
+    add('Liste trifft im Spiel ein: das Kind wird nicht unterbrochen, aber vermerkt, dass noch nicht gewählt wurde', r0.n === 1 && r0.screen === 'home' && !r0.picker && mid.screen === 'area' && mid.picker, JSON.stringify([r0, mid]));
+    await g.evaluate(() => LT.progress.setStars(160)); // im Spiel gesammelt (Kind unbekannt)
+    await g.waitForTimeout(700);
+    const wr = await writesTo(g, /^data\/users\/u1\/(state|s-|backup-|b\d)/);
+    const stars = await g.evaluate(() => window.__srv['data/users/u1/state'].stars);
+    add('… bis zur Wahl bleibt der Stand von Kind 1 im Konto unverändert (101 Sterne, nichts geschrieben)', !wr.length && stars === 101, wr.join() + ' ' + stars);
+    await g.evaluate(() => LT.app.showHome());
+    const back = await g.evaluate(() => LT.app.screen);
+    add('… zurück auf der Weltkarte erscheint erst „Wer spielt?“', back === 'who', back);
+    await g.click('.who-card[data-profile="p1"]'); // es war doch Kind 1
+    const ok = await waitFor(g, () => window.__srv['data/users/u1/state'].stars === 160);
+    const r2 = await g.evaluate(() => ({ screen: LT.app.screen, picker: LT.profiles.needPicker() }));
+    add('… Kind 1 bestätigt: weiter zur Weltkarte, die zurückgehaltene Änderung wird jetzt gesichert (160 Sterne)', ok && r2.screen === 'home' && !r2.picker, JSON.stringify(r2));
+    await g.context().close();
+  }
+  {
+    // Gerät fest zugeordnet: kein „Wer spielt?“, nichts wird zurückgehalten
+    const f = await device({ srv: afterA.srv, local: { profiles: REG2, profileDevice: 'p1', profile: afterA.local.profile }, picked: false });
+    await f.evaluate(() => LT.progress.setStars(LT.progress.profile.stars + 1));
+    const ok = await waitFor(f, () => window.__srv['data/users/u1/state'].stars === 102);
+    const sc = await f.evaluate(() => LT.app.screen);
+    add('Gerät fest zugeordnet: kein „Wer spielt?“ und der Stand wird normal gesichert', ok && sc === 'home', sc);
+    await f.context().close();
+  }
+
+  /* ---------- Gelöschtes Kind wiederherstellen (Konto-Kopie) ---------- */
+  {
+    // Kind 2 hat Reise & Forscherbuch; Gerät A löscht es → Konto behält EINE Kopie; Wiederherstellen legt ein NEUES Kind an
+    const full = {
+      'p:pk2:profile': profileWith(40, 9000, { name: 'Ben' }),
+      'p:pk2:reise': { done: { a: 1, b: 1 }, chests: {}, intros: {}, tries: {} }, 'p:pk2:wissenKarten': { x: [1] }, 'p:pk2:ausmalen-fisch': { fills: { a: '#f00' }, t: 1 },
+    };
+    // Kind 2 spielt auf einem Gerät mit allem, was dazugehört → der Konto-Stand enthält Reise, Forscherbuch, Ausmalbild
+    const c = await device({ srv: afterA.srv, local: Object.assign({ profiles: REG2, profileActive: 'pk2' }, full), picked: true });
+    await waitFor(c, () => { const m = window.__srv['data/users/u1/pk2.state']; return !!m && m.stars === 40; });
+    const full2 = await snap(c);
+    await c.context().close();
+    const a = await device({ srv: full2.srv, local: Object.assign({ profile: profileWith(101, 5000, { name: 'Mia' }), profiles: REG2 }, full), picked: true });
+    await a.evaluate(() => { LT.profiles.remove('pk2'); return LT.cloud.syncProfiles(); });
+    const list = await a.evaluate(() => LT.cloud.listDeleted());
+    add('Gelöschtes Kind: Konto-Kopie wird aufgelistet (Name, Sterne, Zeit)', list.length === 1 && list[0].id === 'pk2' && list[0].stars === 40 && list[0].name === 'Ben', JSON.stringify(list));
+    await a.evaluate(() => LT.app.showParents('settings'));
+    const btn = await a.evaluate(() => !!document.querySelector('[data-kid-restore]'));
+    add('Elternbereich: „Gelöschtes Kind wiederherstellen“ erscheint (Konto vorhanden, Kopie da)', btn);
+    await a.click('[data-kid-restore]');
+    await a.waitForSelector('[data-deleted="pk2"]');
+    const label = await a.evaluate(() => document.querySelector('[data-deleted="pk2"]').textContent);
+    await a.click('[data-deleted="pk2"]');
+    await a.waitForSelector('.overlay.ask');
+    await a.evaluate(() => Array.from(document.querySelectorAll('.overlay.ask .p-btn')).find((b) => b.textContent === 'Wiederherstellen').click());
+    await a.waitForFunction(() => LT.profiles.count() === 2, null, { timeout: 5000 });
+    await a.waitForSelector('.overlay.ask');
+    await a.evaluate(() => Array.from(document.querySelectorAll('.overlay.ask .p-btn')).find((b) => b.textContent === 'Später').click());
+    const r = await a.evaluate(() => {
+      const e = LT.profiles.list().find((x) => x.name === 'Ben');
+      return { e, id: e && e.id, reise: e && LT.store.getFor(e.id, 'reise', null), cards: e && LT.store.getFor(e.id, 'wissenKarten', null), art: e && LT.store.getFor(e.id, 'ausmalen-fisch', null), stars: e && LT.store.getFor(e.id, 'profile', null).stars, old: LT.profiles.isDeleted('pk2'), tag: !!e && !!e.avatar, hint: LT.profiles.hints().map((x) => x.name) };
+    });
+    add('Wiederherstellen: kommt als NEUES Kind zurück (neue Id, Grabstein bleibt) mit Sternen, Reise, Forscherbuch, Ausmalbild', r.e && r.id !== 'pk2' && r.stars === 40 && r.reise && r.reise.done.a === 1 && r.cards && r.cards.x && r.art && r.art.fills.a === '#f00' && r.old, JSON.stringify(r));
+    add('Wiederherstellen: Liste nennt Name und Sterne; neues Kind bekommt den Hinweis „Einstellungen prüfen“', /Ben/.test(label) && /40 Sterne/.test(label) && r.hint.join() === 'Ben', label + ' ' + r.hint);
+    await a.context().close();
+  }
+  {
+    // ohne gelöschtes Kind kein Knopf; Konto ohne Kopie → ehrliche Meldung
+    const a = await device({ local: { profile: profileWith(5, 100, { name: 'Mia' }), profiles: REG2 }, picked: true });
+    await a.evaluate(() => LT.app.showParents('settings'));
+    const none = await a.evaluate(() => !document.querySelector('[data-kid-restore]'));
+    add('Elternbereich ohne gelöschtes Kind: kein „Gelöschtes Kind wiederherstellen“', none);
+    // Grabstein ohne Kopie (Kind hatte nie etwas im Konto)
+    await a.evaluate(() => { LT.profiles.remove('pk2'); return LT.cloud.syncProfiles(); });
+    await a.evaluate(() => LT.app.showParents('settings'));
+    await a.click('[data-kid-restore]');
+    await a.waitForSelector('.toast');
+    const t = await a.evaluate(() => document.querySelector('.toast').textContent);
+    add('Gelöschtes Kind ohne Konto-Kopie: ehrliche Meldung „keine Sicherheitskopie“, nichts angelegt', /keine Sicherheitskopie/.test(t) && (await a.evaluate(() => LT.profiles.count())) === 1, t);
+    // Löschdialog mit Konto: Wahrheit über die Kopie
+    await a.evaluate(() => { LT.profiles.create('Zoe'); LT.app.showParents('settings'); });
+    const zid = await a.evaluate(() => LT.profiles.list()[1].id);
+    await a.click(`[data-kid-delete="${zid}"]`);
+    await a.waitForSelector('.overlay.ask');
+    const s1 = await a.evaluate(() => document.querySelector('.overlay.ask').textContent);
+    await a.evaluate(() => Array.from(document.querySelectorAll('.overlay.ask .p-btn')).find((x) => x.textContent === 'Weiter').click());
+    await a.waitForTimeout(150);
+    const s2 = await a.evaluate(() => document.querySelector('.overlay.ask').textContent);
+    add('Löschdialog (mit Konto): nennt die Datei mit dem kompletten Stand und die letzte Konto-Kopie samt „Gelöschtes Kind wiederherstellen“', /kompletten Stand/.test(s1) && /Sicherheitskopie/.test(s2) && /Gelöschtes Kind wiederherstellen/.test(s2) && !/Ohne Konto/.test(s2), s1 + ' || ' + s2);
+    await a.context().close();
+  }
+  {
+    // Rückfragen im Konto-Bereich nennen Name + Tier
+    const a = await device({ srv: afterA.srv, local: { profile: profileWith(101, afterA.srv[U + 'state'].savedAt, { name: 'Mia' }), profiles: REG2 }, picked: true });
+    await a.evaluate(() => LT.app.showParents('settings'));
+    const texts = [];
+    for (const label of ['☁️ Aus dem Konto laden', '🗑 Alles zurücksetzen']) {
+      await a.evaluate((l) => Array.from(document.querySelectorAll('.p-btn')).find((b) => b.textContent === l).click(), label);
+      await a.waitForSelector('.overlay.ask');
+      texts.push(await a.evaluate(() => document.querySelector('.overlay.ask .ask-text').textContent));
+      await a.evaluate(() => Array.from(document.querySelectorAll('.overlay.ask .p-btn')).find((b) => b.textContent === 'Abbrechen').click());
+      await a.waitForTimeout(100);
+    }
+    add('Rückfragen „Aus dem Konto laden“ und „Alles löschen“ nennen Name und Tier des Kindes', /🦊 Mia/.test(texts[0]) && /🦊 Mia/.test(texts[1]), texts.join(' || '));
+    await a.context().close();
+  }
+
   add('keine Seitenfehler', !errs.length, errs.slice(0, 2).join(' | '));
   return out;
 };

@@ -64,7 +64,7 @@
   });
   if (TEST && LT.config.cloud && typeof LT.config.cloud === 'object') Object.assign(cfg, LT.config.cloud); // Tests: window.LT = { config: { cloud: {…} } } vor dem Laden
   /** Schlüssel, die nicht ins Konto gehören (gerätebezogen) bzw. nur Verwaltung sind. */
-  const EXCLUDE = ['voiceName', 'naturalVoiceOn', 'cloudSync', 'profiles', 'profileActive', 'profileDevice'];
+  const EXCLUDE = ['voiceName', 'naturalVoiceOn', 'cloudSync', 'profiles', 'profileActive', 'profileDevice', 'setupHints'];
   const MARK = 'lt-cloud';
 
   /* ---------------- Zustand ---------------- */
@@ -176,7 +176,7 @@
   C._progress = progressValue;
   /** Kurzdaten aus einem Stand-Text (für Kopf/Sicherheitskopie): { stars, progress } oder null. */
   function summarize(payload) {
-    try { const k = JSON.parse(payload).keys || {}; return { stars: Math.max(0, Number((k.profile || {}).stars) || 0), progress: progressValue(k) }; } catch (e) { return null; }
+    try { const k = JSON.parse(payload).keys || {}; return { stars: Math.max(0, Number((k.profile || {}).stars) || 0), progress: progressValue(k), name: String((k.profile || {}).name || '').slice(0, 20) }; } catch (e) { return null; }
   }
   /** Lokaler Stand als { payload, hash, stamp, fresh, keys, progress }. */
   function localSnapshot() {
@@ -352,7 +352,9 @@
     const ids = chunks.map((_, i) => 'b' + t + '-' + i);
     for (let i = 0; i < chunks.length; i++) await putDoc(run, ids[i], { i, s: chunks[i], t }, p);
     const sum = summarize(payload) || {};
-    await putDoc(run, 'backup-' + t, { v: 1, kind, savedAt: savedAt || 0, hash, bytes: bytes(payload), parts: ids, writtenAt: t, stars: sum.stars, progress: sum.progress }, p);
+    const head = { v: 1, kind, savedAt: savedAt || 0, hash, bytes: bytes(payload), parts: ids, writtenAt: t, stars: sum.stars, progress: sum.progress };
+    if (kind === 'deleted' && sum.name) head.name = sum.name; // Name des gelöschten Kindes (für „Gelöschtes Kind wiederherstellen“)
+    await putDoc(run, 'backup-' + t, head, p);
     stats.backups++;
     const old = heads.slice(0, Math.max(0, heads.length + 1 - keep));
     for (const h of old) {
@@ -425,6 +427,8 @@
       stats.purged = (stats.purged || 0) + 1;
     }
   }
+  /** Mehrere Kinder und noch keine Wahl in dieser Sitzung (Gerät nicht fest zugeordnet): Wer spielt, ist offen. */
+  const unconfirmedKid = () => !!LT.profiles && LT.profiles.needPicker();
   const regDirty = () => !!LT.profiles && regKnown !== LT.profiles.snapshotHash();
   /** Abschnitt „Kinder-Liste“ eines Abgleichs: Fehler hier dürfen den Stand-Abgleich nicht verhindern. */
   async function regPhase() {
@@ -543,6 +547,14 @@
       setState({ phase: 'ok', syncedAt: Date.now(), message: '' });
       return 'ok';
     }
+    if (d.action === 'push' && unconfirmedKid()) {
+      // Mehrere Kinder, in dieser Sitzung hat noch niemand „Wer spielt?“ beantwortet: dieses Gerät weiß nicht, welches Kind spielt
+      // (z. B. frisches Zweitgerät, die Kinderliste kam erst eben aus dem Konto). Bis dahin nie schreiben – sonst landen die
+      // Sterne des falschen Kindes im Stand von Kind 1. Nach der Wahl (lt:picked) holt der nächste Abgleich es nach.
+      stats.held = (stats.held || 0) + 1;
+      if (state.phase === 'loading') setState({ phase: 'ok', syncedAt: Date.now(), message: '' });
+      return state.phase;
+    }
     if (d.action === 'push') {
       // Schutz: ein frisches Profil überschreibt nie einen vorhandenen Konto-Stand
       if (local.fresh && !server.empty) { setState({ phase: 'ok', syncedAt: Date.now() }); return 'ok'; }
@@ -623,6 +635,46 @@
         .sort((a, b) => b.at - a.at)
         .slice(0, cfg.keepBackups);
     });
+  };
+  /**
+   * Gelöschte Kinder, von denen im Konto noch eine letzte Sicherheitskopie liegt (neueste zuerst):
+   * [{ id, backup, at, stars, name }]. Nur Kinder, deren Konto-Dokumente schon aufgeräumt wurden (dann ist die Kopie die einzige).
+   */
+  C.listDeleted = async function () {
+    if (!started || !LT.profiles || !(await connect())) return [];
+    const reg = LT.profiles.raw();
+    const ids = Object.keys(reg.tombs).filter((id) => reg.cpurged[id]);
+    if (!ids.length) return [];
+    return timed(async (run) => {
+      const out = [];
+      for (const id of ids) {
+        const docs = await listDocs(run, id);
+        if (!docs) throw new Error('keine Antwort');
+        const heads = docs.filter((d) => /^backup-\d+$/.test(d.id)).sort((a, b) => a.id.localeCompare(b.id, 'en', { numeric: true }));
+        if (!heads.length) continue;
+        const h = heads[heads.length - 1];
+        out.push({ id, backup: h.id, at: Number(h.data.writtenAt) || Number(h.id.slice(7)) || 0, stars: h.data.stars == null ? null : Number(h.data.stars), name: String(h.data.name || '') });
+      }
+      return out.sort((a, b) => b.at - a.at);
+    });
+  };
+  /** Stand eines gelöschten Kindes aus seiner Konto-Kopie lesen: { name, keys } (Einspielen macht der Elternbereich als NEUES Kind). */
+  C.readDeleted = async function (id, backup) {
+    if (!started || !(await connect())) throw new Error('nicht verbunden');
+    if (!/^backup-\d+$/.test(String(backup)) || !LT.profiles || !LT.profiles.isDeleted(id)) throw new Error('Sicherheitskopie unbekannt');
+    const payload = await timed(async (run) => {
+      const snap = await readDoc(run, backup, id);
+      if (!snap.exists) throw new Error('Sicherheitskopie fehlt');
+      const meta = snap.data() || {};
+      if (!meta.hash || !Array.isArray(meta.parts)) throw new Error('Sicherheitskopie unlesbar');
+      return readParts(run, meta, id);
+    });
+    let data;
+    try { data = JSON.parse(payload); } catch (e) { data = null; }
+    if (!validState(data)) throw new Error('Sicherheitskopie unlesbar');
+    const keys = {};
+    Object.keys(data.keys).filter(included).forEach((k) => { keys[k] = data.keys[k]; });
+    return { name: String((keys.profile || {}).name || ''), keys };
   };
   /** Sicherheitskopie wiederherstellen (Rückfrage stellt der Elternbereich). */
   C.restoreBackup = function (id) {
@@ -772,6 +824,7 @@
     });
     document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') flushNow(); });
     window.addEventListener('pagehide', flushNow);
+    window.addEventListener('lt:picked', () => schedule()); // Kind gewählt: zurückgehaltene Änderungen jetzt sichern
     return sync('start').then((r) => { clearMark(); return r; });
   };
   /** Knopf „Jetzt sichern“. */

@@ -105,6 +105,193 @@ module.exports = async function profiles(env) {
     await page.context().close();
   }
 
+  /* ---------- Liste: Obergrenze beim Vereinigen, stabile Id, eindeutige Tiere ---------- */
+  {
+    const page = await open(env);
+    const r = await page.evaluate(() => {
+      const Pr = LT.profiles;
+      const AV = Pr.AVATARS;
+      const E = (id, name, created, avatar) => ({ id, name, avatar: avatar || AV[parseInt(id.slice(2), 10) % 12 || 0], created, u: created });
+      const o = {};
+      // Gerät A: 4 Kinder, Gerät B: 4 andere Kinder (p1 gemeinsam) → 7 verschiedene
+      const A = { list: [E('p1', 'Eins', 0, AV[0]), E('pa1', 'A1', 10, AV[1]), E('pa2', 'A2', 20, AV[2]), E('pa3', 'A3', 30, AV[3])], tombs: {} };
+      const B = { list: [E('p1', 'Eins', 0, AV[0]), E('pb1', 'B1', 15, AV[4]), E('pb2', 'B2', 25, AV[5]), E('pb3', 'B3', 35, AV[6])], tombs: {} };
+      const m = Pr.merge(A, B);
+      o.keep = m.list.map((e) => e.id).join();
+      o.extra = (m.extra || []).map((e) => e.id).join();
+      o.max = m.list.length <= Pr.MAX;
+      // gleiches Ergebnis in beide Richtungen (beide Geräte sehen dasselbe)
+      const m2 = Pr.merge(B, A);
+      o.sym = Pr.sigOf(m) === Pr.sigOf(m2);
+      // nichts geht verloren: Konto-Format enthält die Überzähligen
+      Pr.applyMerged(m);
+      const rem = Pr.toRemote();
+      o.remote = rem.list.length + '+' + (rem.extra || []).length;
+      o.overflow = Pr.overflow().map((e) => e.id).join();
+      o.count = Pr.count();
+      o.canAdd = Pr.canAdd();
+      // Löschen eines Kindes lässt den ältesten Überzähligen nachrücken
+      Pr.remove('pa1');
+      o.after = Pr.list().map((e) => e.id).join() + '|' + Pr.overflow().map((e) => e.id).join();
+      // über das Konto-Format hin und zurück (anderes Gerät) bleibt die Menge gleich
+      const back = Pr.merge(Pr.raw(), rem);
+      o.roundtrip = back.list.length + back.extra.length;
+      return o;
+    });
+    add('Vereinigen: Obergrenze 6 gilt auch hier – die ältesten (created) bleiben, die übrigen liegen in „extra“', r.keep === 'p1,pa1,pb1,pa2,pb2,pa3' && r.extra === 'pb3' && r.max, JSON.stringify(r));
+    add('Vereinigen: Ergebnis ist von der Reihenfolge unabhängig (beide Geräte sehen dasselbe)', r.sym, JSON.stringify(r));
+    add('Überzählige gehen nicht verloren: im Konto-Format, als Hinweis abrufbar; kein weiteres Kind anlegbar', r.remote === '6+1' && r.overflow === 'pb3' && r.count === 6 && !r.canAdd, JSON.stringify(r));
+    add('Nach dem Löschen eines Kindes rückt der älteste Überzählige nach (nie 7 sichtbar)', r.after === 'p1,pb1,pa2,pb2,pa3,pb3|' && r.roundtrip >= 5, JSON.stringify(r));
+    await page.context().close();
+  }
+  {
+    const page = await open(env);
+    const r = await page.evaluate(() => {
+      const Pr = LT.profiles;
+      const o = {};
+      // alle Kinder gelöscht (zwei Geräte löschen gleichzeitig verschiedene): Ersatzkind hat auf jedem Gerät und nach jedem Neuladen dieselbe Id
+      const a = { list: [], tombs: { p1: 1700000000000, pk2: 1700000005000 } };
+      const m1 = Pr.merge(a, null), m2 = Pr.merge({ list: [], tombs: { pk2: 1700000005000, p1: 1700000000000 } }, null);
+      o.id1 = m1.list[0].id; o.id2 = m2.list[0].id;
+      o.valid = /^p[0-9a-z]{1,10}$/.test(o.id1) && o.id1 !== 'p1' && !a.tombs[o.id1];
+      o.count = m1.list.length;
+      LT.store.set('profiles', a);
+      Pr._reset();
+      o.read1 = Pr.list()[0].id;
+      Pr._reset();
+      o.read2 = Pr.list()[0].id;
+      // ohne Grabstein p1 bleibt es p1
+      o.plain = Pr.merge({ list: [], tombs: {} }, null).list[0].id;
+      return o;
+    });
+    add('leere Liste mit gelöschtem p1: Ersatz-Id ist stabil (gleich auf jedem Gerät, nach jedem Neuladen), gültig und nicht gelöscht', r.id1 === r.id2 && r.id1 === r.read1 && r.read1 === r.read2 && r.valid && r.count === 1, JSON.stringify(r));
+    add('leere Liste ohne Grabstein: weiter Standardprofil p1', r.plain === 'p1', JSON.stringify(r));
+    await page.context().close();
+  }
+  {
+    const page = await open(env);
+    const r = await page.evaluate(() => {
+      const Pr = LT.profiles;
+      const AV = Pr.AVATARS;
+      const E = (id, name, created, avatar) => ({ id, name, avatar, created, u: created });
+      const o = {};
+      // zwei Geräte vergeben dasselbe Tier: das ältere Kind behält es, das jüngere bekommt ein freies – auf beiden Seiten gleich
+      const A = { list: [E('p1', 'Mia', 0, '🦊'), E('pa', 'Ann', 10, '🐻')], tombs: {} };
+      const B = { list: [E('p1', 'Mia', 0, '🦊'), E('pb', 'Ben', 20, '🐻')], tombs: {} };
+      const m = Pr.merge(A, B), m2 = Pr.merge(B, A);
+      o.av = m.list.map((e) => e.id + e.avatar).join();
+      o.unique = new Set(m.list.map((e) => e.avatar)).size === 3;
+      o.sym = Pr.sigOf(m) === Pr.sigOf(m2);
+      o.kept = m.list.find((e) => e.id === 'pa').avatar === '🐻' && m.list.find((e) => e.id === 'pb').avatar !== '🐻';
+      // Anlegen mit vergebenem Tier → freies; Tier ändern auf ein vergebenes → freies (nie dem anderen Kind wegnehmen)
+      Pr.applyMerged(m);
+      const c = Pr.create('Cleo', '🦊');
+      o.createTaken = c.avatar !== '🦊' && Pr.AVATARS.indexOf(c.avatar) >= 0;
+      const first = Pr.get('p1').avatar;
+      Pr.setAvatar(c.id, first);
+      o.setTaken = Pr.get(c.id).avatar !== first && Pr.get('p1').avatar === first;
+      Pr.setAvatar(c.id, '🦄');
+      o.setFree = Pr.get(c.id).avatar === '🦄';
+      o.allUnique = new Set(Pr.list().map((e) => e.avatar)).size === Pr.count();
+      // beschädigte Liste mit doppelten Tieren wird beim Lesen bereinigt
+      LT.store.set('profiles', { list: [E('p1', 'A', 0, '🐱'), E('pz', 'B', 5, '🐱'), E('py', 'C', 6, '🐱')], tombs: {} });
+      Pr._reset();
+      o.stored = new Set(Pr.list().map((e) => e.avatar)).size === 3 && Pr.list()[0].avatar === '🐱';
+      return o;
+    });
+    add('Tiere eindeutig beim Vereinigen: das ältere Kind behält sein Tier, das jüngere bekommt ein freies (beide Geräte gleich)', r.unique && r.kept && r.sym, JSON.stringify(r));
+    add('Tiere eindeutig beim Anlegen und Ändern (vergebenes Tier → freies, nie einem anderen Kind weggenommen) und beim Lesen', r.createTaken && r.setTaken && r.setFree && r.allUnique && r.stored, JSON.stringify(r));
+    await page.context().close();
+  }
+
+  /* ---------- Export des KOMPLETTEN Standes, Import (auch das bisherige reine Profil) ---------- */
+  {
+    const reg = registry([entry('p1', 'Mia', '🐰', 0), entry('pb2', 'Ben', '🐻', 5)]);
+    const bens = {
+      'p:pb2:profile': kid(20, { name: 'Ben' }), 'p:pb2:reise': { done: { x: 1, y: 1 }, chests: { c: 1 }, intros: {}, tries: {} }, 'p:pb2:reise-schule': { done: { s: 1 }, chests: {}, intros: {}, tries: {} },
+      'p:pb2:wissenKarten': { tiere: [1, 2] }, 'p:pb2:ausmalen-fisch': { fills: { a: '#f00' }, t: 3 }, 'p:pb2:nlHints': { a: 1 }, 'p:pb2:cloudSync': { uid: 'u', hash: 'h' },
+    };
+    const page = await open(env, { local: Object.assign({ profile: kid(50, { name: 'Mia' }), profiles: reg, 'reise': { done: { m: 1 }, chests: {}, intros: {}, tries: {} } }, bens), picked: true });
+    const r = await page.evaluate(() => {
+      const Pr = LT.profiles, o = {};
+      const full = JSON.parse(Pr.exportFull('pb2'));
+      o.fmt = full.lernwelt === 'kind' && full.v === 2 && full.kid.id === 'pb2' && full.kid.name === 'Ben';
+      o.keys = Object.keys(full.keys).sort().join();
+      o.noSync = !('cloudSync' in full.keys);
+      o.other = JSON.parse(Pr.exportFull('p1')).keys.reise.done.m === 1;
+      o.legacy = JSON.parse(Pr.exportData('pb2')).stars === 20 && !('keys' in JSON.parse(Pr.exportData('pb2')));
+      o.none = Pr.exportFull('pnone') === null;
+      // Datei von Ben in ein neues Kind einspielen (Löschen → neu anlegen → laden)
+      const text = Pr.exportFull('pb2');
+      const parsed = Pr.parseBackup(text);
+      o.parsedFull = parsed.full && parsed.kid.id === 'pb2' && !!parsed.keys.reise;
+      const e = Pr.create('Neu', '🐼');
+      LT.store.useProfile(e.id); // wie nach dem Wechsel (ohne Neuladen)
+      LT.progress.load();
+      Pr.applyBackup(parsed);
+      o.restored = LT.progress.profile.stars === 20 && LT.store.get('reise').done.y === 1 && LT.store.get('reise-schule').done.s === 1 && LT.store.get('wissenKarten').tiere.length === 2 && LT.store.get('ausmalen-fisch').fills.a === '#f00' && LT.store.get('nlHints').a === 1;
+      o.name = LT.progress.profile.name; // das Kind behält seinen Namen aus der Liste
+      o.cloudSync = LT.store.get('cloudSync', null);
+      o.p1Intact = LT.store.getFor('p1', 'profile').stars === 50 && LT.store.getFor('p1', 'reise').done.m === 1 && LT.store.getFor('pb2', 'profile').stars === 20;
+      // bisheriger Profil-Export (nur Profil) wird weiter gelesen und lässt die übrigen Schlüssel in Ruhe
+      LT.store.set('wissenKarten', { z: [9] });
+      const legacy = Pr.parseBackup(JSON.stringify(kidLegacy()));
+      o.legacyParsed = !legacy.full && legacy.profile.stars === 7;
+      Pr.applyBackup(legacy);
+      o.legacyApplied = LT.progress.profile.stars === 7 && LT.store.get('wissenKarten').z[0] === 9 && LT.store.get('reise').done.x === 1;
+      let bad = 0;
+      ['{}', '[]', 'x', JSON.stringify({ lernwelt: 'kind', keys: { profile: {} } }), JSON.stringify({ lernwelt: 'kind', keys: {} })].forEach((t) => { try { Pr.parseBackup(t); } catch (x) { bad++; } });
+      o.bad = bad;
+      return o;
+      function kidLegacy() { return { version: 1, name: 'Fremd', stars: 7, stickers: [], games: { zaehlen: {} }, daily: {}, savedAt: 1 }; }
+    });
+    add('Export komplett: profile, reise, reise-schule, wissenKarten, ausmalen-*, nlHints (ohne Abgleich-Marker), Kennung des Kindes', r.fmt && r.keys === 'ausmalen-fisch,nlHints,profile,reise,reise-schule,wissenKarten' && r.noSync && r.other && r.none, JSON.stringify(r));
+    add('Import komplett: alle Schlüssel kommen wieder (Sterne, Reise, Schul-Reise, Forscherbuch, Ausmalbild, Hinweise); das Kind behält seinen Namen; andere Kinder unberührt', r.parsedFull && r.restored && r.name === 'Neu' && r.p1Intact && r.cloudSync === null, JSON.stringify(r));
+    add('Rückwärtskompatibel: bisheriger reiner Profil-Export wird gelesen (exportData bleibt), übrige Schlüssel bleiben unverändert; ungültige Dateien werden abgelehnt', r.legacy && r.legacyParsed && r.legacyApplied && r.bad === 5, JSON.stringify(r));
+    await page.context().close();
+  }
+  {
+    // Datei gehört erkennbar zu einem anderen Kind
+    const reg = registry([entry('p1', 'Mia', '🐰', 0), entry('pb2', 'Ben', '🐻', 5)]);
+    const page = await open(env, { local: { profile: kid(5, { name: 'Mia' }), profiles: reg }, picked: true });
+    const r = await page.evaluate(() => {
+      const Pr = LT.profiles, o = {};
+      const full = (id, name) => Pr.parseBackup(JSON.stringify({ lernwelt: 'kind', v: 2, kid: { id, name, avatar: '🐻' }, keys: { profile: { games: {}, stars: 1, name } } }));
+      const legacy = (name) => Pr.parseBackup(JSON.stringify({ games: {}, stars: 1, name }));
+      o.sameKid = Pr.backupOwner(full('p1', 'Mia'), 'x.json');
+      o.otherId = Pr.backupOwner(full('pb2', 'Ben'), 'lernwelt-fortschritt-mia-2026-01-01.json');
+      o.unknownKid = Pr.backupOwner(full('pxx', 'Cleo'), null);
+      o.legacyName = Pr.backupOwner(legacy('Ben'), null);
+      o.legacySame = Pr.backupOwner(legacy('Mia'), 'lernwelt-fortschritt-2026.json');
+      o.legacyNone = Pr.backupOwner(legacy(''), 'lernwelt-fortschritt-2026.json');
+      o.fileOther = Pr.backupOwner(legacy(''), 'lernwelt-fortschritt-ben-2026-12-11.json');
+      o.fileMine = Pr.backupOwner(legacy(''), 'lernwelt-fortschritt-mia-2026-12-11.json');
+      o.fileBoth = Pr.backupOwner(legacy(''), 'lernwelt-fortschritt-mia-ben-2026-12-11.json');
+      return o;
+    });
+    add('Datei-Prüfung: gleiches Kind / kein Hinweis → keine Warnung', !r.sameKid && !r.legacySame && !r.legacyNone && !r.fileMine && !r.fileBoth, JSON.stringify(r));
+    add('Datei-Prüfung: Inhalt (Kind-Kennung, Name) oder Dateiname weist auf ein anderes Kind → Warnung mit Name', r.otherId && r.otherId.name === 'Ben' && r.unknownKid && r.unknownKid.name === 'Cleo' && r.legacyName && r.legacyName.name === 'Ben' && r.fileOther && r.fileOther.name === 'Ben' && r.fileOther.why === 'datei', JSON.stringify(r));
+    await page.context().close();
+  }
+  {
+    // Hinweis „Einstellungen prüfen“ für neue Kinder (nur dieses Gerät, nicht im Konto-Stand)
+    const page = await open(env, { local: { profile: kid(5, { name: 'Mia' }) } });
+    const r = await page.evaluate(() => {
+      const Pr = LT.profiles, o = {};
+      const e = Pr.create('Ben', '🐻');
+      o.hinted = Pr.hints().map((x) => x.id).join() === e.id;
+      o.global = LT.store.isGlobal('setupHints') && !!localStorage.getItem('lernwelt-test.setupHints') && !localStorage.getItem('lernwelt-test.p:' + e.id + ':setupHints');
+      Pr.clearHint(e.id);
+      o.cleared = Pr.hints().length === 0 && localStorage.getItem('lernwelt-test.setupHints') === null;
+      const f = Pr.create('Cleo');
+      Pr.remove(f.id);
+      o.removed = Pr.hints().length === 0;
+      return o;
+    });
+    add('neues Kind: Hinweis „Einstellungen prüfen“ gemerkt (nur geräteweit, nicht im Konto), löschbar, verschwindet mit dem Kind', r.hinted && r.global && r.cleared && r.removed, JSON.stringify(r));
+    await page.context().close();
+  }
+
   /* ---------- Wechsel: erst speichern, dann Profil setzen, neu laden ---------- */
   {
     const page = await open(env, { local: { profile: kid(0), profiles: registry([entry('p1', 'Mia', '🐰', 0), entry('pb2', 'Ben', '🐻', 5)]) }, picked: true });

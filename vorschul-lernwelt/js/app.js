@@ -782,13 +782,15 @@
      ------------------------------------------------------------------ */
   A.showHome = function (fromSplash) {
     if (!gate(A.showHome)) return;
+    // Mehrere Kinder, noch niemand gewählt (z. B. die Kinderliste kam erst eben aus dem Konto): erst „Wer spielt?“, nie raten
+    if (LT.profiles && LT.profilesUI && LT.profiles.needPicker()) { LT.profilesUI.showWho(() => A.showHome(fromSplash)); return; }
     A.screen = 'home';
     LT.engine.stop();
     // Mit 3D ist die Inselwelt die Karte: Schilder über den Inseln statt Kartenraster
     const map3d = world();
     const albumBtn = el('button.btn-round', { title: 'Sticker-Album', 'aria-label': 'Sticker-Album', on: { click: () => { LT.sfx.play('click'); A.showAlbum(); } } }, U.emoji('📒'));
     const parentBtn = el('button.btn-round', { title: 'Elternbereich', 'aria-label': 'Elternbereich', style: { opacity: '0.8' }, on: { click: () => parentGate(A.showParents) } }, U.emoji('🔒'));
-    const { screen } = LT.ui.screen({ className: 'home' + (map3d ? ' is-map' : ''), title: 'Lernwelt mit Flo', icon: '🦊', right: [LT.ui.starCounter(), albumBtn, parentBtn], place: 'home', frame: homeFrame, live: true });
+    const { screen } = LT.ui.screen({ className: 'home' + (map3d ? ' is-map' : ''), title: 'Lernwelt mit Flo', icon: '🦊', right: [LT.profilesUI ? LT.profilesUI.chip() : null, LT.ui.starCounter(), albumBtn, parentBtn], place: 'home', frame: homeFrame, live: true });
     screen.style.setProperty('--area', '#4a90e2');
     const content = el('div.content');
     screen.appendChild(content);
@@ -1431,6 +1433,8 @@
       ['help', '❓ Hilfe'],
     ];
     const tabBar = el('div.tabs');
+    const kidHead = tab !== 'help' && LT.profilesUI ? LT.profilesUI.renderHead() : null; // feste Kopfzeile: wessen Daten das sind (nur bei mehreren Kindern)
+    if (kidHead) tabBar.appendChild(kidHead);
     tabs.forEach(([id, label]) => tabBar.appendChild(el('button.tab' + (id === tab ? '.active' : ''), { on: { click: () => A.showParents(id) } }, label)));
     content.appendChild(tabBar);
     const body = el('div');
@@ -1667,19 +1671,22 @@
     });
   }
 
+  /** „🦊 Mia“ bei mehreren Kindern (für Rückfragen), sonst leer. */
+  const kidTag = () => (LT.profilesUI ? LT.profilesUI.activeTag() : '');
+  /** „ von 🦊 Mia“ für Rückfragen bei mehreren Kindern, sonst leer. */
+  const kidOf = () => (kidTag() ? ' von ' + kidTag() : '');
+
   function renderSettings(body) {
     const s = P.settings();
     if (LT.profilesUI) body.appendChild(LT.profilesUI.renderCard(() => A.showParents('settings')));
-    const multi = !!LT.profiles && LT.profiles.count() > 1;
-    const kindTitle = el('h3', multi ? 'Kind: ' + LT.profiles.active().avatar + ' ' + LT.profiles.label(LT.profiles.active()) + ' (spielt gerade)' : 'Kind');
+    const kindTitle = el('h3', { 'data-kid-title': '1' }, LT.profilesUI ? LT.profilesUI.titleText() : 'Kind');
     const card = el('div.p-card', kindTitle);
-    const nameInput = el('input', { type: 'text', value: P.profile.name || '', placeholder: 'z. B. Max', maxLength: 20 });
+    const nameInput = el('input', { type: 'text', value: P.profile.name || '', placeholder: 'z. B. Max', maxLength: 20, 'data-active-name': '1' });
     nameInput.addEventListener('change', () => {
       P.profile.name = nameInput.value.trim();
       P.save(true);
-      if (LT.profiles) LT.profiles.renameActive(P.profile.name); // Liste der Kinder (nur bei mehreren)
+      if (LT.profiles) LT.profiles.renameActive(P.profile.name); // Liste der Kinder (nur bei mehreren); Überschrift und Namensfelder gleichen sich über lt:profiles an
       LT.ui.toast('Name gespeichert');
-      if (multi) kindTitle.textContent = 'Kind: ' + LT.profiles.active().avatar + ' ' + LT.profiles.label(LT.profiles.active()) + ' (spielt gerade)';
     });
     card.appendChild(row('Name (wird vorgelesen)', nameInput));
     card.appendChild(row('Name beim Loben verwenden', toggle(s.praiseName, (v) => P.setSetting('praiseName', v))));
@@ -1764,8 +1771,27 @@
     fileIn.addEventListener('change', async () => {
       const f = fileIn.files[0];
       if (!f) return;
+      fileIn.value = ''; // dieselbe Datei darf später noch einmal gewählt werden
+      const Pr = LT.profiles;
+      let parsed = null;
       try {
-        P.importJSON(await f.text());
+        const text = await f.text();
+        if (Pr) parsed = Pr.parseBackup(text); else { P.importJSON(text); LT.ui.toast('Fortschritt geladen'); A.showParents('settings'); return; }
+      } catch (e) {
+        LT.ui.ask('Die Datei konnte nicht gelesen werden.', { yes: 'OK', no: null });
+        return;
+      }
+      // Mehrere Kinder: Rückfrage mit Name und Tier; Warnung, wenn die Datei erkennbar zu einem anderen Kind gehört
+      const owner = Pr.backupOwner(parsed, f.name);
+      const who = kidTag();
+      if (owner || who) {
+        const ok = await LT.ui.ask(owner
+          ? 'Achtung: Diese Datei gehört vermutlich zu ' + (owner.avatar ? owner.avatar + ' ' : '') + owner.name + ', aktuell spielt aber ' + who + '. Trotzdem in den Spielstand von ' + who + ' laden? Der jetzige Stand von ' + who + ' wird ersetzt.'
+          : 'Die Sicherung „' + f.name + '“ in den Spielstand von ' + who + ' laden? Der jetzige Stand von ' + who + ' wird ersetzt.', { yes: owner ? 'Trotzdem laden' : 'Sicherung laden', danger: !!owner });
+        if (!ok) return;
+      }
+      try {
+        Pr.applyBackup(parsed);
         LT.ui.toast('Fortschritt geladen');
         A.showParents('settings');
       } catch (e) {
@@ -1778,7 +1804,7 @@
         el('button.p-btn.light', { on: { click: () => fileIn.click() } }, '⬆ Sicherung laden'),
         fileIn,
         el('button.p-btn.danger', { on: { click: () => {
-          LT.ui.ask('Wirklich den gesamten Fortschritt (Sterne, Sticker, Stufen) löschen?', { yes: 'Alles löschen', danger: true }).then((ok) => { if (ok) {
+          LT.ui.ask('Wirklich den gesamten Fortschritt (Sterne, Sticker, Stufen)' + kidOf() + ' löschen?', { yes: 'Alles löschen', danger: true }).then((ok) => { if (ok) {
             P.reset();
             if (LT.reise) LT.reise.reset();
             if (LT.cloud && LT.cloud.resetRemote) LT.cloud.resetRemote(); // gilt auch fürs Konto (Kopie bleibt als Sicherheitskopie)
@@ -1810,7 +1836,7 @@
       LT.ui.toast(st.phase === 'ok' ? '☁️ Im Konto gesichert' : st.icon + ' ' + st.text);
     }) } }, '☁️ Jetzt sichern');
     const loadBtn = el('button.p-btn.light', { on: { click: () => {
-      LT.ui.ask('Den im Konto gesicherten Spielstand laden? Der Stand auf diesem Gerät wird ersetzt (vorher wird er als Sicherheitskopie im Konto abgelegt).', { yes: 'Aus dem Konto laden' }).then((ok) => {
+      LT.ui.ask('Den im Konto gesicherten Spielstand' + kidOf() + ' laden? Der Stand' + kidOf() + ' auf diesem Gerät wird ersetzt (vorher wird er als Sicherheitskopie im Konto abgelegt).', { yes: 'Aus dem Konto laden' }).then((ok) => {
         if (!ok) return;
         busy(loadBtn, async () => {
           const r = await LT.cloud.loadNow();
@@ -1838,7 +1864,7 @@
         ], { className: 'ask', cancel: () => finish(null) });
       });
       if (!chosen) return;
-      const ok = await LT.ui.ask('Den Stand vom ' + fmt(chosen.at) + (chosen.stars == null ? '' : ' (' + chosen.stars + ' Sterne)') + ' wiederherstellen? Der jetzige Stand wird vorher als neue Sicherheitskopie im Konto abgelegt.', { yes: 'Wiederherstellen' });
+      const ok = await LT.ui.ask('Den Stand' + kidOf() + ' vom ' + fmt(chosen.at) + (chosen.stars == null ? '' : ' (' + chosen.stars + ' Sterne)') + ' wiederherstellen? Der jetzige Stand wird vorher als neue Sicherheitskopie im Konto abgelegt.', { yes: 'Wiederherstellen' });
       if (!ok) return;
       const r = await LT.cloud.restoreBackup(chosen.id);
       LT.ui.toast(r.result === 'imported' ? '☁️ Sicherheitskopie wiederhergestellt' : r.status.icon + ' ' + r.status.text);
@@ -2024,6 +2050,14 @@
   function startCloud() {
     try { if (LT.cloud && LT.cloud.available()) LT.cloud.start(); } catch (e) { /* egal */ }
   }
+  /* Die Kinderliste wächst (kam eben aus dem Konto), in dieser Sitzung hat noch niemand gewählt und das Gerät ist keinem Kind fest
+     zugeordnet: noch vor dem Spielen „Wer spielt?“ – auf der Weltkarte sofort, im Spiel erst bei der Rückkehr (A.showHome),
+     am Titelbild beim Tippen. Bis dahin schreibt LT.cloud nichts von Kind 1 ins Konto (unconfirmedKid). */
+  window.addEventListener('lt:profiles', () => {
+    try {
+      if (A.screen === 'home' && LT.profiles && LT.profilesUI && LT.profiles.needPicker()) LT.profilesUI.showWho(() => A.showHome());
+    } catch (e) { /* egal */ }
+  });
   function boot() {
     // Kinderprofile: aktives Profil bestimmen (Gerätebindung/zuletzt aktiv), bevor irgendein Spielstand geladen wird
     try { if (LT.profiles) { LT.profiles.init(); if (LT.reise && LT.reise.reloadState) LT.reise.reloadState(); } } catch (e) { /* egal */ }

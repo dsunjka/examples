@@ -221,5 +221,274 @@ module.exports = async function profilesUi(env) {
     add('Wechsel aus dem Elternbereich: Neuladen mit dem anderen Kind (Bindung gilt beim nächsten Start weiter)', r2.active === 'p1' && r2.stars === 10 && r2.bound === 'pk1', JSON.stringify(r2));
     await page.context().close();
   }
+
+  /* ---------- Tier-Dialog: vergebene Tiere gesperrt, schmales Handy ---------- */
+  {
+    const longNames = registry([entry('p1', 'Maximiliane-Sophie', AV[0], 0), entry('pk1', 'Konstantinopolis', AV[1], 10), entry('pk2', 'Wilhelmine Charlotte', AV[2], 20)]);
+    const page = await open(env, { viewport: { width: 320, height: 568 }, local: { profile: kid(10, { name: 'Maximiliane-Sophie' }), profiles: longNames }, picked: true });
+    await page.evaluate(() => LT.app.showParents('settings'));
+    await page.click('[data-kid-new=avatar]');
+    await page.waitForSelector('.kid-avatar-opt');
+    const r = await page.evaluate(() => {
+      const opts = Array.from(document.querySelectorAll('.kid-avatar-opt'));
+      const panel = document.querySelector('.overlay .panel').getBoundingClientRect();
+      const grid = document.querySelector('.kid-avatar-grid').getBoundingClientRect();
+      const taken = opts.filter((o) => o.disabled);
+      const bounds = opts.map((o) => o.getBoundingClientRect());
+      return {
+        n: opts.length, taken: taken.length, marks: taken.filter((o) => o.querySelector('.kid-taken-mark')).length,
+        names: taken.map((o) => (o.querySelector('small') || {}).textContent).join(),
+        takenAv: taken.map((o) => o.dataset.avatar).join(''),
+        freeEnabled: opts.filter((o) => !o.disabled).length,
+        label: taken[0] && taken[0].getAttribute('aria-label'),
+        inside: bounds.every((b) => b.left >= panel.left - 1 && b.right <= panel.right + 1),
+        panelInside: panel.left >= 0 && panel.right <= window.innerWidth + 0.5,
+        noHScroll: document.documentElement.scrollWidth <= window.innerWidth + 1,
+        gridFits: grid.right <= panel.right + 1 && grid.left >= panel.left - 1,
+        cols: getComputedStyle(document.querySelector('.kid-avatar-grid')).gridTemplateColumns.split(' ').length,
+        ellipsis: getComputedStyle(document.querySelector('.kid-avatar-opt small')).textOverflow,
+      };
+    });
+    add('Tier-Dialog: die Tiere der anderen Kinder sind gesperrt (ausgegraut, ✓, Name des Kindes, Bildschirmleser-Text)', r.taken === 3 && r.marks === 3 && r.takenAv === '🦊🐻🐼' && /Maximiliane/.test(r.names) && /Konstantinopolis/.test(r.names) && /schon vergeben/.test(r.label) && r.freeEnabled === 9, JSON.stringify(r));
+    add('Tier-Dialog bei 320 px: 4 gleich breite Spalten, nichts ragt heraus, lange Namen mit Auslassung', r.cols === 4 && r.inside && r.panelInside && r.noHScroll && r.gridFits && r.ellipsis === 'ellipsis', JSON.stringify(r));
+    const before = await page.evaluate(() => document.querySelectorAll('.overlay').length);
+    await page.evaluate(() => document.querySelector('.kid-avatar-opt:disabled').click());
+    const afterClick = await page.evaluate(() => document.querySelectorAll('.overlay').length);
+    add('Tier-Dialog: ein vergebenes Tier lässt sich nicht wählen (Dialog bleibt offen)', before === 1 && afterClick === 1);
+    await page.click('.kid-avatar-opt:has-text("🐰")');
+    const pick = await page.evaluate(() => document.querySelector('[data-kid-new=avatar]').textContent);
+    add('Tier-Dialog: ein freies Tier wird übernommen', pick === '🐰', pick);
+    await page.context().close();
+  }
+
+  /* ---------- „Wer spielt?“ im Querformat 568×320 mit 6 Kindern ---------- */
+  {
+    const page = await open(env, { viewport: { width: 568, height: 320 }, local: { profile: kid(3), profiles: reg(6) } });
+    await page.waitForTimeout(300);
+    const r = await page.evaluate(() => {
+      const scr = document.querySelector('.who');
+      const head = document.querySelector('.who-head').getBoundingClientRect();
+      const cards = Array.from(document.querySelectorAll('.who-card')).map((c) => c.getBoundingClientRect());
+      const o = { scrollTop: scr.scrollTop, headTop: Math.round(head.top), scrollable: scr.scrollHeight > scr.clientHeight + 1, sh: scr.scrollHeight, ch: scr.clientHeight, minW: Math.round(Math.min(...cards.map((b) => b.width))), minH: Math.round(Math.min(...cards.map((b) => b.height))), within: cards.every((b) => b.left >= 0 && b.right <= window.innerWidth + 1), justify: getComputedStyle(scr).justifyContent };
+      const topbar = document.querySelector('.topbar');
+      o.firstReachable = head.top >= (topbar ? topbar.getBoundingClientRect().bottom : 0) - 1 && head.top >= 0;
+      scr.scrollTop = scr.scrollHeight;
+      const last = document.querySelectorAll('.who-card')[5].getBoundingClientRect();
+      o.lastReachable = last.bottom <= window.innerHeight + 1 && last.top >= 0;
+      scr.scrollTop = 0;
+      const top = document.querySelector('.who-head').getBoundingClientRect().top;
+      o.topAfter = Math.round(top);
+      return o;
+    });
+    add('Wer spielt? 568×320, 6 Kinder: Überschrift oben erreichbar (nicht abgeschnitten), unterste Karte erreichbar, Tippflächen ≥ 96 px, nichts ragt seitlich heraus', r.firstReachable && r.lastReachable && r.minW >= 96 && r.minH >= 96 && r.within && r.topAfter >= 0, JSON.stringify(r));
+    // Karte antippen funktioniert auch hier
+    const hit = await page.evaluate(() => { const c = document.querySelectorAll('.who-card')[5]; c.scrollIntoView({ block: 'center' }); const b = c.getBoundingClientRect(); return c.contains(document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2)); });
+    add('Wer spielt? 568×320, 6 Kinder: auch die letzte Karte ist tippbar', hit);
+    await page.context().close();
+  }
+
+  /* ---------- Namensfelder und Überschriften bleiben synchron ---------- */
+  {
+    const page = await open(env, { local: { profile: kid(10, { name: 'Mia' }), profiles: reg(2) }, picked: true });
+    await page.evaluate(() => LT.app.showParents('settings'));
+    const titles = () => page.evaluate(() => ({ h: document.querySelector('[data-kid-title]').textContent, field: document.querySelector('input[data-active-name]').value, row: document.querySelector('[data-kid-name="p1"]').value, head: document.querySelector('[data-kid-head-name]').textContent }));
+    let t = await titles();
+    add('Überschrift „Kind: …“, Namensfeld, Kinder-Karte und Kopfzeile nennen dasselbe Kind', /Kind: 🦊 Mia \(spielt gerade\)/.test(t.h) && t.field === 'Mia' && t.row === 'Mia' && /🦊 Mia/.test(t.head), JSON.stringify(t));
+    // in der Karte „Kinder“ umbenennen → Überschrift, Namensfeld, Kopfzeile sofort neu, ohne Neuaufbau
+    await page.evaluate(() => { window.__marker = document.querySelector('.kids-card'); });
+    await page.fill('[data-kid-name="p1"]', 'Mimi');
+    await page.dispatchEvent('[data-kid-name="p1"]', 'change');
+    t = await titles();
+    const same = await page.evaluate(() => window.__marker === document.querySelector('.kids-card'));
+    add('Umbenennen in der Karte „Kinder“: Überschrift, Namensfeld und Kopfzeile ändern sich sofort (kein Neuaufbau)', /Mimi/.test(t.h) && t.field === 'Mimi' && /Mimi/.test(t.head) && same, JSON.stringify(t));
+    // im Namensfeld umbenennen → Kinder-Karte, Überschrift, Kopfzeile
+    await page.fill('input[data-active-name]', 'Mia M');
+    await page.dispatchEvent('input[data-active-name]', 'change');
+    t = await titles();
+    add('Umbenennen im Namensfeld: Karte „Kinder“, Überschrift und Kopfzeile ziehen sofort nach', /Mia M/.test(t.h) && t.row === 'Mia M' && /Mia M/.test(t.head), JSON.stringify(t));
+    // Tier ändern: Knopf und Kopfzeile
+    await page.click('[data-kid-avatar="p1"]');
+    await page.click('.kid-avatar-opt:has-text("🐯")');
+    await page.waitForTimeout(150);
+    t = await titles();
+    add('Tier ändern: Überschrift und Kopfzeile zeigen das neue Tier', /🐯/.test(t.h) && /🐯/.test(t.head), JSON.stringify(t));
+    await page.context().close();
+  }
+
+  /* ---------- Kopfzeile im Elternbereich (ab zwei Kindern) ---------- */
+  {
+    const page = await open(env, { local: { profile: kid(10, { name: 'Mia' }), 'p:pk1:profile': kid(4, { name: 'Kind1' }), profiles: reg(2) }, picked: true });
+    const seen = {};
+    for (const tab of ['overview', 'progress', 'didactics', 'settings', 'help']) {
+      seen[tab] = await page.evaluate((t) => { LT.app.showParents(t); const h = document.querySelector('[data-kid-head]'); return h ? h.textContent : null; }, tab);
+    }
+    add('Kopfzeile „🦊 Mia (spielt gerade)“ oben in Überblick, Lernstand, Pädagogik und Einstellungen (nicht in der Hilfe)', ['overview', 'progress', 'didactics', 'settings'].every((t) => /🦊 Mia/.test(seen[t] || '') && /spielt gerade/.test(seen[t])) && seen.help === null, JSON.stringify(seen));
+    await page.evaluate(() => LT.app.showParents('progress'));
+    const st = await page.evaluate(() => { const h = document.querySelector('[data-kid-head]'); const tabs = h.parentElement; return { sticky: getComputedStyle(tabs).position, inTabs: tabs.classList.contains('tabs'), first: tabs.firstElementChild === h, tabsCount: tabs.querySelectorAll('.tab').length, top: Math.round(h.getBoundingClientRect().top) }; });
+    add('Kopfzeile ist fest (klebt mit den Reitern oben) und steht über den Reitern', st.sticky === 'sticky' && st.inTabs && st.first && st.tabsCount === 5 && st.top >= 0, JSON.stringify(st));
+    // Wechsel aus der Kopfzeile
+    await page.click('[data-kid-head-switch]');
+    await page.waitForSelector('[data-kid-pick="pk1"]');
+    await page.click('[data-kid-pick="pk1"]');
+    await page.waitForSelector('.overlay.ask:has-text("wechseln")');
+    const q = await page.evaluate(() => document.querySelector('.overlay.ask .ask-text').textContent);
+    await page.evaluate(() => { window.__before = 1; });
+    await page.evaluate(() => Array.from(document.querySelectorAll('.overlay.ask .p-btn')).find((b) => b.textContent === 'Wechseln').click());
+    await page.waitForFunction(() => !window.__before && window.LT && window.LT.app && document.querySelector('#app').children.length, null, { timeout: 8000 });
+    const r = await page.evaluate(() => ({ active: LT.profiles.activeId(), stars: LT.progress.profile.stars }));
+    add('Kopfzeile: „Wechseln“ → Kind wählen → Rückfrage mit Name und Tier → Neuladen als dieses Kind', /🐻 Kind1/.test(q) && /🦊 Mia/.test(q) && r.active === 'pk1' && r.stars === 4, q + JSON.stringify(r));
+    await page.context().close();
+  }
+  {
+    // ein Kind: keine Kopfzeile, kein Chip; bei Rückfragen keine Namen
+    const page = await open(env, { local: { profile: kid(10, { name: 'Mia' }) } });
+    const r = await page.evaluate(() => {
+      LT.app.showParents('overview');
+      const o = { head: !!document.querySelector('[data-kid-head]') };
+      LT.app.showHome();
+      o.chip = !!document.querySelector('.kid-chip');
+      return o;
+    });
+    add('nur ein Kind: weder Kopfzeile im Elternbereich noch Tier-Chip auf der Weltkarte', !r.head && !r.chip, JSON.stringify(r));
+    await page.context().close();
+  }
+
+  /* ---------- Tier-Chip auf der Weltkarte ---------- */
+  for (const [label, viewport] of [['Tablet', { width: 1024, height: 768 }], ['Handy 320×568', { width: 320, height: 568 }]]) {
+    const page = await open(env, { viewport, local: { profile: kid(10, { name: 'Mia' }), 'p:pk1:profile': kid(4), profiles: reg(2) }, picked: true, query: '&profile=pk1' });
+    const r = await page.evaluate(() => {
+      const c = document.querySelector('.topbar .kid-chip');
+      const b = c ? c.getBoundingClientRect() : null;
+      const bar = document.querySelector('.topbar').getBoundingClientRect();
+      const kids = Array.from(document.querySelectorAll('.topbar > *')).map((n) => n.getBoundingClientRect());
+      return {
+        chip: !!c, text: c && c.textContent, tag: c && c.tagName, role: c && c.getAttribute('role'), label: c && c.getAttribute('aria-label'),
+        pe: c && getComputedStyle(c).pointerEvents, clickable: c && (c.tagName === 'BUTTON' || c.tagName === 'A' || c.hasAttribute('tabindex') || !!c.closest('button, a')),
+        size: b && Math.round(b.width), inBar: kids.every((k) => k.right <= bar.right + 1 && k.left >= bar.left - 1), noHScroll: document.documentElement.scrollWidth <= window.innerWidth + 1,
+        stars: !!document.querySelector('.topbar .star-counter'),
+      };
+    });
+    add(`Tier-Chip (${label}): zeigt das Tier des spielenden Kindes (🐻), kein Text nötig, nicht antippbar (kein Knopf, pointer-events: none), Kopfzeile bleibt heil`, r.chip && r.text.trim() === '🐻' && r.tag === 'SPAN' && r.role === 'img' && /Kind1/.test(r.label) && r.pe === 'none' && !r.clickable && r.inBar && r.noHScroll && r.stars, JSON.stringify(r));
+    // Antippen tut nichts
+    const same = await page.evaluate(() => { document.querySelector('.kid-chip').click(); return LT.app.screen; });
+    add(`Tier-Chip (${label}): Antippen bewirkt nichts (keine Verwaltung für Kinder)`, same === 'home' && !(await page.$('.overlay')));
+    await page.context().close();
+  }
+
+  /* ---------- Neues Kind: Hinweis „Lernstufe/Tageslimit prüfen“ ---------- */
+  {
+    const page = await open(env, { local: { profile: kid(10, { name: 'Mia' }) } });
+    await page.evaluate(() => LT.app.showParents('settings'));
+    await page.fill('[data-kid-new=name]', 'Ben');
+    await page.click('[data-kid-new=add]');
+    await page.waitForSelector('.overlay.ask');
+    const ask = await page.evaluate(() => document.querySelector('.overlay.ask .ask-text').textContent);
+    await page.evaluate(() => Array.from(document.querySelectorAll('.overlay.ask .p-btn')).find((b) => b.textContent === 'Später').click());
+    await page.waitForTimeout(200);
+    const r = await page.evaluate(() => { const h = document.querySelector('[data-kid-hint]'); return { text: h && h.textContent, id: h && h.dataset.kidHint, picker: LT.profiles.needPicker(), screen: LT.app.screen, sw: !!document.querySelector('[data-kid-hint-switch]') }; });
+    add('Kind anlegen: Hinweis „Lernstufe und Tageslimit für 🐻 Ben prüfen – gelten je Kind“ im Elternbereich, Wechsel-Knopf', r.text && /Lernstufe und Tageslimit für 🐻 Ben prüfen/.test(r.text) && /je Kind/.test(r.text) && r.sw && /je Kind/.test(ask), JSON.stringify(r) + ask);
+    add('Kind anlegen, „Später“: das spielende Kind bleibt dran – kein „Wer spielt?“ beim Zurückgehen', r.screen === 'parents' && !r.picker, JSON.stringify(r));
+    await page.evaluate(() => { document.querySelector('[data-kid-hint-done]').click(); });
+    const gone = await page.evaluate(() => !document.querySelector('[data-kid-hint]') && LT.profiles.hints().length === 0);
+    add('Hinweis „Erledigt“: verschwindet dauerhaft', gone);
+    await page.context().close();
+  }
+
+  /* ---------- Löschen: kompletter Export, ehrlicher Text ---------- */
+  {
+    const bens = { 'p:pk1:profile': kid(4, { name: 'Kind1' }), 'p:pk1:reise': { done: { a: 1 }, chests: {}, intros: {}, tries: {} }, 'p:pk1:wissenKarten': { t: [1] }, 'p:pk1:ausmalen-x': { fills: { a: 1 }, t: 1 }, 'p:pk1:nlHints': { h: 1 } };
+    const page = await open(env, { local: Object.assign({ profile: kid(10, { name: 'Mia' }), profiles: reg(2) }, bens), picked: true });
+    await page.evaluate(() => LT.app.showParents('settings'));
+    await page.click('[data-kid-delete="pk1"]');
+    await page.waitForSelector('.overlay.ask');
+    const t1 = await page.evaluate(() => document.querySelector('.overlay.ask .ask-text').textContent);
+    const [dl] = await Promise.all([page.waitForEvent('download', { timeout: 4000 }), page.click('.overlay [data-kid-export="pk1"]')]);
+    const file = JSON.parse(require('fs').readFileSync(await dl.path(), 'utf8'));
+    add('Löschen: „Spielstand sichern“ enthält den KOMPLETTEN Stand des Kindes (profile, reise, wissenKarten, ausmalen-*, nlHints) und nennt das Kind', file.lernwelt === 'kind' && file.kid.id === 'pk1' && ['profile', 'reise', 'wissenKarten', 'ausmalen-x', 'nlHints'].every((k) => k in file.keys) && file.keys.profile.stars === 4 && /kind1/.test(dl.suggestedFilename()), JSON.stringify(Object.keys(file.keys)) + dl.suggestedFilename());
+    add('Löschen Stufe 1: Text sagt die Wahrheit (kompletter Stand in der Datei, Wiederherstellen über „Sicherung laden“ bei einem neuen Kind)', /kompletten Stand/.test(t1) && /Sicherung laden/.test(t1) && /Reise/.test(t1) && /Forscherbuch/.test(t1) && /🐻 Kind1/.test(t1), t1);
+    await page.evaluate(() => Array.from(document.querySelectorAll('.overlay.ask .p-btn')).find((b) => b.textContent === 'Weiter').click());
+    await page.waitForTimeout(150);
+    const t2 = await page.evaluate(() => document.querySelector('.overlay.ask .ask-text').textContent);
+    add('Löschen Stufe 2 ohne Konto: sagt ehrlich, dass keine Kopie zurückbleibt (keine Behauptung über eine Konto-Kopie)', /Ohne Konto bleibt keine Kopie/.test(t2) && !/Sicherheitskopie/.test(t2), t2);
+    await page.evaluate(() => Array.from(document.querySelectorAll('.overlay.ask .p-btn')).find((b) => b.textContent === 'Abbrechen').click());
+    // Datei in ein neues Kind einspielen (Rundreise): löschen, neu anlegen, wechseln, „Sicherung laden“
+    await page.evaluate(() => Array.from(document.querySelectorAll('.overlay.ask .p-btn')).find((b) => b.textContent === 'Endgültig löschen') || 0);
+    await page.context().close();
+  }
+
+  /* ---------- „Sicherung laden“: Rückfrage mit Name + Tier, Warnung bei fremder Datei ---------- */
+  {
+    const page = await open(env, { local: { profile: kid(10, { name: 'Mia' }), 'p:pk1:profile': kid(4, { name: 'Kind1' }), 'p:pk1:reise': { done: { a: 1 }, chests: {}, intros: {}, tries: {} }, profiles: reg(2) }, picked: true });
+    const full = await page.evaluate(() => LT.profiles.exportFull('pk1'));
+    const fs = require('fs'), os = require('os'), path = require('path');
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'lt-'));
+    const f1 = path.join(dir, 'lernwelt-fortschritt-kind1-2026-12-11.json');
+    fs.writeFileSync(f1, full);
+    await page.evaluate(() => LT.app.showParents('settings'));
+    await page.setInputFiles('input[type=file]', f1);
+    await page.waitForSelector('.overlay.ask');
+    const warn = await page.evaluate(() => ({ text: document.querySelector('.overlay.ask .ask-text').textContent, btns: Array.from(document.querySelectorAll('.overlay.ask .p-btn')).map((b) => b.textContent) }));
+    add('Sicherung laden (Datei von Kind 2, aktiv ist Kind 1): Warnung nennt beide Kinder mit Tier; Standard ist Abbrechen', /Achtung/.test(warn.text) && /🐻 Kind1/.test(warn.text) && /🦊 Mia/.test(warn.text) && warn.btns.includes('Trotzdem laden') && warn.btns.includes('Abbrechen'), JSON.stringify(warn));
+    await page.evaluate(() => Array.from(document.querySelectorAll('.overlay.ask .p-btn')).find((b) => b.textContent === 'Abbrechen').click());
+    await page.waitForTimeout(150);
+    let r = await page.evaluate(() => ({ stars: LT.progress.profile.stars, reise: LT.store.get('reise', null) }));
+    add('Sicherung laden abgebrochen: Stand von Kind 1 unverändert', r.stars === 10 && !r.reise, JSON.stringify(r));
+    // passende Datei (eigene Kennung): normale Rückfrage mit Name + Tier, dann geladen inkl. Reise
+    const mine = await page.evaluate(() => { LT.store.set('reise', { done: { m: 1 }, chests: {}, intros: {}, tries: {} }); LT.progress.setStars(12); return LT.profiles.exportFull('p1'); });
+    const f2 = path.join(dir, 'lernwelt-fortschritt-mia-2026-12-11.json');
+    fs.writeFileSync(f2, mine);
+    await page.evaluate(() => { LT.progress.setStars(99); LT.store.remove('reise'); });
+    await page.setInputFiles('input[type=file]', f2);
+    await page.waitForSelector('.overlay.ask');
+    const ask = await page.evaluate(() => document.querySelector('.overlay.ask .ask-text').textContent);
+    await page.evaluate(() => Array.from(document.querySelectorAll('.overlay.ask .p-btn')).find((b) => b.textContent === 'Sicherung laden').click());
+    await page.waitForTimeout(300);
+    r = await page.evaluate(() => ({ stars: LT.progress.profile.stars, reise: (LT.store.get('reise', {}) || {}).done }));
+    add('Sicherung laden (eigene Datei): Rückfrage nennt „🦊 Mia“, danach sind Sterne UND Reise zurück (kompletter Import)', /🦊 Mia/.test(ask) && r.stars === 12 && r.reise && r.reise.m === 1 && !/Achtung/.test(ask), ask + JSON.stringify(r));
+    // bisheriges reines Profil (Altformat) mit Dateiname eines anderen Kindes → Warnung, „Trotzdem laden“ lädt nur das Profil
+    const f3 = path.join(dir, 'lernwelt-fortschritt-kind1-2026-01-01.json');
+    fs.writeFileSync(f3, JSON.stringify(kid(77)));
+    await page.setInputFiles('input[type=file]', f3);
+    await page.waitForSelector('.overlay.ask');
+    const w3 = await page.evaluate(() => document.querySelector('.overlay.ask .ask-text').textContent);
+    await page.evaluate(() => Array.from(document.querySelectorAll('.overlay.ask .p-btn')).find((b) => b.textContent === 'Trotzdem laden').click());
+    await page.waitForTimeout(300);
+    r = await page.evaluate(() => ({ stars: LT.progress.profile.stars, reise: (LT.store.get('reise', {}) || {}).done, name: LT.progress.profile.name }));
+    add('Sicherung laden (Altformat, Dateiname eines anderen Kindes): Warnung; „Trotzdem laden“ lädt nur das Profil, Reise bleibt, Name bleibt', /Achtung/.test(w3) && /Kind1/.test(w3) && r.stars === 77 && r.reise && r.reise.m === 1 && r.name === 'Mia', w3 + JSON.stringify(r));
+    // kaputte Datei
+    const f4 = path.join(dir, 'kaputt.json');
+    fs.writeFileSync(f4, '{"x":1}');
+    await page.setInputFiles('input[type=file]', f4);
+    await page.waitForSelector('.overlay.ask');
+    const bad = await page.evaluate(() => document.querySelector('.overlay.ask .ask-text').textContent);
+    add('Sicherung laden: ungültige Datei wird abgelehnt, nichts geändert', /nicht gelesen/.test(bad) && (await page.evaluate(() => LT.progress.profile.stars)) === 77, bad);
+    await page.context().close();
+  }
+  {
+    // ein Kind: „Sicherung laden“ wie bisher (ohne zusätzliche Rückfrage)
+    const page = await open(env, { local: { profile: kid(10, { name: 'Mia' }) } });
+    const fs = require('fs'), os = require('os'), path = require('path');
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'lt-'));
+    const f = path.join(dir, 'alt.json');
+    fs.writeFileSync(f, JSON.stringify(kid(31)));
+    await page.evaluate(() => LT.app.showParents('settings'));
+    await page.setInputFiles('input[type=file]', f);
+    await page.waitForFunction(() => LT.progress.profile.stars === 31, null, { timeout: 3000 }).catch(() => {});
+    const r = await page.evaluate(() => ({ stars: LT.progress.profile.stars, ask: !!document.querySelector('.overlay.ask') }));
+    add('Sicherung laden bei einem Kind: wie bisher direkt eingelesen (keine Zusatzfrage)', r.stars === 31 && !r.ask, JSON.stringify(r));
+    await page.context().close();
+  }
+
+  /* ---------- Überzählige Kinder: Hinweis im Elternbereich ---------- */
+  {
+    const list = Array.from({ length: 6 }, (_, i) => entry(i === 0 ? 'p1' : 'pk' + i, i === 0 ? 'Mia' : 'Kind' + i, AV[i], i * 10));
+    const r0 = registry(list);
+    r0.extra = [entry('pxa', 'Extra', '🐸', 100)];
+    const page = await open(env, { local: { profile: kid(10, { name: 'Mia' }), profiles: r0 }, picked: true });
+    await page.evaluate(() => LT.app.showParents('settings'));
+    const r = await page.evaluate(() => ({ note: (document.querySelector('[data-kid-overflow]') || {}).textContent, rows: document.querySelectorAll('.kids-card .kid-row').length, add: !!document.querySelector('[data-kid-new=add]') }));
+    add('Mehr als 6 Kinder bekannt: Hinweis nennt die nicht angezeigten (Name + Tier), 6 Zeilen, kein „Hinzufügen“', r.rows === 6 && !r.add && /Extra/.test(r.note || '') && /🐸/.test(r.note || '') && /Löschen Sie ein Kind/.test(r.note || ''), JSON.stringify(r));
+    await page.context().close();
+  }
   return out;
 };

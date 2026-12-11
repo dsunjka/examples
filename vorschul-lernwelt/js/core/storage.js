@@ -28,7 +28,7 @@
 
   /* ---------------- Profile (Namensraum der Schlüssel) ---------------- */
   /** Geräteweite Schlüssel: gehören keinem Kind und werden nie präfixiert. */
-  const GLOBAL_KEYS = ['voiceName', 'naturalVoiceOn', 'profiles', 'profileActive', 'profileDevice'];
+  const GLOBAL_KEYS = ['voiceName', 'naturalVoiceOn', 'profiles', 'profileActive', 'profileDevice', 'setupHints'];
   const ID_RE = /^p[0-9a-z]{1,10}$/;
   const nsOf = (id) => 'p:' + id + ':';
   let pid = 'p1';

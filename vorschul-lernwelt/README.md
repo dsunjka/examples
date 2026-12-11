@@ -433,30 +433,69 @@ sieht davon nichts; die Statuszeile und die Knöpfe stehen nur im Elternbereich 
 Zwei Kinder, zwei Geräte, ein Konto: Jedes Kind hat ein eigenes **Profil** mit eigenem Spielstand. Verwaltet wird
 das nur im Elternbereich (hinter der Eltern-Schranke, Karte „Kinder“): anlegen (Name + Tier aus 12), umbenennen,
 Tier ändern, löschen (zweistufig, vorher Angebot „Spielstand sichern“), „Dieses Gerät gehört fest: <Kind>“,
-Wechsel. Höchstens 6 Kinder. Das Kind selbst kann nichts anlegen oder löschen.
+Wechsel. Höchstens 6 Kinder, jedes mit **eigenem Tier** (vergebene Tiere sind im Auswahldialog gesperrt: ausgegraut
+mit ✓ und dem Namen; beim Anlegen, Ändern und Vereinigen bekommt ein Duplikat automatisch ein freies Tier – das ältere
+Kind behält seins). Das Kind selbst kann nichts anlegen oder löschen.
+
+**Hinweise für Eltern**
+- **Geschwister können sich umentscheiden:** Wer nach „Wer spielt?“ ein anderes Tier antippt, wechselt (Neuladen). Damit
+  sich niemand versehentlich in den Spielstand des anderen spielt, empfiehlt sich bei Geräten, die meist einem Kind
+  gehören, **„Dieses Gerät gehört fest: <Kind>“** (Elternbereich → Einstellungen → Kinder). Dann startet das Gerät
+  ohne Nachfrage mit diesem Kind.
+- **Nach jedem Wechsel lädt die Lernwelt neu und zeigt wieder das Titelbild** (nötig, damit der Browser Ton erlaubt:
+  Ton startet erst nach einem Tipp). Das Kind tippt also einmal mehr.
+- **Neues Kind:** Lernstufe und Tageslimit gelten **je Kind** (Einstellungen liegen im Spielstand des Kindes). Nach dem
+  Anlegen erinnert die Karte „Kinder“ (bis „Erledigt“): „Lernstufe/Tageslimit für <Kind> prüfen“ – erst zu dem Kind
+  wechseln, dann einstellen.
+- **Orientierung:** Bei ≥ 2 Kindern zeigt der Elternbereich (Überblick, Lernstand, Pädagogik, Einstellungen) oben eine feste
+  Kopfzeile „🦊 <Name> (spielt gerade)“ mit „Wechseln“; die Rückfragen „Alles zurücksetzen“, „Aus dem Konto laden“,
+  „Sicherheitskopie wiederherstellen“ und „Sicherung laden“ nennen Name und Tier. Auf der Weltkarte steht in der Kopfzeile
+  ein kleines Tier-Chip (nur Bild, nicht antippbar), damit das Kind sich erkennt.
 
 - **Start:** Gibt es nur ein Kind, startet alles wie bisher – kein Zusatzschritt, nichts wird gespeichert, der
   bisherige Spielstand bleibt unverändert (Profil `p1`). Bei mehreren Kindern und nicht fest zugeordnetem Gerät
   fragt Flo nach dem Titelbild „Wer spielt heute?“ (ganzer Satz aufgenommen, Paket `common-6`): große Tier-Bilder
   (jede Tippfläche ≥ 96 px, der Name nur klein darunter), einmal je Sitzung. Ist das Gerät fest zugeordnet,
   geht es direkt los (ein Wechsel im Elternbereich gilt trotzdem für die laufende Sitzung).
+- **Zweitgerät (Kernszenario: 2 Geräte, 2 Kinder, ein Konto):** Ein frisches zweites Gerät startet zuerst als `p1`, lernt
+  die Kinderliste erst aus dem Konto kennen. Sobald die Liste auf ≥ 2 Kinder wächst, in dieser Sitzung noch niemand
+  gewählt hat und das Gerät nicht fest zugeordnet ist, erscheint **noch vor dem Spielen „Wer spielt?“** (auf der
+  Weltkarte sofort, am Titelbild beim Tippen, aus einem Spiel erst bei der Rückkehr – nie mitten im Spiel). Bis zur Wahl
+  **schreibt `LT.cloud` nichts** (`needPicker()` → `unconfirmedKid`, Zähler `stats.held`): Der Stand von Kind 1 im Konto
+  bleibt unberührt, zurückgehaltene Änderungen werden nach der Wahl (`lt:picked`) nachgeholt. Lesen/Importieren (Startschutz)
+  bleibt erlaubt. Offen: Was ein Kind in dieser Zeit im Spiel lokal als `p1` gesammelt hat, bleibt lokal bei `p1`.
 - **Wechsel:** erst speichern (und, mit Konto, kurz ins Konto sichern, höchstens 3 s warten), dann das aktive
   Profil merken und die Seite **neu laden** – nie live umbauen.
 - **Schlüssel (zentral in `LT.store`, kein Spiel kennt das Schema):** `p1` nutzt die bisherigen unpräfixierten
   Schlüssel (`profile`, `reise`, `reise-schule`, `wissenKarten`, `ausmalen-*`, `nlHints`, `cloudSync` …), jedes weitere
   Profil `p:<id>:<schlüssel>` für ALLE. Geräteweit (immer unpräfixiert, nie im Konto): `voiceName`,
   `naturalVoiceOn`, `profiles` (Liste), `profileActive` (aktives Kind), `profileDevice` (Gerät fest bei Kind X).
-- **Liste** (`profiles`): `{ v, list: [{ id, name, avatar, created, u }], tombs: { id: ms }, purged, cpurged, savedAt }`.
-  `u` = letzte Änderung von Name/Tier. Ohne gespeicherte Liste gibt es virtuell nur `p1`.
+- **Liste** (`profiles`): `{ v, list: [{ id, name, avatar, created, u }], extra, tombs: { id: ms }, purged, cpurged, savedAt }`.
+  `u` = letzte Änderung von Name/Tier. Ohne gespeicherte Liste gibt es virtuell nur `p1`. Obergrenze 6 gilt auch beim
+  Vereinigen zweier Geräte: die **ältesten** (`created`) bleiben in `list`, **Überzählige liegen in `extra`** (gehen nie
+  verloren, stehen als Hinweis in der Karte „Kinder“ und rücken nach dem Löschen eines Kindes nach; auch im Konto-Dokument).
+  Sind alle Kinder gelöscht, entsteht ein Ersatzkind mit **stabiler Id** (`p1`, sonst `pz<letzter Grabstein>`; auf jedem Gerät
+  und nach jedem Neuladen gleich).
 - **Konto (`LT.cloud`):** je Profil ein eigener Stand. `p1`: Dokumente unverändert (`state`, `s-<hash>`,
   `backup-<ms>`, `b<ms>-<i>`); andere Kinder mit Präfix `<id>.` (`pk2.state`, `pk2.s-<hash>`, `pk2.backup-<ms>` …).
   Zusätzlich das Dokument `profiles` (Liste + Grabsteine). Abgeglichen wird nur das **aktive** Profil dieses Geräts
   plus die Liste; Marker `cloudSync`, „frisch“-Schutz, „Fortschritt entscheidet“, Sicherheitskopien, Wiederholung
   gelten je Profil. Listen werden nach `id` vereinigt (nie ein Kind verloren, die neueste Namens-/Tieränderung
   gewinnt); gelöscht wird nur mit Grabstein. Beim Löschen verliert das Kind seine Konto-Dokumente bis auf eine
-  letzte Sicherheitskopie (`kind: 'deleted'`); andere Geräte entfernen es beim nächsten Abgleich.
+  letzte Sicherheitskopie (`kind: 'deleted'`, mit Namen des Kindes); andere Geräte entfernen es beim nächsten Abgleich.
+  Aus dieser Kopie holt der Elternbereich über **„↩ Gelöschtes Kind wiederherstellen“** (nur mit Konto und nur, wenn eine Kopie
+  da ist) das Kind als **neues** Kind zurück (neue Id, der Grabstein bleibt; Sterne, Reise, Forscherbuch, Ausmalbilder;
+  Tier neu vergeben). Die Kopie ist der Stand der letzten Konto-Sicherung – ohne Konto bleibt nur die Datei.
+- **Löschen, Sichern und Laden:** „⬇ Spielstand sichern“ (vor dem Löschen und je Kind) schreibt den **kompletten** Stand
+  des Kindes als Datei `{ lernwelt: 'kind', v: 2, kid: { id, name, avatar }, keys: { profile, reise, reise-schule,
+  wissenKarten, ausmalen-*, nlHints } }` (ohne Abgleich-Marker). „⬆ Sicherung laden“ liest diese Datei vollständig ein (alle
+  Schlüssel des spielenden Kindes werden ersetzt; es behält seinen Namen) und weiterhin das bisherige reine Profil-Format
+  (nur das Profil wird ersetzt). Bei mehreren Kindern fragt „Sicherung laden“ mit Name und Tier nach und **warnt**, wenn die
+  Datei erkennbar zu einem anderen Kind gehört (Kennung/Name im Inhalt, sonst der Dateiname). Der Knopf „Fortschritt sichern“
+  im Bereich „Daten“ schreibt weiter nur das Profil. Die Dialogtexte sagen, was wirklich bleibt (mit Konto: letzte Kopie im
+  Konto; ohne Konto: nur die Datei).
 - **Zweites Gerät einrichten:** Gerät öffnen (es lernt die Kinder aus dem Konto kennen), im Elternbereich
-  „Dieses Gerät gehört fest“ auf das Kind stellen – ab dann startet es direkt mit diesem Kind.
+  „Dieses Gerät gehört fest“ auf das Kind stellen – ab dann startet es direkt mit diesem Kind (bis dahin fragt es „Wer spielt?“, siehe Zweitgerät).
 - **Testmodus:** `?test` ohne weiteres: ein Profil, unveränderte Schlüssel; `&profile=<id>` wählt nur im Testmodus
   einen Namensraum. Tests: Suite `storage`, Dateien `tests/suites/profiles*.js` (`--job=profiles,profiles-ui,profiles-cloud`).
 
