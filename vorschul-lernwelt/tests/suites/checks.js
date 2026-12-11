@@ -2479,6 +2479,9 @@ module.exports = {
       ['data', { name: 'unlock-data', run: unlockData }],
       ['storage', { name: 'storage', run: storage }],
       ['storage', { name: 'cloud', run: (env) => require('./cloud')(env, { boot }) }],
+      ['storage', { name: 'profiles', run: (env) => require('./profiles')(env, { boot }) }],
+      ['storage', { name: 'profiles-ui', run: (env) => require('./profiles-ui')(env, { boot }) }],
+      ['storage', { name: 'profiles-cloud', run: (env) => require('./profiles-cloud')(env, { boot }) }],
       ['embed', { name: 'embed', run: embed }],
       ['voice', { name: 'voice', run: voice }],
       ['3d', { name: '3d', run: threeD }],
@@ -2486,6 +2489,8 @@ module.exports = {
       ['unit', { name: 'sw', run: swUpdate }],
       ['layout', { name: 'ui-nichtleser', run: uiNichtleser }],
       ...layoutJobs().map((j) => ['layout', j]),
+      // bewusst zuletzt: die zeitempfindlichen Auswahl-Steuerungs-Prüfungen (vocab-steer-*) vertragen keine zusätzliche Last neben sich
+      ['storage', { name: 'profiles-start', run: (env) => require('./profiles-start')(env, { boot }) }],
     ];
     return all.filter(([s]) => suites.includes(s)).map(([s, j]) => Object.assign({ suite: s }, j));
   },

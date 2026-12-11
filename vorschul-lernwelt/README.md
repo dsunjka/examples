@@ -25,7 +25,7 @@ das Kind Wissenskarten. Für Schulkinder gibt es **drei Schul-Inseln mit 20 weit
 | **Lokaler Server** (für Offline-App/Installation) | Im Ordner `python3 -m http.server 8000` ausführen und `http://localhost:8000` öffnen. |
 | **Im Netz (z. B. GitHub Pages)** | Ordner veröffentlichen. Über HTTPS lässt sich die Lernwelt auf dem Tablet als App installieren und läuft danach offline (Service Worker). |
 
-**Offline/Service Worker:** `sw.js` holt beim Installieren alle Dateien mit `cache: 'reload'` (am HTTP-Cache vorbei, auch hinter Hosts mit `Cache-Control: max-age`, z. B. GitHub Pages) und revalidiert im Betrieb mit `no-cache`. Nach einer Änderung die Version `CACHE` in `sw.js` erhöhen (aktuell `lernwelt-v11`). Die Sprachpakete `app*` und `common*` (ca. 30 MB, beim Start gebraucht) werden nach dem Aktivieren im Hintergrund vorab gespeichert (best effort, Obergrenze 40 MB); `fill*`/`parts*` (zusammen > 60 MB) und Filme erst beim Gebrauch. Test: Suite `unit`, Prüfung „sw“ (lokaler Server mit `max-age=600`).
+**Offline/Service Worker:** `sw.js` holt beim Installieren alle Dateien mit `cache: 'reload'` (am HTTP-Cache vorbei, auch hinter Hosts mit `Cache-Control: max-age`, z. B. GitHub Pages) und revalidiert im Betrieb mit `no-cache`. Nach einer Änderung die Version `CACHE` in `sw.js` erhöhen (aktuell `lernwelt-v16`). Die Sprachpakete `app*` und `common*` (ca. 30 MB, beim Start gebraucht) werden nach dem Aktivieren im Hintergrund vorab gespeichert (best effort, Obergrenze 40 MB); `fill*`/`parts*` (zusammen > 60 MB) und Filme erst beim Gebrauch. Test: Suite `unit`, Prüfung „sw“ (lokaler Server mit `max-age=600`).
 
 **Vorlesestimme:** Flo spricht mit einer natürlichen, neuronalen Stimme. Alle Sätze der App
 wurden vorab mit [Kyutai Pocket TTS](https://github.com/kyutai-labs/pocket-tts) aufgenommen und
@@ -332,6 +332,8 @@ an gut belegten Erkenntnissen der Lernforschung:
 - **Einstellungen:** Name, „Erste Aufgabe vormachen“, Stimme, Sprechtempo, Ton, Sprechblase,
   Bewegungspause, Tageslimit, Fortschritt sichern/laden/zurücksetzen und – nur als Artefakt in
   einem Konto – die **Konto-Sicherung** (Statuszeile, „Jetzt sichern“, „Aus dem Konto laden“).
+- **Kinder** (oben in den Einstellungen): Profile anlegen, umbenennen, Tier ändern, löschen, Gerät fest
+  einem Kind zuordnen, zu einem Kind wechseln – siehe „Mehrere Kinder“.
 - **Pädagogik:** Lernziele, Stufenbeschreibung und Alltagsideen zu jedem einzelnen Spiel.
 
 ---
@@ -427,12 +429,148 @@ sieht davon nichts; die Statuszeile und die Knöpfe stehen nur im Elternbereich 
 - **Fehler/Timeout:** kein Schreiben, App läuft weiter, Statuszeile zeigt „Konto-Sicherung gerade nicht möglich“.
 - **Tests:** Suite `storage`, Datei `tests/suites/cloud.js`, Stub für `window.claude` mit `?test&cloud=stub`.
 
+### Mehrere Kinder (`js/core/profiles.js`, `js/core/profiles-ui.js`, `LT.profiles`)
+Zwei Kinder, zwei Geräte, ein Konto: Jedes Kind hat ein eigenes **Profil** mit eigenem Spielstand. Verwaltet wird
+das nur im Elternbereich (hinter der Eltern-Schranke, Karte „Kinder“): anlegen (Name + Tier aus 12), umbenennen,
+Tier ändern, löschen (zweistufig, vorher Angebot „Spielstand sichern“), „Dieses Gerät gehört fest: <Kind>“,
+Wechsel; dazu das **Alter** (3 bis 10, in der Karte änderbar). Höchstens 6 Kinder, jedes mit **eigenem Tier** (vergebene Tiere sind im Auswahldialog gesperrt: ausgegraut
+mit ✓ und dem Namen; beim Anlegen, Ändern und Vereinigen bekommt ein Duplikat automatisch ein freies Tier – das ältere
+Kind behält seins). Das Kind selbst kann nichts anlegen oder löschen.
+
+**Start: „Wer spielt?“ bei jedem Start (`LT.profiles.startMode()`)**
+Nach dem Titelbild (der Tipp darauf schaltet Ton und Stimme frei) gibt es drei Fälle:
+- **`pick` (Normalfall, auch mit nur einem Kind):** „Wer spielt?“ (Flo: „Wer spielt heute?“) mit den vorhandenen Kindern als
+  große Tierbilder (≥ 96 px, Name klein darunter) und einer gleich großen Kachel **„➕ Neu“** (gestrichelter Rahmen, ohne
+  Ansage). Ein Kind antippen startet es (dasselbe wie zuletzt: ohne Neuladen; ein anderes: sichern + Neuladen, danach wieder
+  Titelbild). Bei sechs Kindern entfällt „➕ Neu“.
+- **„➕ Neu“** ist durch die **Eltern-Schranke** geschützt (ein Kind kann keinen Namen tippen und keine Zufallsprofile
+  anlegen). Danach das Anlage-Formular `UI.showForm`: **Tierbild** (vergebene gesperrt), **Name** (Pflicht, ≤ 20 Zeichen,
+  Schrift ≥ 16 px gegen iOS-Zoom), **Alter** (große Zahlenknöpfe 3 bis 10, Pflicht). „Fertig“ legt das Kind an und startet es
+  sofort (Wechsel + Neuladen, keine Zusatzfrage), „Abbrechen“ führt zurück zur Auswahl. Fehlt Name oder Alter, steht ein
+  Hinweis unter dem Formular (der Knopf bleibt antippbar). Bei offener Tastatur bleibt unter der Karte Platz (Klasse `kb`: `margin-bottom: 55vh` an der Karte, nicht als Innenabstand des Scrollbereichs –
+  sonst klebte die Aktionsleiste mitten auf dem Schirm), das Feld wird ohne Weichscrollen nur soweit nötig sichtbar gemacht
+  (`scrollIntoView({ block: 'nearest' })`, `scroll-margin` lässt die Leiste frei), Enter schließt die Tastatur.
+- **`first` (Erststart):** frische Installation (ein unbenanntes `p1`, nie gespielt, keine Einstellung geändert, kein Alter): statt der Auswahl
+  dasselbe Formular, **ohne** Schranke davor („Willkommen!“). **Mit Konto** zeigt ein kurzer Wartebildschirm („Einen Moment …“, heller Kartengrund, hüpfende Punkte, bei „Bewegung reduzieren“ ohne Animation)
+  zuerst die erste Konto-Lesung ab (`LT.cloud.registryState()`: `none`/`pending`/`read`/`failed`, höchstens 4 s,
+  `LT.profiles.WAIT_MS`); er endet nur mit dem Ende der Lesung (`lt:cloudreg`) oder dem Zeitlimit, nicht schon bei der Kinderliste
+  (danach folgt noch der Stand-Abgleich). Das gilt auch für ein frisches Gerät, dessen Liste schon da ist (`LT.profiles.waitForAccount()`:
+  Lesung offen und noch nie gespielt): spielt der Start-Abgleich den Konto-Stand von `p1` ein, lädt die Seite neu und die Lesung bleibt bis
+  dahin `pending` – die Auswahl erscheint erst nach dem Neuladen (kein Flackern, kein Tipp auf einen laufenden Import). Zusätzlich hält
+  `LT.profiles.switchTo()` die Wahl sofort fest (`profileActive` vor dem Warten aufs Konto): auch bei einem Tipp mitten im Import spielt nach
+  dem Neuladen das gewählte Kind (nie als ein anderes Kind weiterspielen). Liegen im Konto schon Kinder, folgt die Auswahl, nie das Formular. Läuft die Lesung nach dem Zeitlimit
+  noch (oder ist sie fehlgeschlagen), erscheint das Formular trotzdem, aber „Fertig“ füllt dann **nicht** `p1`, sondern legt ein
+  neues Kind mit eigener Id an (`LT.profiles.canFillFirst()`): so überschreibt ein frisches Zweitgerät nie die Identität eines
+  Kindes aus dem Konto. Ohne Konto oder nach erfolgreicher Lesung füllt „Fertig“ `p1`. Ein Profil, dessen Einstellungen schon
+  von den Vorgaben abweichen (Lernstufe, Tageslimit …), gilt als eingerichtet (Auswahl statt Formular); die Startvoreinstellungen
+  zum Alter ersetzen nur Werte, die noch der Vorgabe entsprechen. Ab Alter 7 (Klasse 1) setzt der Start die Freischaltung still
+  (keine Feier „Hurra, jetzt sind alle Inseln aus Teil eins offen!“ beim ersten Besuch der Weltkarte). „Fertig“ füllt das Standardprofil `p1` (kein Neuladen,
+  Spielstand und Schlüssel bleiben die bisherigen), „Später“ behält das unbenannte `p1` (nichts wird gespeichert; solange noch
+  nichts gespielt wurde, erscheint das Formular beim nächsten Start wieder). **Bestandsnutzer** (Sterne, Sticker, Spiele,
+  Name im Spielstand oder in der Liste, Reise-/Forscherbuch-Stand) sind nie „frisch“: sie sehen die Auswahl mit ihrem Kind
+  + „➕ Neu“, der Spielstand bleibt unverändert, ein fehlendes Alter bleibt leer und ändert nie Einstellungen. Kommt die
+  Kinderliste erst nach dem Start aus dem Konto (frisches Zweitgerät), wird ein noch leeres Formular zur Auswahl
+  (nichts doppelt anlegen); ein schon begonnenes bleibt stehen. **Platzhalter-`p1`** (unbenannt, nie gespielt, kein Alter, neben anderen Kindern; Rest einer Anlage bei offener oder fehlgeschlagener Konto-Lesung): erscheint nicht in „Wer spielt?“, im Wechsel-Dialog und in der Kopfzeile (`LT.profiles.isGhost`/`shown`), bleibt aber in der Registry (nur Anzeige, **kein Grabstein**: ein Grabstein `p1` würde ein Konto-`p1` „Anna“ auf allen Geräten löschen). Im Elternbereich ist er als Zeile „Platzhalter, nie gespielt“ sichtbar (ohne Wechseln/Sichern; Löschen nur ohne Konto oder nach gelesenem Konto), die Obergrenze von 6 zählt ihn mit. Bekommt `p1` aus dem Konto einen Namen, ist es wieder ein echtes Kind und erscheint sofort. Ein einmal gesetztes Alter lässt sich im Elternbereich nur ändern, nicht auf „leer“ zurücksetzen (das Konto-Merge behält ein bekanntes Alter).
+- **`play`:** das Gerät ist **fest** einem Kind zugeordnet („Dieses Gerät gehört fest“, bewusste Ausnahme, Standard aus,
+  auch mit nur einem Kind einstellbar; der Elternbereich sagt, dass dies die Regel „beim Start immer fragen“ aufhebt) oder in
+  dieser Sitzung wurde schon gewählt (auch nach Neuladen).
+- **Testmodus:** `?test` bleibt unberührt (Auswahl nur bei mehreren Kindern, `?profile=<id>` wie bisher); der
+  Test-Schalter **`&picker=1`** zeigt den echten Start auch bei einem Kind (Auswahl bzw. Erststart-Formular).
+- **Warum doppeltes Titelbild bleibt:** „Wer spielt?“ kommt NACH dem Titelbild, weil erst dessen Tipp Ton und Stimme
+  freischaltet (Flo spricht die Frage). Nach einem Wechsel/der Anlage lädt die Seite neu (Namensraum der Schlüssel, nie live
+  umbauen) – ein neues Dokument braucht auf iOS wieder einen Tipp für Ton, ein Überspringen des Titelbilds wäre ohne Ton
+  riskant. Dasselbe Kind wie zuletzt (Normalfall) braucht kein Neuladen, es gibt also nur das eine Titelbild; der Erststart
+  braucht ebenfalls keins.
+
+**Alter → Startvoreinstellungen** (`Pr.AGE_PRESETS`, `Pr.presetFor(age)`; Registry-Feld `age`, Konto-Dokument `profiles` und
+Merge inklusive; ein bekanntes Alter geht beim Vereinigen nie verloren). Gilt nur für **neue** Kinder: beim ersten Laden ihres
+Spielstands (`progress.js`, `seedName`) bzw. beim Erststart sofort. Im Elternbereich bleibt alles änderbar; das Alter dort zu
+ändern ändert **keine** Einstellungen. Der Hinweis „Lernstufe und Tageslimit prüfen“ erscheint nur noch für Kinder ohne Alter.
+
+| Alter | Lernstufe | Bewegungspause nach | Tageslimit | Gedanke |
+|---|---|---|---|---|
+| 3 | Vorschule | 10 Min. | 15 Min. | sehr kurze Einheiten |
+| 4 | Vorschule | 10 Min. | 20 Min. | |
+| 5 | Vorschule | 15 Min. | 30 Min. | Kita-Stoff, Flos Reise Teil 1 |
+| 6 | Vorschule | 15 Min. | 30 Min. | letztes Vorschuljahr: Reise Teil 1 (Teil 2 öffnet danach von selbst) |
+| 7 | Klasse 1 | 20 Min. | 30 Min. | Schulkind: Kita-Inseln frei, Reise Teil 2 inkl. „Startklar“ |
+| 8 | Klasse 1 | 20 Min. | 45 Min. | Klasse 1 ist die höchste Stufe |
+| 9 | Klasse 1 | 30 Min. | 45 Min. | |
+| 10 | Klasse 1 | 30 Min. | 60 Min. | |
+
+Es gibt nur die Lernstufen „Vorschule“ und „Klasse 1“ (`settings.stage`). „Sprechblasen-Text zeigen“ bleibt für alle aus
+(Nichtleser-Vorgabe), auch ältere Kinder: das stellen Eltern bei Bedarf selbst ein.
+
+**Hinweise für Eltern**
+- **Geschwister können sich umentscheiden:** Wer nach „Wer spielt?“ ein anderes Tier antippt, wechselt (Neuladen). Damit
+  sich niemand versehentlich in den Spielstand des anderen spielt, kann man bei Geräten, die immer einem Kind
+  gehören, **„Dieses Gerät gehört fest: <Kind>“** (Elternbereich → Einstellungen → Kinder) bewusst einschalten. Dann startet das Gerät
+  ohne Nachfrage mit diesem Kind (hebt „beim Start immer fragen“ für dieses Gerät auf; Standard: „Niemand“).
+- **Nach jedem Wechsel lädt die Lernwelt neu und zeigt wieder das Titelbild** (nötig, damit der Browser Ton erlaubt:
+  Ton startet erst nach einem Tipp). Das Kind tippt also einmal mehr.
+- **Neues Kind:** Lernstufe und Tageslimit gelten **je Kind** (Einstellungen liegen im Spielstand des Kindes). Mit Alter
+  (Auswahl-Formular immer, in der Karte „Kinder“ optional) sind sie aus der Tabelle oben vorbelegt. Ohne Alter erinnert
+  die Karte „Kinder“ (bis „Erledigt“): „Lernstufe/Tageslimit für <Kind> prüfen“ – erst zu dem Kind wechseln, dann einstellen.
+- **Orientierung:** Bei ≥ 2 Kindern zeigt der Elternbereich (Überblick, Lernstand, Pädagogik, Einstellungen) oben eine feste
+  Kopfzeile „🦊 <Name> (spielt gerade)“ mit „Wechseln“; die Rückfragen „Alles zurücksetzen“, „Aus dem Konto laden“,
+  „Sicherheitskopie wiederherstellen“ und „Sicherung laden“ nennen Name und Tier. Auf der Weltkarte steht in der Kopfzeile
+  ein kleines Tier-Chip (nur Bild, nicht antippbar), damit das Kind sich erkennt.
+
+- **Start:** siehe „Start: Wer spielt? bei jedem Start“ oben (einmal je Sitzung; „Wer spielt heute?“ ist ein ganzer
+  aufgenommener Satz, Paket `common-6`; die Kachel „➕ Neu“ und das Formular haben bewusst keine Ansage). Ist das Gerät fest
+  zugeordnet, geht es direkt los (ein Wechsel im Elternbereich gilt trotzdem für die laufende Sitzung). Die Konto-Sicherung
+  hält nur bei MEHREREN Kindern ohne Wahl Änderungen zurück (`Pr.ambiguous()`), mit einem Kind gibt es nichts zu verwechseln.
+- **Zweitgerät (Kernszenario: 2 Geräte, 2 Kinder, ein Konto):** Ein frisches zweites Gerät startet zuerst als `p1`, lernt
+  die Kinderliste erst aus dem Konto kennen. Sobald die Liste auf ≥ 2 Kinder wächst, in dieser Sitzung noch niemand
+  gewählt hat und das Gerät nicht fest zugeordnet ist, erscheint **noch vor dem Spielen „Wer spielt?“** (auf der
+  Weltkarte sofort, am Titelbild beim Tippen, aus einem Spiel erst bei der Rückkehr – nie mitten im Spiel). Bis zur Wahl
+  **schreibt `LT.cloud` nichts** (`Pr.ambiguous()` → `unconfirmedKid`, Zähler `stats.held`): Der Stand von Kind 1 im Konto
+  bleibt unberührt, zurückgehaltene Änderungen werden nach der Wahl (`lt:picked`) nachgeholt. Lesen/Importieren (Startschutz)
+  bleibt erlaubt. Offen: Was ein Kind in dieser Zeit im Spiel lokal als `p1` gesammelt hat, bleibt lokal bei `p1`.
+- **Wechsel:** erst speichern (und, mit Konto, kurz ins Konto sichern, höchstens 3 s warten), dann das aktive
+  Profil merken und die Seite **neu laden** – nie live umbauen.
+- **Schlüssel (zentral in `LT.store`, kein Spiel kennt das Schema):** `p1` nutzt die bisherigen unpräfixierten
+  Schlüssel (`profile`, `reise`, `reise-schule`, `wissenKarten`, `ausmalen-*`, `nlHints`, `cloudSync` …), jedes weitere
+  Profil `p:<id>:<schlüssel>` für ALLE. Geräteweit (immer unpräfixiert, nie im Konto): `voiceName`,
+  `naturalVoiceOn`, `profiles` (Liste), `profileActive` (aktives Kind), `profileDevice` (Gerät fest bei Kind X).
+- **Liste** (`profiles`): `{ v, list: [{ id, name, avatar, age?, created, u }], extra, tombs: { id: ms }, purged, cpurged, savedAt }`.
+  `u` = letzte Änderung von Name/Tier/Alter; `age` fehlt bei Bestandsprofilen. Ohne gespeicherte Liste gibt es virtuell nur `p1`. Obergrenze 6 gilt auch beim
+  Vereinigen zweier Geräte: die **ältesten** (`created`) bleiben in `list`, **Überzählige liegen in `extra`** (gehen nie
+  verloren, stehen als Hinweis in der Karte „Kinder“ und rücken nach dem Löschen eines Kindes nach; auch im Konto-Dokument).
+  Sind alle Kinder gelöscht, entsteht ein Ersatzkind mit **stabiler Id** (`p1`, sonst `pz<letzter Grabstein>`; auf jedem Gerät
+  und nach jedem Neuladen gleich).
+- **Konto (`LT.cloud`):** je Profil ein eigener Stand. `p1`: Dokumente unverändert (`state`, `s-<hash>`,
+  `backup-<ms>`, `b<ms>-<i>`); andere Kinder mit Präfix `<id>.` (`pk2.state`, `pk2.s-<hash>`, `pk2.backup-<ms>` …).
+  Zusätzlich das Dokument `profiles` (Liste + Grabsteine). Abgeglichen wird nur das **aktive** Profil dieses Geräts
+  plus die Liste; Marker `cloudSync`, „frisch“-Schutz, „Fortschritt entscheidet“, Sicherheitskopien, Wiederholung
+  gelten je Profil. Listen werden nach `id` vereinigt (nie ein Kind verloren, die neueste Namens-/Tieränderung
+  gewinnt); gelöscht wird nur mit Grabstein. Beim Löschen verliert das Kind seine Konto-Dokumente bis auf eine
+  letzte Sicherheitskopie (`kind: 'deleted'`, mit Namen des Kindes); andere Geräte entfernen es beim nächsten Abgleich.
+  Aus dieser Kopie holt der Elternbereich über **„↩ Gelöschtes Kind wiederherstellen“** (nur mit Konto und nur, wenn eine Kopie
+  da ist) das Kind als **neues** Kind zurück (neue Id, der Grabstein bleibt; Sterne, Reise, Forscherbuch, Ausmalbilder;
+  Tier neu vergeben). Die Kopie ist der Stand der letzten Konto-Sicherung – ohne Konto bleibt nur die Datei.
+- **Löschen, Sichern und Laden:** „⬇ Spielstand sichern“ (vor dem Löschen und je Kind) schreibt den **kompletten** Stand
+  des Kindes als Datei `{ lernwelt: 'kind', v: 2, kid: { id, name, avatar }, keys: { profile, reise, reise-schule,
+  wissenKarten, ausmalen-*, nlHints } }` (ohne Abgleich-Marker). „⬆ Sicherung laden“ liest diese Datei vollständig ein (alle
+  Schlüssel des spielenden Kindes werden ersetzt; es behält seinen Namen) und weiterhin das bisherige reine Profil-Format
+  (nur das Profil wird ersetzt). Bei mehreren Kindern fragt „Sicherung laden“ mit Name und Tier nach und **warnt**, wenn die
+  Datei erkennbar zu einem anderen Kind gehört (Kennung/Name im Inhalt, sonst der Dateiname). Der Knopf „Fortschritt sichern“
+  im Bereich „Daten“ schreibt weiter nur das Profil. Die Dialogtexte sagen, was wirklich bleibt (mit Konto: letzte Kopie im
+  Konto; ohne Konto: nur die Datei).
+- **Zweites Gerät einrichten:** Gerät öffnen (es lernt die Kinder aus dem Konto kennen), im Elternbereich
+  „Dieses Gerät gehört fest“ auf das Kind stellen – ab dann startet es direkt mit diesem Kind (bis dahin fragt es „Wer spielt?“, siehe Zweitgerät).
+- **Testmodus:** `?test` ohne weiteres: ein Profil, unveränderte Schlüssel; `&profile=<id>` wählt nur im Testmodus
+  einen Namensraum. Tests: Suite `storage`, Dateien `tests/suites/profiles*.js` (`--job=profiles,profiles-ui,profiles-cloud,profiles-start`;
+  `profiles-start`: Auswahl bei jedem Start, „➕ Neu“ + Schranke, Formular, Altersabbildung, Erststart, Bestandsnutzer, Gerät fest,
+  Konto-Liste mit Alter, Layout/Tastatur).
+
 ### Tests
 ```bash
 cd vorschul-lernwelt
-node tests/smoke.js                     # alles, parallel (≈ 790 Prüfungen, gut 1 Minute)
+node tests/smoke.js                     # alles, parallel (≈ 1500 Prüfungen, einige Minuten)
 node tests/smoke.js --quiet             # nur Fehler und Zusammenfassung ausgeben
 node tests/smoke.js --suite=games,unit  # nur bestimmte Suiten
+node tests/smoke.js --suite=storage --job=profiles   # nur eine Prüfung einer Suite
 node tests/smoke.js --game=<id> --repeat=3
 node tests/smoke.js --workers=8         # mehr parallele Browser-Seiten (Standard: CPU-Kerne, max. 6)
 node tests/smoke.js --real              # echte Mausklicks statt Klicks im Seitenkontext (langsamer)

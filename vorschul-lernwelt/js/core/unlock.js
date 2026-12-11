@@ -384,6 +384,17 @@
    * keine Feier-Flut, weil Bekanntes (und alles Migrierte) schon in unlocked steht.
    */
   U.ensure = function () { ensure(); U.refresh(); };
+  /**
+   * Neues Kind startet gleich in Klasse 1 (Alter ab 7, Startvoreinstellung): alles Freigeschaltete still als „gesehen“ und
+   * ohne Feier eintragen – wie die einmalige Migration (ensure). Nur für einen Spielstand, der noch nichts gespielt hat.
+   */
+  U.settleSilently = function () {
+    const p = prof();
+    p.unlockVersion = null;
+    p.unlockQueue = [];
+    ensure();
+    U.refresh();
+  };
   /** Regel-Ergebnis ohne Speichern (für Tests und Elternbereich). */
   U.computeGames = () => byOrder(Array.from(computeGames()));
 

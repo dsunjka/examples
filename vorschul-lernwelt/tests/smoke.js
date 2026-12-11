@@ -7,6 +7,7 @@
      node tests/smoke.js --suite=games,data   # nur bestimmte Suiten
      node tests/smoke.js --game=zaehlen,reime # nur bestimmte Spiele (Suite games)
      node tests/smoke.js --level=1            # nur Stufe 1
+     node tests/smoke.js --suite=storage --job=profiles  # nur eine Prüfung einer Suite (Name wie im Bericht)
      node tests/smoke.js --repeat=3           # jede Stufe mehrfach (Zufallsdaten!)
      node tests/smoke.js --workers=6          # Anzahl paralleler Browser-Seiten
      node tests/smoke.js --real               # echte Mausklicks statt Klicks im Seitenkontext (langsamer)
@@ -90,7 +91,7 @@ const fmt = (ms) => (ms / 1000).toFixed(1) + ' s';
   /* Aufgabenliste: lange Prüfungen zuerst, dann die Spiele (gleichmäßig verteilt) */
   const queue = [];
   if (suites.includes('app')) queue.push({ kind: 'check', suite: 'app', name: 'app', run: null });
-  for (const j of checks.jobs(suites)) queue.push(Object.assign({ kind: 'check' }, j));
+  for (const j of checks.jobs(suites)) if (!args.job || String(args.job).split(',').includes(j.name)) queue.push(Object.assign({ kind: 'check' }, j));
   const repeat = Number(args.repeat || 1);
   for (const g of games) {
     const levels = args.level ? [Number(args.level)].filter((l) => l <= g.levels) : Array.from({ length: g.levels }, (_, i) => i + 1);

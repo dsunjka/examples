@@ -63,6 +63,27 @@
     };
   }
 
+  /**
+   * Neuer Spielstand (neues Kind, Zurücksetzen): Name aus der Profilliste (LT.profiles) und – wenn dort ein Alter steht –
+   * die Startvoreinstellungen zum Alter (Lernstufe, Bewegungspause, Tageslimit; Tabelle in js/core/profiles.js).
+   * Bestandsprofile haben schon einen Spielstand und kommen hier nie vorbei; ohne Alter bleibt alles wie die Vorgaben.
+   */
+  function seedName(p) {
+    try {
+      const Pr = LT.profiles;
+      if (!Pr) return;
+      const e = Pr.get(LT.store.profile());
+      if (!p.name && Pr.count() > 1 && e && e.name) p.name = e.name;
+      const pre = e && e.age ? Pr.presetFor(e.age) : null;
+      if (pre) {
+        Object.assign(p.settings, pre); // p ist ein frischer Spielstand: alle Werte sind noch Vorgaben
+        // Startstufe Klasse 1 (ab 7): die Migration in js/core/unlock.js (unlockVersion fehlt) setzt Freischaltung und „gesehen“
+        // still – sonst feiert die Weltkarte beim ersten Besuch „Hurra, jetzt sind alle Inseln aus Teil eins offen!“
+        if (p.settings.stage === 'klasse1') delete p.unlockVersion;
+      }
+    } catch (e) { /* egal */ }
+  }
+
   /** Schlüssel eines Wortes für profile.vocab: Kleinbuchstaben, Umlaute bleiben (LT.vocab.key). */
   const vocabKey = (w) => String(w == null ? '' : w).trim().replace(/\s+/g, ' ').toLowerCase();
   const VOCAB_MAX = 1500;
@@ -129,6 +150,7 @@
   function load() {
     const stored = LT.store.get('profile', null);
     profile = stored && typeof stored === 'object' ? stored : freshProfile();
+    if (!stored) seedName(profile);
     // Nur der Profil-Eintrag fehlt, die Reise ist aber da: unlockVersion weglassen, damit die
     // einmalige Migration alles Bekannte still als gesehen markiert (keine Feier-Flut).
     if (!stored && hasJourney()) { delete profile.unlockVersion; delete profile.vocabVersion; }
@@ -151,6 +173,7 @@
     if (LT.unlock && LT.unlock.ensure) LT.unlock.ensure();
     return profile;
   }
+  P.DEFAULT_SETTINGS = DEFAULT_SETTINGS;
   P.save = function (immediate) {
     clearTimeout(saveTimer);
     if (immediate) persist();
@@ -414,6 +437,7 @@
 
   P.reset = function () {
     profile = freshProfile();
+    seedName(profile);
     sig = '';
     P.save(true);
     P.applySettings();
