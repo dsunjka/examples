@@ -420,6 +420,7 @@
      ------------------------------------------------------------------ */
   function load(jid) {
     const s = LT.store.get(J(jid).store, null);
+    if (LT.store.track) LT.store.track(J(jid).store); // Grundlage, um einen zweiten Tab zu erkennen (LT.store.set führt zusammen)
     const st = s && typeof s === 'object' ? s : {};
     st.done = st.done || {};
     st.chests = st.chests || {};
@@ -440,7 +441,12 @@
   }
   const states = {};
   const S = (jid = 'reise') => { jid = J(jid).id; return states[jid] || (states[jid] = load(jid)); };
-  const save = (jid = 'reise') => LT.store.set(J(jid).store, S(jid));
+  const save = (jid = 'reise') => {
+    const id = J(jid).id;
+    const w = LT.store.set(J(jid).store, S(jid)); // hat ein anderer Tab inzwischen geschrieben, kommt der zusammengeführte Stand zurück
+    if (w && w !== states[id]) states[id] = w;
+    return w;
+  };
 
   /** Mindest-Trefferquote (auf Anhieb), ab der eine Station als geschafft gilt. */
   const PASS_SCORE = 0.6;
@@ -1334,6 +1340,7 @@
     refreshUnlock();
     const fresh = LT.progress.giveBonusSticker();
     LT.progress.save(true);
+    LT.progress.flushMirror(); // Kiste + Bonus-Sticker sofort auch in die Sicherung (IndexedDB)
     const sticker = fresh.length ? LT.stickerById(fresh[fresh.length - 1]) : null;
     LT.sfx.play('win');
     LT.ui.confetti(150);
@@ -1433,6 +1440,8 @@
       missing: jr.chapters.flatMap((c) => c.stations.map(parseStation).filter((s) => !LT.games[s.game]).map((s) => s.game)),
     };
   };
+  // Ein anderer Tab hat Reise-Daten geschrieben: den Zwischenspeicher dieses Teils verwerfen (alles ist sofort gespeichert)
+  if (LT.store && LT.store.onExternal) LT.store.onExternal((key) => { JOURNEY_IDS.forEach((id) => { if (J(id).store === key) delete states[id]; }); });
   /** Zwischengespeicherten Stand verwerfen und neu aus LT.store lesen (nach einem Import aus dem Konto). */
   R.reloadState = function () {
     JOURNEY_IDS.forEach((id) => { delete states[id]; });
@@ -1440,6 +1449,14 @@
     justDone = null;
     justTip = false;
     viewing = null;
+  };
+  /** Nur den Zwischenspeicher der Reise-Stände verwerfen (neu aus LT.store lesen); der laufende Besuch bleibt unberührt (Abgleich im Konto). */
+  R.dropStates = function () { JOURNEY_IDS.forEach((id) => { delete states[id]; }); };
+  /** Katalog der Stationen je Speicherschlüssel { reise: [Schlüssel …], 'reise-schule': […] } (LT.cloud: Kerndokument lesen). */
+  R.stationCatalog = function () {
+    const out = {};
+    JOURNEY_IDS.forEach((id) => { const ks = []; chapters(id).forEach((ch) => ch.stations.forEach((s) => ks.push(s.key))); out[J(id).store] = ks; });
+    return out;
   };
   /** Liste der Teile (für Elternbereich). */
   R.journeyList = () => JOURNEY_IDS.map((id) => J(id));

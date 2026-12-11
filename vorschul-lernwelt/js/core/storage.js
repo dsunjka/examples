@@ -28,7 +28,7 @@
 
   /* ---------------- Profile (Namensraum der Schlüssel) ---------------- */
   /** Geräteweite Schlüssel: gehören keinem Kind und werden nie präfixiert. */
-  const GLOBAL_KEYS = ['voiceName', 'naturalVoiceOn', 'profiles', 'profileActive', 'profileDevice', 'setupHints'];
+  const GLOBAL_KEYS = ['voiceName', 'naturalVoiceOn', 'profiles', 'profileActive', 'profileDevice', 'setupHints', 'deviceId'];
   const ID_RE = /^p[0-9a-z]{1,10}$/;
   const nsOf = (id) => 'p:' + id + ':';
   let pid = 'p1';
@@ -120,9 +120,10 @@
       });
     });
   }
+  const IDB_DELAY = 50; // Sammelzeit für die Sicherung (ms): kurz genug, dass ein hartes Beenden praktisch nichts verliert
   function idbQueue(key, raw) {
     pending[key] = raw;
-    if (!flushTimer) flushTimer = setTimeout(idbFlush, 300);
+    if (!flushTimer) flushTimer = setTimeout(idbFlush, IDB_DELAY);
   }
   function idbReadAll() {
     return openDB().then((db) => {
@@ -192,6 +193,25 @@
     return out;
   }
 
+  const tracked = {}; // physischer Schlüssel → Rohtext, den diese Seite zuletzt gelesen/geschrieben hat (siehe LT.store.track)
+  let mergedWrites = 0;
+  const parseRaw = (raw) => { try { return raw ? JSON.parse(raw) : null; } catch (e) { return null; } };
+  const externals = [];
+  function readLS(physKey) {
+    try { const raw = ls ? ls.getItem(PREFIX + physKey) : memory[physKey]; return raw === null || raw === undefined ? null : raw; } catch (e) { return null; }
+  }
+  // Ein anderer Tab hat geschrieben: Schlüssel des aktiven Profils den Beobachtern melden (LT.progress, LT.reise gleichen ab)
+  window.addEventListener('storage', (e) => {
+    try {
+      if (!e.key || e.key.indexOf(PREFIX) !== 0 || e.key === STAMP) return;
+      const pk = e.key.slice(PREFIX.length);
+      let logical = null;
+      if (pk.indexOf('p:') === 0) { const ns = nsOf(pid); if (pk.indexOf(ns) === 0 && pid !== 'p1') logical = pk.slice(ns.length); }
+      else if (pid === 'p1' || isGlobal(pk)) logical = pk;
+      if (logical) externals.forEach((fn) => { try { fn(logical); } catch (x) { /* egal */ } });
+    } catch (x) { /* egal */ }
+  });
+
   /* Beobachter (z. B. LT.cloud): werden nach jedem set/remove mit dem Schlüssel gerufen. */
   const listeners = [];
   function emit(key) {
@@ -203,15 +223,47 @@
     persistent: !!ls,
     get(key, fallback) {
       try {
-        const raw = ls ? ls.getItem(PREFIX + phys(key)) : memory[phys(key)];
+        const pk = phys(key);
+        const raw = ls ? ls.getItem(PREFIX + pk) : memory[pk];
+        // Schlüssel ohne Arbeitsspeicher-Kopie (Forscherkarten, Ausmalbilder …): jedes Lesen ist der Ausgangspunkt des folgenden
+        // Schreibens – hat ein anderer Tab dazwischen geschrieben, führt set() zusammen
+        if (LT.merge && !/^(profile|reise|reise-schule)$/.test(key) && LT.merge.isMergeKey(key)) tracked[pk] = raw === undefined ? null : raw;
         if (raw === null || raw === undefined) return fallback;
         return JSON.parse(raw);
       } catch (e) {
         return fallback;
       }
     },
-    set(key, value) { writeRaw(phys(key), JSON.stringify(value)); emit(key); },
-    remove(key) { removeRaw(phys(key)); emit(key); },
+    /**
+     * Schreiben. Für Schlüssel, die der Arbeitsspeicher einer Seite zwischenhält (profile, reise …) und die LT.store.track
+     * vorgemerkt hat: Hat inzwischen ein anderer Tab denselben Schlüssel geschrieben, wird zusammengeführt (LT.merge),
+     * nie überschrieben. opts.replace schreibt ausdrücklich ohne Zusammenführen (Zurücksetzen, Import, Wiederherstellen).
+     * Rückgabe: der tatsächlich geschriebene Wert (bei Zusammenführung ein neues Objekt, sonst value).
+     */
+    set(key, value, opts) {
+      const pk = phys(key);
+      let raw = JSON.stringify(value);
+      const M = LT.merge;
+      if (M && !(opts && opts.replace) && tracked[pk] !== undefined && M.isMergeKey(key)) {
+        const cur = readLS(pk);
+        if (cur !== null && cur !== tracked[pk] && cur !== raw) {
+          try { const merged = M.value(key, JSON.parse(cur), value, { base: parseRaw(tracked[pk]) }); value = merged; raw = JSON.stringify(merged); mergedWrites++; } catch (e) { /* wie gehabt schreiben */ }
+        }
+      }
+      writeRaw(pk, raw);
+      if (tracked[pk] !== undefined) tracked[pk] = raw;
+      emit(key);
+      return value;
+    },
+    remove(key) { const pk = phys(key); removeRaw(pk); if (tracked[pk] !== undefined) tracked[pk] = null; emit(key); },
+    /** Merkt den jetzigen Inhalt eines Schlüssels als „so weit hat diese Seite ihn gelesen“ (Grundlage für die Zusammenführung in set). */
+    track(key) { const pk = phys(key); tracked[pk] = readLS(pk); },
+    /** Der zuletzt von dieser Seite gelesene/geschriebene Wert (gemeinsamer Vorgänger bei zwei Tabs) oder null. */
+    base(key) { return parseRaw(tracked[phys(key)]); },
+    /** Beobachter für Änderungen durch einen ANDEREN Tab (storage-Ereignis): fn(Schlüssel) für Schlüssel des aktiven Profils. */
+    onExternal(fn) { if (typeof fn === 'function') externals.push(fn); },
+    /** Wie oft hat set() einen fremden Stand eines anderen Tabs zusammengeführt (Tests). */
+    mergedWrites() { return mergedWrites; },
     /** Alle gespeicherten Schlüssel des aktiven Profils (ohne Präfix) plus die geräteweiten. */
     keys() { return logicalKeys(pid); },
 
@@ -262,11 +314,19 @@
             let cur = null;
             try { cur = ls ? ls.getItem(PREFIX + k) : (k in memory ? memory[k] : null); } catch (e) { cur = null; }
             if (cur === data[k]) continue;
-            if (cur === null || idbNewer) {
+            const logical = k.replace(/^p:[^:]+:/, '');
+            const mergeable = cur !== null && !!LT.merge && LT.merge.isMergeKey(logical);
+            if (cur === null || idbNewer || mergeable) {
+              let raw = data[k];
+              // beide Kopien vorhanden und verschieden: zusammenführen statt „die neuere gewinnt“ (nichts geht verloren)
+              if (mergeable) {
+                try { raw = JSON.stringify(LT.merge.value(logical, JSON.parse(cur), JSON.parse(data[k]))); } catch (e) { raw = idbNewer ? data[k] : cur; }
+                if (raw === cur) continue; // der Hauptspeicher hat schon alles
+              }
               try {
-                if (ls) ls.setItem(PREFIX + k, data[k]);
-                else memory[k] = data[k];
-              } catch (e) { memory[k] = data[k]; }
+                if (ls) ls.setItem(PREFIX + k, raw);
+                else memory[k] = raw;
+              } catch (e) { memory[k] = raw; }
               LT.store.restored = true;
             }
           }

@@ -600,7 +600,7 @@
     const i = adv.games.indexOf(gameId);
     if (i >= 0 && !adv.done[i]) {
       adv.done[i] = true;
-      P.save();
+      P.save(true);
     }
   };
 
@@ -1846,7 +1846,7 @@
         });
       });
     } } }, '☁️ Aus dem Konto laden');
-    // Sicherheitskopie wiederherstellen: höchstens 3 Kopien (Uhrzeit + Sterne), nur Eltern; Bestätigung; der aktuelle Stand wird vorher selbst als Kopie gesichert
+    // Sicherheitskopie wiederherstellen: bis zu 10 Kopien (Uhrzeit + Sterne), nur Eltern; Bestätigung; der aktuelle Stand wird vorher selbst als Kopie gesichert
     const restoreBtn = el('button.p-btn.light', { on: { click: () => busy(restoreBtn, async () => {
       let list;
       try { list = await LT.cloud.listBackups(); } catch (e) { list = null; }
@@ -2066,6 +2066,8 @@
     P.applySettings();
     P.syncStickers();
     P.settle();
+    // Runden-Journal: eine beim letzten Mal hart beendete Runde (≥ 3 Aufgaben) als Teilrunde anrechnen
+    try { P.recoverRound().then((r) => { if (r && r.stars) A.recovered = r; }, () => {}); } catch (e) { /* egal */ }
     LT.ui.initMascot();
     wrapReise();
     document.addEventListener('pointerdown', () => { LT.sfx.unlock(); LT.speech.unlock(); }, { once: true });

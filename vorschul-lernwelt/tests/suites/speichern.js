@@ -1,0 +1,408 @@
+/* ==========================================================================
+   Speichern: feinkörnig, automatisch, verlustfrei (README „Speichern“).
+   1. Zusammenführen (LT.merge, rein in Node): idempotent, vertauschbar, zusammensetzbar; zwei Geräte; alter Stand
+   2. Hartes Beenden (Seite schließen direkt nach dem Ereignis, ohne dass pagehide & Co. laufen) → neu laden → Stand vergleichen:
+      Sticker, Stern, Kiste, Karte, Station, Einstellung, Vokabel, Runde (Journal)
+   3. Konto (Stub): Kerndokument < 2 s und < 3 KB, Wiederholung nach Fehler (Backoff, „online“), Höchstwartezeit,
+      eine Anfrage beim Schließen, Kinderwechsel, Tageszeit nicht im Abgleich, alte Konten, zwei Geräte, zwei Tabs
+   ========================================================================== */
+const M = require('../../js/core/merge.js');
+const { initScript, profileWith } = require('./cloud');
+const res = (name, ok, reason = '') => ({ name, ok: !!ok, reason: ok ? '' : String(reason).slice(0, 400) });
+
+/* ---------------- 1. Zusammenführen (Node) ---------------- */
+function mergeTests(add) {
+  let seed = 4242;
+  const rnd = () => (seed = (seed * 1664525 + 1013904223) >>> 0) / 4294967296;
+  const ri = (n) => Math.floor(rnd() * n);
+  const pick = (a) => a[ri(a.length)];
+  const ST = Array.from({ length: 12 }, (_, i) => 'st' + i);
+  function genProfile() {
+    const p = { version: 1, name: pick(['', 'Mia', 'Max']), createdAt: 1000 + ri(5), stars: ri(50), stickers: [], bonusStickers: ri(4), freshStickers: [], games: {}, daily: {}, adventure: null, settings: { speech: !!ri(2), speechRate: pick([0.8, 0.9, 1]), stage: pick(['vorschule', 'klasse1']) }, unlocked: { games: {}, islands: {}, flags: {} }, unlockSeen: { games: {}, islands: {}, flags: {} }, unlockQueue: [], vocab: {}, items: {}, savedAt: ri(100) };
+    p.stickers = ST.slice(0, Math.min(Math.floor(p.stars / 4) + p.bonusStickers, ST.length));
+    if (ri(2)) { const dev = pick(['A', 'B', 'C']); const s = Math.min(ri(10), p.stars); p.led = { stars: { b: p.stars - s, d: { [dev]: s } } }; }
+    if (ri(2)) p.settingsT = { speech: ri(50) };
+    ['zaehlen', 'reime', 'silben'].forEach((g) => { if (ri(2)) { const r = ri(6); p.games[g] = { level: 1 + ri(3), rounds: r, tasks: r * 5, firstTry: r * 3, wrong: ri(4), maxLevelReached: 1 + ri(3), lastPlayed: ri(100), history: Array.from({ length: ri(3) }, () => ({ t: ri(100), level: 1, score: pick([0.2, 0.6, 1]) })), seconds: ri(100) }; } });
+    ['a', 'b', 'c', 'd'].forEach((w) => { if (ri(2)) p.vocab[w] = { n: 1 + ri(3), t: ri(100) }; });
+    if (ri(2)) p.items = { zaehlen: Object.fromEntries(['1', '2', '3'].filter(() => ri(2)).map((k) => [k, { b: ri(6), d: ri(100), n: 1 + ri(5), w: ri(3), t: ri(100) }])) };
+    p.daily = Object.fromEntries(['2026-01-01', '2026-01-02'].filter(() => ri(2)).map((d) => [d, ri(600)]));
+    if (ri(2)) p.unlocked.games.zaehlen = 10 + ri(5);
+    return p;
+  }
+  const genReise = () => { const r = { done: {}, chests: {}, intros: {}, tries: {} }; ['k1', 'k2', 'k3', 'k4'].forEach((k) => { if (ri(2)) r.done[k] = pick(['pass', 'tries', true]); }); ['c1', 'c2'].forEach((k) => { if (ri(2)) r.chests[k] = true; if (ri(2)) r.intros[k] = true; }); if (ri(2)) r.tries.k1 = ri(3); return r; };
+  const genKeys = () => { const k = { profile: genProfile() }; if (ri(3)) k.reise = genReise(); if (ri(3)) k['reise-schule'] = genReise(); if (ri(2)) k.wissenKarten = Object.fromEntries(['u1', 'u2'].filter(() => ri(2)).map((u) => [u, [0, 1, 2, 3].filter(() => ri(2))])); return k; };
+  const o = { stickers: ST };
+  const m = (a, b) => M.keys(a, b, o);
+  const N = (x) => m(x, x);
+  const eq = (a, b) => M.canon(a) === M.canon(b);
+  const bad = { idem: 0, comm: 0, assoc: 0, mono: 0 };
+  for (let i = 0; i < 3000; i++) {
+    const a = N(genKeys()), b = N(genKeys()), c = N(genKeys());
+    if (!eq(m(a, a), a)) bad.idem++;
+    if (!eq(m(a, b), m(b, a))) bad.comm++;
+    if (!eq(m(m(a, b), c), m(a, m(b, c)))) bad.assoc++;
+    const ab = m(a, b);
+    if (ab.profile.stars < Math.max(a.profile.stars, b.profile.stars) || ab.profile.bonusStickers < Math.max(a.profile.bonusStickers, b.profile.bonusStickers) || ab.profile.stickers.length < Math.max(a.profile.stickers.length, b.profile.stickers.length)) bad.mono++;
+  }
+  add('Zusammenführen: idempotent (3000 Zufallsstände)', bad.idem === 0, JSON.stringify(bad));
+  add('Zusammenführen: vertauschbar (merge(a,b) = merge(b,a))', bad.comm === 0, JSON.stringify(bad));
+  add('Zusammenführen: zusammensetzbar ((a·b)·c = a·(b·c))', bad.assoc === 0, JSON.stringify(bad));
+  add('Zusammenführen: Zähler sinken nie (Sterne, Bonus-Sticker, Sticker)', bad.mono === 0, JSON.stringify(bad));
+
+  // zwei Geräte (Beitragsbuch): beide haben je eigene Sterne verdient → Summe, nichts geht verloren
+  const base = { version: 1, stars: 100, bonusStickers: 1, stickers: ST.slice(0, 26 > ST.length ? ST.length : 26), games: {}, settings: {}, daily: {}, vocab: {}, items: {} };
+  const devA = JSON.parse(JSON.stringify(base)), devB = JSON.parse(JSON.stringify(base));
+  M.bump(devA, 'stars', 'stars', 6, 'dA'); M.bump(devB, 'stars', 'stars', 9, 'dB');
+  M.bump(devA, 'bonus', 'bonusStickers', 1, 'dA'); M.bump(devB, 'bonus', 'bonusStickers', 1, 'dB');
+  const ab = M.profile(devA, devB), ba = M.profile(devB, devA);
+  add('zwei Geräte: Sterne addieren sich (100 + 6 + 9), Bonus-Sticker beider Geräte bleiben (1 + 1 + 1)', ab.stars === 115 && ab.bonusStickers === 3 && eq(ab, ba), JSON.stringify([ab.stars, ab.bonusStickers]));
+  const again = M.profile(ab, devA);
+  add('zwei Geräte: erneutes Zusammenführen zählt nichts doppelt', again.stars === 115 && again.bonusStickers === 3, JSON.stringify([again.stars, again.bonusStickers]));
+  const lowered = M.profile(Object.assign({}, ab, { stars: 3, led: undefined }), ab);
+  add('Zähler sinken nie: ein niedrigerer Stand (z. B. von Hand abgesenkt) holt den höheren nicht herunter', lowered.stars === 115, String(lowered.stars));
+  // alter Stand ohne Beitragsbuch (209-Sterne-Bestandsnutzer) bleibt unverändert, solange nichts Neues dazukommt
+  const legacy = { version: 1, name: 'Mia', stars: 209, bonusStickers: 0, stickers: ST.slice(0, 5), freshStickers: [], games: { zaehlen: { level: 2, rounds: 3, tasks: 9, firstTry: 5, wrong: 1, maxLevelReached: 2, lastPlayed: 7, history: [], seconds: 5 } }, daily: {}, settings: {}, vocab: {}, items: {} };
+  const lm = M.profile(legacy, legacy);
+  add('alter Stand (kein Beitragsbuch): Zusammenführen mit sich selbst fügt kein Buch hinzu und ändert keinen Wert', lm.led === undefined && lm.stars === 209 && eq(lm, M.profile(lm, legacy)) && lm.games.zaehlen.rounds === 3, JSON.stringify(Object.keys(lm)));
+  const leg2 = JSON.parse(JSON.stringify(legacy)); M.bump(leg2, 'stars', 'stars', 4, 'dX');
+  const lm2 = M.profile(legacy, leg2);
+  add('alter Stand + Gerät mit neuen Sternen: 209 + 4 = 213, nie weniger', lm2.stars === 213 && !!lm2.led, String(lm2.stars));
+  // Stationen, Kisten, Karten, Sticker: Vereinigung, nichts geht verloren
+  const rA = { done: { s1: 'pass', s2: 'tries' }, chests: { c1: true }, intros: { c1: true }, tries: { s2: 2 } }, rB = { done: { s2: 'pass', s3: 'pass' }, chests: { c2: true }, intros: {}, tries: { s2: 1, s3: 4 } };
+  const rm = M.reise(rA, rB);
+  add('Stationen/Kisten: Vereinigung (s1,s2,s3 bestanden – „bestanden“ schlägt „nur versucht“; Kisten c1+c2)', rm.done.s1 === 'pass' && rm.done.s2 === 'pass' && rm.done.s3 === 'pass' && rm.chests.c1 && rm.chests.c2 && rm.tries.s2 === 2 && eq(rm, M.reise(rB, rA)), JSON.stringify(rm));
+  const cm = M.cards({ u1: [0, 2], u2: [1] }, { u1: [1, 2], u3: [0] });
+  add('Forscherkarten: Vereinigung je Einheit', JSON.stringify(cm.u1) === '[0,1,2]' && JSON.stringify(cm.u2) === '[1]' && JSON.stringify(cm.u3) === '[0]', JSON.stringify(cm));
+  const pa = { version: 1, stars: 0, stickers: ['st3', 'st1'], settings: { speech: true }, settingsT: { speech: 5 }, vocab: { a: { n: 1, t: 1 } }, games: {}, items: {} }, pb = { version: 1, stars: 0, stickers: ['st2', 'st1'], settings: { speech: false }, settingsT: { speech: 9 }, vocab: { b: { n: 2, t: 2 } }, games: {}, items: {} };
+  const pm = M.profile(pa, pb, o);
+  add('Sticker und Vokabeln: Vereinigung; Einstellung: die neuere (Zeitstempel) gewinnt', JSON.stringify(pm.stickers) === JSON.stringify(['st1', 'st2', 'st3']) && pm.vocab.a && pm.vocab.b && pm.settings.speech === false, JSON.stringify(pm));
+  const gm = M.profile({ version: 1, stars: 0, stickers: [], settings: {}, games: { zaehlen: { level: 3, rounds: 4, tasks: 20, firstTry: 10, wrong: 2, maxLevelReached: 3, lastPlayed: 50, history: [], seconds: 10 } }, items: { zaehlen: { w1: { b: 2, d: 1, n: 3, w: 0, t: 5 } } } }, { version: 1, stars: 0, stickers: [], settings: {}, games: { zaehlen: { level: 2, rounds: 6, tasks: 30, firstTry: 12, wrong: 1, maxLevelReached: 4, lastPlayed: 80, history: [], seconds: 20 } }, items: { zaehlen: { w1: { b: 1, d: 0, n: 2, w: 1, t: 9 } } } });
+  add('Spiele: Stufe vom zuletzt gespielten, Zähler (Runden, höchste Stufe) das Maximum; Aufgaben-Stand je Inhalt vom neueren (t)', gm.games.zaehlen.level === 2 && gm.games.zaehlen.rounds === 6 && gm.games.zaehlen.maxLevelReached === 4 && gm.items.zaehlen.w1.b === 1 && gm.items.zaehlen.w1.n === 3, JSON.stringify([gm.games.zaehlen, gm.items.zaehlen]));
+  // Tageszeit und Journal verändern den Fingerabdruck nicht
+  const k1 = { profile: Object.assign({}, legacy, { daily: { d: 5 }, savedAt: 1 }) }, k2 = { profile: Object.assign({}, legacy, { daily: { d: 90 }, savedAt: 99, round: { s: 1, id: 'x', r: [1], done: 0 } }) };
+  add('Fingerabdruck: Tageszeit (daily), Zeitstempel und Runden-Journal zählen nicht', M.sigText(k1) === M.sigText(k2) && M.sigText(k1) !== M.sigText({ profile: Object.assign({}, legacy, { stars: 210 }) }), '');
+  // zwei Tabs (gemeinsamer Vorgänger): beide addieren auf demselben Geräte-Eintrag → Summe
+  const t0 = JSON.parse(JSON.stringify(base)); M.bump(t0, 'stars', 'stars', 2, 'dev');
+  const t1 = JSON.parse(JSON.stringify(t0)), t2 = JSON.parse(JSON.stringify(t0));
+  M.bump(t1, 'stars', 'stars', 3, 'dev'); M.bump(t2, 'stars', 'stars', 4, 'dev');
+  const tm = M.profile(t1, t2, { base: t0 }), tn = M.profile(t1, t2);
+  add('zwei Tabs (gleicher Vorgänger): Zuwächse addieren sich (102 + 3 + 4 = 109); ohne Vorgänger gilt das Maximum (nie weniger)', tm.stars === 109 && tn.stars === 106, JSON.stringify([tm.stars, tn.stars]));
+}
+
+/* ---------------- Seite: Spielen und Prüfen ---------------- */
+const PLAY = `async (opt) => {
+  opt = opt || {};
+  const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+  let count = 0;
+  const orig = LT.progress.recordTask;
+  if (opt.stopAfterTasks) LT.progress.recordTask = function () { const r = orig.apply(this, arguments); count++; return r; };
+  const t0 = performance.now();
+  while (performance.now() - t0 < 30000) {
+    if (opt.stopAfterTasks && count >= opt.stopAfterTasks) return { stoppedAt: count };
+    const st = LT.test.state();
+    if (st.ended) return { ended: true };
+    if (st.hasMark) {
+      const n = document.querySelector('[data-test-correct]');
+      if (n) { const o = { bubbles: true, cancelable: true, composed: true }; n.dispatchEvent(new PointerEvent('pointerdown', o)); n.dispatchEvent(new PointerEvent('pointerup', o)); n.dispatchEvent(new MouseEvent('click', o)); }
+      await sleep(15);
+    } else if (st.hasSolver) { LT.test.solve(); await sleep(15); } else await sleep(10);
+  }
+  return { timeout: true };
+}`;
+/** Läuft vor der App: pagehide/beforeunload/unload/visibilitychange-Handler der App werden nie aufgerufen (wie bei einem harten Beenden). */
+function noLifecycle() {
+  const ow = window.addEventListener.bind(window), od = document.addEventListener.bind(document);
+  window.addEventListener = (t, ...r) => (['pagehide', 'beforeunload', 'unload', 'freeze'].includes(t) ? undefined : ow(t, ...r));
+  document.addEventListener = (t, ...r) => (t === 'visibilitychange' ? undefined : od(t, ...r));
+}
+const dumpFn = () => {
+  const out = { profile: LT.store.get('profile', null), reise: LT.store.get('reise', null), wissen: LT.store.get('wissenKarten', null), ausmalen: {} };
+  LT.store.keys().filter((k) => k.indexOf('ausmalen-') === 0).forEach((k) => { out.ausmalen[k] = LT.store.get(k, null); });
+  return out;
+};
+const nkeys = (o) => (o && typeof o === 'object' ? Object.keys(o).length : 0);
+
+const KILL = [
+  { id: 'sticker', title: 'Runde beendet (Sterne, Sticker, Stufe, Verlauf)', setup: async (p) => { await p.evaluate(() => { LT.progress.setStars(3); LT.progress.settle(); }); }, event: async (p) => { await p.evaluate(() => LT.test.start('zaehlen', 1)); await p.evaluate(`(${PLAY})()`); }, check: (d) => ({ sterne: d.profile.stars >= 1, sticker: d.profile.stickers.length >= 1, runde: !!(d.profile.games.zaehlen && d.profile.games.zaehlen.rounds >= 1), verlauf: !!(d.profile.games.zaehlen && d.profile.games.zaehlen.history.length >= 1) }) },
+  { id: 'stern', title: 'Stern(e) gutgeschrieben', event: async (p) => { await p.evaluate(() => { LT.progress.addStars(2); }); }, check: (d) => ({ sterne: d.profile.stars === 2 }) },
+  { id: 'kiste', title: 'Schatzkiste geöffnet (Bonus-Sticker + Kisten-Flag)', setup: async (p) => { await p.evaluate(() => { LT.reise.test.completeChapter(0); LT.progress.settle(); }); }, event: async (p) => { await p.evaluate(() => LT.reise.show({ journey: 'reise' })); await p.waitForSelector('.reise-chest', { timeout: 8000 }); await p.evaluate(() => { const c = document.querySelector('.reise-chest.ready') || document.querySelector('.reise-chest:not(.locked):not(.opened)'); c.click(); }); await p.waitForSelector('[data-test="reise-chest"]', { timeout: 5000 }); }, check: (d) => ({ kiste: nkeys(d.reise && d.reise.chests) >= 1, bonus: (d.profile.bonusStickers || 0) >= 1, sticker: d.profile.stickers.length >= 1 }) },
+  { id: 'karte', title: 'Forscherkarte', event: async (p) => { await p.evaluate(() => { LT.wissen.addCard(LT.wissen.units[0].id, 0); }); }, check: (d) => ({ karte: nkeys(d.wissen) >= 1 }) },
+  { id: 'station', title: 'Reise-Station geschafft', event: async (p) => { const key = await p.evaluate(() => { const c = LT.reise.test.situation('reise').current; return c && c.station && c.station.key; }); await p.evaluate((k) => LT.reise.test.startKey(k), key); await p.waitForFunction(() => LT.test.state().game, null, { timeout: 8000 }); await p.evaluate(`(${PLAY})()`); }, check: (d) => ({ station: nkeys(d.reise && d.reise.done) >= 1, sterne: d.profile.stars >= 1 }) },
+  { id: 'einstellung', title: 'Einstellung (Lernstufe) geändert', event: async (p) => { await p.evaluate(() => LT.progress.setSetting('stage', 'klasse1')); }, check: (d) => ({ einstellung: d.profile.settings.stage === 'klasse1' }) },
+  { id: 'vokabel', title: 'Vokabel kennengelernt', event: async (p) => { await p.evaluate(() => LT.vocab.markMet('Haus')); }, check: (d) => ({ vokabel: !!(d.profile.vocab && d.profile.vocab.haus) }) },
+  { id: 'ausmalen', title: 'Ausmalen: eine Fläche gefärbt', event: async (p) => { await p.evaluate(() => LT.test.start('ausmalen', 1)); await p.waitForSelector('.mal-card', { timeout: 8000 }); await p.evaluate(() => document.querySelector('.mal-card').click()); await p.waitForSelector('.mal-region:not(.mal-bg)', { timeout: 8000 }); await p.evaluate(() => { document.querySelectorAll('.mal-region:not(.mal-bg)')[0].dispatchEvent(new MouseEvent('click', { bubbles: true })); }); }, check: (d) => ({ bild: Object.keys(d.ausmalen).length >= 1 }) },
+  { id: 'frisch', title: 'neues Profil: Name, Alter, Lernstufe stehen sofort im Speicher', raw: true, event: async () => {}, check: (d) => ({ profil: !!d.profile && typeof d.profile === 'object' && !!d.profile.settings }) },
+];
+
+module.exports = async function speichern(env, { boot } = {}) {
+  const out = [];
+  const add = (name, ok, reason) => out.push(res('Speichern: ' + name, ok, reason));
+  const errs = [];
+  mergeTests(add);
+
+  /* ---------------- 2. Hartes Beenden ---------------- */
+  for (const sc of KILL) {
+    const ctx = await env.newContext();
+    const p1 = await ctx.newPage();
+    p1.on('pageerror', (e) => errs.push(String(e)));
+    await p1.addInitScript(noLifecycle);
+    await p1.goto(env.url('/index.html?test'));
+    await p1.waitForFunction(() => window.LT && window.LT.test && window.LT.reise && window.LT.wissen && LT.app && document.querySelector('#app').children.length);
+    if (sc.setup) await sc.setup(p1);
+    await sc.event(p1);
+    // IndexedDB-Spiegel: nach kurzer Zeit (≤ 50 ms Sammelzeit) auch dort – ein Löschen des Browser-Speichers verliert fast nichts
+    let idbOk = null;
+    if (sc.id === 'stern') {
+      await p1.waitForTimeout(200);
+      idbOk = await p1.evaluate(() => new Promise((resolve) => {
+        const rq = indexedDB.open('lernwelt-test.db', 1);
+        rq.onerror = () => resolve('err');
+        rq.onsuccess = () => { try { const g = rq.result.transaction('kv').objectStore('kv').getAll(); g.onsuccess = () => resolve(g.result.some((v) => typeof v === 'string' && v.indexOf('"stars":2') >= 0)); g.onerror = () => resolve('err2'); } catch (e) { resolve(String(e)); } };
+      }));
+    }
+    await p1.close(); // hartes Ende direkt nach dem Ereignis (kein pagehide-Handler der App)
+    const p2 = await ctx.newPage();
+    p2.on('pageerror', (e) => errs.push(String(e)));
+    await p2.goto(env.url('/index.html?test'));
+    await p2.waitForFunction(() => window.LT && window.LT.app && document.querySelector('#app').children.length);
+    const d = await p2.evaluate(dumpFn);
+    const c = sc.check(d);
+    add(`hartes Beenden direkt nach „${sc.title}“: nichts geht verloren`, Object.values(c).every(Boolean), JSON.stringify(c));
+    if (idbOk !== null) add('IndexedDB-Spiegel steht 200 ms nach dem Ereignis (Sammelzeit 50 ms)', idbOk === true, String(idbOk));
+    await ctx.close();
+  }
+  /* Runden-Journal: harter Abbruch nach 3 bzw. 2 Aufgaben */
+  for (const n of [3, 2]) {
+    const ctx = await env.newContext();
+    const p1 = await ctx.newPage();
+    p1.on('pageerror', (e) => errs.push(String(e)));
+    await p1.addInitScript(noLifecycle);
+    await p1.goto(env.url('/index.html?test'));
+    await p1.waitForFunction(() => window.LT && window.LT.test && LT.app && document.querySelector('#app').children.length);
+    await p1.evaluate(() => LT.test.start('zaehlen', 1));
+    await p1.evaluate(`(${PLAY})({ stopAfterTasks: ${n} })`);
+    const mid = await p1.evaluate(() => ({ round: LT.store.get('profile').round, stars: LT.progress.profile.stars }));
+    await p1.close();
+    const p2 = await ctx.newPage();
+    p2.on('pageerror', (e) => errs.push(String(e)));
+    await p2.goto(env.url('/index.html?test'));
+    await p2.waitForFunction(() => window.LT && window.LT.app && document.querySelector('#app').children.length);
+    await p2.waitForFunction(() => { const r = LT.progress.profile.round; return r && r.done; }, null, { timeout: 5000 }).catch(() => {});
+    const d = await p2.evaluate(() => ({ stars: LT.progress.profile.stars, g: LT.progress.profile.games.zaehlen || {}, round: LT.progress.profile.round, store: LT.store.get('profile').stars, items: Object.keys(LT.progress.profile.items.zaehlen || {}).length, recovered: !!(LT.app.recovered) }));
+    if (n === 3) add('Runden-Journal: nach hartem Abbruch mit 3 Aufgaben wird die Teilrunde gutgeschrieben (Sterne ja, Stufe/Rundenzahl nein)', mid.round && mid.round.r.length === 3 && !mid.round.done && d.stars >= 1 && d.store === d.stars && d.round && d.round.done === 1 && !(d.g.rounds > 0) && d.items >= 1, JSON.stringify({ mid: mid.round, d }));
+    else add('Runden-Journal: bei weniger als 3 Aufgaben keine Sterne, Journal wird geschlossen, Aufgaben-Stand bleibt', mid.round && mid.round.r.length === 2 && d.stars === 0 && d.round && d.round.done === 1 && d.items >= 1, JSON.stringify({ mid: mid.round, d }));
+    await ctx.close();
+  }
+  {
+    // Teilrunde beim ordentlichen Verlassen (Zurück-Knopf): wie oben, ohne Neustart
+    const ctx = await env.newContext();
+    const p = await ctx.newPage();
+    p.on('pageerror', (e) => errs.push(String(e)));
+    await p.goto(env.url('/index.html?test'));
+    await p.waitForFunction(() => window.LT && window.LT.test && LT.app && document.querySelector('#app').children.length);
+    await p.evaluate(() => LT.test.start('zaehlen', 1));
+    await p.evaluate(`(${PLAY})({ stopAfterTasks: 4 })`);
+    await p.evaluate(() => LT.app.showHome());
+    const d = await p.evaluate(() => ({ stars: LT.progress.profile.stars, rounds: (LT.progress.profile.games.zaehlen || {}).rounds || 0, level: (LT.progress.profile.games.zaehlen || {}).level || 1, round: LT.progress.profile.round }));
+    add('Runde verlassen nach 4 richtigen Aufgaben: Sterne werden angerechnet (3), Runde/Stufe nicht, Journal geschlossen', d.stars === 3 && d.rounds === 0 && d.level === 1 && d.round && d.round.done === 1, JSON.stringify(d));
+    await ctx.close();
+  }
+
+  /* ---------------- 3. Konto (Stub) ---------------- */
+  const open = async (o = {}) => {
+    const ctx = await env.newContext();
+    const page = await ctx.newPage();
+    page.on('pageerror', (e) => errs.push(String(e)));
+    await page.addInitScript(initScript, o);
+    await page.goto(env.url('/index.html?test&cloud=stub'));
+    await page.waitForFunction(() => window.LT && window.LT.app && document.querySelector('#app') && document.querySelector('#app').children.length);
+    await page.waitForFunction(() => window.LT.cloud && ['ok', 'error', 'off', 'anon', 'behind'].includes(window.LT.cloud.status().phase), null, { timeout: 8000 });
+    return page;
+  };
+  const U = 'data/users/u1/';
+  const waitFor = (page, fn, arg, timeout = 6000) => page.waitForFunction(fn, arg, { timeout }).then(() => true, () => false);
+  const snap = (page) => page.evaluate(() => ({ srv: JSON.parse(JSON.stringify(window.__srv)), local: Object.fromEntries(Object.keys(localStorage).filter((k) => k.indexOf('lernwelt-test.') === 0 && k !== 'lernwelt-test.__saved').map((k) => [k.slice(14), JSON.parse(localStorage.getItem(k))])) }));
+  const serverKeys = (page) => page.evaluate(() => { const m = window.__srv['data/users/u1/state']; return m ? JSON.parse(m.parts.map((id) => window.__srv['data/users/u1/' + id].s).join('')).keys : null; });
+
+  {
+    // Kerndokument: innerhalb von 2 s, ohne auf den ganzen Stand zu warten; < 3 KB
+    const a = await open({ cfg: { coreDebounceMs: 800, coreMaxWaitMs: 5000, debounceMs: 5000, maxWaitMs: 15000 }, local: { profile: profileWith(10, 5000) } });
+    await waitFor(a, () => !!window.__srv['data/users/u1/state']);
+    const t0 = await a.evaluate(() => { window.__t0 = Date.now(); LT.progress.addStars(3); return window.__t0; });
+    const ok = await waitFor(a, () => (window.__srv['data/users/u1/core'] || {}).s === 13, null, 3000);
+    const dt = await a.evaluate((t) => { const e = window.__log.filter((l) => l.op === 'set' && /\/core$/.test(l.path) && l.t >= t).pop(); return e ? e.t - t : -1; }, t0);
+    const headStars = await a.evaluate(() => window.__srv['data/users/u1/state'].stars);
+    const core = await a.evaluate(() => window.__srv['data/users/u1/core']);
+    add('Kerndokument: ein neuer Stern steht nach < 2 s im Konto (Wartezeit 0,8 s), der ganze Stand folgt später', ok && dt >= 0 && dt < 2000 && headStars === 10, JSON.stringify({ ok, dt, headStars }));
+    add('Kerndokument: klein (< 3 KB), mit Sternen, Bonus-Stickern, Sticker-Anzahl', JSON.stringify(core).length < 3000 && core.s === 13 && core.v === 2 && typeof core.b === 'number' && core.k >= 3, JSON.stringify(core).slice(0, 300));
+    await a.context().close();
+  }
+  {
+    // größtmöglicher Stand: alle Stationen, Kisten, Karten, Spiele, Sticker, viele Geräte im Beitragsbuch
+    const a = await open({});
+    const r = await a.evaluate(() => {
+      const cat = LT.reise.stationCatalog();
+      const keys = {};
+      Object.keys(cat).forEach((jk) => { const done = {}; cat[jk].forEach((k) => { done[k] = 'pass'; }); const chests = {}; LT.reise.test.chapters(jk === 'reise' ? 'reise' : 'schule').forEach((c) => { chests[c.id] = true; }); keys[jk] = { done, chests, intros: {}, tries: {} }; });
+      const cards = {}; LT.wissen.units.forEach((u) => { cards[u.id] = u.facts.map((_, i) => i); });
+      const games = {}; Object.keys(LT.games).forEach((id) => { games[id] = { level: 3, rounds: 999, tasks: 999, firstTry: 9, wrong: 1, maxLevelReached: 3, lastPlayed: 1, history: [], seconds: 1 }; });
+      const d = {}; for (let i = 0; i < 10; i++) d['d' + Math.random().toString(36).slice(2, 10)] = 100 + i;
+      const profile = Object.assign(LT.progress.profile, { stars: 9999, bonusStickers: 30, stickers: LT.stickers.map((s) => s.id), games, led: { stars: { b: 9000, d }, bonus: { b: 20, d: { x1: 5, x2: 5 } } } });
+      const full = LT.merge.coreBuild({ profile, reise: keys.reise, 'reise-schule': keys['reise-schule'], wissenKarten: cards });
+      const text = JSON.stringify(full);
+      // Rundreise: Dokument → Schlüssel → gleiche Stationen/Karten/Spiele
+      const back = LT.merge.coreToKeys(full, { stations: cat, games: Object.keys(LT.games), stickers: LT.stickers.map((s) => s.id) });
+      const nDone = (o) => Object.keys((o && o.done) || {}).length;
+      return { bytes: text.length, st: nDone(keys.reise) + nDone(keys['reise-schule']), stBack: nDone(back.reise) + nDone(back['reise-schule']), cards: Object.keys(cards).length, cardsBack: Object.keys(back.wissenKarten || {}).length, games: Object.keys(games).length, gamesBack: Object.keys(back.profile.games || {}).length, stickers: back.profile.stickers.length, all: LT.stickers.length };
+    });
+    add('Kerndokument: auch mit allem Möglichen (alle Stationen, Kisten, Karten, Spiele, Sticker, 10 Geräte) < 3 KB', r.bytes < 3000, JSON.stringify(r));
+    add('Kerndokument: Rundreise Dokument → Stand gibt alle Stationen, Karten, Spiele und Sticker zurück', r.st === r.stBack && r.cards === r.cardsBack && r.games === r.gamesBack && r.stickers === r.all, JSON.stringify(r));
+    await a.context().close();
+  }
+  {
+    // Wiederholung nach Fehler: Backoff, danach gelingt es von selbst; „online“ löst sofort aus
+    const a = await open({ cfg: { coreDebounceMs: 60, backoffMs: 200, backoffMaxMs: 1600, debounceMs: 100000, maxWaitMs: 100000 }, local: { profile: profileWith(10, 5000) }, stub: {} });
+    await waitFor(a, () => !!window.__srv['data/users/u1/state']);
+    await a.evaluate(() => { window.__stub.failWrite = true; LT.progress.addStars(1); });
+    await a.waitForTimeout(2600);
+    const mid = await a.evaluate(() => ({ failures: LT.cloud.stats.failures || 0, core: (window.__srv['data/users/u1/core'] || {}).s, times: window.__log.filter((l) => l.op === 'set' && /\/core$/.test(l.path)).map((l) => l.t) }));
+    const gaps = mid.times.slice(-4).map((t, i, arr) => (i ? t - arr[i - 1] : null)).filter((x) => x !== null);
+    await a.evaluate(() => { window.__stub.failWrite = false; });
+    const ok = await waitFor(a, () => (window.__srv['data/users/u1/core'] || {}).s === 11, null, 5000);
+    add('Wiederholung im Betrieb: nach Fehlern (Netz weg) probiert die App von selbst weiter, mit wachsenden Pausen', mid.failures >= 3 && gaps.length >= 2 && gaps[gaps.length - 1] > gaps[0] * 1.4 && mid.core !== 11, JSON.stringify({ mid: mid.failures, gaps }));
+    add('… und sichert, sobald es wieder geht (ohne weiteres Zutun des Kindes)', ok, String(await a.evaluate(() => JSON.stringify(window.__srv['data/users/u1/core']))));
+    await a.context().close();
+    const b = await open({ cfg: { coreDebounceMs: 60, backoffMs: 60000, backoffMaxMs: 60000, debounceMs: 100000, maxWaitMs: 100000 }, local: { profile: profileWith(10, 5000) } });
+    await waitFor(b, () => !!window.__srv['data/users/u1/state']);
+    await b.evaluate(() => { window.__stub.failWrite = true; LT.progress.addStars(2); });
+    await waitFor(b, () => (LT.cloud.stats.failures || 0) >= 1, null, 3000);
+    await b.evaluate(() => { window.__stub.failWrite = false; window.__t1 = Date.now(); window.dispatchEvent(new Event('online')); });
+    const ok2 = await waitFor(b, () => (window.__srv['data/users/u1/core'] || {}).s === 12, null, 2500);
+    add('Ereignis „online“: Wiederholung sofort (nicht erst nach der langen Pause)', ok2, String(await b.evaluate(() => JSON.stringify(window.__srv['data/users/u1/core']))));
+    await b.context().close();
+  }
+  {
+    // Höchstwartezeit: Dauerereignisse (alle 150 ms) halten weder das Kerndokument noch den ganzen Stand zurück
+    const a = await open({ cfg: { coreDebounceMs: 400, coreMaxWaitMs: 900, debounceMs: 500, maxWaitMs: 1300 }, local: { profile: profileWith(10, 5000) } });
+    await waitFor(a, () => !!window.__srv['data/users/u1/state']);
+    const r = await a.evaluate(async () => {
+      const t0 = Date.now(), c0 = window.__log.length;
+      for (let i = 0; i < 24; i++) { LT.progress.addStars(1); await new Promise((r) => setTimeout(r, 150)); }
+      const log = window.__log.slice(c0);
+      return { ms: Date.now() - t0, core: log.filter((l) => l.op === 'set' && /\/core$/.test(l.path)).length, head: log.filter((l) => l.op === 'set' && /\/state$/.test(l.path)).length, stars: (window.__srv['data/users/u1/core'] || {}).s };
+    });
+    add('Höchstwartezeit (maxWait): bei Dauerereignissen (24 Sterne in 3,6 s, nie 400 ms Ruhe) wird trotzdem mehrfach gesichert', r.core >= 3 && r.head >= 2 && r.stars >= 20, JSON.stringify(r));
+    await a.context().close();
+  }
+  {
+    // Seite wird geschlossen: genau EINE Anfrage (Kerndokument), ohne Lesen
+    const a = await open({ cfg: { coreDebounceMs: 60000, coreMaxWaitMs: 60000, debounceMs: 60000, maxWaitMs: 60000 }, local: { profile: profileWith(10, 5000) } });
+    await waitFor(a, () => !!window.__srv['data/users/u1/state']);
+    const r = await a.evaluate(async () => {
+      const c0 = window.__log.length;
+      LT.progress.addStars(4);
+      window.dispatchEvent(new Event('pagehide'));
+      await new Promise((r) => setTimeout(r, 300));
+      return { ops: window.__log.slice(c0).map((l) => l.op + ' ' + l.path.replace('data/users/u1/', '')), s: (window.__srv['data/users/u1/core'] || {}).s };
+    });
+    add('pagehide: genau eine Anfrage (Kerndokument), kein Lesen, Stern ist im Konto', r.ops.length === 1 && r.ops[0] === 'set core' && r.s === 14, JSON.stringify(r));
+    await a.context().close();
+    // Kinderwechsel / „Jetzt sichern“: erst Kerndokument, dann ganzer Stand
+    const b = await open({ cfg: { coreDebounceMs: 60000, coreMaxWaitMs: 60000, debounceMs: 60000, maxWaitMs: 60000 }, local: { profile: profileWith(10, 5000) } });
+    await waitFor(b, () => !!window.__srv['data/users/u1/state']);
+    const r2 = await b.evaluate(async () => { LT.progress.addStars(5); await LT.cloud.saveNow(); const k = (window.__srv['data/users/u1/core'] || {}).s; const order = window.__log.filter((l) => l.op === 'set' && /\/(core|state)$/.test(l.path)).map((l) => l.path.split('/').pop()); return { core: k, state: window.__srv['data/users/u1/state'].stars, order: order.slice(-2) }; });
+    add('saveNow (Kinderwechsel, „Jetzt sichern“): Kerndokument zuerst, danach der ganze Stand – beides aktuell', r2.core === 15 && r2.state === 15 && r2.order.join() === 'core,state', JSON.stringify(r2));
+    await b.context().close();
+  }
+  {
+    // Tageszeit (profile.daily) gehört nicht zum Abgleich
+    const a = await open({ cfg: { debounceMs: 150 }, local: { profile: profileWith(10, 5000) } });
+    await waitFor(a, () => !!window.__srv['data/users/u1/state']);
+    await a.waitForTimeout(400);
+    const w0 = await a.evaluate(() => window.__log.filter((l) => l.op === 'set').length);
+    const h0 = await a.evaluate(() => LT.cloud._decideLocal().hash);
+    const sg0 = await a.evaluate(() => LT.cloud._decideLocal().sig);
+    await a.evaluate(() => { LT.progress.profile.daily['2026-01-01'] = 321; LT.progress.save(true); });
+    await a.waitForTimeout(700);
+    const r = await a.evaluate(() => ({ w: window.__log.filter((l) => l.op === 'set').length, h: LT.cloud._decideLocal().hash, sg: LT.cloud._decideLocal().sig }));
+    add('Tageszeit (daily) steht nicht im Fingerabdruck: Änderung → kein Schreiben (Textprüfsumme ändert sich, Fingerabdruck nicht)', r.w === w0 && r.h !== h0 && r.sg === sg0, JSON.stringify({ w0, r }));
+    await a.context().close();
+  }
+  {
+    // Altes Konto-Format (Kopf v 1 ohne sig, kein Kerndokument): lesbar, nichts geht verloren
+    const pg = await open({});
+    const seedOld = await pg.evaluate(() => {
+      const payload = JSON.stringify({ v: 1, keys: { profile: { version: 1, name: '', createdAt: 1, stars: 209, stickers: ['tiere-0', 'tiere-1'], bonusStickers: 0, freshStickers: [], daily: {}, adventure: null, games: { zaehlen: { level: 2, rounds: 3, tasks: 9, firstTry: 5, wrong: 1, maxLevelReached: 2, lastPlayed: 1, history: [], seconds: 5 } } }, reise: { done: { a: 'pass', b: true }, chests: { c: true }, intros: {}, tries: {} }, wissenKarten: { x: [0, 1] } } });
+      const hash = LT.cloud._hash(payload);
+      return { 'data/users/u1/state': { v: 1, savedAt: 5000, rev: 3, hash, bytes: payload.length, parts: ['s-' + hash], device: 'alt', writtenAt: 1, progress: 300, stars: 209 }, ['data/users/u1/s-' + hash]: { i: 0, s: payload, t: 1 } };
+    });
+    await pg.context().close();
+    const fresh = await open({ seed: seedOld });
+    await waitFor(fresh, () => LT.progress.profile.stars === 209);
+    const rf = await fresh.evaluate(() => ({ stars: LT.progress.profile.stars, reise: (LT.store.get('reise') || {}).done, cards: LT.store.get('wissenKarten'), led: LT.progress.profile.led }));
+    add('altes Konto (Kopf v 1, ohne sig/Kerndokument): ein frisches Gerät lädt alles (209 Sterne, Stationen, Karten)', rf.stars === 209 && rf.reise && rf.reise.a && rf.reise.b && rf.cards && rf.cards.x && !rf.led, JSON.stringify(rf));
+    await fresh.context().close();
+    const mine = await open({ seed: seedOld, local: { profile: profileWith(40, 9000, { stickers: ['meer-0'], bonusStickers: 1 }), reise: { done: { z: 'pass' }, chests: {}, intros: {}, tries: {} } } });
+    await waitFor(mine, () => { const m = window.__srv['data/users/u1/state']; return m && m.v === 2 && LT.cloud._decideLocal().hash === m.hash; });
+    const keys = await serverKeys(mine);
+    const rm = await mine.evaluate(() => ({ stars: LT.progress.profile.stars, st: LT.progress.profile.stickers, reise: Object.keys((LT.store.get('reise') || {}).done || {}).sort() }));
+    add('altes Konto + lokaler Stand: zusammengeführt (209 Sterne, Stationen a, b, z, Sticker beider Seiten), Kopf jetzt v 2 mit sig', rm.stars >= 209 && rm.reise.join() === 'a,b,z' && rm.st.includes('tiere-0') && rm.st.includes('meer-0') && keys.profile.stars === rm.stars && keys.reise.done.z && !!(await mine.evaluate(() => window.__srv['data/users/u1/state'].sig)), JSON.stringify(rm));
+    await mine.context().close();
+  }
+  {
+    // Zwei Geräte: jedes spielt für sich (kein Netz zwischen ihnen), dann treffen sie sich im Konto
+    const act = (tag, n, ch, card) => async (p) => p.evaluate(({ n, ch, card }) => { const P = LT.progress; P.addStars(n); P.giveBonusSticker(); LT.reise.test.completeChapter(ch); LT.wissen.addCard(LT.wissen.units[0].id, card); P.setSetting('speechRate', n === 5 ? 1 : 0.7); }, { n, ch, card });
+    const A = await open({});
+    await act('A', 5, 0, 0)(A);
+    await waitFor(A, () => !!window.__srv['data/users/u1/state'] && LT.cloud._decideLocal().hash === window.__srv['data/users/u1/state'].hash);
+    const sA = await snap(A);
+    await A.context().close();
+    const B = await open({});
+    await act('B', 7, 1, 1)(B);
+    await waitFor(B, () => !!window.__srv['data/users/u1/state'] && LT.cloud._decideLocal().hash === window.__srv['data/users/u1/state'].hash);
+    const sB = await snap(B);
+    await B.context().close();
+    // A kommt zurück: lokal A, Konto = B
+    const A2 = await open({ seed: sB.srv, local: sA.local });
+    await waitFor(A2, () => { const m = window.__srv['data/users/u1/state']; return m && LT.cloud._decideLocal().hash === m.hash && LT.progress.profile.stars >= 12; });
+    const rA = await A2.evaluate(() => ({ stars: LT.progress.profile.stars, bonus: LT.progress.profile.bonusStickers, stickers: LT.progress.profile.stickers.length, done: Object.keys((LT.store.get('reise') || {}).done || {}).length, chests: Object.keys((LT.store.get('reise') || {}).chests || {}), cards: (LT.store.get('wissenKarten') || {})[LT.wissen.units[0].id] }));
+    const doneA = await A2.evaluate(() => { const ch = LT.reise.test.chapters('reise'); return [ch[0].stations.length, ch[1].stations.length]; });
+    const sM = await snap(A2);
+    const kM = await serverKeys(A2);
+    await A2.context().close();
+    add('zwei Geräte: A trifft B im Konto – Sterne addiert (5 + 7), beide Bonus-Sticker, Stationen beider Kapitel, Forscherkarten 0 und 1', rA.stars === 12 && rA.bonus === 2 && rA.done === doneA[0] + doneA[1] && JSON.stringify(rA.cards) === '[0,1]', JSON.stringify({ rA, doneA }));
+    add('zwei Geräte: das Konto enthält danach die Vereinigung (Sterne 12, Bonus 2, Stationen, Karten, Sticker ≥ 5)', kM.profile.stars === 12 && kM.profile.bonusStickers === 2 && Object.keys(kM.reise.done).length === doneA[0] + doneA[1] && kM.profile.stickers.length >= 5, JSON.stringify({ s: kM.profile.stars, b: kM.profile.bonusStickers, st: kM.profile.stickers.length }));
+    // B kommt zurück und zieht gleich: gleicher Stand, nichts doppelt gezählt
+    const B2 = await open({ seed: sM.srv, local: sB.local });
+    await waitFor(B2, () => LT.progress.profile.stars >= 12);
+    await B2.waitForTimeout(500);
+    const rB = await B2.evaluate(() => ({ stars: LT.progress.profile.stars, bonus: LT.progress.profile.bonusStickers, done: Object.keys((LT.store.get('reise') || {}).done || {}).length }));
+    const kB = await serverKeys(B2);
+    add('zwei Geräte: B holt den zusammengeführten Stand – gleiche Zahlen (12, 2), nichts doppelt gezählt, Konto bleibt gleich', rB.stars === 12 && rB.bonus === 2 && rB.done === doneA[0] + doneA[1] && kB.profile.stars === 12 && M.canon(kB.reise) === M.canon(kM.reise), JSON.stringify(rB));
+    await B2.context().close();
+  }
+  {
+    // Zwei Tabs desselben Geräts schreiben gleichzeitig: nichts geht verloren (kein „letzter gewinnt“)
+    const ctx = await env.newContext();
+    const t1 = await ctx.newPage(), t2 = await ctx.newPage();
+    for (const t of [t1, t2]) { t.on('pageerror', (e) => errs.push(String(e))); }
+    await t1.goto(env.url('/index.html?test'));
+    await t1.waitForFunction(() => window.LT && window.LT.reise && window.LT.wissen && LT.app && document.querySelector('#app').children.length);
+    await t2.goto(env.url('/index.html?test'));
+    await t2.waitForFunction(() => window.LT && window.LT.reise && window.LT.wissen && LT.app && document.querySelector('#app').children.length);
+    // beide Tabs sind offen und kennen denselben Ausgangsstand; jeder verdient etwas anderes
+    await t1.evaluate(() => { const P = LT.progress; P.addStars(3); P.giveBonusSticker(); LT.reise.test.completeChapter(0); LT.wissen.addCard(LT.wissen.units[0].id, 0); P.setSetting('speechRate', 0.7); P.flush(); });
+    await t2.evaluate(() => { const P = LT.progress; P.addStars(4); P.giveBonusSticker(); LT.reise.test.completeChapter(1); LT.wissen.addCard(LT.wissen.units[0].id, 1); P.setSetting('breakMinutes', 25); P.flush(); });
+    await t1.waitForTimeout(400);
+    const rd = (p) => p.evaluate(() => ({ stars: LT.progress.profile.stars, bonus: LT.progress.profile.bonusStickers, stickers: LT.progress.profile.stickers.length, ls: LT.store.get('profile'), done: Object.keys((LT.store.get('reise') || {}).done || {}).length, cards: (LT.store.get('wissenKarten') || {})[LT.wissen.units[0].id], speechRate: LT.store.get('profile').settings.speechRate, breakMinutes: LT.store.get('profile').settings.breakMinutes }));
+    const ch = await t1.evaluate(() => LT.reise.test.chapters('reise').slice(0, 2).map((c) => c.stations.length));
+    const a1 = await rd(t1), a2 = await rd(t2);
+    const okBoth = (a) => a.ls.stars === 7 && a.ls.bonusStickers === 2 && a.done === ch[0] + ch[1] && JSON.stringify(a.cards) === '[0,1]' && a.ls.stickers.length >= 3 && a.speechRate === 0.7 && a.breakMinutes === 25;
+    add('zwei Tabs: Sterne (3 + 4), beide Bonus-Sticker, Stationen beider Kapitel, beide Karten, beide Einstellungen im Speicher', okBoth(a1) || okBoth(a2), JSON.stringify([a1.ls.stars, a1.ls.bonusStickers, a1.done, a1.cards, a1.speechRate, a1.breakMinutes, '|', a2.ls.stars, a2.ls.bonusStickers, a2.done, a2.cards]));
+    add('zwei Tabs: beide Tabs zeigen am Ende denselben Stand (Arbeitsstand übernimmt, was der andere Tab schrieb)', a1.stars === 7 && a2.stars === 7 && a1.bonus === 2 && a2.bonus === 2, JSON.stringify([a1.stars, a2.stars, a1.bonus, a2.bonus]));
+    await ctx.close();
+  }
+
+  add('keine Seitenfehler', !errs.length, errs.slice(0, 2).join(' | '));
+  return out;
+};

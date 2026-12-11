@@ -111,7 +111,7 @@
     it.t = Date.now();
     const keys = Object.keys(m);
     if (keys.length > P().VOCAB_MAX) keys.sort((a, b) => m[a].t - m[b].t).slice(0, keys.length - P().VOCAB_MAX).forEach((x) => delete m[x]);
-    P().save();
+    P().save(true);
   };
   V.reset = function () {
     P().profile.vocab = Object.create(null);

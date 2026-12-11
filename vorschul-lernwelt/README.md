@@ -25,7 +25,7 @@ das Kind Wissenskarten. Für Schulkinder gibt es **drei Schul-Inseln mit 20 weit
 | **Lokaler Server** (für Offline-App/Installation) | Im Ordner `python3 -m http.server 8000` ausführen und `http://localhost:8000` öffnen. |
 | **Im Netz (z. B. GitHub Pages)** | Ordner veröffentlichen. Über HTTPS lässt sich die Lernwelt auf dem Tablet als App installieren und läuft danach offline (Service Worker). |
 
-**Offline/Service Worker:** `sw.js` holt beim Installieren alle Dateien mit `cache: 'reload'` (am HTTP-Cache vorbei, auch hinter Hosts mit `Cache-Control: max-age`, z. B. GitHub Pages) und revalidiert im Betrieb mit `no-cache`. Nach einer Änderung die Version `CACHE` in `sw.js` erhöhen (aktuell `lernwelt-v16`). Die Sprachpakete `app*` und `common*` (ca. 30 MB, beim Start gebraucht) werden nach dem Aktivieren im Hintergrund vorab gespeichert (best effort, Obergrenze 40 MB); `fill*`/`parts*` (zusammen > 60 MB) und Filme erst beim Gebrauch. Test: Suite `unit`, Prüfung „sw“ (lokaler Server mit `max-age=600`).
+**Offline/Service Worker:** `sw.js` holt beim Installieren alle Dateien mit `cache: 'reload'` (am HTTP-Cache vorbei, auch hinter Hosts mit `Cache-Control: max-age`, z. B. GitHub Pages) und revalidiert im Betrieb mit `no-cache`. Nach einer Änderung die Version `CACHE` in `sw.js` erhöhen (aktuell `lernwelt-v17`). Die Sprachpakete `app*` und `common*` (ca. 30 MB, beim Start gebraucht) werden nach dem Aktivieren im Hintergrund vorab gespeichert (best effort, Obergrenze 40 MB); `fill*`/`parts*` (zusammen > 60 MB) und Filme erst beim Gebrauch. Test: Suite `unit`, Prüfung „sw“ (lokaler Server mit `max-age=600`).
 
 **Vorlesestimme:** Flo spricht mit einer natürlichen, neuronalen Stimme. Alle Sätze der App
 wurden vorab mit [Kyutai Pocket TTS](https://github.com/kyutai-labs/pocket-tts) aufgenommen und
@@ -404,6 +404,68 @@ Die Szene läuft über `ctx.scene()` (Vormachen wartet darauf) und bricht beim S
 liefert `LT.vocab.speechTexts()` (für `tools/collect-speech.js`). Vollständige API: Kopfkommentar der Datei.
 Referenzintegration: `silben`, `roboter`, `anlaut` (Silben/Anlaut werden nie vorgesprochen – sie sind die Aufgabe).
 
+### Speichern: wann, wohin, was darf verloren gehen (`js/core/storage.js`, `progress.js`, `merge.js`, `cloud.js`)
+Ziel: Sterne, Sticker, Stationen, Karten, Kisten, Vokabeln und Einstellungen gehen **nie** verloren – auch nicht bei hartem
+Beenden (Tab/App wird weggeräumt), schwachem Netz, zwei Geräten oder zwei Tabs. Es gibt drei Ablagen, jede mit eigener Schreibzeit:
+
+| Wo | Wann geschrieben | Was ein hartes Ende (SIGKILL) davor verliert |
+|---|---|---|
+| **localStorage** | sofort (synchron) bei jeder Aufgabe, jeder Einstellung, jeder Vokabel, jedem Stern (`save(true)`); Rundenende, Kiste, Karte, Ausmalen flushen zusätzlich den Spiegel | – (der Browser schreibt ihn aber selbst verzögert auf die Platte, deshalb der Spiegel) |
+| **IndexedDB-Spiegel** | 50 ms nach dem Schreiben (vorher 300 ms); **sofort** nach Rundenende, Schatzkiste, Forscherkarte, Ausmalen | nur das, was weniger als ~50 ms vor dem Ende geschrieben wurde; Rundenende, Kiste, Karte, Ausmalen: gemessen 0 |
+| **Konto** (nur mit Artefakt-Konto) | **Kerndokument** (< 3 KB: Sterne, Bonus-Sticker, Sticker-Anzahl, bestandene Stationen, Kisten, Forscherkarten, Stufen) 0,8 s nach der letzten Änderung, spätestens nach 5 s; **ganzer Stand** 5 s nach der letzten Änderung, spätestens nach 15 s (`maxWait`) | Kern: gemessen ≈ 1–2 s (inkl. Lesen + Schreiben bei 80 ms Netz); alles andere (Einstellungen, Vokabeln, Aufgaben-Stand, Ausmalbilder): ≈ 5–7 s |
+
+Gemessen (Skripte aus dem Audit, `SIGKILL` des Browsers, Konto-Stub mit 80 ms Netz; vorher = Stand vor dieser Änderung):
+
+| | vorher | jetzt |
+|---|---|---|
+| lokal, Ende 0 ms nach Rundenende / Kiste / Karte / Ausmalen | alles verloren | nichts verloren |
+| lokal, Ende 0–150 ms nach Station / Einstellung / Vokabel / Aufgabe | verloren | ab ≈ 50 ms nichts verloren |
+| lokal, Ende 500 ms nach Aufgabe / Vokabel | verloren (bis ≈ 1,5 s) | nichts verloren |
+| Konto, Sterne/Sticker/Stationen/Kisten/Karten | 12 s (5 s Entprellung + Wiederholung fehlte) | ≈ 1,2–2 s |
+| Konto, Einstellungen/Vokabeln/Aufgaben/Ausmalen | 12 s | ≈ 5–7 s (spätestens 15 s auch bei Dauerereignissen) |
+| nach Seite schließen (`pagehide`) | praktisch nie angekommen (mehrere Anfragen) | genau **eine** Anfrage (Kerndokument) |
+| Fehler im Betrieb (Netz weg) | kein Wiederholen bis zum nächsten Start | Wiederholen nach 2, 4, 8 … 60 s, sofort beim Ereignis `online` |
+| zwei Geräte, getrennt gespielt | Bonus-Sticker, Stationen, Karten des „Verlierers“ weg | alles da (Vereinigung) |
+| zwei Tabs | letzter Schreiber gewinnt alles | Zusammenführen vor jedem Schreiben |
+| Profil neu angelegt | Name, Alter, Stufe, Einstellungen erst mit der ersten Runde | sofort |
+| Runde mitten im Spiel hart beendet | ganze Runde weg | ab 3 Aufgaben Sterne gutgeschrieben (Journal) |
+| Aufgaben-Stand (Wiederholungsplan) | bis ≈ 1,5 s verloren | ≈ 50 ms |
+
+Die Spielzeit pro Tag (`profile.daily`) ist bewusst eine Ausnahme: sie wird nur in Abständen geschrieben und zählt nicht zum
+Konto-Abgleich (sonst gälte der Stand wegen der laufenden Uhr „dauernd als geändert“).
+
+**Runden-Journal.** `profile.round = { s, id, lv, n, r: [1|0 …], t, dev, done }`: `LT.progress.beginRound` legt es beim Start einer
+Aufgaben-Runde an, `recordTask` hängt je Aufgabe ein Ergebnis an (gleich mit dem Aufgaben-Stand gespeichert), `finishRound` schließt es.
+Verlässt das Kind die Runde (Zurück, `LT.engine.stopCurrent`) oder wird die App hart beendet (Neustart: `recoverRound`, nur wenn es die Runde
+dieses Geräts ist und kein anderer Tab sie noch spielt – Web-Lock), werden ab **3 Aufgaben** Sterne gutgeschrieben (Trefferquote ≥ 80 % → 3,
+≥ 50 % → 2, sonst 1); Stufe, Rundenzahl und Station ändern sich dabei **nicht** (das bleibt der vollen Runde vorbehalten). Das Journal geht nicht ins Konto.
+
+**Zusammenführen statt „höherer Fortschritt gewinnt“** (`js/core/merge.js`, `LT.merge`, rein, auch in Node nutzbar). Eine Funktion, drei
+Einsatzorte: beim Einspielen aus dem Konto, **vor** dem Schreiben ins Konto (Lesen → Zusammenführen → Schreiben, bei Änderung dazwischen bis zu 3 Durchgänge)
+und beim Schreiben in den lokalen Speicher (zweiter Tab; `LT.store.set` führt mit dem inzwischen gespeicherten Wert zusammen, `{replace: true}` überschreibt
+bewusst: Zurücksetzen, Import, Wiederherstellen). Sie ist idempotent, vertauschbar und zusammensetzbar (Zufallstest mit 3000 Ständen in `tests/suites/speichern.js`),
+also egal in welcher Reihenfolge und wie oft zusammengeführt wird:
+
+| Daten | Regel |
+|---|---|
+| Sterne, Bonus-Sticker | **Beitragsbuch je Gerät** (siehe unten); Zähler sinken nie |
+| Sticker | Vereinigung (Reihenfolge wie im Katalog); sonst aus den Sternen abgeleitet (`⌊Sterne/4⌋ + Bonus`) |
+| Stationen (`done`), Kisten, Einführungen, Forscherkarten, Vokabeln, Freischaltungen | Vereinigung; Station „bestanden“ schlägt „nur versucht“ |
+| Spiele | Stufe vom zuletzt gespielten Stand, Zähler (Runden, Aufgaben, Zeit, höchste Stufe) Maximum, Verlauf vereinigt (letzte 30) |
+| Aufgaben-Stand je Inhalt (`items`) | der jüngere Stand (`t`) für Kästchen/Fälligkeit, Zähler Maximum |
+| Einstellungen | je Schlüssel der jüngere Zeitstempel (`profile.settingsT`) |
+| Ausmalbilder | Flächen vereinigt, bei Streit gewinnt die jüngere Färbung |
+
+*Sterne-Modell (Entscheidung).* `profile.led.stars = { b, d: { <Geräte-Id>: n } }`: `b` ist die Basis (alles, was da war, als das Buch angelegt wurde,
+plus von Hand Gesetztes), `d[g]` die Sterne, die Gerät `g` seither selbst gesammelt hat; Wert = `b + Σd`, Zusammenführen: `b` Maximum, `d[g]` Maximum je Gerät.
+Haben zwei Geräte von demselben Stand aus verschiedene Runden gespielt, zählen **beide** Beiträge, die gemeinsame Vorgeschichte nur einmal. Dasselbe für
+Bonus-Sticker (`led.bonus`). Zwei Tabs desselben Browsers teilen die Geräte-Id: `LT.store` kennt den gemeinsamen Vorgänger (zuletzt gelesen/geschrieben) und
+addiert deren Zuwächse. Ein Stand **ohne** Buch (alte Version, z. B. der Bestandsnutzer mit 209 Sternen) bleibt unverändert, bis der erste neue Stern ein Buch anlegt.
+Akzeptierte Ungenauigkeiten – immer zugunsten des Kindes („lieber zu viele Sticker als zu wenige“): spielen zwei Geräte gleichzeitig **ohne** Buch, gilt das Maximum
+(der kleinere Beitrag geht verloren, bis beide aktualisiert sind); von Hand **höher** gesetzte Sterne werden neue Basis; **Absenken** wirkt nur lokal (ein Gerät mit
+höherem Stand bringt den Wert zurück, Zähler sinken nie). Zwei Geräte, die gleichzeitig **dasselbe** Feld ausmalen, behalten die jüngere Farbe (nicht assoziativ bei drei
+verschiedenen Farben; unkritisch).
+
 ### Konto-Sicherung für das Artefakt (`js/core/cloud.js`, `LT.cloud`)
 Als claude.ai-Artefakt läuft die App in einem eingebetteten Rahmen, in dem Browser localStorage **und**
 IndexedDB gern verwerfen (der Spielstand ging verloren). Deshalb sichert `LT.cloud` den Stand zusätzlich
@@ -413,21 +475,27 @@ die Fähigkeiten passiert nichts – die App arbeitet dann wie bisher nur mit de
 sieht davon nichts; die Statuszeile und die Knöpfe stehen nur im Elternbereich (Einstellungen → Daten).
 
 - **Ablage:** Sammlung `data/users/<id>` (privat, auch die Besitzerin kann sie nicht lesen). Dokumente:
-  `state` (Kopf: `savedAt`, `rev`, `hash`, `parts`), `s-<hash>` (Teile des Stands, je ≤ 200 000 Byte wegen der
-  256-KiB-Grenze), `backup-<ms>` + `b<ms>-<i>` (Sicherheitskopien, höchstens 3). Der Stand ist ein JSON-Text
-  mit allen `LT.store`-Schlüsseln außer gerätebezogenen (`voiceName`, `naturalVoiceOn`); der Kopf wird zuletzt
-  geschrieben.
+  `core` (Kerndokument, < 3 KB, `{ v: 2, s, b, k, ls?, lb?, j?, w?, g?, t, d }`: Sterne, Bonus-Sticker, Sticker-Anzahl, bestandene Stationen und Kisten
+  je Reise als 5-stellige Kürzel, Forscherkarten, Stufen je Spiel – **ein** Schreibvorgang), `state` (Kopf: `v`, `savedAt`, `rev`, `hash`, `sig`, `parts`),
+  `s-<hash>` (Teile des Stands, je ≤ 200 000 Byte wegen der 256-KiB-Grenze), `backup-<ms>` + `b<ms>-<i>` (Sicherheitskopien, **höchstens 10**).
+  Der Stand ist ein JSON-Text mit allen `LT.store`-Schlüsseln außer gerätebezogenen (`voiceName`, `naturalVoiceOn`, `deviceId` …); der Kopf wird
+  zuletzt geschrieben. `sig` ist der Fingerabdruck **ohne** Tageszeit (`profile.daily`), Zeitstempel und Runden-Journal. *Alte Konten* (Kopf `v: 1`
+  ohne `sig`, ohne `core`) werden wie bisher gelesen, zusammengeführt und beim nächsten Schreiben als `v: 2` abgelegt – nichts muss umgestellt werden, nichts geht verloren.
 - **Start:** `LT.cloud.start()` (aus `boot()`, nicht blockierend). Erst nach einer bestätigten Leseantwort
   (`fromCache: false`, 10-s-Zeitlimit) wird entschieden: Konto leer → lokal hochladen; lokal leer/frisch →
-  Konto laden und die App **einmal** neu laden (Marker `#lt-cloud` bzw. `window.name` verhindert Schleifen; ist der
-  Marker schon gesetzt, wird ohne Neuladen im Seitenkontext neu aufgebaut); sonst der **neuere Zeitstempel**
-  (`profile.savedAt`, wächst nur bei echter Änderung des Profils), bei Gleichstand der lokale. Vor jedem
-  Überschreiben wird der überschriebene Stand als Sicherheitskopie ins Konto gelegt.
-- **Speichern:** bei jeder Änderung eines `LT.store`-Eintrags, auf 5 s entprellt, sofort bei `visibilitychange`
-  hidden / `pagehide`; nur bei geändertem Inhalt (Prüfsumme), ein Ablauf nach dem anderen, vor jedem Schreiben
-  wird der Kopf neu gelesen. Während des Spielens wird nie geladen (nur „Aus dem Konto laden“ oder der Start).
+  Konto laden (Import) und die App **einmal** neu laden (Marker `#lt-cloud` bzw. `window.name` verhindert Schleifen);
+  sonst (beide geändert, nur das Konto geändert, unbekannt) **zusammenführen** (`LT.merge`): Ergebnis still lokal übernehmen (auch mitten im Spiel,
+  ohne Neuladen) und ins Konto schreiben; vor dem Schreiben wird der Kopf neu gelesen (anderes Gerät dazwischen → noch einmal zusammenführen, höchstens 3 Durchgänge).
+  Wird dabei etwas überschrieben, kommt der vorherige Stand als Sicherheitskopie ins Konto (Konto-Seite) bzw. in die Kopien (lokal). „Aus dem Konto laden“ und
+  „Sicherheitskopie wiederherstellen“ im Elternbereich **ersetzen** weiter ausdrücklich. Startschutz: war der lokale Stand beim Start frisch und gab es noch nie
+  einen Abgleich, wird ein nicht-leeres Konto nie überschrieben; der Start-Abgleich wird mit Wartezeiten wiederholt.
+- **Speichern:** zwei Spuren. *Kern*: nach 0,8 s Ruhe (spätestens 5 s), ein Lesen + **ein** Schreiben; was das Konto mehr weiß (anderes Gerät), kommt nur aufwärts in
+  den lokalen Stand. *Ganzer Stand*: 5 s Ruhe, spätestens 15 s (`maxWaitMs`), nur bei geändertem Fingerabdruck. Beim Verbergen/Schließen der Seite (`pagehide`,
+  `visibilitychange`) geht genau **eine** Anfrage mit dem Kerndokument ohne Lesen hinaus (nur nach einem erfolgreichen Abgleich); bei „hidden“ zusätzlich der ganze Stand.
+  Kinderwechsel und „Jetzt sichern“ (`saveNow`): erst Kern, dann ganzer Stand. Bei Fehlern wiederholt das Modul im Betrieb mit Pausen von 2, 4, 8 … 60 s und sofort beim
+  Ereignis `online`. Je Dokument höchstens ein Schreibvorgang gleichzeitig.
 - **Fehler/Timeout:** kein Schreiben, App läuft weiter, Statuszeile zeigt „Konto-Sicherung gerade nicht möglich“.
-- **Tests:** Suite `storage`, Datei `tests/suites/cloud.js`, Stub für `window.claude` mit `?test&cloud=stub`.
+- **Tests:** Suite `storage`, Dateien `tests/suites/cloud.js` (Stub für `window.claude` mit `?test&cloud=stub`) und `tests/suites/speichern.js` (Zusammenführen als Eigenschaftstest, hartes Beenden, Kerndokument, Wiederholung, Höchstwartezeit, zwei Geräte, zwei Tabs, altes Konto).
 
 ### Mehrere Kinder (`js/core/profiles.js`, `js/core/profiles-ui.js`, `LT.profiles`)
 Zwei Kinder, zwei Geräte, ein Konto: Jedes Kind hat ein eigenes **Profil** mit eigenem Spielstand. Verwaltet wird
@@ -582,7 +650,7 @@ node tests/smoke.js --shots=out         # Screenshots je Spiel und Stufe (mit ec
 | `app` | Weltkarte, Inseln, Flos Reise Teil 1 und 2, Kino, Forscherbuch, Album, Elternbereich |
 | `data` | Inseln ↔ Spiele, Metadaten jedes Spiels, Filme (Quiz mit genau einer richtigen Antwort, Video und Vorschaubild erreichbar), Reise-Stationen (Spiel + Stufe vorhanden, Spiralen ohne Lücke, Reihenfolge-Regeln, Buchstaben-Lehrgang vs. Wortliste von Erstes Lesen, neue Buchstaben-Pakete ≤ 5, Groß/klein nur mit eingeführten Buchstaben, P D K F W vor Silbenlesen, Uhr 1 gedeckelt), gesprochene Sätze (Startklar-Einleitung/-Geschichte, 🌱-Tipps, Vormachen in `speechTexts()`), Sticker |
 | `unit` | Zahlwörter, Sterne/Sticker, Sterne nachtragen, Wiederholungsplan, Stufen-Grenzen, Export/Import, Rückfrage-Dialog, Dialoge und Fokus (Barrierefreiheit), Beschriftungen im Elternbereich, Doppeltipp-Schutz, Reise (Schlüssel mit params, Score < 0,6 bleibt offen und wird leichter – Stufe tiefer oder flow −1 mit Untergrenze –, 2. Runde schließt als „durchgespielt“, Ansage passt zu „Nochmal“, Startklar bei nur durchgespielten Grundlagen, ctx.params/Stufen-Deckel, alte Spielstände, Brücke, Teil 2 gesperrt, Voraussetzungen 🌱, 🌱-Tipp gesprochen/einmal am Tag/Spiel startet trotzdem), Vormachen beim ersten Kontakt (zählt nicht, danach volle Runde, Einstellung aus, im Testmodus aus, Ansage nur mit Ziel, mehrschrittig, Ziehen über `demoStep`), Startklar: Silben bauen als Brücken-Station vor erstes-lesen |
-| `storage` | Fortschritt bleibt nach Neuladen, Wiederherstellen aus IndexedDB (ganz/teilweise geleert), Sofort-Sichern, Zurücksetzen; Konto-Sicherung mit Stub (`&cloud=stub`): Erstladen, Import (209 Sterne), lokal neuer/älter, Sicherheitskopien (max. 3), Fehler/Timeout/`fromCache`, `db = null`, Drosselung, Doc-Aufteilung, Elternbereich |
+| `storage` | Fortschritt bleibt nach Neuladen, Wiederherstellen aus IndexedDB (ganz/teilweise geleert), Sofort-Sichern, Zurücksetzen; Konto-Sicherung mit Stub (`&cloud=stub`): Erstladen, Import (209 Sterne), Zusammenführen statt „höher gewinnt“, Sicherheitskopien (max. 10), Fehler/Timeout/`fromCache`, `db = null`, Drosselung, Doc-Aufteilung, Elternbereich; Speichern: Eigenschaftstest des Zusammenführens (idempotent, vertauschbar, zusammensetzbar), hartes Beenden nach Sticker/Stern/Kiste/Karte/Station/Einstellung/Vokabel/Runde, Kerndokument < 2 s und < 3 KB, Wiederholung/Backoff/`online`, Höchstwartezeit, `pagehide` = eine Anfrage, zwei Geräte, zwei Tabs, altes Konto-Format |
 | `embed` | App eingebettet wie im Artefakt (fremder Ursprung, iframe ohne Pop-ups); kein `confirm()/alert()` im Code |
 | `layout` | Handy, Tablet hoch/quer: kein Bildschirm und kein Spiel ragt seitlich heraus |
 | `voice` | Stimmpakete vollständig und benutzt (Map ↔ Paketdateien), Spiel-Einleitungen und Film-Sätze aufgenommen, feste Reise-Sätze und `tests/voice-required.json` ganz aufgenommen |
