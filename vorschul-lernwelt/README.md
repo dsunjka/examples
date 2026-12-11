@@ -502,7 +502,7 @@ Kind behält seins). Das Kind selbst kann nichts anlegen oder löschen.
 ### Tests
 ```bash
 cd vorschul-lernwelt
-node tests/smoke.js                     # alles, parallel (≈ 790 Prüfungen, gut 1 Minute)
+node tests/smoke.js                     # alles, parallel (≈ 1500 Prüfungen, einige Minuten)
 node tests/smoke.js --quiet             # nur Fehler und Zusammenfassung ausgeben
 node tests/smoke.js --suite=games,unit  # nur bestimmte Suiten
 node tests/smoke.js --suite=storage --job=profiles   # nur eine Prüfung einer Suite
