@@ -1554,6 +1554,8 @@ body.no-bubble .mascot.talking .mascot-waves {
 .p-cloud-status { margin: 0 0 8px; font-weight: 600; }
 .p-cloud-status[data-phase="error"], .p-cloud-status[data-phase="behind"] { color: #9a4b00; }
 .p-backups { flex-direction: column; align-items: stretch; }
+/* „Abbrechen“ bleibt sichtbar, auch wenn die Liste der Kopien länger ist als das Fenster (Handy): die Liste scrollt, der Knopf klebt unten */
+.overlay.ask .panel .p-backup-cancel { position: sticky; bottom: 0; z-index: 1; margin-top: 10px; padding: 10px 0 2px; background: linear-gradient(180deg, rgba(251, 252, 255, 0), #fbfcff 28%); }
 
 @media (prefers-reduced-motion: reduce) {
   .screen:not(.is-map) .card-btn.is-armed, .station.is-armed, .kino-ticket.is-armed { animation: none; }

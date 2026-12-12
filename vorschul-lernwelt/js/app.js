@@ -1860,7 +1860,7 @@
         const ov = LT.ui.overlay([
           el('p.ask-text', 'Welche Sicherheitskopie soll wiederhergestellt werden?'),
           el('div.ask-buttons.p-backups', ...rows),
-          el('div.ask-buttons', el('button.p-btn.light', { on: { click: () => finish(null) } }, 'Abbrechen'))
+          el('div.ask-buttons.p-backup-cancel', el('button.p-btn.light', { on: { click: () => finish(null) } }, 'Abbrechen'))
         ], { className: 'ask', cancel: () => finish(null) });
       });
       if (!chosen) return;

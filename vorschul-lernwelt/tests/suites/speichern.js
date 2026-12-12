@@ -18,10 +18,10 @@ function mergeTests(add) {
   const pick = (a) => a[ri(a.length)];
   const ST = Array.from({ length: 12 }, (_, i) => 'st' + i);
   function genProfile() {
-    const p = { version: 1, name: pick(['', 'Mia', 'Max']), createdAt: 1000 + ri(5), stars: ri(50), stickers: [], bonusStickers: ri(4), freshStickers: [], games: {}, daily: {}, adventure: null, settings: { speech: !!ri(2), speechRate: pick([0.8, 0.9, 1]), stage: pick(['vorschule', 'klasse1']) }, unlocked: { games: {}, islands: {}, flags: {} }, unlockSeen: { games: {}, islands: {}, flags: {} }, unlockQueue: [], vocab: {}, items: {}, savedAt: ri(100) };
+    const p = { version: 1, name: pick(['', 'Mia', 'Max']), createdAt: 1000 + ri(5), stars: ri(50), stickers: [], bonusStickers: ri(4), freshStickers: [], games: {}, daily: {}, adventure: null, settings: Object.fromEntries(Object.entries({ speech: !!ri(2), speechRate: pick([0.8, 0.9, 1]), stage: pick(['vorschule', 'klasse1']) }).filter(() => ri(5) > 0)), unlocked: { games: {}, islands: {}, flags: {} }, unlockSeen: { games: {}, islands: {}, flags: {} }, unlockQueue: [], vocab: {}, items: {}, savedAt: ri(100) };
     p.stickers = ST.slice(0, Math.min(Math.floor(p.stars / 4) + p.bonusStickers, ST.length));
     if (ri(2)) { const dev = pick(['A', 'B', 'C']); const s = Math.min(ri(10), p.stars); p.led = { stars: { b: p.stars - s, d: { [dev]: s } } }; }
-    if (ri(2)) p.settingsT = { speech: ri(50) };
+    if (ri(2)) p.settingsT = Object.fromEntries(['speech', 'speechRate', 'stage'].filter(() => ri(2)).map((k) => [k, ri(150)])); // Stempel und savedAt (0–99) überlappen bewusst
     ['zaehlen', 'reime', 'silben'].forEach((g) => { if (ri(2)) { const r = ri(6); p.games[g] = { level: 1 + ri(3), rounds: r, tasks: r * 5, firstTry: r * 3, wrong: ri(4), maxLevelReached: 1 + ri(3), lastPlayed: ri(100), history: Array.from({ length: ri(3) }, () => ({ t: ri(100), level: 1, score: pick([0.2, 0.6, 1]) })), seconds: ri(100) }; } });
     ['a', 'b', 'c', 'd'].forEach((w) => { if (ri(2)) p.vocab[w] = { n: 1 + ri(3), t: ri(100) }; });
     if (ri(2)) p.items = { zaehlen: Object.fromEntries(['1', '2', '3'].filter(() => ri(2)).map((k) => [k, { b: ri(6), d: ri(100), n: 1 + ri(5), w: ri(3), t: ri(100) }])) };
@@ -81,6 +81,39 @@ function mergeTests(add) {
   // Tageszeit und Journal verändern den Fingerabdruck nicht
   const k1 = { profile: Object.assign({}, legacy, { daily: { d: 5 }, savedAt: 1 }) }, k2 = { profile: Object.assign({}, legacy, { daily: { d: 90 }, savedAt: 99, round: { s: 1, id: 'x', r: [1], done: 0 } }) };
   add('Fingerabdruck: Tageszeit (daily), Zeitstempel und Runden-Journal zählen nicht', M.sigText(k1) === M.sigText(k2) && M.sigText(k1) !== M.sigText({ profile: Object.assign({}, legacy, { stars: 210 }) }), '');
+  // Einstellungen ohne Stempel (Stand von vor der Umstellung, z. B. localStorage nach hartem Beenden gegen die neuere IndexedDB-Kopie):
+  // das Profil mit dem späteren savedAt gewinnt – nicht der alphabetisch größere Wert
+  const sp = (stage, rate, savedAt, extra) => Object.assign({ version: 1, stars: 0, stickers: [], games: {}, items: {}, settings: { stage, speechRate: rate }, savedAt }, extra || {});
+  const s1 = M.profile(sp('klasse1', 0.8, 200), sp('vorschule', 0.9, 100)), s2 = M.profile(sp('vorschule', 0.9, 100), sp('klasse1', 0.8, 200));
+  const s3 = M.profile(sp('vorschule', 0.9, 300), sp('klasse1', 0.8, 200));
+  add('Einstellungen ohne Stempel: das Profil mit dem späteren savedAt gewinnt (nicht der alphabetisch größere Wert), unabhängig von der Reihenfolge', s1.settings.stage === 'klasse1' && s1.settings.speechRate === 0.8 && eq(s1, s2) && s3.settings.stage === 'vorschule' && s3.settings.speechRate === 0.9, JSON.stringify([s1.settings, s3.settings]));
+  add('Einstellungen: mit Stempel gewinnt der jüngere Stempel, auch gegen ein späteres savedAt des anderen Profils', M.profile(sp('a', 1, 500, { settingsT: { stage: 50 } }), sp('b', 1, 100, { settingsT: { stage: 40 } })).settings.stage === 'a', '');
+  { // bewusst gesetzt (Stempel) schlägt unbestempelt, auch wenn das unbestempelte Profil später gespeichert wurde (Standardwert eines zweiten Tabs)
+    const x = M.profile(sp('a', 0.7, 100, { settingsT: { speechRate: 50 } }), sp('b', 0.9, 900)), y = M.profile(sp('b', 0.9, 900), sp('a', 0.7, 100, { settingsT: { speechRate: 50 } }));
+    add('Einstellungen: ein bewusst gesetzter (gestempelter) Wert schlägt einen unbestempelten mit späterem savedAt, unabhängig von der Reihenfolge', x.settings.speechRate === 0.7 && eq(x, y), JSON.stringify([x.settings, x.settingsT]));
+  }
+  let sbad = 0;
+  for (let i = 0; i < 6000; i++) {
+    const g = () => { const p = sp(pick(['a', 'b', 'c']), pick([1, 2]), ri(80)); if (ri(4) === 0) delete p.settings.stage; if (ri(3) === 0) p.settingsT = { stage: ri(120) }; return p; };
+    const x = g(), y = g(), z = g();
+    const l = M.profile(M.profile(x, y), z), r = M.profile(x, M.profile(y, z));
+    if (!eq(l, r) || !eq(M.profile(x, y), M.profile(y, x)) || !eq(M.profile(x, x), M.profile(M.profile(x, x), x))) sbad++;
+    // Gewinner bei zwei Ständen ohne Stempel = der mit dem späteren savedAt
+    const u = sp('a', 1, 10 + ri(50)), w = sp('b', 2, 70 + ri(50));
+    if (M.profile(u, w).settings.stage !== 'b' || M.profile(w, u).settings.speechRate !== 2) sbad++;
+  }
+  add('Einstellungen zusammenführen (6000 Zufallsfälle mit/ohne Stempel, fehlende Schlüssel): vertauschbar, zusammensetzbar, idempotent, späteres savedAt gewinnt', sbad === 0, String(sbad));
+  // Obergrenzen (Lerninhalte je Spiel, Wörter): Parameter bzw. Werte der App – nicht fest 200 / 1500
+  const many = (n, f) => Object.fromEntries(Array.from({ length: n }, (_, i) => [f + i, { b: i % 6, d: 1, n: 1, w: 0, t: i }]));
+  const big = sp('a', 1, 5, { items: { zaehlen: many(300, 'k') }, vocab: Object.fromEntries(Array.from({ length: 1700 }, (_, i) => ['w' + i, { n: 1, t: i }])) });
+  const bm = M.profile(big, big, { itemMax: 500, vocabMax: 2000 });
+  add('Obergrenzen kommen aus dem Aufruf (itemMax 500, vocabMax 2000): 300 Lerninhalte / 1700 Wörter bleiben, M.profile(a, a) ist idempotent', Object.keys(bm.items.zaehlen).length === 300 && Object.keys(bm.vocab).length === 1700 && eq(M.profile(bm, bm, { itemMax: 500, vocabMax: 2000 }), bm), String(Object.keys(bm.items.zaehlen).length));
+  add('Obergrenzen ohne Angabe (Node, keine App): 200 Lerninhalte je Spiel, 1500 Wörter wie bisher', Object.keys(M.profile(big, big).items.zaehlen).length === 200 && Object.keys(M.profile(big, big).vocab).length === 1500, '');
+  // „Enthält das Ergebnis alles?“ (verlustfreies Zusammenführen braucht keine Sicherheitskopie)
+  const ka = { profile: sp('a', 1, 5, { stars: 5, stickers: ['st1'] }), reise: { done: { s1: 'pass' }, chests: { c1: true }, intros: {}, tries: {} } };
+  const kb = { profile: sp('b', 1, 9, { stars: 7, stickers: ['st2'] }), reise: { done: { s2: 'pass' }, chests: {}, intros: {}, tries: {} } };
+  const km = M.keys(ka, kb, o);
+  add('LT.merge.covers: das Zusammengeführte enthält beide Seiten; ein kleinerer Stand oder fehlende Station enthält nicht alles', M.covers(km, ka) && M.covers(km, kb) && !M.covers(ka, kb) && !M.covers({ profile: sp('a', 1, 5, { stars: 3 }), reise: ka.reise }, ka) && !M.covers({ profile: ka.profile }, ka), '');
   // zwei Tabs (gemeinsamer Vorgänger): beide addieren auf demselben Geräte-Eintrag → Summe
   const t0 = JSON.parse(JSON.stringify(base)); M.bump(t0, 'stars', 'stars', 2, 'dev');
   const t1 = JSON.parse(JSON.stringify(t0)), t2 = JSON.parse(JSON.stringify(t0));
@@ -204,7 +237,7 @@ module.exports = async function speichern(env, { boot } = {}) {
     await p.evaluate(`(${PLAY})({ stopAfterTasks: 4 })`);
     await p.evaluate(() => LT.app.showHome());
     const d = await p.evaluate(() => ({ stars: LT.progress.profile.stars, rounds: (LT.progress.profile.games.zaehlen || {}).rounds || 0, level: (LT.progress.profile.games.zaehlen || {}).level || 1, round: LT.progress.profile.round }));
-    add('Runde verlassen nach 4 richtigen Aufgaben: Sterne werden angerechnet (3), Runde/Stufe nicht, Journal geschlossen', d.stars === 3 && d.rounds === 0 && d.level === 1 && d.round && d.round.done === 1, JSON.stringify(d));
+    add('Runde verlassen nach 4 richtigen Aufgaben: Teilrunde zählt die Hälfte der Sterne einer vollen Runde, aufgerundet (2 statt 3), Runde/Stufe nicht, Journal geschlossen', d.stars === 2 && d.rounds === 0 && d.level === 1 && d.round && d.round.done === 1, JSON.stringify(d));
     await ctx.close();
   }
 
@@ -229,10 +262,10 @@ module.exports = async function speichern(env, { boot } = {}) {
     const a = await open({ cfg: { coreDebounceMs: 800, coreMaxWaitMs: 5000, debounceMs: 5000, maxWaitMs: 15000 }, local: { profile: profileWith(10, 5000) } });
     await waitFor(a, () => !!window.__srv['data/users/u1/state']);
     const t0 = await a.evaluate(() => { window.__t0 = Date.now(); LT.progress.addStars(3); return window.__t0; });
-    const ok = await waitFor(a, () => (window.__srv['data/users/u1/core'] || {}).s === 13, null, 3000);
-    const dt = await a.evaluate((t) => { const e = window.__log.filter((l) => l.op === 'set' && /\/core$/.test(l.path) && l.t >= t).pop(); return e ? e.t - t : -1; }, t0);
+    const ok = await waitFor(a, () => window.__coreS() === 13, null, 3000);
+    const dt = await a.evaluate((t) => { const e = window.__log.filter((l) => l.op === 'set' && /\/core\/d\/[^/]+$/.test(l.path) && l.t >= t).pop(); return e ? e.t - t : -1; }, t0);
     const headStars = await a.evaluate(() => window.__srv['data/users/u1/state'].stars);
-    const core = await a.evaluate(() => window.__srv['data/users/u1/core']);
+    const core = await a.evaluate(() => window.__coreDocs()[0]);
     add('Kerndokument: ein neuer Stern steht nach < 2 s im Konto (Wartezeit 0,8 s), der ganze Stand folgt später', ok && dt >= 0 && dt < 2000 && headStars === 10, JSON.stringify({ ok, dt, headStars }));
     add('Kerndokument: klein (< 3 KB), mit Sternen, Bonus-Stickern, Sticker-Anzahl', JSON.stringify(core).length < 3000 && core.s === 13 && core.v === 2 && typeof core.b === 'number' && core.k >= 3, JSON.stringify(core).slice(0, 300));
     await a.context().close();
@@ -261,24 +294,24 @@ module.exports = async function speichern(env, { boot } = {}) {
   }
   {
     // Wiederholung nach Fehler: Backoff, danach gelingt es von selbst; „online“ löst sofort aus
-    const a = await open({ cfg: { coreDebounceMs: 60, backoffMs: 200, backoffMaxMs: 1600, debounceMs: 100000, maxWaitMs: 100000 }, local: { profile: profileWith(10, 5000) }, stub: {} });
+    const a = await open({ cfg: { coreDebounceMs: 60, backoffMs: 200, backoffMaxMs: 1600, budgetBackoffMs: 200, budgetMaxMs: 1600, debounceMs: 100000, maxWaitMs: 100000 }, local: { profile: profileWith(10, 5000) }, stub: {} });
     await waitFor(a, () => !!window.__srv['data/users/u1/state']);
     await a.evaluate(() => { window.__stub.failWrite = true; LT.progress.addStars(1); });
     await a.waitForTimeout(2600);
-    const mid = await a.evaluate(() => ({ failures: LT.cloud.stats.failures || 0, core: (window.__srv['data/users/u1/core'] || {}).s, times: window.__log.filter((l) => l.op === 'set' && /\/core$/.test(l.path)).map((l) => l.t) }));
+    const mid = await a.evaluate(() => ({ failures: LT.cloud.stats.failures || 0, core: window.__coreS(), times: window.__log.filter((l) => l.op === 'set' && /\/core\/d\/[^/]+$/.test(l.path)).map((l) => l.t) }));
     const gaps = mid.times.slice(-4).map((t, i, arr) => (i ? t - arr[i - 1] : null)).filter((x) => x !== null);
     await a.evaluate(() => { window.__stub.failWrite = false; });
-    const ok = await waitFor(a, () => (window.__srv['data/users/u1/core'] || {}).s === 11, null, 5000);
+    const ok = await waitFor(a, () => window.__coreS() === 11, null, 5000);
     add('Wiederholung im Betrieb: nach Fehlern (Netz weg) probiert die App von selbst weiter, mit wachsenden Pausen', mid.failures >= 3 && gaps.length >= 2 && gaps[gaps.length - 1] > gaps[0] * 1.4 && mid.core !== 11, JSON.stringify({ mid: mid.failures, gaps }));
-    add('… und sichert, sobald es wieder geht (ohne weiteres Zutun des Kindes)', ok, String(await a.evaluate(() => JSON.stringify(window.__srv['data/users/u1/core']))));
+    add('… und sichert, sobald es wieder geht (ohne weiteres Zutun des Kindes)', ok, String(await a.evaluate(() => JSON.stringify(window.__coreDocs()))));
     await a.context().close();
-    const b = await open({ cfg: { coreDebounceMs: 60, backoffMs: 60000, backoffMaxMs: 60000, debounceMs: 100000, maxWaitMs: 100000 }, local: { profile: profileWith(10, 5000) } });
+    const b = await open({ cfg: { coreDebounceMs: 60, backoffMs: 60000, backoffMaxMs: 60000, budgetBackoffMs: 60000, budgetMaxMs: 60000, debounceMs: 100000, maxWaitMs: 100000 }, local: { profile: profileWith(10, 5000) } });
     await waitFor(b, () => !!window.__srv['data/users/u1/state']);
     await b.evaluate(() => { window.__stub.failWrite = true; LT.progress.addStars(2); });
     await waitFor(b, () => (LT.cloud.stats.failures || 0) >= 1, null, 3000);
     await b.evaluate(() => { window.__stub.failWrite = false; window.__t1 = Date.now(); window.dispatchEvent(new Event('online')); });
-    const ok2 = await waitFor(b, () => (window.__srv['data/users/u1/core'] || {}).s === 12, null, 2500);
-    add('Ereignis „online“: Wiederholung sofort (nicht erst nach der langen Pause)', ok2, String(await b.evaluate(() => JSON.stringify(window.__srv['data/users/u1/core']))));
+    const ok2 = await waitFor(b, () => window.__coreS() === 12, null, 2500);
+    add('Ereignis „online“: Wiederholung sofort (nicht erst nach der langen Pause)', ok2, String(await b.evaluate(() => JSON.stringify(window.__coreDocs()))));
     await b.context().close();
   }
   {
@@ -289,7 +322,7 @@ module.exports = async function speichern(env, { boot } = {}) {
       const t0 = Date.now(), c0 = window.__log.length;
       for (let i = 0; i < 24; i++) { LT.progress.addStars(1); await new Promise((r) => setTimeout(r, 150)); }
       const log = window.__log.slice(c0);
-      return { ms: Date.now() - t0, core: log.filter((l) => l.op === 'set' && /\/core$/.test(l.path)).length, head: log.filter((l) => l.op === 'set' && /\/state$/.test(l.path)).length, stars: (window.__srv['data/users/u1/core'] || {}).s };
+      return { ms: Date.now() - t0, core: log.filter((l) => l.op === 'set' && /\/core\/d\/[^/]+$/.test(l.path)).length, head: log.filter((l) => l.op === 'set' && /\/state$/.test(l.path)).length, stars: window.__coreS() };
     });
     add('Höchstwartezeit (maxWait): bei Dauerereignissen (24 Sterne in 3,6 s, nie 400 ms Ruhe) wird trotzdem mehrfach gesichert', r.core >= 3 && r.head >= 2 && r.stars >= 20, JSON.stringify(r));
     await a.context().close();
@@ -303,14 +336,14 @@ module.exports = async function speichern(env, { boot } = {}) {
       LT.progress.addStars(4);
       window.dispatchEvent(new Event('pagehide'));
       await new Promise((r) => setTimeout(r, 300));
-      return { ops: window.__log.slice(c0).map((l) => l.op + ' ' + l.path.replace('data/users/u1/', '')), s: (window.__srv['data/users/u1/core'] || {}).s };
+      return { ops: window.__log.slice(c0).map((l) => l.op + ' ' + l.path.replace('data/users/u1/', '')), s: window.__coreS() };
     });
-    add('pagehide: genau eine Anfrage (Kerndokument), kein Lesen, Stern ist im Konto', r.ops.length === 1 && r.ops[0] === 'set core' && r.s === 14, JSON.stringify(r));
+    add('pagehide: genau eine Anfrage (eigenes Kerndokument), kein Lesen, Stern ist im Konto', r.ops.length === 1 && /^set core\/d\/d[0-9a-z]+$/.test(r.ops[0]) && r.s === 14, JSON.stringify(r));
     await a.context().close();
     // Kinderwechsel / „Jetzt sichern“: erst Kerndokument, dann ganzer Stand
     const b = await open({ cfg: { coreDebounceMs: 60000, coreMaxWaitMs: 60000, debounceMs: 60000, maxWaitMs: 60000 }, local: { profile: profileWith(10, 5000) } });
     await waitFor(b, () => !!window.__srv['data/users/u1/state']);
-    const r2 = await b.evaluate(async () => { LT.progress.addStars(5); await LT.cloud.saveNow(); const k = (window.__srv['data/users/u1/core'] || {}).s; const order = window.__log.filter((l) => l.op === 'set' && /\/(core|state)$/.test(l.path)).map((l) => l.path.split('/').pop()); return { core: k, state: window.__srv['data/users/u1/state'].stars, order: order.slice(-2) }; });
+    const r2 = await b.evaluate(async () => { LT.progress.addStars(5); await LT.cloud.saveNow(); const k = window.__coreS(); const order = window.__log.filter((l) => l.op === 'set' && /\/(core\/d\/[^/]+|state)$/.test(l.path)).map((l) => (/\/state$/.test(l.path) ? 'state' : 'core')); return { core: k, state: window.__srv['data/users/u1/state'].stars, order: order.slice(-2) }; });
     add('saveNow (Kinderwechsel, „Jetzt sichern“): Kerndokument zuerst, danach der ganze Stand – beides aktuell', r2.core === 15 && r2.state === 15 && r2.order.join() === 'core,state', JSON.stringify(r2));
     await b.context().close();
   }
@@ -392,6 +425,9 @@ module.exports = async function speichern(env, { boot } = {}) {
     await t2.waitForFunction(() => window.LT && window.LT.reise && window.LT.wissen && LT.app && document.querySelector('#app').children.length);
     // beide Tabs sind offen und kennen denselben Ausgangsstand; jeder verdient etwas anderes
     await t1.evaluate(() => { const P = LT.progress; P.addStars(3); P.giveBonusSticker(); LT.reise.test.completeChapter(0); LT.wissen.addCard(LT.wissen.units[0].id, 0); P.setSetting('speechRate', 0.7); P.flush(); });
+    // Chromium reicht localStorage-Schreibvorgänge zwischen Tabs (Renderer-Prozessen) asynchron weiter (wenige ms): erst warten, bis Tab 2 den Schreibvorgang von Tab 1 sieht –
+    // sonst misst der Test den Browser, nicht die App (ein Mensch braucht dafür Sekunden)
+    await t2.waitForFunction(() => /\[0\]/.test(localStorage.getItem('lernwelt-test.wissenKarten') || ''));
     await t2.evaluate(() => { const P = LT.progress; P.addStars(4); P.giveBonusSticker(); LT.reise.test.completeChapter(1); LT.wissen.addCard(LT.wissen.units[0].id, 1); P.setSetting('breakMinutes', 25); P.flush(); });
     await t1.waitForTimeout(400);
     const rd = (p) => p.evaluate(() => ({ stars: LT.progress.profile.stars, bonus: LT.progress.profile.bonusStickers, stickers: LT.progress.profile.stickers.length, ls: LT.store.get('profile'), done: Object.keys((LT.store.get('reise') || {}).done || {}).length, cards: (LT.store.get('wissenKarten') || {})[LT.wissen.units[0].id], speechRate: LT.store.get('profile').settings.speechRate, breakMinutes: LT.store.get('profile').settings.breakMinutes }));
@@ -403,6 +439,305 @@ module.exports = async function speichern(env, { boot } = {}) {
     await ctx.close();
   }
 
+  /* ---------------- 4. Nachbesserungen (Prüfberichte): Einstellungen nach hartem Beenden, Ersetzen nach Neuladen, Kern je Gerät, zwei Tabs, Pausen ---------------- */
+  const CU = 'data/users/u1/';
+  const fresh = async (o = {}, url = '/index.html?test&cloud=stub') => {
+    const ctx = await env.newContext(o.ctx || {});
+    const page = await ctx.newPage();
+    page.on('pageerror', (e) => errs.push(String(e)));
+    if (o.clock) await page.clock.install();
+    await page.addInitScript(initScript, o);
+    await page.goto(env.url(url));
+    await page.waitForFunction(() => window.LT && window.LT.app && document.querySelector('#app') && document.querySelector('#app').children.length);
+    await page.waitForFunction(() => window.LT.cloud && ['ok', 'error', 'off', 'anon', 'behind'].includes(window.LT.cloud.status().phase), null, { timeout: 8000 });
+    return page;
+  };
+  /** Gerät B legt im Konto ein eigenes Kerndokument ab: der Stand des Bildschirms plus n Sterne unter seiner Kennung. */
+  const injectDevice = (page, n, id = 'dB') => page.evaluate(({ n, id }) => {
+    const p = JSON.parse(JSON.stringify(LT.progress.profile));
+    LT.merge.bump(p, 'stars', 'stars', n, id + '.0');
+    window.__srv['data/users/u1/core/d/' + id] = Object.assign(LT.merge.coreBuild({ profile: p }), { t: Date.now(), d: id });
+  }, { n, id });
+  const backupDoc = (page, stars, ms) => page.evaluate(({ stars, ms }) => {
+    const keys = JSON.parse(JSON.stringify(LT.cloud._decideLocal().keys));
+    keys.profile.stars = stars;
+    const payload = JSON.stringify({ v: 1, keys });
+    window.__srv['data/users/u1/b' + ms + '-0'] = { i: 0, s: payload, t: ms };
+    window.__srv['data/users/u1/backup-' + ms] = { v: 1, kind: 'local', savedAt: ms, hash: LT.cloud._hash(payload), bytes: payload.length, parts: ['b' + ms + '-0'], writtenAt: ms, stars, progress: stars };
+  }, { stars, ms });
+
+  {
+    // M1: veraltetes localStorage + neuere IndexedDB-Kopie (wie nach SIGKILL): die neuere Einstellung gewinnt, nicht der „größere Text“
+    const ctx = await env.newContext();
+    const p1 = await ctx.newPage();
+    p1.on('pageerror', (e) => errs.push(String(e)));
+    await p1.addInitScript(noLifecycle);
+    await p1.goto(env.url('/index.html?test'));
+    await p1.waitForFunction(() => window.LT && LT.app && document.querySelector('#app').children.length);
+    await p1.waitForTimeout(300);
+    await p1.evaluate(async () => {
+      const old = JSON.parse(JSON.stringify(LT.progress.profile));
+      delete old.settingsT;
+      old.settings.stage = 'vorschule'; old.settings.speechRate = 0.9; old.savedAt = 1000;
+      const neu = JSON.parse(JSON.stringify(old));
+      neu.settings.stage = 'klasse1'; neu.settings.speechRate = 0.8; neu.savedAt = 2000;
+      localStorage.setItem('lernwelt-test.profile', JSON.stringify(old));
+      await new Promise((res) => { const rq = indexedDB.open('lernwelt-test.db', 1); rq.onsuccess = () => { const tx = rq.result.transaction('kv', 'readwrite'); tx.objectStore('kv').put(JSON.stringify(neu), 'profile'); tx.objectStore('kv').put(Date.now() + 5000, '__saved'); tx.oncomplete = () => res(); }; });
+    });
+    await p1.close();
+    const p2 = await ctx.newPage();
+    p2.on('pageerror', (e) => errs.push(String(e)));
+    await p2.goto(env.url('/index.html?test'));
+    await p2.waitForFunction(() => window.LT && LT.app && document.querySelector('#app').children.length);
+    const r = await p2.evaluate(() => ({ stage: LT.progress.profile.settings.stage, rate: LT.progress.profile.settings.speechRate, ls: LT.store.get('profile').settings.stage, restored: LT.store.restored }));
+    add('hartes Beenden: veraltetes localStorage + neuere IndexedDB-Kopie liefert die NEUERE Einstellung (ohne Stempel entscheidet savedAt, nicht der Text)', r.stage === 'klasse1' && r.rate === 0.8 && r.ls === 'klasse1', JSON.stringify(r));
+    await ctx.close();
+  }
+  {
+    // 300 Lerninhalte: die Obergrenze kommt aus LT.progress.ITEM_MAX (EINE Quelle), Zusammenführen kappt nie stärker als die App
+    const pg = await fresh({});
+    const r = await pg.evaluate(() => {
+      const items = {}; for (let i = 0; i < 300; i++) items['k' + i] = { b: i % 6, d: 1, n: 1, w: 0, t: i };
+      const a = Object.assign({}, LT.progress.profile, { items: { zaehlen: items } });
+      const same = (x, y) => LT.merge.same(x, y);
+      const n200 = Object.keys(LT.merge.profile(a, a).items.zaehlen).length;
+      LT.progress.ITEM_MAX = 500;
+      const m = LT.merge.profile(a, a);
+      const out = { n200, n500: Object.keys(m.items.zaehlen).length, idem: same(LT.merge.profile(m, m), m), keys: Object.keys(LT.merge.keys({ profile: a }, { profile: a }).profile.items.zaehlen).length };
+      LT.progress.ITEM_MAX = 200;
+      return out;
+    });
+    add('Obergrenze Lerninhalte: Zusammenführen liest LT.progress.ITEM_MAX (200 → 200; 500 → 300 bleiben, idempotent), nicht fest 200', r.n200 === 200 && r.n500 === 300 && r.idem && r.keys === 300, JSON.stringify(r));
+    await pg.context().close();
+  }
+  {
+    // M2: „Sicherheitskopie wiederherstellen“ ersetzt auch nach dem Neuladen (Produktivpfad reload: true) – der höhere Kern eines anderen Geräts kommt nicht zurück
+    const page = await fresh({ persist: true, cfg: { reload: true, coreDebounceMs: 60 }, local: { profile: profileWith(100, 5000) } });
+    await waitFor(page, () => !!window.__srv['data/users/u1/state'] && window.__coreS() === 100, null, 6000);
+    await page.evaluate(() => { window.__before = 1; });
+    await backupDoc(page, 100, Date.now() - 5000);
+    await injectDevice(page, 50, 'dB');
+    await page.evaluate(() => LT.cloud._core.cycle());
+    const adopted = await page.evaluate(() => LT.progress.profile.stars);
+    await waitFor(page, () => (window.__srv['data/users/u1/state'] || {}).stars === 150, null, 5000);
+    const id = await page.evaluate(() => Object.keys(window.__srv).filter((k) => /\/backup-\d+$/.test(k)).sort().pop().split('/').pop());
+    await page.evaluate((id) => { LT.cloud.restoreBackup(id); }, id);
+    await page.waitForFunction(() => !window.__before && window.LT && LT.cloud && LT.app && document.querySelector('#app') && document.querySelector('#app').children.length, null, { timeout: 15000 });
+    await page.waitForFunction(() => ['ok', 'error'].includes(LT.cloud.status().phase), null, { timeout: 8000 });
+    await waitFor(page, () => window.__coreS() === 100 && !window.__srv['data/users/u1/core/d/dB'], null, 6000);
+    await page.waitForTimeout(600);
+    const r = await page.evaluate(() => ({ stars: LT.progress.profile.stars, ls: LT.store.get('profile').stars, core: window.__coreS(), docs: Object.keys(window.__srv).filter((k) => /\/core(\/d\/[^/]+)?$/.test(k)).map((k) => k.split('/').slice(3).join('/')), head: (window.__srv['data/users/u1/state'] || {}).stars, flag: (LT.store.get('cloudSync') || {}).replace || '' }));
+    add('Sicherheitskopie wiederherstellen (mit Neuladen): der Stand der Kopie (100) gilt weiter – lokal, im Kern und im Konto; der höhere Kern eines anderen Geräts (150) kommt nicht zurück', adopted === 150 && r.stars === 100 && r.ls === 100 && r.core === 100 && r.head === 100 && r.docs.length === 1 && !r.flag, JSON.stringify({ adopted, r }));
+    await page.context().close();
+  }
+  {
+    // Datei-Import: ersetzt lokal UND den Kern im Konto (kein Zurückholen des höheren Kerns)
+    const page = await fresh({ cfg: { coreDebounceMs: 60 }, local: { profile: profileWith(100, 5000) } });
+    await waitFor(page, () => !!window.__srv['data/users/u1/state'] && window.__coreS() === 100, null, 6000);
+    const file = await page.evaluate(() => JSON.stringify(LT.progress.profile));
+    await injectDevice(page, 50, 'dB');
+    await page.evaluate(() => LT.cloud._core.cycle());
+    await waitFor(page, () => LT.progress.profile.stars === 150 && (window.__srv['data/users/u1/state'] || {}).stars === 150, null, 5000);
+    await page.evaluate((f) => { LT.progress.importJSON(f); }, file); // Datei mit 100 Sternen
+    await waitFor(page, () => window.__coreS() === 100 && !window.__srv['data/users/u1/core/d/dB'], null, 5000);
+    await page.waitForTimeout(500);
+    const r = await page.evaluate(() => ({ stars: LT.progress.profile.stars, core: window.__coreS(), dB: !!window.__srv['data/users/u1/core/d/dB'], flag: (LT.store.get('cloudSync') || {}).replace || '' }));
+    const head = await waitFor(page, () => (window.__srv['data/users/u1/state'] || {}).stars === 100, null, 5000);
+    add('Datei-Import: der Kern im Konto wird ersetzt (100 statt 150), lokal bleibt 100, Marker danach gelöscht', r.stars === 100 && r.core === 100 && !r.dB && !r.flag && head, JSON.stringify(r));
+    await page.context().close();
+  }
+  {
+    // „Aus dem Konto laden“: das eigene Kerndokument folgt dem geladenen Stand (nicht seinem früheren höheren Inhalt); Dokumente anderer Geräte bleiben
+    const page = await fresh({ cfg: { coreDebounceMs: 60 }, local: { profile: profileWith(100, 5000) } });
+    await waitFor(page, () => !!window.__srv['data/users/u1/state'] && window.__coreS() === 100, null, 6000);
+    await page.evaluate(() => {
+      const keys = JSON.parse(JSON.stringify(LT.cloud._decideLocal().keys));
+      keys.profile.stars = 90;
+      const payload = JSON.stringify({ v: 1, keys }), hash = LT.cloud._hash(payload);
+      window.__srv['data/users/u1/s-' + hash] = { i: 0, s: payload, t: Date.now() };
+      window.__srv['data/users/u1/state'] = { v: 2, savedAt: Date.now() + 1000, rev: 9, hash, sig: 'sigX', bytes: payload.length, parts: ['s-' + hash], device: 'dX', writtenAt: Date.now(), progress: 90, stars: 90 };
+    });
+    const r0 = await page.evaluate(() => LT.cloud.loadNow().then((r) => r.result));
+    await waitFor(page, () => window.__coreS() === 90, null, 5000);
+    const r = await page.evaluate(() => ({ stars: LT.progress.profile.stars, core: window.__coreDocs().map((d) => d.s) }));
+    add('Aus dem Konto laden: lokal 90 (Konto), das eigene Kerndokument folgt (90, nicht der frühere höhere Stand 100)', r0 === 'imported' && r.stars === 90 && r.core.length === 1 && r.core[0] === 90, JSON.stringify({ r0, r }));
+    await page.context().close();
+  }
+  {
+    // M3: Kerndokument je Gerät – der Beacon eines Geräts kann das eines anderen nicht überschreiben; altes core wird gelesen; Aufräumen begrenzt
+    const page = await fresh({ cfg: { coreDebounceMs: 60000, coreMaxWaitMs: 60000, debounceMs: 60000, maxWaitMs: 60000 }, local: { profile: profileWith(100, 5000) } });
+    await waitFor(page, () => !!window.__srv['data/users/u1/state'], null, 6000);
+    await page.evaluate(() => LT.cloud._core.cycle());
+    await injectDevice(page, 20, 'dB'); // B: 120 im Konto, A weiß es noch nicht
+    const r = await page.evaluate(async () => {
+      LT.progress.addStars(5);
+      window.dispatchEvent(new Event('pagehide')); // Beacon von A (ohne Lesen)
+      await new Promise((r) => setTimeout(r, 300));
+      const docs = Object.fromEntries(Object.keys(window.__srv).filter((k) => /\/core\/d\/[^/]+$/.test(k)).map((k) => [k.split('/').pop(), window.__srv[k].s]));
+      return docs;
+    });
+    const mine = await page.evaluate(() => LT.progress.deviceId());
+    add('Kern je Gerät: der Beacon von A (105) lässt das Dokument von B (120) unberührt – ein frisches Gerät sieht 120', r.dB === 120 && r[mine] === 105 && Math.max(...Object.values(r)) === 120, JSON.stringify({ r, mine }));
+    // A liest B beim nächsten Zyklus und übernimmt (nur aufwärts)
+    await page.evaluate(() => LT.progress.addStars(1));
+    await page.evaluate(() => LT.cloud._core.cycle());
+    const up = await page.evaluate(() => LT.progress.profile.stars);
+    add('Kern je Gerät: A übernimmt das Mehrwissen von B (120 + eigene 6 = 126, nichts doppelt, nichts weniger)', up === 126, String(up));
+    // das alte einzelne Dokument „core“ (ältere Programmstände) wird weiter gelesen
+    await page.evaluate(() => { const p = JSON.parse(JSON.stringify(LT.progress.profile)); LT.merge.bump(p, 'stars', 'stars', 10, 'dOld.0'); window.__srv['data/users/u1/core'] = Object.assign(LT.merge.coreBuild({ profile: p }), { t: Date.now(), d: 'dOld' }); window.__coreCyc = 0; });
+    await page.evaluate(() => { for (let i = 0; i < 5; i++) { LT.progress.addStars(0); } });
+    let gotOld = false;
+    for (let i = 0; i < 6 && !gotOld; i++) { await page.evaluate(() => LT.cloud._core.cycle()); gotOld = (await page.evaluate(() => LT.progress.profile.stars)) >= 136; }
+    add('Kern je Gerät: das alte einzelne Dokument „core“ wird weiter mitgelesen (Altformat-Kompatibilität)', gotOld, String(await page.evaluate(() => LT.progress.profile.stars)));
+    // Aufräumen: höchstens 8 Dokumente, die ältesten fremden gehen nach dem Übernehmen
+    await page.evaluate(() => {
+      for (let i = 0; i < 10; i++) { const p = JSON.parse(JSON.stringify(LT.progress.profile)); LT.merge.bump(p, 'stars', 'stars', 1, 'dZ' + i + '.0'); window.__srv['data/users/u1/core/d/dZ' + i] = Object.assign(LT.merge.coreBuild({ profile: p }), { t: 1000 + i, d: 'dZ' + i }); }
+    });
+    await page.evaluate(() => LT.cloud._core.cycle());
+    const left = await page.evaluate(() => Object.keys(window.__srv).filter((k) => /\/core\/d\/[^/]+$/.test(k)).map((k) => k.split('/').pop()).sort());
+    const st = await page.evaluate(() => LT.progress.profile.stars);
+    add('Kern je Gerät: höchstens 8 Dokumente bleiben (die ältesten fremden gehen), ihr Inhalt ist vorher übernommen (alle 10 Beiträge im Stand)', left.length === 8 && left.includes('dZ9') && !left.includes('dZ0') && st >= 136 + 10, JSON.stringify({ left, st }));
+    await page.context().close();
+  }
+  {
+    // L1: zwei Tabs, dichter Takt (wie ein Lost-Update-Test mit zwei echten Tabs): keine Sterne gehen verloren – jeder Tab hat einen eigenen Eintrag im Beitragsbuch
+    const ctx = await env.newContext();
+    const mk = async () => { const p = await ctx.newPage(); p.on('pageerror', (e) => errs.push(String(e))); await p.goto(env.url('/index.html?test')); await p.waitForFunction(() => window.LT && LT.app && LT.progress && LT.store && document.querySelector('#app').children.length); await p.evaluate(() => LT.store.ready); await p.waitForTimeout(150); return p; };
+    const A = await mk();
+    await A.evaluate(() => { LT.progress.setStars(50); LT.progress.settle(); LT.progress.addStars(1); });
+    const B = await mk();
+    let nA = 0, nB = 0;
+    const loop = (pg, mod, off, base, jit, bonus) => (async () => { let n = 0; for (let i = 0; i < 40; i++) { const k = 1 + ((i + off) % mod); await pg.evaluate(`(() => { LT.progress.addStars(${k}); ${bonus && i % 10 === 0 ? 'LT.progress.giveBonusSticker();' : ''} })()`); n += k; await new Promise((r) => setTimeout(r, base + (i % 4) * jit)); } return n; })();
+    [nA, nB] = await Promise.all([loop(A, 3, 0, 15, 10, true), loop(B, 3, 1, 12, 13, true)]);
+    await A.waitForTimeout(1200);
+    const rd = (p) => p.evaluate(() => ({ mem: LT.progress.profile.stars, ls: LT.store.get('profile').stars, bonus: LT.store.get('profile').bonusStickers, ids: Object.keys(((LT.store.get('profile').led || {}).stars || {}).d || {}) }));
+    const [ra, rb] = [await rd(A), await rd(B)];
+    const want = 51 + nA + nB;
+    add('zwei Tabs im dichten Takt (2 × 40 Zuwächse im 12–45-ms-Takt): kein einziger Stern geht verloren, beide Tabs und der Speicher zeigen die Summe', ra.ls === want && rb.ls === want && ra.mem === want && rb.mem === want && ra.bonus === 8 && rb.bonus === 8, JSON.stringify({ want, ra, rb }));
+    add('zwei Tabs: jeder Tab hat seinen eigenen Eintrag im Beitragsbuch (zwei Plätze, gleiche Geräte-Id), die Zahl der Schlüssel bleibt klein', ra.ids.length >= 2 && ra.ids.length <= 4 && new Set(ra.ids.map((x) => x.split('.')[0])).size === 1, JSON.stringify(ra.ids));
+    await ctx.close();
+  }
+  {
+    // Backups: zwei Geräte im Wechsel füllen den Ring nicht (verlustfreies Zusammenführen braucht keine Kopie)
+    const page = await fresh({ cfg: { coreDebounceMs: 60000, coreMaxWaitMs: 60000, debounceMs: 60000, maxWaitMs: 60000 }, local: { profile: profileWith(100, 5000) } });
+    await waitFor(page, () => !!window.__srv['data/users/u1/state'] && LT.cloud._decideLocal().hash === window.__srv['data/users/u1/state'].hash, null, 6000);
+    const swaps = 8;
+    for (let i = 0; i < swaps; i++) {
+      // Gerät B schreibt einen neuen Stand ins Konto (eigene Sterne unter eigener Kennung) …
+      await page.evaluate((i) => {
+        const keys = JSON.parse(window.__srv['data/users/u1/' + window.__srv['data/users/u1/state'].parts[0]].s).keys;
+        LT.merge.bump(keys.profile, 'stars', 'stars', 2, 'dB.0');
+        keys.profile.daily = { '2026-01-01': 100 + i };
+        const payload = JSON.stringify({ v: 1, keys }), hash = LT.cloud._hash(payload);
+        window.__srv['data/users/u1/s-' + hash] = { i: 0, s: payload, t: Date.now() };
+        window.__srv['data/users/u1/state'] = { v: 2, savedAt: Date.now() + 5000 + i, rev: 10 + i, hash, sig: 'sigB' + i, bytes: payload.length, parts: ['s-' + hash], device: 'dB', writtenAt: Date.now(), progress: 1, stars: keys.profile.stars };
+      }, i);
+      // … Gerät A spielt weiter und gleicht ab (Zusammenführen)
+      await page.evaluate(() => LT.progress.addStars(1));
+      await page.evaluate(() => LT.cloud.saveNow());
+    }
+    const r = await page.evaluate(() => ({ stars: LT.progress.profile.stars, acct: (window.__srv['data/users/u1/state'] || {}).stars, backups: Object.keys(window.__srv).filter((k) => /\/backup-\d+$/.test(k)).length, merges: LT.cloud.stats.merges || 0 }));
+    add('Zusammenführen: acht Wechsel zweier Geräte legen keine Sicherheitskopien an (nichts wurde ersetzt), nichts geht verloren (100 + 8 × 2 + 8 = 124)', r.stars === 124 && r.acct === 124 && r.backups === 0 && r.merges >= 6, JSON.stringify(r));
+    // wirklich ersetzt (Wiederherstellen) → Kopie, Ring bleibt bei höchstens 10
+    await page.evaluate(() => { for (let i = 0; i < 12; i++) { const ms = Date.now() - 100000 + i; const payload = JSON.stringify({ v: 1, keys: { profile: { version: 1, stars: i, stickers: [], games: {} } } }); window.__srv['data/users/u1/b' + ms + '-0'] = { i: 0, s: payload, t: ms }; window.__srv['data/users/u1/backup-' + ms] = { v: 1, kind: 'server', savedAt: ms, hash: LT.cloud._hash(payload), bytes: payload.length, parts: ['b' + ms + '-0'], writtenAt: ms, stars: i, progress: i }; } });
+    const before = await page.evaluate(() => Object.keys(window.__srv).filter((k) => /\/backup-\d+$/.test(k)).length);
+    const id = await page.evaluate(() => Object.keys(window.__srv).filter((k) => /\/backup-\d+$/.test(k)).sort()[3].split('/').pop());
+    await page.evaluate((id) => LT.cloud.restoreBackup(id), id);
+    const after = await page.evaluate(() => Object.keys(window.__srv).filter((k) => /\/backup-\d+$/.test(k)).length);
+    add('Wiederherstellen ersetzt wirklich: der jetzige Stand kommt als Kopie ins Konto, der Ring bleibt bei höchstens 10', before === 12 && after <= 10 && after >= 1, JSON.stringify({ before, after }));
+    await page.context().close();
+  }
+  {
+    // Pausen (Backoff) bremsen wirklich: offline 5 Minuten (künstliche Uhr), das Kind spielt weiter → Versuche im Takt der Pausen, nicht im Takt des Spielens
+    const prodCfg = { debounceMs: 5000, maxWaitMs: 15000, coreDebounceMs: 800, coreMaxWaitMs: 5000, timeoutMs: 10000, backoffMs: 2000, backoffMaxMs: 60000, budgetBackoffMs: 15000, budgetMaxMs: 300000 };
+    const scenario = async (stub, secs, label) => {
+      const page = await fresh({ clock: true, cfg: prodCfg, local: { profile: profileWith(10, 5000) } });
+      const t0 = await page.evaluate(() => Date.now());
+      await page.clock.pauseAt(t0 + 1000);
+      const run = (ms) => page.clock.runFor(ms);
+      for (let i = 0; i < 40; i++) { await run(500); if (await page.evaluate(() => !!window.__srv['data/users/u1/state'] && window.__coreS() >= 10)) break; }
+      await run(6000);
+      const n0 = await page.evaluate(() => window.__log.length);
+      await page.evaluate((st) => Object.assign(window.__stub, st), stub);
+      for (let t = 0; t < secs; t += 6) {
+        await page.evaluate((t) => { LT.progress.recordTask('zaehlen', { firstTry: true, wrong: 0 }); if (t % 30 === 24) LT.progress.addStars(2); }, t);
+        await run(6000);
+      }
+      const r = await page.evaluate((n0) => {
+        const log = window.__log.slice(n0);
+        return { req: log.length, full: log.filter((l) => l.op === 'set' && /\/(state|s-[^/]+)$/.test(l.path)).length, st: { f: LT.cloud.stats.failures, lb: LT.cloud.stats.lastBackoff, lbc: LT.cloud.stats.lastBackoff_core, lbf: LT.cloud.stats.lastBackoff_full }, local: LT.store.get('profile').stars };
+      }, n0);
+      await page.context().close();
+      return r;
+    };
+    const off = await scenario({ failRead: true, failWrite: true, failCode: 'unavailable' }, 300, 'offline');
+    add('Backoff bremst: 5 Minuten offline (Netz weg, Kind spielt weiter): höchstens 90 Anfragen (Takt der Pausen 2–60 s, nicht der des Spielens), lokal bleibt alles', off.req > 0 && off.req <= 90 && off.local >= 14 && off.st.lb >= 30000, JSON.stringify(off));
+    const bud = await scenario({ failRead: true, failWrite: true, failCode: 'resource_exhausted' }, 300, 'budget');
+    add('Aufrufbudget erschöpft (resource_exhausted): längere Pausen (15 s … 5 min), 5 Minuten höchstens 24 Anfragen', bud.req > 0 && bud.req <= 24 && bud.st.lb >= 60000, JSON.stringify(bud));
+    const lane = await scenario({ failWrite: true, failPath: '/(state|s-[^/]+)$', failCode: 'resource_exhausted' }, 240, 'lane');
+    add('Pausen je Spur getrennt: schlägt nur der ganze Stand fehl (Kerndokument gelingt), löscht der Erfolg der Kern-Spur dessen Pause nicht – höchstens 9 Schreibvorgänge in 4 Minuten (ohne getrennte Spuren wären es ≥ 16: alle 15 s)', lane.full > 0 && lane.full <= 9, JSON.stringify(lane));
+  }
+  {
+    // Journal: Export ohne Runden-Journal; Import ignoriert es
+    const pg = await fresh({});
+    const r = await pg.evaluate(() => {
+      const P = LT.progress;
+      P.beginRound('zaehlen', { level: 1, total: 5 });
+      for (let i = 0; i < 3; i++) P.recordTask('zaehlen', { firstTry: true, wrong: 0 });
+      const text = P.exportJSON();
+      const withRound = JSON.stringify(Object.assign({}, P.profile));
+      const full = LT.profiles ? LT.profiles.exportFull(LT.store.profile()) : null;
+      const exported = JSON.parse(text);
+      const open = !!P.profile.round;
+      P.importJSON(withRound);
+      return { open, exportRound: 'round' in exported, fullRound: full ? 'round' in JSON.parse(full).keys.profile : null, afterImport: P.profile.round === undefined };
+    });
+    add('Export enthält kein Runden-Journal; ein Import (auch einer Datei, die eines enthält) öffnet es nicht wieder', r.open && !r.exportRound && r.fullRound === false && r.afterImport, JSON.stringify(r));
+    await pg.context().close();
+  }
+  {
+    // Journal ohne Web-Locks (file://, Sandbox-Rahmen): konservativ – erst anrechnen, wenn die letzte Aufgabe lange genug her ist (Tests: 3 s)
+    const nolocks = () => { try { Object.defineProperty(navigator, 'locks', { value: undefined, configurable: true }); } catch (e) { /* egal */ } };
+    const ctx = await env.newContext();
+    const p1 = await ctx.newPage();
+    p1.on('pageerror', (e) => errs.push(String(e)));
+    await p1.addInitScript(noLifecycle);
+    await p1.goto(env.url('/index.html?test'));
+    await p1.waitForFunction(() => window.LT && window.LT.test && LT.app && document.querySelector('#app').children.length);
+    await p1.evaluate(() => LT.test.start('zaehlen', 1));
+    await p1.evaluate(`(${PLAY})({ stopAfterTasks: 3 })`);
+    await p1.close();
+    const p2 = await ctx.newPage();
+    p2.on('pageerror', (e) => errs.push(String(e)));
+    await p2.addInitScript(nolocks);
+    await p2.goto(env.url('/index.html?test'));
+    await p2.waitForFunction(() => window.LT && window.LT.app && document.querySelector('#app').children.length);
+    const early = await p2.evaluate(() => ({ stars: LT.progress.profile.stars, open: !!(LT.progress.profile.round && !LT.progress.profile.round.done), locks: !!navigator.locks }));
+    const later = await waitFor(p2, () => { const r = LT.progress.profile.round; return r && r.done && LT.progress.profile.stars >= 1; }, null, 9000);
+    add('Journal ohne Web-Locks: eine frische Runde (letzte Aufgabe eben) wird NICHT sofort angerechnet, später (nach der Wartezeit) einmalig', !early.locks && early.stars === 0 && early.open && later, JSON.stringify({ early, later }));
+    await ctx.close();
+  }
+  {
+    // Teilrunde: höchstens die Hälfte (aufgerundet) der Sterne einer vollen Runde, mindestens 1
+    const pg = await fresh({});
+    const r = await pg.evaluate(() => [1, 2, 3].map((full) => LT.progress.partialStars(full)));
+    add('Teilrunde: Sterne = Hälfte der vollen Runde aufgerundet (3 → 2, 2 → 1, 1 → 1)', JSON.stringify(r) === '[1,1,2]', JSON.stringify(r));
+    await pg.context().close();
+  }
+  {
+    // Handy: das Auswahlfenster der Sicherheitskopien – „Abbrechen“ bleibt sichtbar (klebt unten), auch mit 10 Kopien
+    const page = await fresh({ ctx: { viewport: { width: 375, height: 667 } }, local: { profile: profileWith(30, 5000) } });
+    await waitFor(page, () => !!window.__srv['data/users/u1/state'], null, 6000);
+    for (let i = 0; i < 10; i++) await backupDoc(page, 10 + i, Date.now() - 100000 + i * 1000);
+    await page.evaluate(() => { LT.app.showParents('settings'); Array.from(document.querySelectorAll('.p-cloud button')).find((b) => /Sicherheitskopie wiederherstellen/.test(b.textContent)).click(); });
+    await page.waitForSelector('.overlay .p-backup', { timeout: 6000 });
+    await page.waitForTimeout(700);
+    const r = await page.evaluate(() => { const rows = document.querySelectorAll('.overlay .p-backup').length; const c = Array.from(document.querySelectorAll('.overlay button')).find((b) => /Abbrechen/.test(b.textContent)).getBoundingClientRect(); return { rows, top: Math.round(c.top), bottom: Math.round(c.bottom), vh: innerHeight }; });
+    add('Handy (375 × 667), 10 Sicherheitskopien: „Abbrechen“ ist ohne Scrollen sichtbar', r.rows === 10 && r.top >= 0 && r.bottom <= r.vh, JSON.stringify(r));
+    await page.context().close();
+  }
+
   add('keine Seitenfehler', !errs.length, errs.slice(0, 2).join(' | '));
   return out;
 };
+module.exports.mergeTests = mergeTests; // nur für schnelle Läufe ohne Browser (Node)

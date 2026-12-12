@@ -320,8 +320,14 @@
               let raw = data[k];
               // beide Kopien vorhanden und verschieden: zusammenführen statt „die neuere gewinnt“ (nichts geht verloren)
               if (mergeable) {
-                try { raw = JSON.stringify(LT.merge.value(logical, JSON.parse(cur), JSON.parse(data[k]))); } catch (e) { raw = idbNewer ? data[k] : cur; }
-                if (raw === cur) continue; // der Hauptspeicher hat schon alles
+                // Einstellungen ohne Stempel (Stand vor der Umstellung): das Profil mit dem späteren savedAt gewinnt (LT.merge) – nach einem
+                // harten Beenden ist der localStorage veraltet, die neuere IndexedDB-Kopie liefert die jüngere Einstellung
+                try {
+                  const curObj = JSON.parse(cur), merged = LT.merge.value(logical, curObj, JSON.parse(data[k]));
+                  if (LT.merge.same(merged, curObj)) continue; // der Hauptspeicher hat schon alles (Schlüsselreihenfolge egal)
+                  raw = JSON.stringify(merged);
+                } catch (e) { raw = idbNewer ? data[k] : cur; }
+                if (raw === cur) continue;
               }
               try {
                 if (ls) ls.setItem(PREFIX + k, raw);

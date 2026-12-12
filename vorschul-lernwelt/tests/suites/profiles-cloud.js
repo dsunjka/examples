@@ -104,7 +104,7 @@ module.exports = async function profilesCloud(env) {
     // frisches Kind 2 auf neuem Gerät überschreibt nie sein Konto-Konto; Kind 1 im selben Konto bleibt unberührt
     const f = await device({ srv: afterB.srv, local: { profiles: REG2, profileActive: 'pk2' }, picked: true });
     await waitFor(f, () => LT.progress.profile.stars === 40);
-    const wr = await writesTo(f, /./);
+    const wr = await writesTo(f, /^(?!.*core\/d\/)/); // (das eigene Kerndokument dieses Geräts, core/d/<Gerät>, ist kein Konto-Stand)
     add('frischer lokaler Stand eines Kindes überschreibt nie dessen Konto-Stand (Import statt Schreiben)', wr.length === 0, wr.join());
     await f.context().close();
   }
@@ -114,10 +114,16 @@ module.exports = async function profilesCloud(env) {
     const ok = await waitFor(g, () => (window.__srv['data/users/u1/pk2.state'] || {}).stars === 80);
     const s = await snap(g);
     const bk = ids(s.srv).filter((d) => /backup-\d+$/.test(d));
-    add('Zusammenführen je Kind: lokal 80 und Konto 40 → 80, der alte Konto-Stand (40) liegt als pk2.backup-<ms> im Konto (nie unter dem Präfix von Kind 1)', ok && bk.length >= 1 && bk.every((x) => /^pk2\.backup-/.test(x)) && bk.some((x) => s.srv[U + x].kind === 'server' && s.srv[U + x].stars === 40), bk.join());
+    add('Zusammenführen je Kind: lokal 80 und Konto 40 → 80 (verlustfrei: keine Sicherheitskopie, und keine unter dem Präfix von Kind 1)', ok && bk.length === 0 && stateOf(s.srv, 'pk2.').data.keys.profile.stars === 80, bk.join());
     add('… und der Stand von Kind 1 bleibt dabei unberührt', JSON.stringify(stateOf(s.srv).meta) === JSON.stringify(stateOf(afterA.srv).meta) && !ids(s.srv).some((d) => /^backup-/.test(d)));
+    // vorhandene Kopien (z. B. von einer Wiederherstellung): je Kind getrennt aufgelistet
+    await g.evaluate(() => {
+      const keys = JSON.parse(JSON.stringify(LT.cloud._decideLocal().keys));
+      const mk = (pre, stars, ms) => { keys.profile.stars = stars; const payload = JSON.stringify({ v: 1, keys }); window.__srv['data/users/u1/' + pre + 'b' + ms + '-0'] = { i: 0, s: payload, t: ms }; window.__srv['data/users/u1/' + pre + 'backup-' + ms] = { v: 1, kind: 'server', savedAt: ms, hash: LT.cloud._hash(payload), bytes: payload.length, parts: ['b' + ms + '-0'], writtenAt: ms, stars, progress: stars }; };
+      mk('pk2.', 40, 111); mk('', 7, 222);
+    });
     const lst = await g.evaluate(() => LT.cloud.listBackups());
-    add('Sicherheitskopien werden je Kind aufgelistet (nur die des aktiven Kindes)', lst.length >= 1 && lst.some((x) => x.stars === 40) && lst.every((x) => x.id.indexOf('pk2') < 0), JSON.stringify(lst));
+    add('Sicherheitskopien werden je Kind aufgelistet (nur die des aktiven Kindes)', lst.length === 1 && lst[0].stars === 40 && lst.every((x) => x.id.indexOf('pk2') < 0), JSON.stringify(lst));
     await g.context().close();
   }
   {
@@ -171,7 +177,7 @@ module.exports = async function profilesCloud(env) {
     await a.evaluate(() => LT.progress.setStars(210));
     await waitFor(a, () => (window.__srv['data/users/u1/state'] || {}).stars === 210);
     const d = ids((await snap(a)).srv);
-    add('Bestandsnutzer (ein Kind): im Konto nur state und s-<hash> (keine Präfixe, keine Liste)', d.every((x) => x === 'state' || x === 'core' || /^s-/.test(x)) && d.includes('state'), d.join());
+    add('Bestandsnutzer (ein Kind): im Konto nur state und s-<hash> (keine Präfixe, keine Liste)', d.every((x) => x === 'state' || x === 'core' || /^core\/d\//.test(x) || /^s-/.test(x)) && d.includes('state'), d.join());
     await a.context().close();
   }
 

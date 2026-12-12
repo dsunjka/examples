@@ -24,8 +24,8 @@
      Spiele                          Stufe vom zuletzt gespielten Stand; Zähler (Runden, Aufgaben, Zeit …) je das Maximum;
                                      maxLevelReached das Maximum; Verlauf (history) vereinigt
      Lerninhalte (items)             je Inhalt: Kästchen/Fälligkeit vom jüngeren Stand (t, n); Zähler n, w = Maximum
-     Einstellungen                   je Schlüssel der jüngere Stempel (profile.settingsT, ms); ohne Stempel das Profil
-                                     mit dem späteren savedAt
+     Einstellungen                   je Schlüssel der jüngere Stempel (profile.settingsT, ms); ohne Stempel gilt savedAt
+                                     des Profils als Stempel (das Profil mit dem späteren savedAt gewinnt)
      alles andere (unbekannte Felder) Zahlen Maximum, Wahrheitswerte ODER, Listen Vereinigung, Objekte rekursiv
 
    STERNE-MODELL (Entscheidung): Beitragsbuch je Gerät (profile.led.stars = { b, d: { <Geräte-Id>: Sterne } }).
@@ -222,6 +222,14 @@
     out.d = win.d;
     return out;
   }
+  /** Obergrenzen je Spiel (Lerninhalte) bzw. insgesamt (Wörter): Parameter o.itemMax / o.vocabMax, sonst die Werte der App
+      (LT.progress.ITEM_MAX / VOCAB_MAX – EINE Quelle, damit Zusammenführen nie stärker kappt als die App selbst), sonst 200 / 1500. */
+  function limitOf(o, name, key, dflt) {
+    const v = o && Number(o[name]);
+    if (v > 0) return v;
+    try { const P = root.LT && root.LT.progress; if (P && Number(P[key]) > 0) return Number(P[key]); } catch (e) { /* egal */ }
+    return dflt;
+  }
   function mergeItems(a, b, o) {
     const out = {};
     union(a, b).forEach((game) => {
@@ -230,7 +238,7 @@
       const m = {};
       union(ga, gb).forEach((k) => put(m, k, mergeItem(ga[k], gb[k])));
       const keys = Object.keys(m);
-      const max = (o && o.itemMax) || 200;
+      const max = limitOf(o, 'itemMax', 'ITEM_MAX', 200);
       if (keys.length > max) {
         keys.sort((x, y) => num(m[y].b) - num(m[x].b) || num(m[x].t) - num(m[y].t) || cmpStr(x, y));
         keys.slice(0, keys.length - max).forEach((k) => delete m[k]);
@@ -247,24 +255,41 @@
       put(out, k, !isObj(x) ? y : !isObj(y) ? x : { n: Math.max(num(x.n), num(y.n)), t: Math.max(num(x.t), num(y.t)) });
     });
     const keys = Object.keys(out);
-    const max = (o && o.vocabMax) || 1500;
+    const max = limitOf(o, 'vocabMax', 'VOCAB_MAX', 1500);
     if (keys.length > max) keys.sort((x, y) => num(out[x].t) - num(out[y].t) || cmpStr(x, y)).slice(0, keys.length - max).forEach((k) => delete out[k]);
     return out;
   }
+  /**
+   * Einstellungen: je Schlüssel gewinnt der jüngere Stempel. Ohne Stempel (Stand von vor der Umstellung) gilt der Zeitpunkt der
+   * letzten Inhaltsänderung des Profils (savedAt) als Stempel – „das Profil mit dem späteren savedAt“. Ein echter Stempel schlägt dabei immer einen fehlenden (der unbestempelte Wert ist ein Standardwert oder Altbestand). Nur bei gleichem Zeitpunkt
+   * entscheidet der Inhalt (kanonischer Text), damit das Ergebnis nie von der Reihenfolge abhängt.
+   * Damit das auch zusammengesetzt (assoziativ) stimmt, bekommt ein Schlüssel, bei dem wirklich etwas zu entscheiden war (Werte
+   * verschieden, nur eine Seite kennt ihn, oder eine Seite hat einen Stempel), im Ergebnis den wirksamen Stempel; zwei Stände ohne Stempel
+   * mit gleichem Wert bleiben ohne (Zusammenführen mit sich selbst ändert nichts).
+   */
+  const WEAK = 1e15; // savedAt − WEAK < 0 < jeder echte Stempel (Date.now()): ein bewusst gesetzter Wert schlägt immer einen unbestempelten (z. B. Standardwert eines anderen Tabs)
   function mergeSettings(a, b) {
     const sa = isObj(a.settings) ? a.settings : {}, sb = isObj(b.settings) ? b.settings : {};
     const ta = isObj(a.settingsT) ? a.settingsT : {}, tb = isObj(b.settingsT) ? b.settingsT : {};
-    const out = {}, outT = {};
+    const Ta = num(a.savedAt), Tb = num(b.savedAt);
+    const out = {}, outT = {}, Tm = Math.max(Ta, Tb); // (savedAt des Ergebnisses = das spätere)
+    // Ein schwacher Stempel (ohne echten) ist überflüssig, wenn er ohnehin dem savedAt des Ergebnisses entspricht – so ändert sich beim Einspielen
+    // eines Kontostands, der nur einen Schlüssel mehr/weniger kennt, nichts am Inhalt (kein Schreibvorgang, kein neues savedAt)
+    const stamp = (k, e) => { if (e < 0 && e + WEAK === Tm) return; put(outT, k, e); };
+    union(ta, tb).forEach((k) => { if (!has(sa, k) && !has(sb, k)) put(outT, k, Math.max(num(ta[k]), num(tb[k]))); }); // Stempel ohne Wert: wie bisher
     union(sa, sb).forEach((k) => {
-      if (!has(sa, k)) { put(out, k, sb[k]); }
-      else if (!has(sb, k)) { put(out, k, sa[k]); }
-      else {
-        const x = num(ta[k]), y = num(tb[k]);
-        const c = cmpNum(x, y) || cmpStr(canon(sa[k]), canon(sb[k]));
+      const ha = has(sa, k), hb = has(sb, k), stA = has(ta, k), stB = has(tb, k);
+      const ea = stA ? num(ta[k]) : Ta - WEAK, eb = stB ? num(tb[k]) : Tb - WEAK; // wirksamer Stempel (ohne Stempel: „schwach“, unter jedem echten)
+      if (ha && hb) {
+        if (!stA && !stB && canon(sa[k]) === canon(sb[k])) { put(out, k, sa[k]); return; }
+        const c = cmpNum(ea, eb) || cmpStr(canon(sa[k]), canon(sb[k]));
         put(out, k, c >= 0 ? sa[k] : sb[k]);
+        stamp(k, Math.max(ea, eb));
+      } else {
+        put(out, k, ha ? sa[k] : sb[k]);
+        stamp(k, ha ? ea : eb);
       }
     });
-    union(ta, tb).forEach((k) => put(outT, k, Math.max(num(ta[k]), num(tb[k]))));
     return { settings: out, settingsT: outT };
   }
   function mergeStamps(a, b) { // { id: ms } – frühester Zeitpunkt (Freischaltung gilt ab dem ersten Mal)
@@ -604,6 +629,65 @@
     });
     if (isObj(core.w)) out.wissenKarten = clone(core.w);
     return out;
+  };
+
+  /* ---------------- „Enthält das Ergebnis alles?“ (für Sicherheitskopien) ---------------- */
+  /**
+   * Enthält merged alles Wesentliche von side? Sterne/Bonus-Sticker/Zähler nicht kleiner, Sticker, Stationen (nicht schlechter), Kisten,
+   * Karten, Wörter, Lerninhalte, Spiele vorhanden. Nur Dinge, die das Zusammenführen ausdrücklich nach „jünger gewinnt“ entscheidet
+   * (Einstellungen, Stufe, Kästchen), zählen nicht als Verlust. Ein verlustfreies Zusammenführen braucht keine Sicherheitskopie des
+   * Vorgängerstands; nur wenn hier etwas fehlt (z. B. Obergrenze, Typfehler), lohnt sie sich.
+   */
+  M.covers = function (merged, side) {
+    if (!isObj(side)) return true;
+    if (!isObj(merged)) return false;
+    const geq = (x, y) => num(x) >= num(y);
+    const subset = (x, y) => keysOf(x).every((k) => has(isObj(y) ? y : {}, k));
+    const p = merged.profile, q = side.profile;
+    if (isObj(q)) {
+      if (!isObj(p)) return false;
+      if (!geq(p.stars, q.stars) || !geq(p.bonusStickers, q.bonusStickers)) return false;
+      const ms = new Set(Array.isArray(p.stickers) ? p.stickers : []);
+      if ((Array.isArray(q.stickers) ? q.stickers : []).some((id) => !ms.has(id))) return false;
+      if (isObj(q.games)) {
+        for (const id of Object.keys(q.games)) {
+          const x = isObj(p.games) ? p.games[id] : null, y = q.games[id];
+          if (!isObj(x)) return false;
+          if (isObj(y) && (!geq(x.rounds, y.rounds) || !geq(x.tasks, y.tasks) || !geq(x.maxLevelReached, y.maxLevelReached))) return false;
+        }
+      }
+      if (isObj(q.vocab) && keysOf(p.vocab).length < limitOf(null, 'vocabMax', 'VOCAB_MAX', 1500) && !subset(q.vocab, p.vocab)) return false;
+      if (isObj(q.items)) {
+        for (const g of Object.keys(q.items)) {
+          const mg = isObj(p.items) ? p.items[g] : null;
+          if (!isObj(mg)) return false;
+          if (keysOf(mg).length < limitOf(null, 'itemMax', 'ITEM_MAX', 200) && !subset(q.items[g], mg)) return false;
+        }
+      }
+    }
+    for (const jid of JOURNEYS) {
+      const y = side[jid];
+      if (!isObj(y)) continue;
+      const x = merged[jid];
+      if (!isObj(x)) return false;
+      for (const k of Object.keys(y.done || {})) { if (!has(x.done || {}, k) || rankOf(x.done[k]) < rankOf(y.done[k])) return false; }
+      for (const k of Object.keys(y.chests || {})) { if (y.chests[k] && !(x.chests && x.chests[k])) return false; }
+    }
+    if (isObj(side.wissenKarten)) {
+      const x = merged.wissenKarten;
+      if (!isObj(x)) return false;
+      for (const u of Object.keys(side.wissenKarten)) {
+        const have = new Set(Array.isArray(x[u]) ? x[u] : []);
+        if ((Array.isArray(side.wissenKarten[u]) ? side.wissenKarten[u] : []).some((i) => !have.has(i))) return false;
+      }
+    }
+    for (const k of Object.keys(side)) {
+      if (/^ausmalen-/.test(k) && isObj(side[k])) {
+        const x = merged[k];
+        if (!isObj(x) || !subset(side[k].fills, x.fills)) return false;
+      }
+    }
+    return true;
   };
 
   /* ---------------- Fingerabdruck für „hat sich etwas geändert?“ ---------------- */

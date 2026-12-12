@@ -18,8 +18,11 @@
    Marker cloudSync, startedFresh/everSynced und alle Schutzregeln gelten je Profil (cloudSync liegt im Namensraum des Profils).
 
    Datenformat eines Profil-Stands (Sammlung data/users/<id>, Dokumente = gerade Segmentzahl):
-     core               Kerndokument (< 3 KB, schnelle Spur): { v: 2, s, b, k, ls?, lb?, j?, w?, g?, t, d } – Sterne, Bonus-Sticker,
-                        Stickeranzahl, bestandene Stationen, Kisten, Forscherkarten, Stufen (LT.merge.coreBuild). EIN Schreibvorgang.
+     core/d/<Geräte-Id> Kerndokument je Gerät (< 3 KB, schnelle Spur): { v: 2, s, b, k, ls?, lb?, j?, w?, g?, t, d } – Sterne,
+                        Bonus-Sticker, Stickeranzahl, bestandene Stationen, Kisten, Forscherkarten, Stufen (LT.merge.coreBuild). EIN
+                        Schreibvorgang; jedes Gerät schreibt nur sein eigenes (Untersammlung core/d, höchstens 8 Geräte, ältere werden
+                        nach dem Übernehmen aufgeräumt). Ältere Programmstände schrieben ein einzelnes Dokument 'core': es wird
+                        weiter gelesen (und beim ausdrücklichen Ersetzen entfernt), nicht mehr geschrieben.
      state              Kopf: { v, savedAt, rev, hash, sig, bytes, parts: [id …], device, writtenAt, progress, stars }
                         (v 1 ohne sig = älterer Stand; er wird gelesen wie jeder andere – kein Datenverlust, keine Umstellung nötig)
      s-<hash>           Teil des Stands: { i, s: "<Textstück>", t: <Schreibzeit ms> } – Stand = JSON-Text, in Stücke ≤ 200 000 Byte
@@ -32,16 +35,21 @@
 
    Zwei Spuren: (1) Kerndokument – nach cfg.coreDebounceMs (0,8 s), spätestens nach coreMaxWaitMs; beim Verbergen/Schließen der Seite
    genau EINE Anfrage (ohne Lesen). (2) Ganzer Stand – nach cfg.debounceMs, spätestens nach maxWaitMs (Dauerereignisse hungern ihn nicht
-   aus). Bei Fehlern (Netz weg) wiederholt das Modul im Betrieb mit wachsender Pause (backoffMs·2ⁿ bis backoffMaxMs) und sofort beim
-   Ereignis „online“. Kinderwechsel/„Jetzt sichern“: erst Kerndokument, dann ganzer Stand (saveNow).
+   aus). Bei Fehlern (Netz weg) wiederholt das Modul im Betrieb mit wachsender Pause (backoffMs·2ⁿ bis backoffMaxMs; bei
+   „Aufrufbudget erschöpft“ länger: budgetBackoffMs·2ⁿ bis budgetMaxMs) und sofort beim Ereignis „online“. Pausen gelten je Spur
+   (Kerndokument / ganzer Stand) getrennt, und während einer Pause stößt kein Spielereignis neue Versuche an (nur Vormerken). Kinderwechsel/„Jetzt sichern“: erst Kerndokument, dann ganzer Stand (saveNow).
 
    Abgleich (decide): gleicher Inhalt (hash oder sig) → nichts. Lokal leer/frisch → Konto laden (Import). Seit der letzten Abstimmung
    (lokal gemerkt: cloudSync.hash/sig) nur lokal geändert → hochladen. Sonst (beide Seiten geändert, nur das Konto geändert, oder
    unbekannt) → ZUSAMMENFÜHREN (LT.merge, js/core/merge.js): kein „höherer Fortschritt gewinnt“ mehr, nichts geht verloren. Das Ergebnis
    wird lokal übernommen (still, auch mitten im Spiel) und ins Konto geschrieben; vor dem Schreiben wird der Kopf neu gelesen (hat ein
-   anderes Gerät inzwischen geschrieben: noch einmal zusammenführen, höchstens 3 Durchgänge). Wird dabei etwas überschrieben, kommt der
-   vorherige Stand als backup-<ms> ins Konto (lokal bzw. Konto); Eltern können eine der letzten 10 Kopien wiederherstellen.
-   Ausdrückliche Knöpfe behalten Ersetzen: „Aus dem Konto laden“ (import) und „Sicherheitskopie wiederherstellen“ (restore).
+   anderes Gerät inzwischen geschrieben: noch einmal zusammenführen, höchstens 3 Durchgänge). Ein verlustfreies Zusammenführen legt
+   KEINE Kopie an; nur wenn der Vorgängerstand wirklich ersetzt wird (sein Fingerabdruck ändert sich und das Ergebnis enthält nicht alles
+   davon, LT.merge.covers) – oder beim allerersten Kontakt eines Geräts mit einem vorhandenen Konto (Startschutz) – kommt er als
+   backup-<ms> ins Konto (lokal bzw. Konto). Der Ring bleibt bei 10 Kopien; Eltern können eine davon wiederherstellen.
+   Ausdrückliche Knöpfe behalten Ersetzen: „Aus dem Konto laden“ (import), „Sicherheitskopie wiederherstellen“ (restore) und der
+   Datei-Import. Sie ersetzen auch das Kerndokument im Konto (Marker cloudSync.replace: 'all' bzw. 'own'; er überlebt das Neuladen und
+   wird erst nach dem erfolgreichen Schreiben gelöscht).
    Startschutz: War der lokale Stand beim Start frisch und gab es noch nie einen erfolgreichen Abgleich (startedFresh && !everSynced),
    wird ein nicht-leeres Konto NIE überschrieben (es wird geladen/zusammengeführt); der Start-Abgleich wird mit Wartezeiten
    (cfg.retryMs) wiederholt, solange das Kind auf Titel/Weltkarte/Elternbereich ist.
@@ -72,6 +80,9 @@
     timeoutMs: TEST ? 1500 : 10000, // Zeitlimit je Abschnitt (Lesen / Schreiben)
     chunkBytes: 200000, // Größe eines Teil-Dokuments (Grenze der Datenbank: 256 KiB)
     keepBackups: 10,
+    keepCores: 8, // Kerndokumente je Gerät (core/d/<Geräte-Id>): höchstens so viele bleiben (die ältesten gehen zuerst; ihr Inhalt steckt längst in den neueren)
+    budgetBackoffMs: TEST ? 1500 : 15000, // Fehler „Aufrufbudget“ (resource_exhausted) / „voll“ (quota_exceeded): engmaschiges Wiederholen kann nicht gelingen → längere Pause
+    budgetMaxMs: TEST ? 12000 : 300000,
     reload: true, // nach einem Import neu laden (Tests: false = nur neu aufbauen)
     retryMs: [15000, 30000, 60000, 60000, 60000], // Wiederholung des Start-Abgleichs (höchstens so viele Versuche)
     garbageMinAgeMs: 10 * 60 * 1000, // fremde Teile jünger als das werden nie gelöscht
@@ -233,9 +244,29 @@
     return cs && cs.uid === uid && cs.hash ? cs : null;
   }
   function writeSync(hash, savedAt, sig) {
+    const rep = replaceMode();
     importing = true;
-    try { LT.store.set('cloudSync', { uid, hash, sig: sig || '', savedAt: savedAt || 0, t: Date.now() }); } finally { importing = false; }
+    try { LT.store.set('cloudSync', Object.assign({ uid, hash, sig: sig || '', savedAt: savedAt || 0, t: Date.now() }, rep ? { replace: rep } : {})); } finally { importing = false; }
   }
+  /* „Kerndokument ersetzen“ (nach Wiederherstellen einer Sicherheitskopie, Datei-Import, „Aus dem Konto laden“): überlebt das Neuladen und das
+     Schließen des Tabs, weil es im Marker cloudSync steht (je Kind, nie in Sicherungsdateien). 'all' = der ganze Konto-Kern wird durch den
+     lokalen ersetzt (Dokumente anderer Geräte und das alte core werden entfernt); 'own' = nur das eigene Kerndokument wird durch den lokalen
+     Stand ersetzt (statt mit seinem früheren, höheren Inhalt zusammengeführt zu werden). Gelöscht wird es erst nach dem erfolgreichen Schreiben. */
+  function replaceMode() {
+    try { const cs = LT.store.get('cloudSync', null); return cs && cs.replace && (!cs.uid || !uid || cs.uid === uid) ? String(cs.replace) : ''; } catch (e) { return ''; }
+  }
+  function setReplaceMode(mode) {
+    importing = true;
+    try {
+      const cs = LT.store.get('cloudSync', null) || {};
+      const next = Object.assign({}, cs);
+      if (uid) next.uid = uid;
+      if (mode) next.replace = mode; else delete next.replace;
+      if (!next.hash && !next.replace) LT.store.remove('cloudSync'); else LT.store.set('cloudSync', next);
+    } catch (e) { /* egal */ } finally { importing = false; }
+  }
+  /** Der lokale Stand wurde ausdrücklich durch einen anderen ersetzt (Datei-Import): auch das Kerndokument im Konto wird ersetzt, nicht zusammengeführt. */
+  C.replaceCore = function () { if (C.available()) setReplaceMode('all'); };
 
   /** Ein Abschnitt mit Zeitlimit; nach Ablauf gilt run.dead, und alles Weitere des Abschnitts bricht ab. */
   function timed(fn) {
@@ -462,6 +493,7 @@
         try { payload = await readParts(run, head.data, id); } catch (e) { if (run.dead) throw e; }
         if (payload) await writeBackup(run, payload, head.data.hash, head.data.savedAt, 'deleted', id, 1);
       }
+      await wipeCores(run, id).catch((e) => { if (run.dead) throw e; });
       const left = await listDocs(run, id);
       if (!left) continue;
       const backs = left.filter((d) => /^backup-\d+$/.test(d.id)).sort((a, b) => a.id.localeCompare(b.id, 'en', { numeric: true }));
@@ -575,7 +607,7 @@
       await timed(async (run) => {
         await writeBackup(run, server.payload, server.meta.hash, server.meta.savedAt, 'server');
         await delDoc(run, 'state');
-        await delDoc(run, 'core').catch(() => {});
+        await wipeCores(run);
         await collectGarbage(run, [], true);
       });
       known = null;
@@ -662,8 +694,12 @@
     for (let attempt = 0; attempt < 3 && !pushed; attempt++) {
       let cur = localSnapshot();
       let merged = LT.merge.keys(cur.keys, srv.keys);
-      if (!sameKeys(merged, cur.keys) && !cur.fresh && !backedL) { await timed((run) => writeBackup(run, cur.payload, cur.hash, cur.stamp, 'local')); backedL = true; }
-      if (!sameKeys(merged, srv.keys) && !backedS) { await timed((run) => writeBackup(run, srv.payload, srv.meta.hash, srv.meta.savedAt, 'server')); backedS = true; }
+      // Sicherheitskopie des Vorgängerstands nur, wenn er wirklich ersetzt wird: der Fingerabdruck (ohne Tageszeit, Zeitstempel, Journal)
+      // ändert sich UND das Ergebnis enthält nicht alles davon (LT.merge.covers) – oder es ist der allererste Kontakt (Startschutz).
+      // Ein verlustfreies Zusammenführen braucht keine Kopie (sonst füllen zwei Geräte im Wechsel den Ring der 10 Kopien in Minuten).
+      const need = (side) => LT.merge.sigText(merged) !== LT.merge.sigText(side) && (!!plan.d.guarded || !LT.merge.covers(merged, side));
+      if (!cur.fresh && !backedL && need(cur.keys)) { await timed((run) => writeBackup(run, cur.payload, cur.hash, cur.stamp, 'local')); backedL = true; }
+      if (!backedS && need(srv.keys)) { await timed((run) => writeBackup(run, srv.payload, srv.meta.hash, srv.meta.savedAt, 'server')); backedS = true; }
       cur = localSnapshot(); // die Sicherung hat gedauert: Gespieltes dazwischen einbeziehen
       merged = LT.merge.keys(cur.keys, srv.keys);
       if (applyMerged(merged, cur.keys)) { localChanged = true; stats.merges = (stats.merges || 0) + 1; }
@@ -716,7 +752,7 @@
     // Gültig ab jetzt (neuerer Stempel); als „nur lokal geändert“ gegenüber dem Konto-Kopf merken → wird danach hochgeladen
     applyState(data, Date.now(), server.empty ? null : { hash: server.meta.hash, savedAt: Number(server.meta.savedAt) || 0 });
     known = null;
-    coreReplace = true; // das Kerndokument wird jetzt ersetzt (nicht mit dem höheren Stand von vorher zusammengeführt)
+    setReplaceMode('all'); // der Konto-Kern wird ersetzt (nicht mit dem höheren Stand von vorher zusammengeführt) – auch nach dem Neuladen
     everSynced = true;
     try { if (LT.store.flush) await LT.store.flush(); } catch (e) { /* egal */ }
     setState({ phase: 'ok', syncedAt: Date.now(), message: '' });
@@ -817,6 +853,7 @@
     }
     stats.imports++;
     applyState(data, Number(server.meta.savedAt) || Date.now(), { hash: server.meta.hash, savedAt: Number(server.meta.savedAt) || 0 });
+    if (mode === 'import') setReplaceMode('own'); // „Aus dem Konto laden“: das eigene Kerndokument folgt dem geladenen Stand (nicht seinem früheren, höheren)
     everSynced = true;
     const after = localSnapshot();
     known = { hash: after.hash, sig: after.sig };
@@ -868,6 +905,7 @@
       if (A && A.showHome && A.screen !== 'parents') A.showHome();
       else if (A && A.showParents) A.showParents('settings');
     } catch (e) { /* egal */ }
+    scheduleCore(); // der lokale Stand wurde ersetzt/zusammengeführt: das eigene Kerndokument folgt (auch ohne Neuladen)
   }
   /** Marker wieder entfernen, sobald der erste Abgleich nach dem Neuladen fertig ist. */
   function clearMark() {
@@ -876,25 +914,52 @@
   }
 
   /* ---------------- Kerndokument (schnelle Spur) ---------------- */
-  /* Doc 'core' (< 3 KB): Sterne, Bonus-Sticker, Sticker-Anzahl, bestandene Stationen, Kisten, Forscherkarten, Stufen – siehe LT.merge.coreBuild.
-     Ein einziger Schreibvorgang nach kurzer Wartezeit (cfg.coreDebounceMs); beim Verbergen/Schließen der Seite genau EINE Anfrage ohne
-     vorheriges Lesen. Gelesen wird es bei jedem Zyklus: was das Konto mehr weiß (anderes Gerät), kommt nie sinkend zurück in den Stand. */
+  /* Je Gerät ein eigenes Kerndokument core/d/<Geräte-Id> (< 3 KB): Sterne, Bonus-Sticker, Sticker-Anzahl, bestandene Stationen, Kisten,
+     Forscherkarten, Stufen – siehe LT.merge.coreBuild. Jedes Gerät schreibt NUR sein eigenes Dokument (nie das eines anderen), und sein
+     Inhalt wächst nur (Zusammenführung mit dem eigenen früheren Stand): ein Schreiben ohne vorheriges Lesen – der Beacon beim Schließen der
+     Seite – kann daher nichts überschreiben, was ein anderes Gerät weiß. Gelesen werden bei jedem Zyklus ALLE Kerndokumente (eine kleine
+     Liste, nie die großen Stand-Teile), zusammengeführt und nur aufwärts in den Stand übernommen. Das frühere einzelne Dokument 'core'
+     (ältere Programmstände) wird weiter mitgelesen (beim ersten Zyklus und alle paar Zyklen), aber nicht mehr geschrieben. Höchstens
+     cfg.keepCores Dokumente bleiben: ein Gerät räumt erst NACH dem Übernehmen und dem eigenen Schreiben die ältesten fremden auf – ihr
+     Inhalt steckt dann in seinem Stand und in seinem Dokument. Ein Schreibvorgang nach kurzer Wartezeit (cfg.coreDebounceMs); beim
+     Verbergen/Schließen der Seite genau EINE Anfrage ohne vorheriges Lesen. Was das Konto mehr weiß, kommt nie sinkend zurück in den Stand. */
   const CORE_KEYS = ['profile', 'reise', 'reise-schule', 'wissenKarten'];
-  let coreKnown = null; // { mine, doc } – zuletzt gelesenes/geschriebenes Kerndokument; mine = Kern des lokalen Stands dazu (Text)
-  let coreReplace = false; // nach „Sicherheitskopie wiederherstellen“: Kerndokument ersetzen statt zusammenführen
+  let coreKnown = null; // { mine, doc } – zuletzt gelesenes/geschriebenes EIGENES Kerndokument; mine = Kern des lokalen Stands dazu (Text)
   let coreBusy = null;
   let coreAgain = false;
   let coreTimer = null;
   let coreSince = 0;
-  let failures = 0; // aufeinanderfolgende Fehler (Wiederholung mit wachsender Pause)
-  let backoffTimer = null;
+  let coreCycles = 0;
+  /* Fehler im Betrieb (Netz weg, Zeitüberschreitung, Aufrufbudget) – je Spur getrennt (core = Kerndokument, full = ganzer Stand):
+     eine gelingende Spur löscht nie die Pause der anderen. Läuft die Pause einer Spur, wird dort nichts Neues angestoßen (nur vorgemerkt;
+     dirty-Prüfung beim Wiederholen), sonst hielte jedes Spielereignis die Wiederholungen eng. */
+  const lanes = { core: { failures: 0, timer: null }, full: { failures: 0, timer: null } };
+  const backingOff = (lane) => !!lanes[lane].timer;
+  const totalFailures = () => lanes.core.failures + lanes.full.failures;
   const coreStrip = (c) => { if (!c || typeof c !== 'object') return c; const o = Object.assign({}, c); delete o.t; delete o.d; return o; };
   function localCoreKeys() { const k = {}; CORE_KEYS.forEach((key) => { const v = LT.store.get(key, null); if (v !== null && v !== undefined) k[key] = v; }); return k; }
   const localCore = () => LT.merge.coreBuild(localCoreKeys());
   const coreDirty = () => !coreKnown || LT.merge.canon(localCore()) !== coreKnown.mine;
+  /** Kennung dieses Geräts (Browsers) für das eigene Kerndokument; bleibt über Neustarts gleich (höchstens cfg.keepCores Geräte-Dokumente). */
+  const coreDev = () => { try { return LT.progress.deviceId(); } catch (e) { return device; } };
+  const coreName = (id) => 'core/d/' + (id || coreDev());
   /** Katalog der App, mit dem Kürzel des Kerndokuments wieder zu Stationen, Spielen und Stickern werden. */
   function catalog() {
     return { stations: LT.reise && LT.reise.stationCatalog ? LT.reise.stationCatalog() : {}, games: Object.keys(LT.games || {}), stickers: (LT.stickers || []).map((s) => s.id) };
+  }
+  /** Alle Kerndokumente dieses Kindes: [{ id, data }]; nur eine vollständige Serverantwort zählt. */
+  async function listCores(run, p) {
+    const snap = await call(run, () => db.collection(base + '/' + nm('core/d', p)).get());
+    alive(run);
+    if (!snap || (snap.metadata && snap.metadata.fromCache)) throw new Error('keine Antwort');
+    stats.reads++;
+    return snap.docs.map((d) => ({ id: d.id, data: d.data() || {} }));
+  }
+  /** Alle Kerndokumente (und das alte core) eines Kindes löschen (Zurücksetzen, gelöschtes Kind). */
+  async function wipeCores(run, p) {
+    const docs = await listCores(run, p).catch((e) => { if (run.dead) throw e; return []; });
+    for (const d of docs) await delDoc(run, 'core/d/' + d.id, p).catch((e) => { if (run.dead) throw e; });
+    await delDoc(run, 'core', p).catch((e) => { if (run.dead) throw e; });
   }
   /** Darf das Kerndokument gelesen/geschrieben werden? (aktives, bekanntes, nicht gelöschtes Kind, Konto verbunden, lokal nicht leer) */
   function coreReady() {
@@ -904,16 +969,26 @@
     if (LT.profiles && LT.profiles.isDeleted(myPid()) && !(LT.config.test && /[?&]profile=/.test(location.search))) return false;
     return !isFresh(localCoreKeys());
   }
-  /** Ein Durchlauf: Kerndokument lesen, Mehrwissen des Kontos übernehmen (nur aufwärts), bei Änderung in EINEM Schreibvorgang ablegen. */
+  /** Ein Durchlauf: Kerndokumente lesen, Mehrwissen des Kontos übernehmen (nur aufwärts), bei Änderung das eigene in EINEM Schreibvorgang ablegen. */
   async function coreCycle() {
     if (!coreReady()) return 'skip';
     const M = LT.merge;
     let adopted = false;
     await timed(async (run) => {
-      const snap = await readDoc(run, 'core');
-      const remote = snap.exists ? snap.data() : null;
-      const replace = coreReplace;
-      if (remote && !replace) {
+      const mode = replaceMode(); // '' | 'own' | 'all' (überlebt das Neuladen)
+      const myId = coreDev();
+      const docs = await listCores(run);
+      coreCycles++;
+      let legacy = null;
+      if (coreCycles === 1 || coreCycles % 5 === 0 || mode === 'all') { const snap = await readDoc(run, 'core'); legacy = snap.exists ? snap.data() : null; }
+      const others = docs.filter((d) => d.id !== myId);
+      const own = docs.find((d) => d.id === myId);
+      const ownRemote = own ? coreStrip(own.data) : null;
+      let remote = null;
+      if (mode !== 'all') {
+        others.map((d) => coreStrip(d.data)).concat(legacy ? [coreStrip(legacy)] : []).forEach((c) => { remote = remote ? M.coreMerge(remote, c) : c; });
+      }
+      if (remote) {
         const part = M.coreToKeys(remote, catalog());
         const mine = localCoreKeys();
         // Sticker: nur so viele ergänzen, wie das Konto mehr zählt (nach Katalog-Reihenfolge, lieber zu viel als zu wenig)
@@ -933,23 +1008,34 @@
         if (applyMerged(merged, cur)) { adopted = true; stats.coreAdopted = (stats.coreAdopted || 0) + 1; }
       }
       const mineNow = localCore();
-      const doc = replace || !remote ? mineNow : M.coreMerge(mineNow, coreStrip(remote));
-      if (!remote || replace || M.canon(doc) !== M.canon(coreStrip(remote))) {
-        const out = Object.assign({}, doc, { t: Date.now(), d: device });
-        await putDoc(run, 'core', out);
+      const doc = mode || !ownRemote ? mineNow : M.coreMerge(mineNow, ownRemote);
+      let out = own ? own.data : null;
+      if (!ownRemote || M.canon(doc) !== M.canon(ownRemote)) {
+        out = Object.assign({}, doc, { t: Date.now(), d: myId });
+        await putDoc(run, coreName(), out);
         stats.coreWrites = (stats.coreWrites || 0) + 1;
-        coreKnown = { mine: M.canon(mineNow), doc: out };
-      } else coreKnown = { mine: M.canon(mineNow), doc: remote };
-      coreReplace = false;
+      }
+      coreKnown = { mine: M.canon(mineNow), doc: out };
+      if (mode === 'all') { // ausdrücklich ersetzt: Dokumente anderer Geräte und das alte core gehen weg
+        for (const d of others) await delDoc(run, coreName(d.id));
+        if (legacy) await delDoc(run, 'core');
+      } else if (others.length + 1 > cfg.keepCores) { // aufräumen NACH dem Übernehmen und dem eigenen Schreiben
+        const old = others.slice().sort((a, b) => num0(a.data.t) - num0(b.data.t) || a.id.localeCompare(b.id)).slice(0, others.length + 1 - cfg.keepCores);
+        for (const d of old) await delDoc(run, coreName(d.id)).catch((e) => { if (run.dead) throw e; });
+        stats.corePruned = (stats.corePruned || 0) + old.length;
+      }
+      if (mode) setReplaceMode('');
     });
     stats.coreCycles = (stats.coreCycles || 0) + 1;
     if (adopted) schedule(); // der lokale Stand hat sich geändert: ganzer Stand folgt
     return 'ok';
   }
-  /** Kerndurchlauf einreihen (immer nur einer; Änderungen währenddessen lösen genau einen weiteren aus). */
-  function runCore() {
+  const num0 = (x) => { const v = Number(x); return isFinite(v) ? v : 0; };
+  /** Kerndurchlauf einreihen (immer nur einer; Änderungen währenddessen lösen genau einen weiteren aus). force: auch während einer Pause (ausdrücklicher Wunsch). */
+  function runCore(force) {
     if (coreBusy) { coreAgain = true; return coreBusy; }
-    coreBusy = coreCycle().then((r) => { succeeded(); return r; }, (e) => { failed(e, 'core'); return 'error'; }).then((r) => {
+    if (!force && backingOff('core')) return Promise.resolve('wait'); // Pause läuft: bei ihrem Ende wird geprüft (retryLane)
+    coreBusy = coreCycle().then((r) => { succeeded('core'); return r; }, (e) => { failed(e, 'core'); return 'error'; }).then((r) => {
       coreBusy = null;
       if (coreAgain) { coreAgain = false; scheduleCore(); }
       return r;
@@ -958,7 +1044,7 @@
   }
   /** Kerndokument bald schreiben: kurze Wartezeit nach der letzten Änderung, aber spätestens nach coreMaxWaitMs seit der ersten. */
   function scheduleCore() {
-    if (!started || importing) return;
+    if (!started || importing || backingOff('core')) return;
     const now = Date.now();
     if (!coreSince) coreSince = now;
     clearTimeout(coreTimer);
@@ -969,15 +1055,17 @@
       runCore();
     }, Math.max(0, Math.min(cfg.coreDebounceMs, coreSince + cfg.coreMaxWaitMs - now)));
   }
-  /** Seite wird verborgen/geschlossen: das Kerndokument in EINER Anfrage absetzen (ohne Lesen, ohne Warten). */
+  /** Seite wird verborgen/geschlossen: das eigene Kerndokument in EINER Anfrage absetzen (ohne Lesen, ohne Warten). Sicher, weil es nur
+      dem eigenen Dokument gilt und dessen Inhalt nur wächst (Zusammenführung mit dem zuletzt bekannten eigenen Stand). */
   function beacon() {
     try {
       if (!coreReady() || !(everSynced || coreKnown) || !coreDirty()) return false;
       const M = LT.merge;
       const mine = localCore();
-      const doc = Object.assign({}, coreKnown && !coreReplace ? M.coreMerge(mine, coreStrip(coreKnown.doc)) : mine, { t: Date.now(), d: device });
+      const mode = replaceMode();
+      const doc = Object.assign({}, coreKnown && !mode ? M.coreMerge(mine, coreStrip(coreKnown.doc)) : mine, { t: Date.now(), d: coreDev() });
       stats.beacons = (stats.beacons || 0) + 1;
-      const r = ref('core').set(doc);
+      const r = ref(coreName()).set(doc);
       if (r && typeof r.catch === 'function') r.catch(() => {});
       coreKnown = { mine: M.canon(mine), doc };
       return true;
@@ -996,7 +1084,7 @@
     syncing = (async () => {
       let res;
       if (mode === 'start' || mode === 'retry') regOk = false;
-      try { res = await runSync(mode, arg); succeeded(); } catch (e) {
+      try { res = await runSync(mode, arg); succeeded('full'); } catch (e) {
         const msg = e && e.code === 'timeout' ? 'keine Antwort' : e && e.code === 'revoked' ? 'Zugriff beendet' : e && e.message ? String(e.message).slice(0, 60) : 'Fehler';
         setState({ phase: 'error', message: msg });
         res = 'error';
@@ -1007,7 +1095,7 @@
       // (ein Tipp auf „Wer spielt?“ träfe sonst auf einen laufenden Import; siehe LT.profilesUI.showWait).
       if ((mode === 'start' || mode === 'retry') && regState !== 'none' && !(res === 'imported' && reloading)) setReg(regOk && (res === 'ok' || res === 'imported' || res === 'none') ? 'read' : 'failed');
       syncing = null;
-      if (res === 'ok' && (mode === 'start' || mode === 'retry')) runCore(); // gleich danach: das Kerndokument des Kontos lesen
+      if (res === 'ok' && (mode === 'start' || mode === 'retry')) runCore(true); // gleich danach: das Kerndokument des Kontos lesen
       if (again && res !== 'imported') { again = false; schedule(); }
       if (res !== 'imported') scheduleRetry();
       return res;
@@ -1028,28 +1116,40 @@
       sync('retry');
     }, cfg.retryMs[retryCount]);
   }
-  /** Fehler im Betrieb (Netz weg, Zeitüberschreitung): wiederholen mit wachsender Pause (cfg.backoffMs·2ⁿ, höchstens backoffMaxMs). */
+  /** Fehler im Betrieb (Netz weg, Zeitüberschreitung): wiederholen mit wachsender Pause (cfg.backoffMs·2ⁿ, höchstens backoffMaxMs).
+      Aufrufbudget erschöpft (resource_exhausted) oder Konto voll (quota_exceeded): engeres Wiederholen kann nicht gelingen – längere Pause
+      (cfg.budgetBackoffMs·2ⁿ, höchstens budgetMaxMs). Je Spur (core / full) getrennt. */
   function failed(e, what) {
-    failures++;
+    const lane = what === 'core' ? 'core' : 'full';
+    const L = lanes[lane];
+    L.failures++;
     stats.failures = (stats.failures || 0) + 1;
-    if (!started || backoffTimer || state.phase === 'off' || state.phase === 'anon') return;
-    const wait = Math.min(cfg.backoffMaxMs, cfg.backoffMs * Math.pow(2, Math.min(failures - 1, 10)));
-    backoffTimer = setTimeout(() => { backoffTimer = null; retryNow(); }, wait);
+    if (!started || L.timer || state.phase === 'off' || state.phase === 'anon') return;
+    const budget = !!e && (e.code === 'resource_exhausted' || e.code === 'quota_exceeded');
+    const n = Math.pow(2, Math.min(L.failures - 1, 10));
+    const wait = budget ? Math.min(cfg.budgetMaxMs, cfg.budgetBackoffMs * n) : Math.min(cfg.backoffMaxMs, cfg.backoffMs * n);
+    L.timer = setTimeout(() => { L.timer = null; retryLane(lane); }, wait);
     stats.lastBackoff = wait;
+    stats['lastBackoff_' + lane] = wait;
   }
-  function succeeded() { failures = 0; if (backoffTimer) { clearTimeout(backoffTimer); backoffTimer = null; } }
-  /** Alles Offene jetzt noch einmal versuchen (nach Pause oder wenn das Netz zurück ist). */
-  function retryNow() {
+  function succeeded(lane) { const L = lanes[lane]; L.failures = 0; if (L.timer) { clearTimeout(L.timer); L.timer = null; } }
+  /** Offenes einer Spur jetzt noch einmal versuchen (nach der Pause). */
+  function retryLane(lane) {
     if (!started || state.phase === 'off' || state.phase === 'anon') return;
     stats.retriesLive = (stats.retriesLive || 0) + 1;
-    if (!coreKnown || coreDirty()) runCore();
-    if (dirty()) sync('live');
+    if (lane === 'core') { if (!coreKnown || coreDirty()) runCore(); } else if (dirty()) sync('live');
+  }
+  /** Alles Offene jetzt noch einmal versuchen (Netz zurück: Pausen aufheben). */
+  function retryNow() {
+    ['core', 'full'].forEach((lane) => { const L = lanes[lane]; if (L.timer) { clearTimeout(L.timer); L.timer = null; } });
+    retryLane('core');
+    retryLane('full');
   }
   function dirty() { return !known || known.sig !== localSnapshot().sig || regDirty(); }
   /** Ganzen Stand bald abgleichen: Wartezeit nach der letzten Änderung (debounceMs), spätestens aber maxWaitMs nach der ersten
       unabgeglichenen – Dauerereignisse (Spielzeituhr, Folge von Antworten) dürfen das Sichern nicht aushungern. */
   function schedule() {
-    if (!started || importing) return;
+    if (!started || importing || backingOff('full')) return;
     const now = Date.now();
     if (!pendingSince) pendingSince = now;
     clearTimeout(timer);
@@ -1090,7 +1190,7 @@
     });
     document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') flushNow(true); });
     window.addEventListener('pagehide', () => flushNow(false));
-    window.addEventListener('online', () => { if (failures || (started && (dirty() || coreDirty()))) { if (backoffTimer) { clearTimeout(backoffTimer); backoffTimer = null; } retryNow(); } });
+    window.addEventListener('online', () => { if (totalFailures() || (started && (dirty() || coreDirty()))) retryNow(); });
     window.addEventListener('lt:picked', () => { schedule(); scheduleCore(); }); // Kind gewählt: zurückgehaltene Änderungen jetzt sichern
     return sync('start').then((r) => { clearMark(); return r; });
   };
@@ -1102,7 +1202,7 @@
     clearTimeout(coreTimer);
     coreTimer = null;
     coreSince = 0;
-    const core = started && db ? runCore().catch(() => null) : Promise.resolve();
+    const core = started && db ? runCore(true).catch(() => null) : Promise.resolve();
     return core.then(() => sync('push')).then(() => C.status());
   };
   /** Knopf „Aus dem Konto laden“ (die Rückfrage stellt der Elternbereich). */
@@ -1128,8 +1228,8 @@
   /** Nur für Tests: Zustand vollständig zurücksetzen, damit C.start() erneut läuft. */
   C._reset = function () {
     startedFresh = null; regKnown = null; everSynced = false; retryCount = 0; clearTimeout(retryTimer); retryTimer = null; locks.clear(); started = false; db = null; base = null; uid = null; known = null; syncing = null; again = false; reloading = false;
-    clearTimeout(timer); timer = null; pendingSince = 0; clearTimeout(coreTimer); coreTimer = null; coreSince = 0; coreKnown = null; coreReplace = false; coreBusy = null; coreAgain = false;
-    clearTimeout(backoffTimer); backoffTimer = null; failures = 0;
+    clearTimeout(timer); timer = null; pendingSince = 0; clearTimeout(coreTimer); coreTimer = null; coreSince = 0; coreKnown = null; coreBusy = null; coreAgain = false;
+    ['core', 'full'].forEach((l) => { clearTimeout(lanes[l].timer); lanes[l].timer = null; lanes[l].failures = 0; }); coreCycles = 0;
     regState = 'pending'; regOk = false; setState({ phase: 'off', syncedAt: 0, message: '' });
   };
   C._decideLocal = localSnapshot;

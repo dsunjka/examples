@@ -411,24 +411,24 @@ Beenden (Tab/App wird weggeräumt), schwachem Netz, zwei Geräten oder zwei Tabs
 | Wo | Wann geschrieben | Was ein hartes Ende (SIGKILL) davor verliert |
 |---|---|---|
 | **localStorage** | sofort (synchron) bei jeder Aufgabe, jeder Einstellung, jeder Vokabel, jedem Stern (`save(true)`); Rundenende, Kiste, Karte, Ausmalen flushen zusätzlich den Spiegel | – (der Browser schreibt ihn aber selbst verzögert auf die Platte, deshalb der Spiegel) |
-| **IndexedDB-Spiegel** | 50 ms nach dem Schreiben (vorher 300 ms); **sofort** nach Rundenende, Schatzkiste, Forscherkarte, Ausmalen | nur das, was weniger als ~50 ms vor dem Ende geschrieben wurde; Rundenende, Kiste, Karte, Ausmalen: gemessen 0 |
+| **IndexedDB-Spiegel** | 50 ms nach dem Schreiben (vorher 300 ms); **sofort** nach Rundenende, Schatzkiste, Forscherkarte, Ausmalen | das Restfenster ist **Sammelzeit (50 ms bzw. sofort) + Commit der Transaktion**, nicht nur die 50 ms: ab ≈ 70 ms nach dem Ereignis war in allen gemessenen Läufen nichts verloren (9 von 9); bei 1–8 ms nach Rundenende / Kiste / Karte / Ausmalen ging in einzelnen Läufen (≈ 1 von 5–6) der Spiegel-Eintrag verloren – localStorage kann dann ebenfalls veraltet sein (bei der Runde bleiben die Sterne über das Journal, Rundenzahl und Verlauf fehlen). „Gemessen 0“ gilt nicht |
 | **Konto** (nur mit Artefakt-Konto) | **Kerndokument** (< 3 KB: Sterne, Bonus-Sticker, Sticker-Anzahl, bestandene Stationen, Kisten, Forscherkarten, Stufen) 0,8 s nach der letzten Änderung, spätestens nach 5 s; **ganzer Stand** 5 s nach der letzten Änderung, spätestens nach 15 s (`maxWait`) | Kern: gemessen ≈ 1–2 s (inkl. Lesen + Schreiben bei 80 ms Netz); alles andere (Einstellungen, Vokabeln, Aufgaben-Stand, Ausmalbilder): ≈ 5–7 s |
 
 Gemessen (Skripte aus dem Audit, `SIGKILL` des Browsers, Konto-Stub mit 80 ms Netz; vorher = Stand vor dieser Änderung):
 
 | | vorher | jetzt |
 |---|---|---|
-| lokal, Ende 0 ms nach Rundenende / Kiste / Karte / Ausmalen | alles verloren | nichts verloren |
+| lokal, Ende 0–8 ms nach Rundenende / Kiste / Karte / Ausmalen | alles verloren | meist nichts verloren, Restrisiko ≈ 1 von 5–6 Läufen (Transaktion in Flug); ab ≈ 70 ms sicher |
 | lokal, Ende 0–150 ms nach Station / Einstellung / Vokabel / Aufgabe | verloren | ab ≈ 50 ms nichts verloren |
 | lokal, Ende 500 ms nach Aufgabe / Vokabel | verloren (bis ≈ 1,5 s) | nichts verloren |
 | Konto, Sterne/Sticker/Stationen/Kisten/Karten | 12 s (5 s Entprellung + Wiederholung fehlte) | ≈ 1,2–2 s |
 | Konto, Einstellungen/Vokabeln/Aufgaben/Ausmalen | 12 s | ≈ 5–7 s (spätestens 15 s auch bei Dauerereignissen) |
 | nach Seite schließen (`pagehide`) | praktisch nie angekommen (mehrere Anfragen) | genau **eine** Anfrage (Kerndokument) |
-| Fehler im Betrieb (Netz weg) | kein Wiederholen bis zum nächsten Start | Wiederholen nach 2, 4, 8 … 60 s, sofort beim Ereignis `online` |
+| Fehler im Betrieb (Netz weg) | kein Wiederholen bis zum nächsten Start | Wiederholen nach 2, 4, 8 … 60 s (bei erschöpftem Aufrufbudget 15 s … 5 min), sofort beim Ereignis `online`; während der Pause stößt kein Spielereignis neue Versuche an |
 | zwei Geräte, getrennt gespielt | Bonus-Sticker, Stationen, Karten des „Verlierers“ weg | alles da (Vereinigung) |
-| zwei Tabs | letzter Schreiber gewinnt alles | Zusammenführen vor jedem Schreiben |
+| zwei Tabs | letzter Schreiber gewinnt alles | Zusammenführen vor jedem Schreiben, je Tab ein eigener Eintrag im Beitragsbuch (kein Stern geht verloren, auch im 12-ms-Takt) |
 | Profil neu angelegt | Name, Alter, Stufe, Einstellungen erst mit der ersten Runde | sofort |
-| Runde mitten im Spiel hart beendet | ganze Runde weg | ab 3 Aufgaben Sterne gutgeschrieben (Journal) |
+| Runde mitten im Spiel hart beendet | ganze Runde weg | ab 3 Aufgaben Sterne gutgeschrieben (Journal; Teilrunde: halbe Sterne, aufgerundet) |
 | Aufgaben-Stand (Wiederholungsplan) | bis ≈ 1,5 s verloren | ≈ 50 ms |
 
 Die Spielzeit pro Tag (`profile.daily`) ist bewusst eine Ausnahme: sie wird nur in Abständen geschrieben und zählt nicht zum
@@ -437,8 +437,12 @@ Konto-Abgleich (sonst gälte der Stand wegen der laufenden Uhr „dauernd als ge
 **Runden-Journal.** `profile.round = { s, id, lv, n, r: [1|0 …], t, dev, done }`: `LT.progress.beginRound` legt es beim Start einer
 Aufgaben-Runde an, `recordTask` hängt je Aufgabe ein Ergebnis an (gleich mit dem Aufgaben-Stand gespeichert), `finishRound` schließt es.
 Verlässt das Kind die Runde (Zurück, `LT.engine.stopCurrent`) oder wird die App hart beendet (Neustart: `recoverRound`, nur wenn es die Runde
-dieses Geräts ist und kein anderer Tab sie noch spielt – Web-Lock), werden ab **3 Aufgaben** Sterne gutgeschrieben (Trefferquote ≥ 80 % → 3,
-≥ 50 % → 2, sonst 1); Stufe, Rundenzahl und Station ändern sich dabei **nicht** (das bleibt der vollen Runde vorbehalten). Das Journal geht nicht ins Konto.
+dieses Geräts ist und kein anderer Tab sie noch spielt – Web-Lock), werden ab **3 Aufgaben** Sterne gutgeschrieben: die **Hälfte der Sterne einer vollen
+Runde mit derselben Trefferquote, aufgerundet** (volle Runde ≥ 80 % → 3, ≥ 50 % → 2, sonst 1; Teilrunde also 2 / 1 / 1 – nie mehr als eine ganze Runde, Kinder bekommen lieber
+einen Stern zu viel als zu wenig); Stufe, Rundenzahl und Station ändern sich dabei **nicht** (das bleibt der vollen Runde vorbehalten). Das Journal geht nicht ins Konto
+und nicht in Sicherungsdateien (der Export lässt `round` weg, ein Import ignoriert es – sonst würde ein Import denselben Stand beim nächsten Start noch einmal anrechnen).
+Ohne Web-Locks (`file://`, Sandbox-Rahmen, alter Safari) weiß ein Neustart nicht, ob ein zweiter Tab die Runde noch spielt: dann wird **konservativ** erst angerechnet, wenn
+die letzte Aufgabe mindestens 2 Minuten her ist (sonst später noch einmal nachgesehen, solange sich nichts getan hat).
 
 **Zusammenführen statt „höherer Fortschritt gewinnt“** (`js/core/merge.js`, `LT.merge`, rein, auch in Node nutzbar). Eine Funktion, drei
 Einsatzorte: beim Einspielen aus dem Konto, **vor** dem Schreiben ins Konto (Lesen → Zusammenführen → Schreiben, bei Änderung dazwischen bis zu 3 Durchgänge)
@@ -453,14 +457,18 @@ also egal in welcher Reihenfolge und wie oft zusammengeführt wird:
 | Stationen (`done`), Kisten, Einführungen, Forscherkarten, Vokabeln, Freischaltungen | Vereinigung; Station „bestanden“ schlägt „nur versucht“ |
 | Spiele | Stufe vom zuletzt gespielten Stand, Zähler (Runden, Aufgaben, Zeit, höchste Stufe) Maximum, Verlauf vereinigt (letzte 30) |
 | Aufgaben-Stand je Inhalt (`items`) | der jüngere Stand (`t`) für Kästchen/Fälligkeit, Zähler Maximum |
-| Einstellungen | je Schlüssel der jüngere Zeitstempel (`profile.settingsT`) |
+| Einstellungen | je Schlüssel der jüngere Zeitstempel (`profile.settingsT`); **ohne Stempel** (Stand von vor der Umstellung) gilt `savedAt` des Profils als Stempel – das Profil mit dem späteren `savedAt` gewinnt (nicht der alphabetisch größere Wert). Ein Schlüssel, bei dem etwas zu entscheiden war, bekommt dabei den wirksamen Stempel (damit es zusammengesetzt stimmt); gleiche Werte ohne Stempel bleiben ohne |
+| Obergrenzen | Lerninhalte je Spiel und Wörter: die Werte der App (`LT.progress.ITEM_MAX` / `VOCAB_MAX`, 200 / 1500) – oder `itemMax` / `vocabMax` im Aufruf; Zusammenführen kappt nie stärker als die App selbst, `merge(a, a)` bleibt idempotent |
 | Ausmalbilder | Flächen vereinigt, bei Streit gewinnt die jüngere Färbung |
 
 *Sterne-Modell (Entscheidung).* `profile.led.stars = { b, d: { <Geräte-Id>: n } }`: `b` ist die Basis (alles, was da war, als das Buch angelegt wurde,
 plus von Hand Gesetztes), `d[g]` die Sterne, die Gerät `g` seither selbst gesammelt hat; Wert = `b + Σd`, Zusammenführen: `b` Maximum, `d[g]` Maximum je Gerät.
 Haben zwei Geräte von demselben Stand aus verschiedene Runden gespielt, zählen **beide** Beiträge, die gemeinsame Vorgeschichte nur einmal. Dasselbe für
-Bonus-Sticker (`led.bonus`). Zwei Tabs desselben Browsers teilen die Geräte-Id: `LT.store` kennt den gemeinsamen Vorgänger (zuletzt gelesen/geschrieben) und
-addiert deren Zuwächse. Ein Stand **ohne** Buch (alte Version, z. B. der Bestandsnutzer mit 209 Sternen) bleibt unverändert, bis der erste neue Stern ein Buch anlegt.
+Bonus-Sticker (`led.bonus`). **Jeder Tab hat einen eigenen Eintrag** (`<Geräte-Id>.<Platz 0–f>`, `LT.progress.tabId()`; der Platz wird per Web-Lock belegt, ein
+neu geladener Tab behält ihn über sessionStorage, Plätze werden wiederverwendet – höchstens 16 Schlüssel je Gerät). Zwei gleichzeitig offene Tabs überschreiben sich so nie
+(früher: gemeinsame Geräte-Id, im ≈ 30-ms-Lesefenster ging bei dichtem Takt ein Zuwachs verloren); ein überschriebener Schreibvorgang heilt sich beim nächsten Abgleich,
+weil jeder Tab seinen Eintrag festhält. Ohne Web-Locks ist der Platz zufällig – teilen sich zwei Tabs einen Platz, gilt weiter die Vorgänger-Logik (`LT.store` kennt den
+gemeinsamen Vorgänger und addiert deren Zuwächse). Ein Stand **ohne** Buch (alte Version, z. B. der Bestandsnutzer mit 209 Sternen) bleibt unverändert, bis der erste neue Stern ein Buch anlegt.
 Akzeptierte Ungenauigkeiten – immer zugunsten des Kindes („lieber zu viele Sticker als zu wenige“): spielen zwei Geräte gleichzeitig **ohne** Buch, gilt das Maximum
 (der kleinere Beitrag geht verloren, bis beide aktualisiert sind); von Hand **höher** gesetzte Sterne werden neue Basis; **Absenken** wirkt nur lokal (ein Gerät mit
 höherem Stand bringt den Wert zurück, Zähler sinken nie). Zwei Geräte, die gleichzeitig **dasselbe** Feld ausmalen, behalten die jüngere Farbe (nicht assoziativ bei drei
@@ -475,8 +483,10 @@ die Fähigkeiten passiert nichts – die App arbeitet dann wie bisher nur mit de
 sieht davon nichts; die Statuszeile und die Knöpfe stehen nur im Elternbereich (Einstellungen → Daten).
 
 - **Ablage:** Sammlung `data/users/<id>` (privat, auch die Besitzerin kann sie nicht lesen). Dokumente:
-  `core` (Kerndokument, < 3 KB, `{ v: 2, s, b, k, ls?, lb?, j?, w?, g?, t, d }`: Sterne, Bonus-Sticker, Sticker-Anzahl, bestandene Stationen und Kisten
-  je Reise als 5-stellige Kürzel, Forscherkarten, Stufen je Spiel – **ein** Schreibvorgang), `state` (Kopf: `v`, `savedAt`, `rev`, `hash`, `sig`, `parts`),
+  `core/d/<Geräte-Id>` (Kerndokument **je Gerät**, < 3 KB, `{ v: 2, s, b, k, ls?, lb?, j?, w?, g?, t, d }`: Sterne, Bonus-Sticker, Sticker-Anzahl, bestandene Stationen und Kisten
+  je Reise als 5-stellige Kürzel, Forscherkarten, Stufen je Spiel – **ein** Schreibvorgang; jedes Gerät schreibt nur sein eigenes Dokument, dessen Inhalt nur wächst, darum ist
+  auch der Beacon beim Schließen der Seite ohne Lesen sicher; gelesen werden alle Dokumente der kleinen Untersammlung `core/d` und zusammengeführt, höchstens 8 bleiben –
+  die ältesten fremden werden erst nach dem Übernehmen aufgeräumt; das frühere einzelne Dokument `core` wird weiter gelesen, nicht mehr geschrieben), `state` (Kopf: `v`, `savedAt`, `rev`, `hash`, `sig`, `parts`),
   `s-<hash>` (Teile des Stands, je ≤ 200 000 Byte wegen der 256-KiB-Grenze), `backup-<ms>` + `b<ms>-<i>` (Sicherheitskopien, **höchstens 10**).
   Der Stand ist ein JSON-Text mit allen `LT.store`-Schlüsseln außer gerätebezogenen (`voiceName`, `naturalVoiceOn`, `deviceId` …); der Kopf wird
   zuletzt geschrieben. `sig` ist der Fingerabdruck **ohne** Tageszeit (`profile.daily`), Zeitstempel und Runden-Journal. *Alte Konten* (Kopf `v: 1`
@@ -486,16 +496,20 @@ sieht davon nichts; die Statuszeile und die Knöpfe stehen nur im Elternbereich 
   Konto laden (Import) und die App **einmal** neu laden (Marker `#lt-cloud` bzw. `window.name` verhindert Schleifen);
   sonst (beide geändert, nur das Konto geändert, unbekannt) **zusammenführen** (`LT.merge`): Ergebnis still lokal übernehmen (auch mitten im Spiel,
   ohne Neuladen) und ins Konto schreiben; vor dem Schreiben wird der Kopf neu gelesen (anderes Gerät dazwischen → noch einmal zusammenführen, höchstens 3 Durchgänge).
-  Wird dabei etwas überschrieben, kommt der vorherige Stand als Sicherheitskopie ins Konto (Konto-Seite) bzw. in die Kopien (lokal). „Aus dem Konto laden“ und
-  „Sicherheitskopie wiederherstellen“ im Elternbereich **ersetzen** weiter ausdrücklich. Startschutz: war der lokale Stand beim Start frisch und gab es noch nie
+  Ein verlustfreies Zusammenführen legt **keine** Sicherheitskopie an (zwei Geräte im Wechsel füllten sonst den Ring der 10 Kopien in Minuten); nur wenn der Vorgängerstand
+  wirklich ersetzt wird (Fingerabdruck ändert sich **und** das Ergebnis enthält nicht alles davon, `LT.merge.covers`) oder beim allerersten Kontakt (Startschutz) kommt er als
+  Sicherheitskopie ins Konto bzw. in die Kopien (lokal). „Aus dem Konto laden“, „Sicherheitskopie wiederherstellen“ und der Datei-Import **ersetzen** ausdrücklich – auch das
+  Kerndokument im Konto (Marker `cloudSync.replace`, überlebt das Neuladen und das Schließen des Tabs; wiederherstellen/Datei: alle Kern-Dokumente, laden: das eigene). Dass ein
+  **anderes** Gerät mit höherem Stand ihn wieder einspielt, sobald es abgleicht, ist gewollt („Zähler sinken nie“). Startschutz: war der lokale Stand beim Start frisch und gab es noch nie
   einen Abgleich, wird ein nicht-leeres Konto nie überschrieben; der Start-Abgleich wird mit Wartezeiten wiederholt.
-- **Speichern:** zwei Spuren. *Kern*: nach 0,8 s Ruhe (spätestens 5 s), ein Lesen + **ein** Schreiben; was das Konto mehr weiß (anderes Gerät), kommt nur aufwärts in
+- **Speichern:** zwei Spuren. *Kern*: nach 0,8 s Ruhe (spätestens 5 s), eine Liste lesen (nur die kleinen Kern-Dokumente) + **ein** Schreiben; was das Konto mehr weiß (anderes Gerät), kommt nur aufwärts in
   den lokalen Stand. *Ganzer Stand*: 5 s Ruhe, spätestens 15 s (`maxWaitMs`), nur bei geändertem Fingerabdruck. Beim Verbergen/Schließen der Seite (`pagehide`,
   `visibilitychange`) geht genau **eine** Anfrage mit dem Kerndokument ohne Lesen hinaus (nur nach einem erfolgreichen Abgleich); bei „hidden“ zusätzlich der ganze Stand.
   Kinderwechsel und „Jetzt sichern“ (`saveNow`): erst Kern, dann ganzer Stand. Bei Fehlern wiederholt das Modul im Betrieb mit Pausen von 2, 4, 8 … 60 s und sofort beim
-  Ereignis `online`. Je Dokument höchstens ein Schreibvorgang gleichzeitig.
+  Ereignis `online`; bei „Aufrufbudget erschöpft“ (`resource_exhausted`) oder „voll“ (`quota_exceeded`) länger (15 s … 5 min). Die Pausen gelten je Spur (Kern / ganzer Stand) getrennt,
+  und während einer Pause wird nur vorgemerkt (kein Versuch pro Spielereignis). Je Dokument höchstens ein Schreibvorgang gleichzeitig.
 - **Fehler/Timeout:** kein Schreiben, App läuft weiter, Statuszeile zeigt „Konto-Sicherung gerade nicht möglich“.
-- **Tests:** Suite `storage`, Dateien `tests/suites/cloud.js` (Stub für `window.claude` mit `?test&cloud=stub`) und `tests/suites/speichern.js` (Zusammenführen als Eigenschaftstest, hartes Beenden, Kerndokument, Wiederholung, Höchstwartezeit, zwei Geräte, zwei Tabs, altes Konto).
+- **Tests:** Suite `storage`, Dateien `tests/suites/cloud.js` (Stub für `window.claude` mit `?test&cloud=stub`) und `tests/suites/speichern.js` (Zusammenführen als Eigenschaftstest, hartes Beenden, Kerndokument, Wiederholung, Höchstwartezeit, zwei Geräte, zwei Tabs im dichten Takt, altes Konto; außerdem Einstellungs-Stempel `savedAt`, Neuladen nach Wiederherstellen/Import/„Aus dem Konto laden“, Kerndokument je Gerät samt Aufräumen, Zurückhalten bei Fehlern mit künstlicher Uhr, Sicherungsring, Journal-Export/-Import, Wiederaufnahme ohne Web-Locks, Telefon-Ansicht des Wiederherstellen-Dialogs).
 
 ### Mehrere Kinder (`js/core/profiles.js`, `js/core/profiles-ui.js`, `LT.profiles`)
 Zwei Kinder, zwei Geräte, ein Konto: Jedes Kind hat ein eigenes **Profil** mit eigenem Spielstand. Verwaltet wird

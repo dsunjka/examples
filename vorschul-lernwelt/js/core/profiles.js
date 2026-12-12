@@ -433,10 +433,12 @@
       return true;
     });
   };
+  /** Profil ohne Runden-Journal (gehört zu diesem Gerät und dieser Sitzung; wird beim Import ohnehin verworfen). */
+  const noRound = (p) => { if (!p || typeof p !== 'object' || !('round' in p)) return p; const c = Object.assign({}, p); delete c.round; return c; };
   /** Nur das Profil (Sterne, Sticker, Lernstand) als Datei-Text (wie LT.progress.exportJSON); null, wenn es noch nichts gibt. */
   Pr.exportData = function (id) {
     const p = id === S.profile() && LT.progress ? LT.progress.profile : S.getFor(id, 'profile', null);
-    return p ? JSON.stringify(p, null, 2) : null;
+    return p ? JSON.stringify(noRound(p), null, 2) : null;
   };
   /** Dateiformat des kompletten Kind-Standes: { lernwelt: 'kind', v: 2, kid: { id, name, avatar }, exportedAt, keys: { profile, reise, … } }. */
   const BACKUP = 'kind';
@@ -452,9 +454,9 @@
     const keys = {};
     dataKeys(id).sort().forEach((k) => {
       const v = k === 'profile' && active && LT.progress ? LT.progress.profile : S.getFor(id, k, null);
-      if (v !== null && v !== undefined) keys[k] = v;
+      if (v !== null && v !== undefined) keys[k] = k === 'profile' ? noRound(v) : v;
     });
-    if (active && LT.progress && !keys.profile) keys.profile = LT.progress.profile;
+    if (active && LT.progress && !keys.profile) keys.profile = noRound(LT.progress.profile);
     if (!keys.profile) return null;
     const e = Pr.get(id) || { id, name: '', avatar: AVATARS[0] };
     return JSON.stringify({ lernwelt: BACKUP, v: 2, kid: { id: e.id, name: e.name || keys.profile.name || '', avatar: e.avatar }, exportedAt: Date.now(), keys }, null, 2);

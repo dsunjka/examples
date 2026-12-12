@@ -132,7 +132,9 @@
   // Nicht zählen: reine Tages-/Anzeigeverwaltung, die schon beim bloßen Öffnen der App wechselt (Lernzeit, Tagesmerker, Feier-Warteschlange)
   // und das Runden-Journal (ändert sich mit jeder Aufgabe)
   const SIG_SKIP = ['savedAt', 'once', 'daily', 'adventure', 'freshStickers', 'unlockSeen', 'unlockQueue', 'round'];
-  const contentSig = () => JSON.stringify(profile, function (k, v) { return this === profile && SIG_SKIP.indexOf(k) >= 0 ? undefined : v; });
+  // Flache Kopie ohne die ausgenommenen Schlüssel, dann EIN JSON.stringify ohne Ersetzungsfunktion (die würde für jeden Wert im Baum laufen –
+  // bei großen Profilen mehrfach so teuer); Ergebnis wie zuvor
+  const contentSig = () => { const c = Object.assign({}, profile); SIG_SKIP.forEach((k) => { delete c[k]; }); return JSON.stringify(c); };
   let loading = false; // P.load läuft: Migrationen speichern schon, zählen aber nicht als Änderung
   let batching = 0; // P.batch: mehrere Änderungen, ein Schreibvorgang am Ende
   let batchDirty = false;
@@ -187,6 +189,7 @@
     // nicht erst mit der ersten Runde. Wirkt nur, wenn noch nichts gespeichert war; Bestandsprofile bleiben unberührt.
     if (!stored) { try { LT.store.set('profile', profile, { replace: true }); } catch (e) { /* egal */ } }
     if (LT.store.track) LT.store.track('profile');
+    try { P.tabId(); } catch (e) { /* egal */ } // Platz im Beitragsbuch gleich beim Start belegen (Web-Lock), nicht erst mit dem ersten Stern
     return profile;
   }
   P.DEFAULT_SETTINGS = DEFAULT_SETTINGS;
@@ -298,6 +301,14 @@
    * Rückgabe: { stars, levelBefore, levelAfter, levelChange, newStickers: [...] }
    */
   P.finishRound = function (id, { score, adaptive = true, seconds = 0 }) {
+    let out;
+    // EIN Schreibvorgang für Spiel-Stand, Journal, Sterne und Sticker (statt je einem pro Schritt – bei großen Profilen spürbar)
+    P.batch(() => { out = finishRoundCore(id, score, adaptive, seconds); });
+    flushMirror(); // Sicherung (IndexedDB) sofort: ein Gewinn wird nie nur im Hauptspeicher gehalten
+    if (LT.unlock) LT.unlock.refresh();
+    return out;
+  };
+  function finishRoundCore(id, score, adaptive, seconds) {
     const def = LT.games[id] || {};
     const rec = P.game(id);
     const max = def.levels || 1;
@@ -329,10 +340,8 @@
 
     const newStickers = P.addStars(stars);
     P.save(true);
-    flushMirror(); // Sicherung (IndexedDB) sofort: ein Gewinn wird nie nur im Hauptspeicher gehalten
-    if (LT.unlock) LT.unlock.refresh();
     return { stars, levelBefore, levelAfter, levelChange: levelAfter - levelBefore, newStickers };
-  };
+  }
   /** Sicherungskopie (IndexedDB) sofort schreiben statt erst nach der kurzen Sammelzeit. */
   function flushMirror() { try { if (LT.store && LT.store.flush) LT.store.flush(); } catch (e) { /* egal */ } }
   P.flushMirror = flushMirror;
@@ -363,19 +372,24 @@
     holdRoundLock(p.round);
     P.save(true);
   };
+  /** Sterne einer Teilrunde: höchstens die Hälfte (aufgerundet, „lieber zu viel“) der Sterne einer vollen Runde mit derselben Trefferquote –
+      ein Kind soll nicht mit Teilrunden mehr verdienen als mit ganzen. Mindestens 1 Stern. */
+  P.partialStars = (full) => Math.max(1, Math.ceil(full / 2));
   function creditPartial(r) {
     const done = r.r.length;
     r.done = 1;
     let res = { stars: 0, newStickers: [], tasks: done };
-    if (done >= PARTIAL_MIN) {
-      const ok = r.r.filter(Boolean).length;
-      const score = ok / done;
-      const stars = score >= 0.8 ? 3 : score >= 0.5 ? 2 : 1;
-      const rec = P.game(r.id);
-      rec.lastPlayed = Math.max(rec.lastPlayed || 0, r.t || Date.now());
-      res = { stars, newStickers: P.addStars(stars), tasks: done, score };
-    }
-    P.save(true);
+    P.batch(() => { // ein Schreibvorgang für Journal, Spiel-Stand, Sterne und Sticker
+      if (done >= PARTIAL_MIN) {
+        const ok = r.r.filter(Boolean).length;
+        const score = ok / done;
+        const stars = P.partialStars(score >= 0.8 ? 3 : score >= 0.5 ? 2 : 1);
+        const rec = P.game(r.id);
+        rec.lastPlayed = Math.max(rec.lastPlayed || 0, r.t || Date.now());
+        res = { stars, newStickers: P.addStars(stars), tasks: done, score };
+      }
+      P.save(true);
+    });
     flushMirror();
     return res;
   }
@@ -386,9 +400,14 @@
     if (!r || r.done || r.id !== id) return null;
     return creditPartial(r);
   };
+  /** Ohne Web-Locks (file://, Sandbox-Rahmen, alter Safari) weiß ein Neustart nicht, ob die Runde in einem zweiten Tab noch läuft:
+      dann wird nur angerechnet, wenn die letzte Aufgabe länger her ist (Tests: kurz). */
+  P.RECOVER_AGE_MS = LT.config && LT.config.test ? 3000 : 120000;
   /**
    * Beim Start: eine nicht abgeschlossene Runde dieses Geräts (App hart beendet) anrechnen. Läuft die Runde noch in einem
-   * anderen Tab (dessen Web-Lock ist belegt), bleibt sie unberührt. Rückgabe: Versprechen mit { stars, newStickers, tasks } oder null.
+   * anderen Tab (dessen Web-Lock ist belegt), bleibt sie unberührt. Ohne Web-Locks gilt die konservative Regel: nur anrechnen, wenn
+   * seit der letzten Aufgabe mindestens RECOVER_AGE_MS vergangen sind; sonst später noch einmal prüfen (Timer, wenn sich nichts
+   * mehr getan hat). Rückgabe: Versprechen mit { stars, newStickers, tasks } oder null.
    */
   P.recoverRound = function () {
     const r = P.profile.round;
@@ -398,8 +417,19 @@
       if (navigator.locks && navigator.locks.request) {
         return navigator.locks.request(roundLockName(r.s), { ifAvailable: true }, (lock) => (lock ? go() : null)).catch(() => go());
       }
-    } catch (e) { /* ohne Web-Locks: anrechnen */ }
-    return Promise.resolve(go());
+    } catch (e) { /* ohne Web-Locks: konservativ */ }
+    const age = Date.now() - (r.t || r.s || 0);
+    if (age >= P.RECOVER_AGE_MS) return Promise.resolve(go());
+    return new Promise((resolve) => {
+      const check = () => {
+        const cur = P.profile.round;
+        if (!cur || cur.done || cur.s !== r.s) return resolve(null); // abgeschlossen, ersetzt oder von jemand anderem angerechnet
+        const a = Date.now() - (cur.t || cur.s || 0);
+        if (a >= P.RECOVER_AGE_MS) resolve(go());
+        else setTimeout(check, P.RECOVER_AGE_MS - a + 50); // der andere Tab spielt noch: später wieder nachsehen
+      };
+      setTimeout(check, P.RECOVER_AGE_MS - age + 50);
+    });
   };
 
   /* ---------------- Sterne & Sticker ---------------- */
@@ -409,7 +439,7 @@
     const prof = P.profile;
     // Beitragsbuch je Gerät (siehe js/core/merge.js): zwei Geräte, die verschiedene Runden spielen, verlieren beim
     // Zusammenführen keine Sterne. Ein Altprofil ohne Buch bekommt es hier – erst mit dem ersten neuen Stern.
-    if (merger() && n > 0) merger().bump(prof, 'stars', 'stars', n, P.deviceId());
+    if (merger() && n > 0) merger().bump(prof, 'stars', 'stars', n, P.tabId());
     else prof.stars += n;
     const fresh = P.syncStickers();
     if (n > 0) P.save(true); // Sterne gehen nie verloren: sofort ablegen (kein 250-ms-Fenster)
@@ -442,7 +472,7 @@
     return fresh;
   };
   P.giveBonusSticker = function () {
-    if (merger()) merger().bump(P.profile, 'bonus', 'bonusStickers', 1, P.deviceId());
+    if (merger()) merger().bump(P.profile, 'bonus', 'bonusStickers', 1, P.tabId());
     else P.profile.bonusStickers = (P.profile.bonusStickers || 0) + 1;
     return P.syncStickers();
   };
@@ -457,6 +487,48 @@
       try { LT.store.set('deviceId', v); } catch (e) { /* egal */ }
     }
     return (devId = v);
+  };
+  /**
+   * Kennung dieses TABS im Beitragsbuch (Sterne, Bonus-Sticker): Geräte-Id + ein Platz 0–f. Jeder gleichzeitig offene Tab des Browsers
+   * hat einen eigenen Platz (Web-Lock je Platz; der Tab merkt ihn sich in sessionStorage und behält ihn beim Neuladen), sein eigener
+   * Beitrag steht unter einem eigenen Schlüssel – zwei Tabs überschreiben sich nie, ein überschriebener Schreibvorgang heilt sich beim
+   * nächsten Abgleich (jeder Tab hält seinen Eintrag fest). Die Zahl der Schlüssel bleibt klein (höchstens 16 je Gerät, Plätze werden
+   * wiederverwendet). Ohne Web-Locks (file://, Sandbox-Rahmen): Platz = Zufall – nur zwei Tabs mit demselben Platz teilen sich (wie früher)
+   * einen Schlüssel (dann gilt die Vorgänger-Logik in LT.merge).
+   */
+  const SLOTS = 16;
+  let slot = null;
+  const locksOk = () => { try { return !!(navigator.locks && navigator.locks.request); } catch (e) { return false; } };
+  function saveSlot() { try { window.sessionStorage.setItem('lt-slot', slot); } catch (e) { /* egal */ } }
+  function claimSlot(order, n) {
+    if (n >= order.length) return;
+    const i = order[n];
+    let granted = false;
+    try {
+      navigator.locks.request('lt-slot-' + (LT.config && LT.config.test ? 't-' : '') + P.deviceId() + '-' + i, { ifAvailable: true }, (lock) => {
+        if (!lock) return null;
+        granted = true;
+        slot = i.toString(16);
+        saveSlot();
+        return new Promise(() => {}); // gehalten, bis der Tab schließt
+      }).then(() => { if (!granted) claimSlot(order, n + 1); }, () => {});
+    } catch (e) { /* egal */ }
+  }
+  P.tabId = function () {
+    if (slot === null) {
+      let hint = null;
+      try { hint = window.sessionStorage.getItem('lt-slot'); } catch (e) { hint = null; }
+      if (!/^[0-9a-f]$/.test(String(hint))) hint = null;
+      if (locksOk()) {
+        slot = hint !== null ? hint : '0';
+        const order = [];
+        if (hint !== null) order.push(parseInt(hint, 16));
+        for (let i = 0; i < SLOTS; i++) if (order.indexOf(i) < 0) order.push(i);
+        claimSlot(order, 0);
+      } else slot = hint !== null ? hint : Math.floor(Math.random() * SLOTS).toString(16);
+      saveSlot();
+    }
+    return P.deviceId() + '.' + slot;
   };
   P.starsToNextSticker = function () {
     const prof = P.profile;
@@ -593,12 +665,16 @@
     if (LT.store.track) LT.store.track('profile');
     P.applySettings();
   };
-  P.exportJSON = () => JSON.stringify(P.profile, null, 2);
+  /** Export ohne Runden-Journal (gehört zu diesem Gerät und dieser Sitzung; ein Import würde es sonst wieder öffnen und anrechnen). */
+  P.exportJSON = () => { const c = Object.assign({}, P.profile); delete c.round; return JSON.stringify(c, null, 2); };
   /** opts.keepStamp: savedAt der Daten behalten (Import aus dem Konto); sonst gilt der Import als „jetzt“ geändert. */
   P.importJSON = function (text, opts) {
     const data = JSON.parse(text);
     if (!data || typeof data !== 'object' || !data.games) throw new Error('Ungültige Datei');
     if (!(opts && opts.keepStamp) || !(data.savedAt > 0)) data.savedAt = Date.now();
+    delete data.round; // das Runden-Journal einer Datei/eines Kontos gehört nicht zu dieser Sitzung (kein Anrechnen beim nächsten Start)
+    // Datei-Import: der Stand wird ausdrücklich ersetzt – auch das Kerndokument im Konto (nicht mit dem höheren Stand von vorher zusammenführen)
+    if (!(opts && opts.keepStamp)) { try { if (LT.cloud && LT.cloud.replaceCore) LT.cloud.replaceCore(); } catch (e) { /* egal */ } }
     LT.store.set('profile', data, { replace: true });
     P.load();
     P.applySettings();
