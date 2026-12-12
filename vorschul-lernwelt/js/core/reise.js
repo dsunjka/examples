@@ -568,10 +568,10 @@
     const st = S('reise');
     return CHAPTERS.every((c) => st.chests[c.id]);
   }
-  /** Schul-Reihe und Teil 2 frei: Lernstufe „Klasse 1“ ODER Teil 1 geschafft. */
+  /** Schul-Reihe und Teil 2 frei: Lernstufe „Klasse 1“ oder höher (Rang ≥ 1) ODER Teil 1 geschafft. */
   function schoolUnlocked() {
     const s = LT.progress && LT.progress.settings ? LT.progress.settings() : {};
-    return s.stage === 'klasse1' || part1Done();
+    return (LT.progress.STAGE_RANK[s.stage] || 0) >= 1 || part1Done();
   }
 
   /* ------------------------------------------------------------------

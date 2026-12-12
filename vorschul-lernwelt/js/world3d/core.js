@@ -131,6 +131,9 @@
     else REG[kind] = a;
   };
 
+  /** Registrierten Insel-Baumeister einer anderen Insel holen (Klasse-4-Inseln teilen Wahrzeichen). */
+  W.builder = (kind, id) => (kind === 'island' ? REG.island[id] || null : null);
+
   /* ------------------------------------------------------------------
      Soll 3D laufen?
      ------------------------------------------------------------------ */
@@ -318,8 +321,8 @@
   const ROWS = { m: 17, front: 34, back: -34, backGap: 18 };
   function layoutPositions(areas) {
     const pos = { hub: [0, 0, 0] };
-    const pre = areas.filter((a) => !a.grade && a.id !== 'kino');
-    const back = areas.filter((a) => a.grade || a.id === 'kino');
+    const pre = areas.filter((a) => (!a.grade || a.grade >= 4) && a.id !== 'kino'); // Klasse-4-Inseln stehen wie die Kita-Inseln vorn und in der Mitte (die Karte zeigt sie allein)
+    const back = areas.filter((a) => (a.grade && a.grade < 4) || a.id === 'kino');
     const m = ROWS.m;
     // Mitte: die ersten zwei links, die letzten zwei rechts von Flos Insel
     const nMid = Math.min(4, pre.length), nL = Math.ceil(nMid / 2), nR = nMid - nL;
@@ -862,7 +865,7 @@
     if (id && id !== 'hub' && W.islands[id] && shown(W.islands[id])) return W.islands[id].pos.x;
     // die erste Insel links im Bild (ganz zu sehen, mit Schild), rechts daneben ihre Nachbarn
     // (nur offene: steht erst eine Nebelinsel da, beginnt die Karte bei Flo)
-    const first = (LT.areas || []).find((a) => !a.grade && W.islands[a.id] && (W.islands[a.id].state || 'open') === 'open');
+    const first = (LT.areas || []).find((a) => (!a.grade || a.grade >= 4) && W.islands[a.id] && (W.islands[a.id].state || 'open') === 'open');
     return first ? W.islands[first.id].pos.x + 0.2 * rig.unitsPerScreen : 0;
   }
 
@@ -1855,7 +1858,8 @@
         pmrem.dispose();
       } catch (e) { /* ohne Reflexe */ }
     }
-    const areas = (LT.areas || []).filter((a) => (LT.gamesOfArea ? LT.gamesOfArea(a.id).length : (a.games || []).length) || a.id === 'kino');
+    // Lernstufe: nur die Inseln der Stufe (Klasse 4 ohne Kita-/Klasse-1-Inseln und Kino, LT.areaShown); ein Stufenwechsel lädt neu (app.js)
+    const areas = (LT.areas || []).filter((a) => ((LT.gamesOfArea ? LT.gamesOfArea(a.id).length : (a.games || []).length) || a.id === 'kino') && (!LT.areaShown || LT.areaShown(a)));
     const pos = layoutPositions(areas);
     const all = [{ id: 'hub', color: '#ff8a3d', title: 'Flos Insel' }].concat(areas);
     const box = new T.Box3();

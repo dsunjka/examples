@@ -15,7 +15,8 @@
      node tests/smoke.js --json=ergebnis.json # Ergebnisse als JSON
 
    Suiten: games (jedes Spiel auf jeder Stufe), app (Menüs, Reise, Kino,
-   Forscherbuch, Elternbereich), data, unit, storage, embed, layout, voice,
+   Forscherbuch, Elternbereich), data, unit, storage, klasse4 (Lesekind: Lernstufe,
+   Passwort, Zeit, Dojo, Layout iPad/iPhone), embed, layout, voice,
    3d (3D-Welt mit ?test&3d=1, siehe tests/suites/checks.js).
    --app wird noch akzeptiert (alter Aufruf).
 
@@ -42,7 +43,7 @@ const args = Object.fromEntries(
 );
 const ROOT = path.resolve(__dirname, '..');
 const TIMEOUT = Number(args.timeout || 45000);
-const ALL_SUITES = ['games', 'app', 'data', 'unit', 'storage', 'embed', 'layout', 'voice', '3d'];
+const ALL_SUITES = ['games', 'app', 'data', 'unit', 'storage', 'klasse4', 'embed', 'layout', 'voice', '3d'];
 const suites = args.suite ? String(args.suite).split(',') : args.game || args.level ? ['games'].concat(args.app ? ['app'] : []) : ALL_SUITES;
 const REAL = !!(args.real || args.shots);
 const WORKERS = Math.max(1, Number(args.workers || Math.min(6, Math.max(2, os.cpus().length))));

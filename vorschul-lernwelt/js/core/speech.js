@@ -5,6 +5,13 @@
    - say() liefert ein Promise, das IMMER aufgelöst wird (auch bei Fehlern,
      fehlender Stimme oder hängender Sprachausgabe → Zeitlimit)
    - lange Texte werden in Sätze zerlegt (Chrome bricht sonst nach ~15 s ab)
+   - Lesemodus (settings.speechMode): 'auto' liest alles von selbst vor (Nichtleser),
+     'tap' nur auf Wunsch (Flo/🔊/Aufgabentext antippen → S.forced / opts.force),
+     'off' nie. In 'tap' und 'off' kehrt say() für Automatik-Aufrufe sofort zurück:
+     keine Sprechblase, keine künstliche Sprechpause.
+   - Gerätestimme (de-DE) für Texte ohne Aufnahme (Klasse 4): Stimmenliste kommt auf
+     iOS asynchron (voiceschanged) → bei leerer Liste vor dem Sprechen neu laden;
+     gesprochen wird nur nach einer Nutzeraktion (S.unlock beim ersten Tipp).
    ========================================================================== */
 (function () {
   'use strict';
@@ -105,20 +112,33 @@
     });
   }
 
+  /** Lesemodus des spielenden Kindes: 'auto' | 'tap' | 'off' */
+  const mode = () => (LT.progress && LT.progress.speechMode ? LT.progress.speechMode() : 'auto');
+  S.mode = mode;
+  /** Während fn() (synchron) laufen, zählt jedes say() als ausdrücklicher Wunsch des Kindes (Tipp auf Flo/🔊/Text). */
+  S.forced = function (fn) {
+    S._force = (S._force || 0) + 1;
+    try { return fn(); } finally { S._force--; }
+  };
+
   /**
    * Text vorlesen. Gibt ein Promise zurück, das nach dem Sprechen aufgelöst wird.
-   * opts: { rate, pitch, interrupt (Standard true), silent (nur Sprechblase) }
+   * opts: { rate, pitch, interrupt (Standard true), silent (nur Sprechblase),
+   *         force (ausdrücklicher Wunsch: auch im Lesemodus 'tap'), device (nur Gerätestimme, keine Aufnahmen) }
    */
   S.say = async function (text, opts = {}) {
     text = String(text == null ? '' : text).replace(/\s+/g, ' ').trim();
     if (!text) return;
+    const m = mode();
+    if (m === 'off' || (m === 'tap' && !opts.force && !S._force)) return;
+    if (S.supported && !S.voices.length) loadVoices(); // iOS: Stimmenliste kommt erst spät
     const token = ++S._token;
     S.speaking = true;
     emit('start', text);
     try {
       if (LT.config.test) {
         await new Promise((r) => setTimeout(r, 5));
-      } else if (!S.enabled || opts.silent || (!S.supported && !(LT.voice && LT.voice.available()))) {
+      } else if (!S.enabled || opts.silent || (!S.supported && !(!opts.device && LT.voice && LT.voice.available()))) {
         await new Promise((r) => setTimeout(r, S.enabled && S.supported ? 300 : Math.min(2500, 500 + text.length * 30)));
       } else {
         if (opts.interrupt !== false) {
@@ -126,7 +146,7 @@
           if (S.supported) { try { synth.cancel(); } catch (e) { /* ignore */ } }
           await new Promise((r) => setTimeout(r, 40));
         }
-        const V = LT.voice;
+        const V = opts.device ? null : LT.voice;
         if (V && V.available()) {
           // Natürliche Stimme: Satz für Satz die Aufnahme abspielen, sonst Gerätestimme
           for (const sentence of V.split(text)) {

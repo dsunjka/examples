@@ -68,6 +68,7 @@
   if (LT.areas && !LT.areas.find((a) => a.id === AREA)) {
     LT.areas.push({
       id: AREA,
+      stages: ['vorschule', 'klasse1'], // Klasse 4 hat ein eigenes Forscher-Labor (sach4)
       title: 'Forscherwelt',
       icon: '🔭',
       deco: ['🔍', '🦋', '🌍', '💡'],
@@ -291,7 +292,8 @@
     if (typeof LT.registerGame === 'function') {
       LT.registerGame({
         id: u.id,
-        area: AREA,
+        area: u.area || AREA, // Klasse-4-Einheiten melden ihren Bereich (sach4) selbst an
+        grade: u.grade,
         title: u.title,
         icon: u.icon,
         levels: 3,

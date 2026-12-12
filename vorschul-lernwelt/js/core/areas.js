@@ -8,9 +8,16 @@
   'use strict';
   const LT = window.LT;
 
+  /** Bereichsfilter „stages“: Inseln (und einzelne Spiele über def.stages) mit stages: [...] sind nur in diesen Lernstufen sichtbar –
+      ausgeblendet, nicht gesperrt. Ohne stages: in jeder Lernstufe sichtbar (z. B. die Malwerkstatt). Kita- und Klasse-1-Inseln gelten für
+      Vorschule und Klasse 1, die K4-Inseln nur für Klasse 4. */
+  const KITA = ['vorschule', 'klasse1'];
+  const K4 = ['klasse4'];
+
   LT.areas = [
     {
       id: 'zahlen',
+      stages: KITA,
       title: 'Zahlenland',
       icon: '🔢',
       deco: ['1', '2', '3', '🍎'],
@@ -23,6 +30,7 @@
     },
     {
       id: 'sprache',
+      stages: KITA,
       title: 'Buchstabenland',
       icon: '🔤',
       deco: ['A', 'B', 'C', '📖'],
@@ -35,6 +43,7 @@
     },
     {
       id: 'formen',
+      stages: KITA,
       title: 'Formen & Farben',
       icon: '🎨',
       deco: ['🔺', '🟦', '⚪', '⭐'],
@@ -47,6 +56,7 @@
     },
     {
       id: 'denken',
+      stages: KITA,
       title: 'Denk-Insel',
       icon: '🧩',
       deco: ['❓', '💡', '🃏', '🔍'],
@@ -59,6 +69,7 @@
     },
     {
       id: 'welt',
+      stages: KITA,
       title: 'Entdecker-Welt',
       icon: '🌍',
       deco: ['🦁', '🚦', '☀️', '⏰'],
@@ -84,6 +95,7 @@
     /* ---- Schule (Brücke Vorschule → Ende Klasse 1). grade:1 = eigene Reihe auf der Weltkarte ---- */
     {
       id: 'mathe1', grade: 1,
+      stages: KITA,
       title: 'Rechenschule',
       icon: '🧮',
       deco: ['10', '20', '+', '€'],
@@ -96,6 +108,7 @@
     },
     {
       id: 'deutsch1', grade: 1,
+      stages: KITA,
       title: 'Leseschule',
       icon: '📚',
       deco: ['Ma', 'Le', 'Ab', '✏️'],
@@ -108,6 +121,7 @@
     },
     {
       id: 'sach1', grade: 1,
+      stages: KITA,
       title: 'Sachkunde-Schule',
       icon: '🔬',
       deco: ['🚸', '🦷', '💧', '♻️'],
@@ -119,6 +133,65 @@
       games: ['schulweg', 'koerperlabor', 'schwimmen-sinken', 'muell'],
     },
   ];
+
+  /* ---- Klasse 4 (grade:4): Bereiche werden erst mit ihrem ersten Spiel angemeldet (LT.registerGame): eine Insel ohne Spiel gibt es nicht.
+     Mathe 4 / Deutsch 4 / Sachunterricht 4 (Lehrplan: LehrplanPLUS Bayern Jahrgangsstufe 3/4, neutrale Fachbegriffe). ---- */
+  LT.areaDefs = {
+    mathe4: {
+      id: 'mathe4', grade: 4, stages: K4,
+      title: 'Mathe-Arena',
+      icon: '🥋',
+      deco: ['×', '÷', '1000', '≈'],
+      color: '#d9480f',
+      soft: '#ffe8d6',
+      hello: 'Willkommen in der Mathe-Arena! Hier trainierst du Kopfrechnen, Zahlen und Rechentricks.',
+      parent:
+        'Mathematik Klasse 3/4 (LehrplanPLUS Bayern: Zahlen und Operationen, Gesetze und Strukturen): Einmaleins sicher und umgekehrt, Division mit Rest, Rechenvorteile und Rechengesetze, Überschlag und Runden, Rechnen mit Zehnern, Hundertern und Tausendern, Zahlenraum bis eine Million. Die Aufgaben passen sich Fertigkeit für Fertigkeit automatisch dem Können Ihres Kindes an (Stufen 1 bis 8).',
+      games: [],
+    },
+    deutsch4: {
+      id: 'deutsch4', grade: 4, stages: K4,
+      title: 'Sprach-Werkstatt',
+      icon: '✒️',
+      deco: ['Ä', 'ß', '„“', 'abc'],
+      color: '#7048e8',
+      soft: '#e5dbff',
+      hello: 'Willkommen in der Sprach-Werkstatt! Hier knobeln wir an Wörtern, Sätzen und der Rechtschreibung.',
+      parent:
+        'Deutsch Klasse 3/4 (LehrplanPLUS Bayern: Sprechen und Zuhören, Lesen, Schreiben, Sprache und Sprachgebrauch untersuchen): Rechtschreibstrategien, Wortarten (Nomen, Verb, Adjektiv), Zeitformen, Satzglieder (Subjekt, Prädikat, Objekt).',
+      games: [],
+    },
+    sach4: {
+      id: 'sach4', grade: 4, stages: K4,
+      title: 'Forscher-Labor',
+      icon: '🧪',
+      deco: ['⚡', '🧲', '🌦️', '🔬'],
+      color: '#2f9e44',
+      soft: '#d3f9d8',
+      hello: 'Willkommen im Forscher-Labor! Hier erforschen wir Strom, Magnete, Wetter und vieles mehr.',
+      parent:
+        'Heimat- und Sachunterricht Klasse 3/4 (LehrplanPLUS Bayern): Natur und Umwelt (Strom, Magnetismus, Schall, Licht, Wetter), Körper und Gesundheit, Zeit und Wandel, Raum und Mobilität.',
+      games: [],
+    },
+  };
+  /** Lernstufe des spielenden Kindes ('vorschule' | 'klasse1' | 'klasse4'). */
+  const stageNow = () => { try { const s = LT.progress.settings().stage; return s === 'klasse1' || s === 'klasse4' ? s : 'vorschule'; } catch (e) { return 'vorschule'; } };
+  LT.stageNow = stageNow;
+  /** Gilt der Filter stages (Liste) für die Lernstufe? Ohne Liste: immer. */
+  const stageOk = (stages, stage) => !Array.isArray(stages) || !stages.length || stages.indexOf(stage || stageNow()) >= 0;
+  /** Ist die Insel für die Lernstufe sichtbar? (Flos Insel 'hub' immer) */
+  LT.areaShown = function (areaId, stage) {
+    if (areaId === 'hub') return true;
+    const a = typeof areaId === 'object' ? areaId : LT.areaById(areaId);
+    return !!a && stageOk(a.stages, stage);
+  };
+  /** Ist das Spiel für die Lernstufe sichtbar? (def.stages, sonst die Insel) */
+  LT.gameShown = function (gameId, stage) {
+    const g = typeof gameId === 'object' ? gameId : LT.games[gameId];
+    if (!g) return false;
+    if (Array.isArray(g.stages) && g.stages.length) return stageOk(g.stages, stage);
+    return LT.areaShown(g.area, stage);
+  };
 
   LT.areaById = (id) => LT.areas.find((a) => a.id === id) || null;
   /** Vorhandene Spiele eines Bereichs in Anzeige-Reihenfolge. */
@@ -132,6 +205,8 @@
     });
     return ordered.map((id) => LT.games[id]);
   };
+  /** Nur die für die Lernstufe sichtbaren Spiele eines Bereichs (Filter stages). */
+  LT.shownGamesOfArea = (areaId, stage) => LT.gamesOfArea(areaId).filter((g) => LT.gameShown(g, stage));
 
   /* --------------------------------------------------------------------
      Sticker-Album: 56 Sticker in 7 Themen. Alle 4 Sterne gibt es einen.

@@ -690,11 +690,6 @@ body.mascot-big .content { padding-bottom: calc(var(--gap) + clamp(130px, 25vmin
 .p-week .col span { font-size: 12px; color: var(--ink-soft); }
 .p-details summary { cursor: pointer; font-weight: 600; font-size: 16px; padding: 6px 0; }
 
-.keypad { display: grid; grid-template-columns: repeat(3, 72px); gap: 10px; justify-content: center; margin-top: 12px; }
-.keypad button { height: 64px; font-size: 26px; font-weight: 700; border-radius: 16px; border: 0; background: #fff; box-shadow: var(--shadow); cursor: pointer; }
-.keypad button:active { transform: translateY(3px); box-shadow: var(--shadow-press); }
-.gate-display { font-size: 34px; font-weight: 700; letter-spacing: 4px; min-height: 48px; margin: 8px 0; }
-
 /* ---------- Pause ---------- */
 .break-emoji { font-size: clamp(80px, 18vmin, 150px); animation: float 2.4s ease-in-out infinite; display: inline-block; }
 

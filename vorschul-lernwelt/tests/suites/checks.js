@@ -53,7 +53,7 @@ async function data(env) {
       const bad = [];
       if (!d.title) bad.push('Titel');
       if (!d.icon) bad.push('Symbol');
-      if (!(d.levels >= 1 && d.levels <= 6)) bad.push('Stufen ' + d.levels);
+      if (!(d.levels >= 1 && d.levels <= 8)) bad.push('Stufen ' + d.levels);
       if (typeof d.task !== 'function' && typeof d.run !== 'function' && typeof d.play !== 'function' && typeof d.render !== 'function') bad.push('keine Spiel-Funktion');
       if (!p.skill || !p.goal) bad.push('Elterninfo');
       if (!LT.areaById(d.area)) bad.push('Insel ' + d.area);
@@ -1066,7 +1066,7 @@ async function threeD(env) {
     })();
   }), n);
   const isl = await page.evaluate(() => {
-    const want = ['hub'].concat(LT.areas.filter((a) => LT.gamesOfArea(a.id).length || a.id === 'kino').map((a) => a.id));
+    const want = ['hub'].concat(LT.areas.filter((a) => (LT.gamesOfArea(a.id).length || a.id === 'kino') && LT.areaShown(a)).map((a) => a.id));
     const have = Object.keys(LT.w3d.islands);
     return { missing: want.filter((id) => !have.includes(id)), n: have.length };
   });
@@ -1137,7 +1137,7 @@ async function threeD(env) {
   await page.waitForFunction(() => document.querySelector('.w3d-map.is-ready'), null, SLOW).catch(() => {});
   await frames(2);
   const map = await page.evaluate(() => {
-    const want = LT.areas.filter((a) => LT.gamesOfArea(a.id).length).map((a) => a.id);
+    const want = LT.areas.filter((a) => LT.gamesOfArea(a.id).length && LT.areaShown(a)).map((a) => a.id);
     const cards = [...document.querySelectorAll('.w3d-map .area-card.w3d-label')];
     const ids = cards.map((c) => c.dataset.area);
     const off = cards.filter((c) => { const r = c.getBoundingClientRect(); return c.style.visibility === 'hidden' || r.right < 0 || r.left > innerWidth || r.bottom < 0 || r.top > innerHeight; }).map((c) => c.dataset.area);
@@ -1402,7 +1402,7 @@ async function unlockUnit(env) {
   const out = [];
   // Testmodus-Standard: alles frei, keine Vorschau; &preview=1 schaltet die Vorschau ein
   let page = await boot(env);
-  let r = await page.evaluate(() => ({ all: LT.unlock.all(), preview: LT.unlock.preview(), isl: LT.unlock.openIslands().length, areas: LT.areas.length - 0, fog: LT.unlock.fogIsland(), cap: LT.unlock.levelCap('zahlenhaus'), letters: LT.unlock.learnedLetters() }));
+  let r = await page.evaluate(() => ({ all: LT.unlock.all(), preview: LT.unlock.preview(), isl: LT.unlock.openIslands().length, areas: LT.areas.filter((a) => LT.areaShown(a)).length, fog: LT.unlock.fogIsland(), cap: LT.unlock.levelCap('zahlenhaus'), letters: LT.unlock.learnedLetters() }));
   out.push(res('Freischaltung: Testmodus-Standard all() === true, preview() === false', r.all === true && r.preview === false && r.isl === r.areas && r.fog === null && r.cap === 5 && r.letters === null, JSON.stringify(r)));
   page = await boot(env, { url: env.url('/index.html?test&preview=1') });
   r = await page.evaluate(() => LT.unlock.preview());
@@ -1635,7 +1635,7 @@ async function unlockData(env) {
     const LT = window.LT, U = LT.unlock, R = LT.reise, out = [];
     const add = (name, ok, reason) => out.push({ name, ok: !!ok, reason: ok ? '' : reason });
     // Jedes Spiel ist über die Reise (oder eine Sonderregel U4) erreichbar
-    const lost = LT.gameOrder.filter((id) => !R.firstStation(id) && !U.GRANT_WITH[id] && !U.GRANT_CHAPTER[id]);
+    const lost = LT.gameOrder.filter((id) => !R.firstStation(id) && !U.GRANT_WITH[id] && !U.GRANT_CHAPTER[id] && !(LT.games[id].grade >= 4)); // Klasse-4-Spiele sind über die Lernstufe frei (U8)
     add('Freischaltung: jedes Spiel hat eine Reise-Station oder Sonderregel', !lost.length, lost.join(', '));
     // REQUIRES sind durch die Reise-Reihenfolge erfüllt (🌱 nur noch bei „Alles freischalten“)
     const pos = (jid, ch, i) => (jid === 'reise' ? 0 : 1000) + R.test.chapters(jid).findIndex((c) => c.id === ch) * 50 + i;
@@ -1782,35 +1782,51 @@ async function nichtleser(env) {
     b2[1].click(); // Vorschau aus
     const prev = LT.progress.settings().previewTap;
     b2[1].click();
-    return { boxes: boxes.length, stats0, want: `${st.games} von ${st.gamesTotal} Spielen, ${st.islands} von ${st.islandsTotal} Inseln`, all, stats1, n, areas: LT.areas.filter((a) => LT.gamesOfArea(a.id).length).length, back: !LT.unlock.all(), prev, prevBack: LT.progress.settings().previewTap };
+    return { boxes: boxes.length, stats0, want: `${st.games} von ${st.gamesTotal} Spielen, ${st.islands} von ${st.islandsTotal} Inseln`, all, stats1, n, areas: LT.areas.filter((a) => LT.gamesOfArea(a.id).length && LT.areaShown(a)).length, back: !LT.unlock.all(), prev, prevBack: LT.progress.settings().previewTap };
   });
   add('Elternbereich: Freischalt-Stand, „Alles freischalten“ und „zweimal tippen“ schalten', r.boxes === 2 && r.stats0.includes(r.want) && r.all && /(\d+) von \1 Spielen/.test(r.stats1) && r.n === r.areas && r.back && r.prev === false && r.prevBack === true, JSON.stringify(r));
-  // Elterntor: S-E1, ✖️ ≥ 64 px schließt, 3 Fehlversuche → ⏳ gesperrt
+  // Elterntor (Elternpasswort): S-E1, ✖️ ≥ 64 px schließt, richtig/falsch, 3 Fehlversuche → ⏳ gesperrt, Passwortfeld iOS-tauglich
   r = await page.evaluate(async () => {
+    const tick = (ms) => new Promise((res) => setTimeout(res, ms));
     LT.app.screen = null; LT.app.showHome();
     window.__said = [];
     LT.app.gateLockMs = 400;
+    LT.ui.gateReset();
     let ok = false;
     LT.app.parentGate(() => { ok = true; });
     const ov = document.querySelector('.overlay.gate');
     const x = ov.querySelector('.gate-close');
     const xr = { width: x.offsetWidth, height: x.offsetHeight }; // ohne Aufpopp-Skalierung
     const said = window.__said.slice();
-    const key = (k) => [...ov.querySelectorAll('.keypad button')].find((b) => b.textContent === k).click();
-    for (let i = 0; i < 3; i++) { key('1'); key('OK'); }
-    const locked = ov.classList.contains('is-locked') && !ov.querySelector('.gate-wait').hidden && ov.querySelector('.keypad button').disabled;
-    await new Promise((res) => setTimeout(res, 1200));
-    const unlocked = !ov.classList.contains('is-locked') && !ov.querySelector('.keypad button').disabled;
-    for (const ch of ov.dataset.answer) key(ch);
-    key('OK');
+    const input = ov.querySelector('.gate-input');
+    const form = ov.querySelector('.gate-form');
+    const type = (v) => { input.value = v; form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true })); };
+    const field = { type: input.type, ac: input.getAttribute('autocomplete'), cap: input.getAttribute('autocapitalize'), hint: input.getAttribute('enterkeyhint'), fs: parseFloat(getComputedStyle(input).fontSize), def: LT.config.parentPassword };
+    type('Admin'); // Groß-/Kleinschreibung zählt
+    const msg1 = ov.querySelector('.gate-msg').textContent;
+    const stillOpen = !ok && !!document.querySelector('.overlay.gate');
+    type('x'); type('y');
+    const wait = ov.querySelector('.gate-wait');
+    const locked = ov.classList.contains('is-locked') && !wait.hidden && input.disabled && /warten/.test(wait.textContent);
+    type('admin'); // während der Sperre wirkt auch das richtige Passwort nicht
+    await tick(30);
+    const lockedStays = !ok && !!document.querySelector('.overlay.gate');
+    await tick(1200);
+    const unlocked = !ov.classList.contains('is-locked') && !input.disabled;
+    type('admin');
+    await tick(30);
     const opened = ok && !document.querySelector('.overlay.gate');
     LT.app.parentGate(() => {});
     document.querySelector('.overlay.gate .gate-close').click();
+    await tick(30);
     const closed = !document.querySelector('.overlay.gate');
     LT.app.gateLockMs = null;
-    return { said, w: Math.round(xr.width), h: Math.round(xr.height), locked, unlocked, opened, closed };
+    LT.ui.gateReset();
+    return { said, w: Math.round(xr.width), h: Math.round(xr.height), field, msg1, stillOpen, locked, lockedStays, unlocked, opened, closed };
   });
-  add('Elterntor: S-E1, großer ✖️ schließt, nach 3 Fehlversuchen kurz gesperrt (⏳)', r.said.includes(LT_SAY.E1) && r.w >= 64 && r.h >= 64 && r.locked && r.unlocked && r.opened && r.closed, JSON.stringify(r));
+  add('Elterntor: Passwort „admin“ (Feld: password, autocomplete aus, keine Auto-Großschreibung, „Fertig“-Taste, Schrift ≥ 16 px), S-E1, falsch bleibt zu, 3 Fehlversuche → ⏳ gesperrt, danach richtig → auf; großer ✖️ schließt',
+    r.said.includes(LT_SAY.E1) && r.w >= 64 && r.h >= 64 && r.field.type === 'password' && r.field.ac === 'off' && r.field.cap === 'none' && r.field.hint === 'done' && r.field.fs >= 16 && r.field.def === 'admin'
+    && /stimmt nicht/.test(r.msg1) && r.stillOpen && r.locked && r.lockedStays && r.unlocked && r.opened && r.closed, JSON.stringify(r));
   // Bewegungspause: zu früh tippen → S-B1, bleibt; bei 0 S-B2, dann weiter
   r = await page.evaluate(async () => {
     window.__said = [];
@@ -1947,7 +1963,7 @@ async function nichtleser(env) {
     document.querySelector('#app .home .area-card[data-area="zahlen"]').click();
     const scr = LT.app.screen;
     LT.app.showHome();
-    return { n, fog, scr, areas: LT.areas.filter((a) => LT.gamesOfArea(a.id).length).length };
+    return { n, fog, scr, areas: LT.areas.filter((a) => LT.gamesOfArea(a.id).length && LT.areaShown(a)).length };
   });
   add('Testmodus-Standard: alle Inseln als Karten, keine Nebelkarte, 1 Tippen öffnet', r.n === r.areas && !r.fog && r.scr === 'area', JSON.stringify(r));
   return out;
@@ -2483,6 +2499,7 @@ module.exports = {
       ['storage', { name: 'profiles', run: (env) => require('./profiles')(env, { boot }) }],
       ['storage', { name: 'profiles-ui', run: (env) => require('./profiles-ui')(env, { boot }) }],
       ['storage', { name: 'profiles-cloud', run: (env) => require('./profiles-cloud')(env, { boot }) }],
+      ['klasse4', { name: 'klasse4', run: (env) => require('./klasse4')(env, { boot }) }],
       ['embed', { name: 'embed', run: embed }],
       ['voice', { name: 'voice', run: voice }],
       ['3d', { name: '3d', run: threeD }],

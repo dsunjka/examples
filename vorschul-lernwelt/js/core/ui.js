@@ -59,7 +59,7 @@
     mascotEl.addEventListener('click', () => {
       LT.sfx.play('pop');
       UI.cheer();
-      if (UI.onMascotTap) UI.onMascotTap();
+      if (UI.onMascotTap) LT.speech.forced(() => UI.onMascotTap());
     });
     // per Tastatur bedienbar wie ein Knopf (Enter, Leertaste)
     mascotEl.addEventListener('keydown', (e) => {
@@ -338,6 +338,133 @@
     if (top && !top.contains(e.target)) top.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: false, cancelable: true }));
   });
 
+  /* ------------------------------------------------------------------
+     Elternpasswort (die EINE Erwachsenen-Schranke der App): Elternbereich, neues Kind, mehr Spielzeit.
+     Eine Kindersicherung, kein Sicherheitsmerkmal – das Passwort (LT.config.parentPassword, Standard „admin“) steht im Quelltext.
+     Nach 3 Fehlversuchen 30 s Sperre; sie gilt über das Schließen hinweg und übers Neuladen (localStorage 'lt-gate-lock', ohne:
+     Arbeitsspeicher). Eingabefeld für Bildschirmtastaturen (iPad/iPhone): type=password, autocomplete=off, autocapitalize=none,
+     autocorrect=off, enterkeyhint=done, Schrift ≥ 16 px (kein Zoom beim Fokus), Absenden per OK-Knopf und Enter/„Fertig“.
+     ------------------------------------------------------------------ */
+  const GATE_TRIES = 3, GATE_LOCK_MS = 30000, GATE_LOCK_KEY = 'lt-gate-lock';
+  const GATE_FAILS_KEY = 'lt-gate-fails', GATE_FAILS_TTL = 10 * 60 * 1000;
+  let gateFailsMem = 0, gateMemLock = 0;
+  /* Fehlversuche überstehen das Neuladen (sonst: 2 falsch, Neuladen, 2 falsch … ohne Sperre); nach 10 Minuten ohne Versuch verfallen sie. */
+  const gateFailsGet = () => {
+    try {
+      const [n, t] = String(window.localStorage.getItem(GATE_FAILS_KEY) || '').split('|').map(Number);
+      return n > 0 && Date.now() - (t || 0) < GATE_FAILS_TTL ? n : 0;
+    } catch (e) { return gateFailsMem; }
+  };
+  const gateFailsSet = (n) => {
+    gateFailsMem = n;
+    try { if (n) window.localStorage.setItem(GATE_FAILS_KEY, n + '|' + Date.now()); else window.localStorage.removeItem(GATE_FAILS_KEY); } catch (e) { /* egal */ }
+  };
+  const gateLocked = () => {
+    let v = gateMemLock;
+    try { v = Math.max(v, Number(window.localStorage.getItem(GATE_LOCK_KEY)) || 0); } catch (e) { /* ohne localStorage: Arbeitsspeicher */ }
+    return v;
+  };
+  const gateLockSet = (until) => {
+    gateMemLock = until;
+    try { if (until) window.localStorage.setItem(GATE_LOCK_KEY, String(until)); else window.localStorage.removeItem(GATE_LOCK_KEY); } catch (e) { /* egal */ }
+  };
+  /** Sperre und Fehlversuche zurücksetzen (Tests). */
+  UI.gateReset = function () { gateFailsSet(0); gateLockSet(0); };
+  /** Länge der Sperre in ms (Tests dürfen LT.app.gateLockMs setzen). */
+  const gateLockMs = () => (LT.config.test && LT.app && LT.app.gateLockMs != null ? LT.app.gateLockMs : GATE_LOCK_MS);
+  /**
+   * Passwortabfrage. opts: { title, text, say (Satz für Nichtleser, Gerätestimme/Aufnahme), okLabel }.
+   * Liefert ein Promise<boolean>: true = richtiges Passwort, false = abgebrochen (Abbrechen, ✖, Escape).
+   */
+  UI.askPassword = function (opts = {}) {
+    return new Promise((resolve) => {
+      LT.speech.stop();
+      let lockTimer = 0, done = false;
+      const finish = (v) => {
+        if (done) return;
+        done = true;
+        clearTimeout(lockTimer);
+        if (window.visualViewport) window.visualViewport.removeEventListener('resize', reveal);
+        ov.remove();
+        resolve(v);
+      };
+      const input = el('input.gate-input', {
+        type: 'password', name: 'lt-eltern', 'aria-label': 'Elternpasswort', placeholder: 'Passwort', maxLength: 40,
+        autocomplete: 'off', autocapitalize: 'none', autocorrect: 'off', spellcheck: false, enterKeyHint: 'done', inputMode: 'text',
+      });
+      input.setAttribute('enterkeyhint', 'done');
+      input.setAttribute('autocapitalize', 'none');
+      input.setAttribute('autocorrect', 'off');
+      const eye = el('button.gate-eye', { type: 'button', 'aria-label': 'Passwort anzeigen', 'aria-pressed': 'false', title: 'Passwort anzeigen' }, U.emoji('👁️'));
+      eye.addEventListener('click', () => {
+        const show = input.type === 'password';
+        input.type = show ? 'text' : 'password';
+        eye.setAttribute('aria-pressed', String(show));
+        eye.title = show ? 'Passwort verbergen' : 'Passwort anzeigen';
+        eye.setAttribute('aria-label', eye.title);
+        input.focus({ preventScroll: true });
+      });
+      const msg = el('p.gate-msg', { role: 'status', 'aria-live': 'polite' });
+      const wait = el('div.gate-wait', { role: 'status', hidden: true }, U.emoji('⏳'), el('span.gate-wait-text'));
+      const okBtn = el('button.p-btn.gate-ok', { type: 'submit' }, opts.okLabel || 'OK');
+      const cancel = () => { LT.sfx.play('click'); finish(false); };
+      const form = el('form.gate-form', { novalidate: true, autocomplete: 'off' },
+        el('div.gate-field', input, eye),
+        msg,
+        wait,
+        el('div.actions', okBtn, el('button.p-btn.light', { type: 'button', on: { click: cancel } }, 'Abbrechen')));
+      const x = el('button.gate-close', { type: 'button', 'aria-label': 'Schließen', title: 'Schließen', on: { click: cancel } }, U.emoji('✖️'));
+      const ov = UI.overlay([
+        el('h2', opts.title || 'Nur für Erwachsene'),
+        el('p.gate-text', opts.text || 'Bitte das Elternpasswort eingeben.'),
+        form,
+        x,
+      ], { className: 'gate', cancel });
+      if (LT.config.test) ov.dataset.answer = String(LT.config.parentPassword); // Tests: nur Hilfe zum Eintippen, die Prüfung bleibt die echte
+      const lock = () => {
+        const left = gateLocked() - Date.now();
+        const on = left > 0;
+        input.disabled = okBtn.disabled = eye.disabled = on;
+        wait.hidden = !on;
+        ov.classList.toggle('is-locked', on);
+        if (on) {
+          const sec = Math.ceil(left / 1000);
+          wait.querySelector('.gate-wait-text').textContent = `Zu viele Versuche. Bitte noch ${sec} ${sec === 1 ? 'Sekunde' : 'Sekunden'} warten.`;
+          msg.textContent = '';
+          clearTimeout(lockTimer);
+          lockTimer = setTimeout(lock, Math.min(1000, left));
+        } else if (wait.dataset.on) {
+          msg.textContent = 'Die Sperre ist vorbei. Du kannst es noch einmal versuchen.';
+          try { input.focus({ preventScroll: true }); } catch (e) { /* egal */ }
+        }
+        wait.dataset.on = on ? '1' : '';
+      };
+      form.addEventListener('submit', (e) => {
+        e.preventDefault();
+        if (Date.now() < gateLocked()) return lock();
+        const typed = input.value.trim();
+        if (typed && typed === String(LT.config.parentPassword)) { gateFailsSet(0); finish(true); return; }
+        input.value = '';
+        UI.animate(input, 'shake');
+        const fails = gateFailsGet() + 1;
+        if (fails >= GATE_TRIES) { gateFailsSet(0); gateLockSet(Date.now() + gateLockMs()); lock(); return; }
+        gateFailsSet(fails);
+        const left = GATE_TRIES - fails;
+        msg.textContent = `Das Passwort stimmt nicht. Noch ${left} ${left === 1 ? 'Versuch' : 'Versuche'}.`;
+        input.focus({ preventScroll: true });
+      });
+      // Bildschirmtastatur: der Dialog bleibt erreichbar (Platz unter dem Feld, Feld sichtbar halten)
+      let kbOff = 0;
+      const reveal = () => { if (document.activeElement === input) { try { input.scrollIntoView({ block: 'nearest', behavior: 'auto' }); } catch (e) { /* egal */ } } };
+      input.addEventListener('focus', () => { clearTimeout(kbOff); ov.classList.add('kb'); setTimeout(reveal, 250); });
+      input.addEventListener('blur', () => { clearTimeout(kbOff); kbOff = setTimeout(() => ov.classList.remove('kb'), 400); });
+      if (window.visualViewport) window.visualViewport.addEventListener('resize', reveal);
+      lock();
+      if (opts.say && LT.speech) LT.speech.say(opts.say);
+      if (!input.disabled) { try { input.focus({ preventScroll: true }); } catch (e) { /* egal */ } }
+    });
+  };
+
   /** Eigene Rückfrage statt confirm()/alert(): diese werden in eingebetteten
       Ansichten (z. B. Chrome im iframe) oft stillschweigend unterdrückt.
       Liefert ein Promise<boolean>. Ohne `no` ist es ein reiner Hinweis. */
@@ -395,7 +522,7 @@
       b.addEventListener('click', (e) => {
         e.stopPropagation();
         e.preventDefault();
-        LT.speech.say(opts.say);
+        LT.speech.say(opts.say, { force: true });
       });
       t.appendChild(b);
     }
@@ -407,7 +534,7 @@
     return el('button.btn-round' + (cls ? '.' + cls : ''), {
       'aria-label': 'Nochmal hören',
       title: 'Nochmal hören',
-      on: { click: () => { const t = typeof getText === 'function' ? getText() : getText; if (t) LT.speech.say(t); } },
+      on: { click: () => { const t = typeof getText === 'function' ? getText() : getText; if (t) LT.speech.say(t, { force: true }); } },
     }, U.emoji('🔊'));
   };
 
@@ -512,7 +639,7 @@
     if (ctl && t.contains(ctl) && ctl !== t) return;
     if (t.matches('button') || !UI.onMascotTap) return;
     if (LT.sfx) LT.sfx.play('pop');
-    UI.onMascotTap();
+    LT.speech.forced(() => UI.onMascotTap());
   });
 
   LT.ui = UI;

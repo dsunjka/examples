@@ -117,8 +117,8 @@ module.exports = async function profilesUi(env) {
     await page.evaluate(async () => {
       const ov = document.querySelector('.overlay.gate');
       const ans = ov.dataset.answer;
-      ans.split('').forEach((d) => Array.from(ov.querySelectorAll('.keypad button')).find((b) => b.textContent === d).click());
-      Array.from(ov.querySelectorAll('.keypad button')).find((b) => b.textContent === 'OK').click();
+      ov.querySelector('.gate-input').value = ans;
+      ov.querySelector('.gate-form').dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
     });
     await page.evaluate(() => LT.app.showParents('settings'));
     const q = (sel) => page.$(sel);

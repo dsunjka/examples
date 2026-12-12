@@ -867,29 +867,6 @@ body:not(.w3d-flo) .mascot::before {
 
 /* Rückfrage und Eltern-Schranke */
 .ask-text { font-family: var(--font-ui); font-size: 18px; color: var(--ink); }
-.gate-display {
-  font-family: var(--font-display);
-  font-weight: 600;
-  min-width: 180px;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  padding: 4px 18px;
-  border-radius: 18px;
-  background: #eef1f9;
-  box-shadow: inset 0 3px 6px rgba(29, 37, 80, 0.12);
-}
-.keypad button {
-  font-family: var(--font-display);
-  font-weight: 600;
-  color: var(--ink);
-  border-radius: 20px;
-  background: radial-gradient(90% 60% at 50% 8%, #ffffff 0%, rgba(255, 255, 255, 0) 70%), linear-gradient(180deg, #ffffff 0%, #eef2fb 100%);
-  box-shadow: inset 0 -3px 0 rgba(29, 37, 80, 0.06), 0 5px 0 var(--edge-dark), 0 12px 16px -10px rgba(29, 37, 80, 0.5);
-  transition: transform 0.15s var(--spring), box-shadow 0.12s;
-}
-.keypad button:active { transform: translateY(4px); box-shadow: 0 1px 0 var(--edge-dark), 0 4px 8px -4px rgba(29, 37, 80, 0.4); }
-.keypad button:last-child { color: #fff; background: linear-gradient(180deg, #45d58a, #22b26b); box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.4), 0 5px 0 #178a4e, 0 12px 16px -10px rgba(29, 37, 80, 0.5); }
 
 /* Kleine Hinweise */
 .toast {
@@ -1294,23 +1271,12 @@ body:not(.w3d) .parents > .content { background: linear-gradient(180deg, rgba(24
   .round-end .panel:has(> div > .sticker-reveal) > :is(.round-stars, p) { grid-column: 1; }
   .round-end .panel > div:has(> .sticker-reveal) { grid-column: 2; grid-row: 2 / span 2; }
 
-  /* Eltern-Schranke: Aufgabe links, Ziffernblock rechts (untereinander lagen
-     die unteren Tasten und „Abbrechen“ außer Sicht) */
-  .overlay.gate .panel {
-    display: grid;
-    grid-template-columns: auto auto;
-    grid-template-rows: auto auto auto 1fr;
-    align-items: center;
-    column-gap: 24px;
-    padding: 14px 22px;
-    max-width: min(640px, 100%);
-  }
-  .overlay.gate .panel > :not(.keypad) { grid-column: 1; }
-  .overlay.gate .panel > h2 { margin: 0 0 4px; }
-  .overlay.gate .panel > p { margin: 0 0 6px; }
-  .overlay.gate .panel > .actions { margin-top: 10px; align-self: start; }
-  .overlay.gate .keypad { grid-column: 2; grid-row: 1 / -1; margin: 0; grid-template-columns: repeat(3, 62px); gap: 8px; }
-  .overlay.gate .keypad button { height: clamp(48px, 14vh, 60px); }
+  /* Eltern-Passwort (Handy quer): kompakt – Überschrift und Text schmal, Feld + Knöpfe nebeneinander (die Bildschirmtastatur nimmt
+     im Querformat fast die ganze Höhe; der Dialog ist scrollbar und das Feld wird sichtbar gehalten) */
+  .overlay.gate .panel { padding: 10px 18px 12px; max-width: min(560px, 100%); }
+  .overlay.gate .panel > h2 { margin: 0 0 2px; font-size: 20px; }
+  .overlay.gate .panel > p { margin: 0 0 4px; font-size: 15px; }
+  .overlay.gate .gate-form .actions { margin-top: 8px; gap: 10px; }
   /* Bewegungspause: Tier etwas kleiner, damit „Fertig – weiter!“ ganz zu sehen ist */
   .panel:has(> .break-emoji) { padding-top: 14px; padding-bottom: 16px; }
   .break-emoji { font-size: clamp(56px, 16vh, 72px); }
@@ -1533,9 +1499,39 @@ body.no-bubble .mascot.talking .mascot-waves {
   background: #fff;
   box-shadow: 0 3px 0 var(--edge-dark, #c9cfe0), 0 8px 14px -6px rgba(29, 37, 80, 0.4);
 }
-.gate-wait { font-size: 48px; text-align: center; animation: spark 1.6s ease-in-out infinite; }
 .gate-wait[hidden] { display: none; }
-.overlay.gate.is-locked .keypad { opacity: 0.35; }
+.overlay.gate.is-locked .gate-field { opacity: 0.4; }
+
+/* Eltern-Passwort (LT.ui.askPassword): Feld ≥ 16 px (iOS zoomt sonst beim Fokus), große Berührungsziele, Platz für die Bildschirmtastatur */
+.overlay.gate .panel { max-width: min(460px, 100%); max-height: 100dvh; max-height: calc(100dvh - 24px); overscroll-behavior: contain; -webkit-overflow-scrolling: touch; }
+.overlay.gate .gate-text { font-family: var(--font-ui); font-size: 17px; margin: 4px 0 10px; }
+.gate-form { margin: 0; }
+.gate-field { display: flex; align-items: stretch; gap: 8px; justify-content: center; margin: 6px 0 4px; }
+.gate-input {
+  flex: 1 1 auto; min-width: 0; max-width: 300px; min-height: 52px; padding: 8px 16px;
+  font-family: var(--font-ui); font-size: 20px; letter-spacing: 0.04em; text-align: center;
+  color: var(--ink); background: #eef1f9; border: 2px solid transparent; border-radius: 16px;
+  box-shadow: inset 0 3px 6px rgba(29, 37, 80, 0.12);
+  -webkit-appearance: none; appearance: none;
+}
+.gate-input:focus { outline: none; border-color: #4a90e2; background: #fff; }
+.gate-eye { flex: 0 0 auto; width: 52px; min-height: 52px; border: 0; border-radius: 16px; font-size: 24px; cursor: pointer; background: #fff; box-shadow: 0 3px 0 var(--edge-dark, #c9cfe0), 0 8px 14px -8px rgba(29, 37, 80, 0.4); -webkit-tap-highlight-color: transparent; }
+.gate-eye[aria-pressed="true"] { background: #fff3c4; }
+.gate-msg { min-height: 1.4em; margin: 4px 0 0; font-family: var(--font-ui); font-size: 15px; color: #c2414b; }
+.gate-wait { display: flex; align-items: center; justify-content: center; gap: 10px; font-family: var(--font-ui); font-size: 17px; font-weight: 600; text-align: center; animation: none; margin: 4px 0; }
+.gate-wait .emoji { font-size: 34px; animation: spark 1.6s ease-in-out infinite; }
+.overlay.gate .gate-form .actions .p-btn { min-width: 120px; min-height: 48px; font-size: 17px; }
+/* Bildschirmtastatur offen (iPad/iPhone): unter dem Dialog Platz lassen, damit er sich über die Tastatur schieben lässt */
+.overlay.gate.kb { align-items: flex-start; padding-bottom: 0; }
+.overlay.gate.kb .panel { margin-bottom: 45vh; }
+@media (prefers-reduced-motion: reduce) { .gate-wait .emoji { animation: none; } }
+
+/* „Heute mehr Zeit“ (Eltern): große Knöpfe */
+.overlay.more-time .panel { max-width: min(480px, 100%); }
+.more-time-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 12px 0 4px; }
+.more-time-opt { min-height: 56px; font-size: 18px; padding: 10px 12px; }
+.more-time-opt.light { grid-column: 1 / -1; }
+@media (max-width: 380px) { .more-time-grid { grid-template-columns: 1fr; } }
 
 /* Sticker-Album: Sternenleiste und Themen-Symbole zum Antippen */
 .album-stars { appearance: none; border: 0; background: rgba(255, 255, 255, 0.75); border-radius: 999px; padding: 4px 12px; display: inline-flex; align-items: center; gap: 4px; cursor: pointer; font-size: clamp(22px, 3.6vmin, 30px); line-height: 1; }

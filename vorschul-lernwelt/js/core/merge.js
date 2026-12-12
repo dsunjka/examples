@@ -244,6 +244,13 @@
     try { const P = root.LT && root.LT.progress; if (P && Number(P[key]) > 0) return Number(P[key]); } catch (e) { /* egal */ }
     return dflt;
   }
+  /** Obergrenze der Lerninhalte EINES Spiels: Parameter o.itemMax, sonst LT.progress.itemMax(Spiel) (def.itemMax, bis 500), sonst wie oben. */
+  function itemLimit(o, game) {
+    const v = o && Number(o.itemMax);
+    if (v > 0) return v;
+    try { const P = root.LT && root.LT.progress; if (P && typeof P.itemMax === 'function') { const n = Number(P.itemMax(game)); if (n > 0) return n; } } catch (e) { /* egal */ }
+    return limitOf(o, 'itemMax', 'ITEM_MAX', 200);
+  }
   function mergeItems(a, b, o) {
     const out = {};
     union(a, b).forEach((game) => {
@@ -252,7 +259,7 @@
       const m = {};
       union(ga, gb).forEach((k) => put(m, k, mergeItem(ga[k], gb[k])));
       const keys = Object.keys(m);
-      const max = limitOf(o, 'itemMax', 'ITEM_MAX', 200);
+      const max = itemLimit(o, game);
       if (keys.length > max) {
         keys.sort((x, y) => num(m[y].b) - num(m[x].b) || num(m[x].t) - num(m[y].t) || cmpStr(x, y));
         keys.slice(0, keys.length - max).forEach((k) => delete m[k]);
@@ -369,6 +376,32 @@
   const minNonEmpty = (x, y) => (x && y ? Math.min(x, y) : x || y || 0);
 
   /** Zwei Profile zusammenführen. */
+  /* ---------------- Klasse 4: Fertigkeiten (profile.k4.skills, siehe js/games/klasse4/_k4.js) ---------------- */
+  /** Eine Fertigkeit { lv, n, ok, streak, t, due?, rep? }: die jüngere Änderung (t) gewinnt Stufe, Serie und Wiederholung;
+      bei gleichem t entscheidet der Inhalt dieser Felder (kanonisch, symmetrisch + assoziativ); n und ok sind Zähler (Maximum). */
+  function skillCore(s) { return canon({ lv: s.lv, streak: s.streak, due: s.due, rep: s.rep }); }
+  function mergeSkill(x, y) {
+    if (!isObj(x)) return clone(y);
+    if (!isObj(y)) return clone(x);
+    const c = cmpNum(num(x.t), num(y.t)) || cmpStr(skillCore(x), skillCore(y));
+    const out = clone(c >= 0 ? x : y);
+    out.n = Math.max(num(x.n), num(y.n));
+    out.ok = Math.max(num(x.ok), num(y.ok));
+    out.t = Math.max(num(x.t), num(y.t));
+    if (has(x, 'mx') || has(y, 'mx')) out.mx = Math.max(num(x.mx), num(y.mx)); // höchste erreichte Stufe: Maximum
+    return out;
+  }
+  function mergeK4(a, b) {
+    if (!isObj(a)) return clone(b);
+    if (!isObj(b)) return clone(a);
+    const out = deep(a, b); // unbekannte Felder (v …) wie üblich
+    const sk = {};
+    union(a.skills, b.skills).forEach((k) => put(sk, k, mergeSkill(isObj(a.skills) ? a.skills[k] : undefined, isObj(b.skills) ? b.skills[k] : undefined)));
+    out.skills = sk;
+    return out;
+  }
+  M.k4 = mergeK4;
+
   M.profile = function (a, b, o) {
     if (!isObj(a)) return clone(b);
     if (!isObj(b)) return clone(a);
@@ -412,16 +445,31 @@
     if (has(a, 'daily') || has(b, 'daily')) {
       const d = {};
       union(a.daily, b.daily).forEach((k) => put(d, k, Math.max(num(isObj(a.daily) ? a.daily[k] : 0), num(isObj(b.daily) ? b.daily[k] : 0))));
-      const ks = Object.keys(d).sort();
-      while (ks.length > 60) delete d[ks.shift()];
       out.daily = d;
     }
+    // Tageszeit je Schreiber (Tab/Gerät): Zähler mit Maximum je Schreiber, Summe = Zeit aller Geräte (zwei Geräte am selben Tag ergeben 40 + 45 = 85 Minuten, nicht 45)
+    if (has(a, 'dailyDev') || has(b, 'dailyDev')) {
+      const dd = {};
+      union(a.dailyDev, b.dailyDev).forEach((day) => {
+        const x = isObj(a.dailyDev) && isObj(a.dailyDev[day]) ? a.dailyDev[day] : {}, y = isObj(b.dailyDev) && isObj(b.dailyDev[day]) ? b.dailyDev[day] : {};
+        const w = {};
+        union(x, y).forEach((k) => put(w, k, Math.max(num(x[k]), num(y[k]))));
+        put(dd, day, w);
+      });
+      const days = Object.keys(dd).sort();
+      while (days.length > 14) delete dd[days.shift()];
+      out.dailyDev = dd;
+      const d = isObj(out.daily) ? out.daily : (out.daily = {});
+      Object.keys(dd).forEach((day) => { const sum = Object.keys(dd[day]).reduce((t, k) => t + dd[day][k], 0); if (sum > num(d[day])) d[day] = sum; });
+    }
+    if (isObj(out.daily)) { const ks = Object.keys(out.daily).sort(); while (ks.length > 60) delete out.daily[ks.shift()]; }
     if (has(a, 'adventure') || has(b, 'adventure')) out.adventure = mergeAdventure(a.adventure, b.adventure);
     if (has(a, 'once') || has(b, 'once')) out.once = mergeOnce(a.once, b.once);
     // Freischaltung
     if (has(a, 'unlocked') || has(b, 'unlocked')) out.unlocked = mergeUnlockMap(a.unlocked, b.unlocked);
     if (has(a, 'unlockSeen') || has(b, 'unlockSeen')) out.unlockSeen = mergeUnlockMap(a.unlockSeen, b.unlockSeen);
     if (has(a, 'unlockQueue') || has(b, 'unlockQueue')) out.unlockQueue = mergeQueue(a.unlockQueue, b.unlockQueue, out.unlockSeen);
+    if (has(a, 'k4') || has(b, 'k4')) out.k4 = mergeK4(a.k4, b.k4);
     // Runden-Journal
     if (has(a, 'round') || has(b, 'round')) { const r = mergeRound(a.round, b.round); if (r === undefined) delete out.round; else out.round = r; }
     return out;
@@ -676,12 +724,18 @@
           if (isObj(y) && (!geq(x.rounds, y.rounds) || !geq(x.tasks, y.tasks) || !geq(x.maxLevelReached, y.maxLevelReached))) return false;
         }
       }
+      if (isObj(q.k4) && isObj(q.k4.skills)) {
+        for (const k of Object.keys(q.k4.skills)) {
+          const x = isObj(p.k4) && isObj(p.k4.skills) ? p.k4.skills[k] : null, y = q.k4.skills[k];
+          if (!isObj(x) || (isObj(y) && (!geq(x.n, y.n) || !geq(x.ok, y.ok)))) return false;
+        }
+      }
       if (isObj(q.vocab) && keysOf(p.vocab).length < limitOf(null, 'vocabMax', 'VOCAB_MAX', 1500) && !subset(q.vocab, p.vocab)) return false;
       if (isObj(q.items)) {
         for (const g of Object.keys(q.items)) {
           const mg = isObj(p.items) ? p.items[g] : null;
           if (!isObj(mg)) return false;
-          if (keysOf(mg).length < limitOf(null, 'itemMax', 'ITEM_MAX', 200) && !subset(q.items[g], mg)) return false;
+          if (keysOf(mg).length < itemLimit(null, g) && !subset(q.items[g], mg)) return false;
         }
       }
     }
@@ -712,7 +766,7 @@
 
   /* ---------------- Fingerabdruck für „hat sich etwas geändert?“ ---------------- */
   /** Teile des Profils, die den Abgleich nicht auslösen sollen (Tageszeit, Runden-Journal, Zeitstempel). */
-  M.SIG_SKIP = ['savedAt', 'daily', 'round'];
+  M.SIG_SKIP = ['savedAt', 'daily', 'dailyDev', 'round'];
   M.sigText = function (keys) {
     const k = {};
     Object.keys(keys || {}).sort().forEach((key) => {

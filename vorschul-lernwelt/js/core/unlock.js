@@ -17,6 +17,8 @@
      U5  Lernstufe „Klasse 1“: alle Kita-Spiele frei (Inseln ohne grade, ohne Kino).
          Schul-Inseln und Kino kommen weiter über Teil 2. Eine Sammelfeier ('stage').
      U6  Elternschalter settings.unlockAll: alles frei (🌱-Hinweise gelten wieder).
+     U8  Lernstufe „Klasse 4“ (Rang 2, im Gesamtplan „U6“): alle Spiele mit grade:4 sind frei (kein Reise-Pfad, keine Nebelinsel, keine Feier;
+         die Kita-/Klasse-1-Spiele gelten wie bei Rang 1 als frei, die Inseln blendet der Bereichsfilter LT.stageShows aus).
      U7  Testmodus (?test): unlockAll und kein previewTap als Standard; &unlock=real
          schaltet das echte Modell ein, &preview=1 die Zwei-Tipp-Vorschau.
 
@@ -49,6 +51,8 @@
   const R = () => LT.reise;
   const settings = () => prof().settings || {};
   const now = () => Date.now();
+  /** Rang der Lernstufe (vorschule 0, klasse1 1, klasse4 2): alle Stufen-Prüfungen laufen über LT.progress.stageRank. */
+  const rank = () => P().stageRank();
 
   /** Kita-Insel: ohne grade, nicht das Kino, nicht Flos Insel. */
   const isKita = (areaId) => {
@@ -56,6 +60,8 @@
     return !!a && !a.grade && a.id !== 'kino';
   };
   const areaOf = (gameId) => (LT.games[gameId] ? LT.games[gameId].area : null);
+  /** Klassenstufe der Insel eines Spiels (grade der Insel, def.grade des Spiels hat Vorrang; 0 = Kita). */
+  const gradeOf = (gameId) => { const g = LT.games[gameId]; if (!g) return 0; if (g.grade) return g.grade; const a = LT.areaById(g.area); return (a && a.grade) || 0; };
   const allGames = () => (LT.gameOrder || Object.keys(LT.games)).filter((id) => LT.games[id]);
   const allIslands = () => LT.areas.map((a) => a.id);
 
@@ -105,7 +111,9 @@
     if (r && r.doneGames) r.doneGames().forEach((id) => { if (LT.games[id]) out.add(id); });
     Object.keys(GRANT_WITH).forEach((g) => { if (LT.games[g] && out.has(GRANT_WITH[g])) out.add(g); });
     Object.keys(GRANT_CHAPTER).forEach((g) => { if (LT.games[g] && r && r.chapterDone && r.chapterDone(GRANT_CHAPTER[g])) out.add(g); });
-    if (settings().stage === 'klasse1') allGames().forEach((id) => { if (isKita(areaOf(id))) out.add(id); });
+    if (rank() >= 1) allGames().forEach((id) => { if (isKita(areaOf(id))) out.add(id); });
+    // U8: Klasse 4 – alle Spiele der K4-Bereiche (grade:4) sind frei
+    if (rank() >= 2) allGames().forEach((id) => { if (gradeOf(id) === 4) out.add(id); });
     return out;
   }
 
@@ -131,7 +139,7 @@
       Object.keys(st.unlocked.games).forEach((id) => { const a = areaOf(id); if (a) st.unlocked.islands[a] = st.unlocked.islands[a] || t; });
       if (openIslandsReal().length >= 3) st.unlocked.flags.adventure = st.unlocked.flags.adventure || t;
       if (R().part1Done && R().part1Done()) st.unlocked.flags.part2 = st.unlocked.flags.part2 || t;
-      if (settings().stage === 'klasse1') st.unlocked.flags.stage = st.unlocked.flags.stage || t;
+      if (rank() >= 1) st.unlocked.flags.stage = st.unlocked.flags.stage || t;
       ['games', 'islands', 'flags'].forEach((k) => { Object.keys(st.unlocked[k]).forEach((id) => { st.unlockSeen[k][id] = st.unlockSeen[k][id] || t; }); });
       st.unlockQueue = [];
       st.unlockVersion = VERSION;
@@ -142,7 +150,7 @@
 
   function openIslandsReal() {
     const st = state();
-    return allIslands().filter((a) => a !== 'hub' && st.unlocked.islands[a]);
+    return allIslands().filter((a) => a !== 'hub' && st.unlocked.islands[a] && LT.areaShown(a));
   }
 
   const U = {};
@@ -163,12 +171,13 @@
 
   U.isGameOpen = function (id) {
     if (!LT.games[id]) return false;
+    if (!LT.gameShown(id)) return false; // Bereichsfilter „stages“: für diese Lernstufe ausgeblendet (nicht gesperrt)
     if (U.all()) return true;
     return !!ensure().unlocked.games[id];
   };
   U.isIslandOpen = function (areaId) {
     if (areaId === 'hub') return true;
-    if (!LT.areaById(areaId)) return false;
+    if (!LT.areaById(areaId) || !LT.areaShown(areaId)) return false;
     if (U.all()) return true;
     return !!ensure().unlocked.islands[areaId];
   };
@@ -180,13 +189,13 @@
   };
   /** Offene Inseln (ohne Flos Insel) in Karten-Reihenfolge. */
   U.openIslands = function () {
-    if (U.all()) return allIslands().filter((a) => a !== 'hub');
+    if (U.all()) return allIslands().filter((a) => a !== 'hub' && LT.areaShown(a));
     ensure();
     return openIslandsReal();
   };
   /** U3: die eine Nebelinsel (oder null). */
   U.fogIsland = function () {
-    if (U.all()) return null;
+    if (U.all() || rank() >= 2) return null; // Klasse 4: kein Reise-Pfad, keine Nebelinsel
     const st = ensure();
     const r = R();
     const school = r.schoolUnlocked ? r.schoolUnlocked() : false;
@@ -212,6 +221,7 @@
     return null;
   };
   U.islandState = function (areaId) {
+    if (areaId !== 'hub' && !LT.areaShown(areaId)) return 'hidden'; // Lernstufe: ausgeblendet
     if (U.isIslandOpen(areaId)) return 'open';
     return U.fogIsland() === areaId ? 'fog' : 'hidden';
   };
@@ -269,7 +279,8 @@
     const pendingIslands = new Set(st.unlockQueue.filter((q) => q.kind === 'island').map((q) => q.id));
     const before = new Set(Object.keys(st.unlocked.islands));
     const advBefore = openIslandsReal().length >= 3;
-    const stageNow = settings().stage === 'klasse1' && !st.unlocked.flags.stage;
+    const stageNow = rank() >= 1 && !st.unlocked.flags.stage;
+    const quiet = silent || rank() >= 2; // Klasse 4: nichts feiern (keine Kleinkind-Feier „Teil eins offen“), alles gilt sofort als gesehen
     const fresh = byOrder(Array.from(computeGames()).filter((id) => !st.unlocked.games[id]));
     fresh.forEach((id) => {
       st.unlocked.games[id] = t;
@@ -287,11 +298,11 @@
     if (stageNow) {
       // U5: Sammelfeier statt vieler Einzelfeiern – alles dadurch Neue gilt als vorgestellt
       st.unlocked.flags.stage = t;
-      if (!silent) push({ kind: 'stage', id: 'klasse1', islands: out.islands.slice(), games: out.games.slice() });
+      if (!quiet) push({ kind: 'stage', id: 'klasse1', islands: out.islands.slice(), games: out.games.slice() });
       out.games.forEach((id) => seen('game', id));
       out.islands.forEach((id) => seen('island', id));
       seen('stage');
-    } else if (silent) {
+    } else if (quiet) {
       out.games.forEach((id) => seen('game', id));
       out.islands.forEach((id) => seen('island', id));
     } else {
@@ -306,11 +317,11 @@
     // Tagesabenteuer (ab 3 offenen Inseln) und Teil 2 (für die Vorschul-Stufe nach Teil 1)
     if (!st.unlocked.flags.adventure && openIslandsReal().length >= 3) {
       st.unlocked.flags.adventure = t;
-      if (silent || advBefore) seen('adventure'); else push({ kind: 'adventure', id: 'adventure' });
+      if (quiet || advBefore) seen('adventure'); else push({ kind: 'adventure', id: 'adventure' });
     }
     if (!st.unlocked.flags.part2 && R().part1Done && R().part1Done()) {
       st.unlocked.flags.part2 = t;
-      if (silent || settings().stage === 'klasse1') seen('part2'); else push({ kind: 'part2', id: 'schule' });
+      if (quiet || rank() >= 1) seen('part2'); else push({ kind: 'part2', id: 'schule' });
     }
     if (out.games.length || out.islands.length || out.items.length || stageNow) {
       P().save(true);
@@ -368,8 +379,8 @@
 
   /** Für den Elternbereich: „17 von 80 Spielen, 7 von 11 Inseln“. */
   U.stats = function () {
-    const games = allGames();
-    const isl = allIslands().filter((a) => a !== 'hub');
+    const games = allGames().filter((id) => LT.gameShown(id)); // nur, was die Lernstufe zeigt
+    const isl = allIslands().filter((a) => a !== 'hub' && LT.areaShown(a));
     return {
       games: games.filter((id) => U.isGameOpen(id)).length,
       gamesTotal: games.length,
