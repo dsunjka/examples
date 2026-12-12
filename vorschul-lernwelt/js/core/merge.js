@@ -40,12 +40,13 @@
          (bei gleichzeitigem Spielen ohne Buch geht der kleinere Beitrag verloren, bis beide Geräte aktualisiert sind).
        - Setzen die Eltern die Sterne von Hand HÖHER, gilt das als neue Basis; ein Absenken hält nur auf diesem Gerät
          (ein anderes Gerät mit höherem Stand bringt den Wert zurück – Zähler sinken nie).
-       - Zwei Tabs im selben Browser teilen die Geräte-Id, haben aber je einen eigenen Platz im Buch (<Geräte-Id>.<Platz>, Web-Lock je
-         Platz, siehe LT.progress.tabId): jeder Schlüssel hat genau EINEN Schreiber, beim Zusammenführen gilt je Schlüssel das Maximum –
-         zwei Tabs überschreiben sich nie und nichts wird doppelt gezählt (auch dann nicht, wenn ein Tab einen älteren Stand überschrieben
-         hat). Nur Schlüssel OHNE Platz (Fallback ohne Web-Locks, 17. gleichzeitiger Tab, Stände der Vorversion) teilen sich mehrere Tabs:
-         dort kennt LT.store den gemeinsamen Vorgänger (zuletzt gelesen/geschrieben, o.base) und addiert die Zuwächse beider Tabs.
-         Ohne Vorgänger (Konto) gilt immer das Maximum – nie zu viel gezählt.
+       - Zwei Tabs im selben Browser teilen die Geräte-Id, haben aber je einen eigenen Schlüssel im Buch (<Geräte-Id>.<Platz 0–f> per Web-Lock,
+         oder <Geräte-Id>.r<Zufall> für einen Tab ohne Platz: ohne Web-Locks, abgelehnter Lock, 17. Tab; siehe LT.progress.tabId): jeder solche
+         Schlüssel (er enthält einen Punkt) hat genau EINEN Schreiber, beim Zusammenführen gilt je Schlüssel das Maximum – zwei Tabs überschreiben
+         sich nie und nichts wird doppelt gezählt (auch dann nicht, wenn ein Tab einen älteren Stand überschrieben hat). Nur Schlüssel OHNE Punkt
+         (= die Geräte-Id allein: Bücher alter App-Versionen, in denen sich mehrere Tabs eines Geräts einen Schlüssel teilten) behandelt die
+         Summenregel: dort kennt LT.store den gemeinsamen Vorgänger (zuletzt gelesen/geschrieben, o.base) und addiert die Zuwächse beider Tabs.
+         Ohne Vorgänger (Konto) gilt immer das Maximum – nie zu viel gezählt. Die neue App schreibt nie mehr einen Schlüssel ohne Punkt.
        - Das Buch wächst mit jedem neuen Gerät/Platz um einen Schlüssel (ein Browser mit geleertem Speicher gilt je Sitzung als neues Gerät).
          Es wird bewusst NICHT kompaktiert: ein Falten alter Schlüssel in eine Sammelposition ließe sich zwischen Geräten, die noch die
          Einzelschlüssel kennen, nicht ohne Doppelzählung zusammenführen (Sicherheit vor Größe, siehe README).
@@ -127,7 +128,7 @@
     return { b, d, has: !!l };
   }
   M.ledgerOf = ledgerOf;
-  /** Hat dieser Beitragsbuch-Schlüssel genau einen Schreiber? <Gerät>.<Platz> (Platz = Web-Lock des Tabs): ja → nur Maximum. */
+  /** Hat dieser Beitragsbuch-Schlüssel genau einen Schreiber? <Gerät>.<Platz> bzw. <Gerät>.r<Zufall> (je Tab): ja → nur Maximum. Ohne Punkt = altes Buchformat. */
   const soleWriter = (k) => k.indexOf('.') >= 0;
   M.soleWriter = soleWriter;
   const ledgerTotal = (l) => Object.keys(l.d).reduce((s, k) => s + l.d[k], l.b);
@@ -141,9 +142,10 @@
     union(la.d, lb.d).forEach((k) => {
       const xa = la.d[k] || 0, xb = lb.d[k] || 0;
       let v = Math.max(xa, xb);
-      // Summenregel nur für Schlüssel OHNE Tab-Platz (Fallback ohne Web-Locks, 17. Tab): dort schreiben mehrere Tabs denselben Schlüssel.
-      // Ein Schlüssel <Gerät>.<Platz> hat genau EINEN Schreiber (Web-Lock): beide Seiten zeigen Kopien desselben Beitrags, ein älterer
-      // Vorgänger (ein anderer Tab hat einen älteren Stand darübergeschrieben) würde ihn sonst doppelt zählen – dort gilt nur das Maximum.
+      // Summenregel nur für das ALTE Buchformat (Schlüssel = Geräte-Id ohne Punkt, mehrere Tabs einer alten App-Version schreiben ihn gemeinsam).
+      // Ein Schlüssel <Gerät>.<Platz oder Zufall> hat genau EINEN Schreiber (Web-Lock bzw. eigener Zufallsschlüssel): beide Seiten zeigen Kopien
+      // desselben Beitrags, ein älterer Vorgänger (ein anderer Tab hat einen älteren Stand darübergeschrieben) würde ihn sonst doppelt zählen –
+      // dort gilt nur das Maximum. Die neue App schreibt nie mehr einen Schlüssel ohne Punkt, auch ohne Web-Locks nicht.
       if (l0 && !soleWriter(k)) { const x0 = l0.d[k] || 0; if (xa > x0 && xb > x0) v = x0 + (xa - x0) + (xb - x0); }
       put(d, k, v);
     });

@@ -92,6 +92,9 @@
   const EXCLUDE = ['voiceName', 'naturalVoiceOn', 'cloudSync', 'profiles', 'profileActive', 'profileDevice', 'setupHints', 'deviceId'];
   const MARK = 'lt-cloud';
 
+  /** Dieser Tab wurde von einem anderen für ersetzt erklärt (Import, Zurücksetzen) und lädt neu: er schreibt weder lokal noch ins Konto. */
+  const storeReplaced = () => { try { return !!(LT.store.replaced && LT.store.replaced()); } catch (e) { return false; } };
+
   /* ---------------- Zustand ---------------- */
   const state = {
     phase: 'off', // off | loading | ok | anon | error | behind
@@ -211,6 +214,15 @@
     return stars + stations * 10 + stickers;
   }
   C._progress = progressValue;
+  /** Fingerabdruck eines Stand-Textes wie localSnapshot().sig (ohne Tageszeit): gleich bei gleichem Inhalt, egal wie die Spielzeituhr steht. '' wenn unlesbar. */
+  function payloadSig(payload) {
+    try {
+      const keys = JSON.parse(payload).keys;
+      if (!keys || typeof keys !== 'object') return '';
+      if (keys.profile && typeof keys.profile === 'object' && keys.profile.daily !== undefined) { keys.profile = Object.assign({}, keys.profile); delete keys.profile.daily; }
+      return hash53(JSON.stringify(keys));
+    } catch (e) { return ''; }
+  }
   /** Kurzdaten aus einem Stand-Text (für Kopf/Sicherheitskopie): { stars, progress } oder null. */
   function summarize(payload) {
     try { const k = JSON.parse(payload).keys || {}; return { stars: Math.max(0, Number((k.profile || {}).stars) || 0), progress: progressValue(k), name: String((k.profile || {}).name || '').slice(0, 20) }; } catch (e) { return null; }
@@ -245,8 +257,12 @@
   }
   function writeSync(hash, savedAt, sig) {
     const rep = replaceMode();
+    const cs = LT.store.get('cloudSync', null) || {};
     importing = true;
-    try { LT.store.set('cloudSync', Object.assign({ uid, hash, sig: sig || '', savedAt: savedAt || 0, t: Date.now() }, rep ? { replace: rep } : {})); } finally { importing = false; }
+    try {
+      LT.store.set('cloudSync', Object.assign({ uid, hash, sig: sig || '', savedAt: savedAt || 0, t: Date.now() },
+        rep ? { replace: rep, rt: Number(cs.rt) || 0 } : {}, wipePending() ? { wipe: Number(cs.wipe) || 1 } : {}));
+    } finally { importing = false; }
   }
   /* „Kerndokument ersetzen“ (nach Wiederherstellen einer Sicherheitskopie, Datei-Import, „Aus dem Konto laden“): überlebt das Neuladen und das
      Schließen des Tabs, weil es im Marker cloudSync steht (je Kind, nie in Sicherungsdateien). 'all' = der ganze Konto-Kern wird durch den
@@ -267,12 +283,37 @@
       const cs = LT.store.get('cloudSync', null) || {};
       const next = Object.assign({}, cs);
       if (uid) next.uid = uid;
-      if (mode) { next.replace = mode; if (mode === 'all') next.replHead = 1; } else delete next.replace;
-      if (!next.hash && !next.replace && !next.replHead) LT.store.remove('cloudSync'); else LT.store.set('cloudSync', next);
+      // rt = Zeitpunkt des Ersetzens: 'all' räumt nur Kerndokumente anderer Geräte ab, die NICHT NEUER sind (ein hängender Marker löscht nie später geschriebene Kerne)
+      if (mode) { next.replace = mode; next.rt = Date.now(); if (mode === 'all') next.replHead = 1; } else { delete next.replace; delete next.rt; }
+      if (!next.hash && !next.replace && !next.replHead && !next.wipe) LT.store.remove('cloudSync'); else LT.store.set('cloudSync', next);
     } catch (e) { /* egal */ } finally { importing = false; }
+    // Der Marker verlangt einen Durchlauf auch dann, wenn sich am Stand nichts geändert hat (identischer Import): sonst bliebe er für immer hängen
+    if (mode) { try { scheduleCore(); schedule(); } catch (e) { /* egal */ } }
+  }
+  /** Zeitpunkt (ms) des letzten ausdrücklichen Ersetzens; 0 = unbekannt (Marker ohne Zeitpunkt gilt dann nur wie 'own'). */
+  function replaceTime() {
+    try { const cs = LT.store.get('cloudSync', null); return cs && cs.replace ? Number(cs.rt) || 0 : 0; } catch (e) { return 0; }
   }
   /** Der lokale Stand wurde ausdrücklich durch einen anderen ersetzt (Datei-Import): auch das Kerndokument im Konto wird ersetzt, nicht zusammengeführt. */
   C.replaceCore = function () { if (C.available()) setReplaceMode('all'); };
+  /* Dritter Marker wipe: „Alles zurücksetzen“ gilt auch für das Konto. Er wird VOR dem lokalen Zurücksetzen gesetzt (LT.progress.reset) und erst gelöscht,
+     wenn das Konto wirklich geleert ist (Zweig 'wipe' in runSync entfernt cloudSync). Solange er steht, lädt und übernimmt NIEMAND (auch kein zweiter Tab
+     desselben Kindes nach dem Neuladen, auch nicht nach einem Netzfehler oder einem Neustart) den alten Konto-Stand: der nächste Abgleich (Start, live, push)
+     leert zuerst das Konto und macht dann normal weiter. Ein ausdrückliches „Aus dem Konto laden“ / „Wiederherstellen“ hebt ihn auf. */
+  function wipePending() {
+    try { const cs = LT.store.get('cloudSync', null); return !!(cs && cs.wipe && (!cs.uid || !uid || cs.uid === uid)); } catch (e) { return false; }
+  }
+  C.markWipe = function () {
+    if (!C.available()) return false;
+    importing = true;
+    try {
+      const cs = LT.store.get('cloudSync', null) || {};
+      const next = Object.assign({}, cs, { wipe: Date.now() });
+      if (uid) next.uid = uid;
+      LT.store.set('cloudSync', next);
+      return true;
+    } catch (e) { return false; } finally { importing = false; }
+  };
 
   /** Ein Abschnitt mit Zeitlimit; nach Ablauf gilt run.dead, und alles Weitere des Abschnitts bricht ab. */
   function timed(fn) {
@@ -427,13 +468,17 @@
     keep = keep || cfg.keepBackups;
     const docs = await listDocs(run, p).catch((e) => { if (run.dead) throw e; return null; });
     const heads = docs ? docs.filter((d) => /^backup-\d+$/.test(d.id)).sort((a, b) => a.id.localeCompare(b.id, 'en', { numeric: true })) : [];
-    if (heads.length && heads[heads.length - 1].data.hash === hash) return; // gleicher Stand schon gesichert
+    // Gleicher Stand schon gesichert (gleiche Prüfsumme oder gleicher Fingerabdruck ohne Tageszeit) – in den letzten 5 Kopien: ein wiederholter Import desselben
+    // Stands (oder derselbe Stand mit anderer Spielzeituhr) darf den Ring der 10 Kopien nicht mit Doppelten füllen und echte Kopien verdrängen
+    const sig = payloadSig(payload);
+    if (heads.slice(-5).some((h) => h.data.hash === hash || (sig && h.data.sig === sig))) return;
     const t = Date.now();
     const chunks = split(payload, cfg.chunkBytes);
     const ids = chunks.map((_, i) => 'b' + t + '-' + i);
     for (let i = 0; i < chunks.length; i++) await putDoc(run, ids[i], { i, s: chunks[i], t }, p);
     const sum = summarize(payload) || {};
     const head = { v: 1, kind, savedAt: savedAt || 0, hash, bytes: bytes(payload), parts: ids, writtenAt: t, stars: sum.stars, progress: sum.progress };
+    if (sig) head.sig = sig;
     if (kind === 'deleted' && sum.name) head.name = sum.name; // Name des gelöschten Kindes (für „Gelöschtes Kind wiederherstellen“)
     await putDoc(run, 'backup-' + t, head, p);
     stats.backups++;
@@ -569,12 +614,16 @@
     stats.syncs++;
     if (startedFresh === null) startedFresh = !!localSnapshot().fresh; // Zustand beim allerersten Abgleich
     if (!(await connect())) { if (mode === 'start' || mode === 'retry') setReg('none'); return state.phase; }
+    if (storeReplaced() && (mode === 'live' || mode === 'push' || mode === 'registry')) return state.phase; // veralteter Tab (lädt gleich neu): nichts mehr ins Konto
     if (mode === 'restore') return runRestore(arg);
     if (mode === 'start') setState({ phase: 'loading', message: '' });
     if (mode !== 'reset') await regPhase();
     if (mode === 'registry') { if (state.phase === 'loading') setState({ phase: 'ok', syncedAt: Date.now() }); return state.phase; }
     // Dieses Kind wurde (auf einem anderen Gerät) gelöscht: nichts mehr ins Konto schreiben
     if (LT.profiles && LT.profiles.isDeleted(myPid()) && !(LT.config.test && /[?&]profile=/.test(location.search))) { setState({ phase: 'ok', syncedAt: Date.now(), message: '' }); return 'ok'; }
+    // „Alles zurücksetzen“ ist noch nicht im Konto angekommen (Netz weg, anderer Tab war schneller): ZUERST das Konto leeren, dann normal weiter –
+    // sonst käme der alte Konto-Stand zurück (frisches lokales Profil + gefülltes Konto = Import)
+    if (mode !== 'reset' && mode !== 'import' && mode !== 'registry' && wipePending()) await runSync('reset');
     // Abschnitt 1: Konto lesen und entscheiden
     const plan = await timed(async (run) => {
       const local = localSnapshot();
@@ -640,7 +689,8 @@
       let pushed;
       await timed(async (run) => {
         // Ausdrückliches Ersetzen (Datei-Import, Wiederherstellen: Marker): der Konto-Stand geht verloren – vorher als Sicherheitskopie ablegen
-        if (!server.empty && server.payload && replaceHead()) await writeBackup(run, server.payload, server.meta.hash, server.meta.savedAt, 'server');
+        // (Nichts geht verloren, wenn der Konto-Stand dem lokalen gleicht – gleiche Prüfsumme oder gleicher Fingerabdruck: dann keine Kopie; writeBackup überspringt außerdem Stände, die schon unter den letzten Kopien liegen)
+        if (!server.empty && server.payload && replaceHead() && server.meta.hash !== local.hash && !(server.meta.sig && server.meta.sig === local.sig)) await writeBackup(run, server.payload, server.meta.hash, server.meta.savedAt, 'server');
         local = localSnapshot(); // inzwischen Gespieltes gleich mitnehmen
         pushed = await pushState(run, local, server.empty ? null : server.meta);
         await collectGarbage(run, pushed.ids);
@@ -794,8 +844,10 @@
   function applyState(data, stamp, sync) {
     importing = true;
     try {
+      // ERSETZEN: Marker vor dem ersten Schreiben (andere Tabs desselben Kindes laden neu), Schlüssel ohne Zusammenführen mit dem Arbeitsstand
+      try { if (LT.store.markReplaced) LT.store.markReplaced(); } catch (e) { /* egal */ }
       LT.store.keys().filter(included).forEach((k) => { if (!(k in data.keys)) LT.store.remove(k); });
-      Object.keys(data.keys).filter((k) => k !== 'profile' && included(k)).forEach((k) => LT.store.set(k, data.keys[k]));
+      Object.keys(data.keys).filter((k) => k !== 'profile' && included(k)).forEach((k) => LT.store.set(k, data.keys[k], { replace: true }));
       if (data.keys.profile) {
         const p = Object.assign({}, data.keys.profile, { savedAt: stamp });
         LT.progress.importJSON(JSON.stringify(p), { keepStamp: true });
@@ -967,7 +1019,8 @@
   const coreStrip = (c) => { if (!c || typeof c !== 'object') return c; const o = Object.assign({}, c); delete o.t; delete o.d; return o; };
   function localCoreKeys() { const k = {}; CORE_KEYS.forEach((key) => { const v = LT.store.get(key, null); if (v !== null && v !== undefined) k[key] = v; }); return k; }
   const localCore = () => LT.merge.coreBuild(localCoreKeys());
-  const coreDirty = () => !coreKnown || LT.merge.canon(localCore()) !== coreKnown.mine;
+  // Ein Ersetzen-Marker verlangt einen Durchlauf auch bei unverändertem Inhalt (identischer Import), sonst bliebe er hängen
+  const coreDirty = () => !coreKnown || LT.merge.canon(localCore()) !== coreKnown.mine || !!replaceMode();
   /** Kennung dieses Geräts (Browsers) für das eigene Kerndokument; bleibt über Neustarts gleich (höchstens cfg.keepCores Geräte-Dokumente). */
   const coreDev = () => { try { return LT.progress.deviceId(); } catch (e) { return device; } };
   const coreName = (id) => 'core/d/' + (id || coreDev());
@@ -993,6 +1046,7 @@
   function coreReady(allowFresh) {
     if (!started || !db || !base || importing) return false;
     if (state.phase === 'off' || state.phase === 'anon') return false;
+    if (wipePending() || storeReplaced()) return false; // Konto wird erst geleert (nie den alten Stand übernehmen) / dieser Tab ist veraltet und lädt gleich neu
     if (unconfirmedKid()) return false;
     if (LT.profiles && LT.profiles.isDeleted(myPid()) && !(LT.config.test && /[?&]profile=/.test(location.search))) return false;
     return !!allowFresh || !isFresh(localCoreKeys());
@@ -1006,7 +1060,11 @@
     const M = LT.merge;
     let adopted = false;
     await timed(async (run) => {
-      const mode = replaceMode(); // '' | 'own' | 'all' (überlebt das Neuladen)
+      let mode = replaceMode(); // '' | 'own' | 'all' (überlebt das Neuladen)
+      // 'all' ohne Zeitpunkt (Marker ohne rt) gilt nur wie 'own': nie Kerne anderer Geräte entfernen, deren Alter unbekannt ist
+      const rt = mode === 'all' ? replaceTime() : 0;
+      const markerMode = mode;
+      if (mode === 'all' && !rt) mode = 'own';
       const myId = coreDev();
       const docs = await listCores(run);
       coreCycles++;
@@ -1015,10 +1073,13 @@
       const others = docs.filter((d) => d.id !== myId);
       const own = docs.find((d) => d.id === myId);
       const ownRemote = own ? coreStrip(own.data) : null;
+      // 'all': nur Dokumente, die NICHT NEUER sind als das Ersetzen, gehören zum ersetzten Stand (werden nicht übernommen und gehen weg);
+      // ein später geschriebenes (anderes Gerät, nach dem Import weitergespielt) ist neuer Inhalt: übernehmen, nie löschen
+      const stale = (d) => mode === 'all' && num0(d.t) <= rt;
+      const keepOthers = others.filter((d) => !stale(d.data));
+      const keepLegacy = legacy && !stale(legacy) ? legacy : null;
       let remote = null;
-      if (mode !== 'all') {
-        others.map((d) => coreStrip(d.data)).concat(legacy ? [coreStrip(legacy)] : []).forEach((c) => { remote = remote ? M.coreMerge(remote, c) : c; });
-      }
+      keepOthers.map((d) => coreStrip(d.data)).concat(keepLegacy ? [coreStrip(keepLegacy)] : []).forEach((c) => { remote = remote ? M.coreMerge(remote, c) : c; });
       if (remote) {
         const part = M.coreToKeys(remote, catalog());
         const mine = localCoreKeys();
@@ -1048,9 +1109,16 @@
         stats.coreWrites = (stats.coreWrites || 0) + 1;
       }
       coreKnown = { mine: M.canon(mineNow), doc: out };
-      if (mode === 'all') { // ausdrücklich ersetzt: Dokumente anderer Geräte und das alte core gehen weg
-        for (const d of others) await delDoc(run, coreName(d.id));
-        if (legacy) await delDoc(run, 'core');
+      if (mode === 'all') { // ausdrücklich ersetzt: ältere Dokumente anderer Geräte und das alte core gehen weg
+        const gone = async (name) => { // unmittelbar vor dem Löschen noch einmal lesen: hat sein Gerät inzwischen weitergeschrieben, bleibt es
+          try {
+            const snap = await readDoc(run, name);
+            if (snap.exists && !stale(snap.data() || {})) return;
+            await delDoc(run, name);
+          } catch (e) { if (run.dead) throw e; }
+        };
+        for (const d of others) if (stale(d.data)) await gone(coreName(d.id));
+        if (legacy && !keepLegacy) await gone('core');
       } else if (others.length + 1 > cfg.keepCores) { // aufräumen NACH dem Übernehmen und dem eigenen Schreiben
         const old = others.slice().sort((a, b) => num0(a.data.t) - num0(b.data.t) || a.id.localeCompare(b.id)).slice(0, others.length + 1 - cfg.keepCores);
         const now = Date.now();
@@ -1066,10 +1134,13 @@
           } catch (e) { if (run.dead) throw e; }
         }
       }
-      if (mode) setReplaceMode('');
+      if (markerMode) setReplaceMode('');
     });
     stats.coreCycles = (stats.coreCycles || 0) + 1;
     if (adopted) schedule(); // der lokale Stand hat sich geändert: ganzer Stand folgt
+    // Start-Übernahme (frisches Gerät, Konto mit nur Kerndokumenten): ein schon gezeichneter Startbildschirm zeigt sonst „⭐ 0“ – neu zeichnen.
+    // Nur Weltkarte/Elternbereich: Titelbild (Tipp schaltet den Ton frei) und „Wer spielt?“ bleiben stehen, sie lesen den Stand beim Weitergehen
+    if (adopted && opts && opts.adopt) { try { const sc = LT.app && LT.app.screen; if (sc === 'home' || sc === 'parents') rebuild(); } catch (e) { /* egal */ } }
     return 'ok';
   }
   const num0 = (x) => { const v = Number(x); return isFinite(v) ? v : 0; };
@@ -1195,7 +1266,7 @@
     retryLane('core');
     retryLane('full');
   }
-  function dirty() { return !known || known.sig !== localSnapshot().sig || regDirty(); }
+  function dirty() { return !known || known.sig !== localSnapshot().sig || regDirty() || replaceHead() || wipePending(); }
   /** Ganzen Stand bald abgleichen: Wartezeit nach der letzten Änderung (debounceMs), spätestens aber maxWaitMs nach der ersten
       unabgeglichenen – Dauerereignisse (Spielzeituhr, Folge von Antworten) dürfen das Sichern nicht aushungern. */
   function schedule() {
@@ -1283,6 +1354,8 @@
     regState = 'pending'; regOk = false; setState({ phase: 'off', syncedAt: 0, message: '' });
   };
   C._decideLocal = localSnapshot;
+  /** Nur für Tests: eine Sicherheitskopie wie beim Ersetzen ablegen (mit der Dublettenprüfung von writeBackup). */
+  C._backup = (payload, kind) => connect().then(() => timed((run) => writeBackup(run, payload, hash53(payload), 0, kind || 'server')));
   C._known = () => known;
   C._core = { local: localCore, known: () => coreKnown, cycle: runCore };
 })();

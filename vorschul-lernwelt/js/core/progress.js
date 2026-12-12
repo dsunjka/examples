@@ -300,9 +300,10 @@
   /** Eine Aufgabe protokollieren. */
   P.recordTask = function (id, { firstTry, wrong }) {
     const rec = P.game(id);
-    rec.tasks++;
-    if (firstTry) rec.firstTry++;
-    rec.wrong += wrong || 0;
+    // Zähler erzwingen: ein importierter/zusammengeführter Stand mit Text oder null in einem Zähler ergäbe sonst „NaN“ oder „1undefined“ (und wäre danach nie wieder reparierbar)
+    rec.tasks = (Number(rec.tasks) || 0) + 1;
+    if (firstTry) rec.firstTry = (Number(rec.firstTry) || 0) + 1;
+    rec.wrong = (Number(rec.wrong) || 0) + (Number(wrong) || 0);
     // Runden-Journal (S4): jede Aufgabe steht sofort im Speicher – nach hartem Beenden zählt die Runde beim Neustart
     const r = P.profile.round;
     if (r && r.id === id && !r.done) { r.r.push(firstTry ? 1 : 0); r.t = Date.now(); }
@@ -517,47 +518,74 @@
     return (devId = v);
   };
   /**
-   * Kennung dieses TABS im Beitragsbuch (Sterne, Bonus-Sticker): Geräte-Id + ein Platz 0–f. Jeder gleichzeitig offene Tab des Browsers
-   * hat einen eigenen Platz (Web-Lock je Platz; der Tab merkt ihn sich in sessionStorage und behält ihn beim Neuladen), sein eigener
-   * Beitrag steht unter einem eigenen Schlüssel mit genau EINEM Schreiber – zwei Tabs überschreiben sich nie, beim Zusammenführen gilt
-   * je Schlüssel das Maximum (LT.merge), ein überschriebener Schreibvorgang heilt sich beim nächsten Abgleich (jeder Tab hält seinen
-   * Eintrag fest). Die Zahl der Schlüssel bleibt klein (höchstens 16 je Gerät, Plätze werden wiederverwendet).
-   * OHNE Platz (Schlüssel = Geräte-Id, wie die Vorversion): ohne Web-Locks (file://, Sandbox-Rahmen, alter Safari) und für einen 17. gleichzeitigen
-   * Tab. Dann teilen sich mehrere Tabs einen Schlüssel, und LT.merge addiert die Zuwächse über den gemeinsamen Vorgänger (LT.store.track).
+   * Kennung dieses TABS im Beitragsbuch (Sterne, Bonus-Sticker): Geräte-Id + Tab-Schlüssel. JEDER Tab hat einen eigenen Schlüssel mit genau EINEM
+   * Schreiber – zwei Tabs überschreiben sich nie, beim Zusammenführen gilt je Schlüssel das Maximum (LT.merge), ein überschriebener Schreibvorgang heilt
+   * sich beim nächsten Abgleich (jeder Tab hält seinen Eintrag fest). Es gibt zwei Arten von Schlüsseln, beide „Einzelschreiber“ (enthalten einen Punkt):
+   *   - Platz 0–f: per Web-Lock belegt (Lock je Platz), höchstens 16 gleichzeitig; ein neu geladener Tab behält ihn über sessionStorage,
+   *     Plätze werden wiederverwendet (das Buch bleibt klein).
+   *   - Zufallsschlüssel r<5 Zeichen>: für einen Tab OHNE Platz – ohne Web-Locks (file://, Sandbox-Rahmen, alter Safari), mit abgelehntem/fehlgeschlagenem
+   *     Lock oder als 17. gleichzeitiger Tab. Er wird in sessionStorage gehalten, ein neu geladener Tab nutzt also denselben (keine neue Zeile pro Neuladen).
+   *     Mit Web-Locks wird er zusätzlich per Lock gesichert (ein „Tab duplizieren“ kopiert sessionStorage: dann nimmt der Zweite einen neuen).
+   * Nie mehr teilen sich Tabs einen Schlüssel (früher: Schlüssel = Geräte-Id, Summenregel über den Vorgänger – verlor/verdoppelte im dichten Takt).
+   * Das Buch wächst nur um einen Schlüssel je neu geöffnetem Tab OHNE Platz (Neuladen: kein Wachstum); ein Falten alter Schlüssel ist wegen der Doppelzählung
+   * zwischen Geräten mit altem Buch nicht erlaubt (siehe README „Bekannte Grenzen“). Schlüssel ohne Punkt (= Geräte-Id) gibt es nur noch in Ständen alter Versionen.
    */
   const SLOTS = 16;
-  let slot = null; // null = noch nicht bestimmt, '' = kein Platz (Schlüssel ohne Platz), sonst 0–f
+  const SLOT_RE = /^(?:[0-9a-f]|r[0-9a-z]{5})$/;
+  let slot = null; // null = noch nicht bestimmt, sonst 0–f (Web-Lock) oder r<zufall> (Zufallsschlüssel)
   const locksOk = () => { try { return !!(navigator.locks && navigator.locks.request); } catch (e) { return false; } };
+  const randSlot = () => 'r' + Math.random().toString(36).slice(2, 7).padEnd(5, '0');
+  const lockName = (id) => 'lt-slot-' + (LT.config && LT.config.test ? 't-' : '') + P.deviceId() + '-' + id;
   function saveSlot() { try { if (slot) window.sessionStorage.setItem('lt-slot', slot); else window.sessionStorage.removeItem('lt-slot'); } catch (e) { /* egal */ } }
+  /** Dieser Tab bekommt keinen Platz: eigener Zufallsschlüssel (bei Web-Locks zusätzlich per Lock als einzigartig gesichert, höchstens 4 Versuche). */
+  function claimRandom(candidate, n, viaLocks) {
+    slot = candidate || randSlot();
+    saveSlot();
+    if (!viaLocks || !locksOk() || n >= 4) return;
+    const mine = slot;
+    let granted = false;
+    try {
+      navigator.locks.request(lockName(mine), { ifAvailable: true }, (lock) => {
+        if (!lock) return null;
+        granted = true;
+        return new Promise(() => {}); // gehalten, bis der Tab schließt
+      }).then(() => { if (!granted && slot === mine) claimRandom(null, n + 1, true); }, () => {});
+    } catch (e) { /* egal */ }
+  }
   function claimSlot(order, n) {
-    if (n >= order.length) { slot = ''; saveSlot(); return; } // alle 16 Plätze belegt: dieser Tab nutzt den Schlüssel ohne Platz
+    if (n >= order.length) { claimRandom(null, 0, true); return; } // alle 16 Plätze belegt: eigener Zufallsschlüssel
     const i = order[n];
     let granted = false;
     try {
-      navigator.locks.request('lt-slot-' + (LT.config && LT.config.test ? 't-' : '') + P.deviceId() + '-' + i, { ifAvailable: true }, (lock) => {
+      navigator.locks.request(lockName(i), { ifAvailable: true }, (lock) => {
         if (!lock) return null;
         granted = true;
         slot = i.toString(16);
         saveSlot();
         return new Promise(() => {}); // gehalten, bis der Tab schließt
-      }).then(() => { if (!granted) claimSlot(order, n + 1); }, () => {});
-    } catch (e) { /* egal */ }
+      }).then(() => { if (!granted) claimSlot(order, n + 1); }, () => { if (!granted) claimRandom(null, 0, false); }); // Lock abgelehnt/nicht erlaubt (SecurityError …): nie still einen geteilten Platz behalten
+    } catch (e) { claimRandom(null, 0, false); }
   }
   P.tabId = function () {
     if (slot === null) {
       let hint = null;
       try { hint = window.sessionStorage.getItem('lt-slot'); } catch (e) { hint = null; }
-      if (!/^[0-9a-f]$/.test(String(hint))) hint = null;
-      if (locksOk()) {
-        slot = hint !== null ? hint : '0'; // vorläufig, bis der Web-Lock belegt ist (Beginn in P.load)
+      if (!SLOT_RE.test(String(hint))) hint = null;
+      if (!locksOk()) {
+        // ohne Web-Locks lässt sich ein Platz nicht belegen: eigener Zufallsschlüssel (ein Neuladen desselben Tabs nimmt ihn über sessionStorage wieder)
+        claimRandom(hint && hint.charAt(0) === 'r' ? hint : null, 0, false);
+      } else if (hint && hint.charAt(0) === 'r') {
+        claimRandom(hint, 0, true);
+      } else {
+        slot = hint !== null ? hint : randSlot(); // vorläufig (nie ein fremder Platz), bis der Web-Lock belegt ist (Beginn in P.load)
         const order = [];
         if (hint !== null) order.push(parseInt(hint, 16));
         for (let i = 0; i < SLOTS; i++) if (order.indexOf(i) < 0) order.push(i);
         claimSlot(order, 0);
         saveSlot();
-      } else slot = '';
+      }
     }
-    return slot ? P.deviceId() + '.' + slot : P.deviceId();
+    return P.deviceId() + '.' + slot;
   };
   P.starsToNextSticker = function () {
     const prof = P.profile;
@@ -690,9 +718,13 @@
     sig = '';
     clearTimeout(saveTimer);
     saveTimer = null;
+    // Konto: „Alles zurücksetzen“ gilt auch dort. Marker VOR dem Ersetzen-Marker: ein anderer Tab desselben Kindes lädt danach neu und würde sonst
+    // den noch nicht geleerten Konto-Stand zurückholen (LT.cloud leert das Konto zuerst, auch nach Netzfehler/Neustart)
+    try { if (LT.cloud && LT.cloud.markWipe) LT.cloud.markWipe(); } catch (e) { /* egal */ }
     try { if (LT.store.markReplaced) LT.store.markReplaced(); } catch (e) { /* egal */ } // andere offene Tabs: neu laden statt ihren Stand wieder hineinzuführen
     persist(true); // Zurücksetzen gilt: nichts mit dem alten Stand zusammenführen
     if (LT.store.track) LT.store.track('profile');
+    flushMirror(); // Spiegel (IndexedDB) sofort: ein Neuladen (zweiter Tab) darf den alten Stand nicht aus dem Spiegel zurückholen
     P.applySettings();
   };
   /** Export ohne Runden-Journal (gehört zu diesem Gerät und dieser Sitzung; ein Import würde es sonst wieder öffnen und anrechnen). */
@@ -708,6 +740,7 @@
     try { if (LT.store.markReplaced) LT.store.markReplaced(); } catch (e) { /* egal */ } // andere offene Tabs: neu laden statt ihren Stand wieder hineinzuführen
     LT.store.set('profile', data, { replace: true });
     P.load();
+    flushMirror(); // Spiegel sofort (siehe reset)
     P.applySettings();
   };
 

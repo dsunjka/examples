@@ -513,9 +513,12 @@
   /** Datei für das AKTIVE Kind einspielen (komplett: alle Schlüssel; bisheriges Profil-Format: nur das Profil). */
   Pr.applyBackup = function (parsed) {
     const keep = (k) => k !== 'profile' && k !== 'cloudSync' && !S.isGlobal(k);
+    // Der Stand wird ERSETZT: andere offene Tabs desselben Kindes laden neu (Marker VOR dem ersten Schreiben) und die Schlüssel werden
+    // ohne Zusammenführen geschrieben – sonst bliebe bei einem zweiten Tab die Vereinigung aus Datei und Arbeitsstand übrig (Stationen, Kisten, Karten)
+    try { if (S.markReplaced) S.markReplaced(); } catch (e) { /* egal */ }
     if (parsed.full) {
       S.keys().filter(keep).forEach((k) => { if (!(k in parsed.keys)) S.remove(k); });
-      Object.keys(parsed.keys).filter(keep).forEach((k) => S.set(k, parsed.keys[k]));
+      Object.keys(parsed.keys).filter(keep).forEach((k) => S.set(k, parsed.keys[k], { replace: true }));
     }
     LT.progress.importJSON(JSON.stringify(parsed.profile));
     if (parsed.full && LT.reise && LT.reise.reloadState) LT.reise.reloadState();

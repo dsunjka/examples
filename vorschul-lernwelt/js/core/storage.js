@@ -299,6 +299,8 @@
     markReplaced() {
       try { if (!ls) return; const v = Date.now() + '.' + Math.random().toString(36).slice(2, 8); ls.setItem(repKey(), v); repSeen = v; } catch (e) { /* egal */ }
     },
+    /** Hat ein anderer Tab diesen Stand ausdrücklich ersetzt (dieser Tab lädt gleich neu und schreibt nichts mehr)? */
+    replaced() { return checkReplaced(); },
     /** Der zuletzt von dieser Seite gelesene/geschriebene Wert (gemeinsamer Vorgänger bei zwei Tabs) oder null. */
     base(key) { return parseRaw(tracked[phys(key)]); },
     /** Beobachter für Änderungen durch einen ANDEREN Tab (storage-Ereignis): fn(Schlüssel) für Schlüssel des aktiven Profils. */
@@ -349,12 +351,19 @@
           const idbT = Number(data.__saved) || 0;
           const keys = Object.keys(data).filter((k) => k !== '__saved');
           const idbNewer = idbT > lsStamp() || !lsHasData();
+          // Ein ausdrückliches Ersetzen (Zurücksetzen, Import, Wiederherstellen, Konto laden) ist NEUER als der Spiegel (der Spiegel wurde vor dem Ersetzen oder nicht mehr bis
+          // zum Ende geschrieben, z. B. Neuladen unmittelbar danach): dann gilt für die Schlüssel dieses Profils der Hauptspeicher, nicht der Spiegel – sonst würde das
+          // Zusammenführen mit dem veralteten Spiegel den ersetzten Stand sofort wieder aufblähen (der Spiegel wird danach aus dem Hauptspeicher aufgefrischt)
+          const repT = parseFloat(readRep() || '') || 0;
+          const staleMine = ls && repT > 0 && repT > idbT;
+          const isMine = (k) => (pid === 'p1' ? k.indexOf('p:') !== 0 : k.indexOf(nsOf(pid)) === 0);
           // Schlüssel aus der Sicherung übernehmen, wenn sie neuer ist oder
           // der Schlüssel im localStorage fehlt (teilweise geleert).
           for (const k of keys) {
             let cur = null;
             try { cur = ls ? ls.getItem(PREFIX + k) : (k in memory ? memory[k] : null); } catch (e) { cur = null; }
             if (cur === data[k]) continue;
+            if (staleMine && isMine(k)) { if (cur === null) pending[k] = null; continue; } // ersetzt: der Spiegel ist veraltet (fehlende Schlüssel dort auch entfernen)
             const logical = k.replace(/^p:[^:]+:/, '');
             const mergeable = cur !== null && !!LT.merge && LT.merge.isMergeKey(logical);
             if (cur === null || idbNewer || mergeable) {

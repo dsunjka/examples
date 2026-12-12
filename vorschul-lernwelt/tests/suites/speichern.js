@@ -134,7 +134,24 @@ function mergeTests(add) {
     add('verschiedene Tab-Plätze: beide Beiträge zählen (mit und ohne Vorgänger), je Schlüssel das Maximum', M.profile(ta, tb, { base: o0 }).stars === 127 && M.profile(ta, tb).stars === 127, JSON.stringify([M.profile(ta, tb, { base: o0 }).stars, M.profile(ta, tb).stars]));
     // ohne Platz (Fallback ohne Web-Locks, 17. Tab): die Zuwächse beider Tabs addieren sich weiter
     const nb = (d) => ({ version: 1, stars: 100 + Object.values(d).reduce((a, b) => a + b, 0), stickers: [], games: {}, items: {}, settings: {}, led: { stars: { b: 100, d } } });
-    add('Schlüssel ohne Platz (Fallback): Zuwächse beider Tabs addieren sich über den Vorgänger (102 + 3 + 4 = 109)', M.profile(nb({ dev: 5 }), nb({ dev: 6 }), { base: nb({ dev: 2 }) }).stars === 109, String(M.profile(nb({ dev: 5 }), nb({ dev: 6 }), { base: nb({ dev: 2 }) }).stars));
+    add('Schlüssel ohne Punkt (altes Buchformat): Zuwächse beider Tabs addieren sich über den Vorgänger (102 + 3 + 4 = 109)', M.profile(nb({ dev: 5 }), nb({ dev: 6 }), { base: nb({ dev: 2 }) }).stars === 109, String(M.profile(nb({ dev: 5 }), nb({ dev: 6 }), { base: nb({ dev: 2 }) }).stars));
+    // Bestandsnutzer: Bücher alter App-Versionen (nur Schlüssel = Geräte-Id ohne Punkt), zwei alte Geräte: nichts geht verloren, nichts wird doppelt gezählt
+    {
+      const bookA = nb({ dA: 5 }), bookB = nb({ dB: 7 });
+      const ab2 = M.profile(bookA, bookB), ba2 = M.profile(bookB, bookA);
+      add('alte Bücher (Schlüssel = Geräte-Id): zwei alte Geräte ergeben 100 + 5 + 7 = 112, vertauschbar, erneutes Zusammenführen ändert nichts', ab2.stars === 112 && eq(ab2, ba2) && M.profile(ab2, bookA).stars === 112 && M.profile(ab2, ab2).stars === 112, JSON.stringify([ab2.stars, ba2.stars]));
+      // Gerät A wird auf die neue App aktualisiert: sein alter Eintrag bleibt stehen (nur Maximum), neue Beiträge kommen unter <Gerät>.<Platz oder Zufall> dazu
+      const upgraded = JSON.parse(JSON.stringify(bookA));
+      M.bump(upgraded, 'stars', 'stars', 3, 'dA.0');
+      M.bump(upgraded, 'stars', 'stars', 2, 'dA.rab12c');
+      const up = M.profile(upgraded, bookB), up2 = M.profile(bookB, upgraded), up3 = M.profile(up, bookA);
+      add('Gerät mit altem Buch wird aktualisiert (alter Eintrag + <Gerät>.0 + <Gerät>.r<Zufall>): 100 + 5 + 3 + 2 + 7 = 117, vertauschbar, ein altes Zwischenstand-Gerät bringt nichts doppelt zurück', up.stars === 117 && eq(up, up2) && up3.stars === 117, JSON.stringify([up.stars, up3.stars]));
+      // zwei Tabs der alten App-Version auf einem Gerät (gemeinsamer Schlüssel + Vorgänger) werden weiterhin addiert, auch neben neuen Zufallsschlüsseln
+      const o = nb({ dX: 2 }), t1x = nb({ dX: 5 }), t2x = nb({ dX: 6 });
+      M.bump(t1x, 'stars', 'stars', 4, 'dY.r00001');
+      const mx = M.profile(t1x, t2x, { base: o });
+      add('alter Stand, zwei Tabs einer alten Version (gemeinsamer Schlüssel): Zuwächse addieren sich weiter (102 + 3 + 4) + neuer Zufallsschlüssel (4) = 113', mx.stars === 113, String(mx.stars));
+    }
     // Zufall: mit Plätzen und beliebig veraltetem Vorgänger nie mehr als die Summe der größten Beiträge, nie weniger als jeder Beitrag
     let infl = 0, shrink = 0;
     for (let i = 0; i < 4000; i++) {
@@ -215,6 +232,54 @@ const KILL = [
   { id: 'ausmalen', title: 'Ausmalen: eine Fläche gefärbt', event: async (p) => { await p.evaluate(() => LT.test.start('ausmalen', 1)); await p.waitForSelector('.mal-card', { timeout: 8000 }); await p.evaluate(() => document.querySelector('.mal-card').click()); await p.waitForSelector('.mal-region:not(.mal-bg)', { timeout: 8000 }); await p.evaluate(() => { document.querySelectorAll('.mal-region:not(.mal-bg)')[0].dispatchEvent(new MouseEvent('click', { bubbles: true })); }); }, check: (d) => ({ bild: Object.keys(d.ausmalen).length >= 1 }) },
   { id: 'frisch', title: 'neues Profil: Name, Alter, Lernstufe stehen sofort im Speicher', raw: true, event: async () => {}, check: (d) => ({ profil: !!d.profile && typeof d.profile === 'object' && !!d.profile.settings }) },
 ];
+
+
+/* ---------------- gemeinsames Konto für mehrere Tabs (Prüfungen mit zwei Tabs und Konto) ---------------- */
+/** Läuft vor der App: window.claude über window.__rpc (Node-Seite hält das Konto, alle Tabs sehen dasselbe – mit Latenz). */
+function initShared(o) {
+  const snap = (path, d) => ({ id: path.split('/').pop(), exists: d !== undefined && d !== null, data: () => (d == null ? undefined : JSON.parse(JSON.stringify(d))), metadata: { fromCache: false, hasPendingWrites: false } });
+  const docRef = (path) => ({
+    id: path.split('/').pop(), path,
+    get: async () => snap(path, await window.__rpc('get', path)),
+    set: async (data) => { await window.__rpc('set', path, data); },
+    delete: async () => { await window.__rpc('del', path); },
+    onSnapshot: (next) => { let on = true; window.__rpc('get', path).then((d) => { if (on) next(snap(path, d)); }); return () => { on = false; }; },
+  });
+  const db = {
+    doc: docRef,
+    collection: (cp) => ({ path: cp, get: async () => { const l = await window.__rpc('list', cp); const docs = l.map((x) => snap(x.path, x.data)); return { docs, size: docs.length, empty: !docs.length, metadata: { fromCache: false } }; } }),
+  };
+  window.claude = { use: async (n) => (n === 'db' ? db : n === 'user' ? { id: async () => 'u1' } : null) };
+  window.LT = window.LT || {};
+  window.LT.config = Object.assign({ cloud: Object.assign({ reload: false, timeoutMs: 10000, debounceMs: 150 }, o.cfg || {}) }, window.LT.config || {});
+  try { sessionStorage.setItem('lt-picked', '1'); } catch (e) { /* egal */ }
+}
+/** Konto auf der Node-Seite: acct = { Pfad: Dokument }, lat = Latenz je Aufruf (ms, änderbar), fail = Aufrufe scheitern. */
+function sharedAccount() {
+  const A = { acct: {}, lat: 0, fail: false };
+  const sleepMs = (ms) => new Promise((r) => setTimeout(r, ms));
+  A.rpc = async (op, path, data) => {
+    if (A.lat) await sleepMs(A.lat);
+    if (A.fail) throw new Error('unavailable');
+    if (op === 'get') return A.acct[path] === undefined ? null : JSON.parse(JSON.stringify(A.acct[path]));
+    if (op === 'set') { A.acct[path] = JSON.parse(JSON.stringify(data)); return null; }
+    if (op === 'del') { delete A.acct[path]; return null; }
+    if (op === 'list') return Object.keys(A.acct).filter((k) => k.indexOf(path + '/') === 0 && k.slice(path.length + 1).indexOf('/') < 0).sort().map((k) => ({ path: k, data: JSON.parse(JSON.stringify(A.acct[k])) }));
+    return null;
+  };
+  A.has = (re) => Object.keys(A.acct).some((k) => re.test(k));
+  A.open = async (ctx, errs, env, cfg) => {
+    const p = await ctx.newPage();
+    p.on('pageerror', (e) => errs.push(String(e)));
+    await p.exposeFunction('__rpc', A.rpc);
+    await p.addInitScript(initShared, { cfg });
+    await p.goto(env.url('/index.html?test&cloud=stub'));
+    await p.waitForFunction(() => window.LT && window.LT.app && LT.progress && LT.cloud && document.querySelector('#app') && document.querySelector('#app').children.length);
+    await p.waitForFunction(() => ['ok', 'error', 'behind'].includes(LT.cloud.status().phase), null, { timeout: 10000 });
+    return p;
+  };
+  return A;
+}
 
 module.exports = async function speichern(env, { boot } = {}) {
   const out = [];
@@ -810,7 +875,7 @@ module.exports = async function speichern(env, { boot } = {}) {
     }
   }
   {
-    // A2: ohne Web-Locks (Fallback) und der 17. Tab nutzen den Schlüssel OHNE Platz (Geräte-Id)
+    // A2: ohne Web-Locks (Fallback) und der 17. Tab nutzen einen eigenen Zufallsschlüssel <Gerät>.r<Zufall> (Einzelschreiber), nie die Geräte-Id allein
     const ctx = await env.newContext();
     const pg = await ctx.newPage();
     pg.on('pageerror', (e) => errs.push(String(e)));
@@ -818,7 +883,11 @@ module.exports = async function speichern(env, { boot } = {}) {
     await pg.goto(env.url('/index.html?test'));
     await pg.waitForFunction(() => window.LT && LT.app && LT.progress && document.querySelector('#app').children.length);
     const id1 = await pg.evaluate(() => ({ tab: LT.progress.tabId(), dev: LT.progress.deviceId() }));
-    add('ohne Web-Locks: der Tab nutzt den Schlüssel ohne Platz (Geräte-Id), nicht einen zufälligen Platz', id1.tab === id1.dev, JSON.stringify(id1));
+    add('ohne Web-Locks: der Tab nutzt einen eigenen Zufallsschlüssel <Gerät>.r<Zufall> (Einzelschreiber), nicht die Geräte-Id allein und keinen geteilten Platz', id1.tab.startsWith(id1.dev + '.r') && /^d[0-9a-z]+\.r[0-9a-z]{5}$/.test(id1.tab), JSON.stringify(id1));
+    await pg.reload();
+    await pg.waitForFunction(() => window.LT && LT.app && LT.progress && document.querySelector('#app').children.length);
+    const id2 = await pg.evaluate(() => LT.progress.tabId());
+    add('ohne Web-Locks: ein neu geladener Tab behält seinen Schlüssel (sessionStorage) – keine neue Zeile im Beitragsbuch je Neuladen', id2 === id1.tab, JSON.stringify([id1.tab, id2]));
     await ctx.close();
     const c2 = await env.newContext();
     const pgs = [];
@@ -827,8 +896,36 @@ module.exports = async function speichern(env, { boot } = {}) {
     const ids = [];
     for (const p of pgs) ids.push(await p.evaluate(() => LT.progress.tabId()));
     const slots = ids.map((x) => (x.indexOf('.') < 0 ? '' : x.split('.')[1]));
-    add('17 gleichzeitige Tabs: 16 belegen je einen eigenen Platz, der 17. nutzt den Schlüssel ohne Platz (kein Platz doppelt)', new Set(slots.slice(0, 16)).size === 16 && !slots.slice(0, 16).includes('') && slots[16] === '', JSON.stringify(slots));
+    add('17 gleichzeitige Tabs: 16 belegen je einen eigenen Platz (kein Platz doppelt), der 17. nimmt einen eigenen Zufallsschlüssel (Einzelschreiber, kein geteilter Schlüssel)', new Set(slots.slice(0, 16)).size === 16 && slots.slice(0, 16).every((x) => /^[0-9a-f]$/.test(x)) && /^r[0-9a-z]{5}$/.test(slots[16]), JSON.stringify(slots));
+    // alle 17 schreiben im dichten Takt: nichts geht verloren, nichts wird doppelt gezählt, das Buch hat genau 17 Schlüssel (keine Aufblähung)
+    await pgs[0].evaluate(() => { LT.progress.setStars(10); LT.progress.settle(); });
+    await Promise.all(pgs.map((p) => p.evaluate(async () => { for (let i = 0; i < 12; i++) { LT.progress.addStars(1); await new Promise((r) => setTimeout(r, i % 4)); } LT.progress.flush(); })));
+    await pgs[16].waitForFunction(() => LT.store.get('profile').stars === 10 + 17 * 12, null, { timeout: 12000 }).catch(() => {});
+    await pgs[0].waitForTimeout(500);
+    const l17 = await pgs[16].evaluate(() => { const l = LT.store.get('profile'); return { s: l.stars, mem: LT.progress.profile.stars, n: Object.keys(l.led.stars.d).length }; });
+    add('17 Tabs schreiben dicht (je 12 Sterne): genau 10 + 17 × 12 Sterne – auch der 17. Tab ohne Platz verliert nichts und zählt nichts doppelt, 17 Schlüssel im Buch', l17.s === 10 + 17 * 12 && l17.mem === l17.s && l17.n === 17, JSON.stringify(l17));
     await c2.close();
+    // ohne Web-Locks: drei Tabs im dichten Takt (früher: gemeinsamer Schlüssel, Summenregel – Verluste/Doppelzählung)
+    const c3 = await env.newContext();
+    const nl = [];
+    for (let i = 0; i < 3; i++) { const p = await c3.newPage(); p.on('pageerror', (e) => errs.push(String(e))); await p.addInitScript(() => { Object.defineProperty(navigator, 'locks', { value: undefined, configurable: true }); }); await p.goto(env.url('/index.html?test')); await p.waitForFunction(() => window.LT && LT.app && LT.progress && document.querySelector('#app').children.length); await p.evaluate(() => LT.store.ready); nl.push(p); }
+    await nl[0].evaluate(() => { LT.progress.setStars(10); LT.progress.settle(); });
+    await Promise.all(nl.map((p) => p.evaluate(async () => { for (let i = 0; i < 40; i++) { LT.progress.addStars(1); LT.progress.giveBonusSticker(); await new Promise((r) => setTimeout(r, i % 3)); } LT.progress.flush(); })));
+    await nl[2].waitForFunction(() => { const l = LT.store.get('profile'); return l.stars === 10 + 3 * 40 && l.bonusStickers === 3 * 40; }, null, { timeout: 12000 }).catch(() => {});
+    await nl[0].waitForTimeout(500);
+    const rnl = [];
+    for (const p of nl) rnl.push(await p.evaluate(() => { const l = LT.store.get('profile'); return { s: l.stars, b: l.bonusStickers, mem: LT.progress.profile.stars, keys: Object.keys(l.led.stars.d).length }; }));
+    add('ohne Web-Locks, 3 Tabs im dichten Takt (je 40 Sterne + Bonus-Sticker): kein Verlust, keine Doppelzählung (130 Sterne, 120 Bonus), je Tab ein Schlüssel', rnl.every((r) => r.s === 130 && r.b === 120 && r.mem === 130 && r.keys === 3), JSON.stringify(rnl));
+    await c3.close();
+    // Lock abgelehnt (Rahmen ohne Berechtigung: request() lehnt ab): nie still einen geteilten Platz behalten – eigener Zufallsschlüssel
+    const c4 = await env.newContext();
+    const rj = [];
+    for (let i = 0; i < 2; i++) { const p = await c4.newPage(); p.on('pageerror', (e) => errs.push(String(e))); await p.addInitScript(() => { navigator.locks.request = () => Promise.reject(new DOMException('denied', 'SecurityError')); }); await p.goto(env.url('/index.html?test')); await p.waitForFunction(() => window.LT && LT.app && LT.progress && document.querySelector('#app').children.length); rj.push(p); }
+    await rj[1].waitForTimeout(300);
+    const idr = [];
+    for (const p of rj) idr.push(await p.evaluate(() => LT.progress.tabId()));
+    add('Web-Lock wird abgelehnt (request() schlägt fehl): beide Tabs nehmen je einen eigenen Zufallsschlüssel, keiner bleibt auf einem gemeinsamen Platz „0“', idr.every((x) => /\.r[0-9a-z]{5}$/.test(x)) && idr[0] !== idr[1], JSON.stringify(idr));
+    await c4.close();
   }
   {
     // B: mehrere Tabs starten gleichzeitig nach einem harten Beenden mitten in einer Runde: die Teilrunde (4 richtige Aufgaben = 2 Sterne) wird genau einmal angerechnet
@@ -1041,6 +1138,193 @@ module.exports = async function speichern(env, { boot } = {}) {
     const ph = await B.evaluate(() => window.__ph);
     add('Start-Abgleich scheitert, Wiederholung nach Pause: der Konto-Stand wird geladen (150), die Anzeige springt nie auf „anderer Stand im Konto“', ok && !ph.includes('behind'), JSON.stringify({ ok, ph }));
     await B.context().close();
+  }
+
+  /* ---------------- 6. Nachbesserungen Runde 4 (dritte Prüfung): Ersetzen mit zweitem Tab, Zurücksetzen mit zweitem Tab, hängende Marker, Start-Übernahme, Kopien, Zähler ---------------- */
+  {
+    // R4-1: Sicherung (Datei) laden, während ein zweiter Tab desselben Kindes offen ist, ERSETZT Reise, Stationen, Karten – keine Vereinigung mit dem Arbeitsstand
+    const ctx = await env.newContext();
+    const mk = async () => { const p = await ctx.newPage(); p.on('pageerror', (e) => errs.push(String(e))); await p.goto(env.url('/index.html?test')); await p.waitForFunction(() => window.LT && LT.app && LT.progress && LT.profiles && LT.reise && LT.wissen && document.querySelector('#app').children.length); await p.evaluate(() => LT.store.ready); await p.waitForTimeout(250); return p; };
+    const A = await mk();
+    await A.evaluate(() => { LT.progress.setStars(20); LT.reise.test.completeChapter(0); LT.wissen.addCard(LT.wissen.units[0].id, 0); LT.progress.settle(); });
+    await A.waitForTimeout(300);
+    const text = await A.evaluate(() => LT.profiles.exportFull(LT.store.profile()));
+    const B = await mk();
+    await B.evaluate(() => { LT.progress.addStars(60); LT.reise.test.completeChapter(1); LT.wissen.addCard(LT.wissen.units[1].id, 1); });
+    await A.waitForFunction(() => Object.keys((LT.store.get('reise') || {}).done || {}).length > 9 && LT.store.get('profile').stars === 80, null, { timeout: 6000 }).catch(() => {});
+    const ch0 = await A.evaluate(() => LT.reise.test.chapters('reise')[0].stations.length);
+    await A.evaluate((t) => { LT.profiles.applyBackup(LT.profiles.parseBackup(t)); }, text);
+    await A.waitForTimeout(900);
+    const sum = (p) => p.evaluate(() => { const r = LT.store.get('reise', {}) || {}; return { stars: LT.store.get('profile').stars, st: Object.keys(r.done || {}).length, cards: Object.values(LT.store.get('wissenKarten', {}) || {}).reduce((a, x) => a + x.length, 0) }; });
+    const sA = await sum(A);
+    await B.waitForFunction(() => window.LT && LT.progress && LT.store, null, { timeout: 8000 }).catch(() => {});
+    const sB = await sum(B).catch(() => 'reload');
+    add('Sicherung laden mit zweitem Tab: Sterne, Stationen und Forscherkarten der Datei ERSETZEN den Stand (20 Sterne, nur Kapitel 1, 1 Karte), keine Vereinigung mit dem zweiten Tab', sA.stars === 20 && sA.st === ch0 && sA.cards === 1, JSON.stringify({ sA, sB, ch0 }));
+    add('Sicherung laden mit zweitem Tab: der zweite Tab lädt neu und zeigt denselben Stand (schreibt seinen älteren nicht wieder hinein)', sB !== 'reload' && sB.stars === 20 && sB.st === ch0 && sB.cards === 1, JSON.stringify({ sB }));
+    await ctx.close();
+  }
+  {
+    // R4-1b: „Aus dem Konto laden“ mit zweitem Tab: ersetzt Reise/Karten (auch dort kein Vereinigen), der zweite Tab lädt neu
+    const S = sharedAccount();
+    const ctx = await env.newContext();
+    const A = await S.open(ctx, errs, env, { coreDebounceMs: 60 });
+    await A.evaluate(() => { LT.progress.setStars(20); LT.reise.test.completeChapter(0); LT.wissen.addCard(LT.wissen.units[0].id, 0); LT.progress.settle(); });
+    for (let i = 0; i < 60 && !(S.has(/\/state$/) && JSON.stringify(S.acct).indexOf('"stars":20') >= 0); i++) await new Promise((r) => setTimeout(r, 100));
+    const ch0 = await A.evaluate(() => LT.reise.test.chapters('reise')[0].stations.length);
+    S.fail = true; // ab jetzt kommt nichts mehr im Konto an: es behält den Stand mit 20 Sternen
+    const B = await S.open(ctx, errs, env, { coreDebounceMs: 60 });
+    await B.evaluate(() => { LT.progress.addStars(60); LT.reise.test.completeChapter(1); LT.wissen.addCard(LT.wissen.units[1].id, 1); });
+    await A.waitForFunction(() => LT.store.get('profile').stars === 80 && Object.keys((LT.store.get('reise') || {}).done || {}).length > 9, null, { timeout: 6000 }).catch(() => {});
+    S.fail = false;
+    const r0 = await A.evaluate(() => LT.cloud.loadNow().then((r) => r.result));
+    await A.waitForTimeout(1200);
+    const sum = (p) => p.evaluate(() => { const r = LT.store.get('reise', {}) || {}; return { stars: LT.store.get('profile').stars, st: Object.keys(r.done || {}).length, cards: Object.values(LT.store.get('wissenKarten', {}) || {}).reduce((a, x) => a + x.length, 0) }; });
+    const sA = await sum(A);
+    await B.waitForFunction(() => window.LT && LT.progress && LT.store, null, { timeout: 8000 }).catch(() => {});
+    const sB = await sum(B).catch(() => 'reload');
+    add('Aus dem Konto laden mit zweitem Tab: der Konto-Stand (20 Sterne, Kapitel 1, 1 Karte) ERSETZT den lokalen (80 Sterne, 2 Kapitel, 2 Karten) – keine Vereinigung', r0 === 'imported' && sA.stars === 20 && sA.st === ch0 && sA.cards === 1, JSON.stringify({ r0, sA, ch0 }));
+    add('Aus dem Konto laden mit zweitem Tab: der zweite Tab lädt neu und zeigt denselben Stand', sB !== 'reload' && sB.stars === 20 && sB.st === ch0 && sB.cards === 1, JSON.stringify({ sB }));
+    await ctx.close();
+  }
+  {
+    // R4-2: „Alles zurücksetzen“ mit zweitem Tab desselben Kindes und 150 ms Konto-Latenz wird nicht rückgängig gemacht (der zweite Tab lädt neu, sein Start-Abgleich darf das Konto nicht zurückholen)
+    const S = sharedAccount();
+    S.lat = 150;
+    const ctx = await env.newContext();
+    const A = await S.open(ctx, errs, env, { coreDebounceMs: 60 });
+    await A.evaluate(() => { LT.progress.setStars(100); LT.progress.settle(); });
+    for (let i = 0; i < 60 && !(S.has(/\/state$/) && S.has(/\/core\/d\//)); i++) await new Promise((r) => setTimeout(r, 100));
+    const B = await S.open(ctx, errs, env, { coreDebounceMs: 60 });
+    await Promise.all([A, B].map((p) => p.evaluate(() => { for (let i = 0; i < 5; i++) LT.progress.addStars(10); })));
+    await A.waitForTimeout(1500);
+    await A.evaluate(() => { LT.progress.reset(); LT.reise.reset(); window.__rr = LT.cloud.resetRemote(); });
+    await A.waitForTimeout(7000);
+    const rd = (p) => p.evaluate(() => ({ stars: LT.store.get('profile').stars, mem: LT.progress.profile.stars })).catch(() => 'reload');
+    const a1 = await rd(A), b1 = await rd(B);
+    const accountEmpty = !S.has(/\/state$/) && !S.has(/\/core(\/d\/[^/]+)?$/);
+    const backup = Object.keys(S.acct).filter((k) => /\/backup-\d+$/.test(k)).map((k) => S.acct[k]).some((b) => b.kind === 'server' && b.stars >= 100);
+    add('Alles zurücksetzen mit zweitem Tab und 150 ms Konto-Latenz: beide Tabs bleiben bei 0 Sternen, das Konto ist leer (Kopf und Kerne), der alte Stand liegt als Sicherheitskopie', a1.stars === 0 && b1 !== 'reload' && b1.stars === 0 && b1.mem === 0 && accountEmpty && backup, JSON.stringify({ a1, b1, accountEmpty, backup, keys: Object.keys(S.acct).map((k) => k.split('/').slice(3).join('/')) }));
+    await A.evaluate(() => LT.progress.addStars(1));
+    await A.waitForTimeout(3000);
+    const a2 = await rd(A);
+    add('… und danach läuft die Sicherung normal weiter (1 Stern im Konto, Marker „wipe“ weg)', a2.stars === 1 && !(await A.evaluate(() => (LT.store.get('cloudSync') || {}).wipe)), JSON.stringify(a2));
+    await ctx.close();
+  }
+  {
+    // R4-2b: Konto nicht erreichbar beim Zurücksetzen: der lokale Reset gelingt trotzdem, der Marker „wipe“ bleibt stehen; kein Import des alten Kontos (auch nicht nach Neustart); sobald das Konto wieder da ist, wird es geleert
+    const S = sharedAccount();
+    const ctx = await env.newContext();
+    const A = await S.open(ctx, errs, env, { coreDebounceMs: 60 });
+    await A.evaluate(() => { LT.progress.setStars(100); LT.progress.settle(); });
+    for (let i = 0; i < 60 && !(S.has(/\/state$/) && S.has(/\/core\/d\//)); i++) await new Promise((r) => setTimeout(r, 100));
+    S.fail = true;
+    const rr = await A.evaluate(() => { LT.progress.reset(); LT.reise.reset(); return LT.cloud.resetRemote().then((r) => r, () => 'rejected'); });
+    const mid = await A.evaluate(() => ({ stars: LT.store.get('profile').stars, wipe: !!(LT.store.get('cloudSync') || {}).wipe, phase: LT.cloud.status().phase }));
+    add('Zurücksetzen ohne Konto-Verbindung: lokal sofort auf 0, Marker „wipe“ bleibt (das Konto folgt später), Konto-Stand unverändert', mid.stars === 0 && mid.wipe && S.has(/\/state$/), JSON.stringify({ rr, mid }));
+    // Neustart (Neuladen) bei noch fehlendem Konto-Zugriff und danach Konto wieder da: nichts wird geladen, das Konto wird geleert
+    S.fail = false;
+    await A.reload();
+    await A.waitForFunction(() => window.LT && LT.app && LT.cloud && document.querySelector('#app').children.length);
+    await waitFor(A, () => !!window.LT && !!LT.cloud, null, 3000);
+    const okWipe = await new Promise(async (res) => { for (let i = 0; i < 60; i++) { if (!S.has(/\/state$/) && !S.has(/\/core(\/d\/[^/]+)?$/)) return res(true); await new Promise((r) => setTimeout(r, 150)); } res(false); });
+    const post = await A.evaluate(() => ({ stars: LT.store.get('profile').stars, mem: LT.progress.profile.stars, wipe: !!(LT.store.get('cloudSync') || {}).wipe }));
+    add('Neustart nach fehlgeschlagenem Zurücksetzen: der alte Konto-Stand wird NICHT geladen (0 Sterne bleiben), das Konto wird geleert, der Marker verschwindet', okWipe && post.stars === 0 && post.mem === 0 && !post.wipe, JSON.stringify({ okWipe, post }));
+    await ctx.close();
+  }
+  {
+    // R4-3: identischer Datei-Import (Stand unverändert): die Marker replace/replHead bleiben nicht hängen
+    const page = await fresh({ cfg: { coreDebounceMs: 60 }, local: { profile: profileWith(100, 5000) } });
+    await waitFor(page, () => !!window.__srv['data/users/u1/state'] && window.__coreS() === 100, null, 6000);
+    const same = await page.evaluate(() => LT.progress.exportJSON());
+    await page.evaluate((t) => { LT.progress.importJSON(t); }, same);
+    const gone = await waitFor(page, () => { const c = LT.store.get('cloudSync') || {}; return !c.replace && !c.replHead; }, null, 9000);
+    add('identischer Import: die Marker „replace“/„replHead“ werden abgearbeitet und gelöscht (kein Hängenbleiben bei unverändertem Stand)', gone, JSON.stringify(await page.evaluate(() => LT.store.get('cloudSync'))));
+    await page.context().close();
+  }
+  {
+    // R4-3b: ein hängender 'all'-Marker löscht keine Kerne, die NACH dem Ersetzen geschrieben wurden; ältere gehen weg; ohne Zeitpunkt (rt) wird gar nichts gelöscht
+    for (const variant of ['mit Zeitpunkt', 'ohne Zeitpunkt']) {
+      const page = await fresh({ cfg: { coreDebounceMs: 60000, coreMaxWaitMs: 60000, debounceMs: 60000, maxWaitMs: 60000 }, local: { profile: profileWith(100, 5000) } });
+      await waitFor(page, () => !!window.__srv['data/users/u1/state'], null, 6000);
+      await page.evaluate(() => LT.cloud._core.cycle());
+      await injectDevice(page, 30, 'dNew'); // jünger als das Ersetzen
+      await injectDevice(page, 20, 'dOld'); // älter
+      await page.evaluate((v) => {
+        window.__srv['data/users/u1/core/d/dOld'].t = 1000;
+        window.__srv['data/users/u1/core/d/dNew'].t = Date.now() + 60000;
+        const rt = 5000;
+        LT.store.set('cloudSync', Object.assign({}, LT.store.get('cloudSync') || {}, { uid: 'u1', replace: 'all', replHead: 1 }, v === 'mit Zeitpunkt' ? { rt } : {}));
+      }, variant);
+      await page.evaluate(() => LT.cloud._core.cycle());
+      const r = await page.evaluate(() => ({ dNew: !!window.__srv['data/users/u1/core/d/dNew'], dOld: !!window.__srv['data/users/u1/core/d/dOld'], stars: LT.progress.profile.stars, flag: (LT.store.get('cloudSync') || {}).replace || '' }));
+      if (variant === 'mit Zeitpunkt') add('hängender Marker „all“ (mit Zeitpunkt): das ältere Kerndokument eines anderen Geräts geht weg, das NEUERE bleibt und wird übernommen (100 + 30)', !r.dOld && r.dNew && r.stars === 130 && !r.flag, JSON.stringify(r));
+      else add('hängender Marker „all“ ohne Zeitpunkt: wirkt wie „own“ – kein fremdes Kerndokument wird gelöscht, nichts geht verloren (100 + 30 + 20)', r.dOld && r.dNew && r.stars === 150 && !r.flag, JSON.stringify(r));
+      await page.context().close();
+    }
+  }
+  {
+    // R4-5: Start-Übernahme (frisches Gerät, Konto nur mit Kerndokument): die schon gezeichnete Weltkarte zeigt den übernommenen Stand (nicht „⭐ 0“)
+    const prof = { stars: 108, bonusStickers: 2, stickers: [], games: {}, led: { stars: { b: 100, d: { 'dB.0': 8 } }, bonus: { b: 0, d: { 'dB.0': 2 } } } };
+    const seed = { 'data/users/u1/core/d/dB': Object.assign(M.coreBuild({ profile: prof }), { t: Date.now() - 60000, d: 'dB' }) };
+    const pg = await fresh({ seed, stub: { latency: 300 } });
+    await waitFor(pg, () => LT.progress.profile.stars === 108, null, 8000);
+    await pg.waitForTimeout(400);
+    const ui = await pg.evaluate(() => ({ screen: LT.app.screen, text: (document.querySelector('#app') || document.body).innerText.slice(0, 200).replace(/\s+/g, ' ') }));
+    add('Start-Übernahme aus Kerndokumenten: die Weltkarte zeigt die 108 Sterne (neu gezeichnet), nicht „⭐ 0“', ui.screen !== 'home' || /108/.test(ui.text), JSON.stringify(ui));
+    await pg.context().close();
+  }
+  {
+    // R4-6: Sicherheitskopie „server“ beim Datei-Import nur, wenn wirklich etwas ersetzt wird: derselbe Stand noch einmal importiert (auch mit anderer Tageszeit) legt keine weitere an
+    const page = await fresh({ local: { profile: profileWith(150, 5000) } });
+    await waitFor(page, () => !!window.__srv['data/users/u1/state'] && window.__srv['data/users/u1/state'].stars === 150, null, 6000);
+    const f100 = await page.evaluate(() => { const p = JSON.parse(JSON.stringify(LT.progress.profile)); p.stars = 100; delete p.led; p.stickers = []; p.bonusStickers = 0; return JSON.stringify(p); });
+    for (let i = 0; i < 3; i++) {
+      await page.evaluate((f) => { LT.progress.importJSON(f); }, f100);
+      await waitFor(page, () => window.__srv['data/users/u1/state'].stars === 100 && !(LT.store.get('cloudSync') || {}).replHead, null, 6000);
+      await page.evaluate(() => { LT.progress.addTime(5); }); // die Spielzeituhr läuft zwischen den Importen (Prüfsumme ändert sich, der Fingerabdruck nicht)
+      await page.waitForTimeout(300);
+    }
+    const bk = await page.evaluate(() => Object.keys(window.__srv).filter((k) => /\/backup-\d+$/.test(k)).map((k) => window.__srv[k]).map((b) => b.kind + '/' + b.stars));
+    add('wiederholter Datei-Import desselben Stands (3 ×): nur der ersetzte Konto-Stand (150) kommt als Sicherheitskopie ins Konto, der importierte Stand (100) nicht doppelt', bk.length === 1 && bk[0] === 'server/150', JSON.stringify(bk));
+    // Dublettenprüfung der Kopien: derselbe Inhalt mit anderer Tageszeit (andere Prüfsumme, gleicher Fingerabdruck) unter den letzten Kopien wird nicht noch einmal abgelegt
+    const dd = await page.evaluate(async () => {
+      const mk = (stars, daily) => JSON.stringify({ v: 1, keys: { profile: { version: 1, name: '', createdAt: 1, stars, stickers: [], bonusStickers: 0, freshStickers: [], daily, adventure: null, games: {} } } });
+      const list = () => Object.keys(window.__srv).filter((k) => /\/backup-\d+$/.test(k)).length;
+      const n0 = list();
+      await LT.cloud._backup(mk(77, {}));
+      await new Promise((r) => setTimeout(r, 5));
+      await LT.cloud._backup(mk(55, {}));
+      await new Promise((r) => setTimeout(r, 5));
+      await LT.cloud._backup(mk(77, { '2026-01-01': 300 })); // gleicher Inhalt wie die erste, andere Tageszeit
+      const n1 = list();
+      await LT.cloud._backup(mk(77, {})); // exakt die erste (gleiche Prüfsumme)
+      return { added: n1 - n0, again: list() - n0 };
+    });
+    add('Sicherheitskopien: derselbe Stand (gleiche Prüfsumme oder gleicher Fingerabdruck ohne Tageszeit) unter den letzten 5 Kopien wird nicht noch einmal abgelegt', dd.added === 2 && dd.again === 2, JSON.stringify(dd));
+    await page.context().close();
+  }
+  {
+    // R4-7: Spielzähler mit Text/null (zusammengeführter oder importierter Stand) ergeben beim nächsten Spielen Zahlen, nie NaN; Elternansicht mit null im Verlauf stürzt nicht
+    const pg = await fresh({});
+    const r = await pg.evaluate(() => {
+      const P = LT.progress;
+      P.game('zaehlen');
+      Object.assign(P.profile.games.zaehlen, { tasks: 'x', firstTry: null, wrong: '3' });
+      P.recordTask('zaehlen', { firstTry: true, wrong: 'abc' });
+      const g = P.profile.games.zaehlen;
+      return { tasks: g.tasks, firstTry: g.firstTry, wrong: g.wrong, num: [g.tasks, g.firstTry, g.wrong].every((v) => typeof v === 'number' && isFinite(v)) };
+    });
+    add('recordTask: Zähler mit Text/null werden zu Zahlen (nie NaN oder „1undefined“)', r.num && r.tasks === 1 && r.firstTry === 1, JSON.stringify(r));
+    const ui = await pg.evaluate(() => {
+      const P = LT.progress;
+      P.game('zaehlen');
+      P.profile.games.zaehlen.history = [null, { t: 1, level: 1, score: 0.9 }, undefined, { t: 2, level: 1, score: null }];
+      let err = null;
+      try { LT.app.showParents('progress'); } catch (e) { err = String(e); }
+      return { err, rows: document.querySelectorAll('.p-table tr, table tr').length };
+    });
+    add('Elternbereich: ein Verlauf mit null/undefined-Einträgen wird übersprungen (kein Absturz)', !ui.err && ui.rows > 0, JSON.stringify(ui));
+    await pg.context().close();
   }
 
   add('keine Seitenfehler', !errs.length, errs.slice(0, 2).join(' | '));
