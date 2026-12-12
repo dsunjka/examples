@@ -342,7 +342,7 @@ module.exports = async function cloud(env, { boot }) {
 
   // ---------- frisches Profil überschreibt nie einen vorhandenen Konto-Stand
   {
-    const z = await open({ seed, stub: { failRead: true } }); // Start scheitert: lokal bleibt frisch
+    const z = await open({ seed, stub: { failRead: true }, cfg: { backoffMs: 60000, backoffMaxMs: 60000 } }); // Start scheitert: lokal bleibt frisch (lange Pause: kein selbsttätiger Start-Retry, der den Stand laden würde – eigene Prüfung in speichern.js)
     await z.evaluate(() => { window.__stub.failRead = false; });
     const r = await z.evaluate(async () => { const a = await LT.cloud.saveNow(); return { ph: a.phase, fresh: LT.cloud._decideLocal().fresh }; });
     await z.evaluate(() => { LT.progress.setSetting('sound', false); LT.progress.save(true); });

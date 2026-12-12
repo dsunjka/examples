@@ -255,14 +255,20 @@
   function replaceMode() {
     try { const cs = LT.store.get('cloudSync', null); return cs && cs.replace && (!cs.uid || !uid || cs.uid === uid) ? String(cs.replace) : ''; } catch (e) { return ''; }
   }
+  /* Zweiter Marker replHead: der KOPF im Konto wird gleich durch den lokalen Stand ersetzt (Datei-Import, Wiederherstellen) – dann liegt der bisherige Konto-Stand
+     vorher als Sicherheitskopie im Konto. Getrennt von replace, weil die schnelle Kern-Spur replace längst gelöscht haben kann, wenn der ganze Stand folgt;
+     er verschwindet mit dem nächsten erfolgreichen Abgleich des Kopfes (writeSync schreibt cloudSync neu). */
+  function replaceHead() {
+    try { const cs = LT.store.get('cloudSync', null); return !!(cs && cs.replHead && (!cs.uid || !uid || cs.uid === uid)); } catch (e) { return false; }
+  }
   function setReplaceMode(mode) {
     importing = true;
     try {
       const cs = LT.store.get('cloudSync', null) || {};
       const next = Object.assign({}, cs);
       if (uid) next.uid = uid;
-      if (mode) next.replace = mode; else delete next.replace;
-      if (!next.hash && !next.replace) LT.store.remove('cloudSync'); else LT.store.set('cloudSync', next);
+      if (mode) { next.replace = mode; if (mode === 'all') next.replHead = 1; } else delete next.replace;
+      if (!next.hash && !next.replace && !next.replHead) LT.store.remove('cloudSync'); else LT.store.set('cloudSync', next);
     } catch (e) { /* egal */ } finally { importing = false; }
   }
   /** Der lokale Stand wurde ausdrücklich durch einen anderen ersetzt (Datei-Import): auch das Kerndokument im Konto wird ersetzt, nicht zusammengeführt. */
@@ -576,9 +582,10 @@
       const cs = readSync();
       let d;
       if (mode === 'import') d = server.empty ? { action: 'none', why: 'Im Konto ist noch nichts gesichert.' } : { action: 'import', why: 'Knopf', backupLocal: !local.fresh };
-      else if (mode === 'reset') d = server.empty ? { action: 'noop', why: 'schon leer' } : { action: 'wipe', why: 'zurückgesetzt' };
+      else if (mode === 'reset') d = { action: 'wipe', why: 'zurückgesetzt' }; // auch ohne Kopf (nur Kerndokumente im Konto): die Kerne gehen immer mit, sonst kämen sie nach dem Zurücksetzen zurück
       else d = decide(local, server, cs, startedFresh && !everSynced);
-      if (!server.empty && ((d.action === 'import' && mode !== 'live' && mode !== 'push') || d.action === 'merge' || d.action === 'wipe')) {
+      // (push mit Ersetzen-Marker: der Konto-Stand wird gleich überschrieben und vorher als Sicherheitskopie abgelegt)
+      if (!server.empty && ((d.action === 'import' && mode !== 'live' && mode !== 'push') || d.action === 'merge' || d.action === 'wipe' || (d.action === 'push' && replaceHead()))) {
         server = Object.assign(server, { payload: await readParts(run, server.meta) });
       }
       return { local, server, d };
@@ -605,9 +612,11 @@
     }
     if (d.action === 'wipe') {
       await timed(async (run) => {
-        await writeBackup(run, server.payload, server.meta.hash, server.meta.savedAt, 'server');
-        await delDoc(run, 'state');
-        await wipeCores(run);
+        if (!server.empty) {
+          await writeBackup(run, server.payload, server.meta.hash, server.meta.savedAt, 'server');
+          await delDoc(run, 'state');
+        }
+        await wipeCores(run); // Kerndokumente (und das alte core) immer, auch wenn nie ein Kopf ankam
         await collectGarbage(run, [], true);
       });
       known = null;
@@ -630,6 +639,8 @@
       if (local.fresh && !server.empty) { setState({ phase: 'ok', syncedAt: Date.now() }); return 'ok'; }
       let pushed;
       await timed(async (run) => {
+        // Ausdrückliches Ersetzen (Datei-Import, Wiederherstellen: Marker): der Konto-Stand geht verloren – vorher als Sicherheitskopie ablegen
+        if (!server.empty && server.payload && replaceHead()) await writeBackup(run, server.payload, server.meta.hash, server.meta.savedAt, 'server');
         local = localSnapshot(); // inzwischen Gespieltes gleich mitnehmen
         pushed = await pushState(run, local, server.empty ? null : server.meta);
         await collectGarbage(run, pushed.ids);
@@ -659,6 +670,23 @@
     for (const k of ks) { if (!M.same(a[k], b[k])) return false; }
     return true;
   }
+  /* profile.savedAt (Zeitpunkt der letzten Inhaltsänderung) steht NICHT im Konto-Text (localSnapshot entfernt es, sonst änderte jedes Speichern den
+     Fingerabdruck), entscheidet aber beim Zusammenführen ungestempelte Einstellungen (Stand von vor der Umstellung: das später gespeicherte Profil gewinnt)
+     und gleichstempelige Namen. Deshalb fließt es in die Merge-Eingabe BEIDER Seiten wieder ein (lokal cur.stamp, Konto meta.savedAt) und wird aus
+     dem Ergebnis wieder entfernt (es ist kein Inhalt; P.adoptMerged setzt es neu). */
+  function withStamp(keys, stamp) {
+    stamp = Number(stamp) || 0;
+    if (!keys || !keys.profile || typeof keys.profile !== 'object' || !(stamp > 0)) return keys;
+    return Object.assign({}, keys, { profile: Object.assign({}, keys.profile, { savedAt: stamp }) });
+  }
+  function noStamp(keys) {
+    if (!keys || !keys.profile || typeof keys.profile !== 'object' || !('savedAt' in keys.profile)) return keys;
+    const p = Object.assign({}, keys.profile);
+    delete p.savedAt;
+    return Object.assign({}, keys, { profile: p });
+  }
+  /** Lokalen Stand (cur = localSnapshot) mit dem Konto-Stand (srv = parseServer) zusammenführen – mit den Stempeln beider Seiten, ohne Stempel im Ergebnis. */
+  const mergeStamped = (cur, srv) => noStamp(LT.merge.keys(withStamp(cur.keys, cur.stamp), withStamp(srv.keys, (srv.meta && srv.meta.savedAt) || (srv.keys.profile && srv.keys.profile.savedAt))));
   /** Zusammengeführte Schlüssel in den lokalen Speicher und den Arbeitsstand übernehmen (nur, was sich ändert). */
   function applyMerged(merged, now) {
     const M = LT.merge;
@@ -693,7 +721,7 @@
     let backedL = false, backedS = false, pushed = null, local = null, localChanged = false;
     for (let attempt = 0; attempt < 3 && !pushed; attempt++) {
       let cur = localSnapshot();
-      let merged = LT.merge.keys(cur.keys, srv.keys);
+      let merged = mergeStamped(cur, srv);
       // Sicherheitskopie des Vorgängerstands nur, wenn er wirklich ersetzt wird: der Fingerabdruck (ohne Tageszeit, Zeitstempel, Journal)
       // ändert sich UND das Ergebnis enthält nicht alles davon (LT.merge.covers) – oder es ist der allererste Kontakt (Startschutz).
       // Ein verlustfreies Zusammenführen braucht keine Kopie (sonst füllen zwei Geräte im Wechsel den Ring der 10 Kopien in Minuten).
@@ -701,7 +729,7 @@
       if (!cur.fresh && !backedL && need(cur.keys)) { await timed((run) => writeBackup(run, cur.payload, cur.hash, cur.stamp, 'local')); backedL = true; }
       if (!backedS && need(srv.keys)) { await timed((run) => writeBackup(run, srv.payload, srv.meta.hash, srv.meta.savedAt, 'server')); backedS = true; }
       cur = localSnapshot(); // die Sicherung hat gedauert: Gespieltes dazwischen einbeziehen
-      merged = LT.merge.keys(cur.keys, srv.keys);
+      merged = mergeStamped(cur, srv);
       if (applyMerged(merged, cur.keys)) { localChanged = true; stats.merges = (stats.merges || 0) + 1; }
       local = localSnapshot();
       const res = await timed(async (run) => {
@@ -962,16 +990,19 @@
     await delDoc(run, 'core', p).catch((e) => { if (run.dead) throw e; });
   }
   /** Darf das Kerndokument gelesen/geschrieben werden? (aktives, bekanntes, nicht gelöschtes Kind, Konto verbunden, lokal nicht leer) */
-  function coreReady() {
+  function coreReady(allowFresh) {
     if (!started || !db || !base || importing) return false;
     if (state.phase === 'off' || state.phase === 'anon') return false;
     if (unconfirmedKid()) return false;
     if (LT.profiles && LT.profiles.isDeleted(myPid()) && !(LT.config.test && /[?&]profile=/.test(location.search))) return false;
-    return !isFresh(localCoreKeys());
+    return !!allowFresh || !isFresh(localCoreKeys());
   }
   /** Ein Durchlauf: Kerndokumente lesen, Mehrwissen des Kontos übernehmen (nur aufwärts), bei Änderung das eigene in EINEM Schreibvorgang ablegen. */
-  async function coreCycle() {
-    if (!coreReady()) return 'skip';
+  async function coreCycle(opts) {
+    // Nur beim Start (opts.adopt): auch ein frisches Gerät liest die Kerndokumente und übernimmt sie (Konto mit nur Kerndokumenten, der Kopf kam nie an).
+    // Es schreibt dabei NICHTS (das eigene Dokument erst nach dem ersten Spielen) und räumt nichts auf.
+    if (!coreReady(!!(opts && opts.adopt))) return 'skip';
+    const adoptOnly = !!(opts && opts.adopt) && isFresh(localCoreKeys());
     const M = LT.merge;
     let adopted = false;
     await timed(async (run) => {
@@ -1007,6 +1038,7 @@
         CORE_KEYS.forEach((k) => { if (mine[k] !== undefined) cur[k] = mine[k]; });
         if (applyMerged(merged, cur)) { adopted = true; stats.coreAdopted = (stats.coreAdopted || 0) + 1; }
       }
+      if (adoptOnly) return;
       const mineNow = localCore();
       const doc = mode || !ownRemote ? mineNow : M.coreMerge(mineNow, ownRemote);
       let out = own ? own.data : null;
@@ -1021,8 +1053,18 @@
         if (legacy) await delDoc(run, 'core');
       } else if (others.length + 1 > cfg.keepCores) { // aufräumen NACH dem Übernehmen und dem eigenen Schreiben
         const old = others.slice().sort((a, b) => num0(a.data.t) - num0(b.data.t) || a.id.localeCompare(b.id)).slice(0, others.length + 1 - cfg.keepCores);
-        for (const d of old) await delDoc(run, coreName(d.id)).catch((e) => { if (run.dead) throw e; });
-        stats.corePruned = (stats.corePruned || 0) + old.length;
+        const now = Date.now();
+        for (const d of old) {
+          // Nur Dokumente, die schon lange nicht mehr geschrieben wurden (ein junges könnte gerade von seinem Gerät fortgeschrieben werden), und nur, wenn
+          // es sich beim erneuten Lesen unmittelbar vor dem Löschen nicht verändert hat (Rennen mit dem Besitzer: dessen neuerer Inhalt ginge sonst verloren)
+          if (!(num0(d.data.t) > 0 && now - num0(d.data.t) > cfg.garbageMinAgeMs)) continue;
+          try {
+            const snap = await readDoc(run, coreName(d.id));
+            if (!snap.exists || num0((snap.data() || {}).t) > num0(d.data.t)) continue;
+            await delDoc(run, coreName(d.id));
+            stats.corePruned = (stats.corePruned || 0) + 1;
+          } catch (e) { if (run.dead) throw e; }
+        }
       }
       if (mode) setReplaceMode('');
     });
@@ -1032,10 +1074,10 @@
   }
   const num0 = (x) => { const v = Number(x); return isFinite(v) ? v : 0; };
   /** Kerndurchlauf einreihen (immer nur einer; Änderungen währenddessen lösen genau einen weiteren aus). force: auch während einer Pause (ausdrücklicher Wunsch). */
-  function runCore(force) {
+  function runCore(force, opts) {
     if (coreBusy) { coreAgain = true; return coreBusy; }
     if (!force && backingOff('core')) return Promise.resolve('wait'); // Pause läuft: bei ihrem Ende wird geprüft (retryLane)
-    coreBusy = coreCycle().then((r) => { succeeded('core'); return r; }, (e) => { failed(e, 'core'); return 'error'; }).then((r) => {
+    coreBusy = coreCycle(opts).then((r) => { succeeded('core'); return r; }, (e) => { failed(e, 'core'); return 'error'; }).then((r) => {
       coreBusy = null;
       if (coreAgain) { coreAgain = false; scheduleCore(); }
       return r;
@@ -1065,9 +1107,16 @@
       const mode = replaceMode();
       const doc = Object.assign({}, coreKnown && !mode ? M.coreMerge(mine, coreStrip(coreKnown.doc)) : mine, { t: Date.now(), d: coreDev() });
       stats.beacons = (stats.beacons || 0) + 1;
+      const prev = coreKnown;
+      const kn = { mine: M.canon(mine), doc };
       const r = ref(coreName()).set(doc);
-      if (r && typeof r.catch === 'function') r.catch(() => {});
-      coreKnown = { mine: M.canon(mine), doc };
+      coreKnown = kn; // sofort (ein zweites Ereignis – visibilitychange und pagehide – sendet nicht noch einmal) …
+      if (r && typeof r.catch === 'function') {
+        r.catch((e) => { // … aber ein Fehlschlag zählt nicht als gesendet: zurücknehmen, die langsame Spur holt es nach (Pause, „online“)
+          if (coreKnown === kn) coreKnown = prev;
+          failed(e, 'core');
+        });
+      }
       return true;
     } catch (e) { return false; }
   }
@@ -1095,7 +1144,7 @@
       // (ein Tipp auf „Wer spielt?“ träfe sonst auf einen laufenden Import; siehe LT.profilesUI.showWait).
       if ((mode === 'start' || mode === 'retry') && regState !== 'none' && !(res === 'imported' && reloading)) setReg(regOk && (res === 'ok' || res === 'imported' || res === 'none') ? 'read' : 'failed');
       syncing = null;
-      if (res === 'ok' && (mode === 'start' || mode === 'retry')) runCore(true); // gleich danach: das Kerndokument des Kontos lesen
+      if (res === 'ok' && (mode === 'start' || mode === 'retry')) runCore(true, { adopt: true }); // gleich danach: die Kerndokumente des Kontos lesen (auch auf einem frischen Gerät)
       if (again && res !== 'imported') { again = false; schedule(); }
       if (res !== 'imported') scheduleRetry();
       return res;
@@ -1137,7 +1186,8 @@
   function retryLane(lane) {
     if (!started || state.phase === 'off' || state.phase === 'anon') return;
     stats.retriesLive = (stats.retriesLive || 0) + 1;
-    if (lane === 'core') { if (!coreKnown || coreDirty()) runCore(); } else if (dirty()) sync('live');
+    // Start noch nicht gelungen (frisches Gerät, nie ein Abgleich): Wiederholung wie der Start-Abgleich ('retry': darf laden), nicht 'live' – das meldete fälschlich „anderer Stand im Konto“
+    if (lane === 'core') { if (!coreKnown || coreDirty()) runCore(); } else if (dirty()) sync(startedFresh === true && !everSynced ? 'retry' : 'live');
   }
   /** Alles Offene jetzt noch einmal versuchen (Netz zurück: Pausen aufheben). */
   function retryNow() {

@@ -159,7 +159,33 @@
     return false;
   }
 
+  /* Ersetzungs-Epoche (Datei-Import, „Alles zurücksetzen“, Konto laden): Wer den Stand ausdrücklich ersetzt, legt einen Marker ab
+     (localStorage 'lt-rep-<Profil>', außerhalb des Namensraums der Daten: weder Sicherung noch Konto sehen ihn). Ein ANDERER offener Tab
+     desselben Profils würde sonst seinen älteren Arbeitsstand wieder hineinführen (Zusammenführen kennt keine Ersetzung) und das Ersetzen
+     innerhalb von Millisekunden rückgängig machen. Er bemerkt den Marker (storage-Ereignis oder beim nächsten Schreiben), schreibt
+     NICHTS mehr und lädt neu: danach zeigt er den ersetzten Stand. */
+  const REP = 'lt-rep-' + (LT.config.test ? 't-' : '');
+  const repKey = () => REP + pid;
+  function readRep() { try { return ls ? ls.getItem(repKey()) : null; } catch (e) { return null; } }
+  let repSeen = readRep(); // vor dem ersten Lesen der Daten bestimmt: ein Ersetzen zwischen Marker und Lesen führt höchstens zu einem überflüssigen Neuladen
+  let replacedElsewhere = false;
+  function checkReplaced() {
+    if (replacedElsewhere) return true;
+    if (!ls) return false;
+    const cur = readRep();
+    if (cur === repSeen) return false;
+    repSeen = cur;
+    replacedElsewhere = true;
+    Object.keys(pending).forEach((k) => { delete pending[k]; }); // gespiegelte Schreibvorgänge dieses (veralteten) Tabs verwerfen
+    let reloaded = false;
+    try { location.reload(); reloaded = true; } catch (e) { /* egal */ }
+    // Neuladen nicht möglich: nach kurzer Zeit wieder normal arbeiten (dann gilt das Zusammenführen wie früher) statt dauerhaft nichts zu speichern
+    setTimeout(() => { replacedElsewhere = false; }, reloaded ? 5000 : 500);
+    return true;
+  }
+
   function writeRaw(physKey, raw) {
+    if (checkReplaced()) return;
     try {
       if (ls) { ls.setItem(PREFIX + physKey, raw); ls.setItem(STAMP, String(Date.now())); }
       else memory[physKey] = raw;
@@ -169,6 +195,7 @@
     idbQueue(physKey, raw);
   }
   function removeRaw(physKey) {
+    if (checkReplaced()) return;
     try { if (ls) { ls.removeItem(PREFIX + physKey); ls.setItem(STAMP, String(Date.now())); } } catch (e) { /* egal */ }
     delete memory[physKey];
     idbQueue(physKey, null);
@@ -203,6 +230,8 @@
   // Ein anderer Tab hat geschrieben: Schlüssel des aktiven Profils den Beobachtern melden (LT.progress, LT.reise gleichen ab)
   window.addEventListener('storage', (e) => {
     try {
+      if (e.key === repKey()) { checkReplaced(); return; }
+      if (replacedElsewhere) return; // dieser Tab lädt gleich neu: nichts mehr zusammenführen
       if (!e.key || e.key.indexOf(PREFIX) !== 0 || e.key === STAMP) return;
       const pk = e.key.slice(PREFIX.length);
       let logical = null;
@@ -257,7 +286,19 @@
     },
     remove(key) { const pk = phys(key); removeRaw(pk); if (tracked[pk] !== undefined) tracked[pk] = null; emit(key); },
     /** Merkt den jetzigen Inhalt eines Schlüssels als „so weit hat diese Seite ihn gelesen“ (Grundlage für die Zusammenführung in set). */
-    track(key) { const pk = phys(key); tracked[pk] = readLS(pk); },
+    track(key, raw) { const pk = phys(key); tracked[pk] = raw === undefined ? readLS(pk) : raw; },
+    /** Lesen mit Rohtext: { value, raw } (raw = null, wenn nichts gespeichert ist). Für track(key, raw): der gelesene Text ist der Vorgänger, kein zweites Lesen. */
+    peek(key) {
+      const raw = readLS(phys(key));
+      let value = null;
+      try { value = raw === null ? null : JSON.parse(raw); } catch (e) { value = null; }
+      return { value, raw };
+    },
+    /** Der Stand dieses Profils wird ausdrücklich ersetzt (Import, Zurücksetzen): andere offene Tabs desselben Profils laden neu, statt ihren älteren
+        Stand wieder hineinzuführen. Vor dem ersten Schreibvorgang des Ersetzens aufrufen. */
+    markReplaced() {
+      try { if (!ls) return; const v = Date.now() + '.' + Math.random().toString(36).slice(2, 8); ls.setItem(repKey(), v); repSeen = v; } catch (e) { /* egal */ }
+    },
     /** Der zuletzt von dieser Seite gelesene/geschriebene Wert (gemeinsamer Vorgänger bei zwei Tabs) oder null. */
     base(key) { return parseRaw(tracked[phys(key)]); },
     /** Beobachter für Änderungen durch einen ANDEREN Tab (storage-Ereignis): fn(Schlüssel) für Schlüssel des aktiven Profils. */
@@ -271,9 +312,9 @@
     /** Id des aktiven Profils. */
     profile() { return pid; },
     /** Aktives Profil setzen (nur beim Start, vor dem Laden des Spielstands; Wechsel im Betrieb = Neuladen). */
-    useProfile(id) { pid = ID_RE.test(String(id)) ? String(id) : 'p1'; return pid; },
+    useProfile(id) { pid = ID_RE.test(String(id)) ? String(id) : 'p1'; repSeen = readRep(); return pid; },
     /** Profil nach einer Wiederherstellung aus der Sicherung (IndexedDB) neu bestimmen. */
-    reselect() { pid = pickProfile(); return pid; },
+    reselect() { pid = pickProfile(); repSeen = readRep(); return pid; },
     isGlobal,
     sessionPicked,
     /** Lesen/Schreiben im Namensraum eines ANDEREN Profils (Export, Anlegen, Löschen); löst keine Beobachter aus. */

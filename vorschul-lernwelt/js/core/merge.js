@@ -40,9 +40,15 @@
          (bei gleichzeitigem Spielen ohne Buch geht der kleinere Beitrag verloren, bis beide Geräte aktualisiert sind).
        - Setzen die Eltern die Sterne von Hand HÖHER, gilt das als neue Basis; ein Absenken hält nur auf diesem Gerät
          (ein anderes Gerät mit höherem Stand bringt den Wert zurück – Zähler sinken nie).
-       - Zwei Tabs im selben Browser teilen die Geräte-Id. Sie gleichen sich über das storage-Ereignis ab; schreiben beide
-         von demselben Stand aus, kennt LT.store diesen Vorgänger (zuletzt gelesen/geschrieben, o.base) und addiert die
-         Zuwächse beider Tabs auf demselben Geräte-Eintrag. Ohne Vorgänger (Konto) gilt das Maximum – nie zu viel gezählt.
+       - Zwei Tabs im selben Browser teilen die Geräte-Id, haben aber je einen eigenen Platz im Buch (<Geräte-Id>.<Platz>, Web-Lock je
+         Platz, siehe LT.progress.tabId): jeder Schlüssel hat genau EINEN Schreiber, beim Zusammenführen gilt je Schlüssel das Maximum –
+         zwei Tabs überschreiben sich nie und nichts wird doppelt gezählt (auch dann nicht, wenn ein Tab einen älteren Stand überschrieben
+         hat). Nur Schlüssel OHNE Platz (Fallback ohne Web-Locks, 17. gleichzeitiger Tab, Stände der Vorversion) teilen sich mehrere Tabs:
+         dort kennt LT.store den gemeinsamen Vorgänger (zuletzt gelesen/geschrieben, o.base) und addiert die Zuwächse beider Tabs.
+         Ohne Vorgänger (Konto) gilt immer das Maximum – nie zu viel gezählt.
+       - Das Buch wächst mit jedem neuen Gerät/Platz um einen Schlüssel (ein Browser mit geleertem Speicher gilt je Sitzung als neues Gerät).
+         Es wird bewusst NICHT kompaktiert: ein Falten alter Schlüssel in eine Sammelposition ließe sich zwischen Geräten, die noch die
+         Einzelschlüssel kennen, nicht ohne Doppelzählung zusammenführen (Sicherheit vor Größe, siehe README).
 
    Dieses Modul läuft auch in Node (Tests): module.exports.
    ========================================================================== */
@@ -121,6 +127,9 @@
     return { b, d, has: !!l };
   }
   M.ledgerOf = ledgerOf;
+  /** Hat dieser Beitragsbuch-Schlüssel genau einen Schreiber? <Gerät>.<Platz> (Platz = Web-Lock des Tabs): ja → nur Maximum. */
+  const soleWriter = (k) => k.indexOf('.') >= 0;
+  M.soleWriter = soleWriter;
   const ledgerTotal = (l) => Object.keys(l.d).reduce((s, k) => s + l.d[k], l.b);
   /** pbase (optional): gemeinsamer Vorgänger beider Seiten (zwei Tabs desselben Geräts: der zuletzt gelesene/geschriebene Stand).
       Ändern beide denselben Geräte-Eintrag, addieren sich die Zuwächse – ohne Vorgänger gilt Maximum (idempotent). */
@@ -132,7 +141,10 @@
     union(la.d, lb.d).forEach((k) => {
       const xa = la.d[k] || 0, xb = lb.d[k] || 0;
       let v = Math.max(xa, xb);
-      if (l0) { const x0 = l0.d[k] || 0; if (xa > x0 && xb > x0) v = x0 + (xa - x0) + (xb - x0); }
+      // Summenregel nur für Schlüssel OHNE Tab-Platz (Fallback ohne Web-Locks, 17. Tab): dort schreiben mehrere Tabs denselben Schlüssel.
+      // Ein Schlüssel <Gerät>.<Platz> hat genau EINEN Schreiber (Web-Lock): beide Seiten zeigen Kopien desselben Beitrags, ein älterer
+      // Vorgänger (ein anderer Tab hat einen älteren Stand darübergeschrieben) würde ihn sonst doppelt zählen – dort gilt nur das Maximum.
+      if (l0 && !soleWriter(k)) { const x0 = l0.d[k] || 0; if (xa > x0 && xb > x0) v = x0 + (xa - x0) + (xb - x0); }
       put(d, k, v);
     });
     const b = Math.max(la.b, lb.b);
@@ -377,7 +389,12 @@
     out.freshStickers = mergeIdList(a.freshStickers, b.freshStickers, order).filter((id) => out.stickers.indexOf(id) >= 0);
     // Name, Anlage
     const nameA = String(a.name || '').trim(), nameB = String(b.name || '').trim();
-    out.name = !nameA ? (b.name || '') : !nameB ? (a.name || '') : prefer(a.name, b.name); // (der Name im Kinderverzeichnis, LT.profiles, ist maßgeblich und gewinnt beim Start)
+    // Name: wie eine Einstellung behandelt (mergeSettings): der nicht-leere gewinnt, sonst der des später gespeicherten Profils (savedAt bzw. nameT),
+    // erst bei Gleichstand der Text – nicht mehr das Alphabet. (Der Name im Kinderverzeichnis, LT.profiles, ist maßgeblich und gewinnt beim Start.)
+    const nameSide = (p, nm) => ({ settings: nm ? { n: p.name } : {}, settingsT: nm && isObj(p) && has(p, 'nameT') ? { n: p.nameT } : {}, savedAt: p.savedAt });
+    const ns = mergeSettings(nameSide(a, nameA), nameSide(b, nameB));
+    out.name = has(ns.settings, 'n') ? ns.settings.n : (a.name || b.name || '');
+    if (has(ns.settingsT, 'n')) out.nameT = ns.settingsT.n; else delete out.nameT;
     if (has(a, 'createdAt') || has(b, 'createdAt')) out.createdAt = minNonEmpty(num(a.createdAt), num(b.createdAt));
     // Spiele, Lerninhalte, Wörter
     out.games = mergeGames(a.games, b.games);
@@ -610,7 +627,8 @@
     (cat.games || []).forEach((id) => { const h = h5(id); if (!inv.has(h)) inv.set(h, []); inv.get(h).push(id); });
     chunks(core.g, 10).forEach((e) => {
       (inv.get(e.slice(0, 5)) || []).forEach((id) => {
-        games[id] = { level: parseInt(e[5], 36) || 1, maxLevelReached: parseInt(e[6], 36) || 1, rounds: parseInt(e.slice(7), 36) || 0 };
+        // vollständiger Eintrag mit den Standardwerten von LT.progress.game(): kein Stumpf, der später beim Spielen (history.push, tasks++) abstürzt
+        games[id] = { level: parseInt(e[5], 36) || 1, rounds: parseInt(e.slice(7), 36) || 0, tasks: 0, firstTry: 0, wrong: 0, maxLevelReached: parseInt(e[6], 36) || 1, lastPlayed: 0, history: [], seconds: 0 };
       });
     });
     if (Object.keys(games).length) p.games = games;

@@ -629,7 +629,7 @@
     rec.level = final;
     rec.maxLevelReached = Math.max(forced.savedMax, final, played);
     rec.mastered = !!(forced.savedMastered || (score === 1 && played === max));
-    const last = rec.history[rec.history.length - 1];
+    const last = (rec.history || [])[(rec.history || []).length - 1];
     if (last) last.level = played;
     forced.saved = final; // für „Nochmal“
     forced.savedMax = rec.maxLevelReached;
@@ -1637,7 +1637,7 @@
         const sel = el('select', { 'aria-label': 'Stufe für ' + g.title, on: { change: (e) => { P.setLevel(g.id, Number(e.target.value)); LT.ui.toast('Stufe gespeichert'); } } });
         for (let i = 1; i <= g.levels; i++) sel.appendChild(el('option', { value: String(i), selected: (rec ? rec.level : 1) === i }, `${i} / ${g.levels}`));
         if (g.type === 'free') sel.disabled = true;
-        const hist = rec ? rec.history.slice(-8) : [];
+        const hist = rec ? (rec.history || []).slice(-8) : [];
         const spark = el('div', { style: { display: 'flex', gap: '2px', alignItems: 'flex-end', height: '24px' } },
           hist.map((h) => el('i', { title: h.score == null ? 'frei' : Math.round(h.score * 100) + ' % (Stufe ' + h.level + ')', style: { width: '7px', height: Math.max(3, Math.round((h.score == null ? 0.5 : h.score) * 24)) + 'px', background: h.score == null ? '#c7cbe0' : h.score >= 0.8 ? '#22b26b' : h.score >= 0.5 ? '#ffc533' : '#ff8a80', borderRadius: '2px', display: 'block' } }))
         );
