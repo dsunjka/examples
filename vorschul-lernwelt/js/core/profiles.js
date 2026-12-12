@@ -433,10 +433,12 @@
       return true;
     });
   };
+  /** Profil ohne Runden-Journal (gehört zu diesem Gerät und dieser Sitzung; wird beim Import ohnehin verworfen). */
+  const noRound = (p) => { if (!p || typeof p !== 'object' || !('round' in p)) return p; const c = Object.assign({}, p); delete c.round; return c; };
   /** Nur das Profil (Sterne, Sticker, Lernstand) als Datei-Text (wie LT.progress.exportJSON); null, wenn es noch nichts gibt. */
   Pr.exportData = function (id) {
     const p = id === S.profile() && LT.progress ? LT.progress.profile : S.getFor(id, 'profile', null);
-    return p ? JSON.stringify(p, null, 2) : null;
+    return p ? JSON.stringify(noRound(p), null, 2) : null;
   };
   /** Dateiformat des kompletten Kind-Standes: { lernwelt: 'kind', v: 2, kid: { id, name, avatar }, exportedAt, keys: { profile, reise, … } }. */
   const BACKUP = 'kind';
@@ -452,9 +454,9 @@
     const keys = {};
     dataKeys(id).sort().forEach((k) => {
       const v = k === 'profile' && active && LT.progress ? LT.progress.profile : S.getFor(id, k, null);
-      if (v !== null && v !== undefined) keys[k] = v;
+      if (v !== null && v !== undefined) keys[k] = k === 'profile' ? noRound(v) : v;
     });
-    if (active && LT.progress && !keys.profile) keys.profile = LT.progress.profile;
+    if (active && LT.progress && !keys.profile) keys.profile = noRound(LT.progress.profile);
     if (!keys.profile) return null;
     const e = Pr.get(id) || { id, name: '', avatar: AVATARS[0] };
     return JSON.stringify({ lernwelt: BACKUP, v: 2, kid: { id: e.id, name: e.name || keys.profile.name || '', avatar: e.avatar }, exportedAt: Date.now(), keys }, null, 2);
@@ -511,9 +513,12 @@
   /** Datei für das AKTIVE Kind einspielen (komplett: alle Schlüssel; bisheriges Profil-Format: nur das Profil). */
   Pr.applyBackup = function (parsed) {
     const keep = (k) => k !== 'profile' && k !== 'cloudSync' && !S.isGlobal(k);
+    // Der Stand wird ERSETZT: andere offene Tabs desselben Kindes laden neu (Marker VOR dem ersten Schreiben) und die Schlüssel werden
+    // ohne Zusammenführen geschrieben – sonst bliebe bei einem zweiten Tab die Vereinigung aus Datei und Arbeitsstand übrig (Stationen, Kisten, Karten)
+    try { if (S.markReplaced) S.markReplaced(); } catch (e) { /* egal */ }
     if (parsed.full) {
       S.keys().filter(keep).forEach((k) => { if (!(k in parsed.keys)) S.remove(k); });
-      Object.keys(parsed.keys).filter(keep).forEach((k) => S.set(k, parsed.keys[k]));
+      Object.keys(parsed.keys).filter(keep).forEach((k) => S.set(k, parsed.keys[k], { replace: true }));
     }
     LT.progress.importJSON(JSON.stringify(parsed.profile));
     if (parsed.full && LT.reise && LT.reise.reloadState) LT.reise.reloadState();

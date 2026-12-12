@@ -104,7 +104,7 @@ module.exports = async function profilesCloud(env) {
     // frisches Kind 2 auf neuem Gerät überschreibt nie sein Konto-Konto; Kind 1 im selben Konto bleibt unberührt
     const f = await device({ srv: afterB.srv, local: { profiles: REG2, profileActive: 'pk2' }, picked: true });
     await waitFor(f, () => LT.progress.profile.stars === 40);
-    const wr = await writesTo(f, /./);
+    const wr = await writesTo(f, /^(?!.*core\/d\/)/); // (das eigene Kerndokument dieses Geräts, core/d/<Gerät>, ist kein Konto-Stand)
     add('frischer lokaler Stand eines Kindes überschreibt nie dessen Konto-Stand (Import statt Schreiben)', wr.length === 0, wr.join());
     await f.context().close();
   }
@@ -114,10 +114,16 @@ module.exports = async function profilesCloud(env) {
     const ok = await waitFor(g, () => (window.__srv['data/users/u1/pk2.state'] || {}).stars === 80);
     const s = await snap(g);
     const bk = ids(s.srv).filter((d) => /backup-\d+$/.test(d));
-    add('Fortschritt entscheidet je Kind: mehr Fortschritt lokal (80 > 40) gewinnt, alter Konto-Stand als pk2.backup-<ms> gesichert', ok && bk.length === 1 && /^pk2\.backup-/.test(bk[0]) && s.srv[U + bk[0]].stars === 40, bk.join());
+    add('Zusammenführen je Kind: lokal 80 und Konto 40 → 80 (verlustfrei: keine Sicherheitskopie, und keine unter dem Präfix von Kind 1)', ok && bk.length === 0 && stateOf(s.srv, 'pk2.').data.keys.profile.stars === 80, bk.join());
     add('… und der Stand von Kind 1 bleibt dabei unberührt', JSON.stringify(stateOf(s.srv).meta) === JSON.stringify(stateOf(afterA.srv).meta) && !ids(s.srv).some((d) => /^backup-/.test(d)));
+    // vorhandene Kopien (z. B. von einer Wiederherstellung): je Kind getrennt aufgelistet
+    await g.evaluate(() => {
+      const keys = JSON.parse(JSON.stringify(LT.cloud._decideLocal().keys));
+      const mk = (pre, stars, ms) => { keys.profile.stars = stars; const payload = JSON.stringify({ v: 1, keys }); window.__srv['data/users/u1/' + pre + 'b' + ms + '-0'] = { i: 0, s: payload, t: ms }; window.__srv['data/users/u1/' + pre + 'backup-' + ms] = { v: 1, kind: 'server', savedAt: ms, hash: LT.cloud._hash(payload), bytes: payload.length, parts: ['b' + ms + '-0'], writtenAt: ms, stars, progress: stars }; };
+      mk('pk2.', 40, 111); mk('', 7, 222);
+    });
     const lst = await g.evaluate(() => LT.cloud.listBackups());
-    add('Sicherheitskopien werden je Kind aufgelistet (nur die des aktiven Kindes)', lst.length === 1 && lst[0].stars === 40 && lst[0].id.indexOf('pk2') < 0, JSON.stringify(lst));
+    add('Sicherheitskopien werden je Kind aufgelistet (nur die des aktiven Kindes)', lst.length === 1 && lst[0].stars === 40 && lst.every((x) => x.id.indexOf('pk2') < 0), JSON.stringify(lst));
     await g.context().close();
   }
   {
@@ -171,7 +177,7 @@ module.exports = async function profilesCloud(env) {
     await a.evaluate(() => LT.progress.setStars(210));
     await waitFor(a, () => (window.__srv['data/users/u1/state'] || {}).stars === 210);
     const d = ids((await snap(a)).srv);
-    add('Bestandsnutzer (ein Kind): im Konto nur state und s-<hash> (keine Präfixe, keine Liste)', d.every((x) => x === 'state' || /^s-/.test(x)) && d.includes('state'), d.join());
+    add('Bestandsnutzer (ein Kind): im Konto nur state und s-<hash> (keine Präfixe, keine Liste)', d.every((x) => x === 'state' || x === 'core' || /^core\/d\//.test(x) || /^s-/.test(x)) && d.includes('state'), d.join());
     await a.context().close();
   }
 
@@ -186,7 +192,8 @@ module.exports = async function profilesCloud(env) {
     add('Löschen: Grabstein im Konto, Kind 2 nicht mehr in der Liste', reg.list.length === 1 && !!reg.tombs.pk2, JSON.stringify(reg));
     const heads = ds.filter((d) => /^pk2\.backup-\d+$/.test(d));
     add('Löschen: Konto-Dokumente des Kindes weg, EINE letzte Sicherheitskopie bleibt (letzter Stand, 40 Sterne)', heads.length === 1 && s.srv[U + heads[0]].stars === 40 && !ds.some((d) => /^pk2\.(state|s-)/.test(d)) && s.srv[U + heads[0]].kind === 'deleted', ds.join());
-    add('Löschen: Kind 1 im Konto unverändert', JSON.stringify(stateOf(s.srv).meta) === JSON.stringify(stateOf(afterA.srv).meta));
+    const k1 = stateOf(s.srv), k1a = stateOf(afterA.srv);
+    add('Löschen: Kind 1 im Konto unverändert (gleiche Sterne, nichts verloren)', k1.data.keys.profile.stars === k1a.data.keys.profile.stars && Object.keys(k1a.data.keys).every((k) => k in k1.data.keys));
     await a.context().close();
     // Gerät B hat Kind 2 lokal (aktives Kind!) – erfährt vom Grabstein, schreibt nichts mehr, fällt beim Neustart zurück
     const b = await device({ srv: s.srv, local: afterB.local, picked: false });

@@ -188,6 +188,8 @@
   function stopCurrent() {
     const s = E.current;
     if (!s) return;
+    // Runde nicht zu Ende gespielt (Zurück, anderes Spiel, Weltkarte): ab 3 Aufgaben als Teilrunde anrechnen (Sterne, nie Stufe/Station)
+    if (!s.finished && !s.aborted && s.def && s.def.type === 'tasks') { try { LT.progress.abortRound(s.id); } catch (e) { console.error(e); } }
     s.aborted = true;
     for (const fn of s.cleanups.splice(0)) {
       try { fn(); } catch (e) { console.error(e); }
@@ -677,6 +679,7 @@
     let score = null;
     if (def.type === 'tasks') {
       const total = def.rounds;
+      LT.progress.beginRound(def.id, { level: session.level, total }); // Runden-Journal (S4)
       // Erster Kontakt: Flo macht die erste Aufgabe vor (zählt nicht)
       let carry = null;
       if (session.demoPlanned) {
@@ -720,9 +723,12 @@
           continue;
         }
         const firstTry = ctx.wrongCount === 0;
-        afterTask(session, ctx, i, total, firstTry);
-        session.results.push({ firstTry, wrong: ctx.wrongCount });
-        LT.progress.recordTask(def.id, { firstTry, wrong: ctx.wrongCount });
+        // Inhalte + Aufgabe + Journal: EIN sofortiger Schreibvorgang nach jeder Aufgabe
+        LT.progress.batch(() => {
+          afterTask(session, ctx, i, total, firstTry);
+          session.results.push({ firstTry, wrong: ctx.wrongCount });
+          LT.progress.recordTask(def.id, { firstTry, wrong: ctx.wrongCount });
+        });
         if (LT.test) LT.test.solver = null;
         markDot(session, i, firstTry);
         await U.sleep(300);
@@ -745,6 +751,7 @@
     }
     if (session.aborted) return;
     const seconds = (Date.now() - session.startedAt) / 1000;
+    session.finished = true;
     const result = LT.progress.finishRound(def.id, { score, adaptive: def.type !== 'free', seconds });
     result.score = score;
     result.gameId = def.id;

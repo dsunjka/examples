@@ -8,8 +8,14 @@ const res = (name, ok, reason = '') => ({ name, ok: !!ok, reason: ok ? '' : reas
 /** Läuft vor der App in der Seite: legt window.claude (Stub) und optional lokalen Speicher/Serverinhalt an. */
 function initScript(o) {
   window.__srv = o.seed ? JSON.parse(JSON.stringify(o.seed)) : {};
+  // o.persist: der „Server“ überlebt das Neuladen der Seite (sessionStorage) – für Prüfungen mit echtem Neuladen (cfg.reload: true)
+  if (o.persist) { try { const keep = sessionStorage.getItem('__srv'); if (keep) window.__srv = JSON.parse(keep); } catch (e) { /* egal */ } }
+  const keepSrv = () => { if (o.persist) { try { sessionStorage.setItem('__srv', JSON.stringify(window.__srv)); } catch (e) { /* egal */ } } };
   window.__log = [];
-  const S = (window.__stub = Object.assign({ latency: 0, failRead: false, hangRead: false, failWrite: false, cacheOnly: false, uid: 'u1', dbNull: false, userNull: false, overlap: 0, slowWrite: 0 }, o.stub || {}));
+  const S = (window.__stub = Object.assign({ latency: 0, failRead: false, hangRead: false, failWrite: false, cacheOnly: false, uid: 'u1', dbNull: false, userNull: false, overlap: 0, slowWrite: 0, failPath: '' }, o.stub || {}));
+  // Kerndokumente (je Gerät core/d/<id>, früher ein einzelnes core): Hilfen für die Prüfungen
+  window.__coreDocs = () => Object.keys(window.__srv).filter((k) => /\/core\/d\/[^/]+$/.test(k)).map((k) => window.__srv[k]);
+  window.__coreS = () => Math.max(-1, ...window.__coreDocs().map((d) => Number(d.s) || 0));
   const inflight = {};
   const wait = (ms) => new Promise((r) => setTimeout(r, ms));
   const snap = (path) => {
@@ -19,23 +25,24 @@ function initScript(o) {
   const readGate = async () => {
     if (S.latency) await wait(S.latency);
     if (S.hangRead) await new Promise(() => {});
-    if (S.failRead) throw Object.assign(new Error('boom'), { code: 'unavailable' });
+    if (S.failRead) throw Object.assign(new Error('boom'), { code: S.failCode || 'unavailable' });
   };
   const docRef = (path) => ({
     id: path.split('/').pop(), path,
     get: async () => { window.__log.push({ op: 'get', path }); await readGate(); return snap(path); },
     set: async (data) => {
-      window.__log.push({ op: 'set', path, bytes: JSON.stringify(data).length });
+      window.__log.push({ op: 'set', path, bytes: JSON.stringify(data).length, t: Date.now() });
       if (inflight[path]) S.overlap++;
       inflight[path] = true;
       try {
         if (S.latency) await wait(S.latency);
         if (S.slowWrite) { const w = S.slowWrite; S.slowWrite = 0; await wait(w); } // nur der erste Schreibvorgang ist langsam
-        if (S.failWrite) throw Object.assign(new Error('nope'), { code: 'resource_exhausted' });
+        if (S.failWrite && (!S.failPath || new RegExp(S.failPath).test(path))) throw Object.assign(new Error('nope'), { code: S.failCode || 'resource_exhausted' });
         window.__srv[path] = JSON.parse(JSON.stringify(data));
+        keepSrv();
       } finally { inflight[path] = false; }
     },
-    delete: async () => { window.__log.push({ op: 'delete', path }); delete window.__srv[path]; },
+    delete: async () => { window.__log.push({ op: 'delete', path }); delete window.__srv[path]; keepSrv(); },
     onSnapshot: (next, err) => { let on = true; readGate().then(() => { if (on) next(snap(path)); }, (e) => { if (on && err) err(e); }); return () => { on = false; }; },
   });
   const db = {
@@ -86,7 +93,8 @@ module.exports = async function cloud(env, { boot }) {
     return page;
   };
   const phase = (page) => page.evaluate(() => LT.cloud.status().phase);
-  const writes = (page) => page.evaluate(() => window.__log.filter((l) => l.op === 'set' || l.op === 'delete').length);
+  // Schreibvorgänge ohne das Kerndokument (core: schnelle Spur, eigene Prüfungen in speichern.js)
+  const writes = (page) => page.evaluate(() => window.__log.filter((l) => (l.op === 'set' || l.op === 'delete') && !/\/core(\/d\/[^/]+)?$/.test(l.path)).length);
   const stateOf = (page) => page.evaluate(() => { const m = window.__srv['data/users/u1/state']; if (!m) return null; const text = m.parts.map((id) => window.__srv['data/users/u1/' + id].s).join(''); return { meta: m, data: JSON.parse(text) }; });
   const backups = (page) => page.evaluate(() => Object.keys(window.__srv).filter((k) => /\/backup-\d+$/.test(k)).map((k) => window.__srv[k]));
   const stars = (page) => page.evaluate(() => LT.progress.profile.stars);
@@ -171,7 +179,7 @@ module.exports = async function cloud(env, { boot }) {
     const st = await stateOf(c);
     add('lokal neuer → Konto wird aktualisiert', ok && st.data.keys.profile.stars === 300 && (await stars(c)) === 300, `server ${st && st.data.keys.profile.stars}, lokal ${await stars(c)}`);
     const bk = await backups(c);
-    add('vor dem Überschreiben: Konto-Stand als Sicherheitskopie (kind server)', bk.length === 1 && bk[0].kind === 'server' && bk[0].hash === seed['data/users/u1/state'].hash, JSON.stringify(bk));
+    add('verlustfreies Zusammenführen (300 enthält alles vom Konto-Stand 209): keine Sicherheitskopie (sonst füllen zwei Geräte den Ring in Minuten)', bk.length === 0, JSON.stringify(bk));
     add('lokal neuer: lokaler Stand bleibt unverändert', (await c.evaluate(() => LT.cloud._relaunches)) === 0);
     await c.context().close();
   }
@@ -181,10 +189,13 @@ module.exports = async function cloud(env, { boot }) {
     const d = await open({ seed, local: { profile: older } });
     const ok = await waitFor(d, () => LT.progress.profile.stars === 209);
     const bk = await backups(d);
-    const copy = bk[0] ? await d.evaluate((b) => JSON.parse(b.parts.map((id) => window.__srv['data/users/u1/' + id].s).join('')).keys.profile.stars, bk[0]) : null;
-    add('lokal älter → Konto-Stand wird geladen', ok, String(await stars(d)));
-    add('vor dem Überschreiben: lokaler Stand als Sicherheitskopie im Konto (kind local, 50 Sterne)', bk.length === 1 && bk[0].kind === 'local' && copy === 3, JSON.stringify(bk) + ' ' + copy);
-    add('lokal älter: Konto-Stand bleibt unverändert', (await stateOf(d)).meta.hash === seed['data/users/u1/state'].hash);
+    const lb0 = bk.find((b) => b.kind === 'local');
+    const copy = lb0 ? await d.evaluate((b) => JSON.parse(b.parts.map((id) => window.__srv['data/users/u1/' + id].s).join('')).keys.profile.stars, lb0) : null;
+    const localBk = bk.filter((b) => b.kind === 'local');
+    add('lokal älter → Konto-Stand wird zusammengeführt (Sterne 209 kommen zurück)', ok, String(await stars(d)));
+    add('verlustfreies Zusammenführen (209 enthält alles vom lokalen Stand mit 3 Sternen): keine Sicherheitskopie', bk.length === 0 && localBk.length === 0 && copy === null, JSON.stringify(bk) + ' ' + copy);
+    const stOld = await stateOf(d);
+    add('lokal älter: im Konto bleibt alles erhalten (209 Sterne, Reise, Forscherkarten) – nichts geht verloren', stOld.data.keys.profile.stars >= 209 && stOld.data.keys.reise.done.a === 1 && !!stOld.data.keys.wissenKarten, JSON.stringify(stOld.data.keys.profile.stars));
     await d.context().close();
   }
 
@@ -324,14 +335,14 @@ module.exports = async function cloud(env, { boot }) {
         altprofil: D(L('a', 0, false), S('b', 5), null).action,
       };
     });
-    const want = { beideLeer: 'noop', konfLeer: 'push', gleich: 'noop', frisch: 'import', nurLokal: 'push', nurKonto: 'import', lokalNeuer: 'push', kontoNeuer: 'import', gleichstand: 'push', beideGeaendert: 'push', altprofil: 'import' };
-    add('Konfliktregel (Tabelle: leer, gleich, nur lokal/nur Konto geändert, neuer Zeitstempel, Gleichstand lokal, Altprofil → Konto)', JSON.stringify(t) === JSON.stringify(want), JSON.stringify(t));
+    const want = { beideLeer: 'noop', konfLeer: 'push', gleich: 'noop', frisch: 'import', nurLokal: 'push', nurKonto: 'merge', lokalNeuer: 'merge', kontoNeuer: 'merge', gleichstand: 'merge', beideGeaendert: 'merge', altprofil: 'merge' };
+    add('Konfliktregel (Tabelle: leer, gleich, nur lokal geändert → hochladen; nur Konto/beide/unbekannt → zusammenführen; lokal leer → Konto)', JSON.stringify(t) === JSON.stringify(want), JSON.stringify(t));
     await pg.context().close();
   }
 
   // ---------- frisches Profil überschreibt nie einen vorhandenen Konto-Stand
   {
-    const z = await open({ seed, stub: { failRead: true } }); // Start scheitert: lokal bleibt frisch
+    const z = await open({ seed, stub: { failRead: true }, cfg: { backoffMs: 60000, backoffMaxMs: 60000 } }); // Start scheitert: lokal bleibt frisch (lange Pause: kein selbsttätiger Start-Retry, der den Stand laden würde – eigene Prüfung in speichern.js)
     await z.evaluate(() => { window.__stub.failRead = false; });
     const r = await z.evaluate(async () => { const a = await LT.cloud.saveNow(); return { ph: a.phase, fresh: LT.cloud._decideLocal().fresh }; });
     await z.evaluate(() => { LT.progress.setSetting('sound', false); LT.progress.save(true); });
@@ -397,14 +408,14 @@ module.exports = async function cloud(env, { boot }) {
   {
     const r = await open({ seed });
     await waitFor(r, () => LT.progress.profile.stars === 209);
-    for (let n = 1; n <= 5; n++) {
+    for (let n = 1; n <= 12; n++) {
       await r.evaluate((n) => { LT.progress.setStars(100 + n); }, n);
       await r.waitForTimeout(20);
       await r.evaluate(() => LT.cloud.loadNow());
       await r.waitForTimeout(15);
     }
     const bk = await backups(r);
-    add('Sicherheitskopien: höchstens 3 bleiben (5 Überschreibungen)', bk.length === 3, String(bk.length));
+    add('Sicherheitskopien: höchstens 10 bleiben (12 Überschreibungen)', bk.length === 10, String(bk.length));
     add('Sicherheitskopien: keine verwaisten Teile', await r.evaluate(() => { const heads = Object.keys(window.__srv).filter((k) => /\/backup-\d+$/.test(k)).map((k) => window.__srv[k]); const parts = new Set(heads.flatMap((h) => h.parts.map((p) => 'data/users/u1/' + p))); return Object.keys(window.__srv).filter((k) => /\/b\d+-\d+$/.test(k)).every((k) => parts.has(k)); }));
     await r.context().close();
   }
@@ -425,34 +436,32 @@ module.exports = async function cloud(env, { boot }) {
     add('Fortschrittswert: Sterne + Stationen×10 + Sticker (Tabelle)', JSON.stringify(t) === JSON.stringify([0, 10, 13, 30, 41, 0, 0]), JSON.stringify(t));
     const d = await pg.evaluate(() => {
       const D = LT.cloud._decide, L = (progress, stamp) => ({ hash: 'a', stamp, fresh: false, progress }), S = (progress, savedAt) => ({ meta: { hash: 'b', savedAt, progress } });
-      const x = (l, s, cs = null, guard) => { const r = D(l, s, cs, guard); return r.action + (r.backupServer ? '+bs' : '') + (r.backupLocal ? '+bl' : ''); };
+      const x = (l, s, cs = null, guard) => D(l, s, cs, guard).action;
       return {
         lokalMehrAlt: x(L(500, 1), S(200, 9)),
         kontoMehrLokalNeu: x(L(200, 9), S(500, 1)),
         fastGleichLokalNeu: x(L(103, 9), S(100, 1)),
-        fastGleichKontoNeu: x(L(100, 1), S(103, 9)),
-        grenze5Prozent: x(L(95, 1), S(100, 9)), // genau 5 % → Zeitstempel
-        knappDarueber: x(L(94, 9), S(100, 1)), // > 5 % → Konto
         unbekannt: x(L(500, 1), { meta: { hash: 'b', savedAt: 9 } }),
         beideNull: x(L(0, 9), S(0, 1)),
         nurLokalGeaendertMitFortschritt: x(L(10, 1), S(500, 9), { hash: 'b' }),
         startschutz: x(L(500, 9), S(10, 1), null, true),
       };
     });
-    const want = { lokalMehrAlt: 'push+bs', kontoMehrLokalNeu: 'import+bl', fastGleichLokalNeu: 'push+bs', fastGleichKontoNeu: 'import+bl', grenze5Prozent: 'import+bl', knappDarueber: 'import+bl', unbekannt: 'import+bl', beideNull: 'push+bs', nurLokalGeaendertMitFortschritt: 'push', startschutz: 'import+bl' };
-    add('Konflikt nach Fortschritt (Tabelle: höher gewinnt, ±5 % → neuerer Stempel, Sicherheitskopie des Verlierers, Startschutz)', JSON.stringify(d) === JSON.stringify(want), JSON.stringify(d));
+    const want = { lokalMehrAlt: 'merge', kontoMehrLokalNeu: 'merge', fastGleichLokalNeu: 'merge', unbekannt: 'merge', beideNull: 'merge', nurLokalGeaendertMitFortschritt: 'push', startschutz: 'merge' };
+    add('Konflikt: nie „höherer Fortschritt gewinnt“, immer zusammenführen (Tabelle; Startschutz ebenso)', JSON.stringify(d) === JSON.stringify(want), JSON.stringify(d));
     await pg.context().close();
-    // Integration: lokal mehr Fortschritt, aber älterer Stempel → Konto wird überschrieben, Konto-Stand als Kopie
+    // Integration: lokal mehr Fortschritt, aber älterer Stempel → zusammengeführt; Konto-Stand vorher als Kopie
     const lp = profileWith(500, 1000);
     const c = await open({ seed, local: { profile: lp } });
-    const ok = await waitFor(c, () => (window.__srv['data/users/u1/state'] || {}).stars === 500);
+    const ok = await waitFor(c, () => (window.__srv['data/users/u1/state'] || {}).stars === 500 && LT.cloud._decideLocal().hash === window.__srv['data/users/u1/state'].hash);
     const bk = await backups(c);
-    add('beide geändert: höherer Fortschritt (500 Sterne, älterer Stempel) gewinnt, Konto-Stand als Kopie', ok && (await stars(c)) === 500 && bk.length === 1 && bk[0].kind === 'server' && bk[0].stars === 209, JSON.stringify(bk.map((b) => [b.kind, b.stars])));
+    const rc = await c.evaluate(() => ({ reise: (LT.store.get('reise', {}) || {}).done, cards: LT.store.get('wissenKarten', null) }));
+    add('beide geändert: 500 Sterne bleiben, Reise und Forscherkarten aus dem Konto kommen dazu (verlustfrei: keine Kopie)', ok && (await stars(c)) === 500 && bk.length === 0 && rc.reise && rc.reise.a === 1 && !!rc.cards, JSON.stringify(bk.map((b) => [b.kind, b.stars])) + JSON.stringify(rc));
     await c.context().close();
     const e2 = await open({ seed, local: { profile: profileWith(5, Date.now() + 99999) } });
     await waitFor(e2, () => LT.progress.profile.stars === 209);
     const bk2 = await backups(e2);
-    add('beide geändert: höherer Fortschritt im Konto (209 > 5) gewinnt trotz neuerem lokalem Stempel, lokaler Stand als Kopie', (await stars(e2)) === 209 && bk2.length === 1 && bk2[0].kind === 'local' && bk2[0].stars === 5, JSON.stringify(bk2.map((b) => [b.kind, b.stars])));
+    add('beide geändert: 209 im Konto bleiben trotz neuerem lokalem Stempel (verlustfrei: keine Kopie)', (await stars(e2)) === 209 && bk2.length === 0, JSON.stringify(bk2.map((b) => [b.kind, b.stars])));
     await e2.context().close();
   }
 
@@ -460,34 +469,34 @@ module.exports = async function cloud(env, { boot }) {
   {
     const srvHash = seed['data/users/u1/state'].hash;
     const stateHash = (pg) => pg.evaluate(() => window.__srv['data/users/u1/state'].hash);
-    // ohne Wiederholung: live/push dürfen nicht überschreiben
+    // ohne Wiederholung: live/push führen zusammen – das Konto verliert nie etwas, die 209 Sterne kommen zurück
     const a = await open({ seed, stub: { failRead: true }, cfg: { retryMs: [] }, local: {} });
     await a.evaluate(() => { window.__stub.failRead = false; LT.progress.setStars(5); });
-    await a.waitForTimeout(900);
-    const live = await a.evaluate(() => ({ ph: LT.cloud.status().phase, n: window.__log.filter((l) => l.op === 'set' || l.op === 'delete').length, stars: LT.progress.profile.stars }));
+    await waitFor(a, () => LT.progress.profile.stars >= 209);
     await a.evaluate(() => LT.cloud.saveNow());
-    const push = await a.evaluate(() => ({ ph: LT.cloud.status().phase, n: window.__log.filter((l) => l.op === 'set' || l.op === 'delete').length }));
-    add('Startschutz: Lesen scheiterte, Kind verdient Sterne → live und „Jetzt sichern“ lassen das Konto unberührt („behind“)', live.ph === 'behind' && live.n === 0 && push.ph === 'behind' && push.n === 0 && (await stateHash(a)) === srvHash && live.stars === 5, JSON.stringify({ live, push }));
+    const live = await a.evaluate(() => ({ ph: LT.cloud.status().phase, stars: LT.progress.profile.stars, reise: (LT.store.get('reise', {}) || {}).done }));
+    const stA = await stateOf(a);
+    const bkA = await backups(a);
+    add('Startschutz: Lesen scheiterte, Kind verdient Sterne → live führt zusammen (209 bleiben), Konto verliert nichts', live.ph === 'ok' && live.stars >= 209 && live.reise && live.reise.a === 1 && stA.data.keys.profile.stars === live.stars && stA.data.keys.reise.done.a === 1, JSON.stringify({ live, srv: stA.data.keys.profile.stars, bk: bkA.map((x) => [x.kind, x.stars]) }));
     await a.context().close();
-    // mit Wiederholung: nach dem Start-Fehler gelingt das Lesen → Import (209), lokaler Stand als Kopie
+    // mit Wiederholung: nach dem Start-Fehler gelingt das Lesen → zusammengeführt (209 + 5), lokaler Stand als Kopie
     const b = await open({ seed, stub: { failRead: true }, cfg: { retryMs: [300, 300, 300, 300, 300] }, local: {} });
     await b.evaluate(() => { LT.progress.setStars(5); });
     await b.waitForTimeout(400);
     const mid = await b.evaluate(() => ({ stars: LT.progress.profile.stars, ph: LT.cloud.status().phase }));
     await b.evaluate(() => { window.__stub.failRead = false; });
-    const ok = await waitFor(b, () => LT.progress.profile.stars === 209);
+    const ok = await waitFor(b, () => LT.progress.profile.stars >= 209);
     const bk = await backups(b);
-    add('Startschutz: Wiederholung des Start-Abgleichs holt die 209 Sterne zurück (lokaler Stand als Kopie), Konto unverändert', ok && mid.stars === 5 && (await stateHash(b)) === srvHash && bk.length === 1 && bk[0].kind === 'local' && bk[0].stars === 5, JSON.stringify({ mid, ok, bk: bk.map((x) => [x.kind, x.stars]) }));
-    add('Startschutz: Wiederholung zählt Versuche (≥ 2), danach Zustand „ok“', (await b.evaluate(() => LT.cloud.stats.retries)) >= 2 && (await phase(b)) === 'ok', String(await b.evaluate(() => LT.cloud.stats.retries)));
+    add('Startschutz: Wiederholung holt die 209 Sterne zurück, Konto behält alles', ok && mid.stars === 5 && (await stateOf(b)).data.keys.reise.done.a === 1, JSON.stringify({ mid, ok, bk: bk.map((x) => [x.kind, x.stars]) }));
+    add('Startschutz: Wiederholung im Betrieb (Start-Wiederholung oder Backoff) ≥ 1, danach Zustand „ok“', (await b.evaluate(() => (LT.cloud.stats.retries || 0) + (LT.cloud.stats.retriesLive || 0))) >= 1 && (await waitFor(b, () => LT.cloud.status().phase === 'ok')), String(await b.evaluate(() => JSON.stringify(LT.cloud.stats))));
     await b.context().close();
-    // im Spiel wird nie geladen
+    // im Spiel: der Stand wird still zusammengeführt (kein Neuladen, keine Oberfläche neu gebaut)
     const c = await open({ seed, stub: { failRead: true }, cfg: { retryMs: [250, 250, 250, 250, 250] }, local: {} });
     await c.evaluate(() => { LT.app.screen = 'game'; window.__stub.failRead = false; LT.progress.setStars(7); });
-    await c.waitForTimeout(1200);
-    const inGame = await c.evaluate(() => ({ stars: LT.progress.profile.stars, imports: LT.cloud.stats.imports }));
+    const inGame = await waitFor(c, () => LT.progress.profile.stars >= 209);
+    const gi = await c.evaluate(() => ({ stars: LT.progress.profile.stars, screen: LT.app.screen, relaunch: LT.cloud._relaunches }));
+    add('im Spiel: Konto-Stand wird still zusammengeführt (kein Neuladen, Bildschirm bleibt)', inGame && gi.screen === 'game' && gi.relaunch === 0, JSON.stringify(gi));
     await c.evaluate(() => { LT.app.screen = 'home'; });
-    const back = await waitFor(c, () => LT.progress.profile.stars === 209);
-    add('Startschutz: solange das Kind im Spiel ist, wird nicht geladen; danach schon', inGame.stars === 7 && inGame.imports === 0 && back, JSON.stringify(inGame));
     await c.context().close();
     // Neustart (neue Seite, gleicher lokaler Speicher wäre leer): Konto liefert die 209
     const d = await open({ seed });
@@ -522,7 +531,7 @@ module.exports = async function cloud(env, { boot }) {
     await q.evaluate(() => Array.from(document.querySelectorAll('.p-cloud button')).find((b) => /Sicherheitskopie wiederherstellen/.test(b.textContent)).click());
     await q.waitForSelector('.overlay .p-backup', { timeout: 4000 });
     const rows = await q.evaluate(() => Array.from(document.querySelectorAll('.overlay .p-backup')).map((b) => b.textContent));
-    add('Sicherheitskopie wiederherstellen: höchstens 3 Kopien, neueste zuerst, mit Uhrzeit und Sternzahl', rows.length === 3 && /\d\d:\d\d Uhr – 44 Sterne/.test(rows[0]) && /33 Sterne/.test(rows[1]) && /22 Sterne/.test(rows[2]) && !rows.some((r) => /11 Sterne/.test(r)), JSON.stringify(rows));
+    add('Sicherheitskopie wiederherstellen: bis zu 10 Kopien, neueste zuerst, mit Uhrzeit und Sternzahl', rows.length === 4 && /\d\d:\d\d Uhr – 44 Sterne/.test(rows[0]) && /33 Sterne/.test(rows[1]) && /22 Sterne/.test(rows[2]) && /11 Sterne/.test(rows[3]), JSON.stringify(rows));
     // Abbrechen im Auswahlfenster: nichts passiert
     await q.evaluate(() => Array.from(document.querySelectorAll('.overlay button')).find((b) => /Abbrechen/.test(b.textContent)).click());
     await q.waitForTimeout(200);
@@ -548,7 +557,7 @@ module.exports = async function cloud(env, { boot }) {
     const ok = await waitFor(q, () => LT.progress.profile.stars === 33);
     const after = await backups(q);
     add('Wiederherstellen: Stand der gewählten Kopie (33 Sterne) ist lokal da', ok);
-    add('Wiederherstellen: der vorherige Stand (250 Sterne) liegt vorher als neue Sicherheitskopie im Konto', after.some((b) => b.kind === 'local' && b.stars === 250) && after.length <= 3, JSON.stringify(after.map((b) => [b.kind, b.stars])));
+    add('Wiederherstellen: der vorherige Stand (250 Sterne) liegt vorher als neue Sicherheitskopie im Konto', after.some((b) => b.kind === 'local' && b.stars === 250) && after.length <= 10, JSON.stringify(after.map((b) => [b.kind, b.stars])));
     const synced = await waitFor(q, () => (window.__srv['data/users/u1/state'] || {}).stars === 33);
     add('Wiederherstellen: danach wird der wiederhergestellte Stand auch ins Konto gesichert', synced);
     await q.context().close();

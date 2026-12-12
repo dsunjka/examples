@@ -247,7 +247,7 @@
       list.push(idx);
       list.sort((a, b) => a - b);
       c[unitId] = list;
-      if (LT.store) LT.store.set(STORE_KEY, c);
+      if (LT.store) { LT.store.set(STORE_KEY, c); if (LT.store.flush) LT.store.flush(); } // Karte sofort auch in die Sicherung (IndexedDB)
       return true;
     },
     cardCount() {

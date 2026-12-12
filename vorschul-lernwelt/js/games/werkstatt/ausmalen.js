@@ -272,6 +272,7 @@
   const saveFills = (pic, fills) => {
     if (Object.keys(fills).length) LT.store.set(key(pic), { fills, t: Date.now() });
     else LT.store.remove(key(pic));
+    if (LT.store.flush) LT.store.flush(); // jede gefärbte Fläche sofort auch in die Sicherung (IndexedDB)
   };
 
   /** Bild als SVG aufbauen; liefert { svg, regions } */
