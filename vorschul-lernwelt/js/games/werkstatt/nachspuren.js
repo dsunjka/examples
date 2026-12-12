@@ -673,6 +673,7 @@
      ------------------------------------------------------------------ */
   LT.registerGame({
     id: 'nachspuren',
+    stages: ['vorschule', 'klasse1'], // Kita-Feinmotorik: in Klasse 4 ausgeblendet
     area: 'werkstatt',
     title: 'Nachspuren',
     icon: '✍️',

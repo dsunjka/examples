@@ -184,8 +184,8 @@ module.exports = async function appSuite({ page, errors, URL, args, TIMEOUT }) {
   await snap('album');
   await page.evaluate(() => window.LT.app.parentGate(() => window.LT.app.showParents()));
   const answer = await page.getAttribute('.overlay.gate', 'data-answer');
-  for (const ch of answer) await page.click(`.keypad button:text-is("${ch}")`);
-  await page.click('.keypad button:text-is("OK")');
+  await page.fill('.gate-input', answer);
+  await page.press('.gate-input', 'Enter');
   await page.waitForSelector('.parents');
   for (const tab of ['overview', 'progress', 'settings', 'didactics', 'help']) {
     await page.evaluate((t) => window.LT.app.showParents(t), tab);

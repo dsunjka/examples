@@ -201,7 +201,7 @@
     const p = keys.profile;
     if (!p) return true;
     const n = (o) => (o && typeof o === 'object' ? Object.keys(o).length : 0);
-    return !(p.stars > 0 || p.bonusStickers > 0 || n(p.games) || n(p.items) || n(p.vocab) || (p.stickers && p.stickers.length));
+    return !(p.stars > 0 || p.bonusStickers > 0 || n(p.games) || n(p.items) || n(p.vocab) || n(p.k4 && p.k4.skills) || (p.stickers && p.stickers.length));
   }
   /** Fortschrittswert eines Stands (keys = { profile, reise, 'reise-schule', … }): Sterne + erledigte Stationen × 10 + Sticker. */
   function progressValue(keys) {
@@ -219,7 +219,7 @@
     try {
       const keys = JSON.parse(payload).keys;
       if (!keys || typeof keys !== 'object') return '';
-      if (keys.profile && typeof keys.profile === 'object' && keys.profile.daily !== undefined) { keys.profile = Object.assign({}, keys.profile); delete keys.profile.daily; }
+      if (keys.profile && typeof keys.profile === 'object' && (keys.profile.daily !== undefined || keys.profile.dailyDev !== undefined)) { keys.profile = Object.assign({}, keys.profile); delete keys.profile.daily; delete keys.profile.dailyDev; }
       return hash53(JSON.stringify(keys));
     } catch (e) { return ''; }
   }
@@ -243,11 +243,13 @@
     // Altprofil ohne savedAt: Stempel 0 (gilt als ältester Stand; der Gerätezeitpunkt wäre durch jedes Speichern „neu“)
     const stamp = (prof && Number(prof.savedAt)) || 0;
     let sig;
-    if (keys.profile && keys.profile.daily !== undefined) {
-      const d = keys.profile.daily;
+    if (keys.profile && (keys.profile.daily !== undefined || keys.profile.dailyDev !== undefined)) {
+      const d = keys.profile.daily, dv = keys.profile.dailyDev;
       delete keys.profile.daily;
+      delete keys.profile.dailyDev;
       sig = hash53(JSON.stringify(keys));
-      keys.profile.daily = d;
+      if (d !== undefined) keys.profile.daily = d;
+      if (dv !== undefined) keys.profile.dailyDev = dv;
     } else sig = hash53(payload.slice(8)); // ohne „{"v":1,“
     return { payload, hash: hash53(payload), sig, stamp, fresh: isFresh(keys), keys, progress: progressValue(keys) };
   }

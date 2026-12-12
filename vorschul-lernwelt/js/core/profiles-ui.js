@@ -22,7 +22,7 @@
 
   /* ---------------- „Wer spielt?“ und Anlage-Formular ---------------- */
   const sigOfList = () => JSON.stringify(Pr.shown().map((e) => [e.id, e.avatar, Pr.shownName(e)]));
-  const STAGE_LABEL = { vorschule: 'Vorschule', klasse1: 'Klasse 1' };
+  const STAGE_LABEL = { vorschule: 'Vorschule', klasse1: 'Klasse 1', klasse4: 'Klasse 4' };
   /** „Vorschule, Pause nach 15 Min., Tageslimit 30 Min.“ – die Startvoreinstellungen zu einem Alter in Worten. */
   UI.presetText = function (age) {
     const p = Pr.presetFor(age);

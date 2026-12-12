@@ -25,7 +25,7 @@ das Kind Wissenskarten. Für Schulkinder gibt es **drei Schul-Inseln mit 20 weit
 | **Lokaler Server** (für Offline-App/Installation) | Im Ordner `python3 -m http.server 8000` ausführen und `http://localhost:8000` öffnen. |
 | **Im Netz (z. B. GitHub Pages)** | Ordner veröffentlichen. Über HTTPS lässt sich die Lernwelt auf dem Tablet als App installieren und läuft danach offline (Service Worker). |
 
-**Offline/Service Worker:** `sw.js` holt beim Installieren alle Dateien mit `cache: 'reload'` (am HTTP-Cache vorbei, auch hinter Hosts mit `Cache-Control: max-age`, z. B. GitHub Pages) und revalidiert im Betrieb mit `no-cache`. Nach einer Änderung die Version `CACHE` in `sw.js` erhöhen (aktuell `lernwelt-v17`). Die Sprachpakete `app*` und `common*` (ca. 30 MB, beim Start gebraucht) werden nach dem Aktivieren im Hintergrund vorab gespeichert (best effort, Obergrenze 40 MB); `fill*`/`parts*` (zusammen > 60 MB) und Filme erst beim Gebrauch. Test: Suite `unit`, Prüfung „sw“ (lokaler Server mit `max-age=600`).
+**Offline/Service Worker:** `sw.js` holt beim Installieren alle Dateien mit `cache: 'reload'` (am HTTP-Cache vorbei, auch hinter Hosts mit `Cache-Control: max-age`, z. B. GitHub Pages) und revalidiert im Betrieb mit `no-cache`. Nach einer Änderung die Version `CACHE` in `sw.js` erhöhen (aktuell `lernwelt-v18`). Die Sprachpakete `app*` und `common*` (ca. 30 MB, beim Start gebraucht) werden nach dem Aktivieren im Hintergrund vorab gespeichert (best effort, Obergrenze 40 MB); `fill*`/`parts*` (zusammen > 60 MB) und Filme erst beim Gebrauch. Test: Suite `unit`, Prüfung „sw“ (lokaler Server mit `max-age=600`).
 
 **Vorlesestimme:** Flo spricht mit einer natürlichen, neuronalen Stimme. Alle Sätze der App
 wurden vorab mit [Kyutai Pocket TTS](https://github.com/kyutai-labs/pocket-tts) aufgenommen und
@@ -36,7 +36,7 @@ Elternbereich kann man stattdessen dauerhaft eine Gerätestimme wählen. Am nat�
 Microsoft Edge („Katja Online“, „Seraphina“), Google Chrome („Google Deutsch“) und auf iPad/iPhone
 eine erweiterte Stimme unter *Einstellungen → Bedienungshilfen → Gesprochene Inhalte → Stimmen*.
 
-**Elternbereich:** Schloss-Symbol 🔒 oben rechts auf der Weltkarte → kleine Rechenaufgabe lösen.
+**Elternbereich:** Schloss-Symbol 🔒 oben rechts auf der Weltkarte → **Elternpasswort** eingeben (Standard `admin`, siehe „Klasse 4“). Das ist eine Kindersicherung, kein Sicherheitsmerkmal.
 Dort zuerst den **Namen des Kindes** eintragen – Flo spricht es dann persönlich an.
 
 ---
@@ -336,6 +336,78 @@ an gut belegten Erkenntnissen der Lernforschung:
   einem Kind zuordnen, zu einem Kind wechseln – siehe „Mehrere Kinder“.
 - **Pädagogik:** Lernziele, Stufenbeschreibung und Alltagsideen zu jedem einzelnen Spiel.
 
+## 🎓 Klasse 4 – die Lernwelt für das Lesekind (Lernstufe `klasse4`)
+
+Für Kinder, die lesen und rechnen können (Zielbild: Mädchen, 10 Jahre, 4. Klasse, Bayern, sehr gut in der Schule, spielt abwechselnd
+auf iPad und iPhone). Die Lernstufe wird im Elternbereich gewählt (Einstellungen → Lernstufe, oder automatisch über das Alter ab 9
+beim Anlegen) und ändert die App spürbar:
+
+- **Aussehen und Bedienung:** ruhige Karte nur mit den Inseln der Stufe (Malwerkstatt und **Mathe-Arena**; Kita- und Klasse-1-Inseln,
+  Kino, Forscherwelt und Flos Reise sind ausgeblendet, nicht gesperrt), Flo klein, kein Zeigefinger/Vormachen,
+  alle Aufgaben stehen als **Text** auf dem Schirm. Alle Klasse-4-Spiele sind **ohne Reise frei** (Regel U8 in `unlock.js`), es gibt keine
+  Freischalt-Feier. `body.stage-k4` (`css/k4.css`): Tippflächen ≥ 44 px, kein Hover, `dvh`, Safe-Area, Hoch- und Querformat.
+- **Vorlesen (`settings.speechMode`):** `auto` (Nichtleser: alles wird vorgelesen), `tap` (Standard für Klasse 4: nur auf Tipp, Flo oder 🔊 antippen,
+  dann liest die Stimme des Geräts die Aufgabe; sonst still und **ohne** künstliche Sprechpausen), `off` (nie, 🔊 verschwindet).
+  `LT.progress.reader()` liefert `{ mode, auto, tap, off, text }`; `LT.speech.say(text, { force, device })`, `LT.speech.forced(fn)` für
+  ausdrückliche Wünsche. Für Texte der Klasse 4 gibt es **keine Aufnahmen**: es spricht die Gerätestimme (de-DE; auf iOS kommt die
+  Stimmenliste verspätet und die erste Äußerung braucht einen Tipp – beides ist berücksichtigt).
+- **Bestehende Kinder umstellen:** Elternbereich → Einstellungen → „Lesen und Vorlesen“ → **„Auf Lesekind-Einstellungen umstellen“**: setzt Stufe Klasse 4,
+  Vorlesen auf Tipp, Text an, Vormachen/Wort-Einführung/Zwei-Tipp-Vorschau aus, Pause nach 30 Minuten, Limit 45 Minuten. Der Spielstand bleibt,
+  es gibt keine Feier.
+- **Elternpasswort statt Rechenaufgabe (überall):** Elternbereich (🔒), „➕ Neu“ (Kind anlegen) und „Heute mehr Zeit“ (Zeitlimit-Ende) – ein gemeinsamer Dialog
+  `LT.ui.askPassword()` (Passwortfeld, `autocomplete="off"`, keine Auto-Großschreibung, „Fertig“-Taste, Schrift ≥ 16 px gegen den iOS-Zoom, Auge zum Anzeigen,
+  Absenden mit OK oder Enter). Standard **`admin`** (`LT.config.parentPassword`, vor dem Laden überschreibbar mit `window.LT = { config: { parentPassword: '…' } }`).
+  **Das ist eine Kindersicherung, kein Sicherheitsmerkmal:** das Passwort steht im Quelltext, die App läuft offline im Browser. Drei falsche Eingaben sperren
+  30 Sekunden (mit sichtbarem Hinweis; Sperre **und** Fehlversuchszähler bleiben nach Neuladen bestehen, der Zähler verfällt nach 10 Minuten).
+  „Gerät fest“, Zurücksetzen usw. liegen im Elternbereich und sind damit schon hinter dem Passwort.
+- **Spielzeit:** Standard 45 Minuten pro Tag (Bewegungspause nach 30 Minuten, ruhig: Dehnen, Wasser, Blick in die Ferne). Ab fünf Minuten Rest ein ruhiger Hinweis
+  (ohne mitlaufende Zahl), bei einer Minute noch einer. Am Ende der Zeit: „Für heute ist Schluss“ und der Knopf „🔒 Eltern: Heute mehr Zeit“ → Passwort →
+  **+15 / +30 / +60 Minuten** oder **für heute unbegrenzt** (`A.grantTime`, gespeichert im Spielstand des Kindes: `limitExtra[Datum]`, `limitUnlimited`;
+  gilt nur für dieses Kind und diesen Tag, bleibt nach Neuladen, wird mit dem Konto zusammengeführt). Dieselben Knöpfe gibt es im Elternbereich (Einstellungen →
+  Bildschirmzeit, mit „Heute gespielt“).
+  **Das Limit gilt auch im Spiel:** Aufgabenspiele (Dojo …) laufen bis zum Rundenende, danach greift das Tor – **„Nochmal“** geht wie jeder Spielstart durch `A.gate`
+  (Limit, Bewegungspause), nicht mehr daran vorbei. Freie und einmalige Spiele (Malen, Memory, Filme) haben kein Rundenende: nach Ablauf kommt ein ruhiger Hinweis und nach
+  einer Gnadenfrist (`A.graceSeconds`, 30 s) wird das Spiel sanft beendet (gemalte Flächen sind schon gespeichert), dann Limit-Bildschirm bzw. Bewegungspause.
+  **Tageszeit mehrerer Geräte:** `profile.dailyDev[Tag][Schreiber]` zählt die Sekunden je Tab/Gerät; beim Zusammenführen (`LT.merge`) gilt je Schreiber das Maximum und die
+  Tageszeit ist die **Summe** (iPad 40 + iPhone 45 Minuten = 85, nicht 45). Der Testmodus `?test` gilt nur auf `localhost`, `127.0.0.1`, `[::1]` und `file:` – auf einer gehosteten Adresse
+  ist er wirkungslos (sonst käme das Kind mit angehängtem „?test“ an Limit und Sperren vorbei).
+- **Adaptiv, je Fertigkeit (`js/games/klasse4/_k4.js`, `LT.k4`):** Gespeichert in `profile.k4.skills[Fertigkeit] = { lv 1–8, n, ok, streak, t, due?, rep? }`.
+  Startstufe nach Alter (3, bei 11 Jahren 4, bei 12 Jahren 5); eine **neue** Fertigkeit beginnt bei einem Kind, das in anderen Fertigkeiten (≥ 3 Aufgaben) schon weiter ist,
+  bei Mittel − 1 (`K.initialLevel`); `mx` merkt die höchste erreichte Stufe, der Hinweis „Stufe n“ erscheint nur bei einer neuen Höchststufe; **schneller Start**: in den ersten 5 Aufgaben bringen 3 richtige in Folge +2 Stufen; danach +1 nach
+  3 richtigen, −1 nach 2 falschen in Folge. Fehlaufgaben werden mit Art und Parametern vorgemerkt und kommen **am nächsten Tag** wieder (höchstens 3 je Fertigkeit).
+  Auswahl: nie dieselbe Fertigkeit/Aufgabe direkt nacheinander, Fälliges und Schwächeres zuerst. Die Spielstufe (`rec.level`) ist der gerundete Mittelwert der
+  Fertigkeiten. Zusammenführen mit anderen Geräten: `LT.merge.k4` (jüngste Änderung je Fertigkeit gewinnt, `n`/`ok`/`mx` Maximum; idempotent, vertauschbar,
+  assoziativ – Eigenschaftstest). Export/Import (Sicherungsdatei) und Konto-Sicherung nehmen `profile.k4` mit.
+- **Bausteine für weitere Spiele:** Zahlenblock `LT.k4.keypad({ fields, sign, comma, onSubmit })` (Touch, große Tasten, Löschen, zwei Felder, Tastatur zusätzlich), Zahlwörter bis
+  999 999 999 `LT.k4.words(n)`, Tausenderpunkt `LT.k4.fmt(n)`, Lint-Helfer `LT.k4.lint`, `def.adaptive: 'k4'`, `def.itemMax` (bis 500), `ctx.round`
+  (gemeinsamer Zustand einer Runde), `def.grade: 4`, `def.stages`. Klasse-4-Inseln stehen in `LT.areaDefs` (`mathe4`, `deutsch4`, `sach4`) und werden mit ihrem ersten Spiel
+  angemeldet (eine Insel ohne Spiel gibt es nicht); `LT.areaShown`/`LT.gameShown` filtern nach Lernstufe, die 3D-Karte baut nur die Inseln der Stufe
+  (ein Stufenwechsel lädt die Seite neu).
+- **🥋 Kopfrechen-Dojo (Mathe-Arena, Pilot):** acht Fertigkeiten mit je acht Stufen nach dem LehrplanPLUS Bayern (Jahrgangsstufe 4): *Einmaleins* (samt Umkehraufgaben, Zehner,
+  Hunderter, zwei- und dreistellig mal einstellig), *Teilen* (Umkehraufgaben, Zehner, Hunderter, durch Zehnerzahlen), *Teilen mit Rest* („47 : 6 = 7 Rest 5“, zwei Felder),
+  *Rechentricks* (Vertauschen, Verbinden, Verteilen, Punkt vor Strich, Klammern), *Runden und Überschlag*, *Stellenwerte*, *Zahlenraum bis 1 Million* (Zahlwörter, Nachbarn,
+  Doppeltes/Hälfte, „bis zur Million“), *Plus und Minus im Kopf* (bis 1 000 000). Eine Runde: 8 Aufgaben; zu Beginn Fertigkeit wählen oder „Gemischt“. Fehler: knapper Tipp
+  „So geht’s“ (zeigt den Weg, nicht das Ergebnis), zweiter Versuch, dann die Lösung (Rest-Aufgaben wie im Schulbuch „10 R 1“; der Zahlenblock weicht dann dem Knopf „Weiter“).
+  Layout: der Rahmen scrollt, wenn etwas nicht passt (nichts wird oben oder unten abgeschnitten), lange Zahlwörter bekommen Trennstellen, iPhone quer (bis 320 px Höhe): OK steht rechts neben den Tasten. Lerninhalt ist die **Fertigkeit**, nicht die Aufgabe. Erzeuger und unabhängige Lösung: `js/games/klasse4/dojo-tasks.js`
+  (`LT.k4.dojo`: `gen`, `build`, `solve`, `check`, `metric`); `node tests/lint-k4.js` prüft sie ohne die ganze Suite.
+- **Bekannte Grenzen:** Safari auf iPad/iPhone wurde **nicht** geprüft (kein Gerät, keine WebKit-Engine in den Tests; nur Chromium): Layout, Zahlenblock, Passwortfeld und Stimme sind
+  nach den bekannten iOS-Fallen gebaut (`-webkit-user-select` ausgenommen für Eingabefelder, Schrift ≥ 16 px, `dvh`, `touch-action: manipulation`, Sprechen erst nach Tipp, Stimmenliste
+  asynchron, `visibilitychange`/`pagehide` sichern), aber nicht auf echten Geräten gesehen. Die Stimme des Geräts ist je nach iOS-Version unterschiedlich gut. Die 3D-Insel der Mathe-Arena
+  nutzt vorerst das Wahrzeichen der Rechenschule. Deutsch 4 und Sachunterricht 4 sind als Inseln vorbereitet, haben aber noch keine Spiele (dann erscheinen sie auch nicht).
+  Das Elternpasswort steht im Quelltext (Kindersicherung, kein Schutz gegen Erwachsene oder Technikkundige).
+  Weitere bekannte Grenzen der Kindersicherung (so gewollt oder nicht ohne Konto/Server lösbar):
+  - **Ohne gespeicherte Daten** (privater Tab, gelöschte Website-Daten, anderer Home-Bildschirm-Speicher) legt die Tochter über „Los geht’s“ ein neues Kind **ohne Passwort** an und bekommt
+    ein frisches 45-Minuten-Budget; der Erststart-Weg ist absichtlich passwortfrei. Gegenmittel: im Elternbereich „Dieses Gerät gehört fest: <Kind>“ auf **beiden** Geräten setzen.
+  - **Profilwechsel:** „Wer spielt?“ erscheint ohne Passwort; Zeit und freigeschaltete Zeit zählen je Kind. Mit „Gerät fest“ entfällt die Auswahl.
+  - **Bewegungspause** lässt sich durch Neuladen der Seite überspringen (die Pause-Uhr ist nicht gespeichert); das Tageslimit nicht (die Zeit ist gespeichert).
+  - **Zwei Geräte:** Die Tageszeit wird je Gerät gezählt und zusammengeführt (Summe). Ein am Morgen geladener, im Hintergrund gehaltener iOS-Tab kennt die Zeit des anderen Geräts erst nach
+    einem Neuladen (der Abgleich mit dem Konto lädt während des Spielens nie nach). Zusatzzeit („+15“) auf beiden Geräten gleichzeitig vergeben ergibt Maximum, nicht Summe.
+  - **Zusammenführen von `profile.k4`:** `n`/`ok` sind Maximum (zwei Geräte spielen offline: Zähler zu niedrig, Anzeige „Aufgaben“ im Elternbereich); Stufe und Wiederholungsliste kommen vom
+    zuletzt gespielten Gerät. Auswirkung: nur Anzeige, nie verlorener Fortschritt über die Stufe hinaus.
+  - Eine erteilte „Heute unbegrenzt“/+60-Freigabe lässt sich nicht zurücknehmen (sie gilt bis Mitternacht und wird beim Zusammenführen nicht widerrufen).
+  - Zahlwörter `LT.k4.words` sind nur bis 999 999 geprüft (das Dojo bleibt darunter); ab 101 Millionen steht „einhunderteins Millionen“ (die Grammatik wäre „einhunderteine Millionen“).
+  - Elternbereich: kleine Bedienelemente (Schalter 54×32, Eingaben 38–40 px), nur für Erwachsene. Passwortdialog im iPhone-Querformat mit Tastatur: der OK-Knopf kann verdeckt sein, „Fertig“ der Tastatur sendet ab.
+
 ---
 
 ## Technik
@@ -546,7 +618,7 @@ sieht davon nichts; die Statuszeile und die Knöpfe stehen nur im Elternbereich 
 Zwei Kinder, zwei Geräte, ein Konto: Jedes Kind hat ein eigenes **Profil** mit eigenem Spielstand. Verwaltet wird
 das nur im Elternbereich (hinter der Eltern-Schranke, Karte „Kinder“): anlegen (Name + Tier aus 12), umbenennen,
 Tier ändern, löschen (zweistufig, vorher Angebot „Spielstand sichern“), „Dieses Gerät gehört fest: <Kind>“,
-Wechsel; dazu das **Alter** (3 bis 10, in der Karte änderbar). Höchstens 6 Kinder, jedes mit **eigenem Tier** (vergebene Tiere sind im Auswahldialog gesperrt: ausgegraut
+Wechsel; dazu das **Alter** (3 bis 12, in der Karte änderbar). Höchstens 6 Kinder, jedes mit **eigenem Tier** (vergebene Tiere sind im Auswahldialog gesperrt: ausgegraut
 mit ✓ und dem Namen; beim Anlegen, Ändern und Vereinigen bekommt ein Duplikat automatisch ein freies Tier – das ältere
 Kind behält seins). Das Kind selbst kann nichts anlegen oder löschen.
 
@@ -558,7 +630,7 @@ Nach dem Titelbild (der Tipp darauf schaltet Ton und Stimme frei) gibt es drei F
   Titelbild). Bei sechs Kindern entfällt „➕ Neu“.
 - **„➕ Neu“** ist durch die **Eltern-Schranke** geschützt (ein Kind kann keinen Namen tippen und keine Zufallsprofile
   anlegen). Danach das Anlage-Formular `UI.showForm`: **Tierbild** (vergebene gesperrt), **Name** (Pflicht, ≤ 20 Zeichen,
-  Schrift ≥ 16 px gegen iOS-Zoom), **Alter** (große Zahlenknöpfe 3 bis 10, Pflicht). „Fertig“ legt das Kind an und startet es
+  Schrift ≥ 16 px gegen iOS-Zoom), **Alter** (große Zahlenknöpfe 3 bis 12, Pflicht). „Fertig“ legt das Kind an und startet es
   sofort (Wechsel + Neuladen, keine Zusatzfrage), „Abbrechen“ führt zurück zur Auswahl. Fehlt Name oder Alter, steht ein
   Hinweis unter dem Formular (der Knopf bleibt antippbar). Bei offener Tastatur bleibt unter der Karte Platz (Klasse `kb`: `margin-bottom: 55vh` an der Karte, nicht als Innenabstand des Scrollbereichs –
   sonst klebte die Aktionsleiste mitten auf dem Schirm), das Feld wird ohne Weichscrollen nur soweit nötig sichtbar gemacht
@@ -608,11 +680,14 @@ Spielstands (`progress.js`, `seedName`) bzw. beim Erststart sofort. Im Elternber
 | 6 | Vorschule | 15 Min. | 30 Min. | letztes Vorschuljahr: Reise Teil 1 (Teil 2 öffnet danach von selbst) |
 | 7 | Klasse 1 | 20 Min. | 30 Min. | Schulkind: Kita-Inseln frei, Reise Teil 2 inkl. „Startklar“ |
 | 8 | Klasse 1 | 20 Min. | 45 Min. | Klasse 1 ist die höchste Stufe |
-| 9 | Klasse 1 | 30 Min. | 45 Min. | |
-| 10 | Klasse 1 | 30 Min. | 60 Min. | |
+| 9 | Klasse 4 | 30 Min. | 45 Min. | Lesekind: Text sichtbar, Vorlesen nur auf Tipp, keine Kinderhilfen |
+| 10 | Klasse 4 | 30 Min. | 45 Min. | wie 9 |
+| 11 | Klasse 4 | 30 Min. | 45 Min. | wie 9 |
+| 12 | Klasse 4 | 30 Min. | 45 Min. | wie 9 |
 
-Es gibt nur die Lernstufen „Vorschule“ und „Klasse 1“ (`settings.stage`). „Sprechblasen-Text zeigen“ bleibt für alle aus
-(Nichtleser-Vorgabe), auch ältere Kinder: das stellen Eltern bei Bedarf selbst ein.
+Es gibt die Lernstufen „Vorschule“, „Klasse 1“ und „Klasse 4“ (`settings.stage`, Rang 0/1/2 über `LT.progress.stageRank()`; alle
+Stufen-Prüfungen der App laufen über den Rang). Bis Alter 8 bleibt „Sprechblasen-Text zeigen“ aus (Nichtleser-Vorgabe); ab 9 sind
+Text sichtbar, Vorlesen nur auf Tipp und die Kinderhilfen (Vormachen, Wort-Einführung, Zwei-Tipp-Vorschau) aus (siehe „Klasse 4“).
 
 **Hinweise für Eltern**
 - **Geschwister können sich umentscheiden:** Wer nach „Wer spielt?“ ein anderes Tier antippt, wechselt (Neuladen). Damit
@@ -680,7 +755,8 @@ Es gibt nur die Lernstufen „Vorschule“ und „Klasse 1“ (`settings.stage`)
 ### Tests
 ```bash
 cd vorschul-lernwelt
-node tests/smoke.js                     # alles, parallel (≈ 1500 Prüfungen, einige Minuten)
+node tests/smoke.js                     # alles, parallel (≈ 1600 Prüfungen, einige Minuten)
+node tests/lint-k4.js                   # Aufgaben-Erzeuger des Dojos prüfen (Schema, Lösung, Duplikate, Stufen), ohne Testlauf der App
 node tests/smoke.js --quiet             # nur Fehler und Zusammenfassung ausgeben
 node tests/smoke.js --suite=games,unit  # nur bestimmte Suiten
 node tests/smoke.js --suite=storage --job=profiles   # nur eine Prüfung einer Suite
@@ -693,6 +769,7 @@ node tests/smoke.js --shots=out         # Screenshots je Spiel und Stufe (mit ec
 |---|---|
 | `games` | jedes Spiel auf jeder Stufe automatisch durchspielen, ohne Konsolenfehler |
 | `app` | Weltkarte, Inseln, Flos Reise Teil 1 und 2, Kino, Forscherbuch, Album, Elternbereich |
+| `klasse4` | Lesekind (Klasse 4): Aufgaben-Erzeuger als Eigenschaftstest (je Fertigkeit ≥ 1000 Aufgaben, Lösung unabhängig nachgerechnet, keine Wiederholung in Folge, Stufen steigen), Zahlwörter, Treppe/Wiederholung, Zahlenblock, Zusammenführen der Fertigkeiten, Export/Import, Lesemodus, Karte je Lernstufe, Dojo spielen, Umstellknopf, Passwort echt (richtig/falsch/Sperre), Zeit freischalten (bleibt nach Neuladen, nur für das Kind), Layout in fünf Größen (iPhone/iPad, hoch/quer) |
 | `data` | Inseln ↔ Spiele, Metadaten jedes Spiels, Filme (Quiz mit genau einer richtigen Antwort, Video und Vorschaubild erreichbar), Reise-Stationen (Spiel + Stufe vorhanden, Spiralen ohne Lücke, Reihenfolge-Regeln, Buchstaben-Lehrgang vs. Wortliste von Erstes Lesen, neue Buchstaben-Pakete ≤ 5, Groß/klein nur mit eingeführten Buchstaben, P D K F W vor Silbenlesen, Uhr 1 gedeckelt), gesprochene Sätze (Startklar-Einleitung/-Geschichte, 🌱-Tipps, Vormachen in `speechTexts()`), Sticker |
 | `unit` | Zahlwörter, Sterne/Sticker, Sterne nachtragen, Wiederholungsplan, Stufen-Grenzen, Export/Import, Rückfrage-Dialog, Dialoge und Fokus (Barrierefreiheit), Beschriftungen im Elternbereich, Doppeltipp-Schutz, Reise (Schlüssel mit params, Score < 0,6 bleibt offen und wird leichter – Stufe tiefer oder flow −1 mit Untergrenze –, 2. Runde schließt als „durchgespielt“, Ansage passt zu „Nochmal“, Startklar bei nur durchgespielten Grundlagen, ctx.params/Stufen-Deckel, alte Spielstände, Brücke, Teil 2 gesperrt, Voraussetzungen 🌱, 🌱-Tipp gesprochen/einmal am Tag/Spiel startet trotzdem), Vormachen beim ersten Kontakt (zählt nicht, danach volle Runde, Einstellung aus, im Testmodus aus, Ansage nur mit Ziel, mehrschrittig, Ziehen über `demoStep`), Startklar: Silben bauen als Brücken-Station vor erstes-lesen |
 | `storage` | Fortschritt bleibt nach Neuladen, Wiederherstellen aus IndexedDB (ganz/teilweise geleert), Sofort-Sichern, Zurücksetzen; Konto-Sicherung mit Stub (`&cloud=stub`): Erstladen, Import (209 Sterne), Zusammenführen statt „höher gewinnt“, Sicherheitskopien (max. 10), Fehler/Timeout/`fromCache`, `db = null`, Drosselung, Doc-Aufteilung, Elternbereich; Speichern: Eigenschaftstest des Zusammenführens (idempotent, vertauschbar, zusammensetzbar), hartes Beenden nach Sticker/Stern/Kiste/Karte/Station/Einstellung/Vokabel/Runde, Kerndokument < 2 s und < 3 KB, Wiederholung/Backoff/`online`, Höchstwartezeit, `pagehide` = eine Anfrage, zwei Geräte, zwei Tabs, altes Konto-Format; Runde 4: Ersetzen mit zweitem Tab (Datei, Konto), Zurücksetzen mit zweitem Tab und Latenz, Zurücksetzen ohne Konto, identischer Import, hängender Marker, Zufallsschlüssel der Tabs (17 Tabs, ohne Locks, abgelehnter Lock), Start-Übernahme, doppelte Kopien, Zähler |

@@ -188,6 +188,7 @@
      ------------------------------------------------------------------ */
   LT.registerGame({
     id: 'punkte-verbinden',
+    stages: ['vorschule', 'klasse1'], // Kita-Feinmotorik: in Klasse 4 ausgeblendet
     area: 'werkstatt',
     title: 'Punkte verbinden',
     icon: '⭐',

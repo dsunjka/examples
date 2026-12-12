@@ -39,8 +39,8 @@
   const U = LT.util;
   const el = U.el;
   const w = (n) => U.numberWord(n);
-  /** Lernstufe nicht „Klasse 1“ (Kita/Vorschule): das Kind liest noch nicht selbst. */
-  const kitaStage = () => { try { return (LT.progress.settings().stage || 'vorschule') !== 'klasse1'; } catch (e) { return true; } };
+  /** Lernstufe unter „Klasse 1“ (Kita/Vorschule, Rang 0): das Kind liest noch nicht selbst. */
+  const kitaStage = () => { try { return LT.progress.stageRank() < 1; } catch (e) { return true; } };
 
   const S112 = 'eins, eins, zwei';
   const S110 = 'eins, eins, null';

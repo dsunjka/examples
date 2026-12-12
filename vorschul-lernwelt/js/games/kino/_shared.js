@@ -28,6 +28,7 @@
     LT.areas.push({
       id: AREA,
       grade: 1,
+      stages: ['vorschule', 'klasse1'],
       title: 'Flos Kino',
       icon: '🎬',
       deco: ['🍿', '🎞️', '⭐', '🎟️'],

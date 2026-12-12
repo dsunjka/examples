@@ -22,13 +22,17 @@
     breakMinutes: 20, // 0 = aus
     dailyLimit: 0, // Minuten, 0 = aus
     praiseName: true,
-    stage: 'vorschule', // Lernstufe: 'vorschule' | 'klasse1' (schaltet Schule + Reise Teil 2 frei)
+    stage: 'vorschule', // Lernstufe: 'vorschule' | 'klasse1' | 'klasse4' (Rang 0/1/2, P.stageRank): Klasse 1 schaltet Schule + Reise Teil 2 frei, Klasse 4 die K4-Inseln
+    speechMode: 'auto', // Lesemodus: 'auto' (Flo spricht alles) | 'tap' (nur auf Tipp: Flo / 🔊) | 'off' (nie) – siehe P.reader()
     graphics: 'auto', // 3D-Welt (js/world3d): 'auto' | 'on' | 'off' – wirkt nach dem Neuladen
     demoFirst: true, // Erste Aufgabe eines neuen Spiels vormachen (LT.engine, im Testmodus aus)
     unlockAll: false, // Elternschalter „Alles freischalten (mit 🌱-Hinweisen)“ (LT.unlock, im Testmodus Standard)
     wordIntro: true, // Neue Bildwörter vor der ersten Abfrage vorstellen (LT.vocab, im Testmodus aus, &words=1 an)
     previewTap: true, // „Erst vorlesen, dann starten“: 1. Tippen = Flo sagt, was es ist; 2. Tippen = los (LT.unlock.preview)
   };
+
+  /** Lernstufen in aufsteigender Reihenfolge (Rang 0, 1, 2); unbekannte Werte zählen als Vorschule. */
+  const STAGE_RANK = { vorschule: 0, klasse1: 1, klasse4: 2 };
 
   /** Gibt es schon Reise-Daten (Teil 1 oder 2: Stationen geschafft oder Schatzkiste auf)? */
   function hasJourney() {
@@ -77,9 +81,9 @@
       const pre = e && e.age ? Pr.presetFor(e.age) : null;
       if (pre) {
         Object.assign(p.settings, pre); // p ist ein frischer Spielstand: alle Werte sind noch Vorgaben
-        // Startstufe Klasse 1 (ab 7): die Migration in js/core/unlock.js (unlockVersion fehlt) setzt Freischaltung und „gesehen“
+        // Startstufe Klasse 1/4 (ab 7): die Migration in js/core/unlock.js (unlockVersion fehlt) setzt Freischaltung und „gesehen“
         // still – sonst feiert die Weltkarte beim ersten Besuch „Hurra, jetzt sind alle Inseln aus Teil eins offen!“
-        if (p.settings.stage === 'klasse1') delete p.unlockVersion;
+        if (STAGE_RANK[p.settings.stage] >= 1) delete p.unlockVersion;
       }
     } catch (e) { /* egal */ }
   }
@@ -131,7 +135,7 @@
   let sig = '';
   // Nicht zählen: reine Tages-/Anzeigeverwaltung, die schon beim bloßen Öffnen der App wechselt (Lernzeit, Tagesmerker, Feier-Warteschlange)
   // und das Runden-Journal (ändert sich mit jeder Aufgabe)
-  const SIG_SKIP = ['savedAt', 'once', 'daily', 'adventure', 'freshStickers', 'unlockSeen', 'unlockQueue', 'round'];
+  const SIG_SKIP = ['savedAt', 'once', 'daily', 'dailyDev', 'adventure', 'freshStickers', 'unlockSeen', 'unlockQueue', 'round'];
   // Flache Kopie ohne die ausgenommenen Schlüssel, dann EIN JSON.stringify ohne Ersetzungsfunktion (die würde für jeden Wert im Baum laufen –
   // bei großen Profilen mehrfach so teuer); Ergebnis wie zuvor
   const contentSig = () => { const c = Object.assign({}, profile); SIG_SKIP.forEach((k) => { delete c[k]; }); return JSON.stringify(c); };
@@ -267,8 +271,37 @@
     LT.speech.rate = s.speechRate || 0.9;
     LT.sfx.enabled = !!s.sound;
     document.body.classList.toggle('no-bubble', !s.showText);
+    document.body.classList.toggle('stage-k4', P.stageRank(s.stage) >= 2); // Klasse 4: ruhiges Aussehen (css/k4.css)
+    document.body.classList.toggle('speech-tap', s.speechMode === 'tap');
+    document.body.classList.toggle('speech-off', s.speechMode === 'off'); // kein 🔊-Knopf, wenn nie vorgelesen wird
   };
   P.name = () => (P.profile.name || '').trim();
+
+  /* ---------------- Lernstufe (Rang) und Lesemodus ---------------- */
+  P.STAGE_RANK = STAGE_RANK;
+  /** Rang einer Lernstufe (vorschule 0, klasse1 1, klasse4 2); ohne Angabe die des spielenden Kindes. Alle Stufen-Prüfungen der App laufen hierüber. */
+  P.stageRank = function (stage) {
+    const st = stage === undefined ? (profile || P.profile).settings.stage : stage;
+    return STAGE_RANK[st] || 0;
+  };
+  /** Lesemodus des Kindes: 'auto' | 'tap' | 'off' (ungültige Werte gelten als 'auto'). */
+  P.speechMode = function () {
+    const m = (profile || P.profile).settings.speechMode;
+    return m === 'tap' || m === 'off' ? m : 'auto';
+  };
+  /**
+   * Lese-Hilfe für Spiele und Bildschirme: { mode, auto, tap, off, text }
+   *   auto  Flo spricht alles von selbst (Nichtleser, Vorgabe bis Klasse 1)
+   *   tap   Flo und der 🔊-Knopf lesen auf Tipp vor, sonst ist es still (Lesekinder, Klasse 4) – dann braucht jede Aufgabe ihren Text auf dem Schirm
+   *   off   nie vorlesen
+   *   text  true, wenn die Aufgabe auf dem Schirm stehen muss (alles außer auto, oder „Text in Sprechblase zeigen“)
+   * Das Vorlesen selbst regelt LT.speech.say (Option force = auf Tipp, device = Gerätestimme für dynamische Texte).
+   */
+  P.reader = function () {
+    const s = (profile || P.profile).settings;
+    const mode = P.speechMode();
+    return { mode, auto: mode === 'auto', tap: mode === 'tap', off: mode === 'off', text: mode !== 'auto' || !!s.showText };
+  };
 
   /** Spiel-Eintrag vollständig machen (Stumpf aus einem Kerndokument, Altbestand, Import): fehlende Zähler 0, Verlauf []. */
   function fillGame(rec) {
@@ -332,10 +365,12 @@
     else stars = score >= 0.8 ? 3 : score >= 0.5 ? 2 : 1;
 
     let levelAfter = levelBefore;
-    if (adaptive && score != null) {
+    // def.adaptive 'k4': eigene Stufensteuerung je Fertigkeit (LT.k4) – die Spiel-Stufe setzt das Spiel selbst (Durchschnitt der Fertigkeiten)
+    if (adaptive && score != null && def.adaptive !== 'k4') {
       if (score >= 0.8 && levelBefore < max) levelAfter = levelBefore + 1;
       else if (score < 0.5 && levelBefore > 1) levelAfter = levelBefore - 1;
     }
+    if (def.adaptive === 'k4' && LT.k4 && LT.k4.gameLevel) levelAfter = LT.k4.gameLevel(def); // Spiel-Stufe = Mittel der Fertigkeiten
     // Stufen-Deckel im freien Spiel (Spiralspiele: höchstens eine Stufe über der Reise);
     // nie unter die Stufe davor absenken
     if (levelAfter > levelBefore && LT.unlock && LT.unlock.levelCap) {
@@ -600,6 +635,15 @@
     // nur die letzten 60 Tage behalten
     const keys = Object.keys(P.profile.daily).sort();
     while (keys.length > 60) delete P.profile.daily[keys.shift()];
+    // Zeit je Schreiber (dieser Tab): beim Zusammenführen mit einem anderen Gerät addieren sich die Zeiten (LT.merge, dailyDev)
+    try {
+      const dd = P.profile.dailyDev && typeof P.profile.dailyDev === 'object' ? P.profile.dailyDev : (P.profile.dailyDev = {});
+      const w = dd[d] && typeof dd[d] === 'object' ? dd[d] : (dd[d] = {});
+      const me = P.tabId();
+      w[me] = (Number(w[me]) || 0) + seconds;
+      const days = Object.keys(dd).sort();
+      while (days.length > 14) delete dd[days.shift()];
+    } catch (e) { /* egal */ }
     P.save();
   };
   P.todaySeconds = () => P.profile.daily[U.today()] || 0;
@@ -649,7 +693,14 @@
      Gespeichert pro Spiel: { key: { b, d (fällig ab, ms), n (gesehen), w (Fehler), t (zuletzt) } } */
   const DAY = 86400000;
   P.ITEM_DAYS = [0, 1, 2, 4, 8, 16];
-  P.ITEM_MAX = 200; // pro Spiel
+  P.ITEM_MAX = 200; // pro Spiel (Standard)
+  P.ITEM_MAX_CAP = 500; // höchstens, auch für Spiele mit def.itemMax (Klasse 4: viele Fertigkeiten/Regeln je Spiel)
+  /** Obergrenze der Lerninhalte eines Spiels: def.itemMax (bis 500) oder der Standard. */
+  P.itemMax = function (id) {
+    const d = LT.games && LT.games[id];
+    const v = Math.round(Number(d && d.itemMax));
+    return v > 0 ? Math.min(P.ITEM_MAX_CAP, v) : P.ITEM_MAX;
+  };
   P.items = function (id) {
     const all = (P.profile.items = P.profile.items || {});
     return (all[id] = all[id] || {});
@@ -666,10 +717,11 @@
     it.t = now;
     items[key] = it;
     const keys = Object.keys(items);
-    if (keys.length > P.ITEM_MAX) {
+    const max = P.itemMax(id);
+    if (keys.length > max) {
       // die am besten gelernten, am längsten nicht gesehenen zuerst vergessen
       keys.sort((a, b) => items[b].b - items[a].b || items[a].t - items[b].t);
-      for (const k of keys.slice(0, keys.length - P.ITEM_MAX)) delete items[k];
+      for (const k of keys.slice(0, keys.length - max)) delete items[k];
     }
     P.save(true);
     return it;

@@ -1,6 +1,6 @@
 /* ==========================================================================
    Start mit Profil: „Wer spielt?“ bei JEDEM Start (auch mit einem Kind), Kachel „➕ Neu“ hinter der
-   Eltern-Schranke, Anlage-Formular (Tier, Name, Alter 3–10), Anlage startet das Kind sofort,
+   Eltern-Schranke, Anlage-Formular (Tier, Name, Alter 3–12), Anlage startet das Kind sofort,
    Alter → Startvoreinstellungen (Tabelle), Erststart-Formular, Bestandsnutzer, „Gerät fest“,
    Konto-Liste mit Alter, Layout (Handy, quer, Tablet) und Tastatur.
    Testmodus: Auswahl nur bei mehreren Kindern (wie bisher) oder mit &picker=1.
@@ -11,14 +11,14 @@ const { initScript, profileWith } = require('./cloud');
 const AV = ['🦊', '🐻', '🐼', '🐰', '🐱', '🐶'];
 const PICK = '&picker=1';
 /** Erwartete Tabelle Alter → [Lernstufe, Pause nach, Tageslimit] (README „Mehrere Kinder“, Kopf von js/core/profiles.js). */
-const TABLE = { 3: ['vorschule', 10, 15], 4: ['vorschule', 10, 20], 5: ['vorschule', 15, 30], 6: ['vorschule', 15, 30], 7: ['klasse1', 20, 30], 8: ['klasse1', 20, 45], 9: ['klasse1', 30, 45], 10: ['klasse1', 30, 60] };
+const TABLE = { 3: ['vorschule', 10, 15], 4: ['vorschule', 10, 20], 5: ['vorschule', 15, 30], 6: ['vorschule', 15, 30], 7: ['klasse1', 20, 30], 8: ['klasse1', 20, 45], 9: ['klasse4', 30, 45], 10: ['klasse4', 30, 45], 11: ['klasse4', 30, 45], 12: ['klasse4', 30, 45] };
 
-/** Eltern-Schranke im Testmodus lösen (die Antwort steht im DOM). */
+/** Eltern-Schranke im Testmodus lösen (das Passwort steht als Tipphilfe im DOM, geprüft wird echt über das Formular). */
 const solveGate = (page) => page.evaluate(async () => {
   const ov = document.querySelector('.overlay.gate');
   if (!ov) return false;
-  ov.dataset.answer.split('').forEach((d) => Array.from(ov.querySelectorAll('.keypad button')).find((b) => b.textContent === d).click());
-  Array.from(ov.querySelectorAll('.keypad button')).find((b) => b.textContent === 'OK').click();
+  ov.querySelector('.gate-input').value = ov.dataset.answer;
+  ov.querySelector('.gate-form').dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
   return true;
 });
 const waitApp = (page) => page.waitForFunction(() => window.LT && window.LT.app && document.querySelector('#app') && document.querySelector('#app').children.length);
@@ -93,9 +93,9 @@ module.exports = async function profilesStart(env) {
     const g = await page.evaluate(() => ({ screen: LT.app.screen, form: !!document.querySelector('.newkid'), count: LT.profiles.count() }));
     add('„➕ Neu“ öffnet zuerst die Eltern-Schranke; bis zur Lösung kein Formular, kein neues Profil; die Auswahl selbst hat keine Eingabefelder', noInput && g.screen === 'who' && !g.form && g.count === 1, JSON.stringify(g));
     // falsche Antwort lässt nicht durch
-    await page.evaluate(() => { const ov = document.querySelector('.overlay.gate'); '1'.split('').forEach((d) => Array.from(ov.querySelectorAll('.keypad button')).find((b) => b.textContent === d).click()); Array.from(ov.querySelectorAll('.keypad button')).find((b) => b.textContent === 'OK').click(); });
+    await page.evaluate(() => { const ov = document.querySelector('.overlay.gate'); ov.querySelector('.gate-input').value = 'falsch'; ov.querySelector('.gate-form').dispatchEvent(new Event('submit', { bubbles: true, cancelable: true })); });
     add('falsche Antwort an der Schranke: kein Formular', await page.evaluate(() => !document.querySelector('.newkid') && LT.app.screen === 'who'));
-    await page.click('.overlay.gate .actions .p-btn'); // Abbrechen
+    await page.click('.overlay.gate .actions .p-btn.light'); // Abbrechen
     const back = await page.evaluate(() => ({ screen: LT.app.screen, gate: !!document.querySelector('.overlay.gate'), cards: document.querySelectorAll('.who-card').length }));
     add('Schranke abbrechen: zurück bei der Auswahl, nichts angelegt', back.screen === 'who' && !back.gate && back.cards === 2, JSON.stringify(back));
     await page.click('[data-who-new]');
@@ -127,7 +127,7 @@ module.exports = async function profilesStart(env) {
       return { n: opts.length, taken: taken.map((o) => o.dataset.avatar).join(''), takenName: (taken[0].querySelector('small') || {}).textContent, mark: !!taken[0].querySelector('.kid-taken-mark'), label: taken[0].getAttribute('aria-label'), on: on.join(), ages: ages.map((a) => a.textContent).join(','), pressed: ages.filter((a) => a.getAttribute('aria-pressed') === 'true').length, minAge: Math.round(Math.min(...sizes(ages))), minAv: Math.round(Math.min(...sizes(opts))), fs: parseFloat(getComputedStyle(inp).fontSize), type: inp.type, max: inp.maxLength, ac: inp.getAttribute('autocomplete'), ariaName: inp.getAttribute('aria-label') };
     });
     add('Formular: 12 Tiere, das Tier des vorhandenen Kindes gesperrt (✓, Name, Bildschirmleser-Text), ein freies vorgewählt', f.n === 12 && f.taken === '🦊' && f.takenName === 'Mia' && f.mark && /schon vergeben/.test(f.label) && f.on === '🐻', JSON.stringify(f));
-    add('Formular: große Zahlenknöpfe 3 bis 10 (nichts vorgewählt, ≥ 56 px), Tier-Knöpfe ≥ 56 px', f.ages === '3,4,5,6,7,8,9,10' && f.pressed === 0 && f.minAge >= 56 && f.minAv >= 56, JSON.stringify(f));
+    add('Formular: große Zahlenknöpfe 3 bis 12 (nichts vorgewählt, ≥ 56 px), Tier-Knöpfe ≥ 56 px', f.ages === '3,4,5,6,7,8,9,10,11,12' && f.pressed === 0 && f.minAge >= 56 && f.minAv >= 56, JSON.stringify(f));
     add('Formular: Eingabefeld für den Namen ≥ 16 px (kein Zoom auf dem iPhone), Text, höchstens 20 Zeichen, mit Beschriftung', f.fs >= 16 && f.type === 'text' && f.max === 20 && !!f.ariaName, JSON.stringify(f));
     // gesperrtes Tier lässt sich nicht wählen
     await page.evaluate(() => document.querySelector('.kid-avatar-opt:disabled').click());
@@ -197,8 +197,8 @@ module.exports = async function profilesStart(env) {
     const r = await page.evaluate(() => {
       const Pr = LT.profiles, S = LT.store, P = LT.progress;
       const o = { table: {}, def: null, none: null, bad: [], ages: Pr.AGES.join() };
-      for (let a = 3; a <= 10; a++) {
-        const e = Pr.create('K' + a, Pr.AVATARS[a], a);
+      for (let a = 3; a <= 12; a++) {
+        const e = Pr.create('K' + a, Pr.AVATARS[a % Pr.AVATARS.length], a);
         S.useProfile(e.id);
         const pr = P.load();
         o.table[a] = [pr.settings.stage, pr.settings.breakMinutes, pr.settings.dailyLimit, e.age, Pr.hints().some((h) => h.id === e.id), pr.settings.showText, pr.settings.demoFirst];
@@ -211,14 +211,14 @@ module.exports = async function profilesStart(env) {
       const pr = P.load();
       o.def = [pr.settings.stage, pr.settings.breakMinutes, pr.settings.dailyLimit, Pr.hints().some((h) => h.id === e.id), e.age === undefined];
       S.removeProfile(e.id); S.useProfile('p1'); Pr.remove(e.id);
-      o.none = [Pr.presetFor(0), Pr.presetFor(2), Pr.presetFor(11), Pr.presetFor('x'), Pr.presetFor(null)].map((x) => x === null).join();
+      o.none = [Pr.presetFor(0), Pr.presetFor(2), Pr.presetFor(13), Pr.presetFor('x'), Pr.presetFor(null)].map((x) => x === null).join();
       o.rounded = Pr.presetFor('7').stage;
       P.load();
       return o;
     });
-    const ok = Object.keys(TABLE).every((a) => { const t = r.table[a]; const x = TABLE[a]; return t && t[0] === x[0] && t[1] === x[1] && t[2] === x[2] && t[3] === Number(a) && t[4] === false && t[5] === false && t[6] === true; });
-    add('Altersabbildung (Tabelle 3–10): Lernstufe, Bewegungspause, Tageslimit stimmen für jedes Alter; kein Hinweis „prüfen“; Nichtleser-Vorgaben (kein Text) und Vormachen bleiben', ok && r.ages === '3,4,5,6,7,8,9,10', JSON.stringify(r.table));
-    add('Altersabbildung: Alter 3–6 Vorschule (6 = letztes Vorschuljahr, Reise Teil 1), ab 7 Klasse 1; jünger = kürzer (Pause und Limit nie kürzer bei Älteren)', [3, 4, 5, 6].every((a) => TABLE[a][0] === 'vorschule') && [7, 8, 9, 10].every((a) => TABLE[a][0] === 'klasse1') && Object.keys(TABLE).every((a, i, arr) => i === 0 || (TABLE[a][1] >= TABLE[arr[i - 1]][1] && TABLE[a][2] >= TABLE[arr[i - 1]][2])), '');
+    const ok = Object.keys(TABLE).every((a) => { const t = r.table[a]; const x = TABLE[a]; return t && t[0] === x[0] && t[1] === x[1] && t[2] === x[2] && t[3] === Number(a) && t[4] === false && t[5] === (x[0] === 'klasse4') && t[6] === (x[0] !== 'klasse4'); });
+    add('Altersabbildung (Tabelle 3–12): Lernstufe, Bewegungspause, Tageslimit stimmen für jedes Alter; kein Hinweis „prüfen“; Nichtleser-Vorgaben (kein Text, Vormachen an) bis 8, Lesekind (Text sichtbar, kein Vormachen) ab 9', ok && r.ages === '3,4,5,6,7,8,9,10,11,12', JSON.stringify(r.table));
+    add('Altersabbildung: Alter 3–6 Vorschule (6 = letztes Vorschuljahr, Reise Teil 1), 7–8 Klasse 1, ab 9 Klasse 4; jünger = kürzer (Pause und Limit nie kürzer bei Älteren)', [3, 4, 5, 6].every((a) => TABLE[a][0] === 'vorschule') && [7, 8].every((a) => TABLE[a][0] === 'klasse1') && [9, 10, 11, 12].every((a) => TABLE[a][0] === 'klasse4') && Object.keys(TABLE).every((a, i, arr) => i === 0 || (TABLE[a][1] >= TABLE[arr[i - 1]][1] && TABLE[a][2] >= TABLE[arr[i - 1]][2])), '');
     add('ohne Alter: Vorgaben wie bisher (Vorschule, Pause 20, kein Limit) und der Hinweis „Lernstufe/Tageslimit prüfen“ bleibt', r.def[0] === 'vorschule' && r.def[1] === 20 && r.def[2] === 0 && r.def[3] === true && r.def[4] === true, JSON.stringify(r.def));
     add('ungültiges Alter (0, 2, 11, Text, leer) liefert keine Voreinstellung; „7“ als Text zählt als 7', r.none === 'true,true,true,true,true' && r.rounded === 'klasse1', JSON.stringify(r));
     await page.context().close();
@@ -246,7 +246,7 @@ module.exports = async function profilesStart(env) {
     const page = await watched({ local: { profile: kid(10, { name: 'Mia' }), profiles: reg1() }, picked: true });
     await page.evaluate(() => LT.app.showParents('settings'));
     const r0 = await page.evaluate(() => { const s = document.querySelector('[data-kid-age="p1"]'); return { ph: s.options[0].textContent, val: s.value, n: s.options.length }; });
-    add('Karte „Kinder“: Alter-Auswahl je Kind; bei Bestandsprofil leer („Alter?“), nichts wird geraten', r0.ph === 'Alter?' && r0.val === '' && r0.n === 9, JSON.stringify(r0));
+    add('Karte „Kinder“: Alter-Auswahl je Kind; bei Bestandsprofil leer („Alter?“), nichts wird geraten', r0.ph === 'Alter?' && r0.val === '' && r0.n === 11, JSON.stringify(r0));
     await page.selectOption('[data-kid-age="p1"]', '8');
     await page.waitForTimeout(100);
     const r1 = await page.evaluate(() => ({ age: LT.profiles.get('p1').age, stage: LT.progress.settings().stage, lim: LT.progress.settings().dailyLimit, brk: LT.progress.settings().breakMinutes, stored: JSON.parse(localStorage.getItem('lernwelt-test.profiles')).list[0].age }));

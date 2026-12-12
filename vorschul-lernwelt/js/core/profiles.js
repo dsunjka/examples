@@ -14,7 +14,7 @@
      { v: 1, list: [{ id, name, avatar, age?, created, u }], extra: [ … ], tombs: { id: gelöscht-am-ms },
        purged: { id: ms }, cpurged: { id: ms }, savedAt }
      u = Zeitpunkt der letzten Änderung von Name/Tier/Alter (neueste gewinnt beim Abgleich);
-     age = Alter in Jahren (ganze Zahl 3 bis 10), fehlt bei Bestandsprofilen und bleibt dann leer (ändert nie Einstellungen);
+     age = Alter in Jahren (ganze Zahl 3 bis 12), fehlt bei Bestandsprofilen und bleibt dann leer (ändert nie Einstellungen);
      extra = Überzählige: mehr als MAX Kinder (z. B. nach dem Vereinigen zweier Geräte) – die ältesten (created) bleiben in
              list, der Rest geht nie verloren, sondern liegt hier (Hinweis im Elternbereich; nach dem Löschen eines Kindes rücken sie nach);
      purged/cpurged = nur lokal: lokale Daten / Konto-Dokumente eines gelöschten Profils sind schon entfernt.
@@ -43,9 +43,8 @@
        5   | Vorschule  | 15 Min.             | 30 Min.    | Kita-Stoff, Reise Teil 1
        6   | Vorschule  | 15 Min.             | 30 Min.    | letztes Vorschuljahr: Reise Teil 1 (Teil 2 öffnet danach)
        7   | Klasse 1   | 20 Min.             | 30 Min.    | Schulkind: Kita-Inseln frei, Reise Teil 2 (mit „Startklar“)
-       8   | Klasse 1   | 20 Min.             | 45 Min.    | Klasse 1 ist die höchste Stufe der Lernwelt
-       9   | Klasse 1   | 30 Min.             | 45 Min.    |
-      10   | Klasse 1   | 30 Min.             | 60 Min.    |
+       8   | Klasse 1   | 20 Min.             | 45 Min.    | Ende Klasse 1: höchste Stufe der Kita-/Schul-Inseln
+     9–12  | Klasse 4   | 30 Min.             | 45 Min.    | Lesekind: Lesemodus „auf Tipp“, Text sichtbar, ohne Vormachen/Wort-Einführung/Zwei-Tipp-Vorschau
    Ist das Alter bekannt, entfällt der Hinweis „Lernstufe und Tageslimit prüfen“ (Pr.addHint nur ohne ableitbare Werte).
    ========================================================================== */
 (function () {
@@ -58,7 +57,11 @@
   const MAX = 6;
   const NAME_MAX = 20;
   const AGE_MIN = 3;
-  const AGE_MAX = 10;
+  const AGE_MAX = 12;
+  /** Lesekind (Alter 9 bis 12, Lernstufe Klasse 4): 45 Min. pro Tag (Entscheidung der Eltern, „mehr“ nur mit Elternpasswort), Lesemodus „auf Tipp“,
+      Text immer sichtbar; Vormachen, Wort-Einführung und Zwei-Tipp-Vorschau sind Nichtleser-Hilfen und aus. Auch der Knopf „Auf Lesekind-Einstellungen
+      umstellen“ im Elternbereich setzt diese Werte (Pr.READER_PRESET). */
+  function K4_PRESET() { return { stage: 'klasse4', breakMinutes: 30, dailyLimit: 45, speechMode: 'tap', showText: true, demoFirst: false, wordIntro: false, previewTap: false }; }
   /** Alter → Startvoreinstellungen (Lernstufe, Bewegungspause nach n Minuten, Tageslimit in Minuten); Tabelle siehe Kopfkommentar. */
   const AGE_PRESETS = {
     3: { stage: 'vorschule', breakMinutes: 10, dailyLimit: 15 },
@@ -67,8 +70,10 @@
     6: { stage: 'vorschule', breakMinutes: 15, dailyLimit: 30 },
     7: { stage: 'klasse1', breakMinutes: 20, dailyLimit: 30 },
     8: { stage: 'klasse1', breakMinutes: 20, dailyLimit: 45 },
-    9: { stage: 'klasse1', breakMinutes: 30, dailyLimit: 45 },
-    10: { stage: 'klasse1', breakMinutes: 30, dailyLimit: 60 },
+    9: K4_PRESET(),
+    10: K4_PRESET(),
+    11: K4_PRESET(),
+    12: K4_PRESET(),
   };
   const ID_RE = /^p[0-9a-z]{1,10}$/;
   const PICKED = 'lt-picked';
@@ -82,6 +87,8 @@
   Pr.AGE_MAX = AGE_MAX;
   Pr.AGES = Array.from({ length: AGE_MAX - AGE_MIN + 1 }, (_, i) => AGE_MIN + i);
   Pr.AGE_PRESETS = AGE_PRESETS;
+  /** Einstellungen eines Lesekindes (Klasse 4): für den Umstell-Knopf im Elternbereich. */
+  Pr.READER_PRESET = K4_PRESET;
   /** Startvoreinstellungen für ein Alter ({ stage, breakMinutes, dailyLimit }) oder null (Alter fehlt/unbekannt). */
   Pr.presetFor = (age) => { const a = cleanAge(age); return a ? Object.assign({}, AGE_PRESETS[a]) : null; };
 
@@ -398,7 +405,7 @@
         Object.keys(pre).forEach((k) => { if (st[k] === def[k]) st[k] = pre[k]; });
         P.applySettings();
         // Startstufe Klasse 1 (ab 7): Kita-Inseln und Teil 2 gelten als „schon da“ – keine Freischalt-Feier beim ersten Besuch der Weltkarte
-        if (st.stage === 'klasse1' && LT.unlock && LT.unlock.settleSilently) LT.unlock.settleSilently();
+        if (P.stageRank(st.stage) >= 1 && LT.unlock && LT.unlock.settleSilently) LT.unlock.settleSilently();
       }
       P.save(true);
     }

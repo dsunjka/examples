@@ -8,11 +8,17 @@
   const LT = (window.LT = window.LT || {});
 
   const params = new URLSearchParams(location.search);
+  /* Der Testmodus (?test) hebt Zeitlimit und Sperren auf: nur auf dem eigenen Rechner (localhost, 127.0.0.1, [::1], file:) – nie auf einer
+     gehosteten Adresse, sonst käme das Kind mit angehängtem „?test“ an allen Schranken vorbei. */
+  const localHost = /^(localhost|127\.0\.0\.1|\[::1\]|::1)$/.test(location.hostname || '') || location.protocol === 'file:';
   LT.config = Object.assign(
     {
       /** Testmodus (?test): Sprache stumm, Animationen ~50x schneller, Test-Markierungen im DOM. */
-      test: params.has('test'),
+      test: params.has('test') && localHost,
       speed: 1,
+      /** Elternpasswort (Erwachsenen-Schranke: Elternbereich, neues Kind, mehr Spielzeit). Eine KINDERSICHERUNG, kein Sicherheitsmerkmal:
+          Das Passwort steht im Quelltext. Wer es ändern will, setzt vor dem Laden window.LT = { config: { parentPassword: '…' } }. */
+      parentPassword: 'admin',
     },
     LT.config || {}
   );
