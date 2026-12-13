@@ -408,6 +408,143 @@ beim Anlegen) und ändert die App spürbar:
   - Zahlwörter `LT.k4.words` sind nur bis 999 999 geprüft (das Dojo bleibt darunter); ab 101 Millionen steht „einhunderteins Millionen“ (die Grammatik wäre „einhunderteine Millionen“).
   - Elternbereich: kleine Bedienelemente (Schalter 54×32, Eingaben 38–40 px), nur für Erwachsene. Passwortdialog im iPhone-Querformat mit Tastatur: der OK-Knopf kann verdeckt sein, „Fertig“ der Tastatur sendet ab.
 
+### 🃏 Sammeln, Ziele und Spielanteil in Klasse 3/4 (`js/games/klasse4/_sammeln.js`, `sammeln-ui.js`, `karten-daten.js`, `css/k4-sammeln.css`)
+
+Alles hier gilt nur in der Lernstufe `klasse4`; Vorschule und Klasse 1 bleiben unberührt (kein `profile.k4`, gleiche Sticker, gleiche Feiern –
+Test „Klasse 1 und Vorschule unberührt“). Der Zustand liegt vollständig in `profile.k4` (kein neuer `LT.store`-Schlüssel) und wird von `LT.merge`,
+Konto-Sicherung, Export/Import und `progressValue` mitgenommen.
+
+- **Sticker-Reihen:** drei neue Reihen mit je genau 8 Stickern (`THEMES_K4` in `js/core/areas.js`: 🔬 Erfinder, ⏳ Zeitreise, 🌿 Natur). `LT.stickersFor()` /
+  `LT.stickerThemesFor()` liefern in Klasse 4 die 24 neuen plus die 56 alten (80), sonst unverändert die 56 (Kita-Katalog bleibt bitgleich). Tempo in
+  Klasse 4: **24 Sterne je Sticker** (`P.STARS_PER_STICKER_K4`), das ergibt etwa einen neuen Sticker alle ein bis zwei Tage. Wer von Klasse 1 wechselt, behält alles:
+  `k4.sb` merkt den Stand beim Wechsel (`{ s: Sterne, b: Bonus, k: Zahl der Sticker }`), danach zählt das neue Tempo. Zusätzlich gibt es ✨ **Glanzpunkte** aus doppelten
+  Karten: 20 ✨ = 1 Bonus-Sticker („Tauschen“ im Album).
+- **🃏 Forscher-Album:** 42 handgeschriebene, geprüfte Karten (`LT.k4.cardData`, 5 Reihen; 21 gewöhnlich, 16 selten, 5 episch) mit je einem Satz Wissen. Pakete zu 3 Karten
+  mit festen Kennungen: Willkommenspaket (`w:0`), alle drei Tagesmissionen (`m:<Tag>`), jede 4. gute Runde ab 75 % (`g:<n>`), jedes 2. Abzeichen (`b:<n>`). Die Ziehung ist
+  **deterministisch je Gerät** (Startwert aus Profil-Kennung und Paket-Kennung, 70/25/5 % gewöhnlich/selten/episch, zu 60 % bevorzugt noch nicht Gesammeltes). Weil „noch nicht
+  Gesammeltes“ in die Ziehung eingeht, kann dasselbe Paket auf zwei Geräten mit verschiedenem Album **verschiedene** Karten ergeben: öffnen beide es gleichzeitig, gewinnt beim Zusammenführen die Vereinigung
+  (`pk.e` = geöffnet, `pk.o` = Inhalt; das Kind behält die Karten beider Geräte, ein Paket gibt es nie zweimal). Eine
+  doppelte Karte gibt Glanzpunkte (gewöhnlich 1, selten 2, episch 4); neue Karten zeigen „Neu!“. Karten werden nie weniger (`cards` = Maximum je Karte).
+- **Abzeichen und Rekorde („Du gegen dich“):** 28 Abzeichen (Datum der Erstvergabe, beim Zusammenführen das früheste), persönliche Rekorde (beste Serie, beste Runde,
+  meiste Aufgaben an einem Tag …) mit dem früheren Stand („vorher 7“). Keine Ranglisten, kein Vergleich mit anderen.
+- **🎯 Tagesmissionen:** drei je Tag, bestimmt aus Datum und Profil-Kennung (`S.missions.define`; Regel: nie dreimal dieselbe Art, mindestens eine aus dem Bereich, in dem
+  zuletzt am wenigsten geübt wurde). Zählt jede verarbeitete Aufgabe (auch Fehler), Belohnung ✨ und – wenn alle drei – ein Paket. Die Serie verzeiht **einen** verpassten Tag,
+  es gibt keine Strafe und kein Verlustgefühl. Sind alle drei erfüllt (auch auf zwei zusammengeführte Geräte verteilt), gibt es das Tagespaket genau einmal (`ms.ensure` löst es auch nach dem Zusammenführen aus). Mission A „Lernrunde“ und die Wahl „Doppelrunde“ kommen nie zusammen. Sichtbar als ruhige Karte „Heute dran“ auf der Weltkarte und über den Knopf 🃏 oben (statischer Punkt, kein Blinken).
+- **Spielanteil (`kind`):** jedes Spiel hat `kind: 'lern'` (Standard) | `'spiel'` | `'kreativ'` (Freie Spiele wie Malen: `kreativ`). Gewählt wurden **Spielmarken je Tag**
+  statt eines Zeitanteils: Zeit wäre von Leerlauf, Uhr und Hintergrund-Tabs abhängig und mit mehreren Geräten kaum exakt zusammenzuführen; Marken sind Zähler je Schreiber
+  (Summe, vertauschbar). Einstellung im Elternbereich (`settings.playShare`): *locker* (Standard: 1 Marke zum Tagesbeginn, danach 1 je 2 Lernrunden), *streng* (1 je 3 Lernrunden,
+  keine zu Beginn), *aus* (nie gesperrt). Eine Spielrunde (`kind: 'spiel'`, auch „Nochmal“) kostet 1 Marke. **Kreatives** (Malen, Spiegel-Atelier, Rechne & male) hat kein Rundenende und lässt sich versehentlich
+  verlassen und wieder öffnen: dort kauft eine Marke ein **Zeitfenster von 900 s** Kreativzeit (`S.CFG.CREATIVE_WINDOW`; Tagesfeld `w` je Schreiber, die Zeit steht schon in `kt.k`). Wieder öffnen im selben Fenster kostet
+  nichts und wird nicht abgewiesen. Ist das Fenster aufgebraucht, wird mitten im Spiel die nächste Marke abgebucht („Eine weitere Spielmarke ist eingesetzt.“) oder – ohne Marke – erscheint der ruhige
+  Hinweis „Die Spielmarke ist aufgebraucht“ (das Bild ist gespeichert; „Lernrunde starten“ startet wirklich das Kopfrechen-Dojo, „Später“ führt zur Startseite, „🔒 Eltern: Weiter malen“ verlängert das Fenster ohne Marke). Ohne Marke beim Start erscheint der ruhige Hinweis „Erst noch eine Lernrunde, dann geht es
+  weiter.“ mit „Lernrunde starten“, „Später“ und klein „🔒 Eltern: Trotzdem spielen“ (Passwort `admin`, gilt genau für diesen einen Start, auch wenn das Tor ihn abweist). „Noch N Lernrunden bis zur nächsten“ stimmt auch nach Eltern-Ausnahmen (`S.play.learnLeft`). Spielzeit zählt wie alles in die 45 Minuten
+  (Test „Spielzeit zählt für die 45 Minuten“). Im Testmodus ist das Tor aus, außer `LT.k4s.testEnforce`.
+- **Album:** in Klasse 4 steht statt 24 Sternsymbolen eine ruhige Leiste „⭐ n / 24“ (`.album-stars.is-compact`); „Tauschen“ erscheint nur, wenn noch ein Sticker frei ist (bei vollem Album werden keine ✨ abgebucht). Der Elternbereich und die Sticker-Zählung (`syncStickers`, `starsToNextSticker`) zählen nur Sticker des Katalogs der Stufe (nach „Klasse 4 → Klasse 1“ füllen K4-Sticker den kleinen Katalog nicht).
+- **Elternbereich → 🎓 Klasse 3/4** (Tab „🎒 Klasse 3/4“, Tippflächen ≥ 44 px; in Querformaten mit weniger als 500 px Höhe ohne festklebende Tableiste): Abzeichen (ein Abzeichen ohne Datum zählt als geschafft; Lernstreifen erklären die Schonfrist „zwischen zwei Lerntagen darf ein Tag frei sein“), Kartenfortschritt, heutige Missionen, Auswahl Spielanteil, Tabelle **Lernzeit der letzten 7 Tage je Bereich** mit Summen für Lernen / Spielen /
+  Kreatives (`k4.days[Tag][Schreiber] = { l, p, n, a, kt, w }`; je Schreiber Maximum, Summe über Schreiber). `k4.days` zählt sekündlich und wird deshalb aus `contentSig`, Konto-Fingerabdruck
+  und `M.sigText` herausgelassen, sonst gäbe es ständig „geändert“ und Synchronisierungen.
+- **Ruhigere Feiern:** in Klasse 4 kürzere Sternfolge am Rundenende (160 ms), höchstens 24 Konfettistücke (bei „Bewegung reduzieren“ keine), keine Leuchtkette, nichts blinkt endlos
+  (eine kurze Einmal-Animation beim Umdrehen der Karten); Zusätze der Runde als kleine Zeilen („Neu: Karte …“, „Mission 2 von 3“, „Rekord“), mehrere Treffer in einer Zeile.
+- **Tests:** Job `sammeln` in der Suite `klasse4` (`tests/suites/sammeln.js`, 48 Prüfungen): Sticker-Katalog/Tempo/Umstieg, Karten-Lint (nur geprüfte Fakten, Schreibweise), Ziehung
+  (Determinismus, Verteilung, Idempotenz), Zusammenführungsgesetze (idempotent, vertauschbar, assoziativ, nie verlustig; 300 Zufallszustände) für Karten, Abzeichen, Rekorde,
+  Missionen, Pakete, Tage, Sticker-Maske im Kerndokument; Regressionstests der Korrekturrunde (Kreativfenster, Tagespaket nach Zusammenführen, Album, Hinweis, Sticker-Zählung: `tests/suites/korrektur.js`); Abzeichen (Erreichbarkeit), Missionen (Bestimmtheit, Regeln, Serie), Spielmarken (locker/streng/aus, Ausnahme, mehrere Geräte), Tor-Oberfläche,
+  Elternbereich, ruhige Feiern und **Layout in sieben Größen** (375×667, 390×844, 844×390, 844×340, 667×320, 768×1024, 1024×768: nichts abgeschnitten, Knöpfe im Bild, Tippflächen ≥ 44 px,
+  kein seitliches Scrollen) für Weltkarte, Missionen, Kartenpaket (zu/offen), Sammlung (Karten/Abzeichen/Rekorde, Filter), Kartenansicht, Tor-Hinweis, Rundenende, Elternbereich.
+- **Bekannte Grenzen:** nur Chromium geprüft (kein Safari/WebKit, kein echtes iPad/iPhone; Layout in den sieben Größen nur per Viewport). Die **Tageszeit** (Lernzeit, Spielmarken, Missionen, Streifen) hängt an der Gerätezeit: wer die Uhr zurückstellt, bekommt einen neuen Tag (das gilt ebenso für das bestehende 45-Minuten-Limit; kein Schutz davor). Das Kreativfenster zählt die Zeit im Spiel (Sekundentakt), nicht die Wanduhr; Spiele mit Rundenende kosten weiter eine Marke je Runde. Die **3D-Welt** hat dafür kein Wahrzeichen (WebGL
+  headless nicht auswertbar): Sammlung und Missionen sind Bildschirme/Fenster über der Karte (Knopf 🃏 und Karte „Heute dran“ in der Kopfzeile, gelten für 2D und 3D). Zähler (`cnt`, Pakete aus
+  guten Runden) sind bei zwei Geräten eine Untergrenze (je Schreiber gezählt, Summe); ein ✨-Tausch auf zwei Geräten gleichzeitig kann doppelt gelten (zugunsten des Kindes). Missionen
+  werden beim ersten Ansehen des Tages festgelegt; öffnen zwei Geräte den Tag getrennt, gewinnt beim Zusammenführen eine Festlegung (die mit mehr Fortschritt), der Fortschritt der anderen geht
+  nicht verloren, kann aber einer anderen Mission zugerechnet erscheinen. Das Kerndokument des Kontos trägt die K4-Sticker als Bitmaske (`BigInt`; ältere Browser ohne `BigInt` bekommen
+  keine K4-Sticker im Konto, nichts bricht). Die bisherige Tagesabenteuer-Karte bleibt neben „Heute dran“ bestehen.
+
+### 🎨 Mal-Atelier in Klasse 4: „Rechne & male“ und „Spiegel-Atelier“ (`js/games/klasse4/_mal.js`, `rechne-male*.js`, `spiegel-atelier.js`, `css/k4-mal.css`)
+
+Zwei freie Spiele (`kind: 'kreativ'`, `grade: 4`, nur Lernstufe `klasse4`) im Bereich 🖌️ Malwerkstatt; in Klasse 1 und Vorschule unsichtbar, die zehn Ausmalbilder
+(„Ausmalen“) sind unverändert. Bedienung nur mit Zeigerereignissen (Pointer Events), kein `:hover`, kein Doppelklick, keine endlosen Animationen. Der Zustand liegt
+ausschließlich in `profile.k4.gallery` (kein neuer `LT.store`-Schlüssel) und wird von `LT.merge`, Konto-Sicherung (`cloud.js`: `isFresh`, `progressValue`), Export/Import mitgenommen.
+
+- **🎨 Rechne & male:** 11 selbst gezeichnete SVG-Motive (Mandala, Rakete, Stadt, Ballon, Schmetterling, Roboter, Leuchtturm, Burg, Zug, Berge, Haus; Quelle und Erzeuger
+  liegen nicht im Repo, `rechne-male-motive.js` ist die fertige Ausgabe). Jede Fläche trägt ihre Aufgabe als Text **in** der Fläche; daneben steht die Farbtabelle
+  (Ergebnisbereich → Farbe, 6 Zeilen, ganze Zahlen, Bereiche lückenlos und ohne Überschneidung von 0 bis „ab …“). Tippen öffnet die Aufgabe mit dem Rechenfeld
+  (`LT.k4.keypad`); richtig → Fläche wird in der Farbe ihres Bereichs bunt; falsch → Tipp und zweiter Versuch; nochmal falsch → die Lösung wird gezeigt und die Fläche
+  wird trotzdem bunt. Alle Antworten laufen über `K.report` (Fehler kommen „morgen fällig“ wieder), Aufgaben stammen aus dem Kopfrechen-Dojo (`D.build`) in der **Stufe des Kindes**
+  (Fertigkeiten `mal`, `geteilt`, `plusminus`, `gesetze`; nur reine Rechenausdrücke) und werden vom unabhängigen Löser `D.solve` geprüft.
+  - **Bereiche:** `RM.makeBounds()` nimmt Quantile aus rund 280 Aufgaben der aktuellen Stufe, rundet auf „schöne“ Zahlen und sorgt für streng steigende Grenzen
+    (5 Grenzen, 6 Bereiche, höchstens 4000). Zu jeder Fläche wird eine Aufgabe gewählt, deren Ergebnis im Bereich ihrer Farbe liegt **und** deren Text in das Textfeld passt
+    (`layoutLabel`, 1–2 Zeilen, Schrift 9–14 Einheiten). Reihenfolge der Suche: fällige Wiederholung, Aufgabe der eigenen Stufe, benachbarte Stufen, Ersatzaufgabe aus Rechenausdruck.
+  - **Spielstand** `gallery.rm = { Arbeits-Kennung: { m: Motiv, t: Beginn, b: [5 Grenzen], a: { Fläche: [Fertigkeit, k, p, (1 = Wiederholung)] }, f: [gefärbte Flächen], d: fertig am } }`.
+    Mit `d` werden `a` und `b` gelöscht. Offene Arbeiten bleiben bis zum nächsten Mal liegen (Karte „angefangen“), Aufgaben ändern sich nach einem Stufenwechsel.
+  - **Belohnung:** das erste fertige Bild je Motiv gibt das Kartenpaket `mr:<Motiv>` (Sammeln-Karten, `LT.k4s.cards.grant`), jedes weitere 3 ✨ Glanzpunkte; jedes Bild kommt in die Galerie (Vorschau und Großansicht).
+  - **Zusammenführen:** je Arbeit Vereinigung der gefärbten Flächen (nichts geht verloren), „fertig“ gewinnt und das früheste Datum; Aufgaben/Grenzen nur solange offen (die mit mehr gefärbten Flächen).
+- **❄️ Spiegel-Atelier:** freies Malen mit Symmetrie: aus, links–rechts, Mandala mit 6 oder 8 Spiegelachsen (Drehspiegelung) sowie Drehung ohne Spiegelung (C6, C8). Pinselstärke (5), 16 Farben,
+  Stifte Stift / Regenbogen / Verlauf / Radierer, Zurück und Wiederholen, 4 Papierfarben, Löschen mit Rückfrage („Alles löschen?“), 8 Plätze in einer Galerie mit Vorschau.
+  - **Strichdaten** (`gallery.at = { '0'…'7': { s: { Strich-Kennung: Kurzcode | '' }, c: Löschzeit, p: Papier, pt: Zeit des Papiers, t } }`): Kurzcode = Werkzeug, Farbe, Größe, Symmetrie (je 1 Zeichen) + Startpunkt
+    (4 Zeichen) + je Punkt 2 Zeichen Schritt auf einem 1000×1000-Raster (höchstens 600 Punkte je Strich, längere Striche werden geteilt); ein Strich mit 100 Punkten ≈ 210 Zeichen. Ein Bild darf höchstens
+    32 000 Zeichen haben („Das Bild ist fast voll“/„voll“, ruhig, nichts geht verloren).
+  - **Leistung:** **Zurück** stellt die Fläche aus einem gemerkten Bild vor dem letzten Strich wieder her (`drawImage`, kein Neuzeichnen aller Striche; nur wenn das Bild nicht passt, wird neu gezeichnet), **Vor** zeichnet nur die zurückgenommenen Striche nach; die Vorschauen der acht Plätze werden einzeln nacheinander gezeichnet und zwischengespeichert (Kennzeichen aus Strichen, Papier und Größe; `A.thumbDraws` zählt für den Test), ein zweiter Besuch der Plätze ohne Änderung zeichnet nichts neu. Der Strich wird beim Zeichnen nur **inkrementell** (letztes Segment) auf die Fläche gezeichnet, nie das ganze Bild je `pointermove`; Pixelgröße der Fläche ≤ 1100 px und ≤ 2 × Anzeigegröße
+    (Bildschirmdichte höchstens 2), Zeichenfläche und Führungslinien getrennt; Vorschauen als Bild mit 240 px. Zweiter Finger/Handfläche wird ignoriert (`isPrimary`), Zoom-Gesten (`gesturestart`/`gesturechange`) sind im ganzen Atelier unterbunden (auf der Bühne, nicht nur auf der Fläche), `touch-action: pan-x pan-y` auf Bühne und Werkzeugleiste. Ein sehr langer Zug (mehr als 600 Punkte) wird in mehrere Striche geteilt; beim Lesen erkennt `A.continues` sie als **Fortsetzung** (gleiche Einstellungen, Start = Ende, Vorstück mit 600 Punkten; das Format der Kurzcodes bleibt gleich): der Regenbogen läuft ohne Naht weiter, und ein Zurück/Vor nimmt den ganzen Zug (alle Teilstücke) zurück bzw. bringt ihn wieder.
+  - **Hochformat (iPad):** Werkzeuge als Reiter unter der Fläche, acht Farbfelder je Reihe ab 700 px Breite; die Fläche ist dadurch bei 768×1024 rund 517 px groß (vorher 316 px).
+  - **Zusammenführen** (`LT.merge.gallery`): ein Strich ist ein Eintrag mit eigener Kennung (Zeit + Zufall) → Vereinigung; Löschen = Löschzeit `c`, Striche vor `c` zählen nicht mehr, **Grabsteine** (`''`) sind
+    dauerhaft; Papier: das neuere (`pt`) gewinnt. Idempotent, vertauschbar, assoziativ (300 Zufallszustände je Gesetz im Test).
+- **Speichern:** jeder fertige Strich bzw. jede gefärbte Fläche geht sofort durch `K.mal.persist()` (`LT.progress.save(true)` + Spiegel in IndexedDB), also dasselbe Verfahren wie bei „Ausmalen“. Ein Strich, den der Finger noch hält,
+  wird bei `visibilitychange`, `pagehide`, Spielende und beim Zeitlimit abgeschlossen und gespeichert; nur bei hartem Beenden **mitten im Strich** geht dieser eine Strich verloren (Test „hartes Beenden“ prüft Strich und Fläche).
+  Zeitlimit wie in Stufe A: ruhiger Hinweis, Gnadenfrist, dann sanftes Ende; Atelier-Voreinstellungen (Pinsel, Farbe, Symmetrie) gelten nur für die Sitzung.
+- **Tests:** Job `mal` in der Suite `klasse4` (`tests/suites/mal.js`): Anmeldung/Dateien, Kurzcode (2000 Zufallsstriche, kaputte Texte), Pixel-Symmetrie, Zusammenführungsgesetze, Export/Import, Motive und Bereiche,
+  **88 200 Aufgaben** (11 Motive × 8 Stufen × ≥ 1000: Löser, Bereich, Textfeld), Spielablauf beider Spiele, Leistung, Bildschirmdichte 3, **hartes Beenden** (Seite ohne Lebenszyklus-Ereignisse wird geschlossen, zweite Seite liest),
+  Zeitlimit, **Layout in sieben Größen** (375×667, 390×844, 844×390, 844×340, 667×320, 768×1024, 1024×768).
+- **Nicht umgesetzt / bekannte Grenzen:**
+  - **„Als Bild speichern“** fehlt absichtlich: auf iOS ist das Speichern eines Canvas (`toBlob` + Download/Teilen) in Safari/als Startbildschirm-App nicht zuverlässig und hier nicht prüfbar. Die Großansicht in der Galerie
+    lässt sich mit dem Bildschirmfoto des Geräts sichern.
+  - **3D-Welt:** kein neues Wahrzeichen (WebGL headless nicht prüfbar); die Spiele erscheinen in der Insel „Malwerkstatt“ (2D-Karte und Liste, in 3D über den vorhandenen Stiftebecher).
+  - Nur Chromium getestet (kein Safari/WebKit, kein echtes iPad/iPhone); Layout nur per Viewport. Tippflächen der Bildflächen sind durch das Motiv vorgegeben (kleine Flächen ≈ 25–35 px, im Test mindestens 14 px),
+    Aufgabentexte sind auf dem Handy quer klein (≈ 11 px); Texte brechen nur außerhalb von Klammern um (deshalb passen Aufgaben mit Klammern nur in größere Flächen). Bereiche mit nur einem Wert heißen „genau n“, der Tipp beim Teilen durch 10 fragt „Wie oft passt die 10 in …?“ und verrät das Ergebnis nicht. Bei 667×320 kann ein langer Tipp in „Rechne & male“ (3–6 Zeilen in der schmalen Spalte) unter den Bildrand ragen; die Bühne scrollt, der Test prüft die Erreichbarkeit (früher: zufällig mal im Bild, mal nicht). Im Handy-Querformat bleibt die Zeichenfläche mit rund 190 px klein (Flo-Spalte 96 px, Werkzeugleiste 326 px); Flos Sprechblase kann sie kurz überdecken.
+  - Zusammenführen: der Zeitversatz zweier Geräteuhren wird nicht ausgeglichen (die spätere Löschzeit `c` gewinnt); ein volles Bild wird beim Zusammenführen nicht gekürzt (die Obergrenze gilt beim Malen, nicht beim Mergen); ist der Speicher des Geräts voll, bleibt das Bild nur in IndexedDB (ohne Meldung).
+  - Bei zwei Geräten, die dieselbe offene Arbeit verschieden weiterfärben, bleibt nur die Vereinigung der gefärbten Flächen; die Aufgaben der übrigen Flächen können sich unterscheiden (die der Gewinner-Seite gelten).
+
+### 🤖 Code-Labor in Klasse 4 (Insel „Tüftler“; `js/games/klasse4/code-*.js`, `css/k4-code.css`, `js/world3d/islands/tueftler.js`)
+
+Ein Spiel (`kind: 'spiel'`, Aufgabenspiel `tasks`, `grade: 4`, nur Lernstufe `klasse4`) auf der neuen Insel 🤖 **Tüftler** (2D-Karte und 3D-Wahrzeichen: Roboter aus Blöcken, Spielfeld mit Fahne und
+Kristall, zwei sich drehende Zahnräder). Ein kleiner Roboter steht in einer Welt aus Blöcken: Boden in drei Höhen (0, 1, 2), Wasser, Mauern, Kristalle, Ziel, Schalter und Tore. Das Kind baut aus
+Befehlskarten ein Programm und startet es. Es lernt Reihenfolge, Schleifen, Bedingungen und Funktionen – und räumliches Denken. Bedienung nur mit Zeigerereignissen, kein `:hover`, kein Doppelklick.
+
+- **Karten:** VORWÄRTS, LINKS DREHEN, RECHTS DREHEN, SPRINGEN; ab Welt 3 WIEDERHOLE n-MAL (2–9), ab Welt 5 WENN (Hindernis / Lücke / Kristall voraus, mit „dann“ und „sonst“), ab Welt 7 eine eigene FUNKTION A
+  (Aufruf-Karte; in der Funktion selbst kein Aufruf). Karten werden **angetippt** (Einfügen an der markierten Stelle, Auswählen, Früher/Später, Löschen, „＋“ am Ende eines Blocks) oder am **Griff gezogen**
+  (Pointer Events mit Geisterkarte und Markierung). Höchstens 30 Karten. Zähler „Karten: n · 3 ★ bis k Karten“; eine Schleife oder ein Wenn kostet 1 Karte plus die Karten darin. **Wiederhole in Wiederhole** gibt es erst ab Welt 4 (Tiefe 2), in Welt 3 lehnt die Oberfläche die zweite Karte ruhig ab; in **Welt 7 gibt es keine Wiederhole-Karte** (die Funktion soll die Arbeit sparen; der Einführungstext 7-1 sagt es). Los!/Halt ist entprellt (450 ms: ein Doppeltipp hält den Lauf nicht an).
+- **Regeln** (eine einzige Stelle: `code-core.js`, ohne Oberfläche, im Browser und in Node): Vorwärts auf gleiche oder tiefere Höhe geht (tiefer = hinunter), höher = „Aua“, Wasser = „Platsch“ (Roboter zurück zum Start, Programm bleibt);
+  Springen steigt genau eine Stufe hinauf, sonst springt der Roboter über ein Feld (Landung nicht höher als er selbst, über Wasser ist erlaubt); Kristalle werden beim Betreten gesammelt, ein Schalter öffnet alle Tore
+  (ein geschlossenes Tor ist eine Mauer); gewonnen = Ziel erreicht und alle Kristalle gesammelt, der Lauf endet sofort. Ein Programm ohne Ende endet mit einem ruhigen Hinweis: höchstens **300 Befehle** (`C.RUN_LIMIT`) und höchstens **3000** Schleifendurchläufe, Wenn-Prüfungen und Aufrufe zusammen (`C.OPS_LIMIT`; leere oder tief verschachtelte Schleifen hielten sonst die Seite an; die zweite Umsetzung in `tests/lib/code-brute.js` spiegelt beide Grenzen).
+- **Bedienung:** Los (während des Laufs „Halt“), Schritt (ein Befehl je Tipp), Tempo (normal/langsam), Zurück, Tipp (genau **eine** nächste Karte, nie das ganze Programm; zählt als Tipp; bei Schleife/Wenn zuerst nur der Kopf, der Inhalt erst, wenn er liegt; ein Anfang, der noch zum Ziel führt, wird nie als falsch gemeldet, erst ab der Karte, die Aua/Platsch/Sackgasse bringt, heißt es „fix“; der Tipp nennt nur Karten, die die Welt kennt), Leeren; die Ablaufleiste hebt die
+  gerade ausgeführte Karte hervor, bei einem Fehler die schuldige. Mini-Einführung (Text über der Welt) in Welt 1 und 2 und beim ersten Level jeder neuen Kartenart. Fehler sind freundlich: „Aua“ (mit Grund: Wand, zu hoch, Rand, Tor zu),
+  „Platsch“, „Fast!“ (knapp daneben, Kristall fehlt); nie Game Over. Sterne: höchstens `par` Karten → 3, höchstens `par + 2` → 2, sonst 1; „Mit weniger Karten“ verbessert, Sterne werden nie schlechter.
+- **Welten (Kampagne, 36 Level):** 1 Startwiese (Reihenfolge, 5), 2 Hüpfinsel (Springen und Stufen, 5), 3 Schleifenstern (5), 4 Muster-Mond (Schleifen in Schleifen, 4), 5 Entscheidungsfeld (Wenn, 5), 6 Torpalast (Schalter und Tore, 4),
+  7 Funktionsfabrik (4, ohne Wiederhole; `par` 8/8/9/9 ist das Optimum, keine Funktion bis 6 Karten unterbietet es), 8 Meisterlabor (alles zusammen, 4). Welt 1 und 2 sind von Hand gezeichnet (die Lösungen sind optimal: Breitensuche), Welt 3–8 wurden mit dem Erzeuger gebaut, mit festen Startwerten ausgewählt
+  und eingefroren (`code-levels.js` ist die Ausgabe des Bauskripts, das nicht im Repo liegt); alle Lösungen und `par`-Werte sind geprüft. **Endlos:** `C.generate({stage, dif, seed})` (`code-gen.js`) erzeugt nur lösbare Level
+  (jede Karte wird mit dem Simulator und dem Löser geprüft; es gibt eine Notlösung „gerader Weg“, die in 8000 Versuchen nie gebraucht wurde); „Zufall“-Kachel in jeder offenen Welt und „Weiter“ nach der Kampagne.
+- **Sammeln:** Kristalle im Level; Weltkarte mit Sternen je Level und je Welt; **7 Roboter** (Blechi, Minze, Sunny, Rosa, Dämmerung, Kupfer, Goldi), freigeschaltet bei 0/6/15/30/50/75/100 Sternen (Sterne aller Level + ein Stern je 2 Übungslevel);
+  Auswahl in „Roboter“ auf der Weltkarte, der gewählte Roboter erscheint in 2D und 3D (mit Hut/Antenne).
+- **Anpassung** (`LT.k4`, Fertigkeiten `code-seq`, `code-loop`, `code-if`, `code-func`; jede beginnt bei Stufe 1, `K.FIXED_START`): „Weiter“ nimmt das erste Level ohne Sterne; ist die Fertigkeit ≥ 2 Stufen schwächer als das Level, kommt ein
+  Übungslevel derselben Welt (höchstens zwei hintereinander); ist sie ≥ 2 Stufen stärker, darf das Kind bis zu 3 Level vorspringen (das Level wird frei); nach der Kampagne endlos passend zur schwächsten Fertigkeit.
+  Eine **Runde = 3 Level**, Spielanteil-Regel wie in Stufe A; eine Aufgabe zählt als gut, wenn höchstens 2 Fehlversuche und höchstens 2 Tipps nötig waren.
+- **Spielstand** `profile.k4.code = { v, st: { 'Welt-Nr': Sterne }, hi: höchster freier Index, g: Übungslevel, skins: [Kennungen], sel: 'Zeit(8, base36)+Kennung' }` – kein neuer `LT.store`-Schlüssel. `LT.merge` führt ohne Sonderfall zusammen
+  (Zahlen = Maximum, Listen = Vereinigung, Text = der größere: die spätere Roboter-Wahl gewinnt); `M.codeCovers` für den Verlust-Test, `cloud.js` (`isFresh`, `progressValue` = Sterne + Roboter) und Export/Import kennen den Stand.
+- **Darstellung austauschbar:** 3D (`code-3d.js`: three.js aus `vendor/three.min.js` zur Laufzeit, schräge Parallelkamera, Boden und Mauern als je ein `InstancedMesh`, Schattenscheibe statt Schattenwurf, Pixelverhältnis ≤ 2, auf dem Telefon ≤ 1,5, Zeichnen nur bei Bedarf plus
+  ruhige Leerlauf-Animation, Pause bei `document.hidden`, `ResizeObserver`/`orientationchange`, `webglcontextlost` → sofort die flache Ansicht, `destroy()` gibt Geometrien, Materialien, Renderer und GL-Kontext frei) **oder flach** (`code-view.js`, SVG-Draufsicht mit
+  denselben Karten und demselben Simulator). Im Testmodus (`?test`) und ohne WebGL immer flach; mit `&3d=1` 3D. Auf der Weltkarte der 3D-Welt ist die Insel ein Wahrzeichen (`js/world3d/islands/tueftler.js`).
+- **Zeitlimit** wie in Stufe A: ruhiger Hinweis, Gnadenfrist (kein Abbruch mitten im Programm; was in der Gnadenfrist gelöst wird, wird gespeichert), dann sanftes Ende.
+- **Tests:** Job `code` in der Suite `klasse4` (`tests/suites/code.js`) und Job `code3d` in der Suite `3d` (`tests/suites/code3d.js`); die Spiellogik-Prüfungen stecken in `tests/lib/code-props.js` und laufen auch allein:
+  `node tests/lint-code.js [--quick]` (je Stufe ein Kindprozess). Inhalt: Kampagnen-Lint (36 Level: Karte lesbar, Lösung gewinnt in **zwei unabhängigen Umsetzungen** – `code-core.js` und `tests/lib/code-brute.js`, `par` = Kartenzahl, Werkzeuge der Stufe, Konzept der Welt
+  wird gebraucht, Optimum: Welt 1–2 vollständig, `par` ≤ 5 gegen **vollständige Aufzählung** aller Programme, sonst Löser mit Bausteinen bis 5 Karten), **8 × 1000 erzeugte Level** (lösbar nach beiden Umsetzungen, deterministisch, `par` stimmt, Optimum gegen vollständige Suche
+  bei kleinen `par`, Schwierigkeit steigt), **Simulator gegen die zweite Umsetzung** (~18 000 Zufalls- und veränderte Lösungsprogramme: Endzustand, Ergebnis, Schrittzahl, Schalter, Kristalle; deterministisch), Bearbeitungsmodell (6000 Zufallsänderungen: Kennungen eindeutig, n in 2–9, kein Aufruf in der Funktion, ≤ 30 Karten),
+  Fortschritt und Anpassung (Zufallsverläufe), Zusammenführen (300 Zufallsstände: idempotent, vertauschbar, assoziativ, nie verlustbehaftet). Dazu Oberflächen-Tests (flache Ansicht), Zeitlimit und **Layout in sieben Größen**; 3D: Darstellung, Zeichenaufrufe, Bild nicht leer,
+  Drehen, Aufräumen, Kontextverlust, versteckter Tab, Pixelverhältnis auf dem Telefon.
+- **Bekannte Grenzen:**
+  - `par` ist exakt nur für Welt 1–2 (Breitensuche) und, wo das Optimum aus Bausteinen bis 3–5 Karten besteht (Löser `C.solve`, `maxItem`); sonst eine **obere Schranke** (eine Lösung, die das Kind billiger findet, bekommt trotzdem 3 Sterne). Messung (40 Stichproben je Welt, tieferer Löser): Welt 3 bei 6, Welt 4 bei 2, Welt 6 bei 1 um höchstens 1–2 Karten zu hoch (Welt 6 und 8 suchen beim Erzeugen einmal tiefer). Welt 7: `par` ist das Optimum (Prüfung mit `C.solveFn`, auch bei erzeugten Leveln; Erzeugung ≈ 15 ms); Welt 8 (Funktion mit allen Werkzeugen): `par` = Referenzlösung des Erzeugers (die Funktionssuche dort dauerte im Mittel 11 s und ist beim Erzeugen deshalb aus).
+  - Welt 3–8 der Kampagne sind erzeugt und ausgewählt, **nicht** von Hand gezeichnet; die Einführungstexte gibt es für Welt 1–2 und für das erste Level jeder weiteren Welt.
+  - 3D nur in Chromium mit SwiftShader geprüft (kein echtes Safari/iPhone/iPad, keine Messung der Bildrate auf Geräten). Das Kind erlebt auf iOS die flache Ansicht, wenn WebGL fehlt oder der Kontext verloren geht.
+  - **3D:** die Mauern sind 1,1 hoch (vorher 1,5): auf dem Lösungsweg der 36 Level ist der Roboter nirgends mehr zu weniger als 50 % hinter Mauern verdeckt (Lichtstrahl-Prüfung im Test). „Halt“ beendet auch den 3D-Lauf sofort (kein späterer Schritt, kein Jubel nach dem Zurücksetzen).
+  - Im Handy-Querformat (Höhe ≤ 600 px) ist Flos Sprechblase im Spiel ausgeblendet und die Flo-Spalte schmal (84 px); alle wichtigen Texte stehen dann in der Meldungszeile über der Welt (`.cl-msg`).
+  - Sprachausgabe: Meldungen und Tipps laufen über `ctx.say` (Gerätestimme/Tippen wie in Stufe A); es gibt keine aufgenommenen Sprachpakete für dieses Spiel.
+
 ---
 
 ## Technik

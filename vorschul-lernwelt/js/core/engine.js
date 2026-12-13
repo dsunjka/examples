@@ -16,6 +16,8 @@
      itemMax: 500,               // (optional) Obergrenze der gemerkten Lerninhalte (ctx.item/track), Standard 200, höchstens 500
      adaptive: 'k4',             // (optional) eigene Stufensteuerung (LT.k4): die Runde ändert die Spiel-Stufe nicht selbst, das Spiel setzt sie
      type: 'tasks',              // 'tasks' (Standard) | 'single' | 'free'
+     kind: 'lern',               // (optional) 'lern' (Standard; bei type 'free' 'kreativ') | 'spiel' | 'kreativ'. Nur in Klasse 4 wirksam: Spiel- und
+                                 //   Kreativrunden kosten eine Spielmarke (LT.k4s.play, Elterneinstellung aus/streng/locker), Lernrunden verdienen sie
      intro: 'Zähle die Dinge!',  // (optional) einmal zu Rundenbeginn vorgelesen
      parent: {                   // Infos für den Elternbereich
        skill: 'Zählen & Mengen erfassen',
@@ -165,6 +167,8 @@
     def.levels = def.levels || 1;
     def.type = def.type || 'tasks';
     def.rounds = def.rounds || 5;
+    // Art des Spiels (Spielanteil in Klasse 4): freies Malen ist Kreatives, alles andere Lernen, solange das Spiel nichts anderes sagt
+    if (def.kind !== 'spiel' && def.kind !== 'kreativ' && def.kind !== 'lern') def.kind = def.type === 'free' ? 'kreativ' : 'lern';
     if (LT.games[def.id]) console.warn('Spiel doppelt registriert:', def.id);
     // Klasse-4-Bereiche (LT.areaDefs) werden erst mit ihrem ersten Spiel angemeldet: eine Insel ohne Spiel gibt es nicht
     if (def.area && !LT.areaById(def.area) && LT.areaDefs && LT.areaDefs[def.area]) LT.areas.push(LT.areaDefs[def.area]);
@@ -224,6 +228,7 @@
       return;
     }
     stopCurrent();
+    try { if (LT.k4s) LT.k4s.onStart(def); } catch (err) { console.error(err); } // Klasse 4: Spielmarke abbuchen (Spiel/Kreativ)
     const demo = demoWanted(def, opts);
     const rec = LT.progress.game(gameId);
     const level = U.clamp(opts.level || rec.level || 1, 1, def.levels);
@@ -765,6 +770,7 @@
     result.score = score;
     result.gameId = def.id;
     LT.ui.bumpStars();
+    try { if (LT.k4s) LT.k4s.onRound(def, result); } catch (err) { console.error(err); } // Klasse 4: Karten, Abzeichen, Missionen, Rekorde
     if (LT.app && LT.app.onRoundFinished) LT.app.onRoundFinished(def.id, result);
     await showRoundEnd(session, result);
   }
@@ -1114,8 +1120,9 @@
   async function showRoundEnd(session, result) {
     const def = session.def;
     const name = LT.progress.name();
+    const calm = LT.progress.stageRank() >= 2; // Klasse 4: ruhiger und kürzer (wenig Konfetti, kurze Pausen, keine leuchtenden Knöpfe)
     LT.sfx.play('win');
-    LT.ui.confetti(result.stars === 3 ? 110 : 60);
+    LT.ui.confetti(result.stars === 3 ? 110 : 60); // (LT.ui.confetti zeigt in Klasse 4 nur wenige Stücke)
     LT.ui.cheer();
 
     // Freies Malen wird nicht bewertet: statt Sternen ein Malpinsel-Symbol
@@ -1151,19 +1158,23 @@
     // „Nochmal“ geht durch das Tor (Tageslimit, Bewegungspause) wie jeder andere Spielstart – sonst ließe sich das Limit mit „Nochmal“ umgehen
     const again = () => {
       const go = () => { if (LT.app) LT.app.screen = 'game'; E.start(def.id, session.opts); };
+      const start = () => { if (LT.app && LT.app.gate && !LT.app.gate(go)) return; go(); };
       ov.remove();
-      if (LT.app && LT.app.gate && !LT.app.gate(go)) return;
-      go();
+      // Klasse 4, Spielanteil: auch „Nochmal“ kostet bei Spielen/Kreativem eine Spielmarke – ohne Marke ein ruhiger Hinweis
+      if (LT.k4s && LT.k4s.play.blocked(def) && LT.k4s.ui) { LT.k4s.ui.playHint(def, { go: start, later: () => exit(session, result) }); return; }
+      start();
     };
     const againBtn = LT.ui.button('Nochmal', again, { icon: '🔁', cls: 'btn-primary round-again', big: true });
     const backBtn = LT.ui.button(fromReise ? 'Zur Reise' : 'Zur Insel', () => { ov.remove(); exit(session, result); }, { icon: fromReise ? '🗺️' : '🏝️', cls: 'round-back', big: true });
     againBtn.setAttribute('aria-label', 'Nochmal spielen');
     backBtn.setAttribute('aria-label', fromReise ? 'Zurück zur Reise' : 'Zurück zur Insel');
+    const extras = calm && LT.k4s && LT.k4s.ui ? LT.k4s.ui.roundExtras() : null; // neue Rekorde, Abzeichen, Missionen, Kartenpakete
     const panel = [
       el('h2', headline),
       starsRow,
       ...lines,
       stickerBox,
+      extras,
       el('div.actions', againBtn, backBtn),
     ];
     const ov = LT.ui.overlay(panel, { className: 'round-end' });
@@ -1179,7 +1190,7 @@
     const stars = starsRow.querySelectorAll('.emoji');
     if (def.type === 'free') starsRow.querySelectorAll('.emoji').forEach((s) => s.classList.add('on'));
     else for (let i = 0; i < result.stars; i++) {
-      await U.sleep(350);
+      await U.sleep(calm ? 160 : 350);
       stars[i].classList.add('on');
       LT.sfx.play('star');
     }
@@ -1210,7 +1221,7 @@
     const live = () => ov.isConnected;
     const glow = (btn, on) => btn.classList.toggle('hint-glow', !!on);
     await LT.speech.say(speech);
-    if (!live()) return;
+    if (!live() || calm) return; // Klasse 4 liest die Knöpfe selbst: keine erklärende Leuchtkette
     glow(againBtn, true);
     await LT.speech.say(E.ROUND_SAY.again);
     glow(againBtn, false);

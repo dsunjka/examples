@@ -1,0 +1,248 @@
+/* ==========================================================================
+   Mal-Atelier (Klasse 4): „Rechne & male“ (.rm-) und „Spiegel-Atelier“ (.sa-). Ruhig, kein Dauer-Animieren, Touch zuerst:
+   Ziele ≥ 44 px, kein Hover, Hoch- und Querformat, Safe-Area. Farben aus dem Theme (--ink, --card, --area …).
+   ========================================================================== */
+
+/* ---------- gemeinsam ---------- */
+.rm-stage, .sa-stage { gap: clamp(8px, 1.6vmin, 14px); }
+.rm-stage.scroll, .sa-stage.scroll { align-items: stretch; }
+.rm-btn, .sa-btn, .sa-act {
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 48px; min-width: 48px; padding: 6px 16px;
+  border: 0; border-radius: 16px; background: var(--card, #fff); color: var(--ink, #2b2d42); font: inherit; font-size: 1rem; font-weight: 700;
+  box-shadow: var(--shadow-press, 0 2px 0 rgba(43, 45, 66, 0.14)); cursor: pointer;
+  touch-action: manipulation; -webkit-tap-highlight-color: transparent; -webkit-user-select: none; user-select: none;
+}
+.rm-btn:active, .sa-btn:active, .sa-act:active { transform: translateY(1px); background: var(--area-soft, #e3efff); }
+.rm-btn .emoji, .sa-btn .emoji, .sa-act .emoji { font-size: 1.3rem; }
+.rm-primary, .sa-primary { background: var(--ok, #22b26b); color: #fff; }
+.rm-primary:active, .sa-primary:active { background: #1c9a5c; }
+.rm-top, .sa-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+.rm-title, .sa-title { margin: 0; font-size: clamp(1.25rem, 4vmin, 1.8rem); color: var(--ink, #2b2d42); }
+.rm-top-btns, .sa-top-btns { display: flex; gap: 8px; flex-wrap: wrap; }
+.rm-pick, .sa-pick { display: grid; gap: 12px; width: min(100%, 1000px); margin: 0 auto; padding: 4px 12px calc(10px + env(safe-area-inset-bottom)); align-content: start; }
+
+/* ---------- Rechne & male: Auswahl und Galerie ---------- */
+.rm-grid, .sa-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 150px), 1fr)); gap: 12px; }
+.rm-card, .sa-card {
+  display: grid; gap: 2px; justify-items: center; padding: 8px 8px 10px; border: 0; border-radius: 18px; background: var(--card, #fff); color: var(--ink, #2b2d42);
+  font: inherit; cursor: pointer; box-shadow: var(--shadow-press, 0 2px 0 rgba(43, 45, 66, 0.14)); min-height: 44px;
+  touch-action: manipulation; -webkit-tap-highlight-color: transparent;
+}
+.rm-card:active, .sa-card:active { background: var(--area-soft, #e3efff); }
+.rm-card.is-open { outline: 3px solid var(--area, #4a90e2); outline-offset: -3px; }
+.rm-thumb, .sa-thumbwrap { display: block; width: 100%; aspect-ratio: 1; border-radius: 12px; overflow: hidden; background: #fff; }
+.rm-thumb-svg { width: 100%; height: 100%; display: block; pointer-events: none; }
+.rm-card-name { font-weight: 800; font-size: 0.98rem; text-align: center; }
+.rm-card-sub, .sa-card-sub { font-size: 0.82rem; color: var(--ink-soft, #5c6080); text-align: center; }
+.rm-empty { text-align: center; color: var(--ink-soft, #5c6080); margin: 24px 0; font-size: 1.1rem; }
+
+/* ---------- Rechne & male: Bild und Tabelle ---------- */
+.rm-work-stage { justify-content: stretch; }
+.rm-work { align-self: stretch; flex: 1; min-height: 0; width: 100%; display: flex; flex-direction: row; align-items: center; justify-content: center; gap: clamp(12px, 2.4vmin, 28px); }
+.rm-boardwrap { flex: 1; min-width: 0; height: 100%; display: flex; align-items: center; justify-content: center; }
+.rm-board {
+  display: block; background: #fff; border-radius: 18px; box-shadow: var(--shadow, 0 6px 0 rgba(43, 45, 66, 0.14)); overflow: hidden;
+  touch-action: manipulation; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none;
+}
+.rm-reg { stroke: #2b2d42; stroke-opacity: 0.55; stroke-width: 1.1; stroke-linejoin: round; cursor: pointer; transition: fill 0.3s; }
+.rm-reg.is-on { cursor: default; }
+.rm-reg.is-press { filter: brightness(0.93); }
+.rm-reg.rm-pop { animation: rm-pop 0.5s ease-out; }
+@keyframes rm-pop { 0% { opacity: 0.35; } 100% { opacity: 1; } }
+.rm-deco { pointer-events: none; fill: none; stroke: #2b2d42; stroke-opacity: 0.65; stroke-width: 1.1; stroke-linecap: round; stroke-linejoin: round; }
+.rm-labels { pointer-events: none; }
+.rm-label {
+  fill: #1f2430; font-weight: 800; font-family: inherit; font-variant-numeric: tabular-nums;
+  paint-order: stroke; stroke: #fff; stroke-width: 2.4px; stroke-linejoin: round; stroke-opacity: 0.9;
+}
+.rm-side { flex: none; width: clamp(220px, 34vmin, 320px); display: grid; gap: 10px; align-content: center; }
+.rm-head { display: grid; gap: 0; }
+.rm-name { font-size: 1.15rem; color: var(--ink, #2b2d42); }
+.rm-count { font-size: 0.9rem; color: var(--ink-soft, #5c6080); }
+.rm-bar { height: 10px; border-radius: 999px; background: var(--line, #e4e7f2); overflow: hidden; }
+.rm-bar i { display: block; height: 100%; background: var(--ok, #22b26b); transition: width 0.4s; }
+.rm-table { display: grid; gap: 4px; background: var(--card, #fff); border-radius: 16px; padding: 8px 10px; box-shadow: var(--shadow-press, 0 2px 0 rgba(43, 45, 66, 0.14)); }
+.rm-row { display: grid; grid-template-columns: 22px 1fr auto; align-items: center; gap: 8px; font-size: 0.98rem; line-height: 1.25; min-height: 26px; }
+.rm-dot { width: 20px; height: 20px; border-radius: 6px; border: 1px solid rgba(43, 45, 66, 0.35); display: block; }
+.rm-dot.is-inline { display: inline-block; width: 1em; height: 1em; vertical-align: -0.12em; margin: 0 0.35em; }
+.rm-rng { white-space: nowrap; font-weight: 800; font-variant-numeric: tabular-nums; }
+.rm-nm { color: var(--ink-soft, #5c6080); }
+.rm-hint { margin: 0; font-size: 0.88rem; color: var(--ink-soft, #5c6080); }
+.rm-side .rm-btn { justify-self: start; }
+
+/* Hochformat: Bild oben, Tabelle darunter in zwei Spalten */
+@media (orientation: portrait) {
+  .rm-work { flex-direction: column; }
+  .rm-boardwrap { width: 100%; height: auto; flex: 1 1 0; min-height: 0; }
+  .rm-side { width: 100%; grid-template-columns: 1fr 1fr; gap: 6px 12px; align-items: start; }
+  .rm-head, .rm-hint { grid-column: 1 / -1; }
+  .rm-bar { grid-column: 1 / -1; }
+  .rm-table { grid-column: 1 / -1; grid-template-columns: 1fr 1fr; column-gap: 14px; padding: 6px 10px; }
+  .rm-row { font-size: 0.9rem; min-height: 24px; gap: 6px; }
+  .rm-side .rm-btn { grid-column: 1 / -1; justify-self: stretch; }
+}
+@media (orientation: portrait) and (max-height: 760px) {
+  .rm-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+  .rm-hint { display: none; }
+  .rm-side { gap: 4px 12px; }
+}
+@media (orientation: landscape) and (max-height: 520px) {
+  .rm-side { width: clamp(226px, 36vw, 300px); gap: 6px; grid-template-columns: 1fr auto; align-content: center; }
+  .rm-head { grid-column: 1; grid-row: 1; align-self: center; }
+  .rm-side .rm-btn { grid-column: 2; grid-row: 1; justify-self: end; align-self: center; min-height: 46px; min-width: 46px; padding: 4px 10px; }
+  .rm-side .rm-btn span:not(.emoji) { display: none; }
+  .rm-bar, .rm-table { grid-column: 1 / -1; }
+  .rm-hint { display: none; }
+  .rm-row { font-size: 0.86rem; min-height: 22px; }
+  .rm-table { padding: 5px 8px; gap: 2px; }
+  .rm-name { font-size: 1rem; }
+  .rm-count { font-size: 0.8rem; }
+  .rm-bar { height: 8px; }
+}
+/* Hochformat: Flo steht links unten (Bühnen-Innenabstand unten ist dort nur 36 px) – Bedienelemente nicht darunter legen */
+@media (orientation: portrait) and (max-height: 760px) {
+  .stage.rm-work-stage, .stage.rm-task-stage, .stage.sa-edit-stage { padding-bottom: 66px; }
+  .rm-pick, .sa-pick { padding-bottom: 70px; }
+  .k4-dojo.rm-task .k4-left { gap: 4px; }
+  .k4-dojo.rm-task .k4-fb { min-height: 2.5em; }
+}
+
+/* ---------- Rechne & male: Aufgabe ---------- */
+.rm-back { justify-self: center; }
+.rm-task .k4-left { gap: 8px; }
+.rm-done-pic { width: clamp(120px, 28vmin, 220px); margin: 0 auto 8px; border-radius: 14px; overflow: hidden; box-shadow: var(--shadow, 0 6px 0 rgba(43, 45, 66, 0.14)); }
+.rm-reward { margin: 4px 0; font-size: 1.1rem; font-weight: 700; text-align: center; }
+.rm-sub { margin: 4px 0 10px; text-align: center; color: var(--ink-soft, #5c6080); }
+.rm-bigview .panel { width: min(96vw, 640px); }
+.rm-big { width: 100%; height: min(70vh, 70vw, 520px); display: flex; align-items: center; justify-content: center; margin-bottom: 8px; }
+@media (orientation: landscape) and (max-height: 430px) {
+  .rm-task .k4-left { gap: 4px; }
+  .rm-back { min-height: 44px; padding: 2px 12px; }
+  .rm-big { height: min(56vh, 70vw, 520px); }
+  .rm-bigview .panel { padding-top: 8px; padding-bottom: 8px; }
+}
+/* Querformat, Lösung gezeigt: der lange Text bekommt die breite Spalte, „Weiter“ steht schmal daneben (das Tastenfeld ist dann weg) */
+@media (orientation: landscape) and (max-height: 820px) {
+  .k4-dojo.rm-task.is-miss { grid-template-columns: minmax(0, 1fr) 150px; }
+  .k4-dojo.rm-task.is-miss .k4-left { align-self: start; }
+}
+/* Niedriges Querformat: Fertig-Fenster und Großansicht passen mit allen Knöpfen in die Höhe */
+@media (orientation: landscape) and (max-height: 430px) {
+  .rm-big { height: min(44vh, 70vw, 520px); margin-bottom: 4px; }
+  .rm-bigview .panel h2 { margin: 0 0 4px; font-size: 1.25rem; }
+  .rm-bigview .panel .actions { margin-top: 4px; }
+  .rm-overlay .panel { display: grid; grid-template-columns: auto 1fr; column-gap: 16px; align-items: center; padding: 8px 18px; max-width: min(640px, 100%); }
+  .rm-overlay .panel > h2 { grid-column: 1 / -1; margin: 0 0 4px; font-size: 1.3rem; }
+  .rm-overlay .panel > .rm-done-pic { grid-column: 1; grid-row: 2 / span 4; width: clamp(96px, 34vh, 150px); margin: 0; }
+  .rm-overlay .panel > :not(h2):not(.rm-done-pic) { grid-column: 2; margin-top: 2px; margin-bottom: 2px; }
+  .rm-overlay .panel .actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-top: 6px; }
+  .rm-overlay .panel .actions .btn { min-height: 48px; padding: 6px 14px; }
+  .rm-bigview.rm-overlay .panel { display: block; }
+}
+
+/* ---------- Spiegel-Atelier: Plätze ---------- */
+.sa-grid { grid-template-columns: repeat(auto-fill, minmax(min(100%, 140px), 1fr)); }
+.sa-thumbwrap { background: transparent; }
+.sa-thumb { width: 100%; height: 100%; display: block; border-radius: 12px; pointer-events: none; }
+.sa-empty { display: flex; width: 100%; height: 100%; align-items: center; justify-content: center; border: 2px dashed rgba(43, 45, 66, 0.3); border-radius: 12px; font-size: 2.2rem; color: #555; box-sizing: border-box; }
+.sa-card-name { font-weight: 800; font-size: 0.98rem; }
+.sa-confirm-pic { width: clamp(110px, 24vmin, 180px); margin: 0 auto 10px; border-radius: 12px; overflow: hidden; background: #eee; }
+
+/* ---------- Spiegel-Atelier: Malfläche ---------- */
+.sa-edit-stage { justify-content: stretch; }
+.sa-edit { align-self: stretch; flex: 1; min-height: 0; width: 100%; display: flex; flex-direction: row; align-items: center; justify-content: center; gap: clamp(10px, 2vmin, 22px); }
+.sa-area { flex: 1; min-width: 0; height: 100%; display: flex; align-items: center; justify-content: center; }
+.sa-canvaswrap { position: relative; border-radius: 16px; overflow: hidden; box-shadow: var(--shadow, 0 6px 0 rgba(43, 45, 66, 0.14)); flex: none; }
+.sa-canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+.sa-guidewrap { position: absolute; inset: 0; pointer-events: none; color: #000; opacity: 0.16; }
+.sa-canvaswrap[data-paper='dark'] .sa-guidewrap { color: #fff; opacity: 0.22; }
+.sa-guide { width: 100%; height: 100%; display: block; }
+
+.sa-panel { flex: none; width: clamp(280px, 38vmin, 360px); display: grid; gap: 8px; align-content: center; }
+.sa-tabs { display: none; gap: 6px; }
+.sa-tab {
+  flex: 1; min-height: 44px; border: 0; border-radius: 12px; background: var(--card, #fff); color: var(--ink, #2b2d42); font: inherit; font-weight: 700; font-size: 0.95rem;
+  box-shadow: var(--shadow-press, 0 2px 0 rgba(43, 45, 66, 0.14)); cursor: pointer; touch-action: manipulation; -webkit-tap-highlight-color: transparent;
+}
+.sa-tab.on { background: var(--area, #4a90e2); color: #fff; }
+.sa-sects { display: grid; gap: 8px; }
+.sa-sect { display: grid; gap: 6px; align-content: start; }
+.sa-sw-grid { display: grid; grid-template-columns: repeat(8, 1fr); gap: 4px; }
+.sa-sw, .sa-paper {
+  position: relative; min-width: 44px; min-height: 44px; aspect-ratio: 1; padding: 0; border-radius: 50%; background: var(--sw); border: 3px solid rgba(43, 45, 66, 0.22);
+  cursor: pointer; touch-action: manipulation; -webkit-tap-highlight-color: transparent;
+}
+.sa-sw.on, .sa-paper.on { border-color: #fff; box-shadow: 0 0 0 3px var(--ink, #2b2d42); }
+.sa-tool-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+.sa-tool {
+  display: grid; justify-items: center; align-content: center; gap: 0; min-height: 56px; padding: 2px 2px; border: 0; border-radius: 12px; background: var(--card, #fff); color: var(--ink, #2b2d42);
+  font: inherit; font-size: 0.78rem; font-weight: 700; box-shadow: var(--shadow-press, 0 2px 0 rgba(43, 45, 66, 0.14)); cursor: pointer; touch-action: manipulation; -webkit-tap-highlight-color: transparent;
+}
+.sa-tool .emoji { font-size: 1.4rem; line-height: 1.2; }
+.sa-tool.on, .sa-size.on, .sa-sym.on { background: var(--area, #4a90e2); color: #fff; }
+.sa-size-row, .sa-sym-row { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; }
+.sa-sym-row { grid-template-columns: repeat(6, 1fr); }
+.sa-size, .sa-sym {
+  display: flex; align-items: center; justify-content: center; min-height: 48px; padding: 0; border: 0; border-radius: 12px; background: var(--card, #fff); color: var(--ink, #2b2d42);
+  box-shadow: var(--shadow-press, 0 2px 0 rgba(43, 45, 66, 0.14)); cursor: pointer; touch-action: manipulation; -webkit-tap-highlight-color: transparent;
+}
+.sa-size i { display: block; border-radius: 50%; background: currentColor; }
+.sa-symicon { width: 30px; height: 30px; }
+.sa-symlabel { font-size: 0.9rem; font-weight: 700; color: var(--ink-soft, #5c6080); text-align: center; min-height: 1.2em; }
+.sa-paper-row { display: flex; align-items: center; justify-content: center; gap: 8px; }
+.sa-paper-label { font-size: 0.9rem; color: var(--ink-soft, #5c6080); font-weight: 700; margin-right: 4px; }
+.sa-paper { width: 44px; flex: none; aspect-ratio: auto; height: 44px; border-radius: 12px; }
+.sa-actions { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; }
+.sa-act { flex-direction: column; gap: 0; min-width: 0; padding: 2px 2px; min-height: 54px; font-size: 0.74rem; border-radius: 12px; }
+.sa-act .emoji { font-size: 1.25rem; line-height: 1.2; }
+.sa-act:disabled { opacity: 0.4; }
+.sa-act.sa-primary { color: #fff; }
+
+/* Großes Querformat (Tablet): acht Farbfelder je Reihe in 44-px-Feldern brauchen Platz */
+@media (orientation: landscape) and (min-width: 700px) and (min-height: 700px) {
+  .sa-panel { width: clamp(396px, 40vmin, 440px); }
+}
+/* Hochformat: Fläche oben, Werkzeuge darunter */
+@media (orientation: portrait) {
+  .sa-edit { flex-direction: column; }
+  .sa-area { width: 100%; height: auto; flex: 1 1 0; min-height: 0; }
+  .sa-panel { width: 100%; max-width: 520px; }
+}
+
+/* Enge Bildschirme (Handy, Querformat mit wenig Höhe): drei Reiter statt aller Werkzeuge auf einmal. Alle Reiter teilen sich dieselbe Zelle,
+   darum ändert sich die Höhe beim Umschalten nicht und die Zeichenfläche springt nicht. */
+@media (max-width: 699px), (max-height: 699px), (orientation: portrait) {
+  .sa-tabs { display: flex; }
+  .sa-sects { grid-template-columns: 1fr; }
+  .sa-sect { grid-area: 1 / 1; visibility: hidden; pointer-events: none; }
+  .sa-panel[data-tab='color'] .sa-s-color, .sa-panel[data-tab='brush'] .sa-s-brush, .sa-panel[data-tab='sym'] .sa-s-sym { visibility: visible; pointer-events: auto; }
+  .sa-sw-grid { grid-template-columns: repeat(7, 1fr); }
+  .sa-sw { min-width: 0; width: 100%; max-width: 52px; justify-self: center; }
+}
+/* Tablet hochkant: Platz für acht Farbfelder je Reihe (zwei Reihen statt drei) – die Zeichenfläche darüber wird dadurch größer */
+@media (orientation: portrait) and (min-width: 700px) {
+  .sa-sw-grid { grid-template-columns: repeat(8, 1fr); }
+}
+/* Handy quer: Flo braucht links nur 96 px (statt 150) – die Zeichenfläche soll groß bleiben. 7 Farben je Reihe in 44-px-Feldern. */
+@media (orientation: landscape) and (max-height: 520px) {
+  .game-screen > .stage.sa-edit-stage { padding-left: 96px; }
+  .sa-panel { width: 326px; gap: 4px; }
+  .sa-sects { gap: 4px; }
+  .sa-sw-grid { grid-template-columns: repeat(7, 44px); gap: 2px; justify-content: center; }
+  .sa-sw { width: 44px; max-width: none; min-width: 44px; }
+  .sa-tab { min-height: 44px; }
+  .sa-tool { min-height: 48px; }
+  .sa-act { min-height: 44px; }
+  .sa-act span { font-size: 0.7rem; line-height: 1; }
+  .sa-sym-row, .sa-size-row, .sa-tool-row { gap: 4px; }
+  .sa-size, .sa-sym { min-height: 44px; }
+  .sa-symlabel { font-size: 0.8rem; min-height: 1em; }
+}
+@media (orientation: portrait) and (max-height: 760px) {
+  .sa-panel { gap: 6px; }
+  .sa-tool { min-height: 50px; }
+  .sa-act { min-height: 48px; }
+}
+
+/* Kein Seitenzoom per Zwei-Finger-Geste im Atelier (nur Wischen zum Scrollen erlaubt); Knöpfe behalten ihr eigenes touch-action: manipulation */
+.sa-edit-stage, .sa-edit-stage .sa-edit, .sa-edit-stage .sa-panel { touch-action: pan-x pan-y; }

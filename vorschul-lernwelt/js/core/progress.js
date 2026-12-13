@@ -138,7 +138,13 @@
   const SIG_SKIP = ['savedAt', 'once', 'daily', 'dailyDev', 'adventure', 'freshStickers', 'unlockSeen', 'unlockQueue', 'round'];
   // Flache Kopie ohne die ausgenommenen Schlüssel, dann EIN JSON.stringify ohne Ersetzungsfunktion (die würde für jeden Wert im Baum laufen –
   // bei großen Profilen mehrfach so teuer); Ergebnis wie zuvor
-  const contentSig = () => { const c = Object.assign({}, profile); SIG_SKIP.forEach((k) => { delete c[k]; }); return JSON.stringify(c); };
+  // Klasse 4: k4.days (Lernzeit je Bereich, Spielmarken – wächst sekündlich) zählt ebenfalls nicht als Änderung; gespeichert wird es trotzdem
+  const contentSig = () => {
+    const c = Object.assign({}, profile);
+    SIG_SKIP.forEach((k) => { delete c[k]; });
+    if (c.k4 && typeof c.k4 === 'object' && c.k4.days !== undefined) { c.k4 = Object.assign({}, c.k4); delete c.k4.days; }
+    return JSON.stringify(c);
+  };
   let loading = false; // P.load läuft: Migrationen speichern schon, zählen aber nicht als Änderung
   let batching = 0; // P.batch: mehrere Änderungen, ein Schreibvorgang am Ende
   let batchDirty = false;
@@ -263,6 +269,7 @@
     p.settingsT[k] = Date.now();
     P.save(true);
     P.applySettings();
+    if (k === 'stage' && P.stageRank() >= 2) { try { P.ensureStickerBase(); P.save(true); } catch (e) { /* egal */ } } // Stufenwechsel: Sticker-Stand merken
     if ((k === 'stage' || k === 'unlockAll') && LT.unlock) LT.unlock.refresh();
   };
   P.applySettings = () => {
@@ -501,6 +508,7 @@
   /** Sterne gutschreiben, ggf. neue Sticker freischalten. */
   P.addStars = function (n) {
     const prof = P.profile;
+    if (P.stageRank() >= 2) P.ensureStickerBase(); // Klasse 4: Stand vor den neuen Sternen merken (siehe stickerTarget)
     // Beitragsbuch je Gerät (siehe js/core/merge.js): zwei Geräte, die verschiedene Runden spielen, verlieren beim
     // Zusammenführen keine Sterne. Ein Altprofil ohne Buch bekommt es hier – erst mit dem ersten neuen Stern.
     if (merger() && n > 0) merger().bump(prof, 'stars', 'stars', n, P.tabId());
@@ -509,18 +517,49 @@
     if (n > 0) P.save(true); // Sterne gehen nie verloren: sofort ablegen (kein 250-ms-Fenster)
     return fresh;
   };
+  /* Klasse 4: Ein Kind dieser Lernstufe verdient ein langsameres Sammeln (alle 24 statt alle 4 Sterne), damit der Sticker-Katalog (80) Monate trägt und
+     etwa alle ein bis zwei Tage ein neuer Sticker kommt. Vorschule/Klasse 1 bleiben bei 4 Sternen (Katalog und Reihenfolge unverändert).
+     Wechselt ein Kind mitten im Spiel die Stufe (Elternschalter „Lesekind“), zählt es ab dem Wechsel neu: profile.k4.sb = { s: Sterne, b: Bonus, k: Sticker }
+     merkt den Stand beim Wechsel, das Ziel ist k + (Sterne − s) / 24 + (Bonus − b) – es gehen nie Sticker verloren und es kommt keine Sticker-Flut. */
+  P.STARS_PER_STICKER_K4 = 24;
+  /** Sterne je Sticker in der aktuellen Lernstufe. */
+  P.starsPerSticker = () => (P.stageRank() >= 2 ? P.STARS_PER_STICKER_K4 : P.STARS_PER_STICKER);
+  /** Klasse 4: Stand beim Wechsel der Lernstufe merken (einmal; höchster Stand gewinnt beim Zusammenführen, LT.merge.k4). */
+  P.ensureStickerBase = function () {
+    const prof = P.profile;
+    if (P.stageRank() < 2) return null;
+    if (!prof.k4 || typeof prof.k4 !== 'object') prof.k4 = { v: 1, skills: {} };
+    const sb = prof.k4.sb;
+    if (sb && typeof sb === 'object' && isFinite(Number(sb.k))) return sb;
+    prof.k4.sb = { s: Math.max(0, Number(prof.stars) || 0), b: Math.max(0, Number(prof.bonusStickers) || 0), k: Array.isArray(prof.stickers) ? prof.stickers.length : 0 };
+    return prof.k4.sb;
+  };
+  /** Anzahl Sticker, die laut Sternen + Bonus freigeschaltet sein sollten (Klasse 4: ab dem Wechsel, siehe oben). */
+  P.stickerTarget = function () {
+    const prof = P.profile;
+    if (P.stageRank() >= 2) {
+      const sb = P.ensureStickerBase();
+      const n = Number(sb.k) + Math.floor(Math.max(0, (Number(prof.stars) || 0) - Number(sb.s)) / P.STARS_PER_STICKER_K4) + Math.max(0, (Number(prof.bonusStickers) || 0) - Number(sb.b));
+      return Math.max(0, Math.round(n));
+    }
+    return Math.floor(prof.stars / P.STARS_PER_STICKER) + (prof.bonusStickers || 0);
+  };
   /** Anzahl Sticker, die laut Sternen + Bonus freigeschaltet sein sollten. */
   P.syncStickers = function () {
     const prof = P.profile;
-    const all = (LT.stickers || []).map((s) => s.id);
-    const target = Math.min(all.length, Math.floor(prof.stars / P.STARS_PER_STICKER) + (prof.bonusStickers || 0));
+    const all = (LT.stickersFor ? LT.stickersFor() : LT.stickers || []).map((s) => s.id);
+    const target = Math.min(all.length, P.stickerTarget());
     const fresh = [];
+    // Gezählt werden nur Sticker des Katalogs der Stufe: Wer von Klasse 4 zurück auf Klasse 1 gestellt wird, hat K4-Sticker im Album, die den 56er-Katalog nicht füllen
+    const inCat = new Set(all);
+    let have = prof.stickers.filter((id) => inCat.has(id)).length;
     for (const id of all) {
-      if (prof.stickers.length >= target) break;
+      if (have >= target) break;
       if (!prof.stickers.includes(id)) {
         prof.stickers.push(id);
         prof.freshStickers.push(id);
         fresh.push(id);
+        have++;
       }
     }
     P.save(fresh.length > 0);
@@ -536,6 +575,7 @@
     return fresh;
   };
   P.giveBonusSticker = function () {
+    if (P.stageRank() >= 2) P.ensureStickerBase(); // Klasse 4: Stand vor dem Bonus merken (sonst ginge der erste Bonus im Basiswert auf)
     if (merger()) merger().bump(P.profile, 'bonus', 'bonusStickers', 1, P.tabId());
     else P.profile.bonusStickers = (P.profile.bonusStickers || 0) + 1;
     return P.syncStickers();
@@ -624,7 +664,14 @@
   };
   P.starsToNextSticker = function () {
     const prof = P.profile;
-    if (prof.stickers.length >= (LT.stickers || []).length) return null;
+    const cat = LT.stickersFor ? LT.stickersFor() : LT.stickers || [];
+    const inCat = new Set(cat.map((x) => x.id));
+    if (prof.stickers.filter((id) => inCat.has(id)).length >= cat.length) return null;
+    if (P.stageRank() >= 2) {
+      const sb = P.ensureStickerBase();
+      const per = P.STARS_PER_STICKER_K4;
+      return per - (Math.max(0, (Number(prof.stars) || 0) - Number(sb.s)) % per);
+    }
     return P.STARS_PER_STICKER - (prof.stars % P.STARS_PER_STICKER);
   };
 

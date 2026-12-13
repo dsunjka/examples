@@ -242,6 +242,12 @@ async function data(env) {
     // Sticker
     const st = LT.stickers || [];
     add('Sticker: eindeutige IDs', new Set(st.map((x) => x.id)).size === st.length && st.length > 0, st.length + ' Sticker');
+    // Sticker-Reihen der Klasse 4: genau 8 je Reihe, eindeutige IDs, Kita-Katalog unverändert (56 in 7 Reihen)
+    {
+      const k4 = LT.stickersK4 || [], th = LT.stickerThemesK4 || [], all = LT.stickersAll ? LT.stickersAll() : [];
+      add('Sticker Klasse 4: 2–3 neue Reihen mit je genau 8 Stickern, eindeutige IDs (auch gegen die alten)', th.length >= 2 && th.length <= 3 && th.every((t) => t.items.length === 8 && k4.filter((x) => x.theme === t.id).length === 8) && k4.length === th.length * 8 && new Set(all.map((x) => x.id)).size === all.length && all.length === st.length + k4.length, th.length + ' Reihen, ' + k4.length + ' neue, ' + all.length + ' gesamt');
+      add('Sticker: Kita-/Klasse-1-Katalog bleibt unverändert (56)', st.length === 56 && LT.stickersFor && LT.stickersFor('kita').length === 56, String(st.length));
+    }
     return out;
   });
   // Stationen gegen Stufen prüfen (aus den Quelldaten der Reise)
@@ -1534,7 +1540,7 @@ async function unlockUnit(env) {
     __ul.fresh();
     P.setSetting('stage', 'klasse1');
     const kita = LT.areas.filter((a) => !a.grade && a.id !== 'kino');
-    o.kitaGames = Object.keys(LT.games).filter((id) => kita.some((a) => a.id === LT.games[id].area)).every((id) => U.isGameOpen(id));
+    o.kitaGames = Object.keys(LT.games).filter((id) => LT.games[id].grade !== 4 && kita.some((a) => a.id === LT.games[id].area)).every((id) => U.isGameOpen(id));
     o.islands = U.openIslands();
     o.school = ['mathe1', 'deutsch1', 'sach1', 'kino'].filter((a) => U.isIslandOpen(a));
     o.queue = U.queue().map((q) => q.kind + ':' + q.id);
@@ -2500,9 +2506,14 @@ module.exports = {
       ['storage', { name: 'profiles-ui', run: (env) => require('./profiles-ui')(env, { boot }) }],
       ['storage', { name: 'profiles-cloud', run: (env) => require('./profiles-cloud')(env, { boot }) }],
       ['klasse4', { name: 'klasse4', run: (env) => require('./klasse4')(env, { boot }) }],
+      ['klasse4', { name: 'sammeln', run: (env) => require('./sammeln')(env, { boot }) }],
+      ['klasse4', { name: 'mal', run: (env) => require('./mal')(env, { boot }) }],
+      ['klasse4', { name: 'korrektur', run: (env) => require('./korrektur')(env, { boot }) }],
+      ['klasse4', { name: 'code', run: (env) => require('./code')(env, { boot }) }],
       ['embed', { name: 'embed', run: embed }],
       ['voice', { name: 'voice', run: voice }],
       ['3d', { name: '3d', run: threeD }],
+      ['3d', { name: 'code3d', run: (env) => require('./code3d')(env, { boot }) }],
       ['unit', { name: 'nichtleser', run: nichtleser }],
       ['unit', { name: 'sw', run: swUpdate }],
       ['layout', { name: 'ui-nichtleser', run: uiNichtleser }],

@@ -29,6 +29,8 @@
   K.UP_AFTER = 3;
   K.DOWN_AFTER = 2;
   K.REP_MAX = 3;
+  /** Fertigkeiten mit festem Start (nicht nach Alter): Code-Labor beginnt bei Stufe 1 (Kampagne von vorn). */
+  K.FIXED_START = { 'code-seq': 1, 'code-loop': 1, 'code-if': 1, 'code-func': 1 };
 
   /* ---------------- Fertigkeits-Modell ---------------- */
   function root() {
@@ -50,9 +52,11 @@
   const tomorrow = (now = Date.now()) => { const d = new Date(now); return new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1).getTime(); };
   /** Startstufe einer neuen Fertigkeit: die Altersstufe, bei einem Kind, das in anderen Fertigkeiten (≥ 3 Aufgaben) schon weiter ist,
       das Mittel dieser Fertigkeiten − 1 (ein starkes Kind muss nicht jede Fertigkeit von Stufe 3 aus hochspielen). */
-  K.initialLevel = function () {
+  const has = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
+  K.initialLevel = function (key) {
+    if (key && has(K.FIXED_START, key)) return K.FIXED_START[key]; // z. B. Code-Labor: jede Fertigkeit beginnt bei Stufe 1
     const base = K.startLevel();
-    const played = Object.keys(root().skills).map((k) => root().skills[k]).filter((r) => r && r.n >= 3 && Number.isFinite(Number(r.lv)));
+    const played = Object.keys(root().skills).filter((k) => !has(K.FIXED_START, k)).map((k) => root().skills[k]).filter((r) => r && r.n >= 3 && Number.isFinite(Number(r.lv)));
     if (!played.length) return base;
     const mean = played.reduce((s, r) => s + Number(r.lv), 0) / played.length;
     return U.clamp(Math.max(base, Math.round(mean - 1)), 1, K.MAX_LEVEL);
@@ -62,7 +66,7 @@
   K.get = function (key) {
     const r = root().skills[key];
     if (r) return Object.assign({ lv: 1, n: 0, ok: 0, streak: 0, t: 0 }, r);
-    return { lv: K.initialLevel(), n: 0, ok: 0, streak: 0, t: 0 };
+    return { lv: K.initialLevel(key), n: 0, ok: 0, streak: 0, t: 0 };
   };
   K.level = (key) => U.clamp(Math.round(K.get(key).lv) || 1, 1, K.MAX_LEVEL);
   K.skills = () => root().skills;
@@ -75,8 +79,8 @@
   K.report = function (key, ok, problem, now = Date.now()) {
     const k4 = root();
     let r = k4.skills[key];
-    if (!r) r = k4.skills[key] = { lv: K.initialLevel(), n: 0, ok: 0, streak: 0, t: 0 };
-    if (!Number.isFinite(Number(r.lv))) r.lv = K.initialLevel(); // beschädigte Stufe (kaputte Importdatei) heilt sich selbst
+    if (!r) r = k4.skills[key] = { lv: K.initialLevel(key), n: 0, ok: 0, streak: 0, t: 0 };
+    if (!Number.isFinite(Number(r.lv))) r.lv = K.initialLevel(key); // beschädigte Stufe (kaputte Importdatei) heilt sich selbst
     r.lv = U.clamp(Math.round(Number(r.lv)), 1, K.MAX_LEVEL);
     const before = r.lv;
     const prevMax = Math.max(Number(r.mx) || 0, Number(before) || 0); // höchste je erreichte Stufe (Hinweis „Stufe n“ nur bei einer neuen Höchststufe)
@@ -102,6 +106,7 @@
     if (rep.length) r.rep = rep; else { delete r.rep; delete r.due; }
     r.t = now;
     r.mx = Math.max(prevMax, r.lv);
+    try { if (LT.k4s) LT.k4s.onTask(key, !!ok, problem); } catch (e) { console.error(e); } // Sammeln und Ziele: Missionen, Abzeichen, Rekorde
     LT.progress.save(true);
     return { before, lv: r.lv, change: r.lv - before, jump, newMax: r.lv > prevMax };
   };
