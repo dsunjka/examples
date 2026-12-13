@@ -362,6 +362,7 @@
     if (A.screen === 'splash' || A.screen === 'who' || A.screen === 'newkid' || A.screen === 'parents' || A.screen === 'pause' || A.screen === 'limit') return;
     continuous++;
     pending++;
+    if (A.screen === 'game' && LT.k4s) LT.k4s.tick(); // Klasse 4: Zeit je Bereich und Art (Lernen / Spielen / Kreatives) für den Elternbereich
     if (pending >= 10) {
       P.addTime(pending);
       pending = 0;
@@ -394,6 +395,7 @@
     if (document.hidden) {
       if (pending) P.addTime(pending);
       pending = 0;
+      if (LT.k4s) LT.k4s.flushTime();
       LT.speech.stop();
       P.save(true);
     }
@@ -877,7 +879,8 @@
     const map3d = world();
     const albumBtn = el('button.btn-round', { title: 'Sticker-Album', 'aria-label': 'Sticker-Album', on: { click: () => { LT.sfx.play('click'); A.showAlbum(); } } }, U.emoji('📒'));
     const parentBtn = el('button.btn-round', { title: 'Elternbereich', 'aria-label': 'Elternbereich', style: { opacity: '0.8' }, on: { click: () => parentGate(A.showParents) } }, U.emoji('🔒'));
-    const { screen } = LT.ui.screen({ className: 'home' + (map3d ? ' is-map' : ''), title: 'Lernwelt mit Flo', icon: '🦊', right: [LT.profilesUI ? LT.profilesUI.chip() : null, LT.ui.starCounter(), albumBtn, parentBtn], place: 'home', frame: homeFrame, live: true });
+    const k4Btn = LT.k4s && LT.k4s.ui ? LT.k4s.ui.homeButton() : null; // Klasse 4: 🃏 Sammlung
+    const { screen } = LT.ui.screen({ className: 'home' + (map3d ? ' is-map' : ''), title: 'Lernwelt mit Flo', icon: '🦊', right: [LT.profilesUI ? LT.profilesUI.chip() : null, LT.ui.starCounter(), k4Btn, albumBtn, parentBtn], place: 'home', frame: homeFrame, live: true });
     screen.style.setProperty('--area', '#4a90e2');
     const content = el('div.content');
     screen.appendChild(content);
@@ -901,6 +904,9 @@
     if (quest) top.appendChild(quest);
     const adv = renderAdventure();
     if (adv) top.appendChild(adv);
+    const k4Box = LT.k4s && LT.k4s.ui ? LT.k4s.ui.homeBox() : null; // Klasse 4: Tagesmissionen
+    if (k4Box) top.appendChild(k4Box);
+    if (LT.k4s) LT.k4s.takeMsgs(); // Meldungen, die kein Rundenende gezeigt hat (Abbruch): die Karte oben zeigt den Stand
     content.appendChild(top);
 
     const { grid, school } = areaCards();
@@ -1334,6 +1340,11 @@
     if (!gate(() => startGame(id, { from, level, params, startFlow, floor }))) return;
     const g = LT.games[id];
     if (!g) return;
+    // Klasse 4, Spielanteil: ohne Spielmarke kein Spiel/Kreatives – ein ruhiger Hinweis statt eines Verbots (Elternpasswort: trotzdem)
+    if (LT.k4s && LT.k4s.play.blocked(g) && LT.k4s.ui) {
+      LT.k4s.ui.playHint(g, { go: () => startGame(id, { from, level, params, startFlow, floor }) });
+      return;
+    }
     A.screen = 'game';
     A.gameFrom = from || 'area';
     let back = () => A.showArea(g.area);
@@ -1384,14 +1395,22 @@
     screen.appendChild(content);
     LT.ui.setMascot({ big: false });
     content.appendChild(el('div.album-gap', { 'aria-hidden': 'true' }));
-    const have = new Set(P.profile.stickers);
+    // Klasse 4: eigener Katalog (3 neue Themen + die bisherigen), langsameres Tempo (P.starsPerSticker), ✨ gegen Sticker tauschbar
+    const catalog = LT.stickersFor ? LT.stickersFor() : LT.stickers;
+    const themes = LT.stickerThemesFor ? LT.stickerThemesFor() : LT.stickerThemes;
+    const inCat = new Set(catalog.map((s) => s.id));
+    const have = new Set(P.profile.stickers.filter((id) => inCat.has(id)));
     const fresh = new Set(P.profile.freshStickers || []);
-    const total = LT.stickers.length;
+    const total = catalog.length;
     const next = P.starsToNextSticker();
     // Sternenleiste statt „Noch 3 ⭐ bis …“: so viele Plätze, wie ein Sticker kostet
-    const per = P.STARS_PER_STICKER || 4;
-    const slots = next ? el('button.album-stars', { type: 'button', 'aria-label': `Noch ${next} Sterne bis zum nächsten Sticker`, on: { click: () => { LT.sfx.play('pop'); LT.speech.say(SAY_STARS[next - 1] || ''); } } },
-      ...Array.from({ length: per }, (_, i) => el('span.album-star' + (i < per - next ? '.on' : ''), { 'aria-hidden': 'true' }, i < per - next ? '⭐' : '☆')),
+    const per = (P.starsPerSticker ? P.starsPerSticker() : P.STARS_PER_STICKER) || 4;
+    // Viele Sterne je Sticker (Klasse 4: 24) passen nicht als Symbolreihe auf ein Handy: dann eine ruhige Leiste mit Zahl
+    const compact = per > 8;
+    const slots = next ? el('button.album-stars' + (compact ? '.is-compact' : ''), { type: 'button', 'aria-label': `Noch ${next} Sterne bis zum nächsten Sticker`, on: { click: () => { LT.sfx.play('pop'); LT.speech.say(SAY_STARS[next - 1] || ''); } } },
+      ...(compact
+        ? [el('span.album-star-n', { 'aria-hidden': 'true' }, U.emoji('⭐'), ` ${per - next} / ${per}`), el('span.album-star-bar', { 'aria-hidden': 'true' }, el('i', { style: { width: Math.round(((per - next) / per) * 100) + '%' } }))]
+        : Array.from({ length: per }, (_, i) => el('span.album-star' + (i < per - next ? '.on' : ''), { 'aria-hidden': 'true' }, i < per - next ? '⭐' : '☆'))),
       el('span.album-star-goal.emoji', { 'aria-hidden': 'true' }, '🎁')
     ) : el('span.album-complete', { 'aria-label': 'Album komplett' }, U.emoji('🏆'));
     content.appendChild(
@@ -1401,10 +1420,14 @@
         slots
       )
     );
+    if (LT.k4s && LT.k4s.active() && LT.k4s.shine.balance() > 0) {
+      const sh = LT.k4s.shine.balance(), need = LT.k4s.CFG.SHINE_PER_STICKER;
+      content.appendChild(el('p.album-shine', U.emoji('✨'), ` ${sh} Glanzpunkte (${need} ergeben einen Sticker)`, LT.k4s.shine.canTrade() ? el('button.btn.album-trade', { type: 'button', on: { click: () => { LT.sfx.play('click'); LT.k4s.ui.trade(() => A.showAlbum()); } } }, 'Tauschen') : null));
+    }
     const pages = el('div.album-pages');
-    LT.stickerThemes.forEach((t) => {
+    themes.forEach((t) => {
       const grid = el('div.album-grid');
-      LT.stickers.filter((s) => s.theme === t.id).forEach((s) => {
+      catalog.filter((s) => s.theme === t.id).forEach((s) => {
         const owned = have.has(s.id);
         grid.appendChild(
           el('button.sticker' + (owned ? '' : '.locked') + (fresh.has(s.id) ? '.fresh' : ''), {
@@ -1464,6 +1487,7 @@
     const tabs = [
       ['overview', '📊 Überblick'],
       ['progress', '📈 Lernstand'],
+      ...(k4Tab() ? [['klasse4', '🎒 Klasse 3/4']] : []),
       ['settings', '⚙️ Einstellungen'],
       ['didactics', '🎓 Pädagogik'],
       ['help', '❓ Hilfe'],
@@ -1475,8 +1499,20 @@
     content.appendChild(tabBar);
     const body = el('div');
     content.appendChild(body);
-    ({ overview: renderOverview, progress: renderProgress, settings: renderSettings, didactics: renderDidactics, help: renderHelp })[tab](body);
+    ({ overview: renderOverview, progress: renderProgress, klasse4: renderKlasse4, settings: renderSettings, didactics: renderDidactics, help: renderHelp })[tab](body);
   };
+
+  /** Tab „Klasse 3/4“: nur für Kinder der Lernstufe Klasse 4 – oder mit schon gesammelten Karten, Abzeichen und Zeiten (nach einem Zurückstellen). */
+  function k4Tab() {
+    if (!LT.k4s || !LT.k4s.ui) return false;
+    if (P.stageRank() >= 2) return true;
+    const k = P.profile.k4;
+    return !!(k && typeof k === 'object' && ((k.cards && Object.keys(k.cards).length) || (k.bd && Object.keys(k.bd).length) || (k.days && Object.keys(k.days).length)));
+  }
+  A.k4Tab = k4Tab;
+  function renderKlasse4(body) {
+    LT.k4s.ui.renderParents(body, { fmtMin, kpi, row, rerender: () => A.showParents('klasse4') });
+  }
 
   function fmtMin(sec) {
     const m = Math.round(sec / 60);
@@ -1501,7 +1537,7 @@
     body.appendChild(
       el('div.p-kpis',
         kpi('⭐ ' + prof.stars, 'Sterne gesammelt'),
-        kpi(`${prof.stickers.length}/${LT.stickers.length}`, 'Sticker im Album'),
+        kpi(`${(() => { const cat = new Set((LT.stickersFor ? LT.stickersFor() : LT.stickers).map((x) => x.id)); return prof.stickers.filter((id) => cat.has(id)).length; })()}/${(LT.stickersFor ? LT.stickersFor() : LT.stickers).length}`, 'Sticker im Album'),
         kpi(fmtMin(P.todaySeconds()), 'Lernzeit heute'),
         kpi(fmtMin(weekSec), 'Lernzeit 7 Tage'),
         kpi(String(rounds), 'Runden gespielt'),
@@ -1690,7 +1726,7 @@
         );
         if (g.adaptive === 'k4' && LT.k4 && LT.k4.dojo && g.skillKeys) {
           table.appendChild(el('tr.p-items-row', el('td', { colSpan: 6 }, el('div.p-items', g.skillKeys.map((k) => {
-            const sk = LT.k4.get(k), def = LT.k4.dojo.byId(k);
+            const sk = LT.k4.get(k), def = (() => { try { return LT.k4.dojo.byId(k); } catch (e) { return null; } })() || (LT.k4.code && LT.k4.code.SKILL_INFO && LT.k4.code.SKILL_INFO[k]) || { icon: '📘', title: String(k) };
             return el('span', el('b', `${def.icon} ${def.title}: `), `Stufe ${LT.k4.level(k)} von 8` + (sk.n ? ` (${sk.n} Aufgaben, ${Math.round((100 * sk.ok) / sk.n)} % auf Anhieb)` : ', noch nicht gespielt'));
           })))));
         }

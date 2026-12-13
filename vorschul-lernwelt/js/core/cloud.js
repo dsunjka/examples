@@ -201,7 +201,7 @@
     const p = keys.profile;
     if (!p) return true;
     const n = (o) => (o && typeof o === 'object' ? Object.keys(o).length : 0);
-    return !(p.stars > 0 || p.bonusStickers > 0 || n(p.games) || n(p.items) || n(p.vocab) || n(p.k4 && p.k4.skills) || (p.stickers && p.stickers.length));
+    return !(p.stars > 0 || p.bonusStickers > 0 || n(p.games) || n(p.items) || n(p.vocab) || n(p.k4 && p.k4.skills) || n(p.k4 && p.k4.cards) || n(p.k4 && p.k4.bd) || n(p.k4 && p.k4.gallery && p.k4.gallery.rm) || n(p.k4 && p.k4.gallery && p.k4.gallery.at) || n(p.k4 && p.k4.code && p.k4.code.st) || (p.k4 && p.k4.code && p.k4.code.g > 0) || (p.stickers && p.stickers.length));
   }
   /** Fortschrittswert eines Stands (keys = { profile, reise, 'reise-schule', … }): Sterne + erledigte Stationen × 10 + Sticker. */
   function progressValue(keys) {
@@ -211,7 +211,8 @@
     const stars = Math.max(0, Number(p.stars) || 0);
     const stations = n(keys.reise && keys.reise.done) + n(keys['reise-schule'] && keys['reise-schule'].done);
     const stickers = Array.isArray(p.stickers) ? p.stickers.length : 0;
-    return stars + stations * 10 + stickers;
+    const k4 = p.k4 && typeof p.k4 === 'object' ? n(p.k4.cards) + n(p.k4.bd) + (p.k4.gallery && typeof p.k4.gallery === 'object' ? n(p.k4.gallery.rm) + n(p.k4.gallery.at) : 0) + (p.k4.code && typeof p.k4.code === 'object' ? n(p.k4.code.st) + (Array.isArray(p.k4.code.skins) ? Math.max(0, p.k4.code.skins.length - 1) : 0) : 0) : 0; // Klasse 4: verschiedene Sammelkarten + Abzeichen + Mal-Bilder (Arbeiten, Plätze) + gelöste Code-Labor-Level und Roboter
+    return stars + stations * 10 + stickers + k4;
   }
   C._progress = progressValue;
   /** Fingerabdruck eines Stand-Textes wie localSnapshot().sig (ohne Tageszeit): gleich bei gleichem Inhalt, egal wie die Spielzeituhr steht. '' wenn unlesbar. */
@@ -220,6 +221,7 @@
       const keys = JSON.parse(payload).keys;
       if (!keys || typeof keys !== 'object') return '';
       if (keys.profile && typeof keys.profile === 'object' && (keys.profile.daily !== undefined || keys.profile.dailyDev !== undefined)) { keys.profile = Object.assign({}, keys.profile); delete keys.profile.daily; delete keys.profile.dailyDev; }
+      if (keys.profile && keys.profile.k4 && typeof keys.profile.k4 === 'object' && keys.profile.k4.days !== undefined) { keys.profile = Object.assign({}, keys.profile); keys.profile.k4 = Object.assign({}, keys.profile.k4); delete keys.profile.k4.days; }
       return hash53(JSON.stringify(keys));
     } catch (e) { return ''; }
   }
@@ -243,13 +245,17 @@
     // Altprofil ohne savedAt: Stempel 0 (gilt als ältester Stand; der Gerätezeitpunkt wäre durch jedes Speichern „neu“)
     const stamp = (prof && Number(prof.savedAt)) || 0;
     let sig;
-    if (keys.profile && (keys.profile.daily !== undefined || keys.profile.dailyDev !== undefined)) {
-      const d = keys.profile.daily, dv = keys.profile.dailyDev;
+    const k4days = keys.profile && keys.profile.k4 && typeof keys.profile.k4 === 'object' && keys.profile.k4.days !== undefined;
+    if (keys.profile && (keys.profile.daily !== undefined || keys.profile.dailyDev !== undefined || k4days)) {
+      // Tageszeit (daily) und Klasse-4-Lernzeit (k4.days) wachsen laufend und zählen nicht als Änderung
+      const d = keys.profile.daily, dv = keys.profile.dailyDev, k4 = keys.profile.k4;
       delete keys.profile.daily;
       delete keys.profile.dailyDev;
+      if (k4days) { keys.profile.k4 = Object.assign({}, k4); delete keys.profile.k4.days; }
       sig = hash53(JSON.stringify(keys));
       if (d !== undefined) keys.profile.daily = d;
       if (dv !== undefined) keys.profile.dailyDev = dv;
+      if (k4days) keys.profile.k4 = k4;
     } else sig = hash53(payload.slice(8)); // ohne „{"v":1,“
     return { payload, hash: hash53(payload), sig, stamp, fresh: isFresh(keys), keys, progress: progressValue(keys) };
   }
@@ -1028,7 +1034,7 @@
   const coreName = (id) => 'core/d/' + (id || coreDev());
   /** Katalog der App, mit dem Kürzel des Kerndokuments wieder zu Stationen, Spielen und Stickern werden. */
   function catalog() {
-    return { stations: LT.reise && LT.reise.stationCatalog ? LT.reise.stationCatalog() : {}, games: Object.keys(LT.games || {}), stickers: (LT.stickers || []).map((s) => s.id) };
+    return { stations: LT.reise && LT.reise.stationCatalog ? LT.reise.stationCatalog() : {}, games: Object.keys(LT.games || {}), stickers: (LT.stickers || []).map((s) => s.id), k4Stickers: (LT.stickersK4 || []).map((s) => s.id) };
   }
   /** Alle Kerndokumente dieses Kindes: [{ id, data }]; nur eine vollständige Serverantwort zählt. */
   async function listCores(run, p) {
@@ -1086,9 +1092,11 @@
         const part = M.coreToKeys(remote, catalog());
         const mine = localCoreKeys();
         // Sticker: nur so viele ergänzen, wie das Konto mehr zählt (nach Katalog-Reihenfolge, lieber zu viel als zu wenig)
+        // Klasse 4: die neuen Sticker kommen genau (Bitmaske im Kern), die alten nach Anzahl
         const have = new Set((mine.profile && mine.profile.stickers) || []);
-        const want = Math.max(0, Math.round(Number(remote.k) || 0) - have.size);
-        part.profile.stickers = (catalog().stickers || []).filter((id) => !have.has(id)).slice(0, want);
+        const k4new = M.coreStickersK4 ? M.coreStickersK4(remote, catalog()).filter((id) => !have.has(id)) : [];
+        const want = Math.max(0, Math.round(Number(remote.k) || 0) - have.size - k4new.length);
+        part.profile.stickers = (catalog().stickers || []).filter((id) => !have.has(id)).slice(0, want).concat(k4new);
         // Stationen/Kisten, die lokal schon bekannt sind, nicht noch einmal anfassen (kein „Änderung“ nur wegen true ↔ 'pass')
         ['reise', 'reise-schule'].forEach((jid) => {
           const mj = mine[jid], pj = part[jid];

@@ -148,6 +148,12 @@
   }
   UI.confetti = function (n = 70) {
     if (LT.config.test) return;
+    if (document.body.classList.contains('stage-k4')) { // Klasse 4: ruhig – wenige Stücke, und gar keine bei reduzierter Bewegung
+      let still = false;
+      try { still = window.matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (e) { /* egal */ }
+      if (still) return;
+      n = Math.min(n, 24);
+    }
     const layer = fxLayer();
     const colors = ['#ff8a3d', '#8e6cef', '#ff5fa2', '#1fb5c9', '#3dbe6b', '#ffc533', '#4a90e2'];
     for (let i = 0; i < n; i++) {

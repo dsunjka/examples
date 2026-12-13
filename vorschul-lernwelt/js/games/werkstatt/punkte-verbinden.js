@@ -190,6 +190,7 @@
     id: 'punkte-verbinden',
     stages: ['vorschule', 'klasse1'], // Kita-Feinmotorik: in Klasse 4 ausgeblendet
     area: 'werkstatt',
+    kind: 'kreativ',
     title: 'Punkte verbinden',
     icon: '⭐',
     levels: 4,

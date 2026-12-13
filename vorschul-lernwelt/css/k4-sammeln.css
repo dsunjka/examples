@@ -1,0 +1,266 @@
+/* ==========================================================================
+   Klasse 4 – Sammeln und Ziele: Sammlung (Karten, Abzeichen, Rekorde), Kartenpaket, Tagesmissionen, Hinweise.
+   Ruhig: nichts läuft dauerhaft; Bewegung nur einmal und kurz (und gar nicht bei prefers-reduced-motion).
+   Touch zuerst: Tippflächen ≥ 44 px, Safe-Area, Hoch- und Querformat, kein Hover nötig.
+   ========================================================================== */
+
+/* ---------- Karten ---------- */
+.k4c {
+  position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px;
+  min-height: 112px; padding: 10px 6px 8px; font: inherit; color: var(--ink, #2b2d42); text-align: center;
+  background: var(--card, #fff); border: 3px solid var(--line, #e4e7f2); border-radius: 16px; cursor: pointer;
+  touch-action: manipulation; -webkit-tap-highlight-color: transparent; box-shadow: 0 2px 0 rgba(43, 45, 66, 0.1);
+}
+.k4c-icon { font-size: 2.3rem; line-height: 1; }
+.k4c-icon .emoji, .k4c-big .emoji, .k4b-icon .emoji, .k4r-icon .emoji, .k4h-title .emoji { font-size: inherit; line-height: inherit; }
+.k4c-name { font-size: 0.88rem; font-weight: 700; line-height: 1.15; overflow-wrap: anywhere; }
+.k4c-rar { position: absolute; top: 5px; right: 7px; font-size: 0.75rem; line-height: 1; }
+.k4c-n { position: absolute; bottom: 5px; right: 8px; font-size: 0.78rem; font-weight: 800; color: var(--ink-soft, #5c6080); }
+.k4c-flag {
+  position: absolute; top: 4px; left: 5px; font-size: 0.7rem; font-weight: 800; line-height: 1; padding: 3px 7px; border-radius: 999px;
+  background: #ffd45e; color: #4a3500;
+}
+.k4c-flag.is-dupe { background: #e8ecf7; color: var(--ink-soft, #5c6080); }
+.k4c-s { border-color: #5b9bf0; background: #f3f8ff; }
+.k4c-e { border-color: #8e6cef; background: linear-gradient(180deg, #f7f2ff, #fff 70%); box-shadow: 0 0 0 3px rgba(142, 108, 239, 0.2); }
+.k4c.is-locked { border-style: dashed; background: #f4f5fa; color: var(--ink-faint, #9aa0bf); box-shadow: none; }
+.k4c.is-locked .k4c-icon { filter: grayscale(1); opacity: 0.55; }
+.k4c:focus-visible, .k4b:focus-visible, .k4s-chip:focus-visible, .k4s-tab:focus-visible, .k4s-banner:focus-visible, .k4h:focus-visible, .k4s-pack:focus-visible, .k4s-flip:focus-visible { outline: 3px solid var(--area, #6a5acd); outline-offset: 2px; }
+
+/* ---------- Sammlung (Bildschirm) ---------- */
+.k4s-screen .content { max-width: 980px; margin: 0 auto; width: 100%; padding-bottom: calc(24px + env(safe-area-inset-bottom)); }
+.k4s-sum { display: flex; flex-wrap: wrap; gap: 6px 16px; justify-content: center; font-weight: 700; margin: 4px 0 10px; font-size: 1rem; }
+.k4s-banner {
+  display: flex; align-items: center; gap: 10px; width: 100%; min-height: 52px; margin: 0 0 10px; padding: 8px 14px; font: inherit; font-size: 1rem;
+  text-align: left; color: var(--ink, #2b2d42); background: #fff3c9; border: 2px solid #f0c75a; border-radius: 16px; cursor: pointer; touch-action: manipulation;
+}
+.k4s-banner .emoji { font-size: 1.6rem; }
+.k4s-banner span { flex: 1 1 auto; font-weight: 700; }
+.k4s-banner b { flex: 0 0 auto; background: var(--ink, #2b2d42); color: #fff; border-radius: 999px; padding: 8px 16px; min-height: 36px; display: inline-flex; align-items: center; }
+.k4s-banner.is-shine { background: #eef1ff; border-color: #aab4f0; }
+.k4s-banner.is-small { min-height: 48px; margin: 8px 0 0; font-size: 0.95rem; }
+.k4s-tabs { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; margin: 4px 0 12px; }
+.k4s-tab, .k4s-chip {
+  min-height: 44px; padding: 8px 16px; font: inherit; font-weight: 700; font-size: 0.95rem; color: var(--ink, #2b2d42); background: #fff;
+  border: 2px solid var(--line, #e4e7f2); border-radius: 999px; cursor: pointer; touch-action: manipulation; -webkit-tap-highlight-color: transparent;
+}
+.k4s-tab.on, .k4s-chip.on { background: var(--ink, #2b2d42); color: #fff; border-color: var(--ink, #2b2d42); }
+.k4s-chip { padding: 8px 13px; font-size: 0.88rem; }
+.k4s-filters { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 0 0 8px; }
+.k4s-fl { font-size: 0.8rem; font-weight: 700; color: var(--ink-soft, #5c6080); min-width: 5.5em; }
+.k4s-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 10px; margin: 12px 0 8px; }
+.k4s-sub { font-size: 0.98rem; line-height: 1.4; color: var(--ink-soft, #5c6080); margin: 6px 0; }
+.k4s-foot { font-size: 0.88rem; line-height: 1.4; color: var(--ink-soft, #5c6080); margin: 10px 0 0; text-align: center; }
+.k4s-h { margin: 8px 0 0; font-size: 1.3rem; text-align: center; }
+.k4s-end { height: 12px; }
+.panel .k4s-sub, .panel .k4s-foot { font-size: 0.95rem; }
+
+/* ---------- Abzeichen ---------- */
+.k4s-badges { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; margin-top: 10px; }
+.k4b {
+  display: flex; flex-direction: column; align-items: center; gap: 3px; min-height: 120px; padding: 10px 8px; font: inherit; text-align: center; cursor: pointer;
+  color: var(--ink, #2b2d42); background: var(--card, #fff); border: 2px solid var(--line, #e4e7f2); border-radius: 16px; touch-action: manipulation;
+}
+.k4b-icon { font-size: 2rem; line-height: 1; }
+.k4b-title { font-weight: 800; font-size: 0.95rem; }
+.k4b-desc { font-size: 0.8rem; line-height: 1.25; color: var(--ink-soft, #5c6080); }
+.k4b.is-on { border-color: #f0c75a; background: #fffaf0; }
+.k4b.is-off .k4b-icon { filter: grayscale(1); opacity: 0.45; }
+.k4b.is-off { background: #f6f7fb; }
+
+/* ---------- Rekorde ---------- */
+.k4s-records { display: grid; gap: 8px; margin-top: 10px; }
+.k4r { display: grid; grid-template-columns: auto 1fr auto; grid-template-areas: 'i l v' 'i d v'; gap: 0 12px; align-items: center; padding: 10px 14px; min-height: 56px; background: var(--card, #fff); border: 2px solid var(--line, #e4e7f2); border-radius: 14px; }
+.k4r-icon { grid-area: i; font-size: 1.6rem; }
+.k4r-label { grid-area: l; font-weight: 700; }
+.k4r-date { grid-area: d; font-size: 0.8rem; color: var(--ink-soft, #5c6080); }
+.k4r-val { grid-area: v; font-weight: 800; font-size: 1.05rem; text-align: right; font-variant-numeric: tabular-nums; }
+
+/* ---------- Karte groß ---------- */
+.k4s-detail .panel { max-width: min(440px, 100%); }
+.k4c-big { font-size: clamp(64px, 14vmin, 100px); line-height: 1.1; padding: 10px 24px; border-radius: 24px; display: inline-block; border: 3px solid var(--line, #e4e7f2); background: #fff; }
+.k4c-big.k4c-s { border-color: #5b9bf0; background: #f3f8ff; }
+.k4c-big.k4c-e { border-color: #8e6cef; background: linear-gradient(180deg, #f7f2ff, #fff 70%); }
+.k4c-big.is-locked { border-style: dashed; filter: grayscale(1); opacity: 0.6; }
+.k4s-tags { font-size: 0.95rem; font-weight: 700; color: var(--ink-soft, #5c6080); margin: 6px 0; }
+.k4s-detail .k4s-fact { font-size: clamp(17px, 2.6vmin, 21px); line-height: 1.45; text-align: left; margin: 10px 0; }
+
+/* ---------- Kartenpaket ---------- */
+.k4s-pack-ov .panel { width: min(560px, 100%); }
+.k4s-pack-ov h2 { font-size: clamp(22px, 4.6vmin, 34px); margin: 0 0 8px; }
+.k4s-pack {
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; width: min(46vw, 170px); height: min(30vh, 210px); min-height: 130px; margin: 6px auto;
+  font: inherit; font-weight: 800; color: #fff; background: linear-gradient(160deg, #6a5acd, #3f8fd8); border: 0; border-radius: 18px; cursor: pointer;
+  box-shadow: 0 4px 0 rgba(43, 45, 66, 0.25); touch-action: manipulation;
+}
+.k4s-pack-ico { font-size: 3rem; line-height: 1; }
+.k4s-pack-ico .emoji { font-size: inherit; }
+.k4s-flip-row { display: flex; gap: 10px; justify-content: center; margin: 6px 0; }
+.k4s-flip {
+  flex: 1 1 0; max-width: 150px; min-width: 0; height: min(30vh, 180px); min-height: 128px; padding: 0; position: relative; font: inherit; cursor: pointer;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; text-align: center; color: var(--ink, #2b2d42);
+  background: linear-gradient(160deg, #6a5acd, #3f8fd8); border: 3px solid #4b3fa8; border-radius: 16px; touch-action: manipulation; -webkit-tap-highlight-color: transparent;
+}
+.k4s-flip .k4s-back .emoji { font-size: 2.4rem; opacity: 0.9; }
+.k4s-flip.is-up { background: var(--card, #fff); border-color: var(--line, #e4e7f2); animation: k4-flip 0.45s ease-out 1; }
+.k4s-flip.is-up.k4c-s { border-color: #5b9bf0; background: #f3f8ff; }
+.k4s-flip.is-up.k4c-e { border-color: #8e6cef; background: linear-gradient(180deg, #f7f2ff, #fff 70%); box-shadow: 0 0 0 3px rgba(142, 108, 239, 0.25); }
+.k4s-flip.is-up .k4c-flag { top: -10px; left: 50%; transform: translateX(-50%); white-space: nowrap; }
+.k4s-flip .k4c-name { padding: 0 4px; }
+@keyframes k4-flip { from { transform: rotateY(90deg); opacity: 0.4; } to { transform: rotateY(0); opacity: 1; } }
+.k4s-flip.no-motion.is-up { animation: none; }
+.k4s-pack-ov .actions { gap: 10px; margin-top: 12px; }
+.k4s-pack-ov .actions .btn { min-height: 48px; }
+
+/* ---------- Tagesmissionen ---------- */
+.k4s-missions .panel { width: min(560px, 100%); text-align: left; }
+.k4s-missions h2 { text-align: center; font-size: clamp(22px, 4.6vmin, 34px); margin: 0 0 4px; }
+.k4s-missions .k4s-sub, .k4s-missions .k4s-foot { text-align: center; }
+.k4m-list { display: grid; gap: 10px; margin: 10px 0; }
+.k4m { border: 2px solid var(--line, #e4e7f2); border-radius: 14px; padding: 8px 12px; background: #fff; }
+.k4m.is-done { background: #f1faf4; border-color: #9fd9b4; }
+.k4m-head { display: flex; justify-content: space-between; gap: 10px; font-size: 0.85rem; color: var(--ink-soft, #5c6080); margin-bottom: 4px; }
+.k4m-def { display: grid; grid-template-columns: auto 1fr auto; grid-template-areas: 'i t p' 'b b b'; gap: 2px 10px; align-items: center; padding: 4px 0; }
+.k4m-def + .k4m-def { border-top: 1px dashed var(--line, #e4e7f2); margin-top: 4px; padding-top: 8px; }
+.k4m-ico { grid-area: i; font-size: 1.5rem; }
+.k4m-ico .emoji { font-size: inherit; }
+.k4m-txt { grid-area: t; display: flex; flex-direction: column; font-size: 0.92rem; line-height: 1.3; }
+.k4m-txt span { color: var(--ink-soft, #5c6080); }
+.k4m-prog { grid-area: p; font-weight: 800; font-variant-numeric: tabular-nums; }
+.k4m-bar { grid-area: b; display: block; height: 8px; border-radius: 999px; background: var(--line, #e4e7f2); overflow: hidden; }
+.k4m-bar i { display: block; height: 100%; background: var(--area, #6a5acd); border-radius: 999px; }
+.k4m.is-done .k4m-bar i { background: #3dbe6b; }
+
+/* Weltkarte: kleine Karte „Heute dran“ */
+.k4h {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; width: 100%; min-height: 56px; padding: 8px 14px; font: inherit; color: var(--ink, #2b2d42); text-align: left;
+  background: var(--card, #fff); border: 2px solid var(--line, #e4e7f2); border-radius: 18px; cursor: pointer; touch-action: manipulation; -webkit-tap-highlight-color: transparent;
+  box-shadow: 0 2px 0 rgba(43, 45, 66, 0.08);
+}
+.k4h-title { display: inline-flex; align-items: center; gap: 8px; font-weight: 800; font-size: 1.05rem; }
+.k4h-title .emoji { font-size: 1.5rem; }
+.k4h-chips { display: flex; flex-wrap: wrap; gap: 6px 10px; flex: 1 1 auto; }
+.k4h-m { display: inline-flex; align-items: center; gap: 5px; padding: 3px 10px; border-radius: 999px; background: #f4f5fa; font-size: 0.88rem; font-weight: 700; }
+.k4h-m .emoji { font-size: 1.1rem; }
+.k4h-m.is-done { background: #e6f6ec; color: #20683b; }
+.k4h-p { font-variant-numeric: tabular-nums; }
+.k4h-pack { font-size: 1.4rem; margin-left: auto; }
+.home-top > .k4h { grid-column: 1 / -1; }
+body:not(.w3d) .screen.home .home-top > .k4h { grid-column: 1 / -1; }
+
+/* Kopfzeile: 🃏 mit stillem Punkt */
+.k4s-btn { position: relative; }
+.k4s-dot { position: absolute; top: 4px; right: 4px; width: 12px; height: 12px; border-radius: 50%; background: #ff8a3d; border: 2px solid #fff; }
+
+/* ---------- Rundenende ---------- */
+.k4s-extras { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; margin: 8px auto 0; max-width: 560px; }
+.k4s-line {
+  display: inline-flex; align-items: center; gap: 6px; padding: 5px 12px; font: inherit; font-size: 0.9rem; font-weight: 700; line-height: 1.25; text-align: left;
+  color: var(--ink, #2b2d42); background: #f6f7fb; border: 0; border-radius: 999px;
+}
+.k4s-line .emoji { font-size: 1.15rem; flex: 0 0 auto; }
+.k4s-badge { background: #fffaf0; }
+.k4s-record { background: #eef6ff; }
+.k4s-mission { background: #f1faf4; }
+button.k4s-packline { min-height: 44px; background: #fff3c9; border: 2px solid #f0c75a; cursor: pointer; touch-action: manipulation; }
+
+/* ---------- Spielmarken-Hinweis ---------- */
+.k4s-hint .panel { max-width: min(460px, 100%); }
+.k4s-hint h2 { font-size: clamp(22px, 4.6vmin, 32px); }
+.k4s-hint .actions { gap: 10px; margin-top: 12px; }
+.k4s-parent-row { margin-top: 12px; }
+.k4s-parent { min-height: 44px; padding: 8px 14px; font: inherit; font-size: 0.85rem; color: var(--ink-soft, #5c6080); background: transparent; border: 1px solid var(--line, #e4e7f2); border-radius: 999px; cursor: pointer; touch-action: manipulation; }
+
+/* ---------- Elternbereich ---------- */
+.k4s-scroll { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+.k4s-plist { padding-left: 1.1em; margin: 6px 0; }
+.k4s-plist li { margin: 3px 0; color: var(--ink-soft, #5c6080); }
+.k4s-plist li.is-on { color: var(--ink, #2b2d42); }
+
+/* ---------- Kleine Bildschirme ---------- */
+@media (max-width: 420px) {
+  .k4s-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+  .k4c { min-height: 104px; padding: 8px 4px; }
+  .k4c-name { font-size: 0.8rem; }
+  .k4s-badges { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .k4s-fl { min-width: 100%; }
+  .k4s-chip { padding: 8px 11px; }
+}
+@media (max-height: 480px) {
+  .k4s-sum { margin: 0 0 6px; }
+  .k4s-tabs { margin: 0 0 8px; }
+  .k4s-filters { flex-wrap: nowrap; overflow-x: auto; -webkit-overflow-scrolling: touch; padding-bottom: 2px; }
+  .k4s-fl { min-width: 0; flex: 0 0 auto; }
+  .k4s-chip { flex: 0 0 auto; }
+  .k4s-pack { height: min(36vh, 130px); min-height: 100px; width: 130px; }
+  .k4s-pack-ico { font-size: 2.2rem; }
+  .k4s-flip { height: min(40vh, 120px); min-height: 100px; max-width: 120px; }
+  .k4s-flip .k4c-icon { font-size: 1.8rem; }
+  .k4s-flip .k4c-name { font-size: 0.78rem; }
+  .k4s-pack-ov .panel { padding: 10px 16px; }
+  .k4s-pack-ov .actions { margin-top: 6px; }
+  .k4s-pack-ov .k4s-sub { margin: 2px 0; font-size: 0.85rem; }
+  .k4s-detail .panel, .k4s-hint .panel, .k4s-missions .panel { padding: 10px 16px; }
+  .k4c-big { font-size: 48px; padding: 4px 18px; }
+  .k4s-detail h2, .k4s-hint h2 { margin: 4px 0; font-size: 22px; }
+  .k4s-detail .actions, .k4s-hint .actions, .k4s-missions .actions { margin-top: 8px; }
+}
+
+/* ---------- Ruhe: keine Bewegung bei reduzierter Bewegung ---------- */
+@media (prefers-reduced-motion: reduce) {
+  .k4s-flip.is-up { animation: none; }
+}
+
+/* ---------- Knöpfe bleiben im Blick, auch wenn der Inhalt scrollt ---------- */
+.k4s-pack-ov .panel, .k4s-missions .panel, .k4s-detail .panel, .k4s-hint .panel { padding-bottom: 0; }
+.k4s-pack-ov .actions, .k4s-missions .actions, .k4s-detail .actions, .k4s-hint .actions {
+  position: sticky; bottom: 0; background: linear-gradient(to bottom, rgba(255, 253, 247, 0), var(--paper, #fffdf7) 28%); padding: 14px 0 calc(12px + env(safe-area-inset-bottom)); margin-top: 4px; z-index: 1;
+}
+.k4s-missions .k4m { padding: 6px 12px; }
+.k4s-missions .k4m-head { margin-bottom: 0; font-size: 0.8rem; }
+.k4s-missions .k4m-list { gap: 8px; margin: 8px 0; }
+.k4s-missions .k4s-foot { margin-top: 4px; }
+@media (max-height: 480px) {
+  .k4s-missions .k4m-head { display: none; }
+  .k4s-missions .k4m { padding: 4px 10px; }
+  .k4s-missions .k4m-list { gap: 6px; margin: 6px 0; }
+  .k4s-missions .panel { width: min(640px, 100%); }
+  .k4m-txt { font-size: 0.85rem; line-height: 1.2; }
+  .k4m-txt b { display: inline; }
+  .k4m-txt span { display: inline; }
+  .k4m-ico { font-size: 1.3rem; }
+  .k4m-def + .k4m-def { margin-top: 2px; padding-top: 4px; }
+  .k4h { min-height: 44px; padding: 4px 12px; }
+  .k4s-banner { min-height: 44px; margin-bottom: 6px; padding: 4px 12px; }
+  .k4m-bar { height: 6px; }
+  .k4s-pack-ov .actions, .k4s-missions .actions, .k4s-detail .actions, .k4s-hint .actions { padding: 6px 0 calc(8px + env(safe-area-inset-bottom)); margin-top: 4px; }
+}
+
+@media (max-height: 360px) {
+  .k4s-missions .k4s-sub, .k4s-missions .k4s-foot { display: none; }
+  .k4s-missions h2 { margin: 0; font-size: 20px; }
+  .k4m-bar { display: none; }
+  .k4s-missions .panel { padding-top: 6px; }
+}
+@media (max-height: 360px) {
+  .k4s-missions h2 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); margin: 0; padding: 0; }
+  .k4s-missions .actions .btn, .k4s-pack-ov .actions .btn, .k4s-detail .actions .btn, .k4s-hint .actions .btn { min-height: 44px; padding: 6px 18px; font-size: 18px; }
+  .k4s-missions .actions { padding-top: 8px; padding-bottom: calc(6px + env(safe-area-inset-bottom)); }
+}
+@media (max-width: 420px) {
+  .k4s-tabs { gap: 6px; }
+  .k4s-tab { padding: 8px 10px; font-size: 0.88rem; }
+}
+
+/* ---------- Sticker-Album in Klasse 4: ruhige Fortschrittsleiste statt 24 Sternsymbolen ---------- */
+.album-stars.is-compact { gap: 10px; min-height: 44px; padding: 6px 14px; font-size: clamp(16px, 2.6vmin, 20px); max-width: 100%; flex: 0 1 280px; }
+.album-stars.is-compact .album-star-n { white-space: nowrap; font-weight: 700; }
+.album-stars.is-compact .album-star-bar { flex: 1 1 60px; min-width: 60px; height: 8px; border-radius: 999px; background: rgba(120, 130, 170, 0.25); overflow: hidden; }
+.album-stars.is-compact .album-star-bar i { display: block; height: 100%; background: var(--area, #6a5acd); border-radius: 999px; }
+.album-stars.is-compact .album-star-goal { margin-left: 0; }
+.k4s-hint .actions .btn { min-height: 44px; }
+.k4s-parent { min-height: 44px; }
+
+/* ---------- Elternbereich: sechs Reiter ohne zweite Zeile, im flachen Querformat nicht klebend ---------- */
+.stage-k4 .parents .tabs .tab { padding: 8px 12px; font-size: 15px; white-space: nowrap; }
+@media (max-height: 500px) { .stage-k4 .parents .tabs { position: static; } }

@@ -156,7 +156,7 @@
     await finished;
     if (!ctx.active) return;
     const firstTry = ctx.wrongCount === 0;
-    const rep = K.report(skill, firstTry, { k: t.k, p: t.p });
+    const rep = K.report(skill, firstTry, { k: t.k, p: t.p, review: !!t.review });
     ctx.track(skill, firstTry);
     if (rep.change > 0 && rep.newMax && ctx.active) LT.ui.toast(`Stufe ${rep.lv} in „${def.title}“`, 1800, { say: false });
   }

@@ -187,6 +187,7 @@
   /* ---------------- Katalog (Sticker-Reihenfolge) ---------------- */
   function stickerOrder(o) {
     if (o && Array.isArray(o.stickers)) return o.stickers;
+    try { if (root.LT && typeof root.LT.stickersAll === 'function') return root.LT.stickersAll().map((s) => s.id); } catch (e) { /* egal */ } // alte 56, danach die neuen der Klasse 4
     try { if (root.LT && Array.isArray(root.LT.stickers)) return root.LT.stickers.map((s) => s.id); } catch (e) { /* egal */ }
     return [];
   }
@@ -375,6 +376,29 @@
   }
   const minNonEmpty = (x, y) => (x && y ? Math.min(x, y) : x || y || 0);
 
+  /** Enthält die Galerie m alles von q (Arbeiten, gefärbte Flächen, nicht zurückgenommene oder gelöschte Striche)? */
+  function galleryCovers(m, q) {
+    m = isObj(m) ? m : {};
+    for (const id of keysOf(q.rm)) {
+      const y = q.rm[id], x = isObj(m.rm) ? m.rm[id] : null;
+      if (!isObj(y)) continue;
+      if (!isObj(x)) return false;
+      const have = new Set(Array.isArray(x.f) ? x.f.map(Number) : []);
+      if ((Array.isArray(y.f) ? y.f : []).some((i) => !have.has(Number(i)) && !(num(x.d) > 0))) return false;
+      if (num(y.d) > 0 && !(num(x.d) > 0)) return false;
+    }
+    for (const k of keysOf(q.at)) {
+      const y = q.at[k], x = isObj(m.at) ? m.at[k] : null;
+      if (!isObj(y) || !isObj(y.s)) continue;
+      const c = isObj(x) ? num(x.c) : 0;
+      for (const id of Object.keys(y.s)) {
+        if (!y.s[id] || strokeTs(id) <= num(y.c) || strokeTs(id) <= c) continue;
+        if (!isObj(x) || !isObj(x.s) || !has(x.s, id)) return false;
+      }
+    }
+    return true;
+  }
+
   /** Zwei Profile zusammenführen. */
   /* ---------------- Klasse 4: Fertigkeiten (profile.k4.skills, siehe js/games/klasse4/_k4.js) ---------------- */
   /** Eine Fertigkeit { lv, n, ok, streak, t, due?, rep? }: die jüngere Änderung (t) gewinnt Stufe, Serie und Wiederholung;
@@ -391,13 +415,174 @@
     if (has(x, 'mx') || has(y, 'mx')) out.mx = Math.max(num(x.mx), num(y.mx)); // höchste erreichte Stufe: Maximum
     return out;
   }
+  /* ---------------- Klasse 4: Sammeln und Ziele (profile.k4.*, siehe js/games/klasse4/_sammeln.js) ----------------
+     Alles, was ein Kind verdient, geht beim Zusammenführen nie verloren und zählt nie doppelt:
+       cards  { Karte: Anzahl }      Maximum je Karte (Doppelte = Anzahl − 1)
+       pk     { e: { Paket-Id: ms }, o: { Paket-Id: [Karten] } }   verdiente Pakete (Vereinigung) und geöffnete Pakete (Vereinigung der Karten);
+                                     Paket-Ids sind aus Anlass und Datum bestimmt („m:2026-05-01“, „b:run10“): zwei Geräte verdienen dasselbe Paket nur einmal
+       sh, ss, gr  { Schreiber: n }  Zähler je Schreiber (Glanzpunkte verdient / ausgegeben, gute Runden), Maximum je Schreiber, Summe zählt
+       bd     { Abzeichen: Datum }   Vereinigung, bei beiden Seiten das frühere Datum
+       rec    { Schlüssel: { v, d } } Bestleistung: der höhere Wert, bei Gleichstand das frühere Datum
+       cnt    { Zähler: n }          Maximum (je Gerät allein exakt; mehrere Geräte: untere Schranke)
+       act    [Tage]                  Vereinigung (die letzten 120 Tage)
+       days   { Tag: { Schreiber: { l, p, a: {Bereich: s}, kt: {Art: s} } } }  Maximum je Feld, die letzten 21 Tage
+       ms     { Tag: { defs, c, p, ok, rw } }  Tagesmissionen: gleiche Definition (der größere kanonische Text gewinnt), Fortschritt Maximum, erfüllt = früheste Zeit,
+                                     Belohnung abgeholt = Vereinigung; die letzten 14 Tage
+       sb     { s, b, k }             Sticker-Stand beim Wechsel zu Klasse 4: der mit den meisten Stickern (dann Sternen, Bonus) gewinnt  */
+  const keepLast = (o, n) => { if (!isObj(o)) return o; const ks = Object.keys(o).sort(); while (ks.length > n) delete o[ks.shift()]; return o; };
+  function mergeBests(a, b) { // { Schlüssel: { v, d } }
+    const out = {};
+    union(a, b).forEach((k) => {
+      const x = isObj(a) ? a[k] : undefined, y = isObj(b) ? b[k] : undefined;
+      if (!isObj(x)) { put(out, k, clone(y)); return; }
+      if (!isObj(y)) { put(out, k, clone(x)); return; }
+      const dx = String(x.d || ''), dy = String(y.d || '');
+      const c = cmpNum(num(x.v), num(y.v)) || (dx === dy ? 0 : dx < dy ? 1 : -1) || cmpStr(canon(x), canon(y)); // höher gewinnt; bei Gleichstand das frühere Datum
+      put(out, k, clone(c >= 0 ? x : y));
+    });
+    return out;
+  }
+  function mergeEarliest(a, b) { // { Schlüssel: Datum } – frühestes
+    const out = {};
+    union(a, b).forEach((k) => {
+      const x = isObj(a) && has(a, k) ? String(a[k] || '') : '', y = isObj(b) && has(b, k) ? String(b[k] || '') : '';
+      put(out, k, x && y ? (x < y ? x : y) : x || y);
+    });
+    return out;
+  }
+  function mergeMissionDay(x, y) {
+    if (!isObj(x)) return clone(y);
+    if (!isObj(y)) return clone(x);
+    const out = {};
+    if (has(x, 'defs') || has(y, 'defs')) out.defs = clone(prefer(x.defs, y.defs, 0, 0));
+    if (has(x, 'c') && has(y, 'c')) out.c = Math.min(num(x.c), num(y.c)); else if (has(x, 'c') || has(y, 'c')) out.c = has(x, 'c') ? x.c : y.c;
+    if (has(x, 'p') || has(y, 'p')) out.p = deep(isObj(x.p) ? x.p : {}, isObj(y.p) ? y.p : {});
+    if (has(x, 'ok') || has(y, 'ok')) {
+      const ok = {};
+      union(x.ok, y.ok).forEach((k) => { const u = num(isObj(x.ok) ? x.ok[k] : 0), v = num(isObj(y.ok) ? y.ok[k] : 0); put(ok, k, u && v ? Math.min(u, v) : u || v); });
+      out.ok = ok;
+    }
+    if (has(x, 'rw') || has(y, 'rw')) out.rw = deep(isObj(x.rw) ? x.rw : {}, isObj(y.rw) ? y.rw : {});
+    union(x, y).filter((k) => ['defs', 'c', 'p', 'ok', 'rw'].indexOf(k) < 0).forEach((k) => put(out, k, deep(isObj(x) ? x[k] : undefined, isObj(y) ? y[k] : undefined)));
+    return out;
+  }
+  function mergeMissions(a, b) {
+    const out = {};
+    union(a, b).forEach((d) => put(out, d, mergeMissionDay(isObj(a) ? a[d] : undefined, isObj(b) ? b[d] : undefined)));
+    return keepLast(out, 14);
+  }
+  const sbRank = (s) => [num(s && s.k), num(s && s.s), num(s && s.b)];
+  function mergeSb(a, b) {
+    if (!isObj(a)) return clone(b);
+    if (!isObj(b)) return clone(a);
+    const ra = sbRank(a), rb = sbRank(b);
+    const c = cmpNum(ra[0], rb[0]) || cmpNum(ra[1], rb[1]) || cmpNum(ra[2], rb[2]);
+    return clone(c >= 0 ? a : b);
+  }
+  /* ---------------- Klasse 4: Mal-Spiele (profile.k4.gallery, siehe js/games/klasse4/_mal.js) ----------------
+     gallery.rm  { Arbeit-Id: { m, t, b, a, f, d } }   „Rechne & male“: f = gefärbte Flächen (Vereinigung, wächst nur), d = fertig (früheste Zeit),
+                                  a = zugewiesene Aufgaben je noch ungefärbter Fläche, b = Farbgrenzen (bei Streit gewinnt der größere kanonische Text:
+                                  symmetrisch und zusammensetzbar); nach d entfallen a und b, gefärbte Flächen brauchen kein a mehr (Normalform)
+     gallery.at  { Platz: { s, c, p, pt, t } }          „Spiegel-Atelier“: s = Striche { Id: Kurzcode | '' } (Vereinigung; '' = zurückgenommen gewinnt),
+                                  c = Löschzeit (Maximum; Striche mit Zeit ≤ c sind weg – Normalform), p/pt = Papier mit Zeit (spätere Wahl gewinnt), t = Maximum
+     Ein Strich geht nie verloren, außer das Kind nimmt ihn zurück oder löscht das Bild. */
+  const strokeTs = (id) => parseInt(String(id).slice(0, 8), 36) || 0;
+  const bigger = (x, y) => (cmpStr(canon(x), canon(y)) >= 0 ? x : y);
+  function mergeSlot(x, y) {
+    if (!isObj(x)) return clone(y);
+    if (!isObj(y)) return clone(x);
+    const out = {};
+    const known = ['s', 'c', 'p', 'pt', 't'];
+    union(x, y).filter((k) => known.indexOf(k) < 0).forEach((k) => put(out, k, deep(clone(x[k]), clone(y[k]))));
+    const c = Math.max(num(x.c), num(y.c));
+    const s = {};
+    union(x.s, y.s).forEach((id) => {
+      if (strokeTs(id) <= c) return;
+      const u = isObj(x.s) && has(x.s, id) ? x.s[id] : undefined, v = isObj(y.s) && has(y.s, id) ? y.s[id] : undefined;
+      put(s, id, u === undefined ? v : v === undefined ? u : (u === '' || v === '') ? '' : bigger(u, v));
+    });
+    if (has(x, 'c') || has(y, 'c')) out.c = c;
+    if (has(x, 's') || has(y, 's')) out.s = s;
+    const ta = num(x.pt), tb = num(y.pt);
+    if (has(x, 'p') || has(y, 'p')) out.p = ta > tb ? (has(x, 'p') ? num(x.p) : num(y.p)) : tb > ta ? (has(y, 'p') ? num(y.p) : num(x.p)) : Math.max(num(x.p), num(y.p));
+    if (has(x, 'pt') || has(y, 'pt')) out.pt = Math.max(ta, tb);
+    if (has(x, 't') || has(y, 't')) out.t = Math.max(num(x.t), num(y.t));
+    return out;
+  }
+  const normWork = (w) => {
+    if (!isObj(w)) return w;
+    const f = Array.isArray(w.f) ? w.f : [];
+    if (isObj(w.a)) { f.forEach((i) => { delete w.a[i]; }); if (!Object.keys(w.a).length) delete w.a; }
+    if (num(w.d) > 0) { delete w.a; delete w.b; }
+    return w;
+  };
+  function mergeWork(x, y) {
+    if (!isObj(x)) return normWork(clone(y));
+    if (!isObj(y)) return normWork(clone(x));
+    const out = {};
+    const known = ['m', 't', 'b', 'a', 'f', 'd'];
+    union(x, y).filter((k) => known.indexOf(k) < 0).forEach((k) => put(out, k, deep(clone(x[k]), clone(y[k]))));
+    if (has(x, 'm') || has(y, 'm')) out.m = !has(x, 'm') ? y.m : !has(y, 'm') ? x.m : bigger(x.m, y.m);
+    if (has(x, 't') || has(y, 't')) out.t = Math.max(num(x.t), num(y.t));
+    if (has(x, 'b') || has(y, 'b')) out.b = clone(!has(x, 'b') ? y.b : !has(y, 'b') ? x.b : bigger(x.b, y.b));
+    const f = new Set();
+    [x.f, y.f].forEach((l) => { if (Array.isArray(l)) l.forEach((i) => { if (isFinite(Number(i))) f.add(Number(i)); }); });
+    if (has(x, 'f') || has(y, 'f')) out.f = Array.from(f).sort((p, q) => p - q);
+    const dd = [num(x.d), num(y.d)].filter((v) => v > 0);
+    if (dd.length) out.d = Math.min(...dd);
+    if (has(x, 'a') || has(y, 'a')) {
+      const a = {};
+      union(x.a, y.a).forEach((i) => {
+        const u = isObj(x.a) && has(x.a, i) ? x.a[i] : undefined, v = isObj(y.a) && has(y.a, i) ? y.a[i] : undefined;
+        put(a, i, clone(u === undefined ? v : v === undefined ? u : bigger(u, v)));
+      });
+      out.a = a;
+    }
+    return normWork(out);
+  }
+  function mergeGallery(a, b) {
+    if (!isObj(a)) return clone(b);
+    if (!isObj(b)) return clone(a);
+    const out = {};
+    union(a, b).filter((k) => k !== 'rm' && k !== 'at').forEach((k) => put(out, k, deep(clone(a[k]), clone(b[k]))));
+    const each = (key, fn) => {
+      if (!has(a, key) && !has(b, key)) return;
+      const o = {};
+      union(a[key], b[key]).forEach((id) => put(o, id, fn(isObj(a[key]) ? a[key][id] : undefined, isObj(b[key]) ? b[key][id] : undefined)));
+      out[key] = o;
+    };
+    each('rm', mergeWork);
+    each('at', mergeSlot);
+    return out;
+  }
+  M.gallery = mergeGallery;
+  /** Code-Labor (profile.k4.code: st { Level: Sterne }, hi, g, skins [Kennungen], sel): enthält m alles aus q? (Sterne, hi, g nicht kleiner; Roboter Obermenge; Wahl nicht älter) */
+  function codeCovers(m, q) {
+    if (!isObj(q)) return true;
+    if (!isObj(m)) return false;
+    const geq = (x, y) => num(x) >= num(y);
+    if (!geq(m.hi, q.hi) || !geq(m.g, q.g)) return false;
+    if (isObj(q.st)) for (const id of Object.keys(q.st)) { if (!isObj(m.st) || !geq(m.st[id], q.st[id])) return false; }
+    const have = new Set(Array.isArray(m.skins) ? m.skins : []);
+    if ((Array.isArray(q.skins) ? q.skins : []).some((id) => !have.has(id))) return false;
+    if (typeof q.sel === 'string' && q.sel && !(typeof m.sel === 'string' && m.sel >= q.sel)) return false;
+    return true;
+  }
+  M.codeCovers = codeCovers;
   function mergeK4(a, b) {
     if (!isObj(a)) return clone(b);
     if (!isObj(b)) return clone(a);
-    const out = deep(a, b); // unbekannte Felder (v …) wie üblich
+    const out = deep(a, b); // unbekannte Felder (v …), Zähler (cards, cnt, sh, ss, gr), pk (Vereinigung) wie üblich
     const sk = {};
     union(a.skills, b.skills).forEach((k) => put(sk, k, mergeSkill(isObj(a.skills) ? a.skills[k] : undefined, isObj(b.skills) ? b.skills[k] : undefined)));
     out.skills = sk;
+    if (has(a, 'sb') || has(b, 'sb')) out.sb = mergeSb(a.sb, b.sb);
+    if (has(a, 'bd') || has(b, 'bd')) out.bd = mergeEarliest(a.bd, b.bd);
+    if (has(a, 'rec') || has(b, 'rec')) out.rec = mergeBests(a.rec, b.rec);
+    if (has(a, 'act') || has(b, 'act')) { const s = Array.from(new Set((Array.isArray(a.act) ? a.act : []).concat(Array.isArray(b.act) ? b.act : []).map(String))).sort(); out.act = s.slice(-120); }
+    if (has(a, 'days') || has(b, 'days')) out.days = keepLast(deep(isObj(a.days) ? a.days : {}, isObj(b.days) ? b.days : {}), 21);
+    if (has(a, 'ms') || has(b, 'ms')) out.ms = mergeMissions(a.ms, b.ms);
+    if (has(a, 'gallery') || has(b, 'gallery')) out.gallery = mergeGallery(a.gallery, b.gallery);
     return out;
   }
   M.k4 = mergeK4;
@@ -620,8 +805,40 @@
       if (isObj(r) && num(r.rounds) > 0) g.push(h5(id) + d36(r.level || 1) + d36(r.maxLevelReached || r.level || 1) + l36(r.rounds, 3));
     });
     if (g.length) c.g = g.join('');
+    // Klasse 4: Sammelkarten (id oder id*Anzahl), Abzeichen (ids) und die neuen Sticker (Bitmaske, 4 Stellen je 16 Sticker) – siehe js/games/klasse4/_sammeln.js
+    const k4 = isObj(p.k4) ? p.k4 : null;
+    if (k4) {
+      const cs = [];
+      Object.keys(isObj(k4.cards) ? k4.cards : {}).sort().forEach((id) => { const n = Math.round(num(k4.cards[id])); if (n >= 1 && /^[a-z0-9]{2,8}$/.test(id)) cs.push(n > 1 ? id + '*' + n : id); });
+      const bd = Object.keys(isObj(k4.bd) ? k4.bd : {}).filter((id) => /^[a-z0-9]{2,12}$/.test(id)).sort();
+      const mask = k4StickerMask(p.stickers);
+      if (cs.length || bd.length || mask) { const x = {}; if (cs.length) x.c = cs.join(','); if (bd.length) x.b = bd.join(','); if (mask) x.m = mask; c.x = x; }
+    }
     return c;
   };
+  function k4StickerIds(o) {
+    if (o && Array.isArray(o.k4Stickers)) return o.k4Stickers;
+    try { if (root.LT && Array.isArray(root.LT.stickersK4)) return root.LT.stickersK4.map((s) => s.id); } catch (e) { /* egal */ }
+    return [];
+  }
+  /** Bitmaske (Hex) der besessenen neuen Sticker in Katalog-Reihenfolge ('' wenn keiner). */
+  function k4StickerMask(stickers, o) {
+    const order = k4StickerIds(o), have = new Set(Array.isArray(stickers) ? stickers : []);
+    let bits = 0n, any = false;
+    order.forEach((id, i) => { if (have.has(id)) { bits |= 1n << BigInt(i); any = true; } });
+    return any ? bits.toString(16) : '';
+  }
+  function maskIds(mask, o) {
+    if (!/^[0-9a-f]{1,16}$/.test(String(mask || ''))) return [];
+    const bits = BigInt('0x' + mask), order = k4StickerIds(o);
+    return order.filter((id, i) => (bits >> BigInt(i)) & 1n);
+  }
+  M.coreStickersK4 = (core, o) => (isObj(core) && isObj(core.x) ? maskIds(core.x.m, o) : []);
+  function parseCards(s) {
+    const out = {};
+    String(s || '').split(',').filter(Boolean).forEach((e) => { const [id, n] = e.split('*'); if (/^[a-z0-9]{2,8}$/.test(id)) out[id] = Math.max(1, Math.round(num(n) || 1)); });
+    return out;
+  }
   /** Zwei Kerndokumente zusammenführen (ohne Katalog: unbekannte Einträge bleiben erhalten). */
   M.coreMerge = function (a, b) {
     if (!isObj(a)) return clone(b);
@@ -654,6 +871,20 @@
       gm.set(h, win.slice(0, 6) + d36(lvMax) + win.slice(7));
     });
     if (gm.size) out.g = Array.from(gm.keys()).sort().map((h) => gm.get(h)).join('');
+    if (isObj(a.x) || isObj(b.x)) {
+      const xa = isObj(a.x) ? a.x : {}, xb = isObj(b.x) ? b.x : {};
+      const ca = parseCards(xa.c), cb = parseCards(xb.c), cm = {};
+      union(ca, cb).forEach((id) => { cm[id] = Math.max(ca[id] || 0, cb[id] || 0); });
+      const cs = Object.keys(cm).sort().map((id) => (cm[id] > 1 ? id + '*' + cm[id] : id));
+      const bs = Array.from(new Set(String(xa.b || '').split(',').concat(String(xb.b || '').split(',')).filter(Boolean))).sort();
+      let m = '';
+      if (xa.m || xb.m) { const va = /^[0-9a-f]{1,16}$/.test(String(xa.m || '')) ? BigInt('0x' + xa.m) : 0n, vb = /^[0-9a-f]{1,16}$/.test(String(xb.m || '')) ? BigInt('0x' + xb.m) : 0n; const v = va | vb; m = v ? v.toString(16) : ''; }
+      const x = {};
+      if (cs.length) x.c = cs.join(',');
+      if (bs.length) x.b = bs.join(',');
+      if (m) x.m = m;
+      if (Object.keys(x).length) out.x = x;
+    }
     return out;
   };
   /**
@@ -682,6 +913,18 @@
       });
     });
     if (Object.keys(games).length) p.games = games;
+    if (isObj(core.x)) {
+      const k = { v: 1 };
+      const cards = parseCards(core.x.c);
+      if (Object.keys(cards).length) k.cards = cards;
+      const bd = {};
+      String(core.x.b || '').split(',').filter((id) => /^[a-z0-9]{2,12}$/.test(id)).forEach((id) => { bd[id] = ''; });
+      if (Object.keys(bd).length) k.bd = bd;
+      if (k.cards || k.bd) p.k4 = k;
+      const ids = maskIds(core.x.m, cat);
+      // core.k zählt ALLE Sticker; die neuen (Maske) stehen für sich, die Kita-Sticker sind die ersten k − n des Katalogs
+      if (ids.length) p.stickers = order.slice(0, Math.min(order.length, Math.max(0, Math.round(num(core.k)) - ids.length))).concat(ids);
+    }
     out.profile = p;
     JOURNEYS.forEach((jid) => {
       const c = isObj(core.j) ? core.j[jid] : null;
@@ -730,6 +973,20 @@
           if (!isObj(x) || (isObj(y) && (!geq(x.n, y.n) || !geq(x.ok, y.ok)))) return false;
         }
       }
+      if (isObj(q.k4)) {
+        const pk = isObj(p.k4) ? p.k4 : {};
+        if (isObj(q.k4.cards)) for (const id of Object.keys(q.k4.cards)) { if (!geq(isObj(pk.cards) ? pk.cards[id] : 0, q.k4.cards[id])) return false; }
+        if (isObj(q.k4.bd) && !subset(q.k4.bd, pk.bd)) return false;
+        if (isObj(q.k4.pk) && isObj(q.k4.pk.e) && !subset(q.k4.pk.e, isObj(pk.pk) ? pk.pk.e : null)) return false;
+        if (isObj(q.k4.pk) && isObj(q.k4.pk.o)) {
+          for (const id of Object.keys(q.k4.pk.o)) {
+            const have = new Set(isObj(pk.pk) && isObj(pk.pk.o) && Array.isArray(pk.pk.o[id]) ? pk.pk.o[id] : []);
+            if ((Array.isArray(q.k4.pk.o[id]) ? q.k4.pk.o[id] : []).some((c) => !have.has(c))) return false;
+          }
+        }
+      }
+      if (isObj(q.k4) && isObj(q.k4.code) && !codeCovers(isObj(p.k4) ? p.k4.code : null, q.k4.code)) return false;
+      if (isObj(q.k4) && isObj(q.k4.gallery) && !galleryCovers(isObj(p.k4) ? p.k4.gallery : null, q.k4.gallery)) return false;
       if (isObj(q.vocab) && keysOf(p.vocab).length < limitOf(null, 'vocabMax', 'VOCAB_MAX', 1500) && !subset(q.vocab, p.vocab)) return false;
       if (isObj(q.items)) {
         for (const g of Object.keys(q.items)) {
@@ -770,7 +1027,12 @@
   M.sigText = function (keys) {
     const k = {};
     Object.keys(keys || {}).sort().forEach((key) => {
-      if (key === 'profile' && isObj(keys[key])) { const c = Object.assign({}, keys[key]); M.SIG_SKIP.forEach((s) => delete c[s]); k[key] = c; } else k[key] = keys[key];
+      if (key === 'profile' && isObj(keys[key])) {
+        const c = Object.assign({}, keys[key]);
+        M.SIG_SKIP.forEach((s) => delete c[s]);
+        if (isObj(c.k4) && c.k4.days !== undefined) { c.k4 = Object.assign({}, c.k4); delete c.k4.days; } // Lernzeit je Bereich: wächst sekündlich, löst keinen Abgleich aus
+        k[key] = c;
+      } else k[key] = keys[key];
     });
     return canon(k);
   };

@@ -301,6 +301,7 @@
   LT.registerGame({
     id: 'ausmalen',
     area: 'werkstatt',
+    kind: 'kreativ',
     title: 'Ausmalbilder',
     icon: '🖍️',
     type: 'free',

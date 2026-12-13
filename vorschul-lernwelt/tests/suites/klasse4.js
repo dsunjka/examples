@@ -247,7 +247,7 @@ module.exports = async function klasse4(env) {
     // Freischaltung: Klasse 4 → alle K4-Spiele frei ohne Reise (&unlock=real), Klasse-4-Spiel in Klasse 1 unsichtbar
     const page = await open(env, { picked: true, query: '&unlock=real', local: { profile: k4kid() } });
     const U = await page.evaluate(() => ({ open: LT.unlock.isGameOpen('kopfrechen-dojo'), island: LT.unlock.isIslandOpen('mathe4'), kita: LT.unlock.isIslandOpen('zahlen'), queue: LT.unlock.queue().length, shown: LT.gameShown('kopfrechen-dojo'), shownK1: LT.gameShown('kopfrechen-dojo', 'klasse1'), brush: LT.shownGamesOfArea('werkstatt').map((g) => g.id) }));
-    add('Freischaltung (Regel U8): Klasse 4 → Mathe-Arena und ihre Spiele frei ohne Reise, keine Freischalt-Feier; Kita-Inseln aus; in Klasse 1 ist das Dojo unsichtbar; Malwerkstatt nur mit Ausmalen', U.open && U.island && !U.kita && U.queue === 0 && U.shown && !U.shownK1 && U.brush.join() === 'ausmalen', JSON.stringify(U));
+    add('Freischaltung (Regel U8): Klasse 4 → Mathe-Arena und ihre Spiele frei ohne Reise, keine Freischalt-Feier; Kita-Inseln aus; in Klasse 1 ist das Dojo unsichtbar; Malwerkstatt nur mit Ausmalen und den beiden Mal-Atelier-Spielen', U.open && U.island && !U.kita && U.queue === 0 && U.shown && !U.shownK1 && U.brush.join() === 'ausmalen,rechne-male,spiegel-atelier', JSON.stringify(U));
     await page.context().close();
   }
 
@@ -484,7 +484,7 @@ module.exports = async function klasse4(env) {
   {
     // Freie Spiele (Malen) und das Limit: Gnadenfrist, dann sanftes Ende; Aufgabenspiele laufen bis zum Rundenende
     const page = await open(env, { picked: true, query: '&unlock=real', local: { profile: k4kid({ daily: {} }) } });
-    await page.evaluate(() => { LT.app.graceSeconds = 2; LT.app.screen = null; LT.app.startGame('ausmalen', { from: 'area' }); });
+    await page.evaluate(() => { LT.app.graceSeconds = 4; LT.app.screen = null; LT.app.startGame('ausmalen', { from: 'area' }); }); // 4 s: der Hinweis kommt im ersten Takt, das Ende frühestens im vierten – die Prüfung bei 1,3 s hängt nicht vom Takt ab
     await page.waitForSelector('.mal-card');
     await page.click('.mal-card');
     await page.waitForTimeout(400);

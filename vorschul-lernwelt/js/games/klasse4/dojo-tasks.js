@@ -191,7 +191,7 @@
       return this.build(lv, 'div', { a: b * r * z, b });
     },
     build(lv, k, p) {
-      const tip = p.b >= 10 ? `Streiche bei beiden Zahlen eine Null: ${nf(p.a / 10)} : ${nf(p.b / 10)}.` : p.a >= 100 && p.a % 10 === 0 && lv >= 4 && lv !== 5 && lv !== 7
+      const tip = p.b === 10 ? `Frag dich: Wie oft passt die 10 in die ${nf(p.a)}?` : p.b >= 10 ? `Streiche bei beiden Zahlen eine Null: ${nf(p.a / 10)} : ${nf(p.b / 10)}.` : p.a >= 100 && p.a % 10 === 0 && lv >= 4 && lv !== 5 && lv !== 7
         ? `Teile erst ohne die Nullen: ${nf(p.a / (p.a % 100 === 0 ? 100 : 10))} : ${p.b}, dann die Nullen wieder anhängen.` : `Frag dich: ${nf(p.b)} mal was ergibt ${nf(p.a)}? Das ist die Umkehraufgabe.`;
       return mkTask('geteilt', lv, k, p, show(`${p.a}/${p.b}`), p.a / p.b, tip);
     },

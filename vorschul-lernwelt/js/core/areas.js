@@ -90,7 +90,7 @@
       hello: 'Willkommen in der Malwerkstatt! Hier malen wir, spuren nach und verbinden Punkte.',
       parent:
         'Feinmotorik und Graphomotorik als Vorbereitung auf das Schreiben: Schwungübungen, Ziffern und Buchstaben in richtiger Schreibrichtung nachspuren, Zahlen der Reihe nach verbinden, kreatives Ausmalen.',
-      games: ['nachspuren', 'punkte-verbinden', 'ausmalen'],
+      games: ['nachspuren', 'punkte-verbinden', 'ausmalen', 'rechne-male', 'spiegel-atelier'],
     },
     /* ---- Schule (Brücke Vorschule → Ende Klasse 1). grade:1 = eigene Reihe auf der Weltkarte ---- */
     {
@@ -173,6 +173,18 @@
         'Heimat- und Sachunterricht Klasse 3/4 (LehrplanPLUS Bayern): Natur und Umwelt (Strom, Magnetismus, Schall, Licht, Wetter), Körper und Gesundheit, Zeit und Wandel, Raum und Mobilität.',
       games: [],
     },
+    tueftler: {
+      id: 'tueftler', grade: 4, stages: K4,
+      title: 'Tüftler-Insel',
+      icon: '🤖',
+      deco: ['{ }', '⚙️', '↻', '1 0'],
+      color: '#0b7285',
+      soft: '#c5f6fa',
+      hello: 'Willkommen auf der Tüftler-Insel! Hier programmierst du einen kleinen Roboter.',
+      parent:
+        'Informatische Bildung und räumliches Denken (LehrplanPLUS Bayern, Jahrgangsstufe 3/4: Algorithmen und Muster, Problemlösen): Befehle in die richtige Reihenfolge bringen, Schleifen, Bedingungen und eine eigene Funktion nutzen, Wege in einer Welt mit Höhen planen. Kein Tippen von Programmtext: Das Kind baut Programme aus Karten.',
+      games: [],
+    },
   };
   /** Lernstufe des spielenden Kindes ('vorschule' | 'klasse1' | 'klasse4'). */
   const stageNow = () => { try { const s = LT.progress.settings().stage; return s === 'klasse1' || s === 'klasse4' ? s : 'vorschule'; } catch (e) { return 'vorschule'; } };
@@ -229,5 +241,33 @@
       LT.stickers.push({ id: `${t.id}-${i}`, e, name, theme: t.id });
     });
   }
-  LT.stickerById = (id) => LT.stickers.find((s) => s.id === id) || null;
+  LT.stickerById = (id) => LT.stickers.find((s) => s.id === id) || LT.stickersK4.find((s) => s.id === id) || null;
+
+  /* --------------------------------------------------------------------
+     Klasse 4: drei zusätzliche Sticker-Themen (je GENAU 8, keine Marken oder Lizenzfiguren). Sie gelten nur für die Lernstufe klasse4:
+     LT.stickers (die 56 Sticker der Vorschule/Klasse 1) bleibt in Katalog und Reihenfolge unverändert. Für klasse4 gilt
+     LT.stickersFor('klasse4'): zuerst die neuen Themen (reihum), danach die alten 56 (ein Kind der Stufe darf sie weiter sammeln).
+     Das Tempo bestimmt LT.progress (Sterne je Sticker, siehe progress.js: P.starsPerSticker).
+     -------------------------------------------------------------------- */
+  const THEMES_K4 = [
+    { id: 'erfinder', title: 'Erfinder & Entdecker', icon: '🔭', items: [['🔭', 'Teleskop'], ['🔬', 'Mikroskop'], ['🧪', 'Reagenzglas'], ['💡', 'Glühbirne'], ['⚙️', 'Zahnrad'], ['🧲', 'Magnet'], ['🧭', 'Kompass'], ['🔋', 'Batterie']] },
+    { id: 'zeitreise', title: 'Zeitreise', icon: '🏺', items: [['🏺', 'Tonkrug'], ['🏛️', 'Tempel'], ['🗿', 'Steinfigur'], ['📜', 'Schriftrolle'], ['🏰', 'Burg'], ['⚔️', 'Ritterschwerter'], ['⛵', 'Segelschiff'], ['🗺️', 'Schatzkarte']] },
+    { id: 'natur', title: 'Wetter & Natur', icon: '⛈️', items: [['⛈️', 'Gewitter'], ['🌪️', 'Wirbelsturm'], ['❄️', 'Schneeflocke'], ['🌋', 'Vulkan'], ['🌫️', 'Nebel'], ['☔', 'Regenschirm'], ['🏔️', 'Berggipfel'], ['🌵', 'Kaktus']] },
+  ];
+  LT.stickerThemesK4 = THEMES_K4;
+  LT.stickersK4 = [];
+  for (let i = 0; i < 8; i++) {
+    THEMES_K4.forEach((t) => {
+      const [e, name] = t.items[i];
+      LT.stickersK4.push({ id: `${t.id}-${i}`, e, name, theme: t.id });
+    });
+  }
+  /** Gilt die Lernstufe als Klasse 4 (Rang ≥ 2)? Ohne Angabe die des spielenden Kindes. */
+  const isK4 = (stage) => (stage === undefined ? (LT.progress && LT.progress.profile ? LT.progress.stageRank() >= 2 : false) : stage === 'klasse4');
+  /** Sticker-Katalog in Freischalt-Reihenfolge für die Lernstufe: klasse4 = neue Themen, dann die 56 alten; sonst unverändert die 56. */
+  LT.stickersFor = (stage) => (isK4(stage) ? LT.stickersK4.concat(LT.stickers) : LT.stickers);
+  /** Themen (Albumseiten) für die Lernstufe: klasse4 = neue Themen zuerst, dann die alten sieben. */
+  LT.stickerThemesFor = (stage) => (isK4(stage) ? THEMES_K4.concat(THEMES) : THEMES);
+  /** Alle Sticker, die es gibt (Konto-Katalog, Reihenfolge beim Zusammenführen): die alten 56, danach die neuen 24. */
+  LT.stickersAll = () => LT.stickers.concat(LT.stickersK4);
 })();

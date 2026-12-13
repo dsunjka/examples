@@ -675,6 +675,7 @@
     id: 'nachspuren',
     stages: ['vorschule', 'klasse1'], // Kita-Feinmotorik: in Klasse 4 ausgeblendet
     area: 'werkstatt',
+    kind: 'kreativ',
     title: 'Nachspuren',
     icon: '✍️',
     levels: 5,
