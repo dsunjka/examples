@@ -1,0 +1,109 @@
+/* ==========================================================================
+   Spaltenrechner (Klasse 4, Mathe-Arena): ruhige Rechenmaschine mit acht Zahnrädern, Rechnung in Stellenwertspalten, Ziffernblock.
+   Touch zuerst: Ziele >= 44 px, kein Hover, keine Dauer-Animation (ein Zahnrad dreht sich nur einmal pro Aufgabe).
+   Hoch- und Querformat: im flachen Querformat steht der Ziffernblock rechts neben der Rechnung.
+   Wiederverwendet: .k4-chip, .k4-pips, .k4-q, .k4-fb, .k4-next, .k4-pick (css/k4.css).
+   ========================================================================== */
+
+.sp-wrap {
+  --sp-cell: 40px; --sp-cell-max: 52px; --sp-sign: 24px; --sp-gap: 10px; --sp-h: 44px;
+  display: grid; gap: 8px; align-content: start; justify-items: center; width: 100%; max-width: 760px; margin: auto;
+  padding: 4px 10px calc(10px + env(safe-area-inset-bottom));
+}
+.sp-main, .sp-in { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; width: min(100%, 560px); justify-items: center; text-align: center; min-width: 0; }
+.sp-main > *, .sp-in > * { max-width: 100%; }
+.sp-q { font-size: clamp(1.1rem, 4.6vmin, 1.8rem); overflow-wrap: anywhere; }
+.sp-q.is-long { font-size: clamp(1rem, 3.9vmin, 1.35rem); line-height: 1.3; }
+.sp-wrap.is-hint .k4-chip, .sp-wrap.is-hint .sp-note { display: none; }
+.sp-wrap .k4-fb { min-height: 0; }
+.sp-wrap .k4-fb:empty { display: none; }
+.sp-note { font-size: 0.9rem; line-height: 1.3; color: var(--ink-soft, #5c6080); }
+
+/* ---------- Rechenmaschine: acht Zahnräder ---------- */
+.sp-machine { position: relative; width: min(100%, 560px); border-radius: 16px; background: linear-gradient(180deg, #e9eef6 0%, #f6f8fc 100%); padding: 4px 8px 4px; }
+.sp-gears { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 4px; align-items: center; }
+.sp-gear { position: relative; display: grid; place-items: center; height: 26px; font-size: 1.05rem; line-height: 1; filter: grayscale(1); opacity: 0.35; transition: opacity 0.4s ease, filter 0.4s ease; }
+.sp-gear.is-done { filter: none; opacity: 1; }
+.sp-gear.is-star::after { content: '★'; position: absolute; right: -1px; top: -6px; font-size: 0.75rem; color: #e8a400; text-shadow: 0 0 2px #fff; }
+.sp-leg { display: block; text-align: right; font-size: 0.72rem; line-height: 1.2; font-weight: 700; color: var(--ink-soft, #5c6080); }
+@media (prefers-reduced-motion: reduce) { .sp-gear { transition: none; } }
+
+/* ---------- Rechnung in Spalten ---------- */
+.sp-calc {
+  display: grid; width: 100%; justify-content: center; align-items: center; row-gap: 2px; column-gap: 3px; padding: 8px 10px; border-radius: 16px;
+  background: var(--card, #fff); box-shadow: var(--shadow-press, 0 2px 0 rgba(43, 45, 66, 0.14)); font-variant-numeric: tabular-nums;
+}
+.sp-row { display: contents; }
+.sp-hc { text-align: center; font-size: 0.72rem; font-weight: 800; color: var(--ink-soft, #5c6080); min-height: 18px; }
+.sp-gapcell { display: block; }
+.sp-sign { text-align: right; font-weight: 800; font-size: 1.25rem; color: var(--ink-soft, #5c6080); padding-right: 2px; }
+.sp-lab { font-size: 0.78rem; font-weight: 700; color: var(--ink-soft, #5c6080); padding-left: 6px; text-align: left; white-space: nowrap; }
+.sp-c {
+  display: grid; place-items: center; box-sizing: border-box; min-height: var(--sp-h); border-radius: 10px; font: inherit; font-size: clamp(1.25rem, 5vmin, 1.75rem);
+  font-weight: 800; color: var(--ink, #2b2d42); background: transparent; border: 2px solid transparent; padding: 0; margin: 0;
+}
+.sp-c.is-given { background: #f2f4fa; }
+.sp-c.is-carry { background: transparent; color: var(--ink-soft, #5c6080); font-size: 1rem; }
+.sp-c.is-lock { background: #f2f4fa; color: var(--ink-soft, #5c6080); }
+.sp-c.is-empty { background: transparent; }
+button.sp-c { cursor: pointer; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+button.sp-c.is-ans { background: #fff; border: 2px dashed #9aa3c4; }
+button.sp-c.is-note { background: transparent; border: 1px dashed #c8cee4; font-size: 1rem; font-weight: 700; color: var(--ink-soft, #5c6080); min-height: var(--sp-h); }
+button.sp-c.is-active { border: 3px solid var(--area, #3a7bd5); background: var(--area-soft, #e3efff); }
+button.sp-c.is-ok { border: 2px solid var(--ok, #22b26b); background: #e6f7ee; color: var(--ink, #2b2d42); }
+button.sp-c.is-bad { border: 3px solid #e8892b; background: #fff1de; }
+button.sp-c.is-reveal { border: 2px solid var(--ok, #22b26b); background: #e6f7ee; }
+button.sp-c:disabled { opacity: 1; }
+button.sp-c.is-tap { background: #fff; border: 2px solid #c8cee4; }
+button.sp-c.is-tap.is-out { background: #fff1de; border: 2px solid #e8892b; opacity: 0.6; }
+button.sp-c.is-tap.is-right { background: #e6f7ee; border: 3px solid var(--ok, #22b26b); }
+.sp-row.is-line .sp-c { border-top: 3px solid var(--ink, #2b2d42); border-radius: 0 0 10px 10px; }
+.sp-calc.is-locked button.sp-c.is-tap:disabled { opacity: 1; }
+
+/* ---------- Ziffernblock ---------- */
+.sp-pad { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 6px; width: 100%; }
+.sp-pad.is-locked { opacity: 0.4; pointer-events: none; }
+.sp-key {
+  min-height: 48px; border: 0; border-radius: 12px; background: var(--card, #fff); color: var(--ink, #2b2d42); font: inherit; font-size: 1.4rem; font-weight: 800;
+  cursor: pointer; touch-action: manipulation; -webkit-tap-highlight-color: transparent; box-shadow: var(--shadow-press, 0 2px 0 rgba(43, 45, 66, 0.14));
+}
+.sp-key:active { background: var(--area-soft, #e3efff); }
+.sp-key.is-back { background: #eceff8; }
+
+/* ---------- Auswahl ---------- */
+.sp-opts { display: grid; gap: 10px; width: 100%; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.sp-opts.is-long { grid-template-columns: repeat(auto-fit, minmax(min(100%, 230px), 1fr)); }
+.sp-opt {
+  min-height: 60px; border: 3px solid transparent; border-radius: 16px; background: var(--card, #fff); color: var(--ink, #2b2d42); font: inherit;
+  font-size: clamp(1.05rem, 4.2vmin, 1.4rem); font-weight: 800; padding: 8px 10px; cursor: pointer; touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent; box-shadow: var(--shadow-press, 0 2px 0 rgba(43, 45, 66, 0.14)); font-variant-numeric: tabular-nums; overflow-wrap: anywhere;
+}
+.sp-opt:active { background: var(--area-soft, #e3efff); }
+.sp-opt.is-out { opacity: 0.45; text-decoration: line-through; }
+.sp-opt.is-right { border-color: var(--ok, #22b26b); background: #e6f7ee; opacity: 1; text-decoration: none; }
+.sp-wrap.is-miss .sp-pad { display: none; }
+
+/* ---------- schmales Hochformat: auch sechs Spalten mit Zielen von mindestens 44 px Breite ---------- */
+@media (max-width: 440px) {
+  .sp-wrap { --sp-cell: 44px; --sp-cell-max: 44px; --sp-sign: 12px; --sp-gap: 4px; padding-left: 0; padding-right: 0; }
+  .sp-calc { column-gap: 2px; padding: 6px 2px; }
+  .sp-lab { font-size: 0.62rem; padding-left: 2px; }
+  .sp-sign { font-size: 1.1rem; }
+  .sp-key { min-height: 46px; }
+}
+/* ---------- flaches Querformat: Rechnung links, Ziffernblock rechts ---------- */
+@media (orientation: landscape) and (max-height: 520px) {
+  .sp-wrap { --sp-h: 44px; --sp-cell: 44px; --sp-cell-max: 48px; --sp-sign: 10px; --sp-gap: 6px; grid-template-columns: minmax(0, 1fr) 144px; max-width: 980px; align-items: start; gap: 4px 6px; padding: 2px 4px 6px; }
+  .sp-machine { grid-column: 1 / -1; padding: 2px 8px; }
+  .sp-gear { height: 18px; font-size: 0.85rem; }
+  .sp-leg { display: none; }
+  .sp-main { grid-column: 1; width: 100%; gap: 6px; }
+  .sp-in { grid-column: 2; width: 100%; position: sticky; top: 4px; align-self: start; }
+  .sp-wrap.is-find, .sp-wrap.is-choice, .sp-wrap.is-miss { grid-template-columns: minmax(0, 1fr); }
+  .sp-wrap.is-find .sp-in, .sp-wrap.is-choice .sp-in, .sp-wrap.is-miss .sp-in { grid-column: 1; position: static; }
+  .sp-pad { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .sp-q { font-size: clamp(1rem, 4.4vmin, 1.3rem); }
+  .sp-calc { padding: 4px; column-gap: 1px; }
+  .sp-lab { font-size: 0.58rem; padding-left: 1px; }
+  .sp-wrap .k4-chip { display: none; }
+}

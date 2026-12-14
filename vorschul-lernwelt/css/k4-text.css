@@ -1,0 +1,184 @@
+/* ==========================================================================
+   Rechen-Reporter (Klasse 4, Mathe-Arena): ruhige Redaktion – Zeitungskopf mit acht Meldungen, Textkarte (eine Angabe pro Zeile),
+   Diagramme (Säulen, Balken, Strichliste, Bilddiagramm) und Tabellen, Antippen-Auswahl.
+   Touch zuerst: Ziele ≥ 44 px, kein Hover, keine Dauer-Animation (eine Meldung füllt sich nur einmal pro Aufgabe),
+   Hoch- und Querformat, über den Rahmen (.stage.scroll), nichts hängt vom Zeigergerät ab.
+   Wiederverwendet: .k4-chip, .k4-pips, .k4-q, .k4-fb, .k4-next, .k4-pad, .k4-pick (css/k4.css).
+   ========================================================================== */
+
+.tx-wrap {
+  display: grid; gap: 10px; align-content: start; justify-items: center; width: 100%; max-width: 920px; margin: auto;
+  padding: 4px 12px calc(12px + env(safe-area-inset-bottom));
+}
+.tx-main { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; width: min(100%, 620px); justify-items: center; text-align: center; }
+.tx-in { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; width: min(100%, 620px); justify-items: center; }
+.tx-main, .tx-in { min-width: 0; }
+.tx-main > *, .tx-in > * { max-width: 100%; }
+.tx-q { font-size: clamp(1.15rem, 4.8vmin, 1.8rem); overflow-wrap: anywhere; }
+.tx-q.is-long { font-size: clamp(1.05rem, 4.2vmin, 1.5rem); line-height: 1.3; }
+.tx-q.is-xlong { font-size: clamp(1rem, 3.8vmin, 1.3rem); line-height: 1.3; }
+.tx-wrap.is-hint .k4-chip { display: none; }
+.tx-wrap .k4-fb { min-height: 0; text-align: left; }
+.tx-wrap .k4-fb:empty { display: none; }
+.tx-wrap.is-miss .k4-pad { display: none; }
+.tx-solve { margin: 6px 0 0; padding-left: 1.4em; font-variant-numeric: tabular-nums; }
+.tx-solve li { margin: 1px 0; }
+.tx-why { font-weight: 600; }
+.tx-tipline { margin-top: 6px; font-size: 0.92em; color: var(--ink-soft, #5c6080); }
+
+/* ---------- Zeitungskopf ---------- */
+.tx-press {
+  position: relative; display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 10px; width: 100%; min-height: 48px; box-sizing: border-box;
+  padding: 6px 12px; border-radius: 16px; background: #f3efe3; border: 2px solid #e3dac2; border-bottom-width: 4px;
+}
+.tx-title { display: inline-flex; align-items: center; gap: 6px; font-size: 0.95rem; color: var(--ink, #2b2d42); white-space: nowrap; }
+.tx-slips { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 4px; align-items: end; }
+.tx-slip {
+  position: relative; display: block; height: 26px; border-radius: 4px; background: #fffdf6; border: 2px dashed #d7ccae; box-sizing: border-box;
+}
+.tx-slip > i {
+  position: absolute; left: 3px; right: 3px; top: 4px; bottom: 4px; opacity: 0; transition: opacity 0.5s ease;
+  background: repeating-linear-gradient(180deg, #8a8fa8 0 2px, transparent 2px 5px);
+}
+.tx-slip.is-full { border-style: solid; border-color: #b9ad8a; background: #ffffff; }
+.tx-slip.is-full > i { opacity: 1; }
+.tx-slip.is-star::after { content: '★'; position: absolute; right: -2px; top: -10px; font-size: 0.8rem; color: #e8a400; text-shadow: 0 0 2px #fff; }
+.tx-leg { font-size: 0.78rem; line-height: 1.25; font-weight: 700; color: var(--ink-soft, #5c6080); white-space: nowrap; }
+@media (prefers-reduced-motion: reduce) { .tx-slip > i { transition: none; } }
+
+/* ---------- Textkarte ---------- */
+.tx-card {
+  width: 100%; box-sizing: border-box; text-align: left; padding: 10px 14px 10px; border-radius: 16px; background: #fffdf7; border: 2px solid #e8dfc6;
+  box-shadow: var(--shadow-press, 0 2px 0 rgba(43, 45, 66, 0.12));
+}
+.tx-intro { font-weight: 800; font-size: clamp(1.05rem, 4vmin, 1.3rem); color: var(--ink, #2b2d42); padding-bottom: 4px; border-bottom: 2px solid #e8dfc6; margin-bottom: 4px; overflow-wrap: anywhere; }
+.tx-facts { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
+.tx-facts li {
+  position: relative; padding: 3px 0 3px 18px; font-size: clamp(1rem, 3.9vmin, 1.25rem); line-height: 1.3; color: var(--ink, #2b2d42); font-variant-numeric: tabular-nums; overflow-wrap: anywhere;
+}
+.tx-facts li::before { content: ''; position: absolute; left: 3px; top: 0.78em; width: 7px; height: 7px; border-radius: 50%; background: var(--area, #4a90e2); }
+.tx-hint { margin-top: 4px; font-size: 0.92rem; font-weight: 700; color: #8a5a00; background: #fff1cc; border-radius: 10px; padding: 3px 10px; display: inline-block; }
+.tx-sub { font-weight: 800; font-size: clamp(1rem, 3.9vmin, 1.25rem); color: var(--ink, #2b2d42); }
+
+/* ---------- Rechenwege ---------- */
+.tx-ways { display: grid; gap: 8px; width: 100%; }
+.tx-way {
+  display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 10px; text-align: left; padding: 8px 12px; border-radius: 14px; background: var(--card, #fff);
+  box-shadow: var(--shadow-press, 0 2px 0 rgba(43, 45, 66, 0.14)); font-size: clamp(1.05rem, 4.2vmin, 1.4rem);
+}
+.tx-way b { color: var(--area, #4a90e2); }
+.tx-expr { font-weight: 800; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+
+/* ---------- Diagramme und Tabellen ---------- */
+.tx-fig { width: 100%; box-sizing: border-box; background: #fffdf7; border: 2px solid #e8dfc6; border-radius: 16px; padding: 8px 10px 8px; }
+.tx-cap { font-weight: 800; font-size: clamp(0.95rem, 3.6vmin, 1.15rem); color: var(--ink, #2b2d42); margin-bottom: 2px; }
+.tx-svg { display: block; width: 100%; max-width: 420px; height: auto; margin: 0 auto; }
+.tx-grid { stroke: #e1e3ee; stroke-width: 1; }
+.tx-grid.major { stroke: #b8bdd4; }
+.tx-ax { font-size: 12.5px; fill: #5c6080; font-variant-numeric: tabular-nums; }
+.tx-cat { font-size: 13px; font-weight: 700; fill: #2b2d42; }
+.tx-bar { stroke: rgba(43, 45, 66, 0.25); stroke-width: 1; }
+.tx-bar.c0 { fill: #5b9bd5; } .tx-bar.c1 { fill: #e0885a; } .tx-bar.c2 { fill: #6fbf8e; } .tx-bar.c3 { fill: #b58bd6; } .tx-bar.c4 { fill: #e2b94a; }
+.tl { stroke: #2b2d42; stroke-width: 2.6; stroke-linecap: round; }
+.tx-sym { font-size: 20px; }
+.tx-dleg { margin-top: 2px; font-size: 0.9rem; font-weight: 700; color: var(--ink-soft, #5c6080); }
+.tx-legsym { font-size: 1.15rem; }
+.tx-tab { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; margin: 0 auto; }
+.tx-tab caption { caption-side: top; font-weight: 800; font-size: clamp(0.95rem, 3.6vmin, 1.15rem); color: var(--ink, #2b2d42); padding-bottom: 4px; }
+.tx-tab th, .tx-tab td { padding: 5px 8px; border: 1px solid #d7ccae; font-size: clamp(0.95rem, 3.8vmin, 1.2rem); color: var(--ink, #2b2d42); }
+.tx-tab thead th { background: #f3efe3; font-size: 0.9em; }
+.tx-tab tbody th { text-align: left; font-weight: 700; background: #faf6ea; }
+.tx-tab td { text-align: center; font-weight: 800; }
+.tx-price td { text-align: right; }
+
+/* ---------- Antippen: Auswahl ---------- */
+.tx-opts { display: grid; gap: 10px; width: 100%; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.tx-opts.is-long { grid-template-columns: minmax(0, 1fr); }
+.tx-opt {
+  min-height: 56px; border: 3px solid transparent; border-radius: 16px; background: var(--card, #fff); color: var(--ink, #2b2d42); font: inherit;
+  font-size: clamp(1rem, 4vmin, 1.3rem); font-weight: 800; padding: 8px 12px; cursor: pointer; touch-action: manipulation; text-align: center; line-height: 1.25;
+  -webkit-tap-highlight-color: transparent; box-shadow: var(--shadow-press, 0 2px 0 rgba(43, 45, 66, 0.14)); font-variant-numeric: tabular-nums; overflow-wrap: anywhere;
+}
+.tx-opts.is-long .tx-opt { text-align: left; font-weight: 700; }
+.tx-opts.is-expr .tx-opt { font-size: clamp(1.05rem, 4.2vmin, 1.4rem); }
+.tx-opt:active { background: var(--area-soft, #e3efff); }
+.tx-opt.is-out { opacity: 0.45; text-decoration: line-through; }
+.tx-opt.is-right { border-color: var(--ok, #22b26b); background: #e6f7ee; opacity: 1; text-decoration: none; }
+
+/* Hochformat, Auswahl: die letzte Antwort liegt beim Scrollen ganz unten und soll mit Abstand über Flo (unten links) stehen */
+@media (orientation: portrait) { .tx-wrap.is-choice { padding-bottom: calc(44px + env(safe-area-inset-bottom)); } }
+
+/* ---------- Querformat ---------- */
+@media (orientation: landscape) and (max-height: 820px) {
+  .tx-wrap { grid-template-columns: minmax(0, 1fr) minmax(250px, 320px); gap: 8px 20px; align-items: start; padding-top: 2px; }
+  .tx-wrap .tx-press { grid-column: 1 / -1; grid-row: 1; }
+  .tx-wrap .tx-main { grid-column: 1; grid-row: 2; width: 100%; }
+  .tx-wrap .tx-in { grid-column: 2; grid-row: 2; width: 100%; align-self: start; }
+  .tx-in .k4-pad, .tx-in .k4-next { grid-column: 1; grid-row: auto; } /* die Dojo-Regeln (k4.css) setzen Spalte 2: hier gibt es nur eine */
+  .tx-wrap .k4-pad { width: 100%; }
+  .tx-opts { grid-template-columns: minmax(0, 1fr); }
+  .tx-q { padding: 8px 14px; }
+}
+@media (orientation: portrait) and (max-height: 900px) {
+  .tx-wrap.is-pad .tx-press { display: none; } /* mit Zahlenblock braucht die Aufgabe den Platz; oben zeigt die Kopfleiste den Fortschritt */
+}
+@media (orientation: portrait) and (max-height: 720px) {
+  .tx-wrap { gap: 6px; }
+  .tx-press { min-height: 40px; padding: 4px 10px; }
+  .tx-slip { height: 20px; }
+  .tx-wrap.is-hint .tx-press { display: none; }
+}
+@media (orientation: landscape) and (max-height: 430px) {
+  .tx-wrap { gap: 4px 16px; padding-top: 0; padding-bottom: 4px; }
+  .tx-main, .tx-in { gap: 6px; }
+  .tx-press { min-height: 32px; padding: 2px 10px; border-radius: 12px; }
+  .tx-slip { height: 14px; border-width: 1px; }
+  .tx-slip > i { top: 2px; bottom: 2px; }
+  .tx-leg { display: none; }
+  .tx-wrap.is-hint .tx-press, .tx-wrap.is-pad .tx-press { display: none; }
+  .tx-main > .k4-chip { order: -2; }
+  .tx-wrap.has-fig .tx-q { order: -1; } /* mit Diagramm zuerst die Frage, dann die Daten: so bleibt sie ohne Scrollen sichtbar */
+  .tx-q { font-size: clamp(1.05rem, 6.6vh, 1.5rem); padding: 5px 10px; border-radius: 14px; }
+  .tx-q.is-long { font-size: clamp(0.98rem, 5.8vh, 1.25rem); }
+  .tx-q.is-xlong { font-size: clamp(0.92rem, 5vh, 1.1rem); }
+  .tx-card { padding: 6px 10px; }
+  .tx-intro { font-size: 1rem; padding-bottom: 2px; }
+  .tx-facts li { font-size: clamp(0.92rem, 5.4vh, 1.1rem); padding: 1px 0 1px 16px; }
+  .tx-opt { min-height: 48px; }
+  .tx-way { padding: 4px 10px; }
+  /* Diagramm mit Zahlenblock oder Auswahl: die Bedienung steht rechts neben Frage und Kopf, das Diagramm darunter über die ganze Breite (sonst bliebe ihm eine Spalte von etwa 200 px und die Schrift fiele unter 8 px) */
+  .tx-wrap.has-fig .tx-main { display: contents; }
+  .tx-wrap.has-fig .tx-main > * { grid-column: 1; max-width: 100%; }
+  .tx-wrap.has-fig .tx-main > .k4-chip { grid-row: 1; }
+  .tx-wrap.has-fig .tx-main > .tx-q { grid-row: 2; }
+  .tx-wrap.has-fig .tx-main > .k4-fb { grid-row: 3; }
+  .tx-wrap.has-fig .tx-main > .tx-fig { grid-column: 1 / -1; grid-row: 4; justify-self: center; width: min(100%, 340px); }
+  .tx-wrap.has-fig .tx-in { grid-column: 2; grid-row: 1 / span 3; }
+  .tx-svg { max-width: 340px; } /* keine Höhengrenze: das Diagramm bleibt in voller Größe lesbar (die Bühne scrollt), Schrift mindestens 10 px */
+  .tx-tab th, .tx-tab td { padding: 3px 4px; font-size: 0.84rem; }
+  .tx-fig { padding: 6px 6px; }
+  .tx-wrap { grid-template-columns: minmax(0, 1fr) minmax(200px, 240px); }
+  .tx-pick .k4-skills { grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); }
+  .tx-pick .k4-skill { min-height: 80px; }
+  .tx-pick .k4-mix { min-height: 52px; }
+}
+/* sehr flache Querformate (iPhone quer in Safari mit Leiste, 320–360 px hoch): der Kopf weicht, Frage und Bedienung haben Vorrang */
+@media (orientation: landscape) and (max-height: 360px) {
+  .tx-press { display: none; }
+  .k4-chip { font-size: 0.8rem; }
+  .tx-q { font-size: clamp(0.95rem, 5.6vh, 1.2rem); }
+  .tx-q.is-long, .tx-q.is-xlong { font-size: clamp(0.9rem, 5vh, 1.1rem); }
+}
+
+/* Auswahl: unten Platz, damit die letzte Karte beim Scrollen über Flo (unten links) steht */
+.tx-pick { padding-bottom: calc(124px + env(safe-area-inset-bottom)); }
+@media (orientation: landscape) { .tx-pick { padding-bottom: calc(16px + env(safe-area-inset-bottom)); } }
+
+@media (max-width: 430px) {
+  .tx-tab th, .tx-tab td { padding: 4px 4px; font-size: clamp(0.8rem, 3.6vw, 0.95rem); }
+  .tx-tab caption { font-size: 0.95rem; }
+}
+@media (max-width: 380px) {
+  .tx-title b { display: none; }
+  .tx-press { grid-template-columns: auto minmax(0, 1fr) auto; gap: 6px; }
+}

@@ -1,0 +1,257 @@
+/* ==========================================================================
+   Bruch-Bäckerei (Klasse 4, Mathe-Arena): ruhige Backstube mit Markise und acht Blechen, gestapelte Brüche, Bilder (Kuchen, Streifen, Tafel,
+   Brötchen), Antippen-Bausteine (Auswahl, Färben, Marke auf dem Bruchstrahl, Ordnen, Vergleichen).
+   Touch zuerst: Ziele ≥ 44 px, kein Hover, keine Dauer-Animation (ein Blech füllt sich nur einmal pro Aufgabe),
+   Hoch- und Querformat, 100dvh über den Rahmen (.stage.scroll), nichts hängt vom Zeigergerät ab.
+   Wiederverwendet: .k4-chip, .k4-pips, .k4-q, .k4-fb, .k4-next, .k4-pad, .k4-pick (css/k4.css).
+   ========================================================================== */
+
+.bb-wrap {
+  --ph: clamp(104px, 25vmin, 168px);
+  display: grid; gap: 10px; align-content: start; justify-items: center; width: 100%; max-width: 920px; margin: auto;
+  padding: 4px 12px calc(12px + env(safe-area-inset-bottom));
+}
+.bb-main { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; width: min(100%, 600px); justify-items: center; text-align: center; }
+.bb-in { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; width: min(100%, 600px); justify-items: center; }
+.bb-main, .bb-in { min-width: 0; }
+.bb-main > *, .bb-in > * { max-width: 100%; }
+.bb-q { font-size: clamp(1.25rem, 5.2vmin, 2.1rem); overflow-wrap: anywhere; line-height: 1.35; }
+.bb-q.is-long { font-size: clamp(1.1rem, 4.4vmin, 1.6rem); line-height: 1.4; }
+.bb-q.is-xlong { font-size: clamp(1rem, 3.9vmin, 1.35rem); line-height: 1.4; }
+.bb-wrap.is-hint .k4-chip { display: none; }
+.bb-wrap .k4-fb { min-height: 0; }
+.bb-wrap .k4-fb:empty { display: none; }
+.bb-wrap.is-miss .k4-pad { display: none; }
+.bb-ans {
+  font-weight: 800; font-size: clamp(1.05rem, 4vmin, 1.4rem); color: var(--ink, #2b2d42); background: var(--sand, #fff4dc);
+  border-radius: 12px; padding: 4px 14px; font-variant-numeric: tabular-nums;
+}
+.bb-note { font-size: 0.9rem; line-height: 1.3; color: var(--ink-soft, #5c6080); }
+
+/* ---------- Brüche gestapelt ---------- */
+.bb-frac {
+  display: inline-flex; flex-direction: column; align-items: stretch; vertical-align: middle; text-align: center; line-height: 1.05;
+  margin: 0 0.14em; font-weight: 800; font-variant-numeric: tabular-nums; font-size: 0.92em;
+}
+.bb-num, .bb-den { display: block; padding: 0 0.2em; }
+.bb-bar { display: block; height: 0.09em; min-height: 2px; background: currentColor; border-radius: 2px; margin: 0.06em 0; }
+.bb-sol { font-weight: 800; }
+
+/* ---------- Backstube ---------- */
+.bb-stall { position: relative; width: 100%; height: 74px; overflow: hidden; border-radius: 18px; background: linear-gradient(180deg, #fff1de 0%, #fff9ee 100%); }
+.bb-awning {
+  position: absolute; left: 0; right: 0; top: 0; height: 24px;
+  background: repeating-linear-gradient(90deg, #e8708a 0 24px, #fff6ea 24px 48px);
+  border-bottom: 3px solid #c85a74;
+}
+.bb-awning::after {
+  content: ''; position: absolute; left: 0; right: 0; bottom: -9px; height: 9px;
+  background: repeating-linear-gradient(90deg, #e8708a 0 24px, #fff6ea 24px 48px);
+  -webkit-mask: radial-gradient(circle at 12px 0, #000 9px, transparent 9.5px) 0 0 / 24px 9px repeat-x;
+  mask: radial-gradient(circle at 12px 0, #000 9px, transparent 9.5px) 0 0 / 24px 9px repeat-x;
+}
+.bb-shelf { position: absolute; left: 8px; right: 8px; bottom: 6px; display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 4px; align-items: end; }
+.bb-tray {
+  position: relative; display: grid; place-items: center; height: 28px; border-radius: 6px; background: #e2c08a; border: 2px solid #b98a5a;
+  font-size: 0.95rem; line-height: 1;
+}
+.bb-tray > * { opacity: 0; transform: translateY(4px); transition: opacity 0.5s ease, transform 0.5s ease; }
+.bb-tray.is-full > * { opacity: 1; transform: none; }
+.bb-tray.is-star::after {
+  content: '★'; position: absolute; right: -2px; top: -9px; font-size: 0.8rem; color: #e8a400; text-shadow: 0 0 2px #fff;
+}
+.bb-leg {
+  position: absolute; right: 8px; top: 2px; z-index: 1; font-size: 0.74rem; line-height: 1.25; font-weight: 700; color: var(--ink-soft, #5c6080);
+  background: rgba(255, 255, 255, 0.75); border-radius: 999px; padding: 0 8px;
+}
+@media (prefers-reduced-motion: reduce) { .bb-tray > * { transition: none; } }
+
+/* ---------- Bilder (SVG, Teile exakt gleich groß) ---------- */
+.bb-pics { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 14px; width: 100%; }
+.bb-pic { display: block; min-width: 0; max-width: 100%; }
+.bb-pic svg, .bb-paint svg { display: block; max-width: 100%; overflow: visible; touch-action: manipulation; }
+.bb-pic.is-kreis svg { height: var(--ph); width: auto; }
+.bb-pic.is-streifen svg { width: 300px; max-width: 100%; height: auto; }
+/* Tafel und Brötchen: feste Feldgröße (Spalten × Zelle), damit eine Reihe nicht riesig wird */
+.bb-pic { --cell: 46px; }
+.bb-pic.is-tafel svg, .bb-pic.is-menge svg { width: calc(var(--cols, 4) * var(--cell)); max-width: 100%; height: auto; } /* keine Prozentbreite im Flex-Kasten: der Kasten bekäme sonst 300 px Standardbreite */
+.bb-pics.is-two { --ph: clamp(86px, 20vmin, 140px); }
+.bb-pics.is-two .bb-pic { --cell: 34px; }
+.bf-plate { fill: #fff3dc; stroke: #d9b27c; stroke-width: 2; }
+.bf-part { stroke: #8a5a2b; stroke-width: 2; stroke-linejoin: round; vector-effect: non-scaling-stroke; transition: fill 0.15s ease; }
+.bf-part.off { fill: #fff8ea; }
+.bf-part.on { fill: #ee6c8a; }
+.bf-part.lock { fill: #c94a68; }
+.bf-menge .bf-part { stroke-width: 1.5; }
+.bf-menge .bf-part.off { fill: #f0d29b; }
+.bf-menge .bf-part.on { fill: #ee6c8a; }
+
+/* ---------- Teile färben ---------- */
+.bb-paintwrap { display: grid; gap: 10px; justify-items: center; width: 100%; }
+.bb-paint { display: grid; justify-items: center; width: 100%; --cell: 52px; }
+.bb-paint .bf-part { cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.bb-paint .bf-part.lock { cursor: default; }
+.bb-paint.is-kreis svg { height: clamp(150px, 34vmin, 236px); width: auto; }
+/* Achtel bis Zehntel: das größte Stück ist ein schmaler Keil. Der Kreis ist größer, damit auch der größte Kreis im Keil (Durchmesser = R·2·sin(π/n)/(1+sin(π/n))) mindestens 44 px misst */
+.bb-paint.is-kreis.is-fine svg { height: clamp(192px, 52vmin, 260px); }
+.bb-paint.is-streifen svg { width: 320px; max-width: 100%; height: auto; }
+.bb-paint.is-tafel svg { width: calc(var(--cols, 4) * var(--cell)); height: calc(var(--rows, 2) * var(--cell)); }
+.bb-paintwrap.is-locked .bf-part { cursor: default; }
+.bb-paintwrap.is-solution .bf-part.on:not(.lock) { fill: #4fbf86; }
+
+/* ---------- Antippen: Auswahl ---------- */
+.bb-opts { display: grid; gap: 10px; width: 100%; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.bb-opts.is-long { grid-template-columns: repeat(auto-fit, minmax(min(100%, 270px), 1fr)); }
+.bb-opt {
+  display: flex; align-items: center; justify-content: center; text-align: center; min-height: 64px; border: 3px solid transparent; border-radius: 16px; background: var(--card, #fff);
+  color: var(--ink, #2b2d42); font: inherit; font-size: clamp(1.15rem, 4.6vmin, 1.6rem); font-weight: 800; padding: 6px 10px; cursor: pointer; touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent; box-shadow: var(--shadow-press, 0 2px 0 rgba(43, 45, 66, 0.14)); font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+.bb-opts.is-long .bb-opt { font-size: clamp(1rem, 4vmin, 1.3rem); }
+.bb-opt:active { background: var(--area-soft, #e3efff); }
+.bb-opt.is-out { opacity: 0.45; text-decoration: line-through; }
+.bb-opt.is-right { border-color: var(--ok, #22b26b); background: #e6f7ee; opacity: 1; text-decoration: none; }
+
+/* ---------- Ordnen (Antippen) ---------- */
+.bb-sort { display: grid; gap: 10px; width: 100%; }
+.bb-cap { display: flex; align-items: center; gap: 8px; font-size: 0.85rem; font-weight: 700; color: var(--ink-soft, #5c6080); }
+.bb-cap-line { flex: 1; height: 2px; background: var(--line, #e4e7f2); }
+.bb-slots { display: grid; grid-template-columns: repeat(var(--n, 3), minmax(0, 1fr)); gap: 6px; width: 100%; }
+@media (max-width: 520px) {
+  .bb-slots[data-n='4'] { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+.bb-tiles { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; width: 100%; }
+.bb-slot, .bb-tile {
+  display: flex; align-items: center; justify-content: center; min-height: 60px; border-radius: 14px; font: inherit; font-weight: 800; font-size: clamp(1rem, 4vw, 1.3rem);
+  color: var(--ink, #2b2d42); cursor: pointer; touch-action: manipulation; -webkit-tap-highlight-color: transparent; font-variant-numeric: tabular-nums; padding: 4px 4px;
+}
+.bb-slot { min-width: 0; border: 3px dashed var(--line, #d2d6e8); background: transparent; color: var(--ink-soft, #8a8fa8); }
+.bb-slot.is-filled { border-style: solid; border-color: var(--area, #4a90e2); background: var(--area-soft, #e3efff); color: var(--ink, #2b2d42); }
+.bb-tile { flex: 1 1 84px; min-width: 76px; max-width: 150px; border: 0; background: var(--card, #fff); box-shadow: var(--shadow-press, 0 2px 0 rgba(43, 45, 66, 0.14)); }
+.bb-tile.is-used { opacity: 0.3; box-shadow: none; }
+.bb-sort.is-locked .bb-slot { cursor: default; }
+.bb-actions { display: flex; gap: 10px; align-items: center; justify-content: center; width: 100%; }
+.bb-go {
+  min-height: 52px; min-width: 150px; border: 0; border-radius: 16px; font: inherit; font-weight: 800; cursor: pointer; touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent; background: var(--ok, #22b26b); color: #fff; font-size: 1.2rem; box-shadow: var(--shadow-press, 0 2px 0 rgba(43, 45, 66, 0.14));
+}
+.bb-go:disabled { background: var(--line, #e4e7f2); color: var(--ink-soft, #5c6080); box-shadow: none; cursor: default; }
+
+/* ---------- Vergleichen ---------- */
+.bb-cmpbox { display: flex; align-items: center; justify-content: center; gap: 10px; width: 100%; }
+.bb-col { display: grid; justify-items: center; gap: 8px; flex: 1 1 0; min-width: 0; }
+.bb-term {
+  display: inline-flex; align-items: center; justify-content: center; min-width: 3.2ch; background: var(--card, #fff); border-radius: 16px; padding: 8px 14px; font-weight: 800;
+  font-variant-numeric: tabular-nums; color: var(--ink, #2b2d42); box-shadow: var(--shadow-press, 0 2px 0 rgba(43, 45, 66, 0.14)); font-size: clamp(1.2rem, 4.8vmin, 1.8rem);
+}
+.bb-cmpbox.has-pics .bb-pic.is-kreis svg { height: clamp(86px, 20vmin, 140px); }
+.bb-cmpbox.has-pics .bb-pic.is-streifen svg { width: 220px; max-width: 100%; }
+.bb-cmpbox.has-pics .bb-pic { --cell: 30px; }
+.bb-sym { flex: 0 0 auto; min-width: 2ch; text-align: center; font-size: clamp(1.6rem, 6vmin, 2.4rem); font-weight: 800; color: var(--area, #4a90e2); }
+.bb-signs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; width: 100%; }
+.bb-sign {
+  display: grid; justify-items: center; align-content: center; gap: 0; min-height: 64px; border: 3px solid transparent; border-radius: 16px; background: var(--card, #fff);
+  color: var(--ink, #2b2d42); font: inherit; cursor: pointer; touch-action: manipulation; -webkit-tap-highlight-color: transparent;
+  box-shadow: var(--shadow-press, 0 2px 0 rgba(43, 45, 66, 0.14));
+}
+.bb-sign b { font-size: 1.9rem; line-height: 1.1; }
+.bb-sign small { font-size: 0.8rem; color: var(--ink-soft, #5c6080); }
+.bb-sign:active { background: var(--area-soft, #e3efff); }
+.bb-sign.is-out { opacity: 0.4; }
+.bb-sign.is-right { border-color: var(--ok, #22b26b); background: #e6f7ee; opacity: 1; }
+
+/* ---------- Bruchstrahl ---------- */
+.bb-markwrap { display: grid; gap: 10px; justify-items: center; width: 100%; }
+.bb-linebox { width: min(100%, 540px); border-radius: 14px; background: var(--card, #fff); padding: 6px 4px 2px; box-shadow: var(--shadow-press, 0 2px 0 rgba(43, 45, 66, 0.14)); }
+.bb-linebox svg { display: block; width: 100%; height: auto; overflow: visible; }
+.bb-linebox.is-pos { cursor: pointer; touch-action: pan-y; -webkit-tap-highlight-color: transparent; user-select: none; -webkit-user-select: none; }
+.bb-linebox.is-pos:focus-visible { outline: 3px solid var(--area, #4a90e2); outline-offset: 2px; }
+.bf-base { stroke: #5c6080; stroke-width: 3; stroke-linecap: round; }
+.bf-tick { stroke: #5c6080; stroke-width: 2; stroke-linecap: round; }
+.bf-tick.major { stroke: #2b2d42; stroke-width: 3; }
+.bf-lab { font-size: 15px; font-weight: 800; fill: #2b2d42; font-family: inherit; }
+.bf-arrow { fill: #e8708a; stroke: #8a2e45; stroke-width: 1.5; }
+.bf-q { font-size: 16px; font-weight: 800; fill: #8a2e45; font-family: inherit; }
+.bf-mark-stem { stroke: #c85a74; stroke-width: 3; stroke-linecap: round; }
+.bf-mark-dot { fill: #e8708a; stroke: #8a2e45; stroke-width: 2; }
+.bf-mark.is-solution .bf-mark-stem { stroke: #1f8f59; }
+.bf-mark.is-solution .bf-mark-dot { fill: #4fbf86; stroke: #1f6f46; }
+.bb-actions.is-mark { display: grid; grid-template-columns: 64px minmax(120px, 190px) 64px; justify-content: center; }
+.bb-nudge {
+  min-height: 52px; min-width: 52px; border: 0; border-radius: 16px; background: var(--card, #fff); color: var(--ink, #2b2d42); font: inherit; font-size: 1.3rem; font-weight: 800;
+  cursor: pointer; touch-action: manipulation; -webkit-tap-highlight-color: transparent; box-shadow: var(--shadow-press, 0 2px 0 rgba(43, 45, 66, 0.14));
+}
+.bb-nudge:active { background: var(--area-soft, #e3efff); }
+.bb-nudge:disabled { opacity: 0.4; cursor: default; }
+
+/* ---------- Querformat ---------- */
+@media (orientation: landscape) and (max-height: 820px) {
+  .bb-wrap.is-pad { grid-template-columns: 1fr minmax(240px, 300px); gap: 8px 20px; align-items: start; padding-top: 2px; }
+  .bb-wrap.is-pad .bb-stall { grid-column: 1 / -1; }
+  .bb-wrap.is-pad .bb-main { grid-column: 1; width: 100%; }
+  .bb-wrap.is-pad .bb-in { grid-column: 2; grid-row: 2; width: 100%; align-self: start; }
+  .bb-in .k4-pad, .bb-in .k4-next { grid-column: 1; grid-row: auto; } /* die Dojo-Regeln (k4.css) setzen Spalte 2: hier gibt es nur eine */
+  .bb-wrap.is-pad .k4-pad { width: 100%; }
+  .bb-stall { height: 62px; }
+  .bb-q { padding: 8px 14px; }
+  .bb-wrap { --ph: clamp(96px, 24vh, 150px); }
+}
+@media (orientation: portrait) and (max-height: 720px) {
+  .bb-wrap { gap: 6px; }
+  .bb-stall { height: 56px; }
+  .bb-awning { height: 18px; }
+  .bb-leg { top: 0; font-size: 0.7rem; }
+  .bb-tray { height: 22px; font-size: 0.8rem; }
+  .bb-wrap.is-hint .bb-stall { display: none; }
+}
+@media (orientation: landscape) and (max-height: 430px) {
+  .bb-wrap { gap: 4px 16px; padding-top: 0; padding-bottom: 4px; --ph: clamp(80px, 26vh, 112px); }
+  .bb-main, .bb-in { gap: 6px; }
+  .bb-stall { height: 40px; border-radius: 12px; }
+  .bb-awning { height: 12px; border-bottom-width: 2px; }
+  .bb-awning::after { display: none; }
+  .bb-tray { height: 16px; font-size: 0.62rem; border-width: 1px; border-radius: 4px; }
+  .bb-leg { display: none; }
+  .bb-wrap.is-hint .bb-stall { display: none; }
+  .bb-q { font-size: clamp(1.1rem, 7vh, 1.6rem); padding: 5px 10px; border-radius: 14px; }
+  .bb-q.is-long { font-size: clamp(1rem, 6vh, 1.3rem); }
+  .bb-q.is-xlong { font-size: clamp(0.92rem, 5vh, 1.15rem); }
+  .bb-opt { min-height: 48px; font-size: clamp(1.05rem, 7vh, 1.4rem); }
+  .bb-sign { min-height: 52px; }
+  .bb-sign b { font-size: 1.5rem; }
+  .bb-go { min-height: 48px; }
+  .bb-tile, .bb-slot { min-height: 48px; }
+  .bb-note { font-size: 0.8rem; }
+  .bb-wrap.is-pad { grid-template-columns: minmax(0, 1fr) minmax(200px, 232px); }
+  .bb-pick .k4-skills { grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); }
+  .bb-pick .k4-skill { min-height: 80px; }
+  .bb-pick .k4-mix { min-height: 52px; }
+  .bb-paint { --cell: 46px; }
+  .bb-paint.is-kreis svg { height: clamp(116px, 40vh, 160px); }
+  .bb-paint.is-kreis.is-fine svg { height: 192px; }
+  .bb-paintwrap { grid-template-columns: minmax(0, 1fr) auto; gap: 14px; align-items: center; }
+  .bb-paintwrap .bb-actions { width: auto; }
+  .bb-markwrap { gap: 6px; }
+  .bb-linebox { width: min(100%, 420px); }
+  .bb-nudge { min-height: 48px; }
+  .bb-cmpbox.has-pics .bb-pic.is-kreis svg { height: clamp(60px, 22vh, 90px); }
+  .bb-cmpbox.has-pics .bb-pic { --cell: 24px; }
+  .bb-pic, .bb-pics.is-two .bb-pic { --cell: 30px; }
+  .bb-cmpbox.has-pics .bb-pic.is-streifen svg { width: 150px; max-width: 100%; }
+  .bb-term { padding: 4px 10px; font-size: clamp(1.1rem, 7vh, 1.5rem); }
+}
+/* sehr flache Querformate (iPhone quer in Safari mit Leiste, 320–360 px hoch): die Backstube weicht, Frage und Bedienung haben Vorrang (der Fortschritt steht auch oben in der Leiste) */
+@media (orientation: landscape) and (max-height: 360px) {
+  .bb-stall { display: none; }
+  .k4-chip { font-size: 0.8rem; }
+}
+
+/* Auswahl: unten Platz, damit die letzte Karte beim Scrollen über Flo (unten links) steht */
+.bb-pick { padding-bottom: calc(124px + env(safe-area-inset-bottom)); }
+@media (orientation: landscape) { .bb-pick { padding-bottom: calc(16px + env(safe-area-inset-bottom)); } }
+
+@media (max-width: 720px) {
+  .bb-slot, .bb-tile { font-size: clamp(0.95rem, 4vw, 1.1rem); }
+  .bb-slot { border-width: 2px; }
+}

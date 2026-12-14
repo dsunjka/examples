@@ -29,8 +29,10 @@
   K.UP_AFTER = 3;
   K.DOWN_AFTER = 2;
   K.REP_MAX = 3;
-  /** Fertigkeiten mit festem Start (nicht nach Alter): Code-Labor beginnt bei Stufe 1 (Kampagne von vorn). */
-  K.FIXED_START = { 'code-seq': 1, 'code-loop': 1, 'code-if': 1, 'code-func': 1 };
+  /** Fertigkeiten mit festem Start (nicht nach Alter): Code-Labor beginnt bei Stufe 1 (Kampagne von vorn), die Bruch-Bäckerei ebenfalls. */
+  K.FIXED_START = { 'code-seq': 1, 'code-loop': 1, 'code-if': 1, 'code-func': 1,
+    // Bruch-Bäckerei: der Lehrplan Klasse 4 verlangt nur Hälfte, Viertel und Dreiviertel (Stufe 1 und 2); Drittel bis Zehntel sind Vorgriff und werden erreicht, nicht vorausgesetzt
+    brsehen: 1, brfaerben: 1, brvergl: 1, brmenge: 1, brganz: 1, brstrahl: 1 };
 
   /* ---------------- Fertigkeits-Modell ---------------- */
   function root() {
@@ -47,6 +49,14 @@
     if (age === 11) return 4;
     if (age && age <= 8) return 2;
     return 3;
+  };
+  /** Beruhigungszeit nach dem Aufbau einer Aufgabe: Ein zweiter Tipp (Doppeltippen) auf die richtige Antwort der Vorgängeraufgabe trifft sonst die neue Aufgabe
+      und zählt dort als Fehler. Der Eingabebereich nimmt deshalb für `ms` (700) keine Berührung an (CSS .k4-settling: pointer-events none); Berührungen gehen ins Leere. */
+  K.SETTLE_MS = 700;
+  K.settle = function (node, ms) {
+    if (!node || !node.classList) return;
+    node.classList.add('k4-settling');
+    setTimeout(() => { node.classList.remove('k4-settling'); }, ms == null ? K.SETTLE_MS : ms);
   };
   /** Mitternacht des Folgetags (ms) relativ zu `now` (Standard: jetzt). */
   const tomorrow = (now = Date.now()) => { const d = new Date(now); return new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1).getTime(); };

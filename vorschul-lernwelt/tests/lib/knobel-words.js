@@ -1,0 +1,43 @@
+/* Bekannte Wörter der Knobel-Labor-Texte (Rechtschreibprüfung): jedes Wort, das in Aufgaben vorkommt, muss hier stehen.
+   Die Liste wurde von Hand durchgesehen (neue Rechtschreibung, Umlaute, ß, Mehrzahlformen, Wörter im Duden); zweifelhafte Wörter wurden umformuliert
+   (zum Beispiel „Radladen“ zu „Fahrradladen“, „Eise“ zu „Portionen“). Namen der Kinder stehen mit drin. */
+const WORDS = [
+  'A ab Ab aber Abwechselnd Achtung addiere alle Alle allen aller alles als Als am Am an andere anderen anderes andersfarbige ändert aneinandergereiht ',
+  'Anna Antwort Antworten Art Arten Ast Äste auch auf Auf aufeinander aufschreiben Augen aus Aus Ausnahme ausrechnen Aussage ausschließt B Baum Becher ',
+  'Beginne beginnen beginnt begrüßt bei Bei beide beiden beim Beim bekannt bekommen bekommt Belag Beläge Ben benutzt besetzt besteht bestellen bietet ',
+  'Bild bis Blau blaue blauen bleiben bleibt brauchst Bündel C Chance D dabei damit danach dann Dann daraus Daraus darf darüber darunter das Das dass ',
+  'davor dazu deine dem demselben den denke Denke der Der derselben Deutsch Diagonale Diagonalen die Die dieselbe dieselben Differenz dir direkt doppelt ',
+  'doppelte Dorf dort drehen dreht Drei Dreieck dreistellig dreistellige dritte du Du durch E ein Ein eine Eine einem einen einer Einern Einerziffer ',
+  'Einheiten einmal einstellen einzeln Eis Eisbecher Eiscafé Eissorte Eissorten Emma endet enthält entstehen entsteht Entweder er Ereignis ergeben ',
+  'Ergebnis ergibt erhalte ersetzen erst Erst erste Erste ersten es Es etwas Fahrrad Fahrräder Fahrradladen Fall Fange Farbe Farben fehlende Feld Felder ',
+  'Figur Figuren Finde findest Finn Fisch Flöte Folge folgen folgt Form Formen Fragezeichen führen fünf für Fußball g ganz ganze gebaut gedacht gedachte ',
+  'gegen Gegner Gehe gehören gehört geht Geige Gelb gelbe gelben gelegt genau geordnet gerade Gerade Geschenk Geschenke geschrieben gesuchte gesuchten ',
+  'Gewicht Gewichte geworfen gewürfelt Gezählt gibt gilt Gitarre gleich Gleich gleiche Gleiche Gleichgewicht Gleichstand Glücksrad groß große Größe ',
+  'Größen größer größere größeren größerer größte größten Grün grüne grünen habe haben halbiere halbiert Handschlag Handschläge hängt Hase hast hat ',
+  'häufigsten Hauptgericht Hauptgerichte Haustier heißt hilft Himbeere Hin- hinein Hinspiel hinten Hinweis hinzusehen Hobby höchste höchstens Honig Hose ',
+  'Hosen Hund ich Ich Ida ihr ihre Ihre im Im immer Immer in In infrage insgesamt Instrument ist je jede Jede jedem jeden jeder Jeder jedes Jedes jeweils ',
+  'Joghurt Jonas kann kannst Karamell Karte Karten Kartoffeln Kästchen Katze kein keine Keine keinen Keines Kekse kennst Kind Kinder Kindern Klavier ',
+  'kleine kleiner kleinere kleinste kleinsten Kombinationen kommen kommst kommt können Kreis Kuchen Kugel Kugeln Kunst kürzeste längste lässt lautet Lea ',
+  'leer leere leeren Lege legst leichter Lenker lernt Lesen Lieblingsessen Lieblingsfach Lieblingsfarbe liegen liegt Lies Lila Lina Linie Luca Mache ',
+  'magischen mal Mal Malen man Mannschaft Mannschaften Mathe Max mehr mehrmals meisten Menü Menüs Mia mindestens Minze mir mit Mit miteinander Mitte ',
+  'mittlere möglich Möglichkeit Möglichkeiten Mokka Musik musst Muster Mütze Mützen nach nächste nächsten Nächstes Nachtisch Nachtische natürliche nehme ',
+  'nehmen Nele nicht nie niedrigste nimm Noah noch normalen Nudeln Null nur Nuss ob Obst oder Oder oft öfter ohne Orange Outfit Outfits Paar Paare Papier ',
+  'Papiere Pass passen passt Paul Pech Pferd Pizza Pizzen Pizzeria Platz Plätze plus Portion Portionen Produkt prüfe Prüfe Pudding Quadrat Quersumme ',
+  'Rahmenfarbe Rahmenfarben Raute rechne Rechne rechnen Rechnung rechts Rechts Regel Reihe Reihenfolgen Reis Reiten Rennen Richtig richtige richtigen ',
+  'Ring Ringe Rot rote roten rückgängig Rückspiel rückwärts Salat Sara Säule Säulendiagramm Schach Schau Schaue Schlagzeug Schleife Schleifen schlimmsten ',
+  'schon Schrank Schreibe Schritt Schritte Schritten schwer schwerer Schwimmen Seiten seltensten Setze sich sicher sie Sie sind so sodass Soße Soßen ',
+  'Spalte Spiel Spiele spielen spielt Spielwürfel Sport Sporttasche starten statt stehen steht Stelle stellen Stellen stimmt Stimmt streiche Streiche ',
+  'Striche Strichliste Suche Summe Suppe T-Shirt T-Shirts Tabelle Tabellen Tanzen Taschen tausche Tauschen Teig Teigsorten Teil teilbar teile Teile ',
+  'teilen Tennis Tippe Tom treffen Trompete Turnier über übereinstimmen übrig unabhängig und Und ungerade unmittelbar unmöglich Unterschied ',
+  'unwahrscheinlichsten Urne Urnen verdopple verdreifache Vergleiche verpacken Verpacken verschieden verschiedene verschiedenen viel viele vielen ',
+  'vierstellige Vogel von Von vor vorkommen vorn vorne Vorspeise Vorspeisen Waage Waagen Waffelart Waffelarten Wahl Wähle wahrscheinlichsten wann was Was ',
+  'Weder weg Wege Weiß weiter welche Welche welchem welcher Welches weniger wenigsten wenn werden Werken wie Wie wiederholt wiegen wiegt willst wird wo ',
+  'Wo wurde Würfel Würfeln Würfelseiten würfelst Zahl zähle Zähle Zahlen zählen Zahlenachse Zahlenfolge Zahlenmauer Zahlenpaare Zahlenschloss zählst ',
+  'zählt Zehnerziffer Zeichen Zeiger zeigt Zeile ziehe ziehen ziehst Ziffer Ziffern Ziffernkarten zu Zu zuerst zufällig zum Zum zur zurück zusammen ',
+  'zusammenstellen zwei Zwei zweimal zweistellig zweistellige zweite Zweite zweitgrößte zwischen Zwischenergebnisse ',
+  'Abstand Bleibt Kannst Sind Wenn berechnen diesen wechseln ',
+].join('');
+module.exports = {
+  WORDS,
+  unknown(vocab) { const ok = new Set(WORDS.split(/\s+/).filter(Boolean)); return Object.keys(vocab).filter((w) => !ok.has(w)).sort(); },
+};

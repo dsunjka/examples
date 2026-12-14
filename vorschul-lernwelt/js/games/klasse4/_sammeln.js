@@ -356,6 +356,16 @@
       zeitN: K.zeit && K.zeit.ids ? K.zeit.ids.length : 0,
       foPlayed: K.fo && K.fo.ids ? playedOf(K.fo.ids) : 0, // Forscherwelt (Abzeichen „Forscher-Profi“)
       foN: K.fo && K.fo.ids ? K.fo.ids.length : 0,
+      grPlayed: K.gr && K.gr.ids ? playedOf(K.gr.ids) : 0, // Größen-Markt (Abzeichen „Markthändler“)
+      grN: K.gr && K.gr.ids ? K.gr.ids.length : 0,
+      spPlayed: K.sp && K.sp.ids ? playedOf(K.sp.ids) : 0, // Spaltenrechner (Abzeichen „Rechenmeister“)
+      spN: K.sp && K.sp.ids ? K.sp.ids.length : 0,
+      brPlayed: K.br && K.br.ids ? playedOf(K.br.ids) : 0, // Bruch-Bäckerei (Abzeichen „Bäckermeister“)
+      brN: K.br && K.br.ids ? K.br.ids.length : 0,
+      txPlayed: K.tx && K.tx.ids ? playedOf(K.tx.ids) : 0, // Rechen-Reporter (Abzeichen „Reporter“)
+      txN: K.tx && K.tx.ids ? K.tx.ids.length : 0,
+      knPlayed: K.kn && K.kn.ids ? playedOf(K.kn.ids) : 0, // Knobel-Labor (Abzeichen „Knobel-Profi“)
+      knN: K.kn && K.kn.ids ? K.kn.ids.length : 0,
       series: (rec.get('series') || { v: 0 }).v,
       streak: Math.max(S.streak().best, (rec.get('streak') || { v: 0 }).v),
       cards: cards.count(), epic: cards.byRarity().e.have,
@@ -376,6 +386,11 @@
     ['fahnder', '🕵️', 'Rechtschreib-Detektiv', 'Alle zehn Fertigkeiten des Fehlerfahnders geübt (je mindestens 5 Aufgaben).', (f) => f.fehPlayed >= f.fehN && f.fehN > 0],
     ['zeitreise', '⏳', 'Zeitreisender', 'Alle sechs Fertigkeiten der Zeitreise der Verben geübt (je mindestens 5 Aufgaben).', (f) => f.zeitPlayed >= f.zeitN && f.zeitN > 0],
     ['forscher', '🔬', 'Forscher-Profi', 'Alle vier Einheiten der Forscherwelt geübt (je mindestens 5 Aufgaben).', (f) => f.foPlayed >= f.foN && f.foN > 0],
+    ['markt', '🧺', 'Markthändler', 'Alle sechs Fertigkeiten des Größen-Markts geübt (je mindestens 5 Aufgaben).', (f) => f.grPlayed >= f.grN && f.grN > 0],
+    ['spalten', '⚙️', 'Rechenmeister', 'Alle sieben Fertigkeiten des Spaltenrechners geübt (je mindestens 5 Aufgaben).', (f) => f.spPlayed >= f.spN && f.spN > 0],
+    ['baecker', '🥐', 'Bäckermeister', 'Alle sechs Fertigkeiten der Bruch-Bäckerei geübt (je mindestens 5 Aufgaben).', (f) => f.brPlayed >= f.brN && f.brN > 0],
+    ['reporter', '📰', 'Reporter', 'Alle sechs Fertigkeiten des Rechen-Reporters geübt (je mindestens 5 Aufgaben).', (f) => f.txPlayed >= f.txN && f.txN > 0],
+    ['knobler', '🧪', 'Knobel-Profi', 'Alle sechs Fertigkeiten des Knobel-Labors geübt (je mindestens 5 Aufgaben).', (f) => f.knPlayed >= f.knN && f.knN > 0],
     ['run10', '🔥', 'Serie 10', '10 Aufgaben hintereinander auf Anhieb richtig.', (f) => f.series >= 10],
     ['run20', '🔥', 'Serie 20', '20 Aufgaben hintereinander auf Anhieb richtig.', (f) => f.series >= 20],
     ['run40', '🔥', 'Serie 40', '40 Aufgaben hintereinander auf Anhieb richtig.', (f) => f.series >= 40],
