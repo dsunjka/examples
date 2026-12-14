@@ -152,7 +152,7 @@
     return t;
   }
 
-  const skillName = (k) => { try { return LT.k4.dojo.byId(k).title; } catch (e) { return k; } };
+  const skillName = (k) => { const i = LT.k4.skillInfo ? LT.k4.skillInfo(k) : null; return i ? i.title : k; };
   /** Beschriftung und Einheit eines Rekord-Schlüssels. */
   UI.recordInfo = function (key) {
     if (key === 'series') return { icon: '🔥', label: 'Längste Serie richtiger Antworten', unit: 'in Folge' };
@@ -374,10 +374,28 @@
     ov.dataset.test = 'k4s-hint';
     return ov;
   };
-  /** „Lernrunde starten“ startet wirklich eine Lernrunde (das Kopfrechen-Dojo), nicht nur die Karte. */
+  /** Das Lernspiel für „Lernrunde starten“: unter den Klasse-4-Lernspielen (Aufgabenspiele mit Fertigkeiten: Kopfrechen-Dojo, Zahlen-Zeppelin)
+      zuerst das mit den meisten fälligen Wiederholungen, bei Gleichstand das weniger gespielte (so wechseln die Spiele ab); frisch: das Dojo. */
+  UI.learnGame = function () {
+    const K = LT.k4, games = LT.games || {};
+    const list = Object.keys(games).map((id) => games[id]).filter((g) => g && g.adaptive === 'k4' && g.grade === 4 && (g.kind || 'lern') === 'lern' && g.skillKeys && g.skillKeys.length
+      && (!LT.gameShown || LT.gameShown(g.id)));
+    if (!list.length) return games['kopfrechen-dojo'] ? 'kopfrechen-dojo' : null;
+    const score = (g) => {
+      let due = 0, rounds = 0;
+      try { due = g.skillKeys.filter((k) => K.due(k)).length; } catch (e) { due = 0; }
+      try { rounds = (LT.progress.game(g.id) || {}).rounds || 0; } catch (e) { rounds = 0; }
+      return { due, rounds };
+    };
+    let best = null, bs = null;
+    list.forEach((g) => { const sc = score(g); if (!best || sc.due > bs.due || (sc.due === bs.due && sc.rounds < bs.rounds)) { best = g; bs = sc; } });
+    return best.id;
+  };
+  /** „Lernrunde starten“ startet wirklich eine Lernrunde (UI.learnGame), nicht nur die Karte. */
   UI.startLearn = function () {
     const a = A();
-    if (a.startGame && LT.games && LT.games['kopfrechen-dojo']) a.startGame('kopfrechen-dojo', { from: 'home' });
+    const id = UI.learnGame();
+    if (a.startGame && id && LT.games && LT.games[id]) a.startGame(id, { from: 'home' });
     else a.showHome();
   };
   /** Mitten im Kreativspiel: das bezahlte Zeitfenster ist um und keine Marke mehr frei. Das Bild ist gespeichert; „Weiter“ gibt es nur mit dem Elternpasswort. */

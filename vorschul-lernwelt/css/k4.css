@@ -156,3 +156,9 @@ body.speech-off .btn-round.replay, body.speech-off .reise-replay, body.speech-of
 
 /* iOS-Safari: ein Eingabefeld unter -webkit-user-select: none (base.css, body) lässt sich nicht bedienen – Felder ausnehmen (Elternpasswort) */
 input, textarea, select { -webkit-user-select: text; user-select: text; }
+
+/* Kopfzeile auf schmalen Handys: lange Spieltitel („Fehlerfahnder“) brechen nicht mitten im Wort um, sondern werden etwas kleiner gesetzt;
+   Titel mit Bindestrich oder Leerzeichen dürfen weiter zweizeilig umbrechen. */
+@media (max-width: 400px) {
+  body.stage-k4 .topbar .title > span { font-size: 14px; overflow-wrap: normal; word-break: normal; hyphens: manual; }
+}

@@ -569,6 +569,23 @@
     return true;
   }
   M.codeCovers = codeCovers;
+  /** Forscher-Labor (profile.k4.fo: { Einheit: { c: [gelesene Karten], x: [geschaffte Versuche], … } }): Vereinigung der Listen. Ein beschädigter Stand (z. B. x als Objekt
+      statt Liste) verdrängt nie die gültige Liste der anderen Seite. */
+  function mergeFo(a, b) {
+    const out = {};
+    union(isObj(a) ? a : {}, isObj(b) ? b : {}).forEach((u) => {
+      const ua = isObj(a) && isObj(a[u]) ? a[u] : {}, ub = isObj(b) && isObj(b[u]) ? b[u] : {};
+      const rest = (o) => { const r = {}; Object.keys(o).forEach((k) => { if (k !== 'c' && k !== 'x') r[k] = o[k]; }); return r; };
+      const e = deep(rest(ua), rest(ub));
+      ['c', 'x'].forEach((k) => {
+        const la = Array.isArray(ua[k]) ? ua[k] : null, lb = Array.isArray(ub[k]) ? ub[k] : null;
+        if (la || lb) e[k] = deep(la || [], lb || []);
+      });
+      put(out, u, isObj(e) ? e : {});
+    });
+    return out;
+  }
+  M.fo = mergeFo;
   function mergeK4(a, b) {
     if (!isObj(a)) return clone(b);
     if (!isObj(b)) return clone(a);
@@ -583,6 +600,7 @@
     if (has(a, 'days') || has(b, 'days')) out.days = keepLast(deep(isObj(a.days) ? a.days : {}, isObj(b.days) ? b.days : {}), 21);
     if (has(a, 'ms') || has(b, 'ms')) out.ms = mergeMissions(a.ms, b.ms);
     if (has(a, 'gallery') || has(b, 'gallery')) out.gallery = mergeGallery(a.gallery, b.gallery);
+    if (has(a, 'fo') || has(b, 'fo')) out.fo = mergeFo(a.fo, b.fo);
     return out;
   }
   M.k4 = mergeK4;
@@ -982,6 +1000,17 @@
           for (const id of Object.keys(q.k4.pk.o)) {
             const have = new Set(isObj(pk.pk) && isObj(pk.pk.o) && Array.isArray(pk.pk.o[id]) ? pk.pk.o[id] : []);
             if ((Array.isArray(q.k4.pk.o[id]) ? q.k4.pk.o[id] : []).some((c) => !have.has(c))) return false;
+          }
+        }
+      }
+      if (isObj(q.k4) && isObj(q.k4.fo)) { // Forscherwelt: gelesene Karten (c) und geschaffte Versuche (x) je Einheit bleiben erhalten
+        const pf = isObj(p.k4) && isObj(p.k4.fo) ? p.k4.fo : {};
+        for (const u of Object.keys(q.k4.fo)) {
+          const qu = q.k4.fo[u], pu = isObj(pf[u]) ? pf[u] : {};
+          if (!isObj(qu)) continue;
+          for (const key of ['c', 'x']) {
+            const have = new Set(Array.isArray(pu[key]) ? pu[key] : []);
+            if ((Array.isArray(qu[key]) ? qu[key] : []).some((v) => !have.has(v))) return false;
           }
         }
       }

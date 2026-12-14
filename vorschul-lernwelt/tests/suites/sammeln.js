@@ -3,10 +3,10 @@
    Teil der Suite „klasse4“ (Job „sammeln“): node tests/smoke.js --suite=klasse4 --job=sammeln
 
    - Sticker: drei neue Themen mit je 8, Kita-Katalog und -Reihenfolge unverändert (Prüfsumme), Tempo in Klasse 4 (alle ~2 Tage einer)
-   - Karten: Katalog (42, Schema, Seltenheit), Ziehung bestimmt (Startwert), Paket öffnen (sofort gespeichert, nur einmal), Doppelte → Glanzpunkte
+   - Karten: Katalog (50, Schema, Seltenheit), Ziehung bestimmt (Startwert), Paket öffnen (sofort gespeichert, nur einmal), Doppelte → Glanzpunkte
    - Zusammenführen: Gesetze (idempotent, vertauschbar, assoziativ; 300 Zufallsstände je Feld), nie verlustbehaftet, Kerndokument, „frisch“,
      Fortschrittswert, Export/Import, Fingerabdruck ohne Lernzeit
-   - Abzeichen (20–30, aus dem Spielstand), Rekorde („Du gegen dich“), Tagesmissionen (bestimmt aus Datum + Kind, echte Ergebnisse, Lernstreifen mit Schonfrist)
+   - Abzeichen (20–40, aus dem Spielstand), Rekorde („Du gegen dich“), Tagesmissionen (bestimmt aus Datum + Kind, echte Ergebnisse, Lernstreifen mit Schonfrist)
    - Spielanteil (Spielmarken: aus/streng/locker, Elternpasswort, Nochmal, neuer Tag), Vorschule/Klasse 1 unverändert
    - Oberfläche: Weltkarte, Sammlung, Kartenpaket, Missionen, Hinweis, Rundenende, Elternbereich; Layout in sieben Größen
    ========================================================================== */
@@ -77,7 +77,7 @@ module.exports = async function sammeln(env) {
       const C = D.CARDS;
       o.n = C.length;
       o.ids = new Set(C.map((c) => c.id)).size;
-      o.schema = C.filter((c) => !/^[ntwgm]\d\d$/.test(c.id) || !D.catById(c.cat) || !D.RARITY[c.r] || !c.i || !c.t || !c.f || c.id[0] !== c.cat).map((c) => c.id);
+      o.schema = C.filter((c) => !/^[ntwgmf]\d\d$/.test(c.id) || !D.catById(c.cat) || !D.RARITY[c.r] || !c.i || !c.t || !c.f || c.id[0] !== c.cat).map((c) => c.id);
       o.rar = { g: C.filter((c) => c.r === 'g').length, s: C.filter((c) => c.r === 's').length, e: C.filter((c) => c.r === 'e').length };
       o.cats = D.CATS.map((c) => C.filter((x) => x.cat === c.id).length);
       o.len = C.filter((c) => c.f.length < 25 || c.f.length > 220 || !/[.!?…]$/.test(c.f) || c.t.length > 22).map((c) => c.id);
@@ -85,7 +85,7 @@ module.exports = async function sammeln(env) {
       o.txt = C.filter((c) => /\b(ae|oe|ue)\b|[\u0000-\u0008]|  |\s[.,!?]|([a-zäöüß])\2\2/i.test(c.f + c.t) || /pok[eé]mon|lego|disney|nintendo|youtube|tiktok/i.test(c.f + c.t)).map((c) => c.id);
       return o;
     });
-    add('Karten-Katalog: 42 Karten in 5 Reihen (8–9 je Reihe), Ids eindeutig und zur Reihe passend, Seltenheit 21/16/5, Schema vollständig', C.n === 42 && C.ids === 42 && !C.schema.length && C.rar.g === 21 && C.rar.s === 16 && C.rar.e === 5 && C.cats.every((n) => n >= 8 && n <= 9) && C.dup === 0, JSON.stringify(C));
+    add('Karten-Katalog: 50 Karten in 6 Reihen (8–9 je Reihe), Ids eindeutig und zur Reihe passend, Seltenheit 25/19/6, Schema vollständig', C.n === 50 && C.ids === 50 && !C.schema.length && C.rar.g === 25 && C.rar.s === 19 && C.rar.e === 6 && C.cats.every((n) => n >= 8 && n <= 9) && C.dup === 0, JSON.stringify(C));
     add('Karten-Katalog: Fakten 25–220 Zeichen mit Satzzeichen, Titel ≤ 22, keine Marken, keine Tippfehler-Muster (doppelte Leerzeichen, „ae/oe/ue“)', !C.len.length && !C.txt.length, JSON.stringify([C.len, C.txt]));
 
     const R = await page.evaluate(() => {
@@ -326,6 +326,10 @@ module.exports = async function sammeln(env) {
         lv8: [(k) => { k.skills = sk(1, 0, 8); }, (k) => { k.skills = sk(1, 0, 7); }],
         lv8x4: [(k) => { k.skills = sk(4, 0, 8); }, (k) => { k.skills = sk(3, 0, 8); }],
         allrounder: [(k) => { all8.forEach((a) => { k.skills[a] = { lv: 2, n: 5, ok: 3, streak: 0, t: 1 }; }); }, (k) => { all8.forEach((a, i) => { k.skills[a] = { lv: 2, n: i ? 5 : 4, ok: 3, streak: 0, t: 1 }; }); }],
+        zeppelin: [(k) => { ['strahl', 'wort', 'ordnen', 'folge', 'tafel'].forEach((a) => { k.skills[a] = { lv: 2, n: 5, ok: 3, streak: 0, t: 1 }; }); }, (k) => { ['strahl', 'wort', 'ordnen', 'folge', 'tafel'].forEach((a, i) => { k.skills[a] = { lv: 2, n: i ? 5 : 4, ok: 3, streak: 0, t: 1 }; }); }],
+        fahnder: [(k) => { ['dk', 'dehn', 'abl', 'ssz', 'gross', 'dass', 'bau', 'merk', 'rede', 'text'].forEach((a) => { k.skills[a] = { lv: 2, n: 5, ok: 3, streak: 0, t: 1 }; }); }, (k) => { ['dk', 'dehn', 'abl', 'ssz', 'gross', 'dass', 'bau', 'merk', 'rede', 'text'].forEach((a, i) => { k.skills[a] = { lv: 2, n: i ? 5 : 4, ok: 3, streak: 0, t: 1 }; }); }],
+        zeitreise: [(k) => { ['zeit', 'bild', 'stamm', 'hilf', 'trenn', 'reise'].forEach((a) => { k.skills[a] = { lv: 2, n: 5, ok: 3, streak: 0, t: 1 }; }); }, (k) => { ['zeit', 'bild', 'stamm', 'hilf', 'trenn', 'reise'].forEach((a, i) => { k.skills[a] = { lv: 2, n: i ? 5 : 4, ok: 3, streak: 0, t: 1 }; }); }],
+        forscher: [(k) => { ['f-strom', 'f-magnet', 'f-schall', 'f-wetter'].forEach((a) => { k.skills[a] = { lv: 2, n: 5, ok: 3, streak: 0, t: 1 }; }); }, (k) => { ['f-strom', 'f-magnet', 'f-schall', 'f-wetter'].forEach((a, i) => { k.skills[a] = { lv: 2, n: i ? 5 : 4, ok: 3, streak: 0, t: 1 }; }); }],
         run10: [(k) => { k.rec = { series: { v: 10, d: today() } }; }, (k) => { k.rec = { series: { v: 9, d: today() } }; }],
         run20: [(k) => { k.rec = { series: { v: 20, d: today() } }; }, (k) => { k.rec = { series: { v: 19, d: today() } }; }],
         run40: [(k) => { k.rec = { series: { v: 40, d: today() } }; }, (k) => { k.rec = { series: { v: 39, d: today() } }; }],
@@ -374,7 +378,7 @@ module.exports = async function sammeln(env) {
       o.rec = [r1.improved && r1.first, m1 === 0, r2.improved, r3.improved, r4.improved && !r4.first, msg.length, /Neuer Rekord/.test(msg[0].text) && /vorher 5/.test(msg[0].text) && /9/.test(msg[0].text), S.rec.get('series').v, S.rec.get('series').d === d, S.rec.offer('x', 0, 'x').improved, S.rec.offer('x', -3, 'x').improved];
       return o;
     });
-    add('Abzeichen: 20–30 Stück, Ids (a–z, 0–9, ≤ 12 Zeichen) eindeutig, Titel und Bedingung als Text', B.n >= 20 && B.n <= 30 && B.ids && !B.missing.length, JSON.stringify([B.n, B.ids, B.missing]));
+    add('Abzeichen: 20–40 Stück, Ids (a–z, 0–9, ≤ 12 Zeichen) eindeutig, Titel und Bedingung als Text', B.n >= 20 && B.n <= 40 && B.ids && !B.missing.length, JSON.stringify([B.n, B.ids, B.missing]));
     add('Abzeichen: jedes folgt aus dem Spielstand (erreichbar) und gilt knapp darunter noch nicht; ein frischer Stand bekommt keins', !B.badReach.length && !B.badEdge.length && B.fresh === '', JSON.stringify([B.badReach, B.badEdge, B.fresh]));
     add('Abzeichen: früheres Datum bleibt, nichts doppelt, Kartenpaket für jedes zweite (nie doppelt), Abzeichen verschwinden nie', B.keep[0] === '2020-01-01' && B.keep[1] === 'mission1,perfekt1' && B.keep[2] === 0 && B.keep[3] === 'b:1' && /b:1/.test(B.packs) && B.stay, JSON.stringify([B.keep, B.packs, B.stay]));
     add('Rekorde „Du gegen dich“: erster Wert ohne Meldung, nur ein höherer Wert ersetzt, Gleichstand behält das frühere Datum, „Neuer Rekord“ einmal je Runde mit dem Stand davor, 0 und negativ zählen nicht', B.rec[0] && B.rec[1] && !B.rec[2] && !B.rec[3] && B.rec[4] && B.rec[5] === 1 && B.rec[6] && B.rec[7] === 9 && B.rec[8] && !B.rec[9] && !B.rec[10], JSON.stringify(B.rec));
@@ -661,7 +665,7 @@ module.exports = async function sammeln(env) {
       const chips = $$('.k4s-chip'); chk(chips.length >= 9, 'Filter fehlen');
       chips.forEach((b, i) => { const r = R(b); chk(r.height >= 43.5, 'Filter ' + i + ' flach ' + Math.round(r.height)); });
       $$('.k4s-filters').forEach((f, i) => { const r = R(f); chk(r.left >= -1 && r.right <= W + 1, 'Filterzeile ' + i + ' seitlich'); });
-      const tiles = $$('.k4c'); chk(tiles.length === 42, '42 Kacheln erwartet, ' + tiles.length);
+      const tiles = $$('.k4c'); chk(tiles.length === 50, '50 Kacheln erwartet, ' + tiles.length);
       tiles.forEach((b, i) => { const r = R(b); if (r.width < 43.5 || r.height < 43.5 || r.right > W + 1 || r.left < -1) bad.push('Kachel ' + i + ' ' + Math.round(r.width) + 'x' + Math.round(r.height) + ' @' + Math.round(r.left) + '-' + Math.round(r.right)); });
       infinite($('.k4s-screen'), 'Sammlung');
       // Karte antippen

@@ -385,7 +385,7 @@ module.exports = async function profiles(env) {
     await viaReload(page, () => LT.profiles.switchTo('p1'));
     const r3 = await page.evaluate(() => ({ stars: LT.progress.profile.stars, name: LT.progress.profile.name, stickers: LT.progress.profile.stickers.length, reise: Object.keys((LT.store.get('reise', {}) || {}).done || {}).length, cards: LT.store.get('wissenKarten', null), art: LT.store.get('ausmalen-fisch', null), items: Object.keys(LT.progress.profile.items.zaehlen).length }));
     const after = await dump(page);
-    add('zurück zu p1: 209 Sterne, Sticker, Reise, Forscherbuch, Ausmalbild, Lernstand vollständig', r3.stars === 209 && r3.name === 'Max' && r3.stickers === 52 && r3.reise === 3 && r3.cards && r3.cards.tiere.length === 2 && r3.art && r3.items === 1, JSON.stringify(r3));
+    add('zurück zu p1: 209 Sterne, 54 Sticker (2 alte + 52 aus den Sternen), Reise, Forscherbuch, Ausmalbild, Lernstand vollständig', r3.stars === 209 && r3.name === 'Max' && r3.stickers === 54 && r3.reise === 3 && r3.cards && r3.cards.tiere.length === 2 && r3.art && r3.items === 1, JSON.stringify(r3));
     add('p1-Schlüssel bleiben nach Anlegen/Wechseln/Rückwechsel unpräfixiert und unverändert (außer Sticker-Abgleich ohne Inhalt)', ['reise', 'wissenKarten', 'ausmalen-fisch', 'nlHints', 'voiceName'].every((k) => after[k] === snapRaw[k]) && JSON.parse(after.profile).stars === 209, Object.keys(after).join());
     await page.context().close();
   }
