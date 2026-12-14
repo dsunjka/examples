@@ -115,6 +115,17 @@ module.exports = async function ton() {
       const r = await Promise.race([w.LT.voice.play({ h: 'x', b64: '' }, () => true), new Promise((x) => setTimeout(() => x('HÄNGT'), 3000))]);
       add('Wiedergabe einer Aufnahme kehrt bei hängendem resume() schnell mit false zurück (Rückfall auf Gerätestimme)', r === false && Date.now() - t0 < 2000, String(r) + ' ' + (Date.now() - t0) + ' ms');
     }
+    // 5b) ein noch ladendes Paket lässt den Start nicht lange stumm
+    {
+      const w = world(['js/core/sound.js', 'js/core/speech.js', 'js/core/voice.js']);
+      const V = w.LT.voice;
+      const sentence = 'Hallo, ich bin Flo.';
+      V.map = { [V.hash(V.key(sentence))]: 'haengt' };
+      V.packs.haengt = { promise: new Promise(() => {}) };
+      const t0 = Date.now();
+      const r = await Promise.race([V.find(sentence), new Promise((x) => setTimeout(() => x('HÄNGT'), 6000))]);
+      add('lädt das Aufnahmepaket noch, wartet die Suche höchstens ca. 3 s und übergibt dann an die Gerätestimme (kein 12-Sekunden-Schweigen)', r === null && Date.now() - t0 < 4500, String(r) + ' ' + (Date.now() - t0) + ' ms');
+    }
     // 6) Quelltext
     {
       const app = fs.readFileSync(path.join(ROOT, 'js/app.js'), 'utf8');
