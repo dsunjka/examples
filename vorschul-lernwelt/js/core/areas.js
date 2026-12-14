@@ -146,7 +146,7 @@
       soft: '#ffe8d6',
       hello: 'Willkommen in der Mathe-Arena! Hier trainierst du Kopfrechnen, Zahlen und Rechentricks.',
       parent:
-        'Mathematik Klasse 3/4 (LehrplanPLUS Bayern: Zahlen und Operationen, Gesetze und Strukturen): Einmaleins sicher und umgekehrt, Division mit Rest, Rechenvorteile und Rechengesetze, Überschlag und Runden, Rechnen mit Zehnern, Hundertern und Tausendern, Zahlenraum bis eine Million. Die Aufgaben passen sich Fertigkeit für Fertigkeit automatisch dem Können Ihres Kindes an (Stufen 1 bis 8).',
+        'Mathematik Klasse 3/4 (LehrplanPLUS Bayern: Zahlen und Operationen, Gesetze und Strukturen): Einmaleins sicher und umgekehrt, Division mit Rest, Rechenvorteile und Rechengesetze, Überschlag und Runden, Rechnen mit Zehnern, Hundertern und Tausendern, Zahlenraum bis eine Million, Größen und Messen (Geld, Längen, Gewichte, Hohlmaße, Zeit, auch mit Kommaschreibweise), schriftliche Rechenverfahren in Spalten (Addieren, Subtrahieren, Multiplizieren, Dividieren) mit Fehlersuche, Ziffernrätseln, Überschlag und Probe, Sachrechnen mit Textaufgaben (Frage finden, nötige und überflüssige Angaben, Rechnung wählen, Diagramme und Tabellen lesen, Überschlag, mehrschrittige Aufgaben und Rechenwege vergleichen), Knobeln und Problemlösen (Möglichkeiten zählen, Zufall und Chance, Muster und Folgen, Logik-, Waagen- und Zahlenrätsel), Brüche (Hälfte, Viertel, Dreiviertel gehören zum Lehrplan; Drittel bis Zehntel, Vergleichen, Bruchteile von Mengen und der Bruchstrahl sind ein freiwilliger Vorgriff auf die 6. Klasse). Die Aufgaben passen sich Fertigkeit für Fertigkeit automatisch dem Können Ihres Kindes an (Stufen 1 bis 8).',
       games: [],
     },
     deutsch4: {

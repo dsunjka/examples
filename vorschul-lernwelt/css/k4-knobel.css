@@ -1,0 +1,220 @@
+/* ==========================================================================
+   Knobel-Labor (Klasse 4, Mathe-Arena): ruhiges Labor – Leiste mit acht Reagenzgläsern, Aufgabenkarte (Hinweise, Zahlenfolge, Rechnung),
+   Zeichnungen (Urne, Glücksrad, Strichliste, Säulen, Baum, Figuren, Waagen, Mauer, magisches Quadrat), Antippen-Auswahl und Zuordnungstabelle.
+   Touch zuerst: Ziele ≥ 44 px, kein Hover, keine Dauer-Animation (ein Glas füllt sich nur einmal pro Aufgabe),
+   Hoch- und Querformat, über den Rahmen (.stage.scroll), nichts hängt vom Zeigergerät ab.
+   Wiederverwendet: .k4-chip, .k4-pips, .k4-q, .k4-fb, .k4-next, .k4-pad, .k4-pick (css/k4.css).
+   ========================================================================== */
+
+.kn-wrap {
+  display: grid; gap: 10px; align-content: start; justify-items: center; width: 100%; max-width: 920px; margin: auto;
+  padding: 4px 12px calc(12px + env(safe-area-inset-bottom));
+}
+.kn-main { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; width: min(100%, 620px); justify-items: center; text-align: center; }
+.kn-in { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; width: min(100%, 620px); justify-items: center; }
+.kn-main, .kn-in { min-width: 0; }
+.kn-main > *, .kn-in > * { max-width: 100%; }
+.kn-ask { font-size: clamp(1.15rem, 4.8vmin, 1.8rem); overflow-wrap: anywhere; }
+.kn-ask.is-long { font-size: clamp(1.05rem, 4.2vmin, 1.5rem); line-height: 1.3; }
+.kn-ask.is-xlong { font-size: clamp(1rem, 3.8vmin, 1.3rem); line-height: 1.3; }
+.kn-wrap.is-hint .k4-chip { display: none; }
+.kn-wrap .k4-fb { min-height: 0; text-align: left; }
+.kn-wrap .k4-fb:empty { display: none; }
+.kn-wrap.is-miss .k4-pad { display: none; }
+.kn-solve { margin: 6px 0 0; padding-left: 1.4em; font-variant-numeric: tabular-nums; }
+.kn-solve li { margin: 1px 0; }
+.kn-tipline { margin-top: 6px; font-size: 0.92em; color: var(--ink-soft, #5c6080); }
+
+/* ---------- farbige Formen im Text ---------- */
+.kn-g { font-weight: 800; }
+.kn-g0 { color: #d9483f; } .kn-g1 { color: #3a78c9; } .kn-g2 { color: #d99a00; } .kn-g3 { color: #2f9e62; }
+
+/* ---------- Labor-Leiste ---------- */
+.kn-labbar {
+  position: relative; display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 10px; width: 100%; min-height: 48px; box-sizing: border-box;
+  padding: 6px 12px; border-radius: 16px; background: #e9f4f1; border: 2px solid #c7e0d9; border-bottom-width: 4px;
+}
+.kn-title { display: inline-flex; align-items: center; gap: 6px; font-size: 0.95rem; color: var(--ink, #2b2d42); white-space: nowrap; }
+.kn-tubes { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 4px; align-items: end; }
+.kn-tube { position: relative; display: block; height: 28px; border-radius: 3px 3px 9px 9px; background: #fbfffe; border: 2px solid #9ec6bb; box-sizing: border-box; overflow: hidden; }
+.kn-tube > i { position: absolute; left: 0; right: 0; bottom: 0; height: 0; background: #52b69a; transition: height 0.5s ease; }
+.kn-tube.is-full > i { height: 72%; }
+.kn-tube.is-star > i { background: #3fa6c9; }
+.kn-tube.is-star::after { content: '★'; position: absolute; left: 50%; top: -1px; transform: translateX(-50%); font-size: 0.7rem; line-height: 1; color: #fff; text-shadow: 0 0 2px rgba(43, 45, 66, 0.5); }
+.kn-leg { font-size: 0.78rem; line-height: 1.25; font-weight: 700; color: var(--ink-soft, #5c6080); white-space: nowrap; }
+@media (prefers-reduced-motion: reduce) { .kn-tube > i { transition: none; } }
+
+/* ---------- Aufgabenkarte ---------- */
+.kn-card {
+  width: 100%; box-sizing: border-box; text-align: left; padding: 10px 14px; border-radius: 16px; background: #fbfffe; border: 2px solid #cfe3de;
+  box-shadow: var(--shadow-press, 0 2px 0 rgba(43, 45, 66, 0.12));
+}
+.kn-intro { font-weight: 800; font-size: clamp(1.02rem, 3.9vmin, 1.25rem); color: var(--ink, #2b2d42); overflow-wrap: anywhere; line-height: 1.3; }
+.kn-intro + .kn-facts, .kn-intro + .kn-hints, .kn-intro + .kn-seq, .kn-intro + .kn-eq { margin-top: 6px; padding-top: 4px; border-top: 2px solid #dcebe6; }
+.kn-facts { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
+.kn-facts li {
+  position: relative; padding: 3px 0 3px 18px; font-size: clamp(1rem, 3.9vmin, 1.25rem); line-height: 1.3; color: var(--ink, #2b2d42); font-variant-numeric: tabular-nums; overflow-wrap: anywhere;
+}
+.kn-facts li::before { content: ''; position: absolute; left: 3px; top: 0.78em; width: 7px; height: 7px; border-radius: 50%; background: var(--area, #4a90e2); }
+.kn-hints { list-style: none; counter-reset: kn; margin: 0; padding: 0; display: grid; gap: 4px; }
+.kn-hints li {
+  counter-increment: kn; position: relative; padding: 4px 8px 4px 34px; border-radius: 10px; font-size: clamp(0.98rem, 3.8vmin, 1.2rem); line-height: 1.3;
+  color: var(--ink, #2b2d42); overflow-wrap: anywhere; border: 2px solid transparent;
+}
+.kn-hints li::before {
+  content: counter(kn); position: absolute; left: 6px; top: 50%; transform: translateY(-50%); width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center;
+  font-size: 0.8rem; font-weight: 800; background: #dcebe6; color: var(--ink, #2b2d42);
+}
+.kn-hints li.is-hl { background: #fff1cc; border-color: #e8b923; }
+.kn-hints li.is-hl::before { background: #e8b923; }
+.kn-seq { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; padding: 4px 0; }
+.kn-chipnum {
+  min-width: 44px; box-sizing: border-box; padding: 6px 8px; text-align: center; border-radius: 12px; background: #e3efff; border: 2px solid #b9d3f4; font-weight: 800;
+  font-size: clamp(1.05rem, 4.2vmin, 1.4rem); font-variant-numeric: tabular-nums; color: var(--ink, #2b2d42);
+}
+.kn-chipnum.is-q { background: #fff1cc; border-color: #e8b923; border-style: dashed; color: #8a5a00; }
+.kn-eq { text-align: center; font-weight: 800; font-size: clamp(1.4rem, 6.2vmin, 2.1rem); letter-spacing: 0.04em; font-variant-numeric: tabular-nums; color: var(--ink, #2b2d42); padding: 4px 0; overflow-wrap: anywhere; }
+.kn-note { margin-top: 4px; font-size: 0.92rem; font-weight: 700; color: #8a5a00; background: #fff1cc; border-radius: 10px; padding: 3px 10px; display: inline-block; }
+
+/* ---------- Zeichnungen ---------- */
+.kn-figbox { width: 100%; box-sizing: border-box; background: #fbfffe; border: 2px solid #cfe3de; border-radius: 16px; padding: 8px 10px; }
+.kn-svg { display: block; width: 100%; max-width: 420px; height: auto; margin: 0 auto; }
+.kn-svg.kn-urn, .kn-svg.kn-wheel { max-width: 230px; }
+.kn-svg.kn-magic { max-width: 240px; }
+.kn-svg.kn-scales { max-width: 340px; }
+.kn-svg.kn-shapes { max-width: 460px; }
+.kn-svg text { font-family: inherit; }
+.kn-svg .kn-cap { font-size: 11px; font-weight: 800; fill: #2b2d42; }
+.kn-svg .kn-cat { font-size: 12px; font-weight: 700; fill: #2b2d42; }
+.kn-svg .kn-lab { font-size: 12px; font-weight: 700; fill: #2b2d42; }
+.kn-svg .kn-q { font-size: 20px; font-weight: 800; fill: #8a5a00; }
+.kn-svg .kn-num { font-size: 10px; fill: #5c6080; font-variant-numeric: tabular-nums; }
+.kn-svg .kn-num2 { font-size: 18px; font-weight: 800; fill: #2b2d42; font-variant-numeric: tabular-nums; }
+.kn-svg .kn-ax { font-size: 11px; fill: #5c6080; font-variant-numeric: tabular-nums; }
+.kn-svg .kn-bar.c0 { fill: #5b9bd5; } .kn-svg .kn-bar.c1 { fill: #e0885a; } .kn-svg .kn-bar.c2 { fill: #6fbf8e; } .kn-svg .kn-bar.c3 { fill: #b58bd6; } .kn-svg .kn-bar.c4 { fill: #e2b94a; } .kn-svg .kn-bar.c5 { fill: #d46a8c; }
+.kn-svg .tl { stroke: #2b2d42; }
+.kn-pair { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; align-items: flex-start; }
+.kn-pair > * { flex: 1 1 140px; min-width: 120px; max-width: 230px; }
+.kn-pair .kn-svg { max-width: 100%; }
+
+/* ---------- Antippen: Auswahl ---------- */
+.kn-opts { display: grid; gap: 10px; width: 100%; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.kn-opts.is-long { grid-template-columns: minmax(0, 1fr); }
+.kn-opt {
+  min-height: 56px; border: 3px solid transparent; border-radius: 16px; background: var(--card, #fff); color: var(--ink, #2b2d42); font: inherit;
+  font-size: clamp(1rem, 4vmin, 1.3rem); font-weight: 800; padding: 8px 12px; cursor: pointer; touch-action: manipulation; text-align: center; line-height: 1.25;
+  -webkit-tap-highlight-color: transparent; box-shadow: var(--shadow-press, 0 2px 0 rgba(43, 45, 66, 0.14)); font-variant-numeric: tabular-nums; overflow-wrap: anywhere;
+}
+.kn-opts.is-long .kn-opt { text-align: left; font-weight: 700; }
+.kn-opts.is-figs .kn-opt { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 8px; min-height: 76px; padding: 6px 10px; }
+.kn-opt-l { width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; background: #dcebe6; font-size: 1rem; }
+.kn-opt-fig { display: block; min-width: 0; }
+.kn-opt-fig .kn-svg { max-width: 100%; max-height: 74px; width: auto; margin: 0 auto; }
+.kn-opt:active { background: var(--area-soft, #e3efff); }
+.kn-opt.is-out { opacity: 0.45; text-decoration: line-through; }
+.kn-opt.is-right { border-color: var(--ok, #22b26b); background: #e6f7ee; opacity: 1; text-decoration: none; }
+
+/* ---------- Zuordnungstabelle (Logikrätsel) ---------- */
+.kn-gridwrap { display: grid; gap: 8px; width: 100%; justify-items: center; }
+.kn-grids { display: grid; gap: 10px; width: 100%; }
+.kn-catbox { width: 100%; box-sizing: border-box; background: #fbfffe; border: 2px solid #cfe3de; border-radius: 16px; padding: 6px 6px 8px; }
+.kn-tab { width: 100%; border-collapse: separate; border-spacing: 3px; table-layout: fixed; }
+.kn-tab caption { caption-side: top; font-weight: 800; font-size: clamp(0.95rem, 3.6vmin, 1.15rem); color: var(--ink, #2b2d42); padding-bottom: 2px; }
+.kn-corner { width: 24%; }
+.kn-item { font-size: clamp(0.72rem, 2.9vmin, 0.92rem); font-weight: 800; color: var(--ink, #2b2d42); line-height: 1.15; padding: 2px 0; overflow-wrap: anywhere; hyphens: auto; }
+.kn-who { text-align: left; font-size: clamp(0.9rem, 3.5vmin, 1.1rem); font-weight: 800; color: var(--ink, #2b2d42); padding-right: 4px; overflow-wrap: anywhere; }
+.kn-cell {
+  display: block; width: 100%; min-width: 44px; height: 46px; box-sizing: border-box; border-radius: 12px; border: 2px solid #b9d3cb; background: #ffffff; font: inherit; font-size: 1.35rem; font-weight: 800;
+  line-height: 1; color: #8a8fa8; cursor: pointer; touch-action: manipulation; -webkit-tap-highlight-color: transparent; padding: 0;
+}
+.kn-cell:active { background: var(--area-soft, #e3efff); }
+.kn-cell[data-s="1"] { background: #f1f2f7; color: #8a8fa8; }
+.kn-cell[data-s="2"] { background: #d7f1e6; border-color: #2f9e62; color: #1f7a49; font-size: 1.5rem; }
+.kn-cell.is-right { box-shadow: 0 0 0 3px #22b26b; }
+.kn-gridwrap.is-locked .kn-cell { cursor: default; }
+.kn-gridhint { font-size: 0.88rem; color: var(--ink-soft, #5c6080); text-align: center; }
+.kn-gridhint.is-ok { color: #1f7a49; font-weight: 700; }
+.kn-check {
+  min-height: 52px; min-width: 150px; border: 0; border-radius: 16px; background: var(--ok, #22b26b); color: #fff; font: inherit; font-size: 1.2rem; font-weight: 800; padding: 8px 24px;
+  cursor: pointer; touch-action: manipulation; box-shadow: var(--shadow-press, 0 3px 0 rgba(43, 45, 66, 0.2)); -webkit-tap-highlight-color: transparent;
+}
+.kn-check:disabled { background: #c9d4d0; color: #fff; box-shadow: none; cursor: default; }
+.kn-wrap.is-miss .kn-check { display: none; }
+
+/* Hochformat, Auswahl: die letzte Antwort liegt beim Scrollen ganz unten und soll mit Abstand über Flo (unten links) stehen */
+@media (orientation: portrait) { .kn-wrap.is-choice, .kn-wrap.is-grid { padding-bottom: calc(60px + env(safe-area-inset-bottom)); } }
+
+/* ---------- Querformat ---------- */
+@media (orientation: landscape) and (max-height: 820px) {
+  .kn-wrap { grid-template-columns: minmax(0, 1fr) minmax(250px, 320px); gap: 8px 20px; align-items: start; padding-top: 2px; }
+  .kn-wrap.is-grid { grid-template-columns: minmax(0, 0.85fr) minmax(0, 1fr); }
+  .kn-wrap .kn-labbar { grid-column: 1 / -1; grid-row: 1; }
+  .kn-wrap .kn-main { grid-column: 1; grid-row: 2; width: 100%; }
+  .kn-wrap .kn-in { grid-column: 2; grid-row: 2; width: 100%; align-self: start; }
+  .kn-in .k4-pad, .kn-in .k4-next { grid-column: 1; grid-row: auto; } /* die Dojo-Regeln (k4.css) setzen Spalte 2: hier gibt es nur eine */
+  .kn-wrap .k4-pad { width: 100%; }
+  .kn-opts { grid-template-columns: minmax(0, 1fr); }
+  .kn-opts.is-figs { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .kn-ask { padding: 8px 14px; }
+}
+@media (orientation: portrait) and (max-height: 900px) {
+  .kn-wrap.is-pad .kn-labbar { display: none; } /* mit Zahlenblock braucht die Aufgabe den Platz; oben zeigt die Kopfleiste den Fortschritt */
+}
+@media (orientation: portrait) and (max-height: 720px) {
+  .kn-wrap { gap: 6px; }
+  .kn-labbar { min-height: 40px; padding: 4px 10px; }
+  .kn-tube { height: 22px; }
+  .kn-wrap.is-hint .kn-labbar { display: none; }
+}
+@media (orientation: landscape) and (max-height: 430px) {
+  .kn-wrap { gap: 4px 16px; padding-top: 0; padding-bottom: 4px; }
+  .kn-main, .kn-in { gap: 6px; }
+  .kn-labbar { min-height: 32px; padding: 2px 10px; border-radius: 12px; }
+  .kn-tube { height: 16px; border-width: 1px; }
+  .kn-leg { display: none; }
+  .kn-wrap.is-hint .kn-labbar, .kn-wrap.is-pad .kn-labbar { display: none; }
+  .kn-main > .k4-chip { order: -2; }
+  .kn-wrap.has-fig .kn-ask { order: -1; } /* mit Zeichnung zuerst die Frage, dann die Daten: so bleibt sie ohne Scrollen sichtbar */
+  .kn-ask { font-size: clamp(1.05rem, 6.6vh, 1.5rem); padding: 5px 10px; border-radius: 14px; }
+  .kn-ask.is-long { font-size: clamp(0.98rem, 5.8vh, 1.25rem); }
+  .kn-ask.is-xlong { font-size: clamp(0.92rem, 5vh, 1.1rem); }
+  .kn-card { padding: 6px 10px; }
+  .kn-intro { font-size: 1rem; }
+  .kn-facts li, .kn-hints li { font-size: clamp(0.9rem, 5.2vh, 1.05rem); padding-top: 1px; padding-bottom: 1px; }
+  .kn-hints li { padding-left: 32px; }
+  .kn-opt { min-height: 48px; }
+  .kn-opts.is-figs .kn-opt { min-height: 60px; }
+  .kn-opt-fig .kn-svg { max-height: 52px; }
+  .kn-svg { max-width: 340px; }
+  .kn-svg.kn-urn, .kn-svg.kn-wheel { max-width: 170px; }
+  .kn-figbox { padding: 6px 6px; }
+  .kn-wrap { grid-template-columns: minmax(0, 1fr) minmax(200px, 240px); }
+  .kn-wrap.is-grid { grid-template-columns: minmax(0, 0.85fr) minmax(0, 1fr); }
+  .kn-cell { height: 44px; }
+  .kn-gridhint { display: none; }
+  .kn-chipnum { padding: 3px 6px; min-width: 40px; }
+  .kn-pick .k4-skills { grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); }
+  .kn-pick .k4-skill { min-height: 80px; }
+  .kn-pick .k4-mix { min-height: 52px; }
+}
+/* sehr flache Querformate (iPhone quer in Safari mit Leiste, 320–360 px hoch): der Kopf weicht, Frage und Bedienung haben Vorrang */
+@media (orientation: landscape) and (max-height: 360px) {
+  .kn-labbar { display: none; }
+  .k4-chip { font-size: 0.8rem; }
+  .kn-ask { font-size: clamp(0.95rem, 5.6vh, 1.2rem); }
+  .kn-ask.is-long, .kn-ask.is-xlong { font-size: clamp(0.9rem, 5vh, 1.1rem); }
+}
+
+/* Auswahl: unten Platz, damit die letzte Karte beim Scrollen über Flo (unten links) steht */
+.kn-pick { padding-bottom: calc(124px + env(safe-area-inset-bottom)); }
+@media (orientation: landscape) { .kn-pick { padding-bottom: calc(16px + env(safe-area-inset-bottom)); } }
+
+@media (max-width: 380px) {
+  .kn-title b { display: none; }
+  .kn-item { font-size: 0.7rem; }
+  .kn-corner { width: 22%; }
+}
+
+/* Mehrere Antwortfelder (z. B. Magisches Quadrat mit fünf Feldern): nie schmaler als 44 px, sonst brechen sie in eine zweite Reihe um */
+.kn-in .k4-fields { flex-wrap: wrap; gap: 6px; }
+.kn-in .k4-field { flex: 1 1 44px; min-width: 44px; }

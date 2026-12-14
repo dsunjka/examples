@@ -4,6 +4,9 @@
    Hoch- und Querformat. Die Klassen .k4-* stehen außerhalb von body.stage-k4 (Spiel auch per Link/Test).
    ========================================================================== */
 
+/* kurze Beruhigungszeit nach dem Aufbau einer Aufgabe (K.settle): Doppeltippen auf die Vorgängerantwort trifft nicht die neue Aufgabe */
+.k4-settling, .k4-settling * { pointer-events: none; }
+
 /* ---------- Ruhiger Look der Lernstufe ---------- */
 body.stage-k4 .mascot { width: clamp(52px, 8vmin, 72px); height: clamp(52px, 8vmin, 72px); opacity: 0.92; }
 body.stage-k4 .mascot.big { width: clamp(72px, 12vmin, 110px); height: clamp(72px, 12vmin, 110px); }
