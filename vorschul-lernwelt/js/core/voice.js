@@ -270,7 +270,11 @@
     const ctx = LT.sfx.context();
     if (!ctx) return false;
     try {
-      if (ctx.state === 'suspended') await ctx.resume().catch(() => {});
+      // resume() kann auf iOS ohne Geste ewig offen bleiben: nie darauf warten (sonst hängt das Vorlesen), notfalls Gerätestimme
+      if (ctx.state !== 'running') {
+        await Promise.race([ctx.resume().catch(() => {}), new Promise((r) => setTimeout(r, 700))]);
+        if (ctx.state !== 'running') return false;
+      }
       let buf = decoded.get(clip.h);
       if (!buf) {
         buf = await decode(ctx, b64ToBuffer(clip.b64));

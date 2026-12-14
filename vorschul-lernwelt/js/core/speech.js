@@ -199,17 +199,25 @@
     emit('end', '');
   };
 
-  /** Muss einmal durch eine Nutzeraktion ausgelöst werden (iOS/Safari). */
-  S.unlock = function () {
-    if (!S.supported || S._unlocked) return;
+  /** Stimme freigeschaltet? (ohne Sprachausgabe gibt es nichts freizuschalten) */
+  S.unlocked = !S.supported;
+  /** Muss durch eine ECHTE Nutzeraktion ausgelöst werden (iOS/Safari: click, touchend; pointerdown zählt bei Touch nicht).
+      Wird von LT.sfx bei jeder Geste aufgerufen, bis es geklappt hat – ein früher Fehlversuch darf die Stimme nicht dauerhaft „freigeschaltet“ melden. */
+  S.unlock = function (ev) {
+    if (!S.supported) return;
+    if (ev && ev.type === 'pointerdown') return;
+    if (S.unlocked) return;
+    S.unlocked = true;
     S._unlocked = true;
     try {
       const u = new SpeechSynthesisUtterance(' ');
       u.volume = 0;
       synth.speak(u);
-    } catch (e) { /* ignore */ }
+    } catch (e) { S.unlocked = false; }
     loadVoices();
   };
+  /** Nach Hintergrund/Anruf: bei der nächsten Geste noch einmal freischalten (kostet nur eine stumme Äußerung). */
+  S.relock = function () { if (S.supported && S.unlocked) S.unlocked = false; };
 
   LT.speech = S;
 })();
