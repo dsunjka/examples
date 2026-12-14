@@ -71,6 +71,19 @@
   K.level = (key) => U.clamp(Math.round(K.get(key).lv) || 1, 1, K.MAX_LEVEL);
   K.skills = () => root().skills;
 
+  /* Verzeichnis der Fertigkeiten der Lernspiele (Titel und Symbol für Missionen, Rekorde und den Elternbereich). Das Kopfrechen-Dojo und das
+     Code-Labor haben eigene Verzeichnisse (K.dojo.byId, K.code.SKILL_INFO); weitere Lernspiele melden ihre Fertigkeiten mit
+     K.registerSkills(spielId, [{ id, title, icon }]). */
+  K.skillMeta = {};
+  K.registerSkills = function (gameId, list) { list.forEach((s) => { K.skillMeta[s.id] = { id: s.id, title: s.title, icon: s.icon, game: gameId }; }); };
+  K.skillInfo = function (key) {
+    if (has(K.skillMeta, key)) return K.skillMeta[key];
+    try { const d = K.dojo && K.dojo.byId(key); if (d) return d; } catch (e) { /* kein Dojo */ }
+    return (K.code && K.code.SKILL_INFO && K.code.SKILL_INFO[key]) || null;
+  };
+  /** Fertigkeiten aller Lernspiele (Dojo und angemeldete; das Code-Labor ist ein Spiel und zählt nicht dazu). */
+  K.learnSkillIds = () => (K.dojo && K.dojo.ids ? K.dojo.ids.slice() : []).concat(Object.keys(K.skillMeta));
+
   /**
    * Ergebnis einer Aufgabe melden (ok = auf Anhieb richtig). problem = { k, p } (Art + Parameter), damit eine
    * Fehlaufgabe morgen wiederkommt; wird eine fällige Aufgabe richtig gelöst, entfällt sie.

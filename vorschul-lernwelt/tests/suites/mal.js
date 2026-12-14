@@ -55,13 +55,13 @@ module.exports = async function mal(env) {
       o.index = ['k4-mal.css', '_mal.js', 'rechne-male-motive.js', 'rechne-male-logik.js', 'rechne-male.js', 'spiegel-atelier.js'].map((f) => new RegExp('(src|href)="[^"]*' + f.replace('.', '\\.') + '"').test(html));
       o.charset = /<script charset="utf-8" src="js\/games\/klasse4\/spiegel-atelier\.js">/.test(html) && /<script charset="utf-8" src="js\/games\/klasse4\/rechne-male-motive\.js">/.test(html);
       o.order = [html.indexOf('klasse4/_mal.js') > html.indexOf('klasse4/kopfrechen-dojo.js'), html.indexOf('rechne-male-logik.js') > html.indexOf('rechne-male-motive.js'), html.indexOf('rechne-male.js') > html.indexOf('rechne-male-logik.js'), html.indexOf('werkstatt/_shared.js') < html.indexOf('rechne-male.js')];
-      o.sw = /lernwelt-v19/.test(await (await fetch('sw.js')).text());
+      o.sw = /lernwelt-v\d+/.test(await (await fetch('sw.js')).text());
       return o;
     });
     add('Spiele angemeldet: Bereich Malwerkstatt, kreativ, frei (type free), Klasse 4 (grade 4, nur Lernstufe klasse4), mit Elterntext; im Bereich eingetragen', JSON.stringify(R.def) === JSON.stringify([['werkstatt', 'kreativ', 'free', 4, 'klasse4', true, true, 1], ['werkstatt', 'kreativ', 'free', 4, 'klasse4', true, true, 1]]) && R.area.includes('rechne-male') && R.area.includes('spiegel-atelier'), JSON.stringify([R.def, R.area]));
     add('Lernstufen-Filter: in Klasse 4 sichtbar und frei (Regel U8), in Klasse 1 und Vorschule unsichtbar; Malwerkstatt zeigt in Klasse 4 Ausmalen und beide', R.shown.k4.join() === 'ausmalen,rechne-male,spiegel-atelier' && R.shown.k1.every((x) => !x) && R.shown.v.every((x) => !x) && R.open.every(Boolean), JSON.stringify([R.shown, R.open]));
     add('Ausmalbilder für Kleinere unverändert: 10 Bilder, kein grade, Art kreativ', R.ausmalen[0] === 10 && R.ausmalen[1] === 'flo,haus,auto,blume,fisch,rakete,dino,schmetterling,schiff,regenbogen' && R.ausmalen[2] && R.ausmalen[3] === 'kreativ', JSON.stringify(R.ausmalen));
-    add('Dateien: in index.html (Stylesheet, Skripte in der richtigen Reihenfolge, charset utf-8; der Service Worker liest sie von dort, CACHE-Name unverändert v19), ohne :hover, ohne Doppelklick/Maus-Ereignisse, ohne endlose Animationen, ohne Modellnamen, keine „ue/ae“-Ersatzschreibung', R.index.every(Boolean) && R.charset && R.order.every(Boolean) && R.sw && Object.values(R.files).every((f) => !f.hover && !f.dbl && !f.infinite && !f.model && !f.umlaut), JSON.stringify([R.index, R.charset, R.order, R.sw, R.files]));
+    add('Dateien: in index.html (Stylesheet, Skripte in der richtigen Reihenfolge, charset utf-8; der Service Worker liest sie von dort, CACHE-Name mit Versionsnummer), ohne :hover, ohne Doppelklick/Maus-Ereignisse, ohne endlose Animationen, ohne Modellnamen, keine „ue/ae“-Ersatzschreibung', R.index.every(Boolean) && R.charset && R.order.every(Boolean) && R.sw && Object.values(R.files).every((f) => !f.hover && !f.dbl && !f.infinite && !f.model && !f.umlaut), JSON.stringify([R.index, R.charset, R.order, R.sw, R.files]));
     add('Motive: mindestens 10', R.motifs >= 10, String(R.motifs));
     await page.context().close();
   });

@@ -380,11 +380,11 @@
   let overGrace = 0;
   function enforceInGame() {
     const cur = LT.engine && LT.engine.current;
-    const open = cur && cur.def && cur.def.type !== 'tasks' && !cur.finished && !cur.aborted;
+    const open = cur && cur.def && (cur.def.type !== 'tasks' || cur.freePhase) && !cur.finished && !cur.aborted; // freePhase: Aufgabenspiel in einer freien Phase ohne Rundenende (Forscherwelt: Karten lesen und Versuche, siehe forscher4.js)
     const limit = limitReached();
     if (!open || !(limit || breakDue)) { overGrace = 0; if (!limit) remainingHint(); return; }
     overGrace++;
-    if (overGrace === 1) LT.ui.toast(limit ? 'Gleich ist Schluss für heute. Mach in Ruhe fertig, dein Bild bleibt gespeichert.' : 'Gleich kommt eine kleine Pause. Mach in Ruhe fertig.', 6000, { say: false });
+    if (overGrace === 1) LT.ui.toast(limit ? 'Gleich ist Schluss für heute. Mach in Ruhe fertig, dein Fortschritt bleibt gespeichert.' : 'Gleich kommt eine kleine Pause. Mach in Ruhe fertig.', 6000, { say: false });
     if (overGrace < Math.max(1, A.graceSeconds)) return;
     overGrace = 0;
     if (limit) A.showLimit();
@@ -791,9 +791,9 @@
   function hasBook() {
     return !!(LT.wissen && typeof LT.wissen.showBook === 'function');
   }
-  /** Forscherbuch-Knopf auf der Weltkarte: Forscherwelt offen (Kita/Klasse 1) bzw. Forscher-Labor offen (Klasse 4). */
+  /** Forscherbuch-Knopf auf der Weltkarte: nur mit der Forscherwelt (Kita/Klasse 1). In Klasse 4 gibt es das Forscher-Labor (Forscher-Heft im Spiel), der Knopf würde dort in eine Sackgasse führen und die 3D-Karte verengen. */
   function bookVisible() {
-    return hasBook() && (islandState('wissen') === 'open' || (!!LT.areaById('sach4') && islandState('sach4') === 'open'));
+    return hasBook() && islandState('wissen') === 'open';
   }
   function openBook(onBack) {
     if (!hasBook()) return;
@@ -1255,7 +1255,7 @@
     LT.ui.setMascot({ big: false });
     LT.ui.onMascotTap = () => LT.speech.say(a.hello + ' Tippe auf ein Spiel!');
 
-    if ((areaId === 'wissen' || areaId === 'sach4') && hasBook()) {
+    if (areaId === 'wissen' && hasBook()) {
       content.appendChild(
         el('div.area-book-row',
           LT.ui.button('Mein Forscherbuch', () => openBook(() => A.showArea(areaId)), { icon: '📚', cls: 'btn-primary', big: true })
@@ -1726,7 +1726,7 @@
         );
         if (g.adaptive === 'k4' && LT.k4 && LT.k4.dojo && g.skillKeys) {
           table.appendChild(el('tr.p-items-row', el('td', { colSpan: 6 }, el('div.p-items', g.skillKeys.map((k) => {
-            const sk = LT.k4.get(k), def = (() => { try { return LT.k4.dojo.byId(k); } catch (e) { return null; } })() || (LT.k4.code && LT.k4.code.SKILL_INFO && LT.k4.code.SKILL_INFO[k]) || { icon: '📘', title: String(k) };
+            const sk = LT.k4.get(k), def = (LT.k4.skillInfo && LT.k4.skillInfo(k)) || { icon: '📘', title: String(k) };
             return el('span', el('b', `${def.icon} ${def.title}: `), `Stufe ${LT.k4.level(k)} von 8` + (sk.n ? ` (${sk.n} Aufgaben, ${Math.round((100 * sk.ok) / sk.n)} % auf Anhieb)` : ', noch nicht gespielt'));
           })))));
         }

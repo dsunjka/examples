@@ -1,8 +1,8 @@
 /* ==========================================================================
    Forscher-Album (Klasse 4): die Sammelkarten – von Hand geschriebene Wissens- und Rekord-Karten.
 
-   42 Karten in 5 Reihen (Natur & Tiere 9, Technik & Erfinder 8, Weltall 8, Geschichte 8, Mathe & Zahlen 9),
-   Seltenheit g = gewöhnlich (21), s = selten (16), e = episch (5).
+   50 Karten in 6 Reihen (Natur & Tiere 9, Technik & Erfinder 8, Weltall 8, Geschichte 8, Mathe & Zahlen 9, Forscher-Labor 8),
+   Seltenheit g = gewöhnlich (25), s = selten (19), e = episch (6).
    Jede Karte hat GENAU EINEN verlässlich richtigen Fakt in einem bis zwei Sätzen, passend für Kinder der Jahrgangsstufe 3/4 in Bayern.
    Regeln beim Schreiben: nur Aussagen, die in jedem Schulbuch und Lexikon so stehen; Zahlen lieber gerundet („etwa“, „über“, „fast“);
    keine umstrittenen Rekorde; keine Marken und Lizenzfiguren. Änderungen: tests/suites/klasse4.js prüft Anzahl, Schema und Seltenheit.
@@ -19,6 +19,7 @@
     { id: 'w', title: 'Weltall', icon: '🪐' },
     { id: 'g', title: 'Geschichte', icon: '🏺' },
     { id: 'm', title: 'Mathe & Zahlen', icon: '🔢' },
+    { id: 'f', title: 'Forscher-Labor', icon: '🧪' },
   ];
   const RARITY = {
     g: { id: 'g', title: 'gewöhnlich', weight: 70, shine: 1 },
@@ -75,6 +76,15 @@
     ['m07', 's', '🏛️', 'Römische Zahlen', 'In römischen Zahlen steht V für 5, X für 10, L für 50, C für 100, D für 500 und M für 1000.'],
     ['m08', 's', '🌻', 'Fibonacci', 'In der Fibonacci-Folge ist jede Zahl die Summe der beiden davor: 1, 1, 2, 3, 5, 8, 13, 21 …'],
     ['m09', 'e', '🧮', 'Der kleine Gauß', 'Der Sage nach rechnete der junge Carl Friedrich Gauß die Zahlen von 1 bis 100 blitzschnell zusammen. Das Ergebnis ist 5050.'],
+    // ---- Forscher-Labor (Forscherwelt: Strom, Magnet, Schall, Wetter & Erdachse; js/games/klasse4/forscher-daten.js) ----
+    ['f01', 'g', '⚡', 'Stromkreis', 'Eine Lampe leuchtet nur in einem geschlossenen Stromkreis. Quelle, Leitungen und Verbraucher müssen einen Kreis bilden. Ist er irgendwo unterbrochen, fließt kein Strom.'],
+    ['f02', 'g', '🧲', 'Magnetpole', 'Jeder Magnet hat einen Nordpol und einen Südpol. Ungleiche Pole ziehen sich an, gleiche Pole stoßen sich ab. Teilt man einen Magneten, hat jedes Stück wieder zwei Pole.'],
+    ['f03', 'g', '🔔', 'Schall', 'Schall entsteht durch Schwingungen und braucht einen Stoff, in dem er sich ausbreiten kann. Im leeren Raum, zum Beispiel im Weltall, gibt es keinen Schall.'],
+    ['f04', 'g', '🌦️', 'Jahreszeiten', 'Die Jahreszeiten entstehen, weil die Erdachse um 23,4 Grad geneigt ist. Nicht der Abstand zur Sonne macht sie: Im Januar ist die Erde der Sonne sogar etwas näher als im Juli.'],
+    ['f05', 's', '🔌', 'Leiter', 'Alle Metalle leiten den Strom, aber auch Graphit (die Bleistiftmine) und Salzwasser. Kunststoff, Gummi, Glas und trockenes Holz sind Nichtleiter.'],
+    ['f06', 's', '🌀', 'Magnetfeld', 'Um jeden Magneten gibt es ein unsichtbares Magnetfeld. Eisenfeilspäne machen es sichtbar: Sie ordnen sich in Linien an. An den Polen ist es am stärksten.'],
+    ['f07', 's', '📣', 'Echo', 'Schall legt in der Luft etwa 340 Meter pro Sekunde zurück. Kommt dein Echo nach 2 Sekunden zurück, ist die Wand etwa 340 Meter entfernt.'],
+    ['f08', 'e', '⛈️', 'Blitz und Donner', 'Zähle die Sekunden zwischen Blitz und Donner: Je 3 Sekunden sind etwa 1 Kilometer bis zum Gewitter. Das Licht ist fast sofort da, der Schall braucht länger.'],
   ];
 
   const CARDS = RAW.map(([id, r, i, t, f]) => ({ id, cat: id[0], r, i, t, f }));

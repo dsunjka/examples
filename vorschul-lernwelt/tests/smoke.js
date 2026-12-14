@@ -16,7 +16,9 @@
 
    Suiten: games (jedes Spiel auf jeder Stufe), app (Menüs, Reise, Kino,
    Forscherbuch, Elternbereich), data, unit, storage, klasse4 (Lesekind: Lernstufe,
-   Passwort, Zeit, Dojo, Layout iPad/iPhone), embed, layout, voice,
+   Passwort, Zeit, Dojo, Sammeln, Malen, Code-Labor, Zahlen-Zeppelin, Fehlerfahnder,
+   Zeitreise der Verben, Forscherwelt, Layout iPad/iPhone; die Jobs der Spiele einzeln:
+   --suite=klasse4 --job=zeppelin-logik,fehler-spielen,zeit-layout2,forscher-welt …), embed, layout, voice,
    3d (3D-Welt mit ?test&3d=1, siehe tests/suites/checks.js).
    --app wird noch akzeptiert (alter Aufruf).
 

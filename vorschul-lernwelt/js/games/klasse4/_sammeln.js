@@ -116,6 +116,18 @@
     const e = isObj(k.pk) && isObj(k.pk.e) ? k.pk.e : {}, o = isObj(k.pk) && isObj(k.pk.o) ? k.pk.o : {};
     return Object.keys(e).filter((id) => !Object.prototype.hasOwnProperty.call(o, id)).sort((a, b) => num(e[a]) - num(e[b]) || (a < b ? -1 : 1));
   };
+  /** Eine bestimmte Karte als Belohnung ins Album legen (Forscherwelt: js/games/klasse4/forscher4.js). Ist sie schon da, passiert nichts (gleiche Karte nie doppelt aus dieser Quelle). → true, wenn neu. */
+  cards.award = function (id, why) {
+    const c = D().byId(id);
+    if (!c) return false;
+    const owned = sub(root(), 'cards');
+    if (num(owned[id]) >= 1) return false;
+    owned[id] = 1;
+    say('card', c.i, why || `Neue Karte: ${c.t}`);
+    check();
+    save();
+    return true;
+  };
   /** Ein Paket verdienen. Gleiche Anlass-Id (z. B. 'm:2026-05-01') gibt es nur einmal – auch über zwei Geräte hinweg. */
   cards.grant = function (id, why) {
     const k = root();
@@ -135,7 +147,7 @@
     for (let i = 0; i < S.CFG.PACK_SIZE; i++) {
       const roll = rnd() * 100;
       const r = roll < R.e.weight ? 'e' : roll < R.e.weight + R.s.weight ? 's' : 'g';
-      const pool = D().CARDS.filter((c) => c.r === r && picks.indexOf(c.id) < 0);
+      const pool = D().CARDS.filter((c) => c.r === r && picks.indexOf(c.id) < 0 && !/^f\d+$/.test(c.id)); // die Forscherkarten gibt es nur im Forscher-Labor (cards.award), nicht aus Paketen
       const fresh = pool.filter((c) => !(num(owned[c.id]) >= 1));
       const from = fresh.length && rnd() < S.CFG.PICK_FRESH ? fresh : pool;
       picks.push(from[Math.floor(rnd() * from.length)].id);
@@ -324,6 +336,8 @@
     const ids = K.dojo && K.dojo.ids ? K.dojo.ids : Object.keys(isObj(sk) ? sk : {});
     return ids.filter((id) => isObj(sk) && isObj(sk[id]) && num(sk[id].n) >= 5).length;
   };
+  /** Wie viele Fertigkeiten einer Fertigkeitenliste (z. B. des Zahlen-Zeppelins) mindestens 5 Aufgaben haben. */
+  const playedOf = (ids) => { const sk = peek().skills; return ids.filter((id) => isObj(sk) && isObj(sk[id]) && num(sk[id].n) >= 5).length; };
   const facts = () => {
     const rows = skillRows();
     const mx = (r) => Math.max(num(r.mx), num(r.lv));
@@ -334,6 +348,14 @@
       lv8: rows.filter((r) => mx(r) >= 8).length,
       played: dojoPlayed(), // nur die Fertigkeiten des Kopfrechen-Dojos („Allrounder“); Code-Labor-Fertigkeiten zählen hier nicht mit
       dojoN,
+      zepPlayed: K.zep && K.zep.ids ? playedOf(K.zep.ids) : 0, // Zahlen-Zeppelin (Abzeichen „Luftschiffer“)
+      zepN: K.zep && K.zep.ids ? K.zep.ids.length : 0,
+      fehPlayed: K.fehler && K.fehler.ids ? playedOf(K.fehler.ids) : 0, // Fehlerfahnder (Abzeichen „Fehlerfahnder“)
+      fehN: K.fehler && K.fehler.ids ? K.fehler.ids.length : 0,
+      zeitPlayed: K.zeit && K.zeit.ids ? playedOf(K.zeit.ids) : 0, // Zeitreise der Verben (Abzeichen „Zeitreisender“)
+      zeitN: K.zeit && K.zeit.ids ? K.zeit.ids.length : 0,
+      foPlayed: K.fo && K.fo.ids ? playedOf(K.fo.ids) : 0, // Forscherwelt (Abzeichen „Forscher-Profi“)
+      foN: K.fo && K.fo.ids ? K.fo.ids.length : 0,
       series: (rec.get('series') || { v: 0 }).v,
       streak: Math.max(S.streak().best, (rec.get('streak') || { v: 0 }).v),
       cards: cards.count(), epic: cards.byRarity().e.have,
@@ -350,6 +372,10 @@
     ['lv8', '🏔️', 'Höchste Stufe', 'In einer Fertigkeit Stufe 8 erreicht.', (f) => f.lv >= 8],
     ['lv8x4', '🏆', 'Vier Gipfel', 'In vier Fertigkeiten Stufe 8 erreicht.', (f) => f.lv8 >= 4],
     ['allrounder', '🧩', 'Allrounder', 'Alle Fertigkeiten des Kopfrechen-Dojos geübt (je mindestens 5 Aufgaben).', (f) => f.played >= f.dojoN && f.dojoN > 0],
+    ['zeppelin', '🎈', 'Luftschiffer', 'Alle fünf Fertigkeiten des Zahlen-Zeppelins geübt (je mindestens 5 Aufgaben).', (f) => f.zepPlayed >= f.zepN && f.zepN > 0],
+    ['fahnder', '🕵️', 'Rechtschreib-Detektiv', 'Alle zehn Fertigkeiten des Fehlerfahnders geübt (je mindestens 5 Aufgaben).', (f) => f.fehPlayed >= f.fehN && f.fehN > 0],
+    ['zeitreise', '⏳', 'Zeitreisender', 'Alle sechs Fertigkeiten der Zeitreise der Verben geübt (je mindestens 5 Aufgaben).', (f) => f.zeitPlayed >= f.zeitN && f.zeitN > 0],
+    ['forscher', '🔬', 'Forscher-Profi', 'Alle vier Einheiten der Forscherwelt geübt (je mindestens 5 Aufgaben).', (f) => f.foPlayed >= f.foN && f.foN > 0],
     ['run10', '🔥', 'Serie 10', '10 Aufgaben hintereinander auf Anhieb richtig.', (f) => f.series >= 10],
     ['run20', '🔥', 'Serie 20', '20 Aufgaben hintereinander auf Anhieb richtig.', (f) => f.series >= 20],
     ['run40', '🔥', 'Serie 40', '40 Aufgaben hintereinander auf Anhieb richtig.', (f) => f.series >= 40],
@@ -406,9 +432,9 @@
     { t: 'mix', n: 3, icon: '🧩', title: 'Vielseitig', desc: 'Übe 3 verschiedene Fertigkeiten.' },
     { t: 'rounds', n: 2, icon: '🔁', title: 'Doppelrunde', desc: 'Spiele 2 Lernrunden.' },
   ];
-  const skillTitle = (k) => { try { return K.dojo.byId(k).title; } catch (e) { return String(k); } };
-  const skillIcon = (k) => { try { return K.dojo.byId(k).icon; } catch (e) { return '📘'; } };
-  const skillKeys = () => (K.dojo && K.dojo.ids ? K.dojo.ids.slice() : Object.keys(peek().skills || {}));
+  const skillTitle = (k) => { const i = K.skillInfo ? K.skillInfo(k) : null; return i ? i.title : String(k); };
+  const skillIcon = (k) => { const i = K.skillInfo ? K.skillInfo(k) : null; return i ? i.icon : '📘'; };
+  const skillKeys = () => (K.learnSkillIds ? K.learnSkillIds() : K.dojo && K.dojo.ids ? K.dojo.ids.slice() : Object.keys(peek().skills || {}));
   /** Anzahl heute fälliger Wiederholungsaufgaben (alle Fertigkeiten). */
   ms.dueCount = function (now = Date.now()) {
     const s = peek().skills;
@@ -421,7 +447,7 @@
     if (!keys.length) return null;
     const s = peek().skills || {};
     const played = keys.filter((k) => isObj(s[k]) && num(s[k].n) >= 3);
-    if (!played.length) return keys[Math.floor(S.rng(key + '|' + day + '|b')() * keys.length)];
+    if (!played.length) { const dj = K.dojo && K.dojo.ids ? K.dojo.ids : keys; return dj[Math.floor(S.rng(key + '|' + day + '|b')() * dj.length)]; } // ohne Daten: eine Fertigkeit des Dojos
     const lv = (k) => Math.round(num(s[k].lv)) || 1;
     const rate = (k) => (num(s[k].n) ? num(s[k].ok) / num(s[k].n) : 1);
     played.sort((a, b) => lv(a) - lv(b) || rate(a) - rate(b) || (a < b ? -1 : 1));
@@ -445,7 +471,7 @@
   ms.describe = function (def, slot) {
     if (!def) return { icon: '❔', title: '', desc: '' };
     switch (def.t) {
-      case 'rev': return { icon: '🔄', title: 'Auffrischer', desc: `Wiederhole ${def.n} ${def.n === 1 ? 'Aufgabe' : 'Aufgaben'} von früheren Fehlern („Gemischt“ im Kopfrechen-Dojo bringt sie zuerst).` };
+      case 'rev': return { icon: '🔄', title: 'Auffrischer', desc: `Wiederhole ${def.n} ${def.n === 1 ? 'Aufgabe' : 'Aufgaben'} von früheren Fehlern („Gemischt“ in einem Lernspiel bringt sie zuerst).` };
       case 'round': return { icon: '📘', title: 'Lernrunde', desc: 'Schließe eine Lernrunde ab. Es sind keine Fehler zum Wiederholen fällig.' };
       case 'skill': return { icon: skillIcon(def.k), title: 'Stärken', desc: `Löse ${def.n} Aufgaben in „${skillTitle(def.k)}“ – hier ist noch am meisten Luft nach oben.` };
       default: { const p = POOL_C.find((x) => x.t === def.t); return p ? { icon: p.icon, title: p.title, desc: p.desc.replace(/\d+/, String(def.n)) } : { icon: '✏️', title: 'Üben', desc: `Löse ${def.n} Aufgaben.` }; }

@@ -69,7 +69,7 @@ module.exports = async function code(env) {
       const at = (f) => html.indexOf(f);
       o.order = [at('klasse4/code-core.js') < at('klasse4/code-gen.js'), at('klasse4/code-gen.js') < at('klasse4/code-levels.js'), at('klasse4/code-levels.js') < at('klasse4/code-view.js'), at('klasse4/code-view.js') < at('klasse4/code-3d.js'),
         at('klasse4/code-3d.js') < at('klasse4/code-labor.js'), at('klasse4/_k4.js') < at('klasse4/code-core.js'), at('core/areas.js') < at('klasse4/code-labor.js')];
-      o.sw = /lernwelt-v19/.test(await (await fetch('sw.js')).text());
+      o.sw = /lernwelt-v\d+/.test(await (await fetch('sw.js')).text());
       o.tueftler3d = !!(LT.w3d && LT.w3d.islandBuilders ? LT.w3d.islandBuilders.tueftler : true);
       o.camp = LT.k4.code.CAMPAIGN.length;
       return o;
@@ -78,7 +78,7 @@ module.exports = async function code(env) {
       JSON.stringify(R.def) === JSON.stringify(['tueftler', 'spiel', 'tasks', 4, 'klasse4', true, true, 8, 3, 'k4', 'code-seq,code-loop,code-if,code-func']), JSON.stringify(R.def));
     add('Insel Tüftler: Klasse 4, nur Lernstufe klasse4, enthält das Spiel, Titel und Zeichen', !!R.area && R.area[0] === 4 && R.area[1] === 'klasse4' && R.area[2] === 'code-labor' && /Tüftler/.test(R.area[3]) && R.area[4], JSON.stringify(R.area));
     add('Lernstufen-Filter: in Klasse 4 sichtbar und frei, in Klasse 1 und Vorschule unsichtbar', R.shown.k4.join() === 'code-labor' && !R.shown.k1 && !R.shown.v && !R.shown.areaK1 && R.open, JSON.stringify(R.shown));
-    add('Dateien: in index.html (Stylesheet und Skripte in der richtigen Reihenfolge, charset utf-8; Service Worker liest sie von dort, CACHE-Name unverändert v19), ohne :hover, Doppelklick/Maus-Ereignisse, endlose Animationen, Modellnamen, „ue/ae“-Ersatzschreibung',
+    add('Dateien: in index.html (Stylesheet und Skripte in der richtigen Reihenfolge, charset utf-8; Service Worker liest sie von dort, CACHE-Name mit Versionsnummer), ohne :hover, Doppelklick/Maus-Ereignisse, endlose Animationen, Modellnamen, „ue/ae“-Ersatzschreibung',
       R.index.every(Boolean) && R.charset && R.order.every(Boolean) && R.sw && Object.values(R.files).every((f) => !f.hover && !f.dbl && !f.infinite && !f.model && !f.umlaut), JSON.stringify([R.index, R.charset, R.order, R.sw, R.files]));
     add('Kampagne: 36 Level geladen', R.camp === 36, String(R.camp));
     await page.context().close();

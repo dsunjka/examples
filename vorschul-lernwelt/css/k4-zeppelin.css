@@ -1,0 +1,237 @@
+/* ==========================================================================
+   Zahlen-Zeppelin (Klasse 4, Mathe-Arena): ruhiger Himmelsstreifen mit Luftschiff, Zahlenstrahl, Antippen-Bausteine.
+   Touch zuerst: Ziele ≥ 44 px, kein Hover, keine Dauer-Animation (das Luftschiff gleitet nur einmal pro Aufgabe weiter),
+   Hoch- und Querformat, 100dvh über den Rahmen (.stage.scroll), nichts hängt vom Zeigergerät ab.
+   Wiederverwendet: .k4-chip, .k4-pips, .k4-q, .k4-fb, .k4-next, .k4-pad, .k4-pick (css/k4.css).
+   ========================================================================== */
+
+.zp-wrap {
+  display: grid; gap: 10px; align-content: start; justify-items: center; width: 100%; max-width: 920px; margin: auto;
+  padding: 4px 12px calc(12px + env(safe-area-inset-bottom));
+}
+.zp-main { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; width: min(100%, 600px); justify-items: center; text-align: center; }
+.zp-in { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; width: min(100%, 600px); justify-items: center; }
+.zp-main, .zp-in { min-width: 0; }
+.zp-main > *, .zp-in > * { max-width: 100%; }
+.zp-q { font-size: clamp(1.25rem, 5.2vmin, 2.1rem); }
+.zp-q.is-long { font-size: clamp(1.15rem, 4.6vmin, 1.8rem); }
+.zp-q.is-xlong { font-size: clamp(1.05rem, 4vmin, 1.5rem); line-height: 1.3; }
+.zp-wrap.is-hint .k4-chip { display: none; }
+.zp-wrap .k4-fb { min-height: 0; }
+.zp-wrap .k4-fb:empty { display: none; }
+/* sichtbares Leerzeichen in Zahlwörtern („␣“) */
+.zp-sp { display: inline-block; width: 0.6em; height: 0.45em; margin: 0 0.15em; vertical-align: -0.05em; border: 2px solid var(--ink-soft, #5c6080); border-top: 0; border-radius: 0 0 3px 3px; }
+.zp-wrap.is-miss .k4-pad { display: none; }
+.zp-wrap.is-miss .zp-hint { display: none; }
+
+/* ---------- Himmel ---------- */
+.zp-sky {
+  position: relative; width: 100%; height: 66px; overflow: hidden; border-radius: 18px;
+  background: linear-gradient(180deg, #cfe6fb 0%, #eaf4ff 70%, #f6fbff 100%);
+}
+.zp-sky > svg { position: absolute; left: 0; bottom: 0; width: 100%; height: 55%; }
+.zp-hill-b { fill: #b9dcc0; }
+.zp-hill-f { fill: #9fcfae; }
+.zp-cloud { position: absolute; height: 10px; border-radius: 999px; background: rgba(255, 255, 255, 0.85); }
+.zp-cloud.c1 { left: 14%; top: 16%; width: 38px; }
+.zp-cloud.c2 { left: 66%; top: 30%; width: 28px; }
+.zp-ship {
+  position: absolute; width: 56px; height: 24px; margin-left: -28px; transition: left 0.9s ease, bottom 0.9s ease;
+}
+.zp-ship svg { display: block; width: 100%; height: 100%; }
+.zp-hull { fill: #f4f1ea; stroke: #8a8fa8; stroke-width: 1.2; }
+.zp-fin { fill: #e3a3a3; stroke: #8a8fa8; stroke-width: 1; }
+.zp-band { fill: none; stroke: #c9cde0; stroke-width: 1.4; }
+.zp-gon { fill: #b98a5a; }
+.zp-prop { fill: #8a8fa8; }
+.zp-leg {
+  position: absolute; right: 8px; top: 4px; font-size: 0.78rem; font-weight: 700; color: var(--ink-soft, #5c6080);
+  background: rgba(255, 255, 255, 0.7); border-radius: 999px; padding: 1px 8px;
+}
+@media (prefers-reduced-motion: reduce) { .zp-ship { transition: none; } }
+
+/* ---------- Zahlenstrahl ---------- */
+.zp-line {
+  position: relative; width: 100%; max-width: 640px; height: 96px; margin: 0 auto; -webkit-user-select: none; user-select: none;
+  -webkit-touch-callout: none; touch-action: pan-y; -webkit-tap-highlight-color: transparent;
+}
+.zp-line.is-pos { cursor: pointer; }
+.zp-line.is-locked { cursor: default; }
+.zp-track { position: absolute; left: 34px; right: 34px; top: 0; bottom: 0; }
+.zp-base { position: absolute; left: -10px; right: -10px; top: 52px; height: 4px; border-radius: 2px; background: var(--ink-soft, #5c6080); }
+.zp-tick { position: absolute; top: 47px; width: 2px; height: 14px; margin-left: -1px; background: var(--ink-soft, #5c6080); }
+.zp-tick.is-major { top: 42px; width: 3px; height: 24px; margin-left: -1.5px; background: var(--ink, #2b2d42); }
+.zp-lab {
+  position: absolute; top: 70px; transform: translateX(-50%); font-size: clamp(0.68rem, 3.1vw, 0.8rem); letter-spacing: -0.01em; font-weight: 700; white-space: nowrap;
+  color: var(--ink, #2b2d42); font-variant-numeric: tabular-nums;
+}
+.zp-mark { position: absolute; top: 2px; width: 44px; height: 50px; margin-left: -22px; pointer-events: none; }
+.zp-mark[hidden] { display: none; }
+.zp-pin {
+  position: absolute; left: 2px; top: 0; width: 40px; height: 40px; border-radius: 50%; background: var(--area, #4a90e2);
+  box-shadow: 0 2px 0 rgba(43, 45, 66, 0.2);
+}
+.zp-pin::before { content: ''; position: absolute; left: 14px; top: 14px; width: 12px; height: 12px; border-radius: 50%; background: #fff; }
+.zp-pin::after {
+  content: ''; position: absolute; left: 12px; top: 36px; border: 8px solid transparent; border-top: 11px solid var(--area, #4a90e2); border-bottom: 0;
+}
+.zp-mark.is-solution .zp-pin { background: var(--ok, #22b26b); }
+.zp-mark.is-solution .zp-pin::after { border-top-color: var(--ok, #22b26b); }
+.zp-arrow { position: absolute; top: 2px; width: 44px; height: 50px; margin-left: -22px; display: grid; justify-items: center; align-content: start; pointer-events: none; }
+.zp-arrow-q {
+  display: grid; place-items: center; width: 38px; height: 34px; border-radius: 12px; background: var(--sand, #fff4dc); border: 2px solid var(--ink, #2b2d42);
+  font-weight: 800; font-size: 1.1rem; color: var(--ink, #2b2d42);
+}
+.zp-arrow-head { width: 0; height: 0; border: 8px solid transparent; border-top: 11px solid var(--ink, #2b2d42); border-bottom: 0; }
+.zp-hint { font-size: 0.9rem; color: var(--ink-soft, #5c6080); line-height: 1.3; }
+.zp-actions { display: flex; gap: 10px; align-items: center; justify-content: center; width: 100%; }
+.zp-go, .zp-nudge {
+  min-height: 52px; border: 0; border-radius: 16px; font: inherit; font-weight: 800; cursor: pointer; touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent; background: var(--ok, #22b26b); color: #fff; font-size: 1.2rem; min-width: 150px;
+  box-shadow: var(--shadow-press, 0 2px 0 rgba(43, 45, 66, 0.14));
+}
+.zp-go:disabled { background: var(--line, #e4e7f2); color: var(--ink-soft, #5c6080); box-shadow: none; cursor: default; }
+.zp-nudge { min-width: 56px; width: 56px; background: var(--card, #fff); color: var(--ink, #2b2d42); font-size: 1.3rem; }
+.zp-nudge:disabled { opacity: 0.5; }
+.zp-nudge:active { background: var(--area-soft, #e3efff); }
+
+/* ---------- Antwortauswahl ---------- */
+.zp-opts { display: grid; gap: 10px; width: 100%; grid-template-columns: repeat(auto-fit, minmax(min(100%, 250px), 1fr)); }
+.zp-opts.is-nums { grid-template-columns: repeat(2, 1fr); }
+.zp-opt {
+  min-height: 60px; border: 3px solid transparent; border-radius: 16px; background: var(--card, #fff); color: var(--ink, #2b2d42); font: inherit;
+  font-size: clamp(1.1rem, 4.4vmin, 1.5rem); font-weight: 800; padding: 8px 10px; cursor: pointer; touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent; box-shadow: var(--shadow-press, 0 2px 0 rgba(43, 45, 66, 0.14)); font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+.zp-opts.is-words .zp-opt { font-size: clamp(1rem, 3.9vmin, 1.3rem); font-weight: 700; }
+.zp-opt:active { background: var(--area-soft, #e3efff); }
+.zp-opt.is-out { opacity: 0.45; text-decoration: line-through; }
+.zp-opt.is-right { border-color: var(--ok, #22b26b); background: #e6f7ee; opacity: 1; text-decoration: none; }
+
+/* ---------- Ordnen (Antippen) ---------- */
+.zp-sort { display: grid; gap: 10px; width: 100%; }
+.zp-cap { display: flex; align-items: center; gap: 8px; font-size: 0.85rem; font-weight: 700; color: var(--ink-soft, #5c6080); }
+.zp-cap-line { flex: 1; height: 2px; background: var(--line, #e4e7f2); }
+.zp-slots { display: grid; grid-template-columns: repeat(var(--n, 3), minmax(0, 1fr)); gap: 6px; width: 100%; }
+@media (max-width: 440px) {
+  .zp-slots[data-n='4'] { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .zp-slots[data-n='5'] { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+.zp-tiles { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; width: 100%; }
+.zp-slot, .zp-tile {
+  min-height: 52px; border-radius: 14px; font: inherit; font-weight: 800; font-size: clamp(0.92rem, 3.7vw, 1.3rem); color: var(--ink, #2b2d42);
+  cursor: pointer; touch-action: manipulation; -webkit-tap-highlight-color: transparent; font-variant-numeric: tabular-nums; padding: 4px 2px;
+}
+.zp-slot { min-width: 0; border: 3px dashed var(--line, #d2d6e8); background: transparent; color: var(--ink-soft, #8a8fa8); }
+.zp-slot.is-filled { border-style: solid; border-color: var(--area, #4a90e2); background: var(--area-soft, #e3efff); color: var(--ink, #2b2d42); }
+.zp-tile { flex: 1 1 88px; min-width: 88px; max-width: 150px; border: 0; background: var(--card, #fff); box-shadow: var(--shadow-press, 0 2px 0 rgba(43, 45, 66, 0.14)); }
+.zp-tile.is-used { opacity: 0.3; box-shadow: none; }
+.zp-sort.is-locked .zp-slot { cursor: default; }
+
+/* ---------- Vergleichen ---------- */
+.zp-cmpbox { display: flex; align-items: center; justify-content: center; gap: 10px; width: 100%; }
+.zp-term {
+  background: var(--card, #fff); border-radius: 16px; padding: 10px 12px; font-weight: 800; font-variant-numeric: tabular-nums; color: var(--ink, #2b2d42);
+  box-shadow: var(--shadow-press, 0 2px 0 rgba(43, 45, 66, 0.14)); overflow-wrap: anywhere; font-size: clamp(1.05rem, 4.2vmin, 1.7rem);
+}
+.zp-cmpbox .zp-term { flex: 1 1 0; min-width: 0; }
+.zp-sym { flex: 0 0 auto; min-width: 2ch; font-size: clamp(1.6rem, 6vmin, 2.4rem); font-weight: 800; color: var(--area, #4a90e2); }
+.zp-signs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; width: 100%; }
+.zp-sign {
+  display: grid; justify-items: center; align-content: center; gap: 0; min-height: 64px; border: 3px solid transparent; border-radius: 16px; background: var(--card, #fff);
+  color: var(--ink, #2b2d42); font: inherit; cursor: pointer; touch-action: manipulation; -webkit-tap-highlight-color: transparent;
+  box-shadow: var(--shadow-press, 0 2px 0 rgba(43, 45, 66, 0.14));
+}
+.zp-sign b { font-size: 1.9rem; line-height: 1.1; }
+.zp-sign small { font-size: 0.8rem; color: var(--ink-soft, #5c6080); }
+.zp-sign:active { background: var(--area-soft, #e3efff); }
+.zp-sign.is-out { opacity: 0.4; }
+.zp-sign.is-right { border-color: var(--ok, #22b26b); background: #e6f7ee; opacity: 1; }
+
+/* ---------- Karten antippen ---------- */
+.zp-chipbox { display: grid; gap: 10px; width: 100%; }
+.zp-chips { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
+.zp-chip {
+  min-height: 48px; min-width: 56px; border: 3px solid transparent; border-radius: 14px; background: var(--card, #fff); color: var(--ink, #2b2d42); font: inherit;
+  font-weight: 800; font-size: clamp(1rem, 3.9vmin, 1.3rem); padding: 4px 12px; cursor: pointer; touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent; box-shadow: var(--shadow-press, 0 2px 0 rgba(43, 45, 66, 0.14)); font-variant-numeric: tabular-nums;
+}
+.zp-chip.is-on { border-color: var(--area, #4a90e2); background: var(--area-soft, #e3efff); }
+.zp-chip.is-right { border-color: var(--ok, #22b26b); background: #e6f7ee; }
+
+/* ---------- Stellenwerttafel und Zahlenfolge (nur Anzeige) ---------- */
+.zp-tafel { display: grid; width: min(100%, 460px); border-radius: 14px; overflow: hidden; border: 2px solid var(--line, #d2d6e8); background: var(--card, #fff); }
+.zp-trow { display: grid; grid-template-columns: repeat(var(--cols, 6), 1fr); }
+.zp-trow.is-head { background: var(--area-soft, #e3efff); font-size: 0.85rem; font-weight: 700; color: var(--ink-soft, #5c6080); }
+.zp-tcell { display: grid; place-items: center; min-height: 44px; border-left: 1px solid var(--line, #d2d6e8); font-weight: 800; font-size: clamp(1.15rem, 4.6vmin, 1.7rem); color: var(--ink, #2b2d42); }
+.zp-trow.is-head .zp-tcell { min-height: 34px; font-size: 0.85rem; }
+.zp-tcell:first-child { border-left: 0; }
+.zp-tcell.is-empty { background: repeating-linear-gradient(135deg, transparent 0 6px, rgba(138, 143, 168, 0.12) 6px 8px); }
+.zp-seq { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; width: 100%; }
+.zp-seq .zp-term { min-width: 56px; padding: 8px 10px; font-size: clamp(1rem, 3.8vmin, 1.4rem); }
+.zp-term.is-gap { background: transparent; box-shadow: none; border: 3px dashed var(--area, #4a90e2); color: var(--area, #4a90e2); }
+
+/* ---------- Querformat ---------- */
+@media (orientation: landscape) and (max-height: 820px) {
+  .zp-wrap.is-pad { grid-template-columns: 1fr minmax(240px, 300px); gap: 8px 20px; align-items: start; padding-top: 2px; }
+  .zp-wrap.is-pad .zp-sky { grid-column: 1 / -1; }
+  .zp-wrap.is-pad .zp-main { grid-column: 1; width: 100%; }
+  .zp-wrap.is-pad .zp-in { grid-column: 2; grid-row: 2; width: 100%; align-self: start; }
+  .zp-in .k4-pad, .zp-in .k4-next { grid-column: 1; grid-row: auto; } /* die Dojo-Regeln (k4.css) setzen Spalte 2: hier gibt es nur eine */
+  .zp-wrap.is-pad .k4-pad { width: 100%; }
+  .zp-sky { height: 54px; }
+  .zp-q { padding: 8px 14px; }
+}
+@media (orientation: portrait) and (max-height: 720px) {
+  .zp-wrap { gap: 6px; }
+  .zp-sky { height: 46px; }
+  .zp-ship { width: 44px; height: 19px; margin-left: -22px; }
+  .zp-wrap.is-hint .zp-sky { display: none; }
+  .zp-line { height: 88px; }
+}
+@media (orientation: landscape) and (max-height: 430px) {
+  .zp-wrap { gap: 4px 16px; padding-top: 0; padding-bottom: 4px; }
+  .zp-main, .zp-in { gap: 6px; }
+  .zp-sky { height: 30px; border-radius: 12px; }
+  .zp-ship { width: 34px; height: 15px; margin-left: -17px; }
+  .zp-leg { font-size: 0.7rem; top: 2px; padding: 0 6px; }
+  .zp-cloud { display: none; }
+  .zp-wrap.is-hint .zp-sky { display: none; }
+  .zp-q { font-size: clamp(1.1rem, 7vh, 1.6rem); padding: 5px 10px; border-radius: 14px; }
+  .zp-q.is-long { font-size: clamp(1rem, 6vh, 1.3rem); }
+  .zp-q.is-xlong { font-size: clamp(0.95rem, 5vh, 1.15rem); }
+  .zp-line { height: 84px; }
+  .zp-hint { display: none; }
+  .zp-wrap.is-pad .zp-sky { height: 26px; }
+  .zp-opt { min-height: 48px; }
+  .zp-sign { min-height: 52px; }
+  .zp-sign b { font-size: 1.5rem; }
+  .zp-go, .zp-nudge { min-height: 48px; }
+  .zp-tile, .zp-slot { min-height: 46px; }
+  .zp-tcell { min-height: 40px; }
+}
+/* Querformat mit Zahlenblock: der Strahl bekommt die schmale Spalte; Ränder und Beschriftung enger, damit die Teilstriche ≥ 24 px auseinander liegen */
+@media (orientation: landscape) and (max-height: 430px) {
+  .zp-wrap.is-pad { grid-template-columns: 1fr minmax(220px, 270px); }
+  .zp-wrap.is-pad .zp-track { left: 19px; right: 19px; }
+  .zp-wrap.is-pad .zp-lab { font-size: 0.66rem; letter-spacing: -0.02em; }
+  .zp-pick .k4-skills { grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); }
+  .zp-pick .k4-skill { min-height: 80px; }
+  .zp-pick .k4-mix { min-height: 52px; }
+}
+/* sehr flache Querformate (iPhone quer in Safari mit Leiste, 320–360 px hoch): der Himmel weicht, Frage und Bedienung haben Vorrang (der Fortschritt steht auch oben in der Leiste) */
+@media (orientation: landscape) and (max-height: 360px) {
+  .zp-sky { display: none; }
+  .k4-chip { font-size: 0.8rem; }
+}
+
+/* Auswahl: unten Platz, damit die letzte Karte beim Scrollen über Flo (unten links) steht */
+.zp-pick { padding-bottom: calc(124px + env(safe-area-inset-bottom)); }
+@media (orientation: landscape) { .zp-pick { padding-bottom: calc(16px + env(safe-area-inset-bottom)); } }
+
+/* schmale Bühnen (Handy quer): die Zahlen in Plätzen und Karten etwas kleiner, damit sechsstellige Zahlen mit Punkt in fünf Plätze passen */
+@media (max-width: 720px) {
+  .zp-slot, .zp-tile { font-size: clamp(0.88rem, 3.7vw, 1rem); }
+  .zp-slot { border-width: 2px; padding-left: 0; padding-right: 0; }
+}
