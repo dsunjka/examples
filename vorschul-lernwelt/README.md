@@ -392,7 +392,7 @@ beim Anlegen) und ändert die App spürbar:
   (`LT.k4.dojo`: `gen`, `build`, `solve`, `check`, `metric`); `node tests/lint-k4.js` prüft sie ohne die ganze Suite.
 - **Bekannte Grenzen:** Safari auf iPad/iPhone wurde **nicht** geprüft (kein Gerät, keine WebKit-Engine in den Tests; nur Chromium): Layout, Zahlenblock, Passwortfeld und Stimme sind
   nach den bekannten iOS-Fallen gebaut (`-webkit-user-select` ausgenommen für Eingabefelder, Schrift ≥ 16 px, `dvh`, `touch-action: manipulation`, Sprechen erst nach Tipp, Stimmenliste
-  asynchron, `visibilitychange`/`pagehide` sichern), aber nicht auf echten Geräten gesehen. Die Stimme des Geräts ist je nach iOS-Version unterschiedlich gut. Deutsch 4 hat den Fehlerfahnder und die Zeitreise der Verben, Mathe 4 den Zahlen-Zeppelin (3D: Wahrzeichen der Rechenschule mit kreisendem Luftschiff) den Größen-Markt (3D: kleiner Marktstand), den Spaltenrechner (3D: kleine Rechenmaschine) und die Bruch-Bäckerei (3D: kleines Backhäuschen), Sachunterricht 4 die Forscherwelt (alle siehe unten).
+  asynchron, `visibilitychange`/`pagehide` sichern), aber nicht auf echten Geräten gesehen. Die Stimme des Geräts ist je nach iOS-Version unterschiedlich gut. Deutsch 4 hat den Fehlerfahnder, die Zeitreise der Verben, die Satz-Werkstatt (3D: kleine Werkbank mit Satz-Bausteinen) und das Lese-Labor (3D: Leselampe auf Büchern), Mathe 4 den Zahlen-Zeppelin (3D: Wahrzeichen der Rechenschule mit kreisendem Luftschiff) den Größen-Markt (3D: kleiner Marktstand), den Spaltenrechner (3D: kleine Rechenmaschine) und die Bruch-Bäckerei (3D: kleines Backhäuschen), Sachunterricht 4 die Forscherwelt (alle siehe unten).
   Das Elternpasswort steht im Quelltext (Kindersicherung, kein Schutz gegen Erwachsene oder Technikkundige).
   Weitere bekannte Grenzen der Kindersicherung (so gewollt oder nicht ohne Konto/Server lösbar):
   - **Ohne gespeicherte Daten** (privater Tab, gelöschte Website-Daten, anderer Home-Bildschirm-Speicher) legt die Tochter über „Los geht’s“ ein neues Kind **ohne Passwort** an und bekommt
@@ -761,6 +761,86 @@ Spiel: `zeitreise` (Insel `deutsch4`, `grade: 4`, nur Lernstufe `klasse4`, Art L
 - **Bekannte Grenzen / nicht geprüft:**
   - Nur in Chromium (Playwright) geprüft; **kein echtes Safari/WebKit, kein iPad/iPhone**, die Gerätestimme wurde nicht gehört. Verbformen sind maschinell (Regelkonjugator, zweite Liste, Wiktionary) abgeglichen; eine Durchsicht durch eine Lehrkraft steht aus.
   - Die Wahlfrage „Welches Verb ist trennbar?“ in Stufe 1 nutzt nur elf regelmäßige, leichte Verben (vorher auch starke); Satzrahmen sagen „zu Besuch“ statt „zu uns“. Nicht gefragt: Verben, bei denen der Duden zwei Formen kennt oder die Hilfsverbwahl regional wechselt; Plusquamperfekt, Konjunktiv, Passiv. Die 3D-Zeitmaschine wurde nur im Bild geprüft (Chromium/Software-GL).
+
+### 🧱 Satz-Werkstatt in Klasse 4 (Sprach-Werkstatt; `js/games/klasse4/satz-daten.js`, `satz-tasks.js`, `satzglieder.js`, `css/k4-satz.css`, `js/world3d/islands/satzwerkstatt.js`)
+
+Lernspiel `satzwerkstatt` (Klasse 4, `adaptive:'k4'`, 8 Stufen, 8 Sätze je Runde, ohne Demo, Insel `deutsch4`). Thema nach LehrplanPLUS Bayern D 3/4 („Sprache und Sprachgebrauch untersuchen“: Satzarten, Satzglieder durch Umstellen,
+Subjekt, Prädikat, Satzergänzungen/Objekte, Orts- und Zeitangaben). Sieben Fertigkeiten (Schlüssel `sg…`, je 8 Stufen): ❓ `sgart` Satzarten (Satzzeichen, Satzart, welcher Satz), 🔀 `sgumstell` Umstellprobe (Anzahl der Satzglieder, Wörter
+zusammen an den Satzanfang, richtig umgestellter Satz, Satzglieder durch Verbinden abgrenzen), 🧑 `sgsubj` Subjekt, 🏃 `sgprae` Prädikat (auch zweiteilig), 🎁 `sgobj` Objekte (Dativ-/Akkusativobjekt), 🧭 `sgadv` Orts- und Zeitangaben,
+🔎 `sgfrage` Satzglieder erfragen (Wer oder was? Wem? Wen oder was? Wo? Wann? Was tut …?).
+
+- **Bedienung (nur Antippen):** Satzglieder als Bausteine antippen, Wörter antippen + „Prüfen“, Wörter zu Satzgliedern verbinden + „Prüfen“, Antwort wählen. **Vor der Antwort sind alle Bausteine gleich** (keine Rollenfarbe verrät etwas); erst danach zeigt
+  die Werkstatt jedes Satzglied farbig **mit Namen** (nie nur Farbe). Fehler 1 → Tipp „So geht’s“ (verrät die Lösung nicht), Fehler 2 → „Die Lösung“ mit der Regel + „Weiter“; richtige Antworten zeigen die Regel. Fachwörter doppelt, wie in Bayern üblich
+  (Subjekt/Satzgegenstand, Prädikat/Satzaussage, Dativobjekt/Wem-Ergänzung/3. Fall, Akkusativobjekt/Wen-oder-was-Ergänzung/4. Fall). Fehlaufgaben kommen morgen wieder („Wiederholung von gestern“), `K.settle` gegen Doppeltippen, neue Aufgabe beginnt oben.
+- **Inhalt – Entscheidungen:** nur Orts- und Zeitangaben als Adverbiale; kein Genitiv-/Präpositionalobjekt, kein Prädikativ (sein/werden/bleiben), keine Raumergänzungs-Verben, keine Nebensätze, **kein Ausrufesatz** (Aufforderung nur als du-Befehl,
+  immer mit „!“; Satzzeichen-Aufgaben bieten genau zwei Zeichen an). Keine n-Deklination („den Jungen“), Fürwörter als Objekt nur mich/dich/ihn und mir/dir/ihm ohne Angaben im Satz. „Satzklammer“ steht nur als Zusatzwort neben „zweiteiliges Prädikat“
+  (der Begriff ist laut Quellen eher Stoff der Klassen 5/6; der Lehrplan 3/4 nennt ihn nicht). Perfekt mit „sein“ nur bei eindeutigen Verben; `gehören` im Perfekt ausgeschlossen (Verwechslung mit „hören“).
+- **Prüfstrategie:** Sätze entstehen regelbasiert aus handgeschriebenen Bausteinen (72 Nomen mit Artikel/Mehrzahl, 14 Namen, 81 Satzrahmen, 26 Orts-, 26 Zeitangaben, Verbtabelle `verben-daten.js`). **Jeder Satz muss genau eine Rollenlesart haben**
+  (auch mit Subjekt vorn; Namen/Fürwörter, gleichlautende Fürwörter „sie/ihr“ und Verbformen wie „er schickt/ihr schickt“ sind berücksichtigt). Der **unabhängige Prüfer** `tests/lib/satz-regeln.js` (eigene Wortliste, eigene Beugung, eigene Valenztabelle,
+  eigener Satzanalysator mit allen Lesarten, eigene Regel für natürliche Wortstellung) bestimmt jede Antwort aus dem fertigen Satz neu und muss die gespeicherte als einzige gültige finden; `tests/lint-satz.js` (auch allein: `node tests/lint-satz.js 300`),
+  `tests/lib/satz-props.js`. Schwierigkeit je Fertigkeit: Spearman ≥ 0,75 (gemessen 0,88 bis 1,0), kein Rückgang über 1, Spanne ≥ 2,5, ≥ 15 verschiedene Aufgaben je Stufe. Gegenprobe: eingebaute Fehler (Antwort vertauscht, Wort fehlt/zu viel,
+  Grenze gekippt, Rollen/Wörter vertauscht) werden alle gefunden.
+- **Einbindung:** Insel `deutsch4` (3D: kleine **Werkbank** mit vier bunten Satz-Bausteinen, ein Mesh ohne Bewegung; Test „[frei]“ prüft auch die Eckpunkte des zusammengefassten Gitters); Abzeichen **Satzbaumeister** (alle sieben Fertigkeiten je ≥ 5 Aufgaben).
+  Die Prüfgrenze für die Abzeichen-Zahl in `tests/suites/sammeln.js` wurde von 40 auf 60 angehoben. Missionen, Sammelkarten, „Lernrunde starten“ und Elternbereich kennen die Fertigkeiten über `K.registerSkills`. CSS-Klassen beginnen mit `sg-`.
+  `sw.js` bleibt auf `lernwelt-v22` (Dateiliste kommt aus `index.html`).
+- **Tests:** Jobs `satz-logik`, `satz-spielen`, `satz-welt`, `satz-layout0` … `-layout6` (Suite `klasse4`, `tests/suites/satz.js`): Quelltext, Anmeldung (keine doppelten Schlüssel), Daten, über 1 000 Aufgaben je Fertigkeit im Browser erzeugt und vom
+  unabhängigen Prüfer gelöst, Gegenproben, Tipps ohne Lösung, Durchspielen aller 22 Aufgabenarten (richtig / Tipp / Lösung / Fehler gemerkt), Beruhigungszeit, Anfang oben, Wiederholung, Runde, Zeitlimit, 2D/3D-Insel, Layout in sieben Größen
+  (375×667, 390×844, 844×390, 844×340, 667×320, 768×1024, 1024×768; je Aufgabenart am Anfang, nach Tipp und nach Lösung). Bilder zum Ansehen: `SATZ_SHOTS=<Ordner> node tests/smoke.js --suite=klasse4 --job=satz-layout0`.
+- **Bekannte Grenzen / nicht geprüft:**
+  - Nur in Chromium (Playwright) geprüft; **kein echtes Safari/WebKit, kein iPad/iPhone**, die Gerätestimme wurde nicht gehört.
+  - Satzsinn und Wortwahl sind regelbasiert (Whitelists für Eigenschaftswörter, Ortsgruppen je Verb); einzelne Sätze können dennoch ungewöhnlich klingen. Eine Lehrkraft sollte Stichproben lesen.
+  - Eine Nominalgruppe mit anschließender Orts-/Zeitangabe („den Lehrer in der Küche“) könnte theoretisch als Gruppe mit Attribut gelesen werden; der Erzeuger bietet solche Zusammenfassungen nie als Falschantwort an. Dass das zweite Verbteil ans Satzende gehört, wird vorausgesetzt.
+  - Alles Fachliche stammt aus Lehrplan und Schulmaterial (LehrplanPLUS Bayern, Duden Grundschulgrammatik, studyflix, lernhelfer, Persen, Raabe); Quellen und Entscheidungen stehen im Arbeitsblatt des Laufs, nicht im Repo.
+
+### 📖 Lese-Labor in Klasse 4 (Sprach-Werkstatt; `js/games/klasse4/lese-texte.js`, `lese-tasks.js`, `lese-labor.js`, `css/k4-lese.css`, `js/world3d/islands/leselampe.js`)
+
+Lernspiel `lese-labor` (Klasse 4, `adaptive:'k4'`, 8 Stufen, 8 Aufgaben je Runde, ohne Demo, Insel `deutsch4`). Thema nach LehrplanPLUS Bayern D 3/4, Lernbereich „Lesen – mit Texten und weiteren Medien umgehen“.
+Eine Aufgabe = ein Text (30 bis 182 Wörter) und **eine** Frage; der Text bleibt dabei sichtbar (eigener Rahmen mit eigenem Scroll, Rand „▾ weiter unten“). Danach kann (bis zu dreimal) eine weitere Frage zum **selben** Text folgen.
+Sieben Fertigkeiten (Schlüssel `ls…`, je 8 Stufen): 🔍 `lsinfo` Informationen finden, 📌 `lsbeleg` Die Stelle finden („Tippe den Satz, der es verrät“), 🕵️ `lsschluss` Zwischen den Zeilen (Schlüsse ziehen),
+💬 `lswort` Wörter erschließen, 🔢 `lsfolge` Reihenfolge, 🏷️ `lstitel` Überschriften (Titel, Zwischenüberschrift, Hauptaussage), 📚 `lssorte` Textsorten (Erzählung, Sachtext, Gedicht, Beschreibung, Anleitung, Brief/E-Mail).
+
+- **Bedienung (nur Antippen, kein Tastenfeld):** Antwort wählen, einen Satz im Text antippen + „Prüfen“, Schritte der Reihe nach antippen + „Prüfen“. Hochformat: Text oben, Frage und Antworten darunter; Querformat: links der Text, rechts Frage und Antworten
+  (beide Spalten scrollen für sich; bei sehr niedrigen Bildschirmen entfällt der Streifen mit der Stufe). Schrift im Text ≥ 17 px, Ziele ≥ 44 px, keine Dauer-Animation, kein Hover. Der Text wird nicht vorgelesen (es geht ums Lesen); die Frage lässt sich auf Tipp vorlesen.
+- **Fehlerführung:** Fehler 1 → „So geht’s“ und der **Absatz mit der Belegstelle wird markiert** (der Text springt dorthin, „Schau in Absatz 2“), die Lösung wird nicht gezeigt. Fehler 2 → „Die Lösung“ mit der Belegstelle (Sätze grün, bei Reihenfolgen nummeriert) und der Regel.
+  Richtige Antworten zeigen die Belegstelle noch einmal. Fehlaufgaben kommen morgen wieder („Wiederholung von gestern“). Die Stufe passt sich je Fertigkeit an (LT.k4: schneller Start, +1 nach 3 richtigen, −1 nach 2 falschen in Folge).
+- **Kein eigener gespeicherter Zustand:** welche Aufgabe als Nächste kommt, ergibt sich aus der festen Reihenfolge im Stufenfenster (±1) und der Zahl der bisherigen Aufgaben (`profile.k4`, nur die gemeinsamen Felder).
+- **Inhalt (alle Texte selbst geschrieben, keine geschützten Texte):** 55 Texte: 15 Sachtexte, 14 Erzählungen, 6 Gedichte, 6 Beschreibungen, 7 Anleitungen, 7 Briefe/E-Mails; 236 von Hand geschriebene Fragen mit je einer Belegstelle, daraus entstehen
+  502 Aufgaben (zusätzlich erzeugt: Zwischenüberschrift zum Absatz, Textsorte und Merkmal, „Tippe den Satz“ zu Informations- und Schlussfragen, wenn genau ein Satz alle Schlüsselwörter trägt). Je Fertigkeit und Stufe 3 bis 16 Fragen (lsfolge 3–4, lswort 4–5, lsschluss 6–7, lsinfo 10–11, lstitel 8–9, lssorte 13, lsbeleg 15–16).
+- **Stufen:** Die Stufe einer Aufgabe wird **nicht geschätzt, sondern gemessen** (Rang eines Maßes aus LIX, Länge, Zahl der Absätze, Fragenart, Länge der Antworten innerhalb der Fertigkeit, 8 gleich große Gruppen); die handgeschätzte Stufe steht als Gegenprobe daneben.
+- **Prüfstrategie:** Jede Frage hat eine Belegstelle (Satz/Sätze im Text) und Schlüsselwörter. Der **unabhängige Prüfer** `tests/lib/lese-regeln.js` (eigene Wortliste, eigene Textsorten-Merkmale, eigene Reimprobe, eigene Rechtschreibliste, eigene Lesbarkeit) prüft
+  (a) die richtige Antwort ist durch die Belegstelle gedeckt, (b) **keine** falsche Antwort ist nach dem Text möglich (Schlüsselwort-Probe: die „Fehlerwörter“ kommen im Text nicht vor, falsche Antworten teilen aber Wörter mit der richtigen), (c) Länge und Lage der Antworten sind gleichmäßig verteilt
+  (die richtige Antwort ist nicht „meist die längste“, jede Lage etwa gleich oft), (d) Rechtschreibung über eine geprüfte Wortliste (`tests/lib/lese-woerter.json`, mit hunspell de_DE gegengeprüft, Namen und Zusammensetzungen von Hand) und verbotene Schreibweisen, (e) Lesezeit unter 2,5 Minuten (100 Wörter je Minute),
+  (f) Textsorten-Aufgaben nur mit eindeutigen Mustertexten (Merkmale je Textsorte im Lint, historische Sachtexte und die Notruf-Anleitung sind ausgenommen), (g) Tipp ohne Lösung / Lösung mit Belegstelle, (h) Lesbarkeit je Fertigkeit: Spearman ≥ 0,75 (gemessen 0,90 bis 1,0), größter Rückgang zwischen Nachbarstufen ≤ 1 (gemessen ≤ 0,33).
+  `node tests/lint-lese.js [N]` läuft auch allein; `tests/lib/lese-props.js` erzeugt Aufgaben und lässt falsche Antworten ablehnen.
+- **Einbindung:** Insel `deutsch4` (3D: **Leselampe** auf drei Büchern, ein Mesh ohne Bewegung, Platz gemessen; der Test „[frei]“ prüft Grundflächen und Eckpunkte); Abzeichen **Leseratte** (alle sieben Fertigkeiten je ≥ 5 Aufgaben).
+  Missionen, Sammelkarten, „Lernrunde starten“ und Elternbereich kennen die Fertigkeiten über `K.registerSkills`. CSS-Klassen beginnen mit `ls-`. `sw.js` bleibt auf `lernwelt-v22` (Dateiliste kommt aus `index.html`).
+- **Tests:** Jobs `lese-logik`, `lese-spielen`, `lese-welt`, `lese-layout0` … `-layout6` (Suite `klasse4`, `tests/suites/lese.js`; Bilder: `LESE_SHOTS=<Ordner> node tests/smoke.js --suite=klasse4 --job=lese-layout0`).
+- **Bekannte Grenzen / nicht geprüft:** nur in Chromium (Playwright) geprüft, **kein echtes Safari/WebKit, kein iPad/iPhone**, die Gerätestimme wurde nicht gehört. Die Erzählungen, Gedichte, Briefe und Beschreibungen sind neu geschrieben und wurden maschinell, nicht von einer Lehrkraft gelesen.
+  Die Quellenzuordnung im Faktenblatt unten ist grob (Fundstellen der Websuche je Thema, Seiten nicht archiviert); eine Stichprobe durch einen Menschen steht aus.
+
+**Faktenblatt der Sachtexte** (nur Aussagen, die in den Texten und Fragen vorkommen; im Zweifel wurde die Aussage weggelassen, z. B. genaue Gewichte oder strittige Zahlen):
+
+| Nr. | Text | Geprüfte Aussagen | Quellen (Themen-Recherche) |
+|---|---|---|---|
+| F01 | Der Eisvogel | etwa 17 cm lang, etwa 40 g; Brutröhre in steiler Uferwand, oft über 0,5 m lang; 6–7 Eier, Jungen schlüpfen nach etwa drei Wochen; fängt Fische im Sturzflug; Vogel des Jahres 1973 und 2009 | NABU, naturadb |
+| F02 | Die Honigbiene | im Sommer 40 000–60 000 Bienen im Volk, fast alle Arbeiterinnen, eine Königin (bis 2000 Eier am Tag); Schwänzeltanz zeigt Richtung und Entfernung; Karl von Frisch, Nobelpreis 1973; Honig als Wintervorrat; Imker | Austria-Forum, Uni Hamburg, MPG |
+| F03 | Der Biber | größtes Nagetier Europas, über 20 kg; breiter flacher Schwanz; Pflanzenfresser; Zähne wachsen ein Leben lang nach; Dämme, Burg mit Eingang unter Wasser; in Bayern im 19. Jahrhundert ausgerottet, seit 1966 wieder ausgesetzt | LfU Bayern, FU Berlin, Nationalpark Bayerischer Wald |
+| F04 | Die Zugspitze | 2962 m, höchster Berg Deutschlands; in Bayern an der Grenze zu Österreich; mehrere Bahnen, darunter eine Zahnradbahn; kleine Gletscher | zugspitze.de, Alpenverein |
+| F05 | Die Donau | zweitlängster Fluss Europas, rund 2850 km; Quelle: Brigach und Breg bei Donaueschingen (Schwarzwald); zehn Länder; in Bayern u. a. Ingolstadt, Regensburg, Passau; Mündung ins Schwarze Meer mit Delta | planet-wissen, wissen.de |
+| F06 | Die Laufmaschine | Karl Drais, 1817, Mannheim; zwei Räder, Holzrahmen, Lenker, keine Pedale; Pedale später am Vorderrad; Fahrrad mit Kette erst seit dem Ende des 19. Jahrhunderts | museum-digital, planet-wissen |
+| F07 | Der Blauwal | größtes heute lebendes Tier, bis zu 30 m, oft über 100 t; Säugetier (Lungen, Milch); frisst Krill, filtert mit Barten, mehrere Tonnen am Tag | wissen.de, planet-wissen |
+| F08 | Der Eisbär | lebt in der Arktis; weißes Fell, schwarze Haut, dicke Fettschicht; guter Schwimmer (Tatzen als Paddel); jagt Robben am Atemloch; Eis schmilzt durch die Erwärmung | wissen.de, lernhelfer |
+| F09 | Der Mond | etwa 384 000 km entfernt; Umlauf etwa ein Monat; leuchtet nicht selbst, wirft Sonnenlicht zurück; Vollmond, Neumond, Sichel, Halbmond | DLR, ESA |
+| F10 | Der Regenwurm | keine Augen und Ohren, Haut unterscheidet hell und dunkel; atmet durch die Haut (muss feucht bleiben); Gänge lockern den Boden; zieht Blätter hinab, es entsteht Humus | LfU Bayern, planet-wissen |
+| F11 | Das Murmeltier | Alpen, oberhalb des Waldes, Familien im Bau; warnender Pfiff; Winterschlaf etwa sechs Monate von der Fettschicht | Alpenverein, Nationalpark Bayerischer Wald |
+| F12 | Unsere Zähne | erste Zähne mit etwa sechs Monaten, 20 Milchzähne; Zahnwechsel ab etwa sechs Jahren; bis zu 32 bleibende Zähne; Zahnschmelz härtester Stoff im Körper; Karies durch Bakterien und Zucker | apotheken.de, MSD Manual |
+| F13 | Der Notruf 112 | kostenlos, gilt in vielen Ländern Europas; Leitstelle von Feuerwehr und Rettungsdienst; fünf W-Fragen (Wo, Was, Wie viele, Welche, Warten); Missbrauch verboten | Feuerwehr Heidelberg, vfdb, bayern.de |
+| F14 | Die Sonne | ein Stern; Erde rund 150 Millionen km entfernt; Licht braucht etwa acht Minuten; gibt Licht und Wärme; nie direkt hineinschauen | DLR, ESA |
+| F15 | Die Kartoffel | stammt aus den Anden (Südamerika); im 16. Jahrhundert nach Europa; zuerst Zierpflanze, im 18. Jahrhundert in Deutschland wichtiges Nahrungsmittel; Knolle wächst unter der Erde; grüne Stellen enthalten Solanin (Giftstoff) | BfR, LfL Bayern |
+
+Lehrplan: lehrplanplus.bayern.de/fachlehrplan/grundschule/4/deutsch, Lernbereich 2 „Lesen – mit Texten und weiteren Medien umgehen“ (Jahrgangsstufen 3/4).
+
+---
 
 ---
 
@@ -1145,7 +1225,7 @@ node tests/smoke.js --shots=out         # Screenshots je Spiel und Stufe (mit ec
 | `embed` | App eingebettet wie im Artefakt (fremder Ursprung, iframe ohne Pop-ups); kein `confirm()/alert()` im Code |
 | `layout` | Handy, Tablet hoch/quer: kein Bildschirm und kein Spiel ragt seitlich heraus |
 
-**Bekannte Lastschwankungen (kein Fehler im Code):** bei vielen parallelen Browsern (`--workers=3` und mehr) schlagen einzelne zeitabhängige Prüfungen gelegentlich fehl und bestehen beim Einzelwiederholen (`--job=…`): `storage` „profiles-start“ und „Aus dem Konto laden mit zweitem Tab“, `vocab-steer-*`, `unit` „Auswahl-Steuerung“, `klasse4` „Malen-Gnadenfrist“, Mal-Atelier-Layout 375×667 „OK-Taste liegt unter Flo“, Bruch-Bäckerei-Layout 375×667 „unter Flo oder aus der Bühne“ (nur bei 3 parallelen Seiten, einzeln 8 von 8 grün; vermutlich Flos Größe mitten in einer Bewegung), Sammeln-Layout „Missionen-Karte flach“. Die vorgemerkte Fehlaufgabe (`rep`) speichert Art und Bauplan der Aufgabe, aus dem sie neu aufgebaut wird; ihre Größe im Profil wurde nicht gemessen. Die Abzeichen-Prüfung erlaubt 20 bis 40 Abzeichen (derzeit 37): ein weiteres Spiel mit eigenem Abzeichen braucht eine bewusste Anhebung der Grenze in `tests/suites/sammeln.js`.
+**Bekannte Lastschwankungen (kein Fehler im Code):** bei vielen parallelen Browsern (`--workers=3` und mehr) schlagen einzelne zeitabhängige Prüfungen gelegentlich fehl und bestehen beim Einzelwiederholen (`--job=…`): `storage` „profiles-start“ und „Aus dem Konto laden mit zweitem Tab“, `vocab-steer-*`, `unit` „Auswahl-Steuerung“, `klasse4` „Malen-Gnadenfrist“, Mal-Atelier-Layout 375×667 „OK-Taste liegt unter Flo“, Bruch-Bäckerei-Layout 375×667 „unter Flo oder aus der Bühne“ (nur bei 3 parallelen Seiten, einzeln 8 von 8 grün; vermutlich Flos Größe mitten in einer Bewegung), Sammeln-Layout „Missionen-Karte flach“. Die vorgemerkte Fehlaufgabe (`rep`) speichert Art und Bauplan der Aufgabe, aus dem sie neu aufgebaut wird; ihre Größe im Profil wurde nicht gemessen. Die Abzeichen-Prüfung erlaubt 20 bis 60 Abzeichen (mit der Satz-Werkstatt von 40 auf 60 angehoben, weil dort das Abzeichen „Satzbaumeister“ dazukam; das Lese-Labor bringt „Leseratte“): ein weiteres Spiel mit eigenem Abzeichen braucht eine bewusste Prüfung dieser Grenze in `tests/suites/sammeln.js`.
 | `voice` | Stimmpakete vollständig und benutzt (Map ↔ Paketdateien), Spiel-Einleitungen und Film-Sätze aufgenommen, feste Reise-Sätze und `tests/voice-required.json` ganz aufgenommen |
 
 Voraussetzung: Node.js und Playwright mit Chromium.

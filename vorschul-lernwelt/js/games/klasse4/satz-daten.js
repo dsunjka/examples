@@ -62,7 +62,7 @@
   N('Eis', 'n', '-', '-', 'D'); N('Tee', 'm', '-', '-', 'D'); N('Saft', 'm', '-', '-', 'D');
   N('Milch', 'f', '-', '-', 'D'); N('Wasser', 'n', '-', '-', 'D'); N('Gras', 'n', '-', '-', 'D');
   N('Hütte', 'f', 'Hütten', 'Hütten', 'D'); N('Sandburg', 'f', 'Sandburgen', 'Sandburgen', 'D');
-  N('Küche', 'f', 'Küchen', 'Küchen', 'D'); N('Tisch', 'm', 'Tische', 'Tischen', 'D');
+  N('Tisch', 'm', 'Tische', 'Tischen', 'D');
   SD.NOUNS = NOUNS;
   SD.noun = new Map(NOUNS.map((n) => [n.sg, n]));
   /** Nomen ohne Plural stehen nur mit bestimmtem Artikel im Singular („das Wasser“, nie „ein Wasser“) */
@@ -76,9 +76,23 @@
     T: ['klein', 'groß', 'lustig', 'braun', 'schnell', 'frech'],
     D: ['neu', 'alt', 'bunt', 'groß', 'klein', 'schön', 'lecker'],
   };
-  /** Adjektive, die zu bestimmten Dingen NICHT passen: Speisen sind nicht „bunt“ oder „alt“ im Satz mit essen, usw. – einfach ausgelassen:
-      lecker nur bei Speisen. */
-  SD.ADJ_ONLY = { lecker: ['Kuchen', 'Apfel', 'Brot', 'Suppe', 'Eis', 'Tee', 'Saft', 'Milch'] };
+  /** Eigenschaftswörter nur bei passenden Nomen (Weiße Liste); wer nicht genannt ist, darf jedes Wort der Klasse tragen. Stoffnamen (Wasser, Gras, Milch …)
+      tragen nur „lecker“ (siehe ADJ_OK in der Aufgabendatei). */
+  SD.ADJ_ONLY = {
+    lecker: ['Kuchen', 'Apfel', 'Brot', 'Suppe', 'Eis', 'Tee', 'Saft', 'Milch'],
+    jung: ['Lehrer', 'Lehrerin', 'Mann', 'Frau', 'Trainer', 'Bäcker', 'Gärtner', 'Nachbarin', 'Freund', 'Freundin', 'Schüler', 'Schülerin', 'Bruder', 'Schwester', 'Mutter', 'Vater', 'Hund', 'Katze', 'Pferd', 'Hamster', 'Igel', 'Esel', 'Schaf', 'Kuh', 'Maus', 'Frosch', 'Vogel'],
+    klein: ['Kind', 'Mädchen', 'Bruder', 'Schwester', 'Freund', 'Freundin', 'Schüler', 'Schülerin', 'Hund', 'Katze', 'Pferd', 'Hamster', 'Igel', 'Esel', 'Schaf', 'Kuh', 'Maus', 'Frosch', 'Vogel', 'Fisch',
+      'Ball', 'Buch', 'Brief', 'Bild', 'Kuchen', 'Apfel', 'Brot', 'Geschichte', 'Lied', 'Spiel', 'Geschenk', 'Blume', 'Zeitung', 'Aufgabe', 'Rätsel', 'Turm', 'Haus', 'Schiff', 'Suppe', 'Tasche', 'Mütze', 'Tür', 'Fenster', 'Zimmer', 'Knochen', 'Drachen', 'Stein', 'Baum', 'Hütte', 'Sandburg', 'Küche', 'Tisch'],
+    alt: ['Oma', 'Opa', 'Lehrer', 'Lehrerin', 'Mann', 'Frau', 'Onkel', 'Tante', 'Nachbarin', 'Bäcker', 'Gärtner', 'Trainer', 'Hund', 'Pferd', 'Esel', 'Katze', 'Schaf', 'Kuh', 'Hamster',
+      'Ball', 'Buch', 'Brief', 'Bild', 'Haus', 'Schiff', 'Lied', 'Spiel', 'Zeitung', 'Rätsel', 'Turm', 'Fenster', 'Zimmer', 'Tür', 'Tasche', 'Mütze', 'Hütte', 'Stein', 'Baum', 'Tisch', 'Drachen', 'Knochen', 'Küche'],
+    neu: ['Ball', 'Buch', 'Brief', 'Bild', 'Haus', 'Schiff', 'Lied', 'Spiel', 'Geschenk', 'Zeitung', 'Aufgabe', 'Rätsel', 'Geschichte', 'Turm', 'Fenster', 'Zimmer', 'Tür', 'Tasche', 'Mütze', 'Hütte', 'Tisch', 'Drachen', 'Küche', 'Blume'],
+    groß: ['Lehrer', 'Lehrerin', 'Mutter', 'Vater', 'Oma', 'Opa', 'Bruder', 'Schwester', 'Freund', 'Freundin', 'Mann', 'Frau', 'Schüler', 'Schülerin', 'Bäcker', 'Gärtner', 'Onkel', 'Tante', 'Trainer', 'Nachbarin', 'Kind', 'Mädchen',
+      'Hund', 'Katze', 'Vogel', 'Pferd', 'Kuh', 'Fisch', 'Maus', 'Igel', 'Esel', 'Schaf', 'Frosch', 'Hamster',
+      'Ball', 'Buch', 'Brief', 'Bild', 'Kuchen', 'Apfel', 'Brot', 'Geschichte', 'Lied', 'Spiel', 'Geschenk', 'Blume', 'Zeitung', 'Aufgabe', 'Rätsel', 'Turm', 'Haus', 'Schiff', 'Suppe', 'Tasche', 'Mütze', 'Tür', 'Fenster', 'Zimmer', 'Knochen', 'Drachen', 'Stein', 'Baum', 'Hütte', 'Sandburg', 'Küche', 'Tisch'],
+    schnell: ['Hund', 'Katze', 'Pferd', 'Vogel', 'Maus', 'Fisch', 'Frosch', 'Hamster'],
+    braun: ['Hund', 'Katze', 'Pferd', 'Kuh', 'Esel', 'Igel', 'Maus', 'Hamster'],
+    frech: ['Hund', 'Katze', 'Maus', 'Vogel', 'Frosch', 'Hamster', 'Esel'],
+  };
   SD.ADJ_NOT = { bunt: ['Brot', 'Kuchen', 'Suppe', 'Tee', 'Saft', 'Milch', 'Wasser', 'Gras', 'Knochen', 'Eis', 'Apfel', 'Stein', 'Küche', 'Tisch', 'Zimmer', 'Fenster', 'Tür'] };
 
   /* Artikel (Nominativ, Akkusativ, Dativ je Geschlecht; Mehrzahl) */
@@ -131,9 +145,9 @@
   /** [Text, Gruppen]: G draußen, H Haus, B Schlafen/Wohnen, K Küche, S Schule, W Wasser, L Stadt, T Tiere/Stall. Gruppen steuern, welche Ortsangabe zu welchem Satz passt. */
   SD.ORT = [
     ['im Garten', 'G'], ['im Park', 'G'], ['im Wald', 'G'], ['auf der Wiese', 'G T'], ['auf dem Hof', 'G T'], ['am See', 'G W'], ['auf dem Spielplatz', 'G'],
-    ['draußen', 'G'], ['hier', 'G H S'], ['dort', 'G H S'], ['zu Hause', 'H B K'], ['in der Küche', 'H K'], ['im Wohnzimmer', 'H B'], ['im Zimmer', 'H B'],
-    ['drinnen', 'H'], ['im Bad', 'W'], ['in der Schule', 'S'], ['im Klassenzimmer', 'S'], ['auf dem Schulhof', 'S'], ['in der Bücherei', 'S'],
-    ['in der Turnhalle', 'S'], ['im Schwimmbad', 'W'], ['am Strand', 'W'], ['in der Stadt', 'L'], ['im Dorf', 'L'], ['im Stall', 'T'],
+    ['draußen', 'G'], ['hier', 'G H S Y'], ['dort', 'G H S Y'], ['zu Hause', 'H B K'], ['in der Küche', 'H K'], ['im Wohnzimmer', 'H B'], ['im Zimmer', 'H B'],
+    ['drinnen', 'H'], ['im Bad', 'X'], ['in der Schule', 'S'], ['im Klassenzimmer', 'S'], ['auf dem Schulhof', 'S'], ['in der Bücherei', 'U'],
+    ['in der Turnhalle', 'Y'], ['im Schwimmbad', 'X'], ['am Strand', 'W'], ['in der Stadt', 'L'], ['im Dorf', 'L'], ['im Stall', 'T'],
   ];
   /** [Text, Zeitformen]: p Gegenwart, f Perfekt, u Zukunft (werden). Nie „gestern“ in der Gegenwart, nie „morgen“ im Perfekt. */
   const TAGE = ['Montag', 'Dienstag', 'Mittwoch', 'Donnerstag', 'Freitag', 'Samstag', 'Sonntag'];
@@ -152,18 +166,18 @@
   const FR = [];
   const F = (inf, s, a, d, o, extra) => FR.push(Object.assign({ inf, s: s.split(' '), a: a ? a.split(' ') : [], d: d ? d.split(' ') : [], o: o ? o.split(' ') : [], z: true }, extra || {}));
   /* ohne Objekt */
-  F('spielen', 'P T', '', '', 'G H S');
+  F('spielen', 'P T', '', '', 'G H S Y');
   F('lachen', 'P', '', '', 'G H S');
   F('schlafen', 'P T', '', '', 'B T');
-  F('arbeiten', 'P', '', '', 'G H S');
-  F('baden', 'P', '', '', 'W');
-  F('tanzen', 'P', '', '', 'H S G');
+  F('arbeiten', 'P', '', '', 'G H S U');
+  F('baden', 'P', '', '', 'W X');
+  F('tanzen', 'P', '', '', 'H S G Y');
   F('singen', 'P T', '', '', 'G H S');
-  F('turnen', 'P', '', '', 'S');
+  F('turnen', 'P', '', '', 'Y');
   F('bellen', 'Hund', '', '', 'G H');
   F('lächeln', 'P', '', '', 'G H S');
   F('wachsen', 'Blume Baum', '', '', 'G', { mod: false });
-  F('mitspielen', 'P', '', '', 'G S');
+  F('mitspielen', 'P', '', '', 'G S Y');
   F('aufwachen', 'P', '', '', 'B');
   F('einschlafen', 'P T', '', '', 'B');
   F('aufstehen', 'P', '', '', '');
@@ -171,10 +185,10 @@
   /* Akkusativobjekt */
   F('malen', 'P', 'Bild Blume Haus Baum Schiff', '', 'H S G');
   F('zeichnen', 'P', 'Haus Blume Baum Hund Katze Bild', '', 'H S G');
-  F('bauen', 'P', 'Turm Haus Schiff Hütte Sandburg', '', 'G H');
+  F('bauen', 'P', 'Turm Haus Schiff Hütte Sandburg', '', 'G');
   F('basteln', 'P', 'Drachen Schiff Geschenk', '', 'H S');
-  F('lesen', 'P', 'Buch Zeitung Brief Geschichte Rätsel', '', 'H S G');
-  F('schreiben', 'P', 'Brief Geschichte Aufgabe', '', 'H S');
+  F('lesen', 'P', 'Buch Zeitung Brief Geschichte Rätsel', '', 'H S G U');
+  F('schreiben', 'P', 'Brief Geschichte Aufgabe', '', 'H S U');
   F('essen', 'P', 'Apfel Kuchen Brot Eis Suppe', '', 'H G S');
   F('fressen', 'Hund', 'Knochen Fisch Brot', '', 'G H');
   F('fressen', 'Pferd Esel Kuh Schaf', 'Gras Apfel', '', 'G T');
@@ -182,27 +196,27 @@
   F('kochen', 'P', 'Suppe Tee', '', 'K');
   F('kaufen', 'P', 'Brot Kuchen Apfel Buch Eis Mütze Tasche', '', 'L');
   F('holen', 'P', 'Ball Buch Brot Tasche Mütze Zeitung', '', 'H G');
-  F('suchen', 'P', 'Ball Tasche Mütze Buch Katze Hund Geschenk', '', 'H G S');
-  F('finden', 'P', 'Ball Geschenk Mütze Buch Tasche Stein', '', 'H G S');
+  F('suchen', 'P', 'Ball Tasche Mütze Buch Katze Hund Geschenk', '', 'H G S U');
+  F('finden', 'P', 'Ball Geschenk Mütze Buch Tasche Stein', '', 'H G S U');
   F('sehen', 'P', 'Hund Katze Vogel Pferd Schiff Turm Haus Baum Mann Frau Kind', '', 'G');
-  F('hören', 'P', 'Lied Vogel Hund Spiel', '', 'H G');
+  F('hören', 'P', 'Lied Vogel Hund', '', 'H G');
   F('tragen', 'P', 'Tasche Buch Kuchen Mütze', '', 'G H S');
   F('werfen', 'P', 'Ball Stein', '', 'G');
   F('fangen', 'P', 'Ball Fisch', '', 'G W');
-  F('schneiden', 'P', 'Brot Kuchen Apfel', '', 'H');
+  F('schneiden', 'P', 'Brot Kuchen Apfel', '', 'K');
   F('nehmen', 'P', 'Ball Buch Apfel Tasche Mütze', '', 'H G S');
   F('rufen', 'P', 'Hund Katze Kind Freund Freundin Lehrer Lehrerin Schwester Bruder Mutter Vater Oma Opa', '', 'G H');
   F('fragen', 'P', 'Lehrer Lehrerin Mutter Vater Freund Freundin Oma Opa', '', 'S H');
   F('besuchen', 'P', 'Oma Opa Freundin Freund Onkel Tante', '', '');
-  F('füttern', 'P', 'Hund Katze Pferd Vogel Kuh Schaf Esel Fisch Hamster', '', 'G T');
+  F('füttern', 'P', 'Hund Katze Pferd Vogel Kuh Schaf Esel Hamster', '', 'G T');
   F('öffnen', 'P', 'Tür Fenster Brief Geschenk', '', 'H');
-  F('putzen', 'P', 'Fenster Zimmer Tisch Tür', '', 'H');
+  F('putzen', 'P', 'Fenster Tisch Tür', '', 'H');
   F('singen', 'P', 'Lied', '', 'S H G');
   F('spielen', 'P', 'Spiel', '', 'H G');
   F('rechnen', 'P', 'Aufgabe', '', 'S H');
-  F('vergessen', 'P', 'Buch Tasche Mütze Aufgabe', '', 'S H');
+  F('vergessen', 'P', 'Buch Tasche Mütze Aufgabe', '', 'S H U');
   F('bekommen', 'P', 'Geschenk Brief Buch Zeitung', '', 'H');
-  F('aufräumen', 'P', 'Zimmer Küche Tisch Tasche', '', 'H');
+  F('aufräumen', 'P', 'Tisch Tasche', '', 'H');
   F('anrufen', 'P', 'Oma Opa Freund Freundin Onkel Tante Mutter Vater Lehrerin', '', '');
   F('abholen', 'P', 'Kind Bruder Schwester Freund Freundin Oma Opa', '', '');
   F('mitbringen', 'P', 'Kuchen Buch Brot Ball Geschenk Apfel', '', '');

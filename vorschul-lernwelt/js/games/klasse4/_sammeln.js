@@ -366,6 +366,10 @@
       txN: K.tx && K.tx.ids ? K.tx.ids.length : 0,
       knPlayed: K.kn && K.kn.ids ? playedOf(K.kn.ids) : 0, // Knobel-Labor (Abzeichen „Knobel-Profi“)
       knN: K.kn && K.kn.ids ? K.kn.ids.length : 0,
+      sgPlayed: K.satz && K.satz.ids ? playedOf(K.satz.ids) : 0, // Satz-Werkstatt (Abzeichen „Satzbaumeister“)
+      sgN: K.satz && K.satz.ids ? K.satz.ids.length : 0,
+      lsPlayed: K.lese && K.lese.ids ? playedOf(K.lese.ids) : 0, // Lese-Labor (Abzeichen „Leseratte“)
+      lsN: K.lese && K.lese.ids ? K.lese.ids.length : 0,
       series: (rec.get('series') || { v: 0 }).v,
       streak: Math.max(S.streak().best, (rec.get('streak') || { v: 0 }).v),
       cards: cards.count(), epic: cards.byRarity().e.have,
@@ -391,6 +395,8 @@
     ['baecker', '🥐', 'Bäckermeister', 'Alle sechs Fertigkeiten der Bruch-Bäckerei geübt (je mindestens 5 Aufgaben).', (f) => f.brPlayed >= f.brN && f.brN > 0],
     ['reporter', '📰', 'Reporter', 'Alle sechs Fertigkeiten des Rechen-Reporters geübt (je mindestens 5 Aufgaben).', (f) => f.txPlayed >= f.txN && f.txN > 0],
     ['knobler', '🧪', 'Knobel-Profi', 'Alle sechs Fertigkeiten des Knobel-Labors geübt (je mindestens 5 Aufgaben).', (f) => f.knPlayed >= f.knN && f.knN > 0],
+    ['satzbau', '🧱', 'Satzbaumeister', 'Alle sieben Fertigkeiten der Satz-Werkstatt geübt (je mindestens 5 Aufgaben).', (f) => f.sgPlayed >= f.sgN && f.sgN > 0],
+    ['leseratte', '📖', 'Leseratte', 'Alle sieben Fertigkeiten des Lese-Labors geübt (je mindestens 5 Aufgaben).', (f) => f.lsPlayed >= f.lsN && f.lsN > 0],
     ['run10', '🔥', 'Serie 10', '10 Aufgaben hintereinander auf Anhieb richtig.', (f) => f.series >= 10],
     ['run20', '🔥', 'Serie 20', '20 Aufgaben hintereinander auf Anhieb richtig.', (f) => f.series >= 20],
     ['run40', '🔥', 'Serie 40', '40 Aufgaben hintereinander auf Anhieb richtig.', (f) => f.series >= 40],

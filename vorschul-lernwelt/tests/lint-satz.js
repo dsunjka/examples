@@ -24,11 +24,17 @@ function load() {
   });
   return win.LT.k4.satz;
 }
+/** Dazu die Bausteine und die Verbtabelle (für die Datenprüfung) */
+function loadAll() {
+  const G = load();
+  return { G, SD: G.SD, VD: G.VD };
+}
 if (require.main === module) {
   const args = process.argv.slice(2);
   const stat = args.includes('--stat');
   const N = Math.max(20, Number(args.find((a) => /^\d+$/.test(a)) || 300));
   const G = load();
+  const dataBad = require('./lib/satz-regeln').checkData(G.SD, G.VD);
   const col = props.collect(G, N);
   let res;
   if (stat) {
@@ -41,7 +47,8 @@ if (require.main === module) {
   res.rows.forEach(([id, lv, d, m, k]) => console.log(`${id.padEnd(11)} ${String(lv).padStart(5)} ${String(d).padStart(12)} ${String(m).padStart(27)}  ${k}`));
   res.mono.forEach((m) => console.log(`${m.id}: Spearman ${m.rho}, größter Rückgang ${m.drop}, Spanne ${m.span}`));
   console.log(`Aufgaben je Fertigkeit: ${JSON.stringify(res.total)}`);
+  dataBad.forEach((b) => res.bad.push('Daten: ' + b));
   if (res.bad.length) { console.log(`\n${res.bad.length} Fehler:`); res.bad.slice(0, 40).forEach((b) => console.log('  ✗ ' + b)); process.exit(1); }
   console.log('\nIn Ordnung.');
 }
-module.exports = { load };
+module.exports = { load, loadAll };

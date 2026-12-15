@@ -553,8 +553,8 @@ checkers.teile = (t, e, R) => {
   const n = R.a.endPart ? 2 : 1;
   if (t.a !== (n === 2 ? '2 Teile' : '1 Teil')) e.push(`Teile ${t.a} ≠ ${n}`);
   const my = []; let wi = 0;
-  R.out.forEach((o) => o.words.forEach(() => { if (o.role === 'P') my.push(wi); wi++; }));
-  if (!eq(t.mark, my)) e.push(`markiert ${JSON.stringify(t.mark)} ≠ ${JSON.stringify(my)}`);
+  R.out.forEach((o) => o.words.forEach(() => { if (o.role === 'P' && o.part === 'fin') my.push(wi); wi++; }));
+  if (!eq(t.mark, my)) e.push(`markiert ${JSON.stringify(t.mark)} (nur das Verb an zweiter Stelle) ≠ ${JSON.stringify(my)}`);
 };
 checkers.bilde = (t, e, R) => {
   const fin = R.a.fin.words[0], end = R.a.endPart ? R.a.endPart.words[0] : null;
@@ -740,4 +740,77 @@ function check0(t, e) {
   return e;
 }
 
-module.exports = { check, analyse, roles, naturalOrder, LEX, LEMMA, VAL, imperative, vform };
+
+/* ------------------------------------------------------------------ Datenprüfung ------------------------------------------------------------------ */
+/** Vergleicht die Bausteine der Aufgabendatei (SD = LT.k4.sgd) mit den eigenen Tabellen dieser Datei und sucht Doppelte, Lücken und Widersprüche. */
+function checkData(SD, VD) {
+  const bad = [];
+  const CLS = { P: 'p', T: 't', D: 'd' };
+  const seen = new Set();
+  SD.NOUNS.forEach((n) => {
+    if (seen.has(n.sg)) bad.push(`Nomen doppelt: ${n.sg}`);
+    seen.add(n.sg);
+    const m = LEMMA.get(n.sg);
+    if (!m) { bad.push(`Nomen ${n.sg} fehlt in der Prüferliste`); return; }
+    if (m.g !== n.gen) bad.push(`${n.sg}: Geschlecht ${n.gen} ≠ ${m.g}`);
+    if ((m.pl || null) !== (n.pl || null)) bad.push(`${n.sg}: Mehrzahl ${n.pl} ≠ ${m.pl}`);
+    if ((m.dpl || null) !== (n.dpl || null)) bad.push(`${n.sg}: Dativ Plural ${n.dpl} ≠ ${m.dpl}`);
+    if (CLS[n.cls] !== m.cls) bad.push(`${n.sg}: Art ${n.cls} ≠ ${m.cls}`);
+  });
+  SD.NAMES.forEach((n) => { if (!NAMES.includes(n)) bad.push(`Name ${n} fehlt in der Prüferliste`); });
+  if (new Set(SD.NAMES).size !== SD.NAMES.length) bad.push('Namen doppelt');
+  /* Artikel- und Adjektivtabellen: jede erzeugte Form muss der Prüfer als genau diese Form (Geschlecht/Fall) lesen */
+  const GP = { m: 'm', f: 'f', n: 'n', pl: 'p' };
+  const CS = ['N', 'A', 'D'];
+  Object.keys(SD.DET).forEach((dt) => Object.keys(SD.DET[dt]).forEach((g) => SD.DET[dt][g].forEach((w, c) => {
+    const d = DETS.get(w);
+    if (!d || !d.ent.some(([gp, cc]) => gp === GP[g] && cc === CS[c])) bad.push(`Artikel ${dt}/${g}/${CS[c]}: „${w}“ stimmt nicht`);
+  })));
+  Object.keys(SD.ADJEND).forEach((dt) => Object.keys(SD.ADJEND[dt]).forEach((g) => SD.ADJEND[dt][g].forEach((e, c) => {
+    const tab = dt === 'def' ? END_WEAK : END_MIX;
+    if (tab[GP[g]][CS[c]] !== e) bad.push(`Adjektivendung ${dt}/${g}/${CS[c]}: -${e} ≠ -${tab[GP[g]][CS[c]]}`);
+  })));
+  Object.keys(SD.ADJ).forEach((c) => SD.ADJ[c].forEach((a) => { if (!ADJ_STEMS.includes(a)) bad.push(`Adjektiv ${a} fehlt in der Prüferliste`); }));
+  /* Modalverben, Verben mit nur dritter Person, Du-Befehl */
+  Object.keys(SD.MODAL).forEach((m) => { if (!eq(SD.MODAL[m], MODALS[m])) bad.push(`Modalverb ${m}: Formen verschieden`); });
+  Object.keys(SD.EXTRA).forEach((k) => { if (!THIRD[k] || !eq(SD.EXTRA[k].pr, THIRD[k].pr) || SD.EXTRA[k].pii !== THIRD[k].pii) bad.push(`Verb ${k} (nur 3. Person): Formen verschieden`); });
+  Object.keys(SD.IMP).forEach((inf) => { if (!VAL[inf]) bad.push(`Befehl: ${inf} nicht in der Stelligkeitstabelle`); else if (imperative(inf) !== SD.IMP[inf]) bad.push(`Befehlsform ${inf}: ${SD.IMP[inf]} ≠ ${imperative(inf)}`); });
+  /* Orts- und Zeitangaben */
+  const dup = (list, what) => { const t = list.map((x) => x[0]); if (new Set(t).size !== t.length) bad.push(what + ' doppelt'); };
+  dup(SD.ORT, 'Ortsangabe'); dup(SD.ZEIT, 'Zeitangabe');
+  SD.ORT.forEach(([t]) => { const ws = t.split(' '); const c = parseChunk(ws, 0); if (!c || c.end !== ws.length || c.sem !== 'O') bad.push(`Ortsangabe „${t}“ wird vom Prüfer nicht als Ortsangabe gelesen`); });
+  SD.ZEIT.forEach(([t, fl]) => {
+    const ws = t.split(' '); const c = parseChunk(ws, 0);
+    if (!c || c.end !== ws.length || c.sem !== 'Z') { bad.push(`Zeitangabe „${t}“ wird vom Prüfer nicht als Zeitangabe gelesen`); return; }
+    const own = { p: timeOk('pres', lc(t)) && timeOk('modal', lc(t)), f: timeOk('perf', lc(t)), u: timeOk('fut', lc(t)) };
+    fl.split('').forEach((x) => { if (!own[x]) bad.push(`Zeitangabe „${t}“ mit Zeitform ${x} – der Prüfer hält das für falsch`); });
+  });
+  const groups = new Set(SD.ORT.flatMap(([, g]) => g.split(' ')));
+  /* Satzrahmen */
+  const keys = new Set();
+  const vdIdx = new Map((VD.VERBS || []).map((v) => [v.inf, v]));
+  SD.FRAMES.forEach((fr, i) => {
+    const key = JSON.stringify([fr.inf, fr.s, fr.a, fr.d]);
+    if (keys.has(key)) bad.push(`Rahmen ${i} (${fr.inf}) doppelt`);
+    keys.add(key);
+    if (!VAL[fr.inf]) { bad.push(`Rahmen ${fr.inf}: nicht in der Stelligkeitstabelle des Prüfers`); return; }
+    const pat = 'S' + (fr.d.length ? 'D' : '') + (fr.a.length ? 'A' : '');
+    if (!VAL[fr.inf].includes(pat)) bad.push(`Rahmen ${fr.inf}: Muster ${pat} nicht erlaubt (${VAL[fr.inf]})`);
+    if (!vdIdx.has(fr.inf) && !SD.EXTRA[fr.inf]) bad.push(`Rahmen ${fr.inf}: Verb fehlt in der Verbtabelle`);
+    fr.s.forEach((x) => { if (x.length > 1 && !LEMMA.has(x)) bad.push(`Rahmen ${fr.inf}: Subjekt ${x} unbekannt`); });
+    fr.a.concat(fr.d).forEach((x) => { if (!LEMMA.has(x)) bad.push(`Rahmen ${fr.inf}: Nomen ${x} unbekannt`); });
+    fr.d.forEach((x) => { const m = LEMMA.get(x); if (m && m.cls === 'd') bad.push(`Rahmen ${fr.inf}: Dativobjekt ${x} ist kein Lebewesen`); });
+    fr.s.filter((x) => x.length === 1).forEach((x) => { if (!'PTD'.includes(x)) bad.push(`Rahmen ${fr.inf}: Subjektklasse ${x}`); });
+    fr.o.forEach((g) => { if (!groups.has(g)) bad.push(`Rahmen ${fr.inf}: Ortsgruppe ${g} gibt es nicht`); });
+    if (SEP_PREFIX[fr.inf] && !(vform(fr.inf).pre === SEP_PREFIX[fr.inf])) bad.push(`Rahmen ${fr.inf}: Vorsilbe ${vform(fr.inf).pre} ≠ ${SEP_PREFIX[fr.inf]}`);
+  });
+  /* Lücken: jede Ortsgruppe wird von mindestens einem Rahmen gebraucht */
+  groups.forEach((g) => { if (!SD.FRAMES.some((fr) => fr.o.includes(g))) bad.push(`Ortsgruppe ${g} wird von keinem Rahmen benutzt`); });
+  /* jedes Nomen der Rahmen-Listen kommt in einer Rolle vor; Nomen ohne Rolle sind unnötig */
+  const used = new Set(SD.FRAMES.flatMap((fr) => fr.s.concat(fr.a, fr.d)));
+  SD.NOUNS.forEach((n) => { if (!used.has(n.sg) && !used.has(CLS_LETTER[n.cls])) bad.push(`Nomen ${n.sg} wird in keinem Rahmen gebraucht`); });
+  return bad;
+}
+const CLS_LETTER = { P: 'P', T: 'T', D: 'D' };
+
+module.exports = { checkData, check, analyse, roles, naturalOrder, LEX, LEMMA, VAL, imperative, vform };

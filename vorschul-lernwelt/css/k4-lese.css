@@ -1,0 +1,212 @@
+/* ==========================================================================
+   Lese-Labor (Klasse 4, Lesen – mit Texten umgehen): ein Text im eigenen Scroll-Rahmen, daneben (quer) oder darunter (hoch) Frage und Antworten.
+   Touch zuerst: Ziele ≥ 44 px, kein Hover, keine Dauer-Animation, Schrift im Text ≥ 17 px, der Rahmen scrollt (.stage.scroll), nichts hängt vom
+   Zeigergerät ab. Zustände ändern sich nur durch Antippen.
+   Markierungen im Text (immer auch mit Wort oder Nummer, nie nur Farbe): Hinweis-Absatz (gelb, linke Leiste), Belegsatz (grün unterstrichen),
+   gewählter Satz (blau), falscher Satz (durchgestrichen grau), das gesuchte Wort (gelb markiert).
+   Wiederverwendet: .k4-chip, .k4-pips, .k4-q, .k4-fb, .k4-next, .k4-pick, .k4-mix, .k4-skills (css/k4.css).
+   ========================================================================== */
+
+.ls-wrap, .ls-pick {
+  --ls-text: var(--ink, #2b2d42);
+  --ls-soft: var(--ink-soft, #5c6080);
+  --ls-line: var(--line, #d2d6e8);
+  --ls-hint: #fff0b8;
+  --ls-hint-bar: #e0a800;
+  --ls-ev: #d9f5e3;
+  --ls-ev-bar: #22a559;
+  --ls-sel: #dbeafe;
+  --ls-sel-bar: #3b82f6;
+}
+
+.ls-wrap {
+  display: grid; gap: 8px; align-content: start; justify-items: center; width: 100%; max-width: 1040px; margin: auto;
+  padding: 2px 12px calc(14px + env(safe-area-inset-bottom));
+}
+.ls-wrap > * { min-width: 0; max-width: 100%; }
+.ls-chip { width: 100%; }
+.ls-count, .ls-same { background: var(--area-soft, #e3efff); border-radius: 999px; padding: 2px 10px; font-size: 0.85rem; font-weight: 700; }
+.ls-same { background: var(--sand, #fff4dc); }
+.ls-wrap.is-hint .ls-chip { display: none; }
+
+/* ---------- Aufteilung: Text und Seite ---------- */
+.ls-split { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; width: 100%; align-items: start; }
+.ls-side { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; align-content: start; min-width: 0; }
+.ls-main, .ls-in { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; min-width: 0; justify-items: stretch; }
+.ls-in { justify-items: center; }
+.ls-main > *, .ls-in > * { max-width: 100%; }
+
+/* ---------- Der Text im eigenen Rahmen ---------- */
+.ls-text {
+  position: relative; box-sizing: border-box; width: 100%; min-width: 0; max-height: min(44vh, 440px); max-height: min(44dvh, 440px);
+  overflow-y: auto; overflow-x: hidden; overscroll-behavior: contain; -webkit-overflow-scrolling: touch;
+  background: #fffdf6; color: var(--ls-text); border-radius: 18px; border: 2px solid var(--ls-line);
+  box-shadow: var(--shadow-press, 0 2px 0 rgba(43, 45, 66, 0.14)); outline: none; touch-action: pan-y;
+}
+.ls-sheet { padding: 10px 14px 12px; }
+.ls-title { margin: 0 0 6px; font-size: 1.1rem; font-weight: 800; line-height: 1.3; color: var(--ls-text); overflow-wrap: anywhere; }
+.ls-p { position: relative; margin: 0 0 8px; padding: 4px 6px 4px 30px; border-left: 5px solid transparent; border-radius: 8px; font-size: 1.1rem; line-height: 1.55; text-align: left; overflow-wrap: anywhere; hyphens: auto; -webkit-hyphens: auto; }
+.ls-p:last-child { margin-bottom: 0; }
+.ls-pn {
+  position: absolute; left: 4px; top: 7px; width: 22px; height: 22px; border-radius: 50%; background: var(--area-soft, #e3efff); color: var(--ls-soft);
+  font-size: 0.8rem; font-weight: 800; line-height: 22px; text-align: center;
+}
+.ls-sheet.is-one .ls-p { padding-left: 6px; }
+.ls-p.is-verse { padding-top: 6px; padding-bottom: 6px; }
+.ls-p.is-verse .ls-u { display: block; }
+.ls-p.is-verse .ls-pn { top: 9px; }
+.ls-u { border-radius: 6px; overflow-wrap: anywhere; }
+.ls-w { background: #ffe27a; color: inherit; border-radius: 4px; padding: 0 3px; font-weight: 800; }
+
+/* Hinweis: der Absatz mit der Belegstelle */
+.ls-p.is-hint { background: var(--ls-hint); border-left-color: var(--ls-hint-bar); }
+.ls-p.is-focus { background: var(--ls-hint); border-left-color: var(--ls-hint-bar); }
+/* Lösung: die Belegsätze */
+.ls-u.is-ev { background: var(--ls-ev); box-shadow: 0 2px 0 var(--ls-ev-bar); }
+.ls-ord {
+  display: inline-block; min-width: 1.5em; margin-right: 4px; padding: 0 4px; border-radius: 999px; background: var(--ls-ev-bar); color: #fff; font-size: 0.85em; font-weight: 800; text-align: center;
+}
+
+/* Satz antippen: jeder Satz ist ein breites Antipp-Feld (≥ 44 px) */
+.ls-text.is-pick .ls-u {
+  display: block; width: 100%; min-height: 44px; margin: 3px 0; padding: 6px 10px; border: 2px solid var(--ls-line); border-radius: 12px; background: #fff; color: inherit;
+  font: inherit; font-size: 1.05rem; line-height: 1.45; text-align: left; cursor: pointer; touch-action: manipulation; -webkit-tap-highlight-color: transparent;
+}
+.ls-text.is-pick .ls-u:active { background: var(--area-soft, #e3efff); }
+.ls-text.is-pick .ls-u.is-sel { background: var(--ls-sel); border-color: var(--ls-sel-bar); box-shadow: 0 0 0 2px var(--ls-sel-bar); font-weight: 700; }
+.ls-text.is-pick .ls-u.is-out { background: #eee; color: var(--ls-soft); text-decoration: line-through; border-style: dashed; }
+.ls-text.is-pick .ls-u.is-ev { background: var(--ls-ev); border-color: var(--ls-ev-bar); }
+.ls-text.is-pick .ls-u:disabled { opacity: 1; cursor: default; }
+.ls-text.is-pick .ls-sheet.is-one .ls-p { padding-left: 6px; }
+
+/* Rand am unteren Ende: zeigt, dass der Text weitergeht (erscheint nur, solange etwas unten verborgen ist) */
+.ls-more {
+  position: sticky; bottom: 0; display: none; box-sizing: border-box; width: 100%; padding: 14px 10px 3px; text-align: center; pointer-events: none;
+  font-size: 0.8rem; font-weight: 800; color: var(--ls-soft); background: linear-gradient(180deg, rgba(255, 253, 246, 0), #fffdf6 60%);
+}
+.ls-text.has-more .ls-more { display: block; }
+
+/* ---------- Frage ---------- */
+.ls-q { font-size: clamp(1.1rem, 4.2vmin, 1.55rem); text-align: center; padding: 10px 14px; }
+.ls-q.is-long { font-size: clamp(1.05rem, 3.9vmin, 1.4rem); }
+.ls-q.is-xlong { font-size: clamp(1rem, 3.6vmin, 1.25rem); line-height: 1.3; }
+.ls-ask { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 2px 10px; align-items: baseline; padding: 8px 12px; border-radius: 14px; background: var(--sand, #fff4dc); text-align: left; font-size: 1rem; line-height: 1.4; }
+.ls-ask-l { font-size: 0.78rem; font-weight: 800; color: var(--ls-soft); }
+.ls-ask-t { font-weight: 700; overflow-wrap: anywhere; }
+.ls-ask-t.is-a { color: var(--ls-text); }
+.ls-note { font-size: 0.92rem; color: var(--ls-soft); line-height: 1.35; text-align: center; }
+.ls-note[hidden] { display: none; }
+.ls-rule { font-weight: 600; color: var(--ls-text); }
+.ls-wrap .k4-fb { min-height: 0; text-align: left; font-size: 1rem; }
+.ls-wrap .k4-fb:empty { display: none; }
+.ls-wrap .k4-fb.is-ok { font-size: 1rem; }
+
+/* ---------- Antworten ---------- */
+.ls-opts { display: grid; gap: 8px; width: 100%; grid-template-columns: minmax(0, 1fr); }
+.ls-opt {
+  min-height: 52px; border: 3px solid transparent; border-radius: 16px; background: var(--card, #fff); color: var(--ink, #2b2d42); font: inherit;
+  font-size: clamp(1rem, 3.8vmin, 1.25rem); font-weight: 700; line-height: 1.35; text-align: left; padding: 8px 14px; cursor: pointer; touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent; box-shadow: var(--shadow-press, 0 2px 0 rgba(43, 45, 66, 0.14)); overflow-wrap: anywhere;
+}
+.ls-opt:active { background: var(--area-soft, #e3efff); }
+.ls-opt.is-out { opacity: 0.45; text-decoration: line-through; box-shadow: none; }
+.ls-opt.is-right { border-color: var(--ok, #22b26b); background: #e6f7ee; opacity: 1; text-decoration: none; }
+.ls-opt:disabled:not(.is-out):not(.is-right) { opacity: 0.7; }
+.ls-opt:disabled { cursor: default; }
+
+/* ---------- Reihenfolge ---------- */
+.ls-slots { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; width: 100%; }
+.ls-slot {
+  display: flex; align-items: center; gap: 8px; min-height: 48px; padding: 3px 8px 3px 6px; border: 2px dashed var(--ls-line); border-radius: 14px; background: rgba(255, 255, 255, 0.6);
+}
+.ls-slot.is-filled { border-style: solid; background: var(--card, #fff); }
+.ls-no { flex: none; width: 28px; height: 28px; border-radius: 50%; background: var(--area, #4a90e2); color: #fff; font-size: 0.95rem; font-weight: 800; line-height: 28px; text-align: center; }
+.ls-empty { color: var(--ls-soft); font-size: 0.9rem; }
+.ls-slot .ls-step { flex: 1 1 auto; min-width: 0; }
+.ls-pool { display: grid; gap: 8px; grid-template-columns: minmax(0, 1fr); width: 100%; }
+.ls-pool[hidden] { display: none; }
+.ls-step {
+  min-height: 46px; border: 2px solid var(--ls-line); border-radius: 12px; background: var(--card, #fff); color: var(--ink, #2b2d42); font: inherit; font-size: 1rem; font-weight: 700;
+  line-height: 1.35; text-align: left; padding: 6px 12px; cursor: pointer; touch-action: manipulation; -webkit-tap-highlight-color: transparent; overflow-wrap: anywhere;
+  box-shadow: var(--shadow-press, 0 2px 0 rgba(43, 45, 66, 0.14));
+}
+.ls-step:active { background: var(--area-soft, #e3efff); }
+.ls-step:disabled { opacity: 0.85; cursor: default; }
+.ls-step.is-placed { border-color: var(--area, #4a90e2); box-shadow: none; }
+.ls-wrap.is-miss .ls-step.is-placed { border-color: var(--ok, #22b26b); background: #e6f7ee; }
+
+/* ---------- Knöpfe ---------- */
+.ls-go {
+  min-height: 52px; min-width: 150px; border: 0; border-radius: 16px; background: var(--ok, #22b26b); color: #fff; font: inherit; font-size: 1.15rem; font-weight: 800;
+  cursor: pointer; touch-action: manipulation; -webkit-tap-highlight-color: transparent; box-shadow: var(--shadow-press, 0 2px 0 rgba(43, 45, 66, 0.14));
+}
+.ls-go:disabled { background: var(--line, #e4e7f2); color: var(--ls-soft); box-shadow: none; cursor: default; }
+.ls-go[hidden] { display: none; }
+.ls-next { justify-self: center; }
+/* beim Hinscrollen (Rückmeldung, Prüfen, Weiter) nicht unter Flo landen: Flo sitzt im Hochformat unten links über der Bühne */
+.ls-wrap .k4-fb, .ls-wrap .ls-go, .ls-wrap .k4-next { scroll-margin-bottom: 84px; }
+@media (orientation: landscape) { .ls-wrap .k4-fb, .ls-wrap .ls-go, .ls-wrap .k4-next { scroll-margin-bottom: 8px; } }
+
+/* ---------- Auswahl der Fertigkeit ---------- */
+.ls-pick { padding-bottom: calc(124px + env(safe-area-inset-bottom)); }
+@media (orientation: landscape) { .ls-pick { padding-bottom: calc(16px + env(safe-area-inset-bottom)); } }
+
+/* ---------- Hochformat mit wenig Höhe ---------- */
+@media (orientation: portrait) and (max-height: 720px) {
+  .ls-wrap { gap: 6px; }
+  .ls-text { max-height: min(40vh, 340px); max-height: min(40dvh, 340px); }
+  .ls-sheet { padding: 8px 12px 10px; }
+  .ls-p { font-size: 1.06rem; line-height: 1.5; }
+}
+@media (orientation: portrait) and (min-height: 900px) {
+  .ls-text { max-height: min(46vh, 560px); max-height: min(46dvh, 560px); }
+  .ls-p { font-size: 1.2rem; }
+  .ls-title { font-size: 1.25rem; }
+}
+
+/* ---------- Querformat: links der Text (bleibt stehen), rechts Frage und Antworten ---------- */
+@media (orientation: landscape) and (max-height: 820px) {
+  .ls-wrap { padding-top: 0; }
+  .ls-split { grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 14px; }
+  .ls-text {
+    position: sticky; top: 0; max-height: calc(100vh - 232px); max-height: calc(100dvh - 232px);
+  }
+  .ls-chip { font-size: 0.85rem; }
+  /* beide Spalten scrollen für sich: Text links, Frage und Antworten rechts (Prüfen / Weiter sind so immer erreichbar) */
+  .ls-side {
+    position: sticky; top: 0; max-height: calc(100vh - 232px); max-height: calc(100dvh - 232px);
+    overflow-y: auto; overflow-x: hidden; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; padding: 2px 2px 6px;
+  }
+}
+@media (orientation: landscape) and (max-height: 520px) {
+  .ls-text, .ls-side { max-height: calc(100vh - 122px); max-height: calc(100dvh - 122px); }
+}
+/* sehr niedrig (iPhone quer in Safari): der Streifen mit Fertigkeit und Stufe entfällt, die Fortschrittspunkte oben zeigen die Aufgabe; der Text bekommt die Höhe */
+@media (orientation: landscape) and (max-height: 360px) {
+  .ls-chip { display: none; }
+  .ls-text, .ls-side { max-height: calc(100vh - 92px); max-height: calc(100dvh - 92px); }
+}
+@media (orientation: landscape) and (max-height: 430px) {
+  body.stage-k4 { --topbar-h: 48px; }
+  .ls-wrap { gap: 4px; padding-bottom: 4px; }
+  .ls-chip { gap: 2px 8px; }
+  .ls-sheet { padding: 6px 10px 8px; }
+  .ls-title { font-size: 1.05rem; margin-bottom: 4px; }
+  .ls-p { font-size: 1.05rem; line-height: 1.45; margin-bottom: 6px; }
+  .ls-q { font-size: clamp(1.05rem, 6.4vh, 1.35rem); padding: 5px 10px; border-radius: 14px; }
+  .ls-q.is-long { font-size: clamp(1rem, 5.8vh, 1.2rem); }
+  .ls-q.is-xlong { font-size: clamp(0.95rem, 5.2vh, 1.1rem); }
+  .ls-side, .ls-main, .ls-in, .ls-opts { gap: 6px; }
+  .ls-opt { min-height: 46px; padding: 4px 10px; }
+  .ls-go, .k4-next { min-height: 48px; }
+  .ls-text.is-pick .ls-u { padding: 4px 8px; }
+  .ls-slot { min-height: 44px; }
+  .ls-step { min-height: 44px; padding: 4px 10px; }
+  .ls-pick .k4-skills { grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); }
+  .ls-pick .k4-skill { min-height: 80px; }
+  .ls-pick .k4-mix { min-height: 52px; }
+}
+@media (max-width: 380px) {
+  .ls-wrap { padding-left: 8px; padding-right: 8px; }
+  .ls-opt { padding: 8px 10px; }
+}

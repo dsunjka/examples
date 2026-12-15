@@ -26,6 +26,7 @@
   const SD = K.sgd;
   const VD = K.vd;
   const G = (K.satz = {});
+  G.SD = SD; G.VD = VD;
   const pick = U.pick;
   const shuffle = U.shuffle;
   const chance = U.chance;
@@ -183,6 +184,7 @@
 
   /* ======================= Beschreibung zufällig wählen ======================= */
   const ADJ_OK = (adj, n) => {
+    if (SD.uncount(n) && adj !== 'lecker') return false;
     if (SD.ADJ_ONLY[adj] && !SD.ADJ_ONLY[adj].includes(n.sg)) return false;
     if (SD.ADJ_NOT[adj] && SD.ADJ_NOT[adj].includes(n.sg)) return false;
     return true;
@@ -463,7 +465,7 @@
     t.q2 = p.ui === 'blocks' ? 'Tippe die Antwort im Satz an.' : 'Tippe alle Wörter der Antwort an.';
     t.target = id;
     if (p.ui === 'blocks') { t.a = id; t.opts = nonP(sen).concat(['P']); } else { t.a = idxOf(sen.tok, id); t.opts = sen.tok.map((x) => x.w); }
-    t.tip = id === 'P' ? 'Die Frage „Was tut …?“ fragt nach dem Prädikat. Es sagt, was jemand tut. Hat es zwei Teile, gehören beide dazu.' : `Setze die Fragen-Antwort ein: Welches Satzglied antwortet auf „${FWQ[id]}“? Probiere die Antwort aus, indem du sie in die Frage einsetzt.`;
+    t.tip = id === 'P' ? 'Die Frage „Was tut …?“ fragt nach dem Prädikat. Es sagt, was jemand tut. Hat es zwei Teile, gehören beide dazu.' : `Die Frage „${FWQ[id]}“ fragt nach einem Satzglied. Setze deine Antwort an die Stelle des Fragewortes: Ergibt das einen sinnvollen Satz?`;
     t.rule = RULE[id](roleText(sen, id));
     t.m = features(spec, sen);
     t.m.ui = p.ui === 'words' ? 1 : 0; t.m.no = 0; t.m.extra = 0.5;
@@ -671,10 +673,10 @@
     const spec = p.sp, sen = sentence(spec);
     const t = base(skill, lv, 'teile', 'pick', p, sen);
     t.q = 'Aus wie vielen Teilen besteht das Prädikat?';
-    t.mark = idxOf(sen.tok, 'P');
+    t.mark = [sen.tok.findIndex((x) => x.part === 'fin')]; // nur das Verb an zweiter Stelle ist markiert; ob noch ein Teil am Ende steht, soll das Kind finden
     t.opts = ['1 Teil', '2 Teile'];
     t.a = sen.end ? '2 Teile' : '1 Teil';
-    t.tip = 'Suche das Verb an zweiter Stelle. Steht am Satzende noch ein Verbteil (Vorsilbe, Partizip oder Grundform), gehört es dazu: Das ist die Satzklammer.';
+    t.tip = 'Suche das Verb an zweiter Stelle. Steht am Satzende noch ein Verbteil (Vorsilbe, Partizip oder Grundform), gehört es dazu: Dann hat das Prädikat zwei Teile (man sagt auch: Satzklammer).';
     t.rule = sen.end ? `Das Prädikat hat zwei Teile: ${sen.fin} … ${sen.end} (Satzklammer).` : `Das Prädikat hat nur einen Teil: ${sen.fin}.`;
     t.m = features(spec, sen);
     t.m.ui = 0.5; t.m.no = 2; t.m.extra = 0;
@@ -686,7 +688,7 @@
     t.q = 'Welche Wörter bilden das Prädikat?';
     t.a = p.ans;
     t.opts = p.opts.slice();
-    t.mark = idxOf(sen.tok, 'P').length ? [] : [];
+    t.mark = [];
     t.tip = 'Das Prädikat steht an zweiter Stelle. Wenn ein zweiter Teil am Satzende steht, gehört er dazu. Wörter anderer Satzglieder gehören nicht zum Prädikat.';
     t.rule = `Das Prädikat besteht aus „${sen.fin}“ und „${sen.end}“: ${sen.fin} … ${sen.end}.`;
     t.m = features(spec, sen);
