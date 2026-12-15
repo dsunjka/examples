@@ -156,7 +156,7 @@
   };
   G.features = (tx) => { const f = {}; Object.keys(FEAT).forEach((k) => { f[k] = !!FEAT[k](tx); }); return f; };
   /** Nie zusammen angeboten (auch für Kenner schwer zu trennen) */
-  const CLASH = { sach: ['beschr'], beschr: ['sach'], gedicht: ['erz'], brief: ['erz'], erz: [] };
+  const CLASH = { sach: ['beschr'], beschr: ['sach'], gedicht: ['erz'], brief: ['erz'], erz: [], anleit: ['beschr', 'sach'] };
   const SORTE_ORDER = ['erz', 'sach', 'gedicht', 'beschr', 'anleit', 'brief'];
   /** Welche Sorten dürfen bei diesem Text als falsche Antworten stehen (Merkmal trifft nachweislich nicht zu)? */
   function distractorSorten(tx) {
@@ -193,13 +193,13 @@
     }
     // „Tippe den Satz, der es verrät“ zu einer Schlussfrage: nur wenn genau eine Einheit alle Schlüssel der richtigen Antwort enthält
     tx.src.q.forEach((q, qi) => {
-      if (q.s !== 'schluss' && q.s !== 'info') return;
+      if (q.s !== 'info') return;
       const it = ITEM_BY[tx.id + '#' + qi];
       if (!it || it.ev.length !== 1) return;
       const r = it.opts.find((o) => o.right);
       const sup = tx.units.filter((u) => r.keys.every((kk) => hasKey(u.n, kk)));
       if (sup.length !== 1 || sup[0].i !== it.ev[0]) return;
-      addItem({ t: tx.id, q: 'b' + qi, k: 'bel', skill: 'lsbeleg', ui: 'satz', lv: clampLv(q.l + (q.s === 'schluss' ? 0 : 1)), ev: it.ev.slice(), from: qi });
+      addItem({ t: tx.id, q: 'b' + qi, k: 'bel', skill: 'lsbeleg', ui: 'satz', lv: clampLv(q.l + 1), ev: it.ev.slice(), from: qi });
     });
   });
   /* Die Stufe einer Frage ergibt sich aus dem Rang ihres Schwierigkeitsmaßes (G.metric: Länge und Lesbarkeit des Textes, Zahl der Belegstellen, Frageart)
@@ -212,6 +212,23 @@
       order.forEach((it, i) => { it.lv = 1 + Math.min(MAXL - 1, Math.floor((i * MAXL) / order.length)); });
     });
   }
+  /** Verrät eine schon gestellte Frage a (Frage, Antworten, Schritte) die Antwort der Frage b zum selben Text? Dann darf b nicht danach kommen. */
+  G.reveals = function (a, b) {
+    if (!a || !b || a.t !== b.t || a === b || a.k === 'titel' || a.k === 'haupt') return false; // Überschriften nennen nur das Thema
+    let keys = null;
+    if (b.k === 'beleg') keys = b.keys;
+    else if (b.k === 'bel') { const f = ITEM_BY[b.t + '#' + b.from]; const r = f && f.opts.find((o) => o.right); keys = r && r.keys; }
+    else if (b.opts && ['sn', 'sm', 'titel', 'haupt', 'zw'].indexOf(b.k) < 0) { const r = b.opts.find((o) => o.right); keys = r && !r.elsewhere && !r.detail ? r.keys : null; }
+    if (!keys || !keys.length) return false;
+    let src = a;
+    if (a.k === 'bel') src = ITEM_BY[a.t + '#' + a.from] || a;
+    const txt = [src.raw ? src.raw.f : '', a.k === 'bel' ? ((src.opts || []).find((o) => o.right) || {}).text || '' : (a.opts || []).map((o) => o.text).join(' '), (a.steps || []).join(' ')].join(' ');
+    const n = nrm(txt);
+    const tn = nrm(TEXT_BY[b.t].titel);
+    const own = keys.filter((kk) => !hasKey(tn, kk)); // Wörter der Überschrift stehen ohnehin über dem Text
+    return own.length > 0 && own.every((kk) => hasKey(n, kk));
+  };
+  G.itemOf = (key) => ITEM_BY[key];
   G.items = ITEMS;
   G.TEXTS = TEXTS;
   G.text = (id) => TEXT_BY[id];
@@ -240,7 +257,7 @@
   const TIP = {
     info: 'Lies den markierten Absatz noch einmal genau. Welche Stelle passt zur Frage?',
     schluss: 'Der Text sagt es nicht ausdrücklich. Lies den markierten Absatz: Was folgt aus dem, was dort steht?',
-    wort: 'Lies den Satz mit dem unterstrichenen Wort und die Sätze davor und danach. Welche Bedeutung passt dort?',
+    wort: 'Lies den Satz mit dem markierten Wort und die Sätze davor und danach. Welche Bedeutung passt dort?',
     beleg: 'Die Stelle steht im markierten Absatz. Lies Satz für Satz und frage dich, welcher die Frage beantwortet.',
     bel: 'Die Stelle steht im markierten Absatz. Welcher Satz sagt genau das, was in der Antwort steht?',
     folge: 'Achte auf Wörter wie zuerst, dann, danach und zum Schluss. Die markierten Absätze zeigen, wo die Schritte stehen.',

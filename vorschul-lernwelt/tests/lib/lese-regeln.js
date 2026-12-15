@@ -314,7 +314,8 @@ function checkTask(t, LD) {
         const s = Object.keys(S).find((k) => S[k][key] === x);
         if (!s) { bad.push(`${where}: Option „${x}“ ist keine Textsorte`); return; }
         if (det[s]) bad.push(`${where}: Merkmal der Sorte ${s} trifft auch zu`);
-        if ((s === 'sach' && src.sorte === 'beschr') || (s === 'beschr' && src.sorte === 'sach')) bad.push(`${where}: Sachtext und Beschreibung zusammen`);
+        if (src.sorte === 'anleit' && (s === 'sach' || s === 'beschr')) bad.push(`${where}: Anleitung neben ${s} (Merkmale sind nicht trennscharf)`);
+                if ((s === 'sach' && src.sorte === 'beschr') || (s === 'beschr' && src.sorte === 'sach')) bad.push(`${where}: Sachtext und Beschreibung zusammen`);
         if ((s === 'erz' && (src.sorte === 'gedicht' || src.sorte === 'brief')) || (src.sorte === 'erz' && false)) bad.push(`${where}: ${s} neben ${src.sorte}`);
       });
     }
@@ -371,6 +372,18 @@ function balance(tasks) {
     const base = L4.reduce((a, t) => a + 1 / t.opts.length, 0) / L4.length;
     if (sl > base + 0.12) bad.push(`${sk}: die richtige Antwort ist in ${(sl * 100).toFixed(0)} % die längste (Zufall ${(base * 100).toFixed(0)} %)`);
     if (ss < base - 0.15 && sk === '*') bad.push(`${sk}: die richtige Antwort ist nur in ${(ss * 100).toFixed(0)} % die kürzeste (Zufall ${(base * 100).toFixed(0)} %)`);
+    // Rang der richtigen Antwort nach Länge (0 = längste): keine Rangstelle über 45 %, bei vier Antworten keine unter 5 % (gilt nicht für Textsorten: feste Namen)
+    if (sk !== 'lssorte' && sk !== '*') {
+      const L4n = L4.filter((t) => t.opts.length === 4);
+      if (L4n.length >= 30) {
+        const rk = (t) => t.opts.filter((o) => o.length > t.a.length).length + t.opts.filter((o) => o !== t.a && o.length === t.a.length).length / 2;
+        for (let r = 0; r < 4; r++) {
+          const share = L4n.filter((t) => Math.min(3, Math.round(rk(t) + 0.01)) === r).length / L4n.length;
+          if (share > 0.45) bad.push(`${sk}: die richtige Antwort ist bei vier Antworten in ${(share * 100).toFixed(0)} % die ${r + 1}.-längste (höchstens 45 %)`);
+          if (share < 0.05) bad.push(`${sk}: die richtige Antwort ist bei vier Antworten nur in ${(share * 100).toFixed(0)} % die ${r + 1}.-längste (mindestens 5 %)`);
+        }
+      }
+    }
     // Länge und Richtigkeit: mittlere Länge der richtigen minus mittlere Länge der falschen Antworten
     const dl = L4.reduce((a, t) => a + t.a.length - t.opts.filter((o) => o !== t.a).reduce((x, o) => x + o.length, 0) / (t.opts.length - 1), 0) / L4.length;
     const mean = L4.reduce((a, t) => a + t.a.length, 0) / L4.length;

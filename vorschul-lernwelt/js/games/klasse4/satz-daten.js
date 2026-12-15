@@ -252,6 +252,29 @@
   F('schreiben', 'P', 'Brief', P_DAT, 'H');
   SD.FRAMES = FR;
 
+  /** Sinn bei Tieren: Welches Tier macht was, und wo? (nur für Rahmen, in denen die Klasse T das Subjekt liefert; sonst gilt die Rahmenliste) */
+  const TIER_ALLE = 'Hund Katze Pferd Kuh Fisch Maus Igel Esel Schaf Frosch Hamster Vogel';
+  SD.TIER_VERB = {
+    spielen: 'Hund Katze Maus Hamster', schlafen: 'Hund Katze Pferd Kuh Schaf Esel Igel Maus Hamster Vogel',
+    einschlafen: 'Hund Katze Pferd Kuh Schaf Esel Igel Maus Hamster Vogel', singen: 'Vogel',
+  };
+  /** Orte, an denen man das Tier in einem Satz erwartet (Fisch nur am See, Weidetiere nicht im Park) */
+  SD.TIER_ORT = {
+    Hund: ['im Garten', 'im Park', 'im Wald', 'auf der Wiese', 'auf dem Hof', 'draußen', 'hier', 'dort'],
+    Katze: ['im Garten', 'auf der Wiese', 'auf dem Hof', 'draußen', 'hier', 'dort'],
+    Hamster: ['im Garten', 'draußen', 'hier', 'dort'],
+    Maus: ['im Garten', 'auf der Wiese', 'auf dem Hof', 'im Stall', 'draußen', 'hier', 'dort'],
+    Igel: ['im Garten', 'im Wald', 'auf der Wiese', 'draußen', 'hier', 'dort'],
+    Vogel: ['im Garten', 'im Park', 'im Wald', 'auf der Wiese', 'auf dem Hof', 'draußen', 'hier', 'dort'],
+    Frosch: ['am See', 'im Garten', 'auf der Wiese', 'draußen', 'hier', 'dort'],
+    Fisch: ['am See', 'hier', 'dort'],
+    Pferd: ['auf der Wiese', 'auf dem Hof', 'im Stall', 'draußen', 'hier', 'dort'],
+    Kuh: ['auf der Wiese', 'auf dem Hof', 'im Stall', 'draußen', 'hier', 'dort'],
+    Schaf: ['auf der Wiese', 'auf dem Hof', 'im Stall', 'draußen', 'hier', 'dort'],
+    Esel: ['auf der Wiese', 'auf dem Hof', 'im Stall', 'draußen', 'hier', 'dort'],
+  };
+  void TIER_ALLE;
+
   /** Farben der Satzglieder (Bausteine): Rolle → [Name, Frage, Farbe-Klasse] */
   SD.ROLE = {
     S: { id: 'S', name: 'Subjekt', alt: 'Satzgegenstand', frage: 'Wer oder was?' },

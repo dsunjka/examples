@@ -53,7 +53,7 @@
       ['beobachtet kleine Fische', 'stürzt er sich blitzschnell', 'fliegt er auf seinen Ast zurück'],
       ['Er sitzt auf dem Ast und beobachtet Fische.', 'Er stürzt sich hinab und packt einen Fisch.', 'Er fliegt zurück und verschluckt die Beute.'], { order: true }),
     Q('titel', 5, 'Welche Überschrift passt am besten zum ganzen Text?', [],
-      ['+Der Eisvogel – ein kleiner Fischjäger|eisvogel fische', '-Wie der Eisvogel seine Brutröhre im Frühling baut|~rohre eier', '-Alle Vögel Deutschlands|!deutschlands', '-Fische im Bach|~fische sturzt']),
+      ['+Der Eisvogel – ein kleiner Fischjäger|eisvogel fische', '-Die Brutröhre des Eisvogels|~rohre eier', '-Alle Vögel Deutschlands|!deutschlands', '-Fische im Bach|~fische sturzt']),
     Q('wort', 4, 'Was bedeutet „schillernd“ im ersten Satz?', ['kleiner Vogel mit schillernd blauem Rücken'],
       ['+in wechselnden Farben glänzend|blauem', '-stumpf und grau gefärbt|!stumpf', '-ganz dunkel und ohne Glanz|!ohne glanz', '-mit vielen weißen Punkten|!weißen punkten'], { w: 'schillernd' })
   ]);
@@ -79,9 +79,9 @@
     Q('wort', 2, 'Was ist ein Imker?', ['Bienen halten, heißen Imker'],
       ['+Ein Mensch, der Bienen hält|menschen bienen halten', '-Ein Mensch, der Honig kauft|!kauft', '-Ein Tier, das Honig sammelt|!tier,sammelt', '-Ein Werkzeug für den Bienenstock|!werkzeug'], { w: 'Imker' }),
     Q('schluss', 5, 'Warum heißen fast alle Bienen im Stock „Arbeiterinnen“?', ['Sie putzen den Stock'],
-      ['+Weil sie viele Arbeiten im Stock erledigen|putzen bauen füttern', '-Weil sie nur nachts arbeiten|!nachts', '-Weil nur sie Eier legen|!nur sie legen', '-Weil sie den ganzen Sommer lang nur für den Imker arbeiten|!für den imker']),
+      ['+Weil sie viele Arbeiten im Stock erledigen|putzen bauen füttern', '-Weil sie nur nachts arbeiten|!nachts', '-Weil nur sie Eier legen|!nur sie legen', '-Weil sie nur für den Imker arbeiten|!für den imker']),
     Q('titel', 4, 'Welche Überschrift passt am besten zum ganzen Text?', [],
-      ['+Honigbienen und ihr Leben im Stock|bienen stock', '-Der Imker bei der Arbeit im Garten am Bienenhaus|~imker', '-Die Ameisen im Wald|!ameise', '-Wie man Kuchen backt|!kuchen'])
+      ['+Honigbienen und ihr Leben im Stock|bienen stock', '-Der Imker bei der Arbeit|~imker', '-Die Ameisen im Wald|!ameise', '-Wie man Kuchen backt|!kuchen'])
   ]);
 
   T('sach-biber', 'sach', 6, 'Der Biber', [
@@ -103,9 +103,9 @@
       ['+Damit das Wasser steigt|wasser steigt', '-Damit der Fluss schneller fließt|!schneller', '-Damit sie Fische fangen können|!fangen', '-Damit sie vor Schnee geschützt sind|!schnee']),
     Q('beleg', 5, 'Tippe den Satz, der erklärt, warum die Zähne des Bibers nicht zu kurz werden.', ['wachsen ein Leben lang nach'], 'nach abnutzen'),
     Q('wort', 6, 'Was bedeutet „aufgestauten“ in dem Satz über die Burg?', ['Im aufgestauten Wasser', 'bauen Biber Dämme'],
-      ['+von einem Damm zurückgehalten und deshalb höher|damme wasser steigt', '-sehr kalt und mit Eis bedeckt|!eis bedeckt', '-schmutzig und voller Schlamm, Laub und Zweigen vom Ufer|!schmutzig', '-schnell fließend und wild|!wild'], { w: 'aufgestauten' }),
+      ['+von einem Damm zurückgehalten und deshalb höher|damme wasser steigt', '-sehr kalt und mit Eis bedeckt|!eis bedeckt', '-sehr schmutzig und voller Schlamm|!schmutzig', '-schnell fließend und wild|!wild'], { w: 'aufgestauten' }),
     Q('schluss', 7, 'Was kann man aus dem Text schließen?', ['im 19. Jahrhundert ausgerottet', 'Seit 1966'],
-      ['+Vor 1966 gab es in Bayern kaum noch Biber.|ausgerottet 1966', '-Biber haben in Bayern nie gelebt.|!nie gelebt', '-Biber werden in Bayern noch heute überall gejagt.|!gejagt', '-Biber fressen am liebsten Fische.|!fische']),
+      ['+Eine Zeit lang gab es in Bayern keine Biber mehr.|ausgerottet 1966', '-Biber haben in Bayern nie gelebt.|!nie gelebt', '-Biber werden in Bayern noch gejagt.|!gejagt', '-Biber fressen am liebsten Fische.|!fische']),
     Q('titel', 5, 'Welche Überschrift passt am besten zum ganzen Text?', [],
       ['+Der Biber – Baumeister am Wasser|biber', '-Die Zähne des Bibers|~zähne', '-Das Leben der Wale|!wal', '-Biber in Bayern und ihre Wiederkehr nach langer Zeit|~bayern'])
   ]);
@@ -114,7 +114,7 @@
     ['Die Zugspitze ist mit 2962 Metern der höchste Berg Deutschlands.',
       'Sie liegt in Bayern, direkt an der Grenze zu Österreich.'],
     ['Wer nicht zu Fuß hinaufsteigen möchte, kann mit der Bahn fahren.',
-      'Mehrere Bahnen, darunter eine Zahnradbahn, bringen Besucher bis nach oben.'],
+      'Mehrere Bahnen, darunter eine Zahnradbahn, fahren den Berg hinauf.'],
     ['Je höher man steigt, desto kälter wird es.',
       'Deshalb gibt es auf der Zugspitze sogar kleine Gletscher.']
   ], { fakt: 'F04', zw: ['Der höchste Berg|metern grenze', 'Mit der Bahn nach oben|bahn zahnradbahn', 'Kalt und eisig|kälter gletscher'] }, [
@@ -123,7 +123,7 @@
     Q('info', 3, 'An welches Land grenzt die Zugspitze?', ['Grenze zu Österreich'],
       ['+Österreich|österreich', '-Schweiz|!schweiz', '-Italien|!italien', '-Tschechien|!tschechien']),
     Q('schluss', 5, 'Was kann man aus dem Text schließen?', ['Je höher man steigt', 'kleine Gletscher'],
-      ['+Im Tal ist es meistens wärmer als auf dem Gipfel.|kälter höher', '-Auf der Zugspitze ist es im Sommer am wärmsten.|!am wärmsten', '-Gletscher gibt es nur im Tal und nie auf dem Berg.|!nur im tal', '-Die Bahn fährt nur im Winter.|!nur im winter'])
+      ['+Im Tal ist es meistens wärmer als auf dem Gipfel.|kälter höher', '-Auf dem Gipfel ist es wärmer als im Tal.|!wärmer als im tal', '-Gletscher gibt es nur im Tal.|!nur im tal', '-Die Bahn fährt nur im Winter.|!nur im winter'])
   ]);
 
   T('sach-donau', 'sach', 7, 'Die Donau', [
@@ -141,12 +141,12 @@
       ['+Zehn|zehn', '-Fünf|!fünf', '-Acht|!acht', '-Zwölf|!zwölf']),
     Q('beleg', 4, 'Tippe den Satz, der sagt, wo die Donau entsteht.', ['Ihre Quelle liegt im Schwarzwald'], 'quelle schwarzwald'),
     Q('wort', 6, 'Was ist ein Delta?', ['Ein Delta entsteht'],
-      ['+Eine Mündung, in der sich der Fluss in viele Arme teilt|mündung arme teilt', '-Ein Wasserfall am Ende des Flusses|!wasserfall', '-Die Stelle weit oben im Gebirge, an der ein Fluss entspringt|!entspringt', '-Eine Brücke über den Fluss|!brücke'], { w: 'Delta' }),
+      ['+Eine Mündung, in der sich der Fluss in viele Arme teilt|mündung arme teilt', '-Ein Wasserfall am Ende des Flusses|!wasserfall', '-Die Stelle, an der ein Fluss entspringt|!entspringt', '-Eine Brücke über den Fluss|!brücke'], { w: 'Delta' }),
     Q('folge', 6, 'Bringe die Stationen der Donau in die richtige Reihenfolge, von der Quelle bis zum Ende.',
       ['Ihre Quelle liegt im Schwarzwald', 'In Bayern kommt sie', 'Ihre Reise endet am Schwarzen Meer'],
       ['Sie entsteht bei Donaueschingen.', 'Sie fließt an Regensburg und Passau vorbei.', 'Sie mündet im Schwarzen Meer.'], { order: true }),
     Q('haupt', 7, 'Welche Überschrift passt am besten zum ganzen Text?', [],
-      ['+Die Donau – von der Quelle bis zum Meer|donau quelle meer', '-Die Stadt Passau|~passau', '-Das Donaudelta und seine vielen Vögel und Fische|~delta vogelarten', '-Der längste Fluss Europas|!der längste'])
+      ['+Die Donau – von der Quelle bis zum Meer|donau quelle meer', '-Die Stadt Passau|~passau', '-Das Donaudelta und seine Vögel|~delta vogelarten', '-Der längste Fluss Europas|!der längste'])
   ]);
 
   T('sach-draisine', 'sach', 5, 'Die Laufmaschine', [
@@ -167,15 +167,14 @@
       ['stellte Karl Drais', 'bauten Erfinder Pedale', 'Das Fahrrad mit Kette'],
       ['Karl Drais baut die Laufmaschine.', 'Erfinder bauen Pedale an das Vorderrad.', 'Das Fahrrad mit Kette entsteht.'], { order: true }),
     Q('schluss', 6, 'Warum stieß man sich bei der Laufmaschine mit den Füßen ab?', ['aber keine Pedale', 'stieß sich mit den Füßen vom Boden ab'],
-      ['+Sie hatte keine Pedale zum Antreiben.|keine pedale füßen', '-Sie hatte keinen Lenker, mit dem man steuern kann.|!keinen lenker zum', '-Sie war zu schwer zum Rollen.|!zu schwer', '-Sie hatte nur ein Rad.|!nur ein rad']),
+      ['+Sie hatte keine Pedale zum Antreiben.|keine pedale füßen', '-Sie hatte keinen Lenker.|!keinen lenker zum', '-Sie war zu schwer zum Rollen.|!zu schwer', '-Sie hatte nur ein Rad.|!nur ein rad']),
     Q('titel', 5, 'Welche Überschrift passt am besten zum ganzen Text?', [],
-      ['+Von der Laufmaschine zum Fahrrad|laufmaschine fahrrad', '-Karl Drais und seine Erfindung in Mannheim|~mannheim', '-Fahrradfahren im Verkehr|!verkehr', '-Die erste Eisenbahn|!eisenbahn'])
+      ['+Von der Laufmaschine zum Fahrrad|laufmaschine fahrrad', '-Karl Drais und seine Erfindung in Mannheim|~mannheim', '-Fahrradfahren im Verkehr der Stadt|!verkehr', '-Die erste Eisenbahn|!eisenbahn'])
   ]);
 
   T('sach-blauwal', 'sach', 5, 'Der Blauwal', [
     ['Der Blauwal ist das größte Tier, das heute auf der Erde lebt.',
       'Er wird bis zu 30 Meter lang.',
-      'Das ist länger als zwei Linienbusse hintereinander.',
       'Sein Gewicht beträgt oft mehr als 100 Tonnen.'],
     ['Obwohl der Blauwal im Meer lebt, ist er kein Fisch.',
       'Er ist ein Säugetier und atmet Luft durch Lungen.',
@@ -189,11 +188,11 @@
   ], { fakt: 'F07', zw: ['Ein Riese im Meer|meter tonnen', 'Ein Säugetier|saugetier lungen', 'Winzige Nahrung|krill barten'] }, [
     Q('info', 2, 'Wovon ernährt sich der Blauwal?', ['winzige Krebse, die Krill heißen'],
       ['+Von winzigen Krebsen, die Krill heißen|krill', '-Von Robben|!robbe', '-Von Algen|!alge', '-Von Quallen|!qualle']),
-    Q('beleg', 4, 'Tippe den Satz, der erklärt, warum der Blauwal zum Atmen auftauchen muss.', ['Deshalb muss er regelmäßig'], 'deshalb auftauchen'),
+    Q('beleg', 4, 'Tippe den Satz, in dem steht, dass der Blauwal regelmäßig auftauchen muss.', ['Deshalb muss er regelmäßig'], 'deshalb auftauchen'),
     Q('wort', 6, 'Was sind „Barten“ im Text?', ['durch seine Barten', 'bleibt in den Barten hängen'],
-      ['+Ein Sieb im Maul, in dem der Krill hängen bleibt|krill hängen', '-Zähne, mit denen er den Krill zerbeißt und zerkleinert|!zerbeiß', '-Flossen, mit denen er schwimmt|!flossen', '-Nasenlöcher, aus denen er atmet|!nasenloch'], { w: 'Barten' }),
+      ['+Ein Sieb im Maul, in dem der Krill hängen bleibt|krill hängen', '-Zähne, mit denen er Krill zerbeißt|!zerbeiß', '-Flossen, mit denen er schwimmt|!flossen', '-Nasenlöcher, aus denen er atmet|!nasenloch'], { w: 'Barten' }),
     Q('schluss', 7, 'Was kann man aus dem Text schließen?', ['Obwohl der Blauwal im Meer lebt, ist er kein Fisch'],
-      ['+Nicht jedes Tier im Meer ist ein Fisch.|meer fisch', '-Alle Säugetiere leben im Wasser.|!alle säugetiere', '-Alle Meerestiere müssen zum Atmen auftauchen.|!alle meerestiere', '-Nur Fische haben Jungtiere.|!nur fische']),
+      ['+Nicht jedes Tier im Meer ist ein Fisch.|meer fisch', '-Alle Säugetiere leben im Wasser.|!alle säugetiere', '-Alle Meerestiere müssen auftauchen.|!alle meerestiere', '-Nur Fische haben Jungtiere.|!nur fische']),
     Q('haupt', 5, 'Worum geht es in dem Text hauptsächlich?', [],
       ['+Um den Blauwal, das größte Tier der Erde|blauwal größte', '-Um die Atmung der Wale|~atmen auftauchen', '-Um Krill und andere Krebse|~krill krebse', '-Um den größten Fisch der ganzen Welt im Meer|!größte fisch'])
   ]);
@@ -213,11 +212,11 @@
   ], { fakt: 'F08', zw: ['Warm im Eis|fell haut', 'Gute Schwimmer|schwimmer tatzen', 'Auf der Jagd|robben atemloch'] }, [
     Q('info', 3, 'Welche Farbe hat die Haut des Eisbären laut Text?', ['unter dem Fell hat der Eisbär schwarze Haut'],
       ['+Schwarz|schwarze', '-Weiß|schwarze !weiße haut', '-Rosa|!rosa', '-Gelb|!gelb']),
-    Q('beleg', 5, 'Tippe den Satz, in dem steht, wie Eisbären sich vor Kälte schützen.', ['Zusätzlich schützt eine dicke Fettschicht'], 'fettschicht kälte'),
+    Q('beleg', 5, 'Tippe den Satz, in dem steht, was den Eisbären zusätzlich vor Kälte schützt.', ['Zusätzlich schützt eine dicke Fettschicht'], 'fettschicht kälte'),
     Q('schluss', 6, 'Warum warten Eisbären an einem Atemloch im Eis?', ['Taucht eine Robbe zum Luftholen auf', 'Sie warten stundenlang'],
-      ['+Dort tauchen Robben zum Luftholen auf.|robbe luftholen', '-Dort ist das Eis am dünnsten und das Wasser am wärmsten.|!am dünnsten', '-Dort ist es wärmer.|!wärmer', '-Dort fangen sie Fische.|!fische']),
+      ['+Dort tauchen Robben zum Luftholen auf.|robbe luftholen', '-Dort ist das Eis am dünnsten.|!am dünnsten', '-Dort ist es wärmer.|!wärmer', '-Dort fangen sie Fische.|!fische']),
     Q('haupt', 4, 'Welche Überschrift passt am besten zum ganzen Text?', [],
-      ['+Der Eisbär und sein Leben im Eis|eisbär eis', '-Wie Robben im Wasser leben|~robbe', '-Die Antarktis und ihre vielen Pinguine am Eis|!antarktis,pinguin', '-Der Eisbär als Schwimmer|~schwimmer'])
+      ['+Der Eisbär und sein Leben im Eis|eisbär eis', '-Wie Robben im kalten Wasser leben|~robbe', '-Die Antarktis und ihre vielen Pinguine am Eis|!antarktis,pinguin', '-Der Eisbär als guter Schwimmer im Meer|~schwimmer'])
   ]);
 
   T('sach-mond', 'sach', 6, 'Der Mond', [
@@ -261,9 +260,9 @@
     Q('schluss', 5, 'Warum stirbt ein Regenwurm in der prallen Sonne?', ['Atmen kann der Regenwurm nur durch die Haut', 'Dafür muss sie feucht bleiben', 'austrocknen und sterben'],
       ['+Seine Haut trocknet aus, und er kann nicht atmen.|austrocknen haut', '-Er bekommt einen Sonnenbrand.|!sonnenbrand', '-Ihm wird im Magen zu heiß.|!magen', '-Er findet in der Hitze kein Wasser mehr zum Trinken.|!trinken']),
     Q('wort', 4, 'Was ist „Humus“ im Text?', ['Aus den Blättern wird Humus'],
-      ['+Gute Erde, in der Pflanzen gut wachsen|pflanzen wachsen', '-Futter für Regenwürmer, das aus Fleisch besteht|!fleisch', '-Sand, der Wasser aufsaugt|!sand', '-Ein Stein im Boden|!stein'], { w: 'Humus' }),
+      ['+Gute Erde, in der Pflanzen gut wachsen|pflanzen wachsen', '-Fleisch, das Regenwürmer fressen|!fleisch', '-Sand, der Wasser aufsaugt|!sand', '-Ein Stein im Boden|!stein'], { w: 'Humus' }),
     Q('haupt', 3, 'Welche Überschrift passt am besten zum ganzen Text?', [],
-      ['+Der Regenwurm – ein nützlicher Bodenbewohner|regenwurm', '-Wie man mit dem Angelhaken am Teich Fische ködert|!angel,köder', '-Regen im Frühling|!frühling', '-Die Augen des Regenwurms|~augen'])
+      ['+Der Regenwurm – ein nützlicher Bodenbewohner|regenwurm', '-Wie man mit dem Angelhaken Fische ködert|!angel,köder', '-Regen im Frühling|!frühling', '-Die Augen des Regenwurms|~augen'])
   ]);
 
   T('sach-murmeltier', 'sach', 5, 'Das Murmeltier', [
@@ -272,7 +271,7 @@
     ['Wenn ein Murmeltier einen Feind entdeckt, zum Beispiel einen Adler, stößt es einen lauten Pfiff aus.',
       'Die anderen Tiere hören die Warnung und verschwinden schnell im Bau.'],
     ['Im Herbst fressen sich die Murmeltiere eine dicke Fettschicht an.',
-      'Dann verschließen sie den Eingang ihres Baus von innen mit Erde und Heu.',
+      'Dann verschließen sie den Eingang ihres Baus von innen mit Erde.',
       'Danach schlafen sie etwa sechs Monate lang.',
       'Während des Winterschlafs leben sie nur von ihrem Fett.',
       'Im Frühling kommen sie ganz dünn wieder heraus.']
@@ -285,7 +284,7 @@
       ['fressen sich die Murmeltiere eine dicke Fettschicht an', 'verschließen sie den Eingang', 'schlafen sie etwa sechs Monate', 'Im Frühling kommen sie'],
       ['Sie fressen sich Fett an.', 'Sie verschließen den Eingang des Baus.', 'Sie schlafen etwa sechs Monate.', 'Sie kommen dünn wieder heraus.'], { order: true }),
     Q('schluss', 6, 'Warum kommen die Murmeltiere im Frühling ganz dünn aus dem Bau?', ['Während des Winterschlafs leben sie nur von ihrem Fett'],
-      ['+Sie haben im Winter von ihrem Fett gelebt.|winterschlaf fett leben', '-Sie haben im Winter jeden Tag viel Heu gefressen.|!heu gefressen', '-Sie sind krank geworden.|!krank', '-Sie haben im Winter nichts getrunken.|!nichts getrunken']),
+      ['+Sie haben im Winter von ihrem Fett gelebt.|winterschlaf fett leben', '-Sie haben im Winter Heu gefressen.|!heu gefressen', '-Sie sind krank geworden.|!krank', '-Sie haben im Winter Futter gesucht.|!futter']),
     Q('haupt', 4, 'Welche Überschrift passt am besten zum ganzen Text?', [],
       ['+Murmeltiere: Pfeifen und Winterschlaf|murmeltiere alpen', '-Adler in den Bergen|~adler', '-Der Winterschlaf der Bären|!bär', '-Wie man in den Alpen sicher bergwandert|!bergwandert'])
   ]);
@@ -310,7 +309,7 @@
     Q('wort', 5, 'Was ist „Karies“ laut Text?', ['Dann entsteht Karies, ein Loch im Zahn'],
       ['+Ein Loch im Zahn|loch zahn', '-Ein Mittel gegen Mundgeruch|!mundgeruch', '-Ein Werkzeug des Zahnarztes|!werkzeug', '-Der erste Zahn eines Babys|!erste zahn'], { w: 'Karies' }),
     Q('schluss', 6, 'Warum muss man auf die bleibenden Zähne besonders gut aufpassen?', ['es wachsen keine neuen mehr nach'],
-      ['+Es wachsen keine neuen Zähne mehr nach.|keine neuen nach', '-Sie sind viel weicher als die Milchzähne vorher.|!weicher', '-Sie wachsen nur im Winter.|!nur im winter', '-Sie bestehen aus Zucker.|!aus zucker']),
+      ['+Es wachsen keine neuen Zähne mehr nach.|keine neuen nach', '-Sie sind weicher als Milchzähne.|!weicher', '-Sie wachsen nur im Winter.|!nur im winter', '-Sie bestehen aus Zucker.|!aus zucker']),
     Q('beleg', 5, 'Tippe den Satz, der sagt, wie oft man Zähne putzen sollte.', ['zweimal am Tag'], 'zweimal putzen')
   ]);
 
@@ -335,9 +334,9 @@
       ['sagt man, wo es passiert ist', 'sagt man, was passiert ist', 'nennt man, wie viele Menschen', 'beschreibt man, welche Verletzungen', 'wartet man auf Rückfragen'],
       ['Sagen, wo es passiert ist', 'Sagen, was passiert ist', 'Sagen, wie viele Menschen betroffen sind', 'Die Verletzungen beschreiben', 'Auf Rückfragen warten'], { order: true }),
     Q('schluss', 6, 'Warum soll man beim Notruf nicht gleich auflegen?', ['wartet man auf Rückfragen der Leitstelle'],
-      ['+Die Leitstelle hat vielleicht noch Fragen.|rückfragen leitstelle', '-Sonst kostet der Anruf Geld.|!kostet', '-Sonst bekommt man eine Strafe.|!eine strafe', '-Sonst fahren die Helfer gar nicht erst für dich los.|!fahren die helfer']),
+      ['+Die Leitstelle hat vielleicht noch Fragen.|rückfragen leitstelle', '-Sonst kostet der Anruf deine Eltern viel Geld.|!kostet', '-Sonst bekommt man eine Strafe.|!eine strafe', '-Sonst fahren die Helfer gar nicht erst für dich los.|!fahren die helfer']),
     Q('haupt', 3, 'Welche Überschrift passt am besten zum ganzen Text?', [],
-      ['+So ruft man den Notruf richtig an|notruf anruf', '-Wie ein rotes Löschfahrzeug von innen aussieht|!löschfahrzeug', '-Ein Anruf aus Spaß|~spaß', '-Erste Hilfe am Unfallort|!erste hilfe'])
+      ['+So ruft man den Notruf richtig an|notruf anruf', '-Das Innere eines Löschfahrzeugs|!löschfahrzeug', '-Ein Anruf aus Spaß|~spaß', '-Erste Hilfe am Unfallort|!erste hilfe'])
   ]);
 
   T('sach-sonne', 'sach', 6, 'Die Sonne', [
@@ -358,17 +357,17 @@
       ['+Ein leuchtender Himmelskörper|nachts himmel', '-Eine Figur mit fünf Zacken|!zacken', '-Ein berühmter Schauspieler|!schauspieler', '-Ein Schmuckstück am Weihnachtsbaum|!weihnachtsbaum'], { w: 'Stern' }),
     Q('beleg', 6, 'Tippe den Satz, der sagt, wie weit die Erde von der Sonne entfernt ist.', ['150 Millionen Kilometer'], 'millionen kilometer'),
     Q('schluss', 6, 'Warum wachsen Pflanzen im Dunkeln schlecht?', ['Pflanzen nutzen das Sonnenlicht, um zu wachsen'],
-      ['+Sie brauchen das Licht der Sonne zum Wachsen.|sonnenlicht wachsen', '-Sie bekommen dann zu viel Wärme.|!zu viel wärme', '-Sie bekommen dann zu wenig Wasser aus dem Boden.|!zu wenig wasser', '-Sie verlieren dann ihre Blätter.|!blätter']),
+      ['+Sie brauchen das Licht der Sonne zum Wachsen.|sonnenlicht wachsen', '-Sie bekommen dann zu viel Wärme.|!zu viel wärme', '-Sie bekommen dann zu wenig Wasser.|!zu wenig wasser', '-Sie verlieren dann ihre Blätter.|!blätter']),
     Q('haupt', 5, 'Welche Überschrift passt am besten zum ganzen Text?', [],
-      ['+Die Sonne: ein Stern, der Licht und Leben bringt|sonne licht', '-Die acht Planeten und die Monde unseres Sonnensystems|!planet', '-Wie man eine Sonnenuhr baut|!sonnenuhr', '-Acht Minuten Lichtreise|~acht minuten'])
+      ['+Die Sonne: ein Stern, der Licht und Leben bringt|sonne licht', '-Die acht Planeten unseres Sonnensystems|!planet', '-Wie man eine Sonnenuhr baut|!sonnenuhr', '-Acht Minuten Lichtreise|~acht minuten'])
   ]);
 
   T('sach-kartoffel', 'sach', 5, 'Die Kartoffel', [
     ['Die Kartoffel stammt ursprünglich aus Südamerika.',
       'Dort wuchs sie schon vor langer Zeit in den hohen Bergen, den Anden.',
       'Spanische Seefahrer brachten sie im 16. Jahrhundert nach Europa.'],
-    ['Zuerst wurde sie in Europa nur wegen ihrer hübschen Blüten angepflanzt.',
-      'Erst im 18. Jahrhundert wurde sie in Deutschland zu einem wichtigen Nahrungsmittel.'],
+    ['In Deutschland wurde sie zuerst nur wegen ihrer hübschen Blüten angepflanzt.',
+      'Erst im 18. Jahrhundert wurde sie dort zu einem wichtigen Nahrungsmittel.'],
     ['Der Teil, den wir essen, wächst unter der Erde und heißt Knolle.',
       'Aus einer Knolle wachsen im Frühjahr neue Pflanzen.',
       'Grüne Stellen an Kartoffeln enthalten einen Giftstoff und müssen großzügig weggeschnitten werden.']
@@ -381,9 +380,9 @@
       ['stammt ursprünglich aus Südamerika', 'brachten sie im 16. Jahrhundert', 'nur wegen ihrer hübschen Blüten', 'Erst im 18. Jahrhundert'],
       ['Sie wächst in Südamerika.', 'Seefahrer bringen sie nach Europa.', 'Man pflanzt sie wegen der Blüten an.', 'Sie wird ein wichtiges Nahrungsmittel.'], { order: true }),
     Q('wort', 5, 'Was ist eine „Knolle“ laut Text?', ['wächst unter der Erde und heißt Knolle'],
-      ['+Ein Pflanzenteil, der unter der Erde wächst|unter erde', '-Eine große Blüte ganz oben an der Spitze der Pflanze|!spitze', '-Ein Samen in einer Schote|!schote', '-Ein Blatt am Stängel|!stängel'], { w: 'Knolle' }),
-    Q('schluss', 6, 'Warum aß man Kartoffeln in Europa zuerst nicht?', ['Zuerst wurde sie in Europa nur wegen ihrer hübschen Blüten angepflanzt'],
-      ['+Man pflanzte sie zuerst nur wegen der Blüten an.|nur blüten', '-Sie waren für die meisten Menschen viel zu teuer.|!teuer', '-Sie schmeckten bitter.|!bitter', '-Sie wuchsen nur im Süden.|!nur im süden'])
+      ['+Ein Pflanzenteil, der unter der Erde wächst|unter erde', '-Eine große Blüte an der Spitze|!spitze', '-Ein Samen in einer Schote|!schote', '-Ein Blatt am Stängel|!stängel'], { w: 'Knolle' }),
+    Q('schluss', 6, 'Warum aß man Kartoffeln in Deutschland zuerst nicht?', ['In Deutschland wurde sie zuerst nur wegen ihrer hübschen Blüten angepflanzt'],
+      ['+Man pflanzte sie zuerst nur wegen der Blüten an.|nur blüten', '-Sie waren für die meisten Menschen viel zu teuer.|!teuer', '-Sie schmeckten den Menschen zu bitter und zu scharf.|!bitter', '-Sie wuchsen nur im Süden.|!nur im süden'])
   ]);
 
 
@@ -401,7 +400,7 @@
     Q('info', 1, 'Wer machte die Tür auf?', ['Ich mache dir auf'],
       ['+Lisas Bruder Tim|tim', '-Lisas Mama|!mama', '-Lisas Papa|!papa', '-Lisas Oma|!oma']),
     Q('schluss', 2, 'Warum konnte Lisa die Tür nicht selbst aufschließen?', ['der Schlüssel war weg'],
-      ['+Sie hatte ihren Schlüssel nicht dabei.|schlüssel weg', '-Die Tür klemmte.|!klemm', '-Sie war zu klein.|!zu klein', '-Sie hatte beide Hände voll mit ihren Schulsachen.|!hände voll']),
+      ['+Sie hatte ihren Schlüssel nicht dabei.|schlüssel weg', '-Die Tür klemmte.|!klemm', '-Sie war zu klein.|!zu klein', '-Ihre Hände waren voll.|!hände voll']),
     Q('folge', 2, 'Bringe die Ereignisse in die richtige Reihenfolge.',
       ['der Schlüssel war weg', 'rief ihr Bruder Tim', 'rannte die Treppe hinauf'],
       ['Lisa merkt, dass der Schlüssel fehlt.', 'Tim ruft aus dem Fenster.', 'Lisa rennt die Treppe hinauf.'], { order: true })
@@ -418,7 +417,7 @@
     Q('info', 2, 'Was packte Ben ein?', ['packte schnell seine Hallenschuhe'],
       ['+Seine Hallenschuhe|hallenschuhe', '-Seine Regenjacke|!regenjacke', '-Seine Fußballschuhe|!fußballschuhe', '-Seine Schwimmsachen|!schwimm']),
     Q('schluss', 4, 'Warum seufzte Ben?', ['fällt das Training bestimmt aus'],
-      ['+Er dachte, dass das Training ausfällt.|training aus', '-Er hatte seine Fußballschuhe zu Hause vergessen.|!vergessen', '-Er war krank.|!krank', '-Er hatte Hunger.|!hunger']),
+      ['+Er dachte, dass das Training ausfällt.|training aus', '-Er hatte die Schuhe vergessen.|!vergessen', '-Er war krank.|!krank', '-Er hatte Hunger.|!hunger']),
     Q('info', 2, 'Wo fand das Training statt?', ['Wir trainieren in der Halle'],
       ['+In der Halle|halle', '-Auf dem nassen Platz|!auf dem nassen platz', '-Im Schwimmbad|!schwimmbad', '-Im Park|!park'])
   ]);
@@ -475,12 +474,12 @@
     Q('info', 3, 'Aus welcher Stadt ist Emil zugezogen?', ['aus Hamburg zu uns gezogen'],
       ['+Aus Hamburg|hamburg', '-Aus Berlin|!berlin', '-Aus Köln|!köln', '-Aus Bremen|!bremen']),
     Q('schluss', 5, 'Woran kann man erkennen, dass Emil sich über Jonas’ Frage freute?', ['lächelte zum ersten Mal'],
-      ['+Er lächelte zum ersten Mal an diesem Tag.|lächelte ersten', '-Er rannte weg.|!rannte weg', '-Er schaute danach wieder traurig auf den Boden.|!danach wieder auf den boden', '-Er rief laut nach Frau Keller.|!rief laut nach']),
+      ['+Er lächelte zum ersten Mal an diesem Tag.|lächelte ersten', '-Er rannte weg.|!rannte weg', '-Er schaute danach wieder traurig auf den Boden.|!danach wieder auf den boden', '-Er rief laut nach Frau Keller und lief fort.|!rief laut nach']),
     Q('folge', 4, 'Bringe die Ereignisse in die richtige Reihenfolge.',
       ['stand ein fremder Junge', 'ging zu ihm hinüber', 'lächelte zum ersten Mal', 'erzählte Jonas seiner Mutter'],
       ['Frau Keller stellt den neuen Jungen vor.', 'Jonas geht zu Emil hinüber.', 'Emil lächelt zum ersten Mal.', 'Jonas erzählt seiner Mutter von Emil.'], { order: true }),
     Q('haupt', 5, 'Worum geht es in dem Text hauptsächlich?', [],
-      ['+Jonas lädt den neuen Mitschüler Emil zum Spielen ein.|jonas emil', '-Frau Keller stellt der Klasse die neuen Schulregeln vor.|!schulregeln', '-Emil erzählt von seiner Stadt Hamburg.|~hamburg', '-Jonas gewinnt ein Fußballspiel.|!gewinnt']),
+      ['+Jonas lädt den neuen Mitschüler Emil zum Spielen ein.|jonas emil', '-Frau Keller stellt neue Schulregeln vor.|!schulregeln', '-Emil erzählt von seiner Stadt Hamburg.|~hamburg', '-Jonas gewinnt ein Fußballspiel.|!gewinnt']),
     Q('wort', 4, 'Was bedeutet „zögerte“ im Text?', ['Jonas sah ihn von weitem und zögerte', 'Dann nahm er seinen Fußball und ging zu ihm hinüber'],
       ['+unsicher warten, bevor man etwas tut|ging hinüber', '-sofort losrennen und rufen|!losrennen', '-laut loslachen und winken|!loslachen', '-sich hinter einem Baum verstecken|!verstecken'], { w: 'zögerte' })
   ]);
@@ -502,9 +501,9 @@
     Q('info', 4, 'Wie weit war die nächste Tankstelle entfernt?', ['zwei Kilometer entfernt'],
       ['+Zwei Kilometer|zwei kilometer', '-Drei Kilometer|!drei kilometer', '-Zehn Kilometer|!zehn kilometer', '-Einen Kilometer|!einen kilometer']),
     Q('wort', 5, 'Was ist ein „Flickzeug“?', ['Das Flickzeug habe ich zu Hause vergessen', 'fanden sie das Loch im Schlauch'],
-      ['+Werkzeug, mit dem man ein Loch im Reifen repariert|loch', '-Eine Pumpe, mit der man den Reifen aufpumpt|!pumpe', '-Ein Mantel, den man bei Regen über beide Räder zieht|!mantel', '-Ein Ersatzrad|!ersatzrad'], { w: 'Flickzeug' }),
+      ['+Werkzeug, mit dem man ein Loch im Reifen repariert|loch', '-Eine Pumpe, mit der man den Reifen aufpumpt|!pumpe', '-Ein Mantel für die Räder bei Regen|!mantel', '-Ein Ersatzrad|!ersatzrad'], { w: 'Flickzeug' }),
     Q('schluss', 6, 'Was haben Nele und ihr Vater in der halben Stunde an der Tankstelle vermutlich gemacht?', ['fanden sie das Loch im Schlauch', 'Nach einer halben Stunde ging es weiter'],
-      ['+Sie haben den Reifen repariert.|loch halben stunde', '-Sie sind im See geschwommen.|!sind im see geschwommen', '-Sie haben ein Eis gegessen.|!eis gegessen', '-Sie haben auf die Hilfe der Tankwarte gewartet.|!auf hilfe gewartet']),
+      ['+Sie haben den Reifen repariert.|loch halben stunde', '-Sie sind im See schwimmen gegangen.|!sind im see geschwommen', '-Sie haben ein großes Eis gegessen.|!eis gegessen', '-Sie haben auf die Hilfe der Tankwarte gewartet.|!auf hilfe gewartet']),
     Q('folge', 5, 'Bringe die Ereignisse in die richtige Reihenfolge.',
       ['Hinterrad war platt', 'schoben sie die Räder', 'fanden sie das Loch', 'ging es weiter'],
       ['Das Hinterrad ist platt.', 'Sie schieben die Räder zur Tankstelle.', 'Sie finden das Loch im Schlauch.', 'Sie fahren weiter zum See.'], { order: true })
@@ -531,7 +530,7 @@
     Q('schluss', 5, 'Woran merkt man, dass Tom beim Warten ungeduldig wurde?', ['Tom wurde unruhig und scharrte mit den Füßen'],
       ['+Er scharrte mit den Füßen.|scharrte füßen', '-Er schlief ein.|!schlief ein', '-Er sang ein Lied.|!lied', '-Er warf Steine ins Wasser.|!steine']),
     Q('schluss', 6, 'Warum ließ Tom die Forelle wieder frei?', ['sie ist noch zu klein'],
-      ['+Sie war noch zu klein.|zu klein', '-Sie schmeckte ihm nicht.|!schmeckte', '-Sie war krank.|!krank', '-Opa verbot es ihm.|!verbot']),
+      ['+Sie war noch zu klein.|zu klein', '-Sie schmeckte ihm nicht.|!schmeckte', '-Sie war schon ein bisschen krank.|!krank', '-Opa verbot es ihm ganz streng.|!verbot']),
     Q('folge', 5, 'Bringe die Ereignisse in die richtige Reihenfolge.',
       ['wurde unruhig', 'tauchte unter', 'Es war eine kleine Forelle', 'Wir lassen sie wieder schwimmen'],
       ['Tom wird unruhig.', 'Der Schwimmer taucht unter.', 'Tom sieht, dass es eine kleine Forelle ist.', 'Tom lässt den Fisch wieder schwimmen.'], { order: true }),
@@ -553,7 +552,7 @@
     Q('info', 2, 'Worüber hielt Mia ihr Referat?', ['Referat über Delfine'],
       ['+Über Delfine|delfine', '-Über Haie|!haie', '-Über Pferde|!pferde', '-Über Bienen|!bienen']),
     Q('schluss', 5, 'Wie fühlte sich Mia, als sie aufgerufen wurde?', ['wurden ihre Hände feucht und ihr Mund ganz trocken'],
-      ['+Sie war sehr aufgeregt.|hände feucht', '-Sie war ein wenig gelangweilt.|!gelangweilt', '-Sie war wütend.|!wütend', '-Sie war müde.|!müde']),
+      ['+Sie war sehr aufgeregt.|hände feucht', '-Sie war ein wenig gelangweilt.|!gelangweilt', '-Sie war wütend auf die ganze Klasse.|!wütend', '-Sie war müde von der langen Nacht.|!müde']),
     Q('wort', 4, 'Was bedeutet „aufmunternd“ in dem Satz über Zoe?', ['lächelte ihre Freundin Zoe ihr aufmunternd zu', 'wusste sie nicht mehr'],
       ['+so, dass man wieder Mut bekommt|lächelte wusste', '-so, dass man lachen muss|!lachen muss', '-so, als wäre man ärgerlich und enttäuscht|!ärgerlich', '-so, dass man schnell weggeht|!weggeht'], { w: 'aufmunternd' }),
     Q('folge', 5, 'Bringe die Ereignisse in die richtige Reihenfolge.',
@@ -575,13 +574,13 @@
     Q('info', 3, 'Was hörte Karim neben seinem Zelt?', ['raschelte etwas direkt neben seinem Zelt'],
       ['+Ein Rascheln|raschel', '-Einen Knall|!knall', '-Ein Lied|!lied', '-Ein Läuten|!läuten']),
     Q('schluss', 5, 'Woran merkt man, dass Karim Angst hatte?', ['sein Herz klopfte so heftig, dass seine Finger zitterten'],
-      ['+Sein Herz klopfte, und seine Finger zitterten.|herz zitterten', '-Er schlief einfach weiter.|!schlief einfach weiter', '-Er rief laut um Hilfe und weckte alle Zeltnachbarn.|!um hilfe', '-Er rannte aus dem Zelt.|!rannte']),
+      ['+Sein Herz klopfte, und seine Finger zitterten.|herz zitterten', '-Er legte sich hin und schlief ruhig und fest weiter.|!schlief einfach weiter', '-Er rief laut um Hilfe und weckte alle Zeltnachbarn.|!um hilfe', '-Er rannte aus dem Zelt.|!rannte']),
     Q('schluss', 6, 'Warum atmete Karim tief durch?', ['Karim musste lachen und atmete tief durch', 'kleiner Igel'],
-      ['+Er war erleichtert, als er den Igel sah.|igel lachen', '-Er war müde vom Laufen.|!vom laufen', '-Er hatte großen Hunger.|!hunger', '-Er war wütend auf den Igel, der ihn erschreckt hatte.|!wütend']),
+      ['+Er war erleichtert, als er den Igel sah.|igel lachen', '-Er war müde vom langen Laufen im Dunkeln.|!vom laufen', '-Er hatte großen Hunger.|!hunger', '-Er war wütend auf den Igel, der ihn erschreckt hatte.|!wütend']),
     Q('wort', 4, 'Was bedeutet „lauschte“ im Text?', ['Er hielt den Atem an und lauschte', 'raschelte etwas'],
       ['+aufmerksam hinhören|raschelte atem', '-laut singen|!singen', '-fest schlafen|!fest schlafen', '-in das Zelt kriechen|!kriechen'], { w: 'lauschte' }),
     Q('haupt', 5, 'Worum geht es in dem Text hauptsächlich?', [],
-      ['+Karim hört nachts ein Geräusch und entdeckt einen Igel.|karim igel', '-Karim packt für das Zeltlager seinen großen Rucksack mit vielen Sachen.|!packt', '-Karim erzählt beim Frühstück Witze.|~frühstückstisch', '-Karim verläuft sich im Wald.|!verläuft']),
+      ['+Karim hört nachts ein Geräusch und entdeckt einen Igel.|karim igel', '-Karim packt seinen großen Rucksack für das Zeltlager.|!packt', '-Karim erzählt beim Frühstück Witze.|~frühstückstisch', '-Karim verläuft sich im Wald.|!verläuft']),
     Q('folge', 4, 'Bringe die Ereignisse in die richtige Reihenfolge.',
       ['wachte Karim auf', 'Das Rascheln wurde lauter', 'zog er den Reißverschluss', 'erschien ein kleiner Igel'],
       ['Karim wacht mitten in der Nacht auf.', 'Das Rascheln wird lauter.', 'Karim öffnet den Reißverschluss.', 'Ein Igel erscheint im Licht.'], { order: true }),
@@ -606,9 +605,9 @@
     Q('info', 4, 'Was lag in der Blechdose?', ['drei Murmeln, ein Foto und ein Zettel'],
       ['+Drei Murmeln, ein Foto und ein Zettel|murmeln foto zettel', '-Zwei Münzen und ein Schlüssel|!münzen,schlüssel', '-Ein Brief und ein Ring|!ring', '-Viele Bonbons|!bonbons']),
     Q('wort', 5, 'Was bedeutet „vergilbt“ in dem Satz über die Karte?', ['eine vergilbte Karte', 'Dachboden'],
-      ['+gelblich geworden, weil sie alt ist|dachboden', '-ganz neu und glänzend|!glänzend', '-zerrissen und vom Regen ganz nass geworden|!nass', '-bunt bemalt|!bemalt'], { w: 'vergilbte' }),
+      ['+gelblich geworden, weil sie alt ist|dachboden', '-ganz neu und glänzend, wie gerade gekauft|!glänzend', '-zerrissen und vom Regen ganz nass geworden|!nass', '-bunt bemalt|!bemalt'], { w: 'vergilbte' }),
     Q('schluss', 6, 'Woher wusste Hanna, wer die Dose vergraben hatte?', ['Das ist die Schrift meines Opas'],
-      ['+Sie erkannte die Schrift ihres Opas.|schrift opas', '-Auf der Dose stand in großen Buchstaben sein Name.|!auf der dose stand', '-Paul hatte es ihr verraten.|!verraten', '-Ihr Opa hatte sie angerufen.|!angerufen']),
+      ['+Sie erkannte die Schrift ihres Opas.|schrift opas', '-Auf der Dose stand sein Name.|!auf der dose stand', '-Paul hatte es ihr verraten.|!verraten', '-Ihr Opa hatte sie angerufen.|!angerufen']),
     Q('folge', 5, 'Bringe die Ereignisse in die richtige Reihenfolge.',
       ['fand Hanna eine vergilbte Karte', 'bis Paul gegen etwas Hartes stieß', 'las Hanna vor', 'erzählte, wie er die Dose'],
       ['Hanna findet die Karte.', 'Paul stößt auf eine Dose.', 'Hanna liest den Zettel vor.', 'Opa Heinz erzählt von der Dose.'], { order: true })
@@ -630,7 +629,7 @@
       ['+Die Pausenaufsicht|pausenaufsicht', '-Die Schulleiterin|!schulleiter', '-Rosas Mutter|!mutter', '-Leos Lehrerin|!lehrerin']),
     Q('beleg', 5, 'Tippe den Satz, in dem Leo einen Vorschlag macht.', ['Du kannst anfangen, wenn ich dich anschiebe'], 'anfangen anschiebe'),
     Q('schluss', 6, 'Woran erkennt man, dass Rosa nicht mehr böse war?', ['Rosas Gesicht hellte sich auf', 'hatten beide gelacht'],
-      ['+Ihr Gesicht hellte sich auf, und sie lachte.|gesicht hellte gelacht', '-Sie rief noch lauter.|!noch lauter', '-Sie lief zu Frau Berger.|!lief zu', '-Sie schaute noch immer böse auf ihre Schuhe hinab.|!ihre schuhe']),
+      ['+Ihr Gesicht hellte sich auf, und sie lachte.|gesicht hellte gelacht', '-Sie rief noch lauter.|!noch lauter', '-Sie lief zu Frau Berger und beschwerte sich laut.|!lief zu', '-Sie schaute noch immer böse auf ihre Schuhe hinab.|!ihre schuhe']),
     Q('folge', 5, 'Bringe die Ereignisse in die richtige Reihenfolge.',
       ['wollten Rosa und Leo gleichzeitig', 'Da kam Frau Berger', 'sagte Leo leise', 'Als der Pausengong ertönte'],
       ['Beide wollen auf die Schaukel.', 'Frau Berger greift ein.', 'Leo macht einen Vorschlag.', 'Der Pausengong ertönt.'], { order: true }),
@@ -654,7 +653,7 @@
     Q('info', 3, 'Was versuchte die Krähe als Erstes?', ['Sie steckte den Schnabel hinein'],
       ['+Sie steckte den Schnabel in den Krug.|schnabel', '-Sie warf Steine in den Krug.|!warf steine', '-Sie holte Hilfe.|!holte hilfe', '-Sie flog zu einem Bach.|!bach']),
     Q('wort', 5, 'Was bedeutet „verzweifelt“ in dem ersten Satz?', ['suchte eine Krähe verzweifelt nach Wasser', 'nichts mehr getrunken'],
-      ['+in großer Not und ohne Ausweg|nichts getrunken trocken', '-fröhlich und pfeifend vor lauter Freude|!pfeifend', '-ganz gemütlich|!gemütlich', '-ohne jede Eile|!ohne jede eile'], { w: 'verzweifelt' }),
+      ['+in großer Not und ohne Ausweg|nichts getrunken trocken', '-fröhlich und pfeifend vor lauter Freude|!pfeifend', '-ganz gemütlich und ohne jede Sorge|!gemütlich', '-ohne jede Eile|!ohne jede eile'], { w: 'verzweifelt' }),
     Q('schluss', 6, 'Warum stieg das Wasser im Krug?', ['Mit jedem Stein stieg das Wasser ein Stück höher'],
       ['+Die Steine, die die Krähe hineinfallen ließ, drängten es hoch.|stein stieg', '-Es hat angefangen zu regnen.|!regnen', '-Die Krähe hat immer wieder Wasser aus einer Pfütze nachgefüllt.|!nachgefüllt', '-Der Krug wurde schief gestellt.|!schief']),
     Q('schluss', 7, 'Welche Lehre zieht die Geschichte?', ['Die Geschichte lehrt'],
@@ -683,7 +682,7 @@
     Q('info', 3, 'Was konnte der kleine Drache nicht?', ['nur Funke brachte nichts als ein leises Husten zustande'],
       ['+Feuer spucken|feuer', '-Fliegen|!fliegen', '-Schwimmen|!schwimmen', '-Laufen|!laufen']),
     Q('schluss', 6, 'Warum schämte sich Funke?', ['Alle anderen Drachen konnten längst Feuer spucken', 'Die älteren Drachen lachten ihn aus'],
-      ['+Er konnte nicht wie die anderen Feuer spucken.|drachen feuer', '-Er hatte sein Feuer verloren.|!verloren', '-Er hatte seine Geschwister im Schnee verloren und fror.|!geschwister', '-Er war zu groß für das Tal.|!zu groß']),
+      ['+Er konnte nicht wie die anderen Feuer spucken.|drachen feuer', '-Er hatte sein Feuer im Sturm ganz plötzlich verloren.|!verloren', '-Er hatte seine Geschwister im Schnee verloren und fror.|!geschwister', '-Er war zu groß für das Tal.|!zu groß']),
     Q('schluss', 7, 'Wie hat Funke dem Mädchen geholfen?', ['Er sammelte trockene Zweige', 'Bald prasselte ein warmes Feuer'],
       ['+Er entfachte aus trockenen Zweigen ein Feuer.|zweige feuer', '-Er trug es auf dem Rücken den ganzen Weg nach Hause.|!auf dem rücken', '-Er holte die älteren Drachen.|!holte', '-Er schenkte ihm seinen Mantel.|!mantel']),
     Q('haupt', 7, 'Worum geht es in der Geschichte hauptsächlich?', [],
@@ -714,7 +713,7 @@
     Q('info', 4, 'Auf welchem Platz kam Jule ins Ziel?', ['wurde sie Dritte'],
       ['+Auf dem dritten Platz|dritte', '-Auf dem ersten Platz|!auf dem ersten platz', '-Auf dem zweiten Platz|!zweiten', '-Auf dem letzten Platz|!letzten']),
     Q('schluss', 7, 'Warum stolperte Jule?', ['stolperte Jule schon nach drei Schritten über ihren Schnürsenkel', 'hatte sich der Knoten gelöst'],
-      ['+Ihr Schuhband war aufgegangen, ohne dass sie es merkte.|schnürsenkel knoten', '-Der Boden war nass und glatt.|!nass', '-Eine andere Läuferin schubste sie im Gedränge nach dem Start.|!schubste', '-Sie war schon zu müde.|!zu müde']),
+      ['+Ihr Schuhband war aufgegangen, ohne dass sie es merkte.|schnürsenkel knoten', '-Der Boden war nach dem Regen noch nass und sehr rutschig.|!nass', '-Eine andere Läuferin schubste sie im Gedränge nach dem Start.|!schubste', '-Sie war schon zu müde.|!zu müde']),
     Q('wort', 6, 'Was bedeutet „biss die Zähne zusammen“ in diesem Text?', ['Jule biss die Zähne zusammen, stand auf'],
       ['+Sie riss sich zusammen und lief weiter.|stand auf', '-Sie hatte Zahnschmerzen.|!zahnschmerz', '-Sie gab enttäuscht auf und ging nach Hause.|!ging nach hause', '-Sie knirschte vor Wut mit den Zähnen.|!knirsch'], { w: 'biss die Zähne zusammen' }),
     Q('folge', 7, 'Bringe die Ereignisse in der Reihenfolge, in der sie wirklich geschehen sind.',
@@ -738,7 +737,7 @@
       'da springe ich mit Stiefeln rein.']
   ], { reim: [[1, 2], [3, 4], [5, 6], [7, 8]] }, [
     Q('info', 1, 'Wo liegt das Kind, während es regnet?', ['Ich liege warm in meinem Bett'],
-      ['+In seinem Bett|bett', '-Auf dem Sofa|!sofa', '-Unter dem Dach|!unter dem dach', '-Im Garten|!garten']),
+      ['+In seinem Bett|bett', '-Auf dem Sofa|!sofa', '-Im Zelt|!zelt', '-Im Garten|!garten']),
     Q('info', 2, 'Was macht das Kind am Morgen?', ['Die Pfützen blitzen, groß und klein', 'da springe ich mit Stiefeln rein'],
       ['+Es springt in die Pfützen.|springe pfützen', '-Es liest ein Buch.|!buch', '-Es malt ein Bild.|!bild', '-Es fährt Fahrrad.|!fahrrad']),
     Q('schluss', 3, 'Wie findet das Kind den Regen?', ['finde das Geräusch sehr nett'],
@@ -775,10 +774,8 @@
   ], { reim: [[1, 2], [3, 4], [5, 6], [7, 8]] }, [
     Q('info', 3, 'Wer ruft von den hohen Zweigen?', ['Die Eule ruft von hohen Zweigen'],
       ['+Die Eule|eule', '-Der Kuckuck|!kuckuck', '-Die Amsel|!amsel', '-Der Specht|!specht']),
-    Q('schluss', 5, 'Zu welcher Tageszeit spielt das Gedicht?', ['Im Dorf ist jedes Fenster dunkel'],
-      ['+Nachts|dunkel', '-Am Morgen|!morgen', '-Am Mittag|!mittag', '-Am Nachmittag|!nachmittag']),
     Q('wort', 5, 'Was bedeutet „Gefunkel“?', ['nur oben glitzert das Gefunkel'],
-      ['+ein Glitzern und Blinken|glitzert', '-ein lautes Knallen|!knall', '-ein dunkler Schatten am Boden|!schatten', '-ein kalter Wind|!kalter wind'], { w: 'Gefunkel' })
+      ['+ein Glitzern und Blinken|glitzert', '-ein lautes Knallen und Krachen|!knall', '-ein dunkler Schatten am Boden|!schatten', '-ein kalter Wind|!kalter wind'], { w: 'Gefunkel' })
   ]);
 
   T('ged-buch', 'gedicht', 5, 'Bücherwurm', [
@@ -794,7 +791,7 @@
     Q('info', 3, 'Womit liest das Kind im Bett?', ['mit Taschenlampe, das ist nett'],
       ['+Mit einer Taschenlampe|taschenlampe', '-Mit einer Kerze|!kerze', '-Mit der Nachttischlampe|!nachttisch', '-Mit dem Handy|!handy']),
     Q('schluss', 6, 'Was tut das Kind, wenn die Mutter „Gute Nacht“ ruft?', ['hab ich die Seite fertig gemacht'],
-      ['+Es liest noch die Seite zu Ende.|seite fertig', '-Es schläft sofort ein.|!sofort', '-Es macht das Licht aus und sagt Gute Nacht.|!licht', '-Es geht zur Mutter.|!zur mutter']),
+      ['+Es liest noch die Seite zu Ende.|seite fertig', '-Es schläft sofort tief und fest ein.|!sofort', '-Es macht das Licht aus und sagt Gute Nacht.|!licht', '-Es geht zur Mutter ins Wohnzimmer.|!zur mutter']),
     Q('schluss', 5, 'Warum „reist“ das Kind „ins ferne Land“ und steht „als Pirat am Strand“?', ['Dann reise ich ins ferne Land', 'Ich bin ein kleiner Bücherwurm'],
       ['+Es erlebt die Abenteuer beim Lesen in der Fantasie.|bücherwurm reise', '-Es macht wirklich eine Schiffsreise.|!schiffsreise', '-Es spielt mit anderen Kindern auf dem Spielplatz Piraten.|!spielplatz', '-Es besucht seine Oma am Meer.|!oma'])
   ]);
@@ -821,7 +818,7 @@
 
   T('ged-fluss', 'gedicht', 8, 'Der Fluss der Zeit', [
     ['Die Zeit ist wie ein breiter Fluss,',
-      'der niemals stillstehen kann und muss.',
+      'der immer weiterfließen muss.',
       'Er trägt den Morgen, trägt den Tag,',
       'wohin er will, wohin er mag.'],
     ['Wir stehen manchmal still am Rand',
@@ -833,12 +830,12 @@
       'Drum nutze ich die Zeit mit Bedacht',
       'und habe dabei schon oft gelacht.']
   ], { reim: [[1, 2], [3, 4], [5, 6], [7, 8], [9, 10], [11, 12]] }, [
-    Q('schluss', 7, 'Was soll der Vergleich „Die Zeit ist wie ein breiter Fluss“ zeigen?', ['der niemals stillstehen kann und muss'],
-      ['+Die Zeit fließt immer weiter und kann nicht anhalten.|niemals stillstehen', '-Die Zeit ist nass und kalt.|!nass,kalt', '-Die Zeit fließt nur im Frühling, im Winter steht sie still.|!frühling', '-Die Zeit ist gefährlich tief.|!gefährlich']),
+    Q('schluss', 7, 'Was soll der Vergleich „Die Zeit ist wie ein breiter Fluss“ zeigen?', ['der immer weiterfließen muss'],
+      ['+Die Zeit fließt immer weiter und kann nicht anhalten.|weiterfließen', '-Die Zeit ist nass und kalt.|!nass,kalt', '-Die Zeit fließt nur im Frühling, im Winter steht sie still.|!frühling', '-Die Zeit ist gefährlich tief.|!gefährlich']),
     Q('schluss', 8, 'Warum winken wir „einem Tag nach“?', ['weil er nie wiederkehrt und weitergeht'],
       ['+Ein vergangener Tag kommt nicht zurück.|nie wiederkehrt', '-Der Tag ist uns zu lang und zu langweilig geworden.|!zu lang', '-Wir sind auf den Tag wütend.|!wütend', '-Der Tag hat uns erschreckt.|!erschreckt']),
     Q('wort', 7, 'Was bedeutet „mit Bedacht“?', ['Drum nutze ich die Zeit mit Bedacht', 'Doch jeder Morgen fängt von vorne an'],
-      ['+überlegt und sorgfältig|nutze', '-in großer Eile|!eile', '-ohne Plan|!ohne plan', '-lustlos, müde und mit schlechter Laune|!lustlos'], { w: 'Bedacht' }),
+      ['+überlegt und sorgfältig|nutze', '-in großer Eile und ohne Ruhe|!eile', '-ohne Plan|!ohne plan', '-lustlos, müde und mit schlechter Laune|!lustlos'], { w: 'Bedacht' }),
     Q('haupt', 7, 'Was ist die Hauptaussage des Gedichts?', [],
       ['+Die Zeit vergeht, aber jeder Morgen ist ein neuer Anfang.|zeit morgen', '-Man sollte nie allein bei Regen an breiten Flüssen spazieren gehen.|!spazieren', '-Alte Tage sind besser als neue.|!besser', '-Uhren gehen manchmal falsch.|!uhren'])
   ]);
@@ -869,10 +866,10 @@
   ], {}, [
     Q('info', 2, 'Welche Farbe haben Felix’ Augen?', ['Er hat grüne Augen'],
       ['+Grün|grüne', '-Blau|!blau', '-Gelb|!gelb', '-Braun|!braun']),
-    Q('schluss', 4, 'Woran merkt man, dass Felix sich freut, wenn die Besitzerin nach Hause kommt?', ['wartet er schon an der Tür und schnurrt laut'],
-      ['+Er wartet an der Tür und schnurrt.|wartet schnurrt', '-Er versteckt sich ängstlich unter dem Bett.|!versteckt', '-Er faucht und kratzt.|!faucht', '-Er schläft im Korb weiter.|!korb']),
+    Q('schluss', 4, 'Woran merkt man, dass Felix sich freut, wenn das Kind nach Hause kommt?', ['wartet er schon an der Tür und schnurrt laut'],
+      ['+Er wartet an der Tür und schnurrt.|wartet schnurrt', '-Er versteckt sich ängstlich unter dem Bett.|!versteckt', '-Er faucht und kratzt jeden, der kommt.|!faucht', '-Er schläft im Korb ruhig weiter und gähnt.|!korb']),
     Q('wort', 3, 'Was bedeutet „verschmust“?', ['Felix ist sehr verschmust und liegt am liebsten auf meinem Bett', 'wartet er schon an der Tür und schnurrt laut'],
-      ['+Er mag es, gestreichelt zu werden.|schnurrt liegt', '-Er ist sehr schmutzig.|!schmutzig', '-Er ist sehr wild und kratzt andere Tiere.|!wild', '-Er ist sehr hungrig.|!hungrig'], { w: 'verschmust' })
+      ['+Er mag es, gestreichelt zu werden.|schnurrt liegt', '-Er ist sehr schmutzig.|!schmutzig', '-Er ist sehr wild und kratzt andere Tiere.|!wild', '-Er ist immer sehr hungrig und müde.|!hungrig'], { w: 'verschmust' })
   ]);
 
   T('besch-opa', 'beschr', 4, 'Mein Opa', [
@@ -921,8 +918,8 @@
       ['+Knallrot|knallrot', '-Blau|!blau', '-Schwarz|!schwarz', '-Silber|?silber']),
     Q('info', 5, 'Was lässt sich in der Höhe verstellen?', ['Der gepolsterte Sattel lässt sich in der Höhe verstellen'],
       ['+Der Sattel|sattel', '-Der Lenker|!der lenker lässt', '-Die Klingel|!klingel lässt', '-Der Gepäckträger|!gepäckträger lässt']),
-    Q('schluss', 7, 'Warum ist der verstellbare Sattel für das Mädchen praktisch?', ['sodass ich ihn mitwachsen lassen kann'],
-      ['+Sie kann ihn anpassen, wenn sie größer wird.|mitwachsen', '-Er ist weich und bunt.|!bunt', '-Er macht das Rad schneller.|!schneller', '-Man kann ihn abnehmen und überall mitnehmen, wenn man will.|!abnehmen']),
+    Q('schluss', 7, 'Warum ist der verstellbare Sattel praktisch?', ['sodass ich ihn mitwachsen lassen kann'],
+      ['+Man kann ihn anpassen, wenn man größer wird.|mitwachsen', '-Er ist weich und bunt.|!bunt', '-Er macht das Rad schneller.|!schneller', '-Man kann ihn abnehmen.|!abnehmen']),
     Q('wort', 6, 'Was bedeutet „gepolstert“?', ['Der gepolsterte Sattel lässt sich in der Höhe verstellen'],
       ['+weich gefüttert|sattel', '-aus Metall gemacht|!metall', '-sehr schmal|!sehr schmal', '-rot gestrichen|!gestrichen'], { w: 'gepolsterte' })
   ]);
@@ -944,7 +941,7 @@
     Q('schluss', 7, 'Woran merkt man, dass die Bäckerei früh öffnet?', ['aus der schon früh am Morgen der Duft von frischen Semmeln herüberzieht'],
       ['+Schon früh am Morgen duftet es nach Semmeln.|früh morgen semmeln', '-Sie liegt gleich neben dem Gasthof und der Kirche.|?gasthof', '-Sie hat eine gelbe Fassade.|!gelbe fassade der bäckerei', '-Sie steht unter den Linden.|!unter den linden steht']),
     Q('titel', 7, 'Welche Überschrift passt am besten zum ganzen Text?', [],
-      ['+Der Dorfplatz mit Brunnen, Kirche und Gasthof|brunnen kirche gasthof', '-Die Geschichte der alten Dorfkirche und ihres Turms|~kirche', '-Ein Markttag im Dorf|~markttag', '-Der Weg zur Bäckerei|~bäckerei'])
+      ['+Der Dorfplatz mit Brunnen, Kirche und Gasthof|brunnen kirche gasthof', '-Die Geschichte der alten Dorfkirche und ihres Turms|~kirche', '-Ein Markttag mit vielen bunten Ständen im Dorf|~markttag', '-Der Weg zur Bäckerei|~bäckerei'])
   ]);
 
 
@@ -955,6 +952,7 @@
     ['Falte das Blatt zuerst der Länge nach in der Mitte.',
       'Klappe es danach wieder auf.',
       'Falte dann die beiden oberen Ecken zur Mitte hin.',
+      'Klappe das Blatt nun an der Mittellinie wieder zusammen.',
       'Zum Schluss faltest du die Flügel nach unten.']
   ], {}, [
     Q('info', 1, 'Was brauchst du für den Papierflieger?', ['Du brauchst ein Blatt Papier'],
@@ -982,7 +980,7 @@
       ['stopfe es in das Glas', 'Schiebe die Bohne', 'Gieße jeden Tag', 'Nach einigen Tagen wächst'],
       ['Das Papier ins Glas stopfen', 'Die Bohne ans Glas schieben', 'Täglich Wasser aufgießen', 'Die Wurzel wächst'], { order: true }),
     Q('wort', 3, 'Was bedeutet „feucht“ in dem Satz über das Papier?', ['Gieße jeden Tag ein paar Tropfen Wasser auf das Papier, damit es feucht bleibt'],
-      ['+ein bisschen nass|tropfen wasser', '-ganz trocken|!trocken', '-sehr heiß|!heiß', '-völlig durchnässt und triefend|!triefend'], { w: 'feucht' })
+      ['+ein bisschen nass|tropfen wasser', '-ganz trocken und hart|!trocken', '-so heiß wie ein Ofen|!heiß', '-völlig durchnässt und triefend|!triefend'], { w: 'feucht' })
   ]);
 
   T('anl-pfannkuchen', 'anleit', 4, 'Pfannkuchen backen', [
@@ -1002,12 +1000,12 @@
       ['Verrühre zuerst alle Zutaten', 'Lass den Teig danach zehn Minuten ruhen', 'Gib eine kleine Kelle Teig hinein', 'wird der Pfannkuchen gewendet'],
       ['Den Teig anrühren', 'Den Teig ruhen lassen', 'Teig in die Pfanne geben', 'Den Pfannkuchen wenden'], { order: true }),
     Q('wort', 5, 'Was bedeutet „ruhen“ in dem Satz über den Teig?', ['Lass den Teig danach zehn Minuten ruhen', 'Verrühre zuerst alle Zutaten'],
-      ['+einfach stehen und nichts tun|teig zehn', '-kräftig umrühren|!kräftig umrühren', '-in der Pfanne braten|!in der pfanne braten', '-für eine Stunde in den Kühlschrank stellen|!kühlschrank'], { w: 'ruhen' })
+      ['+einfach stehen und nichts tun|teig zehn', '-kräftig umrühren|!kräftig umrühren', '-in der heißen Pfanne goldbraun braten|!in der pfanne braten', '-für eine Stunde in den Kühlschrank stellen|!kühlschrank'], { w: 'ruhen' })
   ]);
 
   T('anl-lesezeichen', 'anleit', 5, 'Ein Lesezeichen basteln', [
-    ['Für dein Lesezeichen brauchst du ein Stück dünne Pappe, Buntstifte, einen Locher und einen Wollfaden.',
-      'Wenn du die Pappe mit einer Schere zuschneidest, achte darauf, dass du dich nicht schneidest.'],
+    ['Für dein Lesezeichen brauchst du ein Stück dünne Pappe, Buntstifte, eine Schere, einen Locher und einen Wollfaden.',
+      'Wenn du die Pappe mit der Schere zuschneidest, achte darauf, dass du dich nicht schneidest.'],
     ['Schneide zuerst einen etwa drei Finger breiten Streifen aus der Pappe aus.',
       'Gestalte ihn danach mit Buntstiften nach deinem Geschmack, zum Beispiel mit einem Muster oder deinem Lieblingstier.',
       'Stanze anschließend ein Loch in das obere Ende des Streifens.',
@@ -1023,7 +1021,7 @@
     Q('schluss', 6, 'Wozu dient die Schlaufe am Lesezeichen?', ['Die Schlaufe schaut oben heraus, damit du es schnell wiederfindest'],
       ['+Man findet das Lesezeichen im Buch schneller.|schlaufe wiederfindest', '-Sie hält das Buch zu.|!hält', '-Sie ist nur zur Dekoration und zum Hübschmachen da.|!dekoration', '-Man kann es damit aufhängen.|!aufhängen']),
     Q('wort', 6, 'Was bedeutet „stanzen“ hier?', ['Stanze anschließend ein Loch in das obere Ende des Streifens', 'brauchst du ein Stück dünne Pappe'],
-      ['+mit einem Gerät ein Loch machen|locher loch', '-etwas ausmalen|!ausmalen', '-etwas mit Kleber fest zusammenkleben|!zusammenkleben', '-etwas falten|!falten'], { w: 'Stanze' })
+      ['+mit einem Gerät ein Loch machen|locher loch', '-etwas schön ausmalen und verzieren|!ausmalen', '-etwas mit Kleber fest zusammenkleben|!zusammenkleben', '-etwas in der Mitte falten und glätten|!falten'], { w: 'Stanze' })
   ]);
 
   T('anl-kresse', 'anleit', 6, 'Kresse säen', [
@@ -1039,7 +1037,7 @@
     Q('info', 4, 'Wie lange dauert es ungefähr, bis du die Kresse ernten kannst?', ['Nach ungefähr einer Woche'],
       ['+Etwa eine Woche|woche', '-Etwa einen Tag|!einen tag', '-Etwa einen Monat|!monat', '-Etwa ein Jahr|!jahr']),
     Q('schluss', 6, 'Warum soll die Schale nicht in der prallen Mittagssonne stehen?', ['aber nicht in die pralle Mittagssonne, denn sonst vertrocknen die zarten Keimlinge'],
-      ['+Die zarten Keimlinge könnten vertrocknen.|vertrocknen', '-Die Samen würden in der Sonne viel zu schnell wachsen.|!zu schnell', '-Die Watte würde sich verfärben.|!verfärben', '-Die Schale würde zerspringen.|!zerspringen']),
+      ['+Die zarten Keimlinge könnten vertrocknen.|vertrocknen', '-Die Samen würden zu schnell wachsen.|!zu schnell', '-Die Watte würde sich verfärben.|!verfärben', '-Die Schale würde zerspringen.|!zerspringen']),
     Q('folge', 6, 'Bringe die Schritte in die richtige Reihenfolge.',
       ['Lege die Schale gleichmäßig mit Watte aus', 'Streue die Samen dann dicht darüber', 'Stelle die Schale an einen hellen Platz', 'kannst du sie mit einer Schere abschneiden'],
       ['Watte in die Schale legen', 'Samen darüberstreuen', 'Die Schale ans Fenster stellen', 'Die Kresse abschneiden'], { order: true }),
@@ -1048,7 +1046,7 @@
 
   T('anl-dosen', 'anleit', 7, 'Dosenwerfen', [
     ['Dosenwerfen ist ein Spiel für zwei bis sechs Kinder, das sich gut auf dem Schulhof oder im Garten spielen lässt.',
-      'Ihr braucht dafür zehn leere Konservendosen, einen weichen Ball und ein Stück Kreide.'],
+      'Ihr braucht dafür zehn leere Konservendosen ohne scharfen Rand, einen weichen Ball und ein Stück Kreide.'],
     ['Zuerst baut ihr aus den Dosen eine Pyramide: Unten stehen vier Dosen nebeneinander, darauf folgen drei, dann zwei und ganz oben eine.',
       'Danach malt ihr in drei Metern Entfernung eine Linie auf den Boden, hinter der die Werfer stehen müssen.'],
     ['Dann hat jeder Spieler, wenn er an der Reihe ist, drei Würfe, um möglichst viele Dosen umzuwerfen.',
@@ -1142,13 +1140,13 @@
     Q('info', 3, 'Wer holt die Hausaufgaben ab?', ['Die Hausaufgaben holt ihre Freundin Emma am Nachmittag ab'],
       ['+Ihre Freundin Emma|emma', '-Ihre Mutter|!ihre mutter', '-Der Arzt|!der arzt holt', '-Frau Albers|!frau albers holt']),
     Q('schluss', 4, 'Wann kann Sofia voraussichtlich wieder zur Schule?', ['bis Freitag im Bett zu bleiben', 'diese Woche nicht in die Schule kommen'],
-      ['+In der nächsten Woche|diese woche bis freitag', '-Schon morgen|!morgen', '-Am Mittwoch|!mittwoch', '-Erst in ungefähr einem Monat|!monat'])
+      ['+In der nächsten Woche|diese woche bis freitag', '-Schon morgen früh wieder|!morgen', '-Schon am Donnerstag|!donnerstag', '-Erst in ungefähr einem Monat|!monat'])
   ]);
 
   T('brief-klassenfahrt', 'brief', 5, 'E-Mail zur Klassenfahrt', [
     ['Betreff: Wichtige Informationen zur Klassenfahrt'],
     ['Liebe Eltern der Klasse 4b,'],
-    ['wie besprochen fahren wir am Montag, dem 12. Mai, für drei Tage in die Jugendherberge nach Berchtesgaden.',
+    ['wie besprochen fahren wir am kommenden Montag für drei Tage in die Jugendherberge nach Berchtesgaden.',
       'Treffpunkt ist um 8 Uhr am Schulparkplatz, die Abfahrt des Busses ist um 8.30 Uhr.'],
     ['Bitte geben Sie Ihrem Kind einen Rucksack mit einer Brotzeit und einem Getränk mit.',
       'Das Mittagessen am ersten Tag wird in der Jugendherberge serviert.',
@@ -1207,7 +1205,7 @@
     Q('schluss', 7, 'Warum fühlt sich Hanna an der neuen Schule inzwischen besser?', ['habe ich mit Noah einen netten Freund gefunden', 'Wir tauschen jede Woche ein Buch'],
       ['+Sie hat mit Noah einen Freund gefunden.|noah freund', '-Sie ist wieder in die alte Schule gewechselt.|!wieder in die alte', '-Sie hat ein Pferd bekommen.|!ein pferd bekommen', '-Ihre Lehrerin hat ihr geholfen.|!lehrerin']),
     Q('wort', 7, 'Was bedeutet „sich gewöhnen“ im Satz über die neue Schule?', ['ich musste mich erst an die neue Schule gewöhnen', 'Anfangs kannte ich niemanden'],
-      ['+mit der Zeit mit etwas vertraut werden|anfangs kannte', '-etwas schon beim ersten Mal sofort verstehen|!sofort verstehen', '-etwas ablehnen|!ablehnen', '-sich verstecken|!verstecken'], { w: 'gewöhnen' }),
+      ['+mit der Zeit mit etwas vertraut werden|anfangs kannte', '-etwas sofort verstehen|!sofort verstehen', '-etwas ablehnen|!ablehnen', '-sich verstecken|!verstecken'], { w: 'gewöhnen' }),
     Q('folge', 6, 'Bringe diese Dinge in der Reihenfolge, in der sie im Brief stehen.',
       ['vielen Dank für deinen langen Brief', 'Wir sind umgezogen', 'Wir tauschen jede Woche ein Buch', 'In den Sommerferien würde ich dich gern besuchen'],
       ['Hanna bedankt sich für den Brief.', 'Hanna erzählt vom Umzug.', 'Hanna und Noah tauschen Bücher.', 'Hanna möchte Amelie besuchen.'], { order: true })
@@ -1229,11 +1227,11 @@
     Q('info', 6, 'Seit wann ist Sophie Mitglied in der Bücherei?', ['bin seit zwei Jahren Mitglied in Ihrer Bücherei'],
       ['+Seit zwei Jahren|zwei jahren', '-Seit einem Jahr|!einem jahr', '-Seit drei Jahren|!drei jahren', '-Seit einem Monat|!monat']),
     Q('schluss', 8, 'Warum fragt Sophie nach Büchern aus dem Jugendbereich?', ['weil ich schon recht flüssig lese und mir die Kinderbücher manchmal zu leicht sind'],
-      ['+Die Kinderbücher sind ihr manchmal zu leicht.|zu leicht', '-Die Kinderbücher sind alle ausgeliehen.|!ausgeliehen sind', '-Sie möchte ihrer älteren Schwester bei den Hausaufgaben helfen.|!schwester', '-Sie mag keine Bilder in Büchern.|!bilder']),
+      ['+Die Kinderbücher sind ihr manchmal zu leicht.|zu leicht', '-Die Kinderbücher sind alle ausgeliehen.|!ausgeliehen sind', '-Sie will ihrer Schwester helfen.|!schwester', '-Sie mag keine Bilder in Büchern.|!bilder']),
     Q('haupt', 7, 'Was ist der Hauptgrund für die E-Mail?', [],
-      ['+Sophie möchte Genaueres über den Lesesommer erfahren.|lesesommer angaben', '-Sophie beschwert sich über zu laute Kinder.|!beschwert', '-Sophie möchte ein Buch zurückgeben.|!zurückgeben', '-Sophie bittet um einen neuen Mitgliedsausweis für ihre Mutter.|!mitgliedsausweis']),
+      ['+Sophie möchte Genaueres über den Lesesommer erfahren.|lesesommer angaben', '-Sophie beschwert sich über zu laute Kinder.|!beschwert', '-Sophie möchte ein Buch zurückgeben.|!zurückgeben', '-Sophie bittet um einen neuen Mitgliedsausweis.|!mitgliedsausweis']),
     Q('wort', 7, 'Was bedeutet „Aushang“ in diesem Text?', ['in einem Aushang von einem „Lesesommer“ die Rede ist', 'doch leider fehlen dort genauere Angaben'],
-      ['+ein aufgehängter Zettel mit Informationen|angaben', '-ein zweiter Ausgang aus der Bücherei zur Straße|!ausgang', '-ein Buchregal für Kinder|!buchregal', '-eine Anmeldung per Post|!per post'], { w: 'Aushang' })
+      ['+ein aufgehängter Zettel mit Informationen|angaben', '-ein zweiter Ausgang zur Straße|!ausgang', '-ein Buchregal für Kinder|!buchregal', '-eine Anmeldung per Post|!per post'], { w: 'Aushang' })
   ]);
 
   /* Textsorten: Name, Artikel und das eine Merkmal, das der Text selbst zeigt (der Prüfer testet es am Text, nicht an der Behauptung). */

@@ -262,9 +262,10 @@ function readVerb(fin, end) {
 
 /* ------------------------------------------------------------------ Satzanalyse ------------------------------------------------------------------ */
 /** Sinn: Wer kann Subjekt sein? Personen immer; Tiere nur bei Tätigkeiten von Tieren; Dinge nur bei „gehören, gefallen, wachsen“. */
-const ANIMAL_V = ['spielen', 'schlafen', 'singen', 'bellen', 'einschlafen', 'fressen'];
+
 const THING_V = ['gehören', 'gefallen', 'wachsen'];
-const subjOK = (inf, cls) => cls === 'p' || (cls === 't' && ANIMAL_V.includes(inf)) || (cls === 'd' && THING_V.includes(inf));
+/* Tiere können als Subjekt jedes Verbs gelesen werden („Die Katze sucht Tom“ – Tom ist dann Akkusativ): so wird jede Doppeldeutigkeit gezählt */
+const subjOK = (inf, cls) => cls === 'p' || cls === 't' || (cls === 'd' && THING_V.includes(inf));
 /** Alle Rollenverteilungen der Nominalglieder (np/pron/name) auf ein erlaubtes Muster. */
 function roleAssignments(nps, verbs) {
   const out = [];
@@ -406,7 +407,19 @@ function naturalOrder(out) {
   const mid = out.slice(finI + 1).filter((o) => o.part !== 'end');
   const isPron = (o) => o.chunk.kind === 'pron';
   const sIdx = mid.findIndex((o) => o.role === 'S');
-  if (first.role !== 'S' && sIdx > 0) bad.push('Subjekt nicht direkt hinter dem Verb');
+  // Fürwörter (mir, ihn …) dürfen vor einem Nomen- oder Namen-Subjekt stehen; ein Fürwort-Subjekt steht vor den Fürwort-Objekten
+  if (first.role !== 'S' && sIdx > 0) {
+    if (!mid.slice(0, sIdx).every(isPron)) bad.push('Subjekt nicht direkt hinter dem Verb');
+    else if (isPron(mid[sIdx])) bad.push('Fürwort-Subjekt steht nach einem Fürwort-Objekt');
+  }
+  if (first.role !== 'S' && sIdx === 0 && !isPron(mid[0]) && mid.slice(1).some((o) => (o.role === 'D' || o.role === 'A') && isPron(o) && o.role !== first.role)) bad.push('Fürwort steht nach dem Nomen-Subjekt');
+  // Orts- oder mehrteilige Zeitangabe direkt hinter einem Nomen-Satzglied: als Zusatz zum Nomen lesbar
+  for (let i = 1; i < out.length; i++) {
+    const o = out[i], q = out[i - 1];
+    if (!(o.role === 'O' || (o.role === 'Z' && o.words.length > 1))) continue;
+    if (q.part || !q.chunk || q.chunk.kind !== 'np') continue;
+    bad.push('Orts-/Zeitangabe direkt hinter einem Nomen: als Zusatz lesbar');
+  }
   const pos = (f) => mid.findIndex(f);
   const nonS = mid.filter((o) => o.role !== 'S');
   nonS.forEach((o, i) => nonS.slice(i + 1).forEach((q) => {
@@ -425,6 +438,28 @@ const ROLE_NAME = { S: 'Subjekt', D: 'Dativobjekt (Wem?)', A: 'Akkusativobjekt (
 const ROLE_FRAGE = { S: 'Wer oder was?', A: 'Wen oder was?', D: 'Wem?', O: 'Wo?', Z: 'Wann?', P: 'Was tut …?' };
 const eq = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 
+/** Satzsinn bei Tieren (eigene Tabelle, getrennt von satz-daten.js): wer kann was tun, wo trifft man das Tier an, kein „zu Hause zu“, kein Nomen doppelt. */
+const T_VERB = { spielen: 'Hund Katze Maus Hamster', schlafen: 'Hund Katze Pferd Kuh Schaf Esel Igel Maus Hamster Vogel', einschlafen: 'Hund Katze Pferd Kuh Schaf Esel Igel Maus Hamster Vogel', singen: 'Vogel' };
+const T_WO = {
+  Hund: 'im Garten|im Park|im Wald|auf der Wiese|auf dem Hof|draußen|hier|dort', Katze: 'im Garten|auf der Wiese|auf dem Hof|draußen|hier|dort', Hamster: 'im Garten|draußen|hier|dort',
+  Maus: 'im Garten|auf der Wiese|auf dem Hof|im Stall|draußen|hier|dort', Igel: 'im Garten|im Wald|auf der Wiese|draußen|hier|dort', Vogel: 'im Garten|im Park|im Wald|auf der Wiese|auf dem Hof|draußen|hier|dort',
+  Frosch: 'am See|im Garten|auf der Wiese|draußen|hier|dort', Fisch: 'am See|hier|dort', Pferd: 'auf der Wiese|auf dem Hof|im Stall|draußen|hier|dort', Kuh: 'auf der Wiese|auf dem Hof|im Stall|draußen|hier|dort',
+  Schaf: 'auf der Wiese|auf dem Hof|im Stall|draußen|hier|dort', Esel: 'auf der Wiese|auf dem Hof|im Stall|draußen|hier|dort',
+};
+function senseCheck(R, e, ws) {
+  const inf = R.v && R.v.inf;
+  const nps = R.out.filter((o) => o.chunk && o.chunk.kind === 'np');
+  const subj = R.out.find((o) => o.role === 'S' && o.chunk && o.chunk.kind === 'np');
+  const ort = R.out.find((o) => o.role === 'O');
+  if (subj && subj.chunk.noun && LEMMA.get(subj.chunk.noun) && LEMMA.get(subj.chunk.noun).cls === 't') {
+    const tier = subj.chunk.noun;
+    if (T_VERB[inf] && !T_VERB[inf].split(' ').includes(tier)) e.push(`Sinn: ${tier} kann nicht „${inf}“ („${ws.join(' ')}“)`);
+    if (ort && T_WO[tier] && !T_WO[tier].split('|').includes(lc(ort.words.join(' ')))) e.push(`Sinn: ${tier} nicht „${ort.words.join(' ')}“ („${ws.join(' ')}“)`);
+  }
+  if (ort && /^zu Hause$/i.test(ort.words.join(' ')) && R.out.some((o) => o.part === 'end' && o.words[0] === 'zu')) e.push(`„zu Hause“ vor dem Verbteil „zu“ („${ws.join(' ')}“)`);
+  const nouns = nps.map((o) => o.chunk.noun).filter(Boolean);
+  if (new Set(nouns).size !== nouns.length) e.push(`dasselbe Nomen in zwei Rollen („${ws.join(' ')}“)`);
+}
 /** Prüft den Satz hinter einer tok-Aufgabe und vergleicht Gliederung und Rollen mit den Etiketten der Aufgabe. */
 function checkTok(t, e) {
   const ws = t.tok.map((x) => x.w);
@@ -455,6 +490,7 @@ function checkTok(t, e) {
   z.forEach((zt) => { if (!tenses.some((tn) => timeOk(tn, lc(zt)))) e.push(`Zeitangabe „${zt}“ passt nicht zur Zeitform ${tenses}`); });
   // Reihenfolge
   naturalOrder(R.out).forEach((x) => e.push('Wortstellung: ' + x + ` in „${ws.join(' ')}“`));
+  senseCheck(R, e, ws);
   // Dativ: nur Lebewesen; Rollen höchstens einmal
   const cnt = {};
   R.out.forEach((o) => { cnt[o.role] = (cnt[o.role] || 0) + 1; });
@@ -687,8 +723,9 @@ checkers.zeichen = (t, e) => {
   const sign = SIGN[a.kind];
   if (t.a !== sign) e.push(`Satzzeichen ${t.a} ≠ ${sign} (Satzart ${a.kind})`);
   const o = t.opts.slice().sort().join('');
-  const wantOpts = (a.kind === 'auff' ? ['!', '?'] : ['.', '?']).sort().join('');
-  if (o !== wantOpts) e.push(`Wahl ${o} (erwartet ${wantOpts})`);
+  // Aussage und Frage: genau Punkt und Fragezeichen; Befehl: Ausrufezeichen mit Punkt oder Fragezeichen (der Satz verrät sich nicht durch das Paar)
+  const okOpts = a.kind === 'auff' ? ['!.', '!?'] : ['.?'];
+  if (!okOpts.includes(o)) e.push(`Wahl ${o} (erwartet ${okOpts.join(' oder ')})`);
   if (t.sentence !== ws.join(' ')) e.push('sentence ≠ Satz');
 };
 function checkArtZ(t, e) {
@@ -813,4 +850,4 @@ function checkData(SD, VD) {
 }
 const CLS_LETTER = { P: 'P', T: 'T', D: 'D' };
 
-module.exports = { checkData, check, analyse, roles, naturalOrder, LEX, LEMMA, VAL, imperative, vform };
+module.exports = { checkData, check, analyse, roles, naturalOrder, senseCheck, LEX, LEMMA, VAL, imperative, vform };

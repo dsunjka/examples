@@ -724,7 +724,7 @@ module.exports = (part) => async function forscher(env) {
       o.count = S.badges.list.length;
       return o;
     });
-    add('Abzeichen „Forscher-Profi“: erst wenn alle vier Einheiten je mindestens 5 Aufgaben haben (drei reichen nicht)', b.before === false && b.three === false && b.four === true && b.info[0] === 'Forscher-Profi' && b.count >= 20 && b.count <= 40, JSON.stringify(b));
+    add('Abzeichen „Forscher-Profi“: erst wenn alle vier Einheiten je mindestens 5 Aufgaben haben (drei reichen nicht)', b.before === false && b.three === false && b.four === true && b.info[0] === 'Forscher-Profi' && b.count >= 20 && b.count <= 60, JSON.stringify(b));
     // award ist idempotent
     const idem = await page.evaluate(() => { const S = LT.k4s; const c1 = S.cards.copies('f03'); const x = S.cards.award('f03', 'Test'), y = S.cards.award('f03', 'Test'), z = S.cards.award('gibtsnicht', 'x'); return [c1, x, y, z, S.cards.copies('f03')]; });
     add('Karte verdienen ist idempotent (zweimal dieselbe Karte gibt keine zweite Kopie; unbekannte Karte wird nicht angelegt)', idem[0] === 0 && idem[1] === true && idem[2] === false && idem[3] === false && idem[4] === 1, JSON.stringify(idem));
@@ -806,14 +806,18 @@ module.exports = (part) => async function forscher(env) {
       const r = await page.evaluate(() => {
         const cards = [...document.querySelectorAll('.w3d-map .area-card')].filter((c) => !c.classList.contains('w3d-off')).map((c) => { const b = c.getBoundingClientRect(); return [c.dataset.area, b.left, b.top, b.right, b.bottom]; });
         const ov = []; for (let i = 0; i < cards.length; i++) for (let j = i + 1; j < cards.length; j++) { const a = cards[i], b = cards[j]; if (a[1] < b[3] && b[1] < a[3] && a[2] < b[4] && b[2] < a[4]) ov.push(a[0] + '/' + b[0]); }
-        return { book: !!document.querySelector('.book-cta'), ov, pan: LT.w3d.canPan().on, n: cards.length };
+        const areas = LT.areas.filter((a) => LT.areaShown(a)), k4 = areas.filter((a) => a.grade === 4 || a.id === 'werkstatt').map((a) => a.id), pos = LT.w3d.layoutPositions(areas);
+        let minDist = 1e9; Object.keys(pos).forEach((a) => Object.keys(pos).forEach((b) => { if (a < b) minDist = Math.min(minDist, Math.hypot(pos[a][0] - pos[b][0], pos[a][2] - pos[b][2])); }));
+        return { book: !!document.querySelector('.book-cta'), ov, pan: LT.w3d.canPan().on, n: cards.length, k4, minDist: Math.round(minDist * 10) / 10, built: k4.filter((id) => !!LT.w3d.islands[id]).length };
       });
       if (r.book) bad.push(`${vp.width}: Forscherbuch-Knopf vorhanden`);
       if (r.ov.length) bad.push(`${vp.width}: Inseln überlappen ${r.ov.join(';')}`);
       if (!r.pan) bad.push(`${vp.width}: Karte nicht schiebbar`);
+      if (r.k4.length !== 6 || !r.k4.includes('englisch4') || r.built !== 6) bad.push(`${vp.width}: erwartet sechs Klasse-4-Inseln mit English Corner (alle gebaut), gefunden ${r.k4.join(',')} gebaut ${r.built}`);
+      if (r.minDist < 15) bad.push(`${vp.width}: Inseln stehen zu dicht (kleinster Abstand ${r.minDist}, Inselradius ≈ 6)`);
       await page.context().close();
     }
-    add('Weltkarte (3D) in Klasse 4 auf 375×667 und 360×640: kein Forscherbuch-Knopf, keine überlappenden Inseln, Karte schiebbar', bad.length === 0, bad.join(' | '));
+    add('Weltkarte (3D) in Klasse 4 auf 375×667 und 360×640: sechs Inseln (mit English Corner, alle gebaut, Abstand der Inselmitten ≥ 15), kein Forscherbuch-Knopf, keine überlappenden Karten, Karte schiebbar', bad.length === 0, bad.join(' | '));
   });
 
   /* ======================= Layout in sieben Größen ======================= */

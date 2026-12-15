@@ -43,6 +43,7 @@ function FORCE(f) {
   let best = null, score = -1;
   O.pool(f.skill).forEach((it) => {
     if (f.k && it.k !== f.k) return;
+    if (f.id && it.t + '#' + it.q !== f.id) return;
     const tx = G.text(it.t);
     const sc = (tx.words || 0) + (f.short ? -2 * (tx.words || 0) : 0);
     if (sc > score) { best = it; score = sc; }
@@ -214,6 +215,97 @@ module.exports = (part) => async function lese(env) {
     await page.context().close();
   });
 
+
+  /* ======================= Korrekturen nach dem Prüfbericht (Daten und Erzeuger) ======================= */
+  if (only('logik')) await guard('Korrekturen', async () => {
+    const { G, LD } = lintLese.load();
+    const text = (id) => LD.TEXTS.find((t) => t.id === id);
+    const flatText = (id) => text(id).abs.map((a) => a.join(' ')).join(' ');
+    const optTexts = (id, i) => text(id).q[i].o.map((o) => o.slice(1).split('|')[0]);
+    const nrmw = (x) => String(x).toLowerCase().replace(/ß/g, 'ss').replace(/ä/g, 'a').replace(/ö/g, 'o').replace(/ü/g, 'u');
+    const bad = [];
+    // H1 (erz-schluessel): „Tippe den Satz“ wird nur aus Informationsfragen abgeleitet (bei Schlussfragen stützen mehrere Sätze die Antwort)
+    G.items.filter((it) => it.k === 'bel').forEach((it) => { const src = G.itemOf(it.t + '#' + it.from); if (!src || src.k !== 'info') bad.push(`H1 ${it.t}#${it.q} stammt aus ${src && src.k}`); });
+    if (!G.items.some((it) => it.k === 'bel')) bad.push('H1: gar keine abgeleitete Satzfrage mehr');
+    // H2 (ged-mond): weder die Überschrift noch der Text verraten die Antwort: keine Frage, deren richtige Antwort nur aus Wörtern der Überschrift besteht
+    LD.TEXTS.forEach((t) => t.q.forEach((q, i) => {
+      if (!Array.isArray(q.o) || q.order || q.s === 'titel' || q.s === 'haupt') return;
+      const r = q.o.find((o) => o[0] === '+').slice(1).split('|')[0];
+      const w = nrmw(r).match(/[a-z]{4,}/g) || [];
+      if (w.length && w.every((x) => nrmw(t.titel).includes(x.slice(0, 5)))) bad.push(`H2 ${t.id}#${i}: Antwort „${r}“ steht in der Überschrift „${t.titel}“`);
+    }));
+    if (text('ged-mond').q.some((q) => /Tageszeit/.test(q.f))) bad.push('H2: Tageszeit-Frage bei ged-mond');
+    // H3 (Blauwal, Eisbär): Frage nennt genau, was der Satz sagt
+    const qf = (id, k) => text(id).q.find((q) => q.s === 'beleg' && q.b.join(' ').includes(k)).f;
+    if (!/regelmäßig auftauchen/.test(qf('sach-blauwal', 'Deshalb muss er regelmäßig'))) bad.push('H3 Blauwal: Frage');
+    if (!/zusätzlich/.test(qf('sach-eisbaer', 'Zusätzlich schützt'))) bad.push('H3 Eisbär: Frage');
+    // H4 / H7: keine Falschantwort, die auch stimmen kann
+    if (optTexts('ged-regen', 0).some((x) => /Dach/.test(x))) bad.push('H4 ged-regen: „Unter dem Dach“');
+    if (optTexts('brief-krank', 2).some((x) => /Mittwoch/.test(x))) bad.push('H7 brief-krank: Mittwoch');
+    // H5: bei Anleitungen kommen weder Sachtext noch Beschreibung als falsche Textsorte vor (Namen und Merkmale)
+    const S = LD.SORTEN;
+    let nAnl = 0;
+    G.TEXTS.filter((t) => t.sorte === 'anleit' && G.sorteOk(t)).forEach((t) => {
+      for (const q of ['sn', 'sm']) for (let seed = 1; seed <= 25; seed++) {
+        const task = G.build('lssorte', q, { t: t.id, q, s: seed }); nAnl++;
+        const key = q === 'sn' ? 'name' : 'merk';
+        if (task.opts.some((o) => o === S.sach[key] || o === S.beschr[key])) bad.push(`H5 ${t.id} ${q}`);
+      }
+    });
+    if (nAnl < 20) bad.push('H5: zu wenige Anleitungs-Textsorten-Aufgaben ' + nAnl);
+    // H6: Kartoffel nur für Deutschland belegt
+    if (/in Europa nur wegen/.test(flatText('sach-kartoffel')) || !/In Deutschland wurde sie zuerst nur wegen ihrer hübschen Blüten/.test(flatText('sach-kartoffel'))) bad.push('H6 Kartoffel');
+    // M3 / niedrige Befunde
+    if (!/Buntstifte, eine Schere, einen Locher/.test(flatText('anl-lesezeichen'))) bad.push('M3 Lesezeichen ohne Schere in der Liste');
+    if (/Erde und Heu/.test(flatText('sach-murmeltier'))) bad.push('Murmeltier: Erde und Heu');
+    if (optTexts('sach-murmeltier', 3).some((x) => /nichts getrunken/.test(x))) bad.push('Murmeltier: „nichts getrunken“');
+    if (/voller Schlamm, Laub und Zweigen/.test(JSON.stringify(text('sach-biber')))) bad.push('Biber: „Zweigen“');
+    if (/niemals stillstehen/.test(JSON.stringify(text('ged-fluss'))) || !/weiterfließen/.test(flatText('ged-fluss'))) bad.push('ged-fluss: Zeile');
+    // Tipp-Wortlaut
+    const tipWort = G.build('lswort', 'wort', { t: 'sach-eisvogel', q: '5', s: 1 }).tip;
+    if (/unterstrichen/.test(tipWort) || !/markierten Wort/.test(tipWort)) bad.push('Tipp Wortfrage: ' + tipWort);
+    // M1: Rang der richtigen Antwort nach Länge (0 = längste) je Fertigkeit höchstens 45 %, mindestens 5 %; der Prüfer erkennt das Muster „fast immer die zweitlängste“
+    const rankTasks = [];
+    G.items.forEach((it) => { if (it.ui !== 'pick' || it.k === 'sn' || it.k === 'sm') return; for (let seed = 1; seed <= 2; seed++) rankTasks.push(G.build(it.skill, it.k, { t: it.t, q: it.q, s: seed })); });
+    const rk = (t) => t.opts.filter((o) => o.length > t.a.length).length + t.opts.filter((o) => o !== t.a && o.length === t.a.length).length / 2;
+    const share = {};
+    rankTasks.filter((t) => t.opts.length === 4).forEach((t) => { const r = Math.min(3, Math.round(rk(t) + 0.01)); (share[t.skill] = share[t.skill] || [0, 0, 0, 0, 0])[r]++; share[t.skill][4]++; });
+    Object.keys(share).forEach((sk) => {
+      if (share[sk][4] < 30) return;
+      for (let r = 0; r < 4; r++) { const f = share[sk][r] / share[sk][4]; if (f > 0.45 || f < 0.05) bad.push(`M1 ${sk}: Rang ${r + 1} ${(f * 100).toFixed(0)} %`); }
+    });
+    const second = rankTasks.filter((t) => t.opts.length === 4 && t.skill === 'lsschluss').map((t) => { const sorted = t.opts.slice().sort((a, b) => b.length - a.length); const c = JSON.parse(JSON.stringify(t)); c.a = sorted[1]; return c; });
+    const sb = checker.balance(second);
+    if (!sb.some((m) => /längste/.test(m))) bad.push('M1: der Prüfer erkennt „immer die zweitlängste“ nicht: ' + sb.join('|'));
+    add('Korrekturen nach dem Prüfbericht (Daten): abgeleitete Satzfragen nur aus Informationsfragen, keine Antwort in der Überschrift, Fragen eindeutig (Blauwal, Eisbär), keine zweite richtige Falschantwort (ged-regen, brief-krank, Kartoffel), keine Sachtext/Beschreibung-Falschantworten bei Anleitungen, Lesezeichen-Materialliste, Murmeltier, Biber, ged-fluss, Tipp „markierten Wort“, Längenmuster der Antworten (Rang je Fertigkeit 5 bis 45 %)',
+      bad.length === 0 && rankTasks.length > 300, bad.slice(0, 5).join(' | '));
+
+    // M2: Folgefragen zum selben Text verraten sich nicht (im Browser: die echte Auswahl der nächsten Frage)
+    const page = await open(env, { picked: true, local: { profile: k4kid() }, query: '&unlock=real' });
+    const M2 = await page.evaluate(() => {
+      const G = LT.k4.lese, K = LT.k4, out = { pairs: 0, viol: [], follow: 0 };
+      const lvl = K.level;
+      const items = G.items.filter((it) => it.k !== 'sn' && it.k !== 'sm' && it.k !== 'zw');
+      items.forEach((a) => items.forEach((b) => {
+        if (a === b || a.t !== b.t || !G.reveals(a, b) || a.k === 'bel' || b.k === 'bel') return;
+        out.pairs++;
+        K.level = () => b.lv;
+        const R = { recent: [], recentTexts: [a.t], asked: [a.t + '#' + a.q], cur: { t: a.t, n: 1 }, step: 0 };
+        for (let i = 0; i < 25; i++) {
+          let t; try { t = G.nextTask(R, b.skill, false); } catch (e) { out.viol.push('Fehler ' + e.message); break; }
+          if (t.p.t === a.t) { out.follow++; if (t.p.q === b.q) out.viol.push(a.t + '#' + a.q + ' → ' + b.q); }
+          R.recent = [];
+        }
+        K.level = lvl;
+      }));
+      K.level = lvl;
+      return out;
+    });
+    add(`Folgefragen verraten sich nicht (${M2.pairs} Paare, bei denen die frühere Frage, ihre Antworten oder Schritte die Antwort der späteren enthalten; ${M2.follow} Folgefragen gezogen): die echte Auswahl der nächsten Frage liefert die spätere nie`,
+      M2.pairs >= 15 && M2.follow > 50 && M2.viol.length === 0, JSON.stringify(M2.viol.slice(0, 3)) + ' ' + M2.pairs + '/' + M2.follow);
+    await page.context().close();
+  });
+
   /* ======================= Spielen durch Antippen ======================= */
   const START = async (page, f) => {
     await page.evaluate(`(${FORCE})(${JSON.stringify(f || null)})`);
@@ -346,6 +438,50 @@ module.exports = (part) => async function lese(env) {
     if (r.top !== 0) bad.push('Bühne nicht oben: ' + r.top + ' (vorher ' + sc + ')');
     if (r.qTop < r.stTop - 1) bad.push('Kopf oben abgeschnitten: ' + JSON.stringify(r));
     add('Nach dem Aufgabenwechsel steht die Bühne ganz oben und der Kopf der Aufgabe ist sichtbar (375×667, vorher nach unten gescrollt)', bad.length === 0, bad.join(' | '));
+    await page.context().close();
+  });
+
+  /* [Tipp-Wortlaut] „Absätze 1, 2 und 3“ statt „1 und 2 und 3“; bei einem Text mit nur einem Absatz kein „Schau in Absatz 1“ */
+  if (only('spielen')) await guard('Tipp-Wortlaut', async () => {
+    const page = await open(env, { picked: true, local: { profile: k4kid() }, query: '&unlock=real', viewport: { width: 1024, height: 768 } });
+    const bad = [];
+    const tipOf = async (skill, id) => {
+      await START(page, { skill, id });
+      await ANSWER(page, false);
+      await page.waitForSelector('.k4-fb.is-tip', { timeout: 6000 });
+      return page.evaluate(() => ({ fb: document.querySelector('.k4-fb').textContent, evp: window.__ft.evp, tid: window.__ft.p.t }));
+    };
+    const a = await tipOf('lsfolge', 'erz-neu#2');
+    if (a.evp.length !== 3 || !/Schau in die Absätze 1, 2 und 3\./.test(a.fb) || /1 und 2 und 3/.test(a.fb)) bad.push('Liste: ' + a.fb.slice(-60));
+    await page.evaluate(`(${FORCE})(null)`);
+    const b = await tipOf('lsinfo', 'erz-schluessel#0');
+    if (b.tid !== 'erz-schluessel' || /Schau in Absatz|Schau in die Absätze/.test(b.fb) || !/So geht’s/.test(b.fb)) bad.push('ein Absatz: ' + b.fb.slice(-70));
+    await page.evaluate(`(${FORCE})(null)`);
+    const c = await tipOf('lsinfo', 'sach-biber#0');
+    if (!/Schau in Absatz 2\./.test(c.fb) || /unterstrichen/.test(c.fb)) bad.push('ein Absatz im Text mit mehreren: ' + c.fb.slice(-70));
+    add('Tipp nennt die Absätze mit Komma und „und“ („Absätze 1, 2 und 3“), bei einem Text mit einem einzigen Absatz entfällt „Schau in Absatz 1“, bei mehreren Absätzen steht die Nummer', bad.length === 0, bad.join(' | '));
+    await page.context().close();
+  });
+
+  /* [Seitenspalte] Querformat 667×320: Frage und Antworten scrollen für sich; der Rand „▾ weiter unten“ zeigt, dass unten noch etwas kommt (wie beim Text) */
+  if (only('spielen')) await guard('Seitenspalte', async () => {
+    const page = await open(env, { picked: true, local: { profile: k4kid() }, query: '&unlock=real', viewport: { width: 667, height: 320 } });
+    await START(page, { skill: 'lsinfo', k: 'info' });
+    const r = await page.evaluate(async () => {
+      const wait = (ms) => new Promise((x) => setTimeout(x, ms));
+      const side = document.querySelector('.ls-side'), o = {};
+      const shown = () => getComputedStyle(side.querySelector('.ls-more')).display !== 'none';
+      o.scrolls = side.scrollHeight > side.clientHeight + 20 && getComputedStyle(side).overflowY === 'auto';
+      o.cls0 = side.classList.contains('has-more'); o.shown0 = shown();
+      side.scrollTop = side.scrollHeight;
+      await wait(150);
+      o.cls1 = side.classList.contains('has-more'); o.shown1 = shown();
+      side.scrollTop = 0;
+      await wait(150);
+      o.cls2 = side.classList.contains('has-more');
+      return o;
+    });
+    add('Seitenspalte bei 667×320: scrollt für sich, der Rand „▾ weiter unten“ erscheint, solange unten etwas verborgen ist, und verschwindet am Ende', r.scrolls && r.cls0 && r.shown0 && !r.cls1 && !r.shown1 && r.cls2, JSON.stringify(r));
     await page.context().close();
   });
 

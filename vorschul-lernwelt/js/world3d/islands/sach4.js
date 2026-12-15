@@ -2,7 +2,8 @@
    js/world3d/islands/sach4.js – Forscher-Insel (Klasse 4, Forscher-Labor, grün)
 
    Wahrzeichen: ein großer Hufeisenmagnet (rot und blau, weiße Spitzen), daneben eine Batterie mit Glühlampe, eine Wetterstation (Windfahne,
-   Regenmesser, Wolke) und ein Globus mit geneigter Achse. Wenige Meshes (Bausatz-Material, zusammengeführt), keine Bewegung, kein Blinken.
+   Regenmesser, Wolke) und ein Globus mit geneigter Achse. Dazu ein kleiner Wegweiser mit Kompassscheibe für den „Kartenmeister“ (ein Mesh, steht nach dem
+   Zusammenführen auf der Wiese, damit sein Platz im Test prüfbar bleibt) und ein Radweg-Schild mit Fahrrad für den „Fahrrad-Profi“ (ebenso ein Mesh). Wenige Meshes (Bausatz-Material, zusammengeführt), keine Bewegung, kein Blinken.
    ========================================================================== */
 (function () {
   'use strict';
@@ -89,11 +90,51 @@
     base.place(kit.tree({ type: 'pine', seed: 2042, scale: 0.85 }), -3.9, -0.4, { keep: 0.6 });
     base.place(kit.bush({ seed: 2043, size: 0.75, berries: '#ffd23f' }), -0.4, 2.3, { keep: 0.5 });
     base.place(kit.rock({ size: 0.45, seed: 2044 }), 0.9, 3.1, { keep: 0.3 });
+    base.keep(-1.9, 3.3, 0.9); // Platz des Radweg-Schildes („Fahrrad-Profi“), ebenfalls erst nach dem Zusammenführen eingehängt
+    base.keep(0.7, 0.45, 1.2); // Platz des Wegweisers (er wird erst nach dem Zusammenführen eingehängt): Gras und Blumen lassen ihn frei
     kit.grassTufts(base, 44, 204);
     kit.flowers(base, 12, ['#ffffff', '#ffd23f', '#ff8fb8', '#74c0fc'], 204);
 
     kit.merge(g);
     kit.batchDynamic(g);
+
+    /* ---------------- Wegweiser mit Kompassscheibe („Kartenmeister“) ---------------- */
+    try {
+      const P = new kit.Parts();
+      P.add(xf(geo.cyl(0.07, 0.07, 1.9, 8), [0, 0.95, 0]), '#8a5a2b');
+      [['#e03131', 1.65, 0.5, 0.95], ['#f59f00', 1.35, -0.6, 0.8], ['#1c7ed6', 1.07, 0.15, 0.85]].forEach(([col, y, a, w]) => {
+        P.add(xf(geo.roundBox(w, 0.2, 0.06, 0.03), [Math.cos(a) * w * 0.5, y, -Math.sin(a) * w * 0.5], [0, a, 0]), col, { gloss: true });
+        P.add(xf(new T.ConeGeometry(0.14, 0.2, 4), [Math.cos(a) * (w + 0.09), y, -Math.sin(a) * (w + 0.09)], [0, a, -PI / 2]), col, { gloss: true });
+      });
+      P.add(xf(geo.cyl(0.4, 0.4, 0.06, 14), [0, 0.05, 0.62]), '#f1f3f5', { gloss: true });
+      P.add(xf(geo.roundBox(0.07, 0.04, 0.62, 0.015), [0, 0.1, 0.62]), '#e03131');
+      P.add(xf(geo.roundBox(0.62, 0.04, 0.07, 0.015), [0, 0.1, 0.62]), '#2b2d42');
+      const wg = P.build();
+      wg.name = 'wegweiser';
+      const gy = g.userData && typeof g.userData.groundAt === 'function' ? g.userData.groundAt(0.7, 0.45) : 0;
+      wg.position.set(0.7, Number.isFinite(gy) ? gy : 0, 0.45);
+      wg.rotation.y = -0.4;
+      g.add(wg);
+    } catch (e) { /* ohne Wegweiser weiter: die Insel selbst bleibt */ }
+
+    /* ---------------- Radweg-Schild mit kleinem Fahrrad („Fahrrad-Profi“) ---------------- */
+    try {
+      const P = new kit.Parts();
+      P.add(xf(geo.cyl(0.05, 0.05, 1.5, 8), [0, 0.75, 0]), '#868e96');
+      P.add(xf(geo.cyl(0.34, 0.34, 0.06, 18), [0, 1.62, 0], [PI / 2, 0, 0]), '#1c7ed6', { gloss: true });
+      P.add(xf(new T.TorusGeometry(0.27, 0.025, 6, 18), [0, 1.62, 0.04]), '#ffffff');
+      // Fahrrad (flach, Seitenansicht) vor dem Pfosten: zwei Räder, Rahmen, Lenker, Sattel
+      [-0.38, 0.38].forEach((x) => P.add(xf(new T.TorusGeometry(0.22, 0.03, 6, 16), [x, 0.25, 0.45]), '#2b2d42'));
+      P.add(xf(geo.roundBox(0.7, 0.05, 0.05, 0.02), [0, 0.34, 0.45], [0, 0, 0.12]), '#e03131', { gloss: true });
+      P.add(xf(geo.roundBox(0.05, 0.4, 0.05, 0.02), [0.3, 0.46, 0.45]), '#e03131');
+      P.add(xf(geo.roundBox(0.22, 0.05, 0.06, 0.02), [-0.2, 0.58, 0.45]), '#2b2d42');
+      const vz = P.build();
+      vz.name = 'verkehrszeichen';
+      const gy = g.userData && typeof g.userData.groundAt === 'function' ? g.userData.groundAt(-1.9, 3.3) : 0;
+      vz.position.set(-1.9, Number.isFinite(gy) ? gy : 0, 3.3);
+      vz.rotation.y = 0.5;
+      g.add(vz);
+    } catch (e) { /* ohne Schild weiter: die Insel selbst bleibt */ }
 
     return {
       group: g,

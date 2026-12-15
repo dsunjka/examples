@@ -81,14 +81,13 @@
   /** Darf diese Nominalgruppe die Rolle r (S, D, A) im Satzrahmen fr haben? Subjekt: nur, wer die Tätigkeit des Rahmens ausführen kann (Personen, bei manchen
       Rahmen Tiere oder Dinge). Dativobjekt: Lebewesen. Akkusativobjekt: alles – so zählt jede Lesart, die ein Kind sinnvoll finden könnte, auch wenn der
       Rahmen sie nicht erzeugen würde („Das Mädchen besucht die Freundin“ ist mit vertauschten Rollen genauso sinnvoll). */
-  /** Tätigkeiten, die man jedem Tier zutraut (für die Zählung der Lesarten) */
-  const TIER_TUN = ['fressen', 'spielen', 'schlafen', 'singen', 'bellen', 'einschlafen'];
   function canBe(fr, d, r) {
     if (r === 'S') {
       const cls = fr.s.filter((x) => x.length === 1);
       if (d.t !== 'np') return cls.includes('P');
       const n = SD.noun.get(d.n);
-      return cls.includes(n.cls) || fr.s.includes(n.sg) || (n.cls === 'T' && TIER_TUN.includes(fr.inf));
+      // Tiere zählen bei jedem Verb als mögliches Subjekt („Eine Katze sucht Tom“ lässt sich auch mit der Katze als Subjekt lesen)
+      return cls.includes(n.cls) || fr.s.includes(n.sg) || n.cls === 'T';
     }
     if (r === 'D') return d.t !== 'np' || SD.noun.get(d.n).cls !== 'D';
     return true;
@@ -123,7 +122,9 @@
   }
 
   /* ======================= Satz ======================= */
-  const ORDER = ['S', 'Z', 'D', 'A', 'O'];
+  /* Grundordnung im Mittelfeld: Subjekt, Zeit, Ort, Dativ, Akkusativ. Die Ortsangabe steht VOR den Objekten: Hinter einem Nomen („den Hund im Garten“)
+     könnte man sie als Zusatz zum Nomen lesen, dann wären es weniger Satzglieder. */
+  const ORDER = ['S', 'Z', 'O', 'D', 'A'];
   function pForms(spec, person) {
     const fr = FR[spec.f];
     const v = verb(fr.inf);
@@ -150,8 +151,22 @@
     if (!gl[first]) return null;
     push(first, gl[first]);
     tok.push({ w: P.fin, g: 'P', part: 'fin' });
-    ORDER.filter((k) => gl[k] && k !== first).forEach((k) => push(k, gl[k]));
+    let rest = ORDER.filter((k) => gl[k] && k !== first);
+    // Fürwort-Objekt (mir, ihn …) steht im Mittelfeld vor einem Nomen- oder Namen-Subjekt: „Das Buch hat mir die Tante gegeben“
+    if (first !== 'S' && spec.s.t !== 'p') {
+      const pr = rest.filter((k) => (k === 'D' || k === 'A') && spec[k.toLowerCase()].t === 'p');
+      rest = pr.concat(rest.filter((k) => !pr.includes(k)));
+    }
+    rest.forEach((k) => push(k, gl[k]));
     if (P.end) tok.push({ w: P.end, g: 'P', part: 'end' });
+    // Eine Orts- oder mehrteilige Zeitangabe direkt hinter einem Nomen-Satzglied könnte man als Zusatz zum Nomen lesen („der Junge im Garten“): kein solcher Satz
+    const seq = [first].concat(rest);
+    for (let i = 2; i < seq.length; i++) { // seq[0] steht vor dem Verb, davor/danach grenzt nichts an
+      const k = seq[i], prev = seq[i - 1];
+      if (!(k === 'O' || (k === 'Z' && gl.Z.length > 1))) continue;
+      const d = prev === 'S' ? spec.s : prev === 'D' ? spec.d : prev === 'A' ? spec.a : null;
+      if (d && d.t === 'np') return null;
+    }
     return { tok, gl, person, fin: P.fin, end: P.end, text: render(tok, '.'), fr };
   }
   /** Satz als Text: erstes Wort groß, Schlusszeichen */
@@ -165,6 +180,7 @@
 
   /** Jeder Satz muss nach Form, Zahl und Sinn genau eine Rollenverteilung zulassen (auch mit dem Subjekt vorn: „Emma ruft die Freundin“ wäre es nicht) */
   function firstOK(spec, first) {
+    if (!sentence(spec, first)) return false; // z. B. Ortsangabe direkt hinter einem Nomen
     if (first === 'O' && !spec.o) return false;
     if (first === 'Z' && !spec.z) return false;
     if (first !== 'S' && first !== 'O' && first !== 'Z' && first !== 'D' && first !== 'A') return false;
@@ -209,9 +225,12 @@
     const fr = FR[spec.f];
     const noun = nounOf(spec.s);
     const animal = noun && (noun.cls === 'T' || noun.cls === 'D');
-    return SD.ORT.filter(([, gs]) => {
+    const zuPre = verb(fr.inf).pre === 'zu';
+    return SD.ORT.filter(([txt, gs]) => {
       const g = gs.split(' ');
       if (!g.some((x) => fr.o.includes(x))) return false;
+      if (zuPre && txt === 'zu Hause') return false; // „macht … zu Hause zu“: das „zu“ der Vorsilbe verwirrt
+      if (noun && noun.cls === 'T' && SD.TIER_ORT[noun.sg] && !SD.TIER_ORT[noun.sg].includes(txt)) return false;
       if (animal) return g.some((x) => x === 'G' || x === 'T') && (noun.cls === 'T' || g.includes('G'));
       return !(g.length === 1 && g[0] === 'T');
     }).map((x) => x[0]);
@@ -250,7 +269,7 @@
       if (sk === 'name') spec.s = { t: 'n', n: pick(SD.NAMES) };
       else if (sk === 'pron') spec.s = { t: 'p', p: pick(P.pronS || ['er', 'sie1']) };
       else {
-        const nouns = explicit.length ? explicit.map((x) => SD.noun.get(x)) : SD.NOUNS.filter((n) => classes.includes(n.cls));
+        const nouns = explicit.length ? explicit.map((x) => SD.noun.get(x)) : SD.NOUNS.filter((n) => classes.includes(n.cls) && (n.cls !== 'T' || !SD.TIER_VERB[fr.inf] || SD.TIER_VERB[fr.inf].split(' ').includes(n.sg)));
         spec.s = npDesc(pick(nouns), P, 'S');
       }
       const person = personOf(spec.s);
@@ -268,6 +287,8 @@
       if (fr.d.length) spec.d = mkObj(fr.d, 'D');
       if (fr.a.length) spec.a = mkObj(fr.a, 'A');
       if (spec.d && spec.d.t === 'p' && spec.a && spec.a.t === 'p') continue;
+      // dasselbe Nomen nicht in zwei Rollen („Der Vater antwortet dem Vater“)
+      if (spec.s.t === 'np' && [spec.d, spec.a].some((x) => x && x.t === 'np' && x.n === spec.s.n)) continue;
       // Orts- und Zeitangabe (nie bei Fürwort-Objekt: Stellung im Mittelfeld)
       if (!pronObj) {
         const ors = fr.o.length ? ortChoices(spec) : [];
@@ -356,7 +377,7 @@
   G.ROLE_LABEL = ROLE_LABEL;
   const RULE = {
     S: (t) => `Das Subjekt (Satzgegenstand) antwortet auf „Wer oder was …?“ – hier: ${t}.`,
-    P: (t) => `Das Prädikat (Satzaussage) sagt, was jemand tut oder was geschieht – hier: ${t}. Hat es zwei Teile (Satzklammer), gehören beide zum Prädikat.`,
+    P: (t) => `Das Prädikat (Satzaussage) sagt, was jemand tut oder was geschieht – hier: ${t}. Hat es zwei Teile, gehören beide zum Prädikat.`,
     D: (t) => `Das Dativobjekt (Wem-Ergänzung, 3. Fall) antwortet auf „Wem …?“ – hier: ${t}.`,
     A: (t) => `Das Akkusativobjekt (Wen-oder-was-Ergänzung, 4. Fall) antwortet auf „Wen oder was …?“ – hier: ${t}.`,
     O: (t) => `Die Ortsangabe antwortet auf „Wo …?“ – hier: ${t}.`,
@@ -620,7 +641,7 @@
     for (let i = 0; i < 100; i++) {
       const sp = genSpec(Object.assign({}, prof, { first: { S: 1 } }));
       const sen = sentence(sp, 'S');
-      const cands = ORDER.filter((k) => k !== 'S' && sen.gl[k] && sen.gl[k].length >= 2 && (k === 'O' || k === 'Z' || firstOK(sp, k)));
+      const cands = ORDER.filter((k) => k !== 'S' && sen.gl[k] && sen.gl[k].length >= 2 && ((k === 'O' || k === 'Z') ? !!sentence(sp, k) : firstOK(sp, k)));
       if (!cands.length) continue;
       const id = pick(cands);
       const ans = sen.gl[id].join(' ');
@@ -676,8 +697,8 @@
     t.mark = [sen.tok.findIndex((x) => x.part === 'fin')]; // nur das Verb an zweiter Stelle ist markiert; ob noch ein Teil am Ende steht, soll das Kind finden
     t.opts = ['1 Teil', '2 Teile'];
     t.a = sen.end ? '2 Teile' : '1 Teil';
-    t.tip = 'Suche das Verb an zweiter Stelle. Steht am Satzende noch ein Verbteil (Vorsilbe, Partizip oder Grundform), gehört es dazu: Dann hat das Prädikat zwei Teile (man sagt auch: Satzklammer).';
-    t.rule = sen.end ? `Das Prädikat hat zwei Teile: ${sen.fin} … ${sen.end} (Satzklammer).` : `Das Prädikat hat nur einen Teil: ${sen.fin}.`;
+    t.tip = 'Suche das Verb an zweiter Stelle. Steht am Satzende noch ein Verbteil (Vorsilbe, Partizip oder Grundform), gehört es dazu: Dann hat das Prädikat zwei Teile.';
+    t.rule = sen.end ? `Das Prädikat hat zwei Teile: ${sen.fin} … ${sen.end}.` : `Das Prädikat hat nur einen Teil: ${sen.fin}.`;
     t.m = features(spec, sen);
     t.m.ui = 0.5; t.m.no = 2; t.m.extra = 0;
     return t;
@@ -735,7 +756,7 @@
       p.a = { t: 'np', n: n.sg, num: 'sg', det: SD.uncount(n) ? 'def' : pick(['def', 'dein', 'indef']), adj: '' };
     }
     if (fr.o.length && chance(ip.adv[0])) {
-      const ors = SD.ORT.filter(([, gs]) => gs.split(' ').some((x) => fr.o.includes(x)) && gs !== 'T').map((x) => x[0]);
+      const ors = SD.ORT.filter(([txt, gs]) => gs.split(' ').some((x) => fr.o.includes(x)) && gs !== 'T' && !(verb(fr.inf).pre === 'zu' && txt === 'zu Hause')).map((x) => x[0]);
       if (ors.length) p.o = pick(ors);
     }
     return p;
@@ -779,7 +800,7 @@
       t.sentence = asText(s, false);
       t.a = s.sign;
       t.opts = p.opts.slice();
-      t.tip = s.type === 'frage' ? 'Lies den Satz so, wie du ihn sprichst. Fragst du etwas? Dann steht am Ende ein Fragezeichen.' : s.type === 'auff' ? 'Wer eine Aufforderung ausspricht, sagt dem anderen, was er tun soll. Die Satzart erkennst du an der Befehlsform des Verbs.' : 'Ein Aussagesatz sagt etwas, ohne zu fragen oder etwas zu verlangen. Er endet mit einem Punkt.';
+      t.tip = 'Sprich den Satz laut, so wie du ihn sagen würdest. Sagst du etwas, fragst du etwas oder forderst du jemanden auf? Daran erkennst du das Satzzeichen am Ende.';
       t.rule = s.type === 'frage' ? 'Ein Fragesatz endet mit einem Fragezeichen (?).' : s.type === 'auff' ? 'Ein Aufforderungssatz endet meist mit einem Ausrufezeichen (!).' : 'Ein Aussagesatz endet mit einem Punkt (.).';
     } else if (p.k === 'art') {
       t.q = 'Welche Satzart ist das?';
@@ -954,7 +975,9 @@
     const mkS = (ty) => artSentence(ty, prof, ip);
     // L1/L2/L4: Satzzeichen wählen, L3: Satzart mit Zeichen, L5/L7: Satzart ohne Zeichen, L6/L8: welcher Satz
     const mode = ['zeichen', 'zeichen', 'art', 'zeichen', 'art', 'welcher', 'art', 'welcher'][lv - 1];
-    const sg = (s) => (s.sign === '!' ? ['!', '?'] : s.sign === '?' ? ['?', '.'] : ['.', '?']);
+    // Zwei Zeichen zur Wahl; welches falsche mitkommt, ist Zufall (das Paar verrät die Antwort nicht)
+    // (Aussage und Frage: Punkt oder Fragezeichen, denn ein Ausrufezeichen wäre dort bei Gefühl auch möglich; Befehl: Ausrufezeichen gegen Punkt oder Fragezeichen)
+    const sg = (s) => [s.sign, s.sign === '!' ? pick(['.', '?']) : s.sign === '?' ? '.' : '?'];
     if (mode === 'zeichen') {
       const s = mkS(pick(types));
       const p = { lv, k: 'zeichen', s: stripS(s), opts: shuffle(sg(s)), extra: 0 };
@@ -1000,7 +1023,7 @@
       'Stufe 4: Satzglieder selbst abgrenzen: Wörter, die zusammengehören, verbinden (einteiliges Prädikat)',
       'Stufe 5: richtig umgestellten Satz erkennen, vier Sätze, mit Objekten und Orts- und Zeitangaben',
       'Stufe 6: Satzglieder abgrenzen in längeren Sätzen',
-      'Stufe 7: Wie viele Satzglieder? mit zweiteiligem Prädikat (es zählt als ein Satzglied), dazu Umstellungen mit Satzklammer',
+      'Stufe 7: Wie viele Satzglieder? mit zweiteiligem Prädikat (es zählt als ein Satzglied), dazu Umstellungen mit zweiteiligem Prädikat',
       'Stufe 8: Satzglieder abgrenzen mit zweiteiligem Prädikat (die Teile bleiben getrennt), lange Sätze',
     ],
     gen: (lv) => genUmstell(lv), build: (lv, k, p) => buildUmstell(k, lv, J(p)),
@@ -1025,7 +1048,7 @@
       'Stufe 1: kurze Sätze, das Prädikat antippen (Was tut …? Was geschieht?)',
       'Stufe 2: dazu Objekte, Orts- und Zeitangaben',
       'Stufe 3: mehr Satzglieder, Dativ- und Akkusativobjekt, noch Sätze mit nur einem Prädikatsteil',
-      'Stufe 4: zweiteiliges Prädikat (Satzklammer: hat … gemalt, steht … auf): beide Teile antippen; Aus wie vielen Teilen besteht das Prädikat?',
+      'Stufe 4: zweiteiliges Prädikat (hat … gemalt, steht … auf): beide Teile antippen; Aus wie vielen Teilen besteht das Prädikat?',
       'Stufe 5: Modalverben (kann … malen), Welche Wörter bilden das Prädikat?',
       'Stufe 6: längere Sätze, Prädikat mit großem Abstand zwischen den Teilen, Zukunft (wird … malen)',
       'Stufe 7: Orts- oder Zeitangabe am Satzanfang, Objekte, Mehrzahl, Eigenschaftswörter',

@@ -81,7 +81,8 @@
     if (it.k === 'sn' && asked.has(it.t + '#sm')) return true;
     if (it.k === 'sm' && asked.has(it.t + '#sn')) return true;
     if (it.k === 'bel' && asked.has(it.t + '#' + it.from)) return true;
-    return Array.from(asked).some((k) => k.indexOf(it.t + '#b') === 0 && k === it.t + '#b' + it.q);
+    if (Array.from(asked).some((k) => k.indexOf(it.t + '#b') === 0 && k === it.t + '#b' + it.q)) return true;
+    return Array.from(asked).some((k) => k.indexOf(it.t + '#') === 0 && G.reveals(G.itemOf(k), it));
   }
   function nextTask(R, skill, mixed) {
     if (!R.asked) R.asked = [];
@@ -109,6 +110,7 @@
         const it = ring[(n + i) % ring.length];
         if (rec.slice(-Math.min(6, ring.length - 1)).includes(ITEM_KEY(it))) continue;
         if (pass < 2 && it.t === lastText) continue;
+        if (pass < 2 && conflicts(it, asked)) continue; // dieselbe Frage nicht zweimal, und keine, die eine frühere Frage zum selben Text verrät
         if (pass < 1 && R.recentTexts && R.recentTexts.slice(-2).includes(it.t)) continue;
         pickIt = it;
       }
@@ -160,6 +162,10 @@
   }
 
   /* ---------------- eine Aufgabe ---------------- */
+  // für die Tests (Folgefragen verraten sich nicht)
+  G.nextTask = nextTask;
+  G.conflicts = conflicts;
+
   async function task(ctx) {
     const R = ctx.round;
     if (!R.recent) { R.recent = []; R.recentTexts = []; R.asked = []; R.cur = null; R.last = null; R.skill = undefined; R.step = 0; }
@@ -195,6 +201,12 @@
     }
     side.insertBefore(main, fb.el);
     side.appendChild(input);
+    // Rand „weiter unten“ auch für die rechte Spalte (Frage und Antworten scrollen im Querformat für sich)
+    side.appendChild(el('span.ls-more', { 'aria-hidden': 'true' }, '▾ weiter unten'));
+    const sideEdge = () => { side.classList.toggle('has-more', getComputedStyle(side).overflowY === 'auto' && side.scrollHeight - side.scrollTop - side.clientHeight > 6); };
+    side.addEventListener('scroll', sideEdge, { passive: true });
+    if (window.MutationObserver) new MutationObserver(sideEdge).observe(side, { childList: true, subtree: true, attributes: true, attributeFilter: ['class', 'hidden'] });
+    ctx.listen(window, 'resize', sideEdge);
     wrap.appendChild(chip);
     wrap.appendChild(el('div.ls-split', view.box, side));
     if (t.k === 'zw') { view.paras[t.focus].classList.add('is-focus'); }
@@ -214,9 +226,11 @@
     }
     const part = tx0 => (tx0.sorte === 'gedicht' ? 'Strophe' : 'Absatz');
     const where = () => {
-      if (!t.evp.length) return '';
+      if (!t.evp.length || (t.tx.abs.length === 1 && t.tx.sorte !== 'gedicht')) return '';
       const w = part(t.tx);
-      return t.evp.length === 1 ? ` Schau in ${w} ${t.evp[0] + 1}.` : ` Schau in die ${w === 'Strophe' ? 'Strophen' : 'Absätze'} ${t.evp.map((x) => x + 1).join(' und ')}.`;
+      const nr = t.evp.map((x) => x + 1);
+      const list = nr.length > 1 ? nr.slice(0, -1).join(', ') + ' und ' + nr[nr.length - 1] : String(nr[0]);
+      return nr.length === 1 ? ` Schau in ${w} ${list}.` : ` Schau in die ${w === 'Strophe' ? 'Strophen' : 'Absätze'} ${list}.`;
     };
     const hintText = () => (t.k === 'zw' ? t.tip : t.tip + where());
     /** Tipp: Absatz(e) mit der Belegstelle hervorheben und dorthin scrollen – ohne die Lösung zu zeigen */
@@ -356,6 +370,7 @@
     ctx.stage.scrollTop = 0; // eine neue Aufgabe beginnt oben, auch wenn die vorige nach unten gescrollt war
     view.box.scrollTop = sameText && R.textScroll ? R.textScroll : 0;
     view.edge();
+    sideEdge();
     if (t.k === 'zw') view.scrollTo(view.paras[t.focus]);
     K.settle(wrap); // Doppeltippen auf die letzte Antwort darf die neue Aufgabe nicht treffen
 

@@ -1,0 +1,138 @@
+/* ==========================================================================
+   Kartenmeister (Atlas, Klasse 4, Sachunterricht): ruhige Karten und Pläne als SVG, Auswahl-Knöpfe, Antippen auf der Karte.
+   Touch zuerst: Knöpfe ≥ 44 px, kein Hover, keine Dauer-Animation, kein Zoomen (touch-action: pan-y auf Karten), Hoch- und Querformat.
+   Wiederverwendet: .k4-chip, .k4-pips, .k4-q, .k4-fb, .k4-next, .k4-pick (css/k4.css).
+   ========================================================================== */
+
+.at-wrap {
+  --at-maxh: min(54vh, 520px);
+  display: grid; gap: 8px; align-content: start; justify-items: center; width: 100%; max-width: 980px; margin: auto;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-areas: 'chip' 'q' 'fig' 'fb' 'in';
+  padding: 4px 12px calc(12px + env(safe-area-inset-bottom));
+}
+.at-left { display: contents; }
+.at-wrap .k4-chip { grid-area: chip; }
+.at-qhost { grid-area: q; width: min(100%, 640px); min-width: 0; }
+.at-fig { grid-area: fig; width: min(100%, 560px); min-width: 0; display: grid; gap: 6px; justify-items: center; }
+.at-fig.is-empty { display: none; }
+.at-wrap .k4-fb { grid-area: fb; width: min(100%, 640px); min-height: 0; text-align: center; }
+.at-wrap .k4-fb:empty { display: none; }
+.at-in { grid-area: in; width: min(100%, 640px); min-width: 0; display: grid; gap: 10px; justify-items: center; }
+.at-q { font-size: clamp(1.15rem, 4.6vmin, 1.75rem); text-align: center; padding: 10px 14px; }
+.at-q.is-long { font-size: clamp(1.05rem, 4.1vmin, 1.5rem); }
+.at-q.is-xlong { font-size: clamp(1rem, 3.7vmin, 1.3rem); line-height: 1.3; }
+.at-wrap.is-hint .k4-chip { display: none; }
+.at-wrap .k4-fb.is-info { font-size: 1rem; color: var(--ink, #2b2d42); background: var(--sand, #fff4dc); border-radius: 12px; padding: 6px 12px; }
+.at-info { display: inline-block; margin-bottom: 4px; color: var(--ink-soft, #5c6080); }
+
+/* ---------- Karten und Pläne ---------- */
+.at-svg { display: block; width: 100%; height: auto; max-height: var(--at-maxh); border-radius: 18px; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; touch-action: pan-y; -webkit-tap-highlight-color: transparent; }
+.at-svg.is-tappable { cursor: pointer; }
+.at-svg.is-locked { cursor: default; }
+.at-map { background: #dcebf7; }
+.at-map.is-bayern { background: #f1eee5; }
+.at-r { fill: #dfe6d3; stroke: #fff; stroke-width: 1.2px; vector-effect: non-scaling-stroke; stroke-linejoin: round; }
+.at-r.is-ctx { fill: #ebe8df; }
+.at-r.is-sea { fill: #cfe3f4; stroke: none; }
+.at-r.is-hi { fill: #f0b44c; }
+.at-r.is-right { fill: #63c28a; }
+.at-r.is-out { fill: #f0c2b6; }
+.at-lake { fill: #a9cdea; stroke: #7fb0d6; stroke-width: 1px; vector-effect: non-scaling-stroke; }
+.at-riv { fill: none; stroke: #6aa6d6; stroke-width: 1.8px; vector-effect: non-scaling-stroke; stroke-linecap: round; stroke-linejoin: round; }
+.at-riv.is-hi { stroke: #d9534f; stroke-width: 4px; }
+.at-deco { pointer-events: none; }
+.at-dot { fill: #2b2d42; stroke: #fff; stroke-width: 2px; vector-effect: non-scaling-stroke; pointer-events: none; }
+.at-dot.is-right { fill: #1f9d5d; }
+.at-dot.is-out { fill: #d9534f; }
+.at-ring { fill: none; stroke: #d9534f; stroke-width: 3px; vector-effect: non-scaling-stroke; }
+.at-ring-dot { fill: #d9534f; }
+.at-lab { fill: #2b2d42; font-weight: 700; paint-order: stroke; stroke: #fff; stroke-linejoin: round; }
+.at-testpt { fill: rgba(0, 0, 0, 0.002); pointer-events: all; }
+.at-src { font-size: 0.7rem; color: var(--ink-soft, #5c6080); text-align: center; line-height: 1.2; }
+.at-source { margin: 4px 0 0; font-size: 0.78rem; color: var(--ink-soft, #5c6080); text-align: center; line-height: 1.35; }
+
+/* Kompassrose */
+.at-rose { background: #f7f5ee; max-width: 300px; }
+.at-rose-ring { fill: none; stroke: #c9cde0; stroke-width: 2; }
+.at-rose-arrow { stroke: #8a8fa8; stroke-width: 4; stroke-linecap: round; }
+.at-rose-arrow.is-hi { stroke: #d9534f; stroke-width: 7; }
+.at-rose-tip { fill: #8a8fa8; }
+.at-rose-tip.is-hi { fill: #d9534f; }
+.at-rose-hub { fill: #2b2d42; }
+.at-rose-n { font-size: 22px; font-weight: 800; fill: #2b2d42; }
+
+/* Plan */
+.at-mini { background: #f4f1e8; }
+.at-cell { fill: #fbfaf4; }
+.at-cell.is-grid { stroke: #c9cde0; stroke-width: 1.5px; vector-effect: non-scaling-stroke; }
+.at-cell.is-right { fill: #cdeedb; }
+.at-cell.is-out { fill: #f6d9d1; }
+.at-axis { font-size: 30px; font-weight: 800; fill: #5c6080; }
+.at-cap { font-weight: 700; fill: #2b2d42; paint-order: stroke; stroke: #fbfaf4; stroke-width: 4px; stroke-linejoin: round; }
+.at-item { pointer-events: none; }
+.at-item.is-out { opacity: 0.35; }
+.at-item.is-right { filter: drop-shadow(0 0 5px #22b26b); }
+.at-start { fill: none; stroke: #4a90e2; stroke-width: 5; stroke-dasharray: 14 8; pointer-events: none; }
+.at-north-bg { fill: #fff; stroke: #dfe3f0; stroke-width: 1.5px; vector-effect: non-scaling-stroke; }
+.at-north-a { fill: #2b2d42; }
+.at-north-t { font-size: 22px; font-weight: 800; fill: #2b2d42; }
+.at-bar-a { fill: #2b2d42; }
+.at-bar-b { fill: #fff; }
+.at-bar-f { fill: none; stroke: #2b2d42; stroke-width: 2.5px; vector-effect: non-scaling-stroke; }
+.at-bar-t { font-size: 28px; font-weight: 800; fill: #2b2d42; }
+.at-legend { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 14px; width: 100%; padding: 6px 10px; border-radius: 14px; background: #fff; font-size: 1rem; color: var(--ink, #2b2d42); }
+.at-legend-t { flex-basis: 100%; text-align: center; font-weight: 800; font-size: 0.85rem; color: var(--ink-soft, #5c6080); }
+.at-legend-i { display: inline-flex; align-items: center; gap: 6px; min-height: 30px; font-weight: 700; }
+.at-legend-sym { width: 28px; height: 28px; flex: none; }
+
+/* ---------- Antworten ---------- */
+.at-opts { display: grid; gap: 10px; width: 100%; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.at-opt {
+  min-height: 56px; border: 3px solid transparent; border-radius: 16px; background: var(--card, #fff); color: var(--ink, #2b2d42); font: inherit;
+  font-size: clamp(1rem, 4vmin, 1.3rem); font-weight: 700; padding: 8px 10px; cursor: pointer; touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent; box-shadow: var(--shadow-press, 0 2px 0 rgba(43, 45, 66, 0.14)); overflow-wrap: anywhere; hyphens: auto;
+}
+.at-opt:active { background: var(--area-soft, #e3efff); }
+.at-opt.is-out { opacity: 0.45; text-decoration: line-through; }
+.at-opt.is-right { border-color: var(--ok, #22b26b); background: #e6f7ee; opacity: 1; text-decoration: none; }
+.at-opts.is-locked .at-opt { cursor: default; }
+/* „Weiter“ steht im Eingabebereich unter den Antworten (die Querformat-Regel des Dojos, css/k4.css, setzt sonst Spalte 2 / Zeile 1 und quetscht die Antworten) */
+.at-in .k4-next { grid-column: auto; grid-row: auto; align-self: auto; justify-self: center; }
+.at-wrap.is-miss .at-svg { pointer-events: none; }
+
+/* ---------- Querformat: links Frage und Antworten, rechts die Karte ---------- */
+@media (orientation: landscape) and (max-height: 820px) {
+  .at-wrap {
+    --at-maxh: calc(100dvh - 104px);
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); column-gap: 18px; row-gap: 8px; align-content: start; justify-items: stretch;
+    grid-template-areas: 'chip fig' 'q fig' 'in fig' 'fb fig';
+    grid-template-rows: auto auto auto 1fr;
+  }
+  .at-fig { align-self: start; justify-self: center; width: 100%; }
+  .at-wrap .k4-chip, .at-wrap .k4-fb { justify-content: flex-start; }
+  .at-qhost, .at-wrap .k4-fb, .at-in { width: 100%; }
+  .at-q { text-align: left; padding: 8px 12px; }
+  .at-wrap .k4-fb { text-align: left; }
+}
+@media (orientation: landscape) and (max-height: 430px) {
+  .at-wrap { --at-maxh: calc(100dvh - 96px); row-gap: 4px; padding-top: 0; padding-bottom: 4px; }
+  .at-q { font-size: clamp(0.95rem, 5.4vh, 1.25rem); padding: 6px 10px; }
+  .at-q.is-long, .at-q.is-xlong { font-size: clamp(0.9rem, 4.8vh, 1.1rem); }
+  .at-opt { min-height: 46px; font-size: 1rem; padding: 4px 8px; }
+  .at-opts { gap: 6px; }
+  .at-wrap .k4-chip { font-size: 0.8rem; }
+  .at-src { display: none; }
+  .at-legend { padding: 3px 8px; font-size: 0.9rem; }
+  .at-legend-t { display: none; }
+  .at-wrap .k4-fb { font-size: 0.9rem; }
+  .at-wrap .k4-fb.is-tip, .at-wrap .k4-fb.is-miss { padding: 4px 8px; }
+}
+@media (orientation: portrait) and (max-height: 720px) {
+  .at-wrap { --at-maxh: min(46vh, 420px); gap: 6px; }
+  .at-opt { min-height: 48px; }
+}
+@media (max-width: 400px) {
+  .at-opt { font-size: 1rem; }
+  .at-wrap { padding-left: 8px; padding-right: 8px; }
+}

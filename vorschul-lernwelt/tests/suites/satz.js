@@ -186,6 +186,59 @@ module.exports = (part) => async function satz(env) {
     add('Der Prüfer rechnet von Hand geschriebene Sätze richtig (Subjekt, Prädikat in zwei Teilen, Dativ- und Akkusativobjekt, Zeit- und Ortsangabe), erkennt „Die Mutter ruft die Lehrerin“ als mehrdeutig (zwei Lesarten) und lehnt eine falsche Verbform und ein falsch gestelltes Satzklammer-Ende ab',
       probeBad.length === 0 && amb.list && amb.list.length === 2 && wrongForm.errors.length > 0 && wrongPos.errors.length > 0, JSON.stringify([probeBad, amb.list && amb.list.length, wrongForm.errors, wrongPos.errors]));
 
+    /* [Korrekturen nach dem Prüfbericht] jede Regression hat einen Test, der mit dem alten Verhalten fehlschlägt */
+    {
+      const FR = G.SD.FRAMES, fi = (inf) => FR.findIndex((f) => f.inf === inf);
+      const np = (n, det, num) => ({ t: 'np', n, num: num || 'sg', det, adj: '' });
+      const mk = (o) => Object.assign({ d: null, a: null, o: null, z: null, pk: 'pres', m: '', first: 'S' }, o);
+      const bad = [];
+      // H1 Tiere: „Eine Katze sucht Tom“ ist nach der Form auch mit der Katze als Subjekt lesbar – nie mit dem Objekt vorn stellen
+      const sp1 = mk({ f: fi('suchen'), s: { t: 'n', n: 'Tom' }, a: np('Katze', 'indef') });
+      if (G.firstOK(sp1, 'A')) bad.push('H1: „Eine Katze sucht Tom“ gilt als eindeutig');
+      const amb1 = sr('Eine Katze sucht Tom.');
+      if (!(amb1.list && amb1.list.length === 2)) bad.push('H1: der Prüfer zählt nicht zwei Lesarten für „Eine Katze sucht Tom“');
+      const sp1b = mk({ f: fi('suchen'), s: { t: 'n', n: 'Tom' }, a: np('Hund', 'def') });
+      if (!G.firstOK(sp1b, 'A')) bad.push('H1: „Den Hund sucht Tom“ (Akkusativ eindeutig) wird zu Unrecht abgelehnt');
+      // H3 Ort nach Nomen: „den Hund im Garten“ wäre ein Satzglied mit Zusatz – die Ortsangabe steht vor den Objekten, nie direkt hinter einem Nomen
+      const sp3 = mk({ f: fi('sehen'), s: { t: 'n', n: 'Mia' }, a: np('Hund', 'def'), o: 'im Garten' });
+      const s3 = G.sentence(sp3);
+      if (!s3 || s3.text !== 'Mia sieht im Garten den Hund.') bad.push('H3: Grundordnung „' + (s3 && s3.text) + '“');
+      const sp3b = mk({ f: fi('sehen'), s: np('Lehrerin', 'def'), a: np('Hund', 'def'), o: 'im Garten', first: 'Z', z: 'heute' });
+      if (G.sentence(sp3b)) bad.push('H3: „Heute sieht die Lehrerin im Garten …“ (Ort hinter dem Nomen-Subjekt) wird gebaut');
+      const nat = (str) => checker.naturalOrder(sr(str).out || []);
+      if (!nat('Mia sieht den Hund im Garten.').some((x) => /Zusatz/.test(x))) bad.push('H3: Prüfer erkennt „den Hund im Garten“ nicht als Zusatz-Falle');
+      if (nat('Mia sieht im Garten den Hund.').length) bad.push('H3: „Mia sieht im Garten den Hund.“ wird bemängelt: ' + nat('Mia sieht im Garten den Hund.'));
+      // M1 Fürwort im Mittelfeld vor dem Nomen-Subjekt
+      const sp4 = mk({ f: fi('erzählen'), s: np('Tante', 'def', 'pl'), d: { t: 'p', p: 'ich' }, a: np('Geschichte', 'mein'), first: 'A', pk: 'perf' });
+      const s4 = G.sentence(sp4);
+      if (!s4 || !/^Meine Geschichte hat mir die Tanten erzählt|^Meine Geschichte haben mir die Tanten erzählt/.test(s4.text)) bad.push('M1: Fürwort-Stellung „' + (s4 && s4.text) + '“');
+      if (!nat('Das Buch hat die Tante mir gegeben.').some((x) => /Fürwort/.test(x))) bad.push('M1: Prüfer erkennt „… die Tante mir …“ nicht als unnatürlich');
+      if (nat('Das Buch hat mir die Tante gegeben.').length) bad.push('M1: „… mir die Tante …“ wird bemängelt');
+      // M3/M4/N1 Sinn: Fisch singt nicht, Kuh nicht im Park, „zu Hause zu“, dasselbe Nomen zweimal
+      const sense = (str) => { const r = sr(str); const e2 = []; if (r.out) checker.senseCheck(r, e2, str.split(' ')); return e2; };
+      if (!sense('Der Fisch singt am See.').length) bad.push('M3: „Der Fisch singt am See“ wird nicht bemängelt');
+      if (!sense('Die Kuh schläft im Park.').length) bad.push('M3: „Die Kuh schläft im Park“ wird nicht bemängelt');
+      if (sense('Der Vogel singt im Garten.').length) bad.push('M3: „Der Vogel singt im Garten“ wird bemängelt');
+      if (!sense('Die Oma hört der Lehrerin zu Hause zu.').length) bad.push('M4: „… zu Hause zu“ wird nicht bemängelt');
+      if (!sense('Der Vater antwortet dem Vater dort.').length) bad.push('N1: dasselbe Nomen in zwei Rollen wird nicht bemängelt');
+      add('Korrekturen aus dem Prüfbericht (Satz-Werkstatt) als Regressionsproben: Tiere als mögliches Subjekt (kein Objekt vorn bei „Eine Katze sucht Tom“), Ortsangabe nie direkt hinter einem Nomen (Grundordnung Subjekt, Zeit, Ort, Dativ, Akkusativ), Fürwort-Objekt vor dem Nomen-Subjekt, Satzsinn bei Tieren, kein „zu Hause zu“, dasselbe Nomen nicht doppelt', bad.length === 0, bad.join(' | '));
+      // Über alle Beispielaufgaben: nichts davon kommt vor
+      const viol = [];
+      raw.tasks.forEach((t) => {
+        const ws = (t.tok || []).map((x) => x.w);
+        if (ws.length) { const r = checker.roles(ws); if (r.out) { const nn = checker.naturalOrder(r.out); const e3 = []; checker.senseCheck(r, e3, ws); nn.concat(e3).forEach((x) => { if (viol.length < 5) viol.push(t.skill + t.lv + ': ' + x); }); } }
+      });
+      add('In allen erzeugten Beispielaufgaben: Ort/Zeit nie als Zusatz zu einem Nomen lesbar, Fürwörter vor dem Nomen-Subjekt, Satzsinn bei Tieren, kein „zu Hause zu“, kein Nomen doppelt', viol.length === 0, viol.join(' | '));
+      // H2 Satzzeichen-Tipp: ein Tipp für alle Satzarten, nennt kein Zeichen und keine Satzart; „!“ unter den Wahlmöglichkeiten verrät den Befehl nicht allein
+      const zs = raw.tasks.filter((t) => t.k === 'zeichen');
+      const tips = new Set(zs.map((t) => t.tip));
+      const leak = zs.filter((t) => /Punkt|Fragezeichen|Ausrufezeichen|Befehlsform|Aussagesatz|Fragesatz|Aufforderungssatz/.test(t.tip)).length;
+      const pairs = new Set(zs.map((t) => t.opts.slice().sort().join('')));
+      const bangWrong = zs.filter((t) => t.opts.includes('!') && t.a !== '!').length;
+      const bangWithDot = zs.filter((t) => t.a === '!' && t.opts.includes('.')).length, bangWithQ = zs.filter((t) => t.a === '!' && t.opts.includes('?')).length;
+      add(`Satzzeichen-Aufgaben (${zs.length}): ein einheitlicher Tipp ohne Zeichen und Satzart (${tips.size} Fassung), Aussage und Frage mit „.“/„?“, Befehl mit „!“ gegen „.“ oder „?“ (beides kommt vor)`,
+        zs.length > 100 && tips.size === 1 && leak === 0 && bangWrong === 0 && bangWithDot > 0 && bangWithQ > 0 && Array.from(pairs).every((x) => ['.?', '!.', '!?'].includes(x)), JSON.stringify([tips.size, leak, bangWrong, bangWithDot, bangWithQ, Array.from(pairs)]));
+    }
     // Tipps verraten die Lösung nicht; Fachwörter stimmen; keine Umschreibungen im Text
     const reveal = [], spell = [];
     const BAD_SPELL = /\b(fuer|ueber|Maedchen|Schueler|Schuelerin|Kueche|Baeckerei|Buecherei|Fruehstueck|waehrend|koennen|moechte|zurueck|naechste[nrs]?|gross|Strasse|Spass)\b/;
@@ -210,9 +263,9 @@ module.exports = (part) => async function satz(env) {
     const terms = {};
     raw.tasks.forEach((t) => { terms[t.skill] = terms[t.skill] || new Set(); terms[t.skill].add(t.rule); terms[t.skill].add(t.tip); });
     const ruleText = Object.values(terms).map((s) => Array.from(s).join(' ')).join(' ');
-    const needTerms = ['Satzgegenstand', 'Satzaussage', 'Wem-Ergänzung', 'Wen-oder-was-Ergänzung', 'Ortsangabe', 'Zeitangabe', 'Umstellprobe', 'Satzklammer'];
+    const needTerms = ['Satzgegenstand', 'Satzaussage', 'Wem-Ergänzung', 'Wen-oder-was-Ergänzung', 'Ortsangabe', 'Zeitangabe', 'Umstellprobe'];
     const missingTerms = needTerms.filter((x) => !ruleText.includes(x));
-    add('Regeln und Tipps nennen die Fachwörter doppelt, wie in Bayern üblich (Subjekt/Satzgegenstand, Prädikat/Satzaussage, Dativobjekt/Wem-Ergänzung, Akkusativobjekt/Wen-oder-was-Ergänzung), dazu Ortsangabe, Zeitangabe, Umstellprobe, Satzklammer', missingTerms.length === 0, missingTerms.join(', '));
+    add('Regeln und Tipps nennen die Fachwörter doppelt, wie in Bayern üblich (Subjekt/Satzgegenstand, Prädikat/Satzaussage, Dativobjekt/Wem-Ergänzung, Akkusativobjekt/Wen-oder-was-Ergänzung), dazu Ortsangabe, Zeitangabe, Umstellprobe; „Satzklammer“ steht nirgends in Kindertexten (der LehrplanPLUS 3/4 nennt den Begriff nicht)', missingTerms.length === 0, missingTerms.join(', '));
     // Rechenzeit
     const T = await page.evaluate(() => { const G = LT.k4.satz; let max = 0; for (let i = 0; i < 400; i++) { const id = G.ids[i % 7], lv = 1 + (i % 8), t0 = performance.now(); G.gen(id, lv); max = Math.max(max, performance.now() - t0); } return Math.round(max); });
     add('Rechenzeit: eine neue Aufgabe braucht nie über 1 s (400 Aufgaben, längste ' + T + ' ms)', T < 1000, String(T));
@@ -333,6 +386,30 @@ module.exports = (part) => async function satz(env) {
     if (!st1 || st1.cls || st1.pe === 'none') bad.push('Eingabebereich bleibt nach der Beruhigungszeit gesperrt: ' + JSON.stringify(st1));
     add('Beruhigungszeit: direkt nach dem Aufbau einer Aufgabe nimmt der Eingabebereich keine Berührung an (Doppeltippen), nach 0,7 s schon', bad.length === 0, bad.join(' | '));
     await page.context().close();
+  });
+
+  /* [Nachtippen nach dem Tipp] Der Tipp verändert das Layout (Fertigkeits-Zeile weicht, Bausteine rücken nach oben). Wer an derselben Stelle noch einmal tippt, darf keinen zweiten Fehler bekommen. */
+  if (only('spielen')) await guard('Nachtippen', async () => {
+    const bad = [];
+    for (const vp of [{ width: 375, height: 667 }, { width: 390, height: 844 }]) {
+      for (const gap of [150, 400]) {
+        const page = await open(env, { picked: true, local: { profile: k4kid() }, query: '&unlock=real', viewport: vp });
+        await START(page, { skill: 'sgsubj', kind: 'tap', lv: 2, ui: 'blocks', pool: 60 });
+        await page.waitForTimeout(900);
+        const pos = await page.evaluate(() => { const t = window.__ft; const b = [...document.querySelectorAll('.sg-block')].find((x) => x.dataset.role !== t.a); const r = b.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; });
+        await page.mouse.click(pos.x, pos.y);
+        await page.waitForSelector('.k4-fb.is-tip', { timeout: 3000 });
+        const sett = await page.evaluate(() => { const n = document.querySelector('.sg-wrap'); return { cls: n.classList.contains('k4-settling'), pe: getComputedStyle(n).pointerEvents }; });
+        if (!sett.cls || sett.pe !== 'none') bad.push(`${vp.width}×${vp.height}: nach dem Tipp nimmt der Eingabebereich noch Berührungen an ${JSON.stringify(sett)}`);
+        await page.waitForTimeout(gap);
+        await page.mouse.click(pos.x, pos.y);
+        await page.waitForTimeout(1200);
+        const st = await page.evaluate(() => ({ miss: !!document.querySelector('.is-miss'), tip: !!document.querySelector('.k4-fb.is-tip'), next: !!document.querySelector('.k4-next') }));
+        if (st.miss || st.next || !st.tip) bad.push(`${vp.width}×${vp.height}, Nachtippen nach ${gap} ms: ${JSON.stringify(st)}`);
+        await page.context().close();
+      }
+    }
+    add('Nachtippen an derselben Stelle direkt nach dem ersten Fehler (150 und 400 ms, 375×667 und 390×844) zählt keinen zweiten Fehler: Tipp bleibt, keine Lösung', bad.length === 0, bad.join(' | '));
   });
 
   /* [Anfang oben] Nach dem Aufgabenwechsel steht die Bühne wieder ganz oben (auch wenn die vorige Aufgabe nach unten gescrollt war) und die Frage ist sichtbar */

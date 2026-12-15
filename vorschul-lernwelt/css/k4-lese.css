@@ -84,7 +84,7 @@
   position: sticky; bottom: 0; display: none; box-sizing: border-box; width: 100%; padding: 14px 10px 3px; text-align: center; pointer-events: none;
   font-size: 0.8rem; font-weight: 800; color: var(--ls-soft); background: linear-gradient(180deg, rgba(255, 253, 246, 0), #fffdf6 60%);
 }
-.ls-text.has-more .ls-more { display: block; }
+.ls-text.has-more .ls-more, .ls-side.has-more .ls-more { display: block; }
 
 /* ---------- Frage ---------- */
 .ls-q { font-size: clamp(1.1rem, 4.2vmin, 1.55rem); text-align: center; padding: 10px 14px; }

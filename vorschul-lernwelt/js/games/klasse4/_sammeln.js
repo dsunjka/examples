@@ -370,6 +370,12 @@
       sgN: K.satz && K.satz.ids ? K.satz.ids.length : 0,
       lsPlayed: K.lese && K.lese.ids ? playedOf(K.lese.ids) : 0, // Lese-Labor (Abzeichen „Leseratte“)
       lsN: K.lese && K.lese.ids ? K.lese.ids.length : 0,
+      atPlayed: K.at && K.at.ids ? playedOf(K.at.ids) : 0, // Kartenmeister (Abzeichen „Kartenmeister“)
+      atN: K.at && K.at.ids ? K.at.ids.length : 0,
+      frPlayed: K.rad && K.rad.ids ? playedOf(K.rad.ids) : 0, // Fahrrad-Profi (Abzeichen „Fahrrad-Profi“)
+      frN: K.rad && K.rad.ids ? K.rad.ids.length : 0,
+      enPlayed: K.en && K.en.ids ? playedOf(K.en.ids) : 0, // English Corner (Abzeichen „Englisch-Profi“)
+      enN: K.en && K.en.ids ? K.en.ids.length : 0,
       series: (rec.get('series') || { v: 0 }).v,
       streak: Math.max(S.streak().best, (rec.get('streak') || { v: 0 }).v),
       cards: cards.count(), epic: cards.byRarity().e.have,
@@ -397,6 +403,9 @@
     ['knobler', '🧪', 'Knobel-Profi', 'Alle sechs Fertigkeiten des Knobel-Labors geübt (je mindestens 5 Aufgaben).', (f) => f.knPlayed >= f.knN && f.knN > 0],
     ['satzbau', '🧱', 'Satzbaumeister', 'Alle sieben Fertigkeiten der Satz-Werkstatt geübt (je mindestens 5 Aufgaben).', (f) => f.sgPlayed >= f.sgN && f.sgN > 0],
     ['leseratte', '📖', 'Leseratte', 'Alle sieben Fertigkeiten des Lese-Labors geübt (je mindestens 5 Aufgaben).', (f) => f.lsPlayed >= f.lsN && f.lsN > 0],
+    ['atlas', '🗺️', 'Kartenmeister', 'Alle fünf Fertigkeiten des Kartenmeisters geübt (je mindestens 5 Aufgaben).', (f) => f.atPlayed >= f.atN && f.atN > 0],
+    ['radprofi', '🚲', 'Fahrrad-Profi', 'Alle sechs Fertigkeiten des Fahrrad-Profis geübt (je mindestens 5 Aufgaben).', (f) => f.frPlayed >= f.frN && f.frN > 0],
+    ['englisch', '💬', 'Englisch-Profi', 'Alle sechs Fertigkeiten der English Corner geübt (je mindestens 5 Aufgaben).', (f) => f.enPlayed >= f.enN && f.enN > 0],
     ['run10', '🔥', 'Serie 10', '10 Aufgaben hintereinander auf Anhieb richtig.', (f) => f.series >= 10],
     ['run20', '🔥', 'Serie 20', '20 Aufgaben hintereinander auf Anhieb richtig.', (f) => f.series >= 20],
     ['run40', '🔥', 'Serie 40', '40 Aufgaben hintereinander auf Anhieb richtig.', (f) => f.series >= 40],
