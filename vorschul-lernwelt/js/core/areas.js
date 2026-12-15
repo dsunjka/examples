@@ -185,6 +185,18 @@
         'Informatische Bildung und räumliches Denken (LehrplanPLUS Bayern, Jahrgangsstufe 3/4: Algorithmen und Muster, Problemlösen): Befehle in die richtige Reihenfolge bringen, Schleifen, Bedingungen und eine eigene Funktion nutzen, Wege in einer Welt mit Höhen planen. Kein Tippen von Programmtext: Das Kind baut Programme aus Karten.',
       games: [],
     },
+    englisch4: {
+      id: 'englisch4', grade: 4, stages: K4,
+      title: 'English Corner',
+      icon: '💬',
+      deco: ['ABC', 'Hello', '🕒', '☎️'],
+      color: '#b3262e',
+      soft: '#fde3e5',
+      hello: 'Welcome to English Corner! Hier übst du Englisch: Wörter, Hören, Sätze und kleine Gespräche.',
+      parent:
+        'Englisch (LehrplanPLUS Bayern, Fachlehrplan Englisch Jahrgangsstufe 3/4: Themen Freunde und Familie, Schule, Freizeit und Feste, Einkaufen; Sprachhandlungen wie begrüßen, sich vorstellen, bitten, danken, nach der Uhrzeit fragen; Hörverstehen, Leseverstehen, Schreiben als Abschreiben und Auswählen). Die Aufgaben sind durchgehend britisches Englisch (colour, Mum, have got, football). Zu jeder Aufgabe passt genau eine Antwort; Gleichklänge, mehrdeutige Wörter und amerikanische Formen werden vermieden.',
+      games: [],
+    },
   };
   /** Lernstufe des spielenden Kindes ('vorschule' | 'klasse1' | 'klasse4'). */
   const stageNow = () => { try { const s = LT.progress.settings().stage; return s === 'klasse1' || s === 'klasse4' ? s : 'vorschule'; } catch (e) { return 'vorschule'; } };

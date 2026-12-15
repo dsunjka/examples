@@ -374,7 +374,7 @@
     ov.dataset.test = 'k4s-hint';
     return ov;
   };
-  /** Das Lernspiel für „Lernrunde starten“: unter den Klasse-4-Lernspielen (Aufgabenspiele mit Fertigkeiten: Kopfrechen-Dojo, Zahlen-Zeppelin)
+  /** Das Lernspiel für „Lernrunde starten“: unter den Klasse-4-Lernspielen (alle Aufgabenspiele der Stufe mit Fertigkeiten, z. B. Kopfrechen-Dojo, Satz-Werkstatt, Kartenmeister, Fahrrad-Profi, English Corner)
       zuerst das mit den meisten fälligen Wiederholungen, bei Gleichstand das weniger gespielte (so wechseln die Spiele ab); frisch: das Dojo. */
   UI.learnGame = function () {
     const K = LT.k4, games = LT.games || {};

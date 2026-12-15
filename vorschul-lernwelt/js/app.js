@@ -2198,7 +2198,7 @@
     try { P.recoverRound().then((r) => { if (r && r.stars) A.recovered = r; }, () => {}); } catch (e) { /* egal */ }
     LT.ui.initMascot();
     wrapReise();
-    document.addEventListener('pointerdown', () => { LT.sfx.unlock(); LT.speech.unlock(); }, { once: true });
+    LT.sfx.arm(); // Ton/Stimme bei der ersten echten Geste (click/touchend) freischalten, siehe sound.js
     // 3D-Welt im Hintergrund aufbauen (nicht blockierend: die App ist sofort bedienbar)
     if (LT.w3d) {
       LT.w3d.start();

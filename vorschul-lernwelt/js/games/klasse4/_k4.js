@@ -32,7 +32,9 @@
   /** Fertigkeiten mit festem Start (nicht nach Alter): Code-Labor beginnt bei Stufe 1 (Kampagne von vorn), die Bruch-Bäckerei ebenfalls. */
   K.FIXED_START = { 'code-seq': 1, 'code-loop': 1, 'code-if': 1, 'code-func': 1,
     // Bruch-Bäckerei: der Lehrplan Klasse 4 verlangt nur Hälfte, Viertel und Dreiviertel (Stufe 1 und 2); Drittel bis Zehntel sind Vorgriff und werden erreicht, nicht vorausgesetzt
-    brsehen: 1, brfaerben: 1, brvergl: 1, brmenge: 1, brganz: 1, brstrahl: 1 };
+    brsehen: 1, brfaerben: 1, brvergl: 1, brmenge: 1, brganz: 1, brstrahl: 1,
+    // English Corner: Englisch beginnt in Klasse 3, jedes Kind fängt bei Stufe 1 an (der schnelle Start hebt ein starkes Kind nach drei richtigen Aufgaben um zwei Stufen)
+    enwort: 1, enhoer: 1, ensatz: 1, endialog: 1, enzahl: 1, enlesen: 1 };
 
   /* ---------------- Fertigkeits-Modell ---------------- */
   function root() {

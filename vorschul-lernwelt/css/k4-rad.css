@@ -1,0 +1,110 @@
+/* ==========================================================================
+   Fahrrad-Profi (Klasse 4, Verkehrserziehung): ruhige Kreuzungsszenen, Verkehrszeichen und Straßenbilder als SVG, Auswahl-Knöpfe, Buchstaben-Knöpfe.
+   Touch zuerst: Knöpfe ≥ 44 px (Buchstaben und Antworten ≥ 48 px), kein Hover, keine Dauer-Animation, kein Zoomen (touch-action: pan-y auf den Bildern).
+   Wiederverwendet: .k4-chip, .k4-pips, .k4-q, .k4-fb, .k4-next, .k4-pick (css/k4.css).
+   ========================================================================== */
+
+.fr-wrap {
+  --fr-maxh: min(52vh, 500px);
+  display: grid; gap: 8px; align-content: start; justify-items: center; width: 100%; max-width: 980px; margin: auto;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-areas: 'chip' 'q' 'fig' 'fb' 'in';
+  padding: 4px 12px calc(12px + env(safe-area-inset-bottom));
+}
+.fr-left { display: contents; }
+.fr-wrap .k4-chip { grid-area: chip; }
+.fr-qhost { grid-area: q; width: min(100%, 640px); min-width: 0; }
+.fr-fig { grid-area: fig; width: min(100%, 520px); min-width: 0; display: grid; justify-items: center; }
+.fr-fig.is-empty { display: none; }
+.fr-wrap .k4-fb { grid-area: fb; width: min(100%, 640px); min-height: 0; text-align: center; }
+.fr-wrap .k4-fb:empty { display: none; }
+.fr-in { grid-area: in; width: min(100%, 640px); min-width: 0; display: grid; gap: 10px; justify-items: center; }
+.fr-q { font-size: clamp(1.1rem, 4.4vmin, 1.65rem); text-align: center; padding: 10px 14px; }
+.fr-q.is-long { font-size: clamp(1.02rem, 3.9vmin, 1.4rem); }
+.fr-q.is-xlong { font-size: clamp(0.98rem, 3.5vmin, 1.25rem); line-height: 1.3; }
+.fr-wrap.is-hint .k4-chip { display: none; }
+.fr-source { margin: 4px 0 0; font-size: 0.78rem; color: var(--ink-soft, #5c6080); text-align: center; line-height: 1.35; }
+
+/* ---------- Bilder ---------- */
+.fr-svg, .fr-sign { display: block; width: 100%; height: auto; max-height: var(--fr-maxh); border-radius: 16px; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; touch-action: pan-y; -webkit-tap-highlight-color: transparent; }
+.fr-sign { filter: drop-shadow(0 1px 2px rgba(43, 45, 66, 0.28)); border-radius: 0; }
+.fr-figsvg.is-bigsign { width: min(46vw, 190px); max-height: min(30vh, 190px); }
+.fr-scene.is-tappable .fr-hit { cursor: pointer; }
+.fr-scene.is-locked .fr-hit { pointer-events: none; }
+.fr-hit { fill: rgba(0, 0, 0, 0.001); pointer-events: all; }
+.fr-tag circle { fill: #fff; stroke: #2b2d42; }
+.fr-tag.is-picked circle { fill: #cdeedb; }
+.fr-tag.is-right circle { fill: #bfeacf; stroke: #1f9d5d; stroke-width: 3px; }
+.fr-tag.is-out circle { fill: #f6d9d1; stroke: #d9534f; }
+.fr-tagnum { font: 800 15px Arial, Helvetica, sans-serif; fill: #14622e; paint-order: stroke; stroke: #fff; stroke-width: 3px; }
+.fr-wrap.is-miss .fr-scene { pointer-events: none; }
+
+/* ---------- Antworten ---------- */
+.fr-opts { display: grid; gap: 10px; width: 100%; grid-template-columns: minmax(0, 1fr); }
+.fr-opts.is-signs { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.fr-opts.is-letters { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.fr-opt {
+  min-height: 56px; border: 3px solid transparent; border-radius: 16px; background: var(--card, #fff); color: var(--ink, #2b2d42); font: inherit;
+  font-size: clamp(1rem, 3.9vmin, 1.25rem); font-weight: 700; padding: 8px 12px; cursor: pointer; touch-action: manipulation; text-align: center;
+  -webkit-tap-highlight-color: transparent; box-shadow: var(--shadow-press, 0 2px 0 rgba(43, 45, 66, 0.14)); overflow-wrap: anywhere; hyphens: auto;
+}
+.fr-opt:active { background: var(--area-soft, #e3efff); }
+.fr-opt.is-out { opacity: 0.45; text-decoration: line-through; }
+.fr-opt.is-right { border-color: var(--ok, #22b26b); background: #e6f7ee; opacity: 1; text-decoration: none; }
+.fr-opt.is-sign { display: grid; place-items: center; padding: 8px; min-height: 96px; }
+.fr-optsign { width: min(100%, 88px); max-height: 88px; }
+.fr-letter { font-size: 1.6rem; font-weight: 800; }
+.fr-opts.is-locked .fr-opt { cursor: default; }
+
+/* ---------- Buchstaben unter der Szene ---------- */
+.fr-letters { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; width: 100%; }
+.fr-letterbtn {
+  position: relative; min-width: 64px; min-height: 52px; border: 3px solid transparent; border-radius: 16px; background: var(--card, #fff); color: var(--ink, #2b2d42);
+  font: inherit; font-size: 1.5rem; font-weight: 800; padding: 6px 14px; cursor: pointer; touch-action: manipulation; -webkit-tap-highlight-color: transparent;
+  box-shadow: var(--shadow-press, 0 2px 0 rgba(43, 45, 66, 0.14));
+}
+.fr-letterbtn:active { background: var(--area-soft, #e3efff); }
+.fr-letterbtn.is-picked { background: #e6f7ee; border-color: #8fd5ac; }
+.fr-letterbtn.is-right { background: #e6f7ee; border-color: var(--ok, #22b26b); }
+.fr-letterbtn.is-out { opacity: 0.45; text-decoration: line-through; }
+.fr-num { position: absolute; top: -9px; right: -7px; min-width: 24px; height: 24px; border-radius: 12px; background: #1f9d5d; color: #fff; font: 800 0.85rem/24px Arial, Helvetica, sans-serif; text-align: center; font-style: normal; }
+.fr-num:empty { display: none; }
+.fr-in .k4-next { grid-column: auto; grid-row: auto; align-self: auto; justify-self: center; }
+
+/* ---------- Querformat: links Frage und Antworten, rechts das Bild ---------- */
+@media (orientation: landscape) and (max-height: 820px) {
+  .fr-wrap {
+    --fr-maxh: calc(100dvh - 104px);
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); column-gap: 18px; row-gap: 8px; align-content: start; justify-items: stretch;
+    grid-template-areas: 'chip fig' 'q fig' 'in fig' 'fb fig';
+    grid-template-rows: auto auto auto 1fr;
+  }
+  .fr-fig { align-self: start; justify-self: center; width: 100%; }
+  .fr-wrap .k4-chip, .fr-wrap .k4-fb { justify-content: flex-start; }
+  .fr-qhost, .fr-wrap .k4-fb, .fr-in { width: 100%; }
+  .fr-q { text-align: left; padding: 8px 12px; }
+  .fr-wrap .k4-fb { text-align: left; }
+  .fr-wrap.is-text .fr-fig.is-empty, .fr-wrap.is-signs .fr-fig.is-empty { display: none; }
+}
+@media (orientation: landscape) and (max-height: 430px) {
+  .fr-wrap { --fr-maxh: calc(100dvh - 96px); row-gap: 4px; padding-top: 0; padding-bottom: 4px; }
+  .fr-q { font-size: clamp(0.92rem, 5.2vh, 1.2rem); padding: 6px 10px; }
+  .fr-q.is-long, .fr-q.is-xlong { font-size: clamp(0.88rem, 4.7vh, 1.05rem); }
+  .fr-opt { min-height: 46px; font-size: 0.98rem; padding: 4px 8px; }
+  .fr-opt.is-sign { min-height: 64px; padding: 4px; }
+  .fr-optsign { max-height: 56px; }
+  .fr-opts { gap: 6px; }
+  .fr-letterbtn { min-height: 48px; }
+  .fr-wrap .k4-chip { font-size: 0.8rem; }
+  .fr-wrap .k4-fb { font-size: 0.9rem; }
+  .fr-wrap .k4-fb.is-tip, .fr-wrap .k4-fb.is-miss { padding: 4px 8px; }
+  .fr-figsvg.is-bigsign { width: min(30vh, 150px); }
+}
+@media (orientation: portrait) and (max-height: 720px) {
+  .fr-wrap { --fr-maxh: min(44vh, 400px); gap: 6px; }
+  .fr-opt { min-height: 48px; }
+}
+@media (max-width: 400px) {
+  .fr-opt { font-size: 1rem; }
+  .fr-wrap { padding-left: 8px; padding-right: 8px; }
+}

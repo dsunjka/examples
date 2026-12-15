@@ -155,7 +155,9 @@
   }
 
   /** Sucht die Aufnahme zu einem Satz. Promise<{ h, b64 } | null> */
-  V.find = async function (sentence, waitMs = 12000) {
+  /* waitMs: so lange darf ein noch ladendes Paket höchstens warten. Lädt es länger (Handynetz, großer Anfang), spricht die Gerätestimme sofort:
+     ein stiller Start (bis zu 12 s nichts zu hören) ist schlimmer als eine kurz andere Stimme. */
+  V.find = async function (sentence, waitMs = 3000) {
     if (!V.map) return null;
     for (const s of variants(sentence)) {
       const h = hash(key(s));
@@ -270,7 +272,11 @@
     const ctx = LT.sfx.context();
     if (!ctx) return false;
     try {
-      if (ctx.state === 'suspended') await ctx.resume().catch(() => {});
+      // resume() kann auf iOS ohne Geste ewig offen bleiben: nie darauf warten (sonst hängt das Vorlesen), notfalls Gerätestimme
+      if (ctx.state !== 'running') {
+        await Promise.race([ctx.resume().catch(() => {}), new Promise((r) => setTimeout(r, 700))]);
+        if (ctx.state !== 'running') return false;
+      }
       let buf = decoded.get(clip.h);
       if (!buf) {
         buf = await decode(ctx, b64ToBuffer(clip.b64));

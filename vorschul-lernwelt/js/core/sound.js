@@ -20,6 +20,7 @@
       master = ctx.createGain();
       master.gain.value = 0.35;
       master.connect(ctx.destination);
+      ctx.onstatechange = () => { if (ctx && ctx.state !== 'running' && !document.hidden) arm(); };
     } catch (e) {
       ctx = null;
     }
@@ -31,17 +32,29 @@
     NOTES,
     /** Gemeinsamer AudioContext (auch für die Vorlesestimme). */
     context: () => ensure(),
-    /** Einmal bei der ersten Berührung aufrufen (Autoplay-Regeln der Browser). */
+    /** Läuft der gemeinsame AudioContext? (iOS kennt zusätzlich „interrupted“ nach Anruf/Hintergrund: gilt wie „suspended“) */
+    running: () => !!ctx && ctx.state === 'running',
+    /** Audio freischalten. MUSS aus einer echten Nutzeraktion kommen (click, touchend, pointerup, keydown): auf iPhone/iPad und in Chrome
+        zählt ein Tippen (touch) erst beim Loslassen als Aktivierung, pointerdown nie. Darum hängt unten ein Wächter an diesen Ereignissen. */
     unlock() {
       const c = ensure();
-      if (c && c.state === 'suspended') c.resume().catch(() => {});
+      if (!c) return;
+      if (c.state !== 'running') c.resume().catch(() => {});
+      // iOS-Kniff: ein stummer Puffer innerhalb der Geste schaltet die Ausgabe zuverlässig frei
+      try {
+        const b = c.createBuffer(1, 1, 22050);
+        const s = c.createBufferSource();
+        s.buffer = b;
+        s.connect(c.destination);
+        s.start(0);
+      } catch (e) { /* ignore */ }
     },
     /** Einzelner Ton. freq in Hz oder Notenname ('C5'). */
     tone(freq, dur = 0.18, opts = {}) {
       if (!F.enabled || LT.config.test) return;
       const c = ensure();
       if (!c) return;
-      if (c.state === 'suspended') c.resume().catch(() => {});
+      if (c.state !== 'running') c.resume().catch(() => {});
       const f = typeof freq === 'string' ? NOTES[freq] || 440 : freq;
       const t0 = c.currentTime + (opts.delay || 0);
       const o = c.createOscillator();
@@ -108,6 +121,44 @@
       }
     },
   };
+
+  /* ---- Wächter: schaltet Ton und Stimme bei der ersten ECHTEN Nutzeraktion frei und bei jeder späteren Unterbrechung wieder ----
+     (Ursache für „beim Öffnen manchmal gar kein Ton“: pointerdown zählt bei Touch nicht als Aktivierung, die einmalige Freischaltung dort lief
+     ins Leere, und danach hielt sich die Stimme für freigeschaltet. Nach Hintergrund/Anruf bleibt der Context außerdem „suspended“/„interrupted“.) */
+  let armed = false;
+  const GESTURES = ['touchend', 'pointerup', 'click', 'keydown'];
+  function onGesture(ev) {
+    if (ev && ev.isTrusted === false) return;
+    F.unlock();
+    try { if (LT.speech && LT.speech.unlock) LT.speech.unlock(ev); } catch (e) { /* ignore */ }
+    if (F.running() && (!LT.speech || LT.speech.unlocked !== false)) disarm();
+  }
+  function arm() {
+    if (armed) return;
+    armed = true;
+    GESTURES.forEach((n) => document.addEventListener(n, onGesture, { capture: true, passive: true }));
+  }
+  function disarm() {
+    if (!armed) return;
+    armed = false;
+    GESTURES.forEach((n) => document.removeEventListener(n, onGesture, { capture: true }));
+  }
+  F.arm = arm;
+  F.disarm = disarm;
+  /** Nach Rückkehr in die App (Tab-Wechsel, Anruf, Sperrbildschirm): Context kann „suspended“/„interrupted“ sein, Stimme neu freischalten lassen. */
+  function rearm() {
+    if (document.hidden) return;
+    if (ctx && ctx.state !== 'running') arm();
+    try { if (LT.speech && LT.speech.relock) LT.speech.relock(); } catch (e) { /* ignore */ }
+    if (LT.speech && LT.speech.unlocked === false) arm();
+  }
+  if (typeof document !== 'undefined') {
+    arm();
+    document.addEventListener('visibilitychange', rearm);
+    window.addEventListener('pageshow', rearm);
+  }
+  // iOS: Wiedergabe auch bei eingeschaltetem Stummschalter (Web Audio zählt sonst als „Klingelton-Kanal“)
+  try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch (e) { /* ignore */ }
 
   LT.sfx = F;
 })();
