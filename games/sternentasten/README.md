@@ -3,6 +3,10 @@
 Ein Klavier-Kachel-Rhythmusspiel für Kinder, komplett in einer HTML-Datei (kein Build, keine Abhängigkeiten).
 Einfach `index.html` im Browser öffnen – funktioniert auf Handy, Tablet und Computer.
 
+**Eltern-Sperre:** Beim Öffnen fragt das Spiel nach dem Eltern-Passwort. Im Code steht nur ein Prüfwert
+(`LOCK_HASH`), nicht das Passwort selbst. Die Sperre hält Kinder fern, ist aber kein echter Schutz: Wer den
+Quelltext bearbeiten kann, kann sie entfernen.
+
 - Bunte Tasten fallen in vier Spuren herunter; jede getippte Taste spielt den nächsten Ton des Lieds.
 - Lange Tasten gedrückt halten, goldene Sterntasten bringen Extrapunkte.
 - 3 Sterne pro Lied, danach schnellere Runden für bis zu 3 Kronen.
