@@ -8,18 +8,18 @@ const FT = {
   ohneRede: (t) => String(t).toLowerCase().replace(/[„"»“«][^„"»“«]*[“"«»”]/g, ' '),
   stamm: (w) => String(w).toLowerCase().replace(/(en|n|e)$/, ''),
   ANGST: [
-    /herz\w*[^.!?]{0,40}(hose|hals|raste|rast|klopf|poch|hämmer|stehen|still)/, /gänsehaut/, /schauer[^.!?]{0,40}(rücken|lief|jagte|kroch)/,
+    /herz\w*[^.!?]{0,40}(hose|hals|raste|rast|klopf|poch|hämmer|stehen|still|schlug|bummer)/, /zitterte[^.!?]{0,20}(ganzen körper|wie)/, /schweißnass/, /gänsehaut/, /schauer[^.!?]{0,40}(rücken|lief|jagte|kroch)/,
     /knie[^.!?]{0,30}(weich|zitter|pudding|schlotter)/, /haare[^.!?]{0,30}(berge|stellten sich)/, /blut[^.!?]{0,30}(gefr|stock|adern)/,
     /angewurzelt/, /(atem|luft)[^.!?]{0,20}(stockte|anhielt|weg)|(hielt|stockte)[^.!?]{0,15}(atem|luft)/, /espenlaub/, /(kalter|angst)schweiß|schweiß[^.!?]{0,25}(stirn|ausbrach|brach)/,
     /kloß im hals/, /(heiß und kalt|mulmig|flau im magen)/, /starr vor|wie gelähmt|zur salzsäule/, /(zähne[^.!?]{0,20}klapper|klapper[^.!?]{0,20}zähne)/,
   ],
   ERLEICHTERUNG: [/stein[^.!?]{0,25}herzen/, /atmete[^.!?]{0,20}auf|aufgeatmet|aufatmen/, /erleichter/, /angst[^.!?]{0,20}(weg|verflog|verschwand|weggeblasen)/, /puh\b/],
   SINNE: {
-    hören: /hör|knarr|quietsch|knack|raschel|heult|heulte|flüster|polter|klirr|tropf|summ|kratz|pfiff|rauscht|wimmer|krach|stille|geräusch|klopf|ächz|knister|zwitscher|brumm/,
-    sehen: /sah\b|sahen|seh|sieh|schatten|finster|flacker|glitzer|leucht|blitz|schimmer|nebel|umriss|gestalt|funkel|dämmer|grau|schwarz|bunt|hell|dunkel|golden|rot|blau|grün/,
-    riechen: /roch|duft|gestank|stank|modrig|muffig|riech|faulig|schimmel|rauch/,
-    fühlen: /kalt|eisig|feucht|klebrig|rau\b|glitschig|spürte|fühlte|zitter|gänsehaut|schauer|berühr|nass|frier|fror|weich|warm|heiß|staubig|kitzel/,
-    schmecken: /schmeck|geschmack|bitter|salzig|süß|sauer|auf der zunge/,
+    hören: /(^|[^a-zäöüß])hör|knarr|quietsch|knack|raschel|heult|heulte|flüster|polter|klirr|tropf|summ|kratz|pfiff|rauscht|wimmer|krach|stille|geräusch|klopf|ächz|knister|zwitscher|brumm/,
+    sehen: /(^|[^a-zäöüß])(sah|sahen|seh|sieh|sieht)(?!r)|schatten|finster|flacker|glitzer|leucht|blitz|schimmer|nebel|umriss|gestalt|funkel|dämmer|grau|schwarz|bunt|(^|[^a-zäöüß])hell|dunkel|golden|(^|[^a-zäöüß])rot(e|er|en|es)?(?![a-zäöüß])|(^|[^a-zäöüß])blau|(^|[^a-zäöüß])grün/,
+    riechen: /(^|[^a-zäöüß])roch|duft|gestank|(^|[^a-zäöüß])stank|modrig|muffig|riech|faulig|schimmel|(^|[^a-zäöüß])rauch/,
+    fühlen: /kalt|eisig|feucht|klebrig|(^|[^a-zäöüß])rau(e|er|en)?(?![a-zäöüß])|glitschig|spürte|fühlte|zitter|gänsehaut|schauer|berühr|nass|frier|fror|weich|(^|[^a-zäöüß])warm|heiß|staubig|kitzel/,
+    schmecken: /schmeck|geschmack|bitter|salzig|(^|[^a-zäöüß])süß|(^|[^a-zäöüß])sauer|auf der zunge/,
   },
   PRAESENS: /^(ist|sind|bin|hat|habe|geht|gehe|sieht|sehe|hört|höre|kommt|komme|macht|mache|steht|stehe|sagt|sage|läuft|laufe|gibt|rennt|renne|schaut|schaue|denkt|denke|weiß|will|kann|muss|liegt|sitzt|öffnet|öffne|springt|schreit|ruft|fällt|knarrt|quietscht|schleiche|schleicht|bekomme|bekommt|merke|merkt|spüre|spürt|wird|werde|fliegt|fahre|fährt|isst|esse|nimmt|nehme)$/i,
 };
@@ -30,8 +30,8 @@ function ftKriterium(k, text) {
     case 'woerter': return { ok: w.length >= k.min, text: k.text || `mindestens ${k.min} Wörter (jetzt ${w.length})` };
     case 'hoechstens': return { ok: w.length > 0 && w.length <= k.max, text: k.text || `höchstens ${k.max} Wörter (jetzt ${w.length})` };
     case 'saetze': { const n = s.length; return { ok: n >= (k.min || 0) && n <= (k.max || 99), text: k.text || (k.max ? `${k.min || 1}–${k.max} Sätze (jetzt ${n})` : `mindestens ${k.min} Sätze (jetzt ${n})`) }; }
-    case 'enthaelt': { const n = (k.woerter || []).filter((x) => klein.includes(FT.stamm(x))).length, min = k.min || k.woerter.length; return { ok: n >= min, text: k.text || `benutze ${min === k.woerter.length ? '' : `mindestens ${min} von diesen: `}${k.woerter.map((x) => `„${x}“`).join(', ')}` }; }
-    case 'nicht': { const treffer = (k.woerter || []).filter((x) => new RegExp(`(^|[^a-zäöüß])${FT.stamm(x)}`, 'i').test(klein)); return { ok: treffer.length === 0, text: k.text || `ohne die Wörter ${k.woerter.map((x) => `„${x}“`).join(', ')}` }; }
+    case 'enthaelt': { const n = (k.woerter || []).filter((x) => { const s = FT.stamm(x); return /^[^a-zäöüß]/.test(s) ? klein.includes(s) : new RegExp(`(^|[^a-zäöüß])${s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`).test(klein); }).length, min = k.min || k.woerter.length; return { ok: n >= min, text: k.text || `benutze ${min === k.woerter.length ? '' : `mindestens ${min} von diesen: `}${k.woerter.map((x) => `„${x}“`).join(', ')}` }; }
+    case 'nicht': { const treffer = (k.woerter || []).filter((x) => new RegExp(`(^|[^a-zäöüß])${FT.stamm(x).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?!schweiß)`, 'i').test(klein)); return { ok: treffer.length === 0, text: k.text || `ohne die Wörter ${k.woerter.map((x) => `„${x}“`).join(', ')}` }; }
     case 'angst': { const n = FT.ANGST.filter((r) => r.test(klein)).length; return { ok: n >= (k.min || 1), text: k.text || `mindestens ${k.min || 1} Redewendung für Angst (gefunden: ${n})` }; }
     case 'erleichterung': { const n = FT.ERLEICHTERUNG.filter((r) => r.test(klein)).length; return { ok: n >= (k.min || 1), text: k.text || 'eine Redewendung für Erleichterung' }; }
     case 'sinne': { const n = Object.values(FT.SINNE).filter((r) => r.test(ohne)).length; return { ok: n >= (k.min || 3), text: k.text || `mindestens ${k.min || 3} verschiedene Sinne (gefunden: ${n})` }; }
