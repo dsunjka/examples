@@ -288,12 +288,13 @@ function viewSchreibauftrag(id) {
     html: `<div class="modul-kopf" style="--farbe:var(--m-schreiben)"><span class="labor-symbol">${icon('schreiben')}</span><div><h1>${esc(a.titel)}</h1><p>${esc(a.textsorte)} · mindestens ${a.minWoerter} Wörter</p></div></div>
     <div class="schreib-raster">
       <div style="display:grid;gap:14px;min-width:0">
-        <section class="karte" style="display:grid;gap:10px"><h2 style="font-size:1.1rem">Dein Auftrag</h2>${a.impuls ? `<p class="impuls" aria-hidden="true">${esc(a.impuls)}</p>` : ''}<p style="line-height:1.55">${rich(a.auftrag)}</p></section>
+        <section class="karte" style="display:grid;gap:10px"><h2 style="font-size:1.1rem">Dein Auftrag</h2>${a.impuls ? `<p class="impuls" aria-hidden="true">${esc(a.impuls)}</p>` : ''}<p style="line-height:1.55">${rich(a.auftrag)}</p>${(a.reizwoerter || []).length ? `<p><b>Reizwörter:</b> ${a.reizwoerter.map((w) => `<span class="reizwort">${esc(w)}</span>`).join(' ')}</p>` : ''}</section>
         <details class="karte" open><summary>1. Planen</summary><div style="display:grid;gap:10px;margin-top:10px">${a.planung.map((f, i) => `<div class="feld"><label for="notiz-${i}">${esc(f)}</label><input type="text" class="notiz-feld" id="notiz-${i}" data-notiz="${i}" value="${esc((st.notizen || [])[i] || '')}" autocomplete="off" autocorrect="off" spellcheck="false"></div>`).join('')}</div></details>
         <section class="karte" style="display:grid;gap:10px"><h2 style="font-size:1.1rem">Wortspeicher</h2><p class="klein leise">Tippe ein Wort an, um es an der Schreibstelle einzufügen.</p><div class="wortspeicher">${a.woerter.map((w) => `<button type="button" data-act="wort-einfuegen" data-wort="${esc(w)}">${esc(w)}</button>`).join('')}</div></section>
       </div>
       <div style="display:grid;gap:14px;min-width:0">
         <section class="karte" style="display:grid;gap:10px"><div class="zeile-zwischen"><h2 style="font-size:1.1rem">2. Schreiben</h2><span class="klein"><span class="zaehler" id="wort-zaehler">0</span> / ${a.minWoerter} Wörter</span></div>
+          ${a.einleitung ? `<div class="einleitung-vorgabe"><span class="klein leise">So beginnt die Geschichte – schreib Überschrift, Hauptteil und Schluss:</span><p>${rich(a.einleitung)}</p></div>` : ''}
           <label for="schreibfeld" class="unsichtbar">Dein Text</label>
           <textarea class="schreibfeld" id="schreibfeld" autocomplete="off" autocorrect="off" autocapitalize="sentences" spellcheck="false" placeholder="Schreibe hier deinen Text. Er wird automatisch gespeichert.">${esc(st.text || '')}</textarea>
           <div class="zeile"><button type="button" class="knopf" data-act="schreib-check">Schreib-Check</button><button type="button" class="knopf knopf-zweit" data-act="text-kopieren">Text kopieren</button></div>
@@ -341,10 +342,11 @@ function schreibAnalyse(text, auftrag) {
     // „…!“, rief Mia. – der nachgestellte Begleitsatz gehört zum vorigen Satz
     .reduce((alle, s) => { if (alle.length && /^,/.test(s)) alle[alle.length - 1] += ' ' + s; else alle.push(s); return alle; }, [])
     .filter((s) => woerterIn(s).length);
-  const erz = /erz[äa]hlung/i.test(auftrag.textsorte);
+  const grusel = auftrag.profil === 'grusel';
+  const erz = grusel || /erz[äa]hlung/i.test(auftrag.textsorte);
   const brief = /brief|e-?mail/i.test(auftrag.textsorte);
   const gut = (t) => out.push({ gut: true, t }), tipp = (t) => out.push({ gut: false, t });
-  if (woerter.length >= auftrag.minWoerter) gut(`Dein Text hat ${woerter.length} Wörter – lang genug.`);
+  if (grusel) { /* Länge prüft der Grusel-Check genauer */ } else if (woerter.length >= auftrag.minWoerter) gut(`Dein Text hat ${woerter.length} Wörter – lang genug.`);
   else tipp(`Dein Text hat ${woerter.length} Wörter. Ziel: mindestens ${auftrag.minWoerter}. Was könntest du noch genauer beschreiben?`);
   const anf = {};
   for (const s of saetze) { const w = woerterIn(s)[0]; if (w) { const k = w.toLowerCase(); anf[k] = (anf[k] || 0) + 1; } }
@@ -367,10 +369,79 @@ function schreibAnalyse(text, auftrag) {
   if (brief) ende = ende.replace(/\n[^\n]*(?:gr(?:u|ü|ue)(?:ß|ss)|liebe|herzlich|tschüss|bis bald)[^\n]*(?:\n[^\n]*){0,2}\s*$/i, '').trim();
   if (ende && !/[.!?…"“”»«]\s*$/.test(ende)) tipp('Am Ende fehlt ein Satzschlusszeichen (. ! ?).');
   const rede = (text.match(/[„"»“«]/g) || []).length;
-  if (erz) { if (rede) gut('Du benutzt wörtliche Rede – das macht die Erzählung lebendig.'); else if (woerter.length > 40) tipp('Probiere wörtliche Rede: Lass deine Figuren sprechen („…“).'); }
+  if (erz && !grusel) { if (rede) gut('Du benutzt wörtliche Rede – das macht die Erzählung lebendig.'); else if (woerter.length > 40) tipp('Probiere wörtliche Rede: Lass deine Figuren sprechen („…“).'); }
   const absaetze = text.split(/\n\s*\n/).filter((x) => x.trim()).length;
   if (woerter.length > 80 && absaetze < 2) tipp('Gliedere deinen Text in Absätze (Leerzeile zwischen Einleitung, Hauptteil und Schluss).');
-  else if (absaetze >= 3) gut(`Dein Text hat ${absaetze} Absätze – übersichtlich gegliedert.`);
+  else if (absaetze >= 3 && !grusel) gut(`Dein Text hat ${absaetze} Absätze – übersichtlich gegliedert.`);
+  if (grusel) out.push(...gruselAnalyse(text, auftrag));
+  return out;
+}
+
+/* ---------- Schreib-Check für Gruselgeschichten (nach dem Bewertungsbogen einer Lehrkraft) ---------- */
+const ANGST_WENDUNGEN = [
+  /herz\w*[^.!?]{0,40}(hose|hals|raste|rast|klopf|poch|hämmer|stehen|stillstand|still)/, /gänsehaut/, /schauer[^.!?]{0,40}(rücken|lief|jagte|kroch)/,
+  /knie[^.!?]{0,30}(weich|zitter|pudding|schlotter)/, /haare[^.!?]{0,30}(berge|stellten sich)/, /blut[^.!?]{0,30}(gefr|stock|adern)/,
+  /angewurzelt/, /(atem|luft)[^.!?]{0,20}(stockte|anhielt|weg)|(hielt|stockte)[^.!?]{0,15}(atem|luft)/, /espenlaub/, /(kalter|angst)schweiß|schweiß[^.!?]{0,25}(stirn|ausbrach|brach)/,
+  /kloß im hals/, /(heiß und kalt|mulmig|flau im magen|schwindelig)/, /starr vor|wie gelähmt|zur salzsäule/, /zähne[^.!?]{0,20}klapper/, /mir stockte/, /bekam[^.!?]{0,15}(angst|panik)|panik/,
+];
+const ERLEICHTERUNG = [/stein[^.!?]{0,25}herzen/, /atmete[^.!?]{0,20}auf|aufgeatmet|aufatmen/, /erleichter/, /angst[^.!?]{0,20}(weg|verflog|verschwand|weggeblasen)/, /puh\b/, /zum glück|gott sei dank/, /beruhigt/];
+const SINNE = {
+  hören: /hör|hörte|knarr|quietsch|knack|raschel|heult|heulte|flüster|polter|klirr|tropf|summ|kratz|pfiff|rauscht|wimmer|krach|stille|geräusch|schritt|klopf|ächz|knister/,
+  sehen: /sah\b|sahen|seh|sieh|schatten|finster|flacker|glitzer|leucht|blitz|schimmer|nebel|umriss|gestalt|augen\b|erblickt|funkel|dämmer|grau|schwarz/,
+  riechen: /roch|duft|gestank|stank|modrig|muffig|riech|faulig|schimmel|rauch/,
+  fühlen: /kalt|eisig|feucht|klebrig|rau\b|glitschig|spürte|fühlte|zitter|gänsehaut|schauer|berühr|nass|frier|fror|wind (blies|pfiff)|staubig/,
+  schmecken: /schmeck|geschmack|bitter|salzig|trocken im mund|auf der zunge/,
+};
+const GRUSELZUTATEN = { 'Dunkelheit': /nacht|dunkel|finster|mitternacht|mond/, 'Wetter': /sturm|stürmisch|wind|nebel|regen|gewitter|donner|blitz/, 'unheimlicher Ort': /keller|dachboden|speicher|friedhof|wald|ruine|flur|treppe|gang|gruft|scheune|schuppen/, 'Geräusche': /knarr|quietsch|knack|raschel|heul|poltert|ächz|klirr|wimmer|kratz/, 'Schatten und Gestalten': /schatten|gestalt|umriss|augen/, 'Alleinsein': /allein|niemand/, 'Licht': /kerze|taschenlampe|flacker|laterne/ };
+const PRAESENS = /^(ist|sind|bin|hat|habe|geht|gehe|sieht|sehe|hört|höre|kommt|komme|macht|mache|steht|stehe|sagt|sage|läuft|laufe|gibt|rennt|renne|schaut|schaue|denkt|denke|weiß|will|kann|muss|liegt|sitzt|öffnet|öffne|springt|schreit|ruft|fällt|knarrt|quietscht|schleiche|schleicht|bekomme|bekommt|merke|merkt|spüre|spürt|wird|werde)$/i;
+const SCHWACH = { ging: 'schlich, tappte, huschte, stolperte', gingen: 'schlichen, tappten, huschten', sagte: 'flüsterte, keuchte, stammelte, rief', sagten: 'flüsterten, riefen', machte: 'öffnete, knipste an, riss auf', machten: 'öffneten, knipsten an' };
+function gruselAnalyse(text, a) {
+  const out = [], gut = (t) => out.push({ gut: true, t }), tipp = (t) => out.push({ gut: false, t });
+  const zeilen = String(text).split('\n').map((z) => z.trim());
+  const erste = zeilen.find((z) => z);
+  const hatTitel = !!erste && woerterIn(erste).length <= 8 && !/[.!?,:]\s*$/.test(erste);
+  if (hatTitel) gut(`Überschrift: „${erste}“`); else tipp('Schreib in die erste Zeile eine Überschrift, die neugierig macht (ohne Punkt, ohne das Ende zu verraten).');
+  const koerper = hatTitel ? zeilen.slice(zeilen.indexOf(erste) + 1).join('\n') : String(text);
+  const klein = koerper.toLowerCase();
+  const ohneRede = klein.replace(/[„"»“«][^„"»“«]*[“"«»”]/g, ' ');
+  // Reizwörter
+  const rw = a.reizwoerter || [];
+  if (rw.length) {
+    const fehlt = rw.filter((w) => !klein.includes(w.toLowerCase().replace(/(en|n|e)$/, '')));
+    if (fehlt.length) tipp(`Reizwörter: Es fehlt noch ${fehlt.map((w) => `„${w}“`).join(', ')}. Baue ${fehlt.length === 1 ? 'es' : 'sie'} sinnvoll ein.`); else gut(`Alle Reizwörter sind eingebaut (${rw.join(', ')}).`);
+  }
+  const z = a.ziele || { angst: 3, erleichterung: 1, rede: 3 };
+  const angst = ANGST_WENDUNGEN.filter((r) => r.test(klein)).length;
+  if (angst >= z.angst) gut(`${angst} Redewendungen für Angst – stark!`);
+  else tipp(`Redewendungen für Angst: ${angst} von mindestens ${z.angst}. Zum Beispiel: „Mein Herz rutschte mir in die Hose.“, „Ein eiskalter Schauer lief mir über den Rücken.“, „Meine Knie wurden weich wie Pudding.“`);
+  const erl = ERLEICHTERUNG.filter((r) => r.test(klein)).length;
+  if (erl >= z.erleichterung) gut('Du zeigst die Erleichterung am Ende.'); else tipp('Zeig die Erleichterung mit einer Redewendung, z. B. „Mir fiel ein Stein vom Herzen.“ oder „Ich atmete erleichtert auf.“');
+  const reden = (koerper.match(/[„»]|(^|[\s(])"(?=\S)/g) || []).length;
+  if (reden >= z.rede) gut(`${reden} wörtliche Reden – deine Figuren sprechen und denken.`); else tipp(`Wörtliche Rede: ${reden} von mindestens ${z.rede}. Lass die Figuren sprechen oder flüstern, und schreib Gedanken als Frage: „Was war das?“, dachte ich.`);
+  const sinne = Object.entries(SINNE).filter(([, r]) => r.test(ohneRede)).map(([k]) => k);
+  if (sinne.length >= 4) gut(`Mit allen Sinnen: ${sinne.map((s) => s[0].toUpperCase() + s.slice(1)).join(', ')}.`);
+  else { const gr = (s) => s[0].toUpperCase() + s.slice(1); tipp(`Mit allen Sinnen: ${sinne.length ? `Bisher kommt ${sinne.map(gr).join(', ')} vor.` : 'Noch fehlen die Sinne.'} Ergänze ${['hören', 'sehen', 'riechen', 'fühlen'].filter((s) => !sinne.includes(s)).map(gr).join(', ')}: Was hört, sieht, riecht und fühlt die Ich-Figur?`); }
+  const zut = Object.entries(GRUSELZUTATEN).filter(([, r]) => r.test(ohneRede)).map(([k]) => k);
+  if (zut.length >= 4) gut(`Gruselzutaten: ${zut.join(', ')}.`); else tipp(`Gruselzutaten: ${zut.length ? zut.join(', ') : 'noch keine'}. Nimm mehr dazu, z. B. ${Object.keys(GRUSELZUTATEN).filter((k) => !zut.includes(k)).slice(0, 4).join(', ')}.`);
+  // Hauptteil länger als der Schluss
+  const absaetze = koerper.split(/\n+/).map((x) => x.trim()).filter((x) => woerterIn(x).length); // jede neue Zeile zählt als Absatz
+  const nw = woerterIn(koerper).length;
+  if (nw < (a.minWoerter || 200)) tipp(`Dein Hauptteil ist noch knapp: ${nw} Wörter, Ziel mindestens ${a.minWoerter}. Erzähle Schritt für Schritt, was die Ich-Figur tut, hört und denkt, bevor der Schreckmoment kommt.`);
+  if (absaetze.length < 3) tipp('Gliedere in Absätze: mehrere Absätze für den Hauptteil (Spannung steigt) und einen kurzen Schluss-Absatz. Beginne jeden Absatz in einer neuen Zeile.');
+  if (absaetze.length >= 2) {
+    const schluss = woerterIn(absaetze[absaetze.length - 1]).length, haupt = nw - schluss;
+    if (schluss > haupt / 3) tipp(`Dein Schluss (${schluss} Wörter) ist zu lang im Vergleich zum Hauptteil (${haupt} Wörter). Der Hauptteil soll der längste Teil sein – erzähle dort mehr und fasse den Schluss in 2–3 Sätzen.`);
+    else gut(`Aufbau: Der Hauptteil (${haupt} Wörter) ist deutlich länger als der Schluss (${schluss} Wörter).`);
+  }
+  // Präteritum und Ich-Form (außerhalb der wörtlichen Rede)
+  const praes = [...new Set(woerterIn(ohneRede).filter((w) => PRAESENS.test(w)).map((w) => w.toLowerCase()))];
+  if (praes.length >= 2) tipp(`Bleib im Präteritum: ${praes.slice(0, 5).map((w) => `„${w}“`).join(', ')} ${praes.length === 1 ? 'steht' : 'stehen'} im Präsens. Beispiel: ist → war, geht → ging, sieht → sah. In der wörtlichen Rede darf das Präsens stehen.`);
+  else if (nw > 60) gut('Du erzählst im Präteritum.');
+  const ich = (ohneRede.match(/\b(ich|mich|mir|mein\w*)\b/g) || []).length;
+  if (/\bich\b/i.test(a.einleitung || '') && nw > 60) { if (ich >= 5) gut('Du bleibst beim Ich-Erzähler.'); else tipp('Die Einleitung ist in der Ich-Form. Erzähle weiter aus deiner Sicht: „Ich hörte …“, „Mir lief …“.'); }
+  const schwach = Object.keys(SCHWACH).map((v) => [v, (ohneRede.match(new RegExp(`\\b${v}\\b`, 'g')) || []).length]).filter(([, n]) => n);
+  const summe = schwach.reduce((s, [, n]) => s + n, 0);
+  if (summe >= 3) tipp(`Treffende Verben: ${schwach.map(([v, n]) => `„${v}“ (${n}×)`).join(', ')}. Probiere: ${schwach.slice(0, 2).map(([v]) => `${v} → ${SCHWACH[v]}`).join('; ')}.`);
   return out;
 }
 function schreibCheck() {

@@ -110,6 +110,7 @@ export function pruefeInhalte(pakete) {
         gruppe(datei, a.id);
         for (const f of ['auftrag', 'planung', 'woerter', 'checkliste']) if (!a[f] || (Array.isArray(a[f]) && !a[f].length)) add('fehler', datei, a.id, `${f} fehlt`);
         if (!(a.minWoerter > 0)) add('fehler', datei, a.id, 'minWoerter fehlt');
+        if (a.profil === 'grusel' && (!Array.isArray(a.reizwoerter) || a.reizwoerter.length !== 3 || typeof a.einleitung !== 'string' || !a.einleitung.trim())) add('fehler', datei, a.id, 'Grusel-Auftrag braucht einleitung und genau 3 reizwoerter');
       }
     } else if (d.modul === 'blitz') {
       // Blitz-Lesen (BYLET-F-Format): Bild + 3 Ablenker, alles Emoji

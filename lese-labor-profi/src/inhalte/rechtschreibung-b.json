@@ -1548,6 +1548,52 @@
      "satz": "In der Pause spielen wir Fußball."
     }
    ]
+  },
+  {
+   "id": "dk-grusel",
+   "titel": "Grusel-Diktat: knifflige Wörter",
+   "woerter": [
+    {
+     "wort": "fiel",
+     "satz": "Plötzlich fiel die Tür mit einem Knall ins Schloss."
+    },
+    {
+     "wort": "hier",
+     "satz": "„Ist hier jemand?“, flüsterte ich in die Dunkelheit."
+    },
+    {
+     "wort": "nichts",
+     "satz": "Im Keller war nichts zu hören außer einem leisen Tropfen."
+    },
+    {
+     "wort": "Spalt",
+     "satz": "Durch einen schmalen Spalt fiel ein Streifen Mondlicht."
+    },
+    {
+     "wort": "brüchigen",
+     "satz": "Vorsichtig stiegen wir die brüchigen Stufen hinunter."
+    },
+    {
+     "wort": "Rücken",
+     "satz": "Ein eiskalter Schauer lief mir über den Rücken."
+    },
+    {
+     "wort": "spazierte",
+     "satz": "Unsere Katze spazierte gemütlich aus dem dunklen Flur."
+    },
+    {
+     "wort": "Spinnennetze",
+     "satz": "An der Decke hingen staubige Spinnennetze."
+    },
+    {
+     "wort": "erleichtert",
+     "satz": "Ich atmete erleichtert auf und musste lachen."
+    },
+    {
+     "wort": "plötzlich",
+     "satz": "Auf der Treppe knarrte es plötzlich ganz laut."
+    }
+   ]
   }
  ]
 }

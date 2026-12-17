@@ -1,0 +1,1528 @@
+{
+ "modul": "schreiben",
+ "themen": [
+  {
+   "id": "sc-spannung",
+   "titel": "Spannung bis zum Höhepunkt",
+   "kurz": "Kurze Einleitung, langer Hauptteil mit Steigerung, Schreckmoment, harmlose Auflösung und kurzer Schluss",
+   "kompetenz": "planen",
+   "wissen": {
+    "merksatz": "Eine Gruselgeschichte ist wie ein <b>Spannungsbogen</b>: Die Einleitung ist kurz. Im <b>Hauptteil</b> steigt die Angst Schritt für Schritt bis zum <b>Höhepunkt</b>. Dann löst sich der Schreck harmlos auf, und ein <b>kurzer Schluss</b> zeigt die Erleichterung.",
+    "punkte": [
+     "Einleitung (kurz): Beantworte die W-Fragen <b>Wer? Wo? Wann? Was?</b> in zwei bis vier Sätzen. Verrate noch nichts vom Schreck.",
+     "Hauptteil (der <b>längste</b> Teil): Steigere die Spannung in mehreren Schritten – erst ein leises Geräusch, dann wird es lauter, dann taucht ein Schatten auf …",
+     "Spannung verzögern: Erzähle wie in Zeitlupe. Schreibe auf, was du hörst, denkst und fühlst, bevor du nachsiehst.",
+     "Höhepunkt und Auflösung: Nach dem Schreckmoment erfährt man, was es wirklich war. Die Auflösung ist <b>realistisch und harmlos</b> – kein echtes Gespenst und nicht „alles nur geträumt“.",
+     "Schluss (kurz): Zeige in ein bis drei Sätzen die Erleichterung. Der Schluss ist <b>nie länger</b> als der Hauptteil.",
+     "Roter Faden: Jeder Satz gehört zur Gruselgeschichte. Was nichts damit zu tun hat, streichst du."
+    ],
+    "beispiele": [
+     "Schritt 1: Ein leises Kratzen weckte mich.",
+     "Schritt 2: Das Kratzen wurde lauter, dann knarrte die Tür.",
+     "Schritt 3: Ein Schatten glitt über die Wand – genau auf mich zu!",
+     "Verzögern: Sollte ich nachsehen? Mein Herz pochte. Ganz langsam streckte ich die Hand nach dem Lichtschalter aus …",
+     "Auflösung: Im Licht sah ich unseren Kater Moritz, der mit dem Vorhang spielte.",
+     "Schluss: Erleichtert atmete ich auf und kuschelte mich mit Moritz unter die Decke."
+    ]
+   },
+   "items": [
+    {
+     "id": "sc-spannung-01",
+     "typ": "reihenfolge",
+     "stufe": 2,
+     "kompetenz": "planen",
+     "frage": "Lukas schreibt eine Gruselgeschichte in der Ich-Form. Bringe seine Sätze in die Reihenfolge eines guten Spannungsbogens.",
+     "reihe": [
+      "In den Herbstferien übernachtete ich zum ersten Mal allein im Gartenhaus meiner Oma.",
+      "Kurz nach Mitternacht weckte mich ein leises Scharren an der Tür.",
+      "Das Scharren wurde lauter, etwas drückte gegen das Holz, und die Tür knarrte.",
+      "Mit zitternden Fingern knipste ich die Taschenlampe an – zwei grüne Augen leuchteten mich an!",
+      "Es war nur der Kater unserer Nachbarin, der ins Warme wollte.",
+      "Erleichtert lachte ich und ließ ihn bei mir schlafen."
+     ],
+     "tipp": "Suche zuerst den Satz mit den W-Fragen und dann den Satz mit dem größten Schreck. Achte darauf, wie das Geräusch von Satz zu Satz stärker wird.",
+     "erklaerung": "Die Einleitung nennt Wer, Wo und Wann, dann steigt die Spannung: leises Scharren, lauter werden, die Tür knarrt. Am Höhepunkt leuchten die Augen auf. Danach folgen die harmlose Auflösung und ein kurzer Schluss mit Erleichterung."
+    },
+    {
+     "id": "sc-spannung-02",
+     "typ": "single",
+     "stufe": 1,
+     "kompetenz": "planen",
+     "frage": "Welcher Teil einer Gruselgeschichte soll der längste sein?",
+     "optionen": [
+      {
+       "text": "Der Hauptteil, weil die Spannung dort Schritt für Schritt bis zum Höhepunkt steigt.",
+       "richtig": true
+      },
+      {
+       "text": "Die Einleitung, weil du dort alle W-Fragen ganz genau beantwortest.",
+       "richtig": false
+      },
+      {
+       "text": "Der Schluss, weil du dort ausführlich erzählst, was am nächsten Tag passierte.",
+       "richtig": false
+      },
+      {
+       "text": "Alle drei Teile sollen genau gleich lang sein.",
+       "richtig": false
+      }
+     ],
+     "tipp": "Überlege, in welchem Teil der Leser mitzittern soll. Dort brauchst du die meisten Sätze.",
+     "erklaerung": "Im Hauptteil passiert das Spannende: Die Angst wird in mehreren Schritten größer bis zum Schreckmoment. Einleitung und Schluss sind dagegen kurz."
+    },
+    {
+     "id": "sc-spannung-03",
+     "typ": "matrix",
+     "stufe": 2,
+     "kompetenz": "planen",
+     "frage": "Emma macht einen Schreibplan für ihre Gruselgeschichte. Beurteile jede Idee.",
+     "spalten": [
+      "guter Plan",
+      "kein guter Plan"
+     ],
+     "aussagen": [
+      {
+       "text": "Im Hauptteil wird es in drei Schritten immer gruseliger: erst ein leises Knacken, dann Schritte auf der Treppe, dann ein Schatten direkt vor meiner Tür.",
+       "richtig": true
+      },
+      {
+       "text": "Im Schluss erzähle ich ausführlich, was wir am nächsten Morgen gefrühstückt haben und wie die Heimfahrt war.",
+       "richtig": false
+      },
+      {
+       "text": "Der Schreck löst sich auf: Das Heulen kam vom Wind im Kamin.",
+       "richtig": true
+      },
+      {
+       "text": "Am Ende war es ein echtes Gespenst, das einfach durch die Wand verschwand.",
+       "richtig": false
+      }
+     ],
+     "tipp": "Denke an den Spannungsbogen: Wo soll die Geschichte lang sein, wo kurz? Und muss die Auflösung im echten Leben möglich sein?",
+     "erklaerung": "Eine Steigerung in mehreren Schritten und eine realistische Auflösung sind gute Ideen. Ein langer Schluss über Frühstück und Heimfahrt verliert den roten Faden, und ein echtes Gespenst ist keine realistische Auflösung."
+    },
+    {
+     "id": "sc-spannung-04",
+     "typ": "single",
+     "stufe": 3,
+     "kompetenz": "ueberarbeiten",
+     "frage": "Dieser Hauptteil ist viel zu knapp. Welche Überarbeitung steigert die Spannung am besten bis zum Höhepunkt?",
+     "vorgabe": "Ich lag im Zelt. Ich hörte ein Geräusch. Dann sah ich einen Schatten. Es war ein Igel.",
+     "optionen": [
+      {
+       "text": "Draußen raschelte es leise. Ich hielt den Atem an. Das Rascheln kam näher – Schritt für Schritt. Was schlich da um unser Zelt? Plötzlich schnaufte es direkt neben meinem Kopf!",
+       "richtig": true
+      },
+      {
+       "text": "Ich hörte draußen ein Geräusch und sah danach einen Schatten. Das war sehr gruselig, und ich hatte wirklich große Angst. Es war zum Glück nur ein kleiner Igel.",
+       "richtig": false
+      },
+      {
+       "text": "Plötzlich stand ein riesiges Monster vor dem Zelt. Es brüllte so laut, dass die Zeltwand wackelte. Dann war es auf einmal weg, und ich schlief wieder ein.",
+       "richtig": false
+      },
+      {
+       "text": "Ich lag im Zelt und dachte an die Wanderung. Wir waren zum See gelaufen und hatten Brotzeit gemacht. Dann hörte ich ein Geräusch und sah einen Schatten.",
+       "richtig": false
+      }
+     ],
+     "tipp": "Suche die Fassung, in der die Angst in mehreren kleinen Schritten wächst und der Schreck noch nicht verraten wird.",
+     "erklaerung": "Die richtige Fassung erzählt wie in Zeitlupe: leises Rascheln, Luft anhalten, das Geräusch kommt näher, eine Frage im Kopf – dann das Schnaufen. Nur zu schreiben „Ich hatte Angst“ macht keine Spannung und verrät den Igel zu früh. Ein Monster ist nicht realistisch, und die Wanderung gehört nicht zum Grusel."
+    },
+    {
+     "id": "sc-spannung-05",
+     "typ": "multi",
+     "stufe": 2,
+     "kompetenz": "planen",
+     "frage": "Nach dem Schreckmoment folgt die Auflösung. Welche Auflösungen sind realistisch und passen zum Höhepunkt?",
+     "vorgabe": "Höhepunkt: Im dunklen Flur streifte etwas Kaltes, Weiches mein Gesicht.",
+     "optionen": [
+      {
+       "text": "Es war ein nasses Handtuch, das am Wäscheständer hing.",
+       "richtig": true
+      },
+      {
+       "text": "Es war ein feuchter Waschlappen, der am Haken neben der Badtür hing.",
+       "richtig": true
+      },
+      {
+       "text": "Es war der nasse Bademantel meiner Schwester, der über dem Treppengeländer hing.",
+       "richtig": true
+      },
+      {
+       "text": "Es war der Besenstiel, der aus der Ecke kippte und mich streifte.",
+       "richtig": false
+      },
+      {
+       "text": "Dann wachte ich auf – alles war nur ein Traum.",
+       "richtig": false
+      },
+      {
+       "text": "Was es war, habe ich nie herausgefunden.",
+       "richtig": false
+      }
+     ],
+     "tipp": "Eine gute Auflösung erklärt den Schreck so, dass er im echten Leben möglich ist. Passt sie auch zu „kalt“ und „weich“?",
+     "erklaerung": "Handtuch, Waschlappen und Bademantel sind harmlose, echte Erklärungen für etwas Kaltes, Weiches. Ein Besenstiel ist zwar realistisch, aber hart und nicht weich. „Alles nur geträumt“ wirkt wie eine Ausrede, und ohne Auflösung bleibt der Leser enttäuscht zurück."
+    },
+    {
+     "id": "sc-spannung-06",
+     "typ": "zuordnen",
+     "stufe": 2,
+     "kompetenz": "planen",
+     "frage": "Ordne jeden Satz dem passenden Teil der Gruselgeschichte zu.",
+     "gruppen": [
+      "Einleitung",
+      "Hauptteil: Spannung steigt",
+      "Höhepunkt und Auflösung",
+      "Schluss"
+     ],
+     "elemente": [
+      {
+       "t": "Am letzten Abend im Schullandheim lagen Aylin und ich als Einzige noch wach.",
+       "g": 0
+      },
+      {
+       "t": "Es war schon nach elf Uhr, und draußen tobte ein Herbststurm.",
+       "g": 0
+      },
+      {
+       "t": "Plötzlich klopfte es leise ans Fenster.",
+       "g": 1
+      },
+      {
+       "t": "Das Klopfen wurde immer schneller und lauter.",
+       "g": 1
+      },
+      {
+       "t": "„Hörst du das auch?“, flüsterte Aylin mit zittriger Stimme.",
+       "g": 1
+      },
+      {
+       "t": "Ich riss den Vorhang auf – ein knochiger Arm schlug gegen die Scheibe!",
+       "g": 2
+      },
+      {
+       "t": "Es war nur ein dürrer Ast, den der Sturm gegen das Glas drückte.",
+       "g": 2
+      },
+      {
+       "t": "Erleichtert kicherten wir und schliefen bald ein.",
+       "g": 3
+      }
+     ],
+     "tipp": "Frage dich bei jedem Satz: Stellt er die Lage vor, steigert er die Angst, ist er der größte Schreck mit seiner Erklärung – oder zeigt er, wie es ausgeht?",
+     "erklaerung": "Die Einleitung nennt Wer, Wo und Wann, im Hauptteil werden das Klopfen und Aylins Angst immer stärker. Am Höhepunkt erscheint der „Arm“, und die Auflösung zeigt: nur ein Ast. Der Schluss zeigt kurz die Erleichterung."
+    },
+    {
+     "id": "sc-spannung-07",
+     "typ": "luecke",
+     "stufe": 3,
+     "kompetenz": "formulieren",
+     "frage": "Spannung verzögern: Wähle jeweils die Fortsetzung, die den Schreck am längsten hinauszögert.",
+     "teile": [
+      {
+       "t": "Am Ende des Kellerflurs stand eine Tür einen Spalt offen. "
+      },
+      {
+       "wahl": [
+        "Sofort leuchtete ich durch den Spalt – da hockte etwas!",
+        "Ich blieb stehen und lauschte. War da nicht ein leises Atmen?",
+        "Mit einem Satz sprang ich durch den Spalt ins Dunkle."
+       ],
+       "loesung": 1
+      },
+      {
+       "t": " "
+      },
+      {
+       "wahl": [
+        "Ich riss die Tür auf, und das Licht fiel direkt auf zwei glühende Augen.",
+        "Mit einem Ruck stieß ich die Tür auf, sodass sie gegen die Wand krachte.",
+        "Zentimeter für Zentimeter schob ich die Tür auf. Sie quietschte leise."
+       ],
+       "loesung": 2
+      },
+      {
+       "t": " Der Lichtkegel meiner Taschenlampe zitterte. "
+      },
+      {
+       "wahl": [
+        "Sofort sah ich in der Ecke einen dunklen Umriss.",
+        "Ich traute mich kaum hinzusehen …",
+        "In der Ecke kauerte unser Kater Moritz."
+       ],
+       "loesung": 1
+      }
+     ],
+     "tipp": "Alle Fortsetzungen klingen gruselig. Wähle die, bei der der Leser noch nicht erfährt, was hinter der Tür ist – die Figur zögert, lauscht oder handelt ganz langsam.",
+     "erklaerung": "Lauschen, die Tür Zentimeter für Zentimeter öffnen und sich kaum hinsehen trauen – so zögert der Erzähler den Schreck hinaus. Die anderen Fortsetzungen klingen auch spannend, springen aber sofort zum Höhepunkt oder verraten schon die Auflösung."
+    },
+    {
+     "id": "sc-spannung-08",
+     "typ": "markieren",
+     "stufe": 3,
+     "kompetenz": "ueberarbeiten",
+     "frage": "Im Hauptteil von Mateo reißt der rote Faden. Tippe die zwei Sätze an, die die Spannung bremsen und gestrichen werden sollten.",
+     "teile": [
+      {
+       "t": "Langsam tastete ich mich über den dunklen Dachboden."
+      },
+      {
+       "t": "Unter meinen Füßen knarrten die alten Bretter."
+      },
+      {
+       "t": "Früher hatte Opa hier oben Äpfel gelagert und im Sommer seine Gartengeräte aufbewahrt.",
+       "ziel": true
+      },
+      {
+       "t": "Hinter dem Schrank bewegte sich etwas."
+      },
+      {
+       "t": "Bestimmt war es nur unsere Katze, dachte ich und ging ganz ruhig weiter.",
+       "ziel": true
+      },
+      {
+       "t": "Mein Herz klopfte bis zum Hals."
+      },
+      {
+       "t": "Da huschte ein Schatten über den Boden!"
+      }
+     ],
+     "tipp": "Ein Satz kann gut zum Dachboden passen und trotzdem stören. Frage dich bei jedem Satz: Steigt dadurch die Angst – oder sinkt sie?",
+     "erklaerung": "Die Erklärung über Opas Äpfel und Gartengeräte passt zwar zum Ort, unterbricht aber die Spannung. Der Satz mit der Katze verrät die Auflösung zu früh und nimmt die Angst weg. Alle anderen Sätze führen Schritt für Schritt zum Schatten."
+    }
+   ]
+  },
+  {
+   "id": "sc-sinne",
+   "titel": "Mit allen Sinnen und Gruselzutaten",
+   "kurz": "Sehen, hören, riechen, fühlen und schmecken – und dazu Nacht, Nebel, Kälte und unheimliche Orte",
+   "kompetenz": "formulieren",
+   "wissen": {
+    "merksatz": "Gruselig wird es, wenn die Leser alles miterleben: Beschreibe mit <b>allen Sinnen</b>, was du siehst, hörst, riechst, fühlst und schmeckst – und mische <b>Gruselzutaten</b> wie Dunkelheit, Nebel oder unheimliche Geräusche hinein.",
+    "punkte": [
+     "<b>Sehen:</b> Schatten, flackerndes Licht, Umrisse im Nebel, leuchtende Augen in der Dunkelheit.",
+     "<b>Hören:</b> Knarren, Rascheln, Heulen, Tropfen, Flüstern – oder eine plötzliche, unheimliche Stille.",
+     "<b>Riechen und Schmecken:</b> modrig, muffig, nach feuchter Erde; ein bitterer Geschmack auf der Zunge, Luft, die nach Staub oder Rauch schmeckt.",
+     "<b>Fühlen:</b> eiskalte Luft, feuchte Wände, Gänsehaut, zitternde Knie, ein staubtrockener Mund, etwas Weiches streift die Wange.",
+     "<b>Gruselzutaten:</b> Nacht und Dunkelheit, Sturm, Nebel oder Gewitter, ein unheimlicher Ort (Dachboden, Keller, alte Mühle), seltsame Geräusche, Schatten, Kälte und Alleinsein.",
+     "Am stärksten wirken Sätze, die <b>mehrere Sinne verbinden</b>. Statt „Es war gruselig.“ zeigst du, was du wahrnimmst."
+    ],
+    "beispiele": [
+     "Sehen: Im Mondlicht tanzten lange Schatten über die Wand.",
+     "Hören: Die Holztreppe ächzte unter jedem Schritt.",
+     "Riechen: Es roch muffig nach altem Laub und feuchter Erde.",
+     "Fühlen: Ein eisiger Luftzug kroch mir den Nacken hinauf.",
+     "Schmecken: Die staubige Luft schmeckte bitter auf meiner Zunge.",
+     "Mehrere Sinne: Der Nebel legte sich kalt auf meine Haut, irgendwo tropfte Wasser, und es roch nach Moos."
+    ]
+   },
+   "items": [
+    {
+     "id": "sc-sinne-01",
+     "typ": "zuordnen",
+     "stufe": 1,
+     "kompetenz": "formulieren",
+     "frage": "Mit welchem Sinn nimmt die Erzählerin das wahr? Ordne jeden Satz zu.",
+     "gruppen": [
+      "sehen",
+      "hören",
+      "riechen",
+      "fühlen"
+     ],
+     "elemente": [
+      {
+       "t": "Die Kerze flackerte und warf zuckende Schatten.",
+       "g": 0
+      },
+      {
+       "t": "Im Nebel tauchten dunkle Umrisse auf.",
+       "g": 0
+      },
+      {
+       "t": "Die alte Treppe ächzte bei jedem Schritt.",
+       "g": 1
+      },
+      {
+       "t": "Irgendwo schlug eine Tür im Wind zu.",
+       "g": 1
+      },
+      {
+       "t": "Es roch modrig nach nassem Laub.",
+       "g": 2
+      },
+      {
+       "t": "Aus dem Keller stieg ein muffiger Geruch.",
+       "g": 2
+      },
+      {
+       "t": "Ein eisiger Luftzug strich über meinen Nacken.",
+       "g": 3
+      },
+      {
+       "t": "Die Wand fühlte sich feucht und glitschig an.",
+       "g": 3
+      }
+     ],
+     "tipp": "Frage dich bei jedem Satz: Brauche ich dafür die Augen, die Ohren, die Nase oder die Haut?",
+     "erklaerung": "Schatten und Umrisse sieht man, Ächzen und Türenschlagen hört man, Modriges und Muffiges riecht man. Einen Luftzug und eine feuchte Wand spürt man auf der Haut."
+    },
+    {
+     "id": "sc-sinne-02",
+     "typ": "markieren",
+     "stufe": 2,
+     "kompetenz": "formulieren",
+     "frage": "Tippe alle Verben an, die ein Geräusch beschreiben.",
+     "teile": [
+      {
+       "t": "Der Wind"
+      },
+      {
+       "t": "heulte",
+       "ziel": true
+      },
+      {
+       "t": "um die alte Mühle"
+      },
+      {
+       "t": ".",
+       "fix": true
+      },
+      {
+       "t": "Ich"
+      },
+      {
+       "t": "schlich"
+      },
+      {
+       "t": "zur Tür"
+      },
+      {
+       "t": "und"
+      },
+      {
+       "t": "starrte"
+      },
+      {
+       "t": "ins Dunkel"
+      },
+      {
+       "t": ".",
+       "fix": true
+      },
+      {
+       "t": "Irgendwo"
+      },
+      {
+       "t": "knarrte",
+       "ziel": true
+      },
+      {
+       "t": "ein Fensterladen"
+      },
+      {
+       "t": ".",
+       "fix": true
+      },
+      {
+       "t": "Die Kerze"
+      },
+      {
+       "t": "flackerte"
+      },
+      {
+       "t": ".",
+       "fix": true
+      },
+      {
+       "t": "Ich"
+      },
+      {
+       "t": "tastete"
+      },
+      {
+       "t": "nach dem Riegel"
+      },
+      {
+       "t": ".",
+       "fix": true
+      },
+      {
+       "t": "Da"
+      },
+      {
+       "t": "klirrte",
+       "ziel": true
+      },
+      {
+       "t": "etwas"
+      },
+      {
+       "t": ",",
+       "fix": true
+      },
+      {
+       "t": "und"
+      },
+      {
+       "t": "hinter mir"
+      },
+      {
+       "t": "raschelte",
+       "ziel": true
+      },
+      {
+       "t": "es"
+      },
+      {
+       "t": "im Stroh"
+      },
+      {
+       "t": ".",
+       "fix": true
+      },
+      {
+       "t": "Das"
+      },
+      {
+       "t": "Knarren"
+      },
+      {
+       "t": "der Dielen"
+      },
+      {
+       "t": "ließ"
+      },
+      {
+       "t": "mich"
+      },
+      {
+       "t": "zittern"
+      },
+      {
+       "t": ".",
+       "fix": true
+      }
+     ],
+     "tipp": "Prüfe jedes Wort zweimal: Ist es ein Verb? Und kann man es mit den Ohren hören?",
+     "erklaerung": "Die Geräuschverben sind „heulte“, „knarrte“, „klirrte“ und „raschelte“ – man hört sie. „schlich“, „starrte“, „flackerte“, „tastete“, „ließ“ und „zittern“ sind Verben ohne Geräusch. „Knarren“ ist zwar ein Geräusch, steht hier aber als Nomen („das Knarren“)."
+    },
+    {
+     "id": "sc-sinne-03",
+     "typ": "multi",
+     "stufe": 1,
+     "kompetenz": "planen",
+     "frage": "Welche Gruselzutaten machen eine Geschichte unheimlich? Wähle alle passenden aus.",
+     "optionen": [
+      {
+       "text": "dichter Nebel über dem See in der Nacht",
+       "richtig": true
+      },
+      {
+       "text": "eine knarrende Tür in einem verlassenen Haus",
+       "richtig": true
+      },
+      {
+       "text": "ganz allein in der Dunkelheit",
+       "richtig": true
+      },
+      {
+       "text": "ein sonniger Nachmittag im Freibad",
+       "richtig": false
+      },
+      {
+       "text": "fröhliche Musik auf dem Christkindlmarkt",
+       "richtig": false
+      },
+      {
+       "text": "ein bunter Luftballon auf einer Geburtstagsfeier",
+       "richtig": false
+      }
+     ],
+     "tipp": "Gruselzutaten haben oft mit Dunkelheit, Wetter, unheimlichen Orten, Geräuschen oder Alleinsein zu tun.",
+     "erklaerung": "Nebel in der Nacht, eine knarrende Tür im verlassenen Haus und Alleinsein im Dunkeln erzeugen Grusel. Sonne, Musik und Luftballons sorgen dagegen für gute Laune."
+    },
+    {
+     "id": "sc-sinne-04",
+     "typ": "single",
+     "stufe": 2,
+     "kompetenz": "formulieren",
+     "frage": "Welcher Satz spricht die meisten Sinne an?",
+     "optionen": [
+      {
+       "text": "Im Keller war es eiskalt, es roch nach feuchter Erde, und aus der Ecke kam ein leises Tropfen.",
+       "richtig": true
+      },
+      {
+       "text": "Im Keller war es dunkel und sehr unheimlich.",
+       "richtig": false
+      },
+      {
+       "text": "Im Keller stand ein altes, verstaubtes Regal mit leeren Gläsern.",
+       "richtig": false
+      },
+      {
+       "text": "Im Keller hörte ich ein Kratzen und danach ein lautes Knacken.",
+       "richtig": false
+      }
+     ],
+     "tipp": "Zähle in jedem Satz: Was sieht, hört, riecht, fühlt oder schmeckt man?",
+     "erklaerung": "Der richtige Satz verbindet drei Sinne: Kälte fühlt man, feuchte Erde riecht man, das Tropfen hört man. Die anderen Sätze sprechen jeweils nur einen Sinn an oder sagen nur „unheimlich“."
+    },
+    {
+     "id": "sc-sinne-05",
+     "typ": "luecke",
+     "stufe": 2,
+     "kompetenz": "formulieren",
+     "frage": "Wähle jeweils das Wort, das zur Gruselstimmung und zum richtigen Sinn passt.",
+     "teile": [
+      {
+       "t": "Auf dem Dachboden roch es "
+      },
+      {
+       "wahl": [
+        "dunkel",
+        "muffig",
+        "eisig"
+       ],
+       "loesung": 1
+      },
+      {
+       "t": " nach alten Kisten. Unter meinen nackten Füßen spürte ich "
+      },
+      {
+       "wahl": [
+        "knarrende",
+        "eiskalte",
+        "düstere"
+       ],
+       "loesung": 1
+      },
+      {
+       "t": " Holzbretter. Auf der Zunge schmeckte ich "
+      },
+      {
+       "wahl": [
+        "Staub",
+        "Schatten",
+        "Stille"
+       ],
+       "loesung": 0
+      },
+      {
+       "t": ", und von draußen hörte ich ein leises "
+      },
+      {
+       "wahl": [
+        "Flimmern",
+        "Frösteln",
+        "Pfeifen"
+       ],
+       "loesung": 2
+      },
+      {
+       "t": "."
+      }
+     ],
+     "tipp": "Alle Wörter klingen unheimlich. Achte auf die Hinweise vor jeder Lücke: „roch“, „spürte ich“, „schmeckte ich“ und „hörte ich“. Welcher Sinn ist jeweils gemeint?",
+     "erklaerung": "Riechen: muffig, fühlen: eiskalte Bretter, schmecken: Staub, hören: ein leises Pfeifen. Die anderen Wörter passen zwar zur Gruselstimmung, gehören aber zu einem anderen Sinn: „dunkel“, „düstere“, „Schatten“ und „Flimmern“ sieht man, „eisig“ und „Frösteln“ fühlt man, „knarrende“ und „Stille“ hört man."
+    },
+    {
+     "id": "sc-sinne-06",
+     "typ": "matrix",
+     "stufe": 3,
+     "kompetenz": "ueberarbeiten",
+     "frage": "Prüfe genau: Verbindet der Satz mindestens zwei verschiedene Sinne?",
+     "spalten": [
+      "zwei oder mehr Sinne",
+      "nur ein Sinn"
+     ],
+     "aussagen": [
+      {
+       "text": "Der Nebel legte sich feucht und kalt auf meine Haut, und irgendwo rief ein Käuzchen.",
+       "richtig": true
+      },
+      {
+       "text": "Die Kerze flackerte, und ein langer Schatten huschte über die Wand.",
+       "richtig": false
+      },
+      {
+       "text": "Es roch nach Rauch, und auf meiner Zunge lag ein bitterer Geschmack.",
+       "richtig": true
+      },
+      {
+       "text": "Die Tür knarrte, die Dielen ächzten, und draußen heulte der Sturm.",
+       "richtig": false
+      }
+     ],
+     "tipp": "Viele Wörter bedeuten noch nicht viele Sinne. Ordne jeden Satzteil einem Sinn zu und zähle dann die verschiedenen Sinne.",
+     "erklaerung": "Nebel auf der Haut (fühlen) und Käuzchen (hören) sind zwei Sinne, ebenso Rauch (riechen) und bitterer Geschmack (schmecken). Kerze und Schatten sieht man nur. Knarren, Ächzen und Heulen hört man nur – das sind drei Geräusche, aber nur ein Sinn."
+    },
+    {
+     "id": "sc-sinne-07",
+     "typ": "eingabe",
+     "stufe": 2,
+     "kompetenz": "ueberarbeiten",
+     "frage": "Welcher Sinn fehlt in diesem Absatz noch? Tippe das passende Verb in der Grundform ein.",
+     "vorgabe": "Ich sah den Mond hinter den Wolken verschwinden. Im Gebüsch raschelte das Laub. Es roch nach nasser Erde. Vor Aufregung hatte ich einen bitteren Geschmack im Mund. → Es fehlt: ___",
+     "loesungen": [
+      "fühlen",
+      "spüren",
+      "tasten",
+      "Fühlen",
+      "Spüren",
+      "Tasten",
+      "Tastsinn"
+     ],
+     "tipp": "Gehe die fünf Sinne der Reihe nach durch: Augen, Ohren, Nase, Mund – und welcher bleibt übrig?",
+     "erklaerung": "Sehen (Mond), hören (Rascheln), riechen (nasse Erde) und schmecken (bitterer Geschmack) kommen vor. Es fehlt das Fühlen, zum Beispiel: „Ein kalter Wind strich mir über die Arme.“"
+    },
+    {
+     "id": "sc-sinne-08",
+     "typ": "single",
+     "stufe": 3,
+     "kompetenz": "ueberarbeiten",
+     "frage": "Welche Überarbeitung nutzt Gruselzutaten und mehrere Sinne – und bleibt dabei im Präteritum und in der Ich-Form?",
+     "vorgabe": "Ich ging in den Wald. Es war gruselig. Ich hatte Angst.",
+     "optionen": [
+      {
+       "text": "Dichter Nebel hing zwischen den Bäumen, als ich allein durch den nächtlichen Wald schlich. Unter meinen Schuhen knackten Zweige, und die feuchte Luft roch nach Moos. Eine Gänsehaut kroch mir über die Arme.",
+       "richtig": true
+      },
+      {
+       "text": "Dichter Nebel hängt zwischen den Bäumen, als ich allein durch den nächtlichen Wald schleiche. Unter meinen Schuhen knacken Zweige, und die feuchte Luft riecht nach Moos. Eine Gänsehaut kriecht mir über die Arme.",
+       "richtig": false
+      },
+      {
+       "text": "Dichter Nebel hing zwischen den Bäumen, als Lina allein durch den nächtlichen Wald schlich. Unter ihren Schuhen knackten Zweige, und die feuchte Luft roch nach Moos. Eine Gänsehaut kroch ihr über die Arme.",
+       "richtig": false
+      },
+      {
+       "text": "Am Nachmittag lief ich mit meinem Korb in den Wald, um Pilze zu suchen. Ich sah hohe Bäume, bunte Blätter und einen kleinen Bach zwischen den Steinen. Dann lief ich langsam wieder heim.",
+       "richtig": false
+      }
+     ],
+     "tipp": "Prüfe jede Fassung dreimal: Stehen die Verben in der Vergangenheit? Erzählt durchgehend „ich“? Kommen Gruselzutaten und mehrere Sinne vor?",
+     "erklaerung": "Nur die erste Fassung erfüllt alles: Nebel, Nacht und Alleinsein als Gruselzutaten, dazu hören, riechen und fühlen – im Präteritum und in der Ich-Form. Die zweite steht im Präsens, und die dritte erzählt in der Sie-Form statt in der Ich-Form. Die vierte steht zwar im Präteritum und in der Ich-Form, nutzt aber nur das Sehen und keine Gruselzutat."
+    }
+   ]
+  },
+  {
+   "id": "sc-gefuehle",
+   "titel": "Angst und Erleichterung zeigen",
+   "kurz": "Redewendungen für Angst und Erleichterung, Gefühle zeigen statt nennen, wörtliche Rede richtig setzen",
+   "kompetenz": "formulieren",
+   "wissen": {
+    "merksatz": "Spannend wird eine Gruselgeschichte, wenn du die Gefühle <b>zeigst</b>, statt sie nur zu nennen: Die Angst steigt mit treffenden <b>Redewendungen</b> bis zum Höhepunkt. Nach der Auflösung zeigst du die <b>Erleichterung</b>.",
+    "punkte": [
+     "Nenne die Angst nicht nur („Ich hatte Angst.“), sondern zeige sie: Was spürt der Körper? Herzklopfen, Gänsehaut, zitternde Hände, weiche Knie.",
+     "Steigere die Angst Schritt für Schritt: erst ein mulmiges Gefühl, dann Herzklopfen bis zum Hals, am Höhepunkt stockt der Atem.",
+     "Baue mindestens <b>drei verschiedene</b> Redewendungen für Angst und <b>eine</b> für Erleichterung ein – und wiederhole keine.",
+     "Lass die Leser die Gedanken der Figur hören, am besten als Frage: „Was war das?“, dachte ich.",
+     "Wörtliche Rede: Steht der Begleitsatz <b>vorn</b>, kommt ein Doppelpunkt vor die Anführungszeichen. Steht er <b>hinten</b>, kommt ein Komma nach den schließenden Anführungszeichen. Dann fällt der Punkt am Ende der Rede weg, Frage- und Ausrufezeichen bleiben."
+    ],
+    "beispiele": [
+     "Angst: Mir rutschte das Herz in die Hose.",
+     "Angst: Ein kalter Schauer lief mir über den Rücken.",
+     "Angst: Ich blieb wie angewurzelt stehen.",
+     "Erleichterung: Mir fiel ein Stein vom Herzen.",
+     "Lena flüsterte: „Hörst du das auch?“",
+     "„Wer ist da?“, rief ich mit zitternder Stimme."
+    ]
+   },
+   "items": [
+    {
+     "id": "sc-gefuehle-01",
+     "typ": "zuordnen",
+     "stufe": 1,
+     "kompetenz": "formulieren",
+     "frage": "Zeigt die Redewendung Angst oder Erleichterung? Ordne zu.",
+     "gruppen": [
+      "Angst",
+      "Erleichterung"
+     ],
+     "elemente": [
+      {
+       "t": "Mir rutschte das Herz in die Hose.",
+       "g": 0
+      },
+      {
+       "t": "Ein kalter Schauer lief mir über den Rücken.",
+       "g": 0
+      },
+      {
+       "t": "Meine Knie wurden weich wie Pudding.",
+       "g": 0
+      },
+      {
+       "t": "Mir standen die Haare zu Berge.",
+       "g": 0
+      },
+      {
+       "t": "Mir stockte der Atem.",
+       "g": 0
+      },
+      {
+       "t": "Mir fiel ein Stein vom Herzen.",
+       "g": 1
+      },
+      {
+       "t": "Ich atmete erleichtert auf.",
+       "g": 1
+      },
+      {
+       "t": "Meine Angst war wie weggeblasen.",
+       "g": 1
+      }
+     ],
+     "tipp": "Stell dir vor, wie sich der Körper anfühlt: Wird er starr und zittrig – oder wird er plötzlich leicht und entspannt?",
+     "erklaerung": "Herz in der Hose, kalter Schauer, weiche Knie, Haare zu Berge und stockender Atem zeigen Angst. Der Stein vom Herzen, das erleichterte Aufatmen und die weggeblasene Angst zeigen, dass die Angst vorbei ist."
+    },
+    {
+     "id": "sc-gefuehle-02",
+     "typ": "luecke",
+     "stufe": 1,
+     "kompetenz": "formulieren",
+     "frage": "Ergänze die Redewendungen für Angst. Wähle jeweils das richtige Wort.",
+     "teile": [
+      {
+       "t": "Als die Kellertür knarrte, rutschte mir das Herz in die "
+      },
+      {
+       "wahl": [
+        "Hose",
+        "Tasche",
+        "Socke"
+       ],
+       "loesung": 0
+      },
+      {
+       "t": ". Ich blieb wie "
+      },
+      {
+       "wahl": [
+        "angeklebt",
+        "angewurzelt",
+        "angebunden"
+       ],
+       "loesung": 1
+      },
+      {
+       "t": " stehen, und meine Knie wurden weich wie "
+      },
+      {
+       "wahl": [
+        "Kissen",
+        "Seife",
+        "Pudding"
+       ],
+       "loesung": 2
+      },
+      {
+       "t": "."
+      }
+     ],
+     "tipp": "Redewendungen sind feste Wortgruppen. Sprich die Sätze leise vor dich hin: Welche Wendung hast du schon einmal gehört oder gelesen?",
+     "erklaerung": "Die festen Redewendungen heißen: „das Herz rutscht in die Hose“, „wie angewurzelt stehen bleiben“ und „die Knie werden weich wie Pudding“. Tauscht man ein Wort aus, ist die Redewendung kaputt."
+    },
+    {
+     "id": "sc-gefuehle-03",
+     "typ": "eingabe",
+     "stufe": 2,
+     "kompetenz": "formulieren",
+     "frage": "Ergänze die Redewendung. Setze das Verb ins Präteritum und schreibe nur dieses eine Wort auf.",
+     "vorgabe": "gefrieren → Vor Schreck ___ mir das Blut in den Adern.",
+     "loesungen": [
+      "gefror"
+     ],
+     "tipp": "Das Verb heißt „gefrieren“. Es ist ein starkes Verb: Im Präteritum ändert sich der Vokal, eine Endung -te gibt es nicht.",
+     "erklaerung": "„gefrieren“ wird im Präteritum zu „gefror“: Vor Schreck gefror mir das Blut in den Adern. Die Redewendung beschreibt einen ganz großen Schreck."
+    },
+    {
+     "id": "sc-gefuehle-04",
+     "typ": "single",
+     "stufe": 2,
+     "kompetenz": "formulieren",
+     "frage": "Welcher Satz <b>zeigt</b> die Angst am besten, statt sie nur zu nennen?",
+     "optionen": [
+      {
+       "text": "Meine Hände zitterten, und ich wagte kaum zu atmen.",
+       "richtig": true
+      },
+      {
+       "text": "Ich war total erschrocken.",
+       "richtig": false
+      },
+      {
+       "text": "Mir war unheimlich zumute.",
+       "richtig": false
+      },
+      {
+       "text": "Ich fühlte mich gar nicht wohl.",
+       "richtig": false
+      }
+     ],
+     "tipp": "Bei welchem Satz siehst oder spürst du, was im Körper passiert?",
+     "erklaerung": "Zitternde Hände und angehaltener Atem kann man sich vorstellen – so wird die Angst gezeigt. „Erschrocken“, „unheimlich zumute“ und „nicht wohl“ sagen nur, wie es dem Erzähler geht. Sie nennen das Gefühl, statt es zu zeigen."
+    },
+    {
+     "id": "sc-gefuehle-05",
+     "typ": "matrix",
+     "stufe": 2,
+     "kompetenz": "ueberarbeiten",
+     "frage": "Sind die Satzzeichen bei der wörtlichen Rede richtig gesetzt?",
+     "spalten": [
+      "richtig gesetzt",
+      "falsch gesetzt"
+     ],
+     "aussagen": [
+      {
+       "text": "Lena flüsterte: „Hörst du das auch?“",
+       "richtig": true
+      },
+      {
+       "text": "„Was war das?“, fragte ich leise.",
+       "richtig": true
+      },
+      {
+       "text": "Ich rief „Komm sofort zurück!“",
+       "richtig": false
+      },
+      {
+       "text": "„Ich bleibe hier.“ sagte Paul mit zitternder Stimme.",
+       "richtig": false
+      }
+     ],
+     "tipp": "Steht der Begleitsatz vorn, brauchst du einen Doppelpunkt. Steht er hinten, brauchst du ein Komma nach den schließenden Anführungszeichen. Ein Punkt am Ende der Rede fällt dann weg.",
+     "erklaerung": "Richtig sind der Satz mit Lena (Begleitsatz vorn, also Doppelpunkt) und die Frage nach dem Geräusch (Begleitsatz hinten, also Komma nach der Rede). Beim Satz mit „Ich rief“ fehlt der Doppelpunkt. Im Satz mit Paul muss der Punkt am Ende der Rede weg, und nach den Anführungszeichen fehlt ein Komma."
+    },
+    {
+     "id": "sc-gefuehle-06",
+     "typ": "markieren",
+     "stufe": 2,
+     "kompetenz": "formulieren",
+     "frage": "Tippe alle Sätze an, die Angst zeigen, ohne das Wort „Angst“ zu benutzen.",
+     "teile": [
+      {
+       "t": "Es war kurz vor Mitternacht im Schullandheim."
+      },
+      {
+       "t": "Plötzlich hörte ich ein Kratzen an der Tür."
+      },
+      {
+       "t": "Mir lief ein eisiger Schauer über den Rücken.",
+       "ziel": true
+      },
+      {
+       "t": "Ich zog die Decke bis zur Nase hoch.",
+       "ziel": true
+      },
+      {
+       "t": "Neben mir schnarchte Ben friedlich."
+      },
+      {
+       "t": "Mein Herz klopfte so laut, dass ich glaubte, alle müssten es hören.",
+       "ziel": true
+      }
+     ],
+     "tipp": "Achte darauf, was der Körper des Ich-Erzählers tut oder spürt. Sätze, die nur Ort, Zeit oder andere Personen beschreiben, zeigen kein Gefühl.",
+     "erklaerung": "Der eisige Schauer, die hochgezogene Decke und das laute Herzklopfen verraten die Angst. Die Uhrzeit, das Kratzen und der schnarchende Ben erzählen nur, was um den Erzähler herum geschieht."
+    },
+    {
+     "id": "sc-gefuehle-07",
+     "typ": "reihenfolge",
+     "stufe": 3,
+     "kompetenz": "planen",
+     "frage": "Die Angst soll bis zum Höhepunkt steigen, danach kommt die Erleichterung. Bringe die Sätze in die richtige Reihenfolge.",
+     "reihe": [
+      "Ein leises Rascheln kam aus der dunklen Ecke des Dachbodens.",
+      "Ich bekam eine leichte Gänsehaut und hielt die Taschenlampe fester.",
+      "Das Rascheln wurde immer lauter, und mein Herz klopfte bis zum Hals.",
+      "Auf einmal sprang ein Schatten auf mich zu – mir stockte der Atem!",
+      "Es war nur Opas schwarze Katze Minka, die schnurrend um meine Beine strich.",
+      "Mir fiel ein riesiger Stein vom Herzen, und ich musste lachen."
+     ],
+     "tipp": "Was löst die Angst aus, wie wird sie stärker, wann ist der Höhepunkt – und was kommt danach?",
+     "erklaerung": "Erst ist die Angst leicht (Gänsehaut), dann stärker (Herz bis zum Hals). Am Höhepunkt stockt der Atem. Danach folgt die harmlose Auflösung mit der Katze, und zuletzt zeigt die Redewendung die Erleichterung."
+    },
+    {
+     "id": "sc-gefuehle-08",
+     "typ": "multi",
+     "stufe": 3,
+     "kompetenz": "formulieren",
+     "frage": "Welche Sätze zeigen die Gedanken des Ich-Erzählers als wörtliche Rede <b>und</b> sind richtig gesetzt?",
+     "optionen": [
+      {
+       "text": "„Wer hat da gerade geflüstert?“, dachte ich.",
+       "richtig": true
+      },
+      {
+       "text": "Ich dachte: „Hoffentlich geht die Tür nicht auf!“",
+       "richtig": true
+      },
+      {
+       "text": "Ich fragte mich: „Kommt das Geräusch näher?“",
+       "richtig": true
+      },
+      {
+       "text": "Ich dachte, dass da jemand war.",
+       "richtig": false
+      },
+      {
+       "text": "Ich dachte „Was ist das?“",
+       "richtig": false
+      },
+      {
+       "text": "„War das ein Geist?“ dachte ich.",
+       "richtig": false
+      }
+     ],
+     "tipp": "Prüfe jeden Satz zweimal: Stehen die Gedanken in Anführungszeichen? Und stimmen Doppelpunkt oder Komma beim Begleitsatz?",
+     "erklaerung": "Richtig sind die drei Sätze mit Anführungszeichen und passendem Doppelpunkt oder Komma. Der Satz mit „dass da jemand war“ gibt den Gedanken nur wieder und ist keine wörtliche Rede. Beim Satz mit „Was ist das?“ fehlt nach „dachte“ der Doppelpunkt, beim Satz mit dem Geist fehlt nach der Rede das Komma."
+    }
+   ]
+  },
+  {
+   "id": "sc-erzaehlprofi",
+   "titel": "Treffende Wörter, Präteritum und Ich-Form",
+   "kurz": "Treffende Verben und gruselige Adjektive, im Präteritum erzählen, die Ich-Form durchhalten",
+   "kompetenz": "ueberarbeiten",
+   "wissen": {
+    "merksatz": "Ein Erzählprofi wählt <b>treffende Verben</b> und <b>Adjektive</b>, erzählt im <b>Präteritum</b> und bleibt in der gewählten <b>Erzählform</b> – vom ersten bis zum letzten Satz.",
+    "punkte": [
+     "Ersetze farblose Verben: statt „ging“ lieber schlich, tappte, huschte, stolperte; statt „sagte“ lieber flüsterte, keuchte, stammelte, rief; statt „machte“ lieber riss (die Tür) auf, knipste (das Licht) an, knarrte, quietschte.",
+     "Gruselige Adjektive malen Bilder in den Kopf: modrig, eisig, morsch, staubig, düster, knarrend.",
+     "Erzähle im <b>Präteritum</b>. Achte auf starke Verben, die den Vokal ändern: fallen → fiel, laufen → lief, schleichen → schlich, rufen → rief.",
+     "Bleib in der Erzählform: Wer als „ich“ beginnt, erzählt bis zum Schluss als „ich“ – nicht plötzlich mit dem eigenen Namen, mit „man“ oder mit „du“. Rutsche auch nicht ins Präsens. Nur die wörtliche Rede darf im Präsens stehen.",
+     "Vermeide Wiederholungen: Wechsle Verben und Satzanfänge (Vorsichtig …, Kurz darauf …, Im selben Moment …)."
+    ],
+    "beispiele": [
+     "ging → schlich auf Zehenspitzen",
+     "sagte → flüsterte mit heiserer Stimme",
+     "machte die Tür auf → riss die Tür auf; die Tür machte ein Geräusch → die Tür quietschte",
+     "eine alte Tür → eine morsche, knarrende Tür",
+     "ich laufe → ich lief, ich falle → ich fiel",
+     "Falsch: Ich öffnete die Tür und sehe … – richtig: Ich öffnete die Tür und sah …",
+     "Falsch: Ich hielt die Luft an. Man konnte nichts sehen. – richtig: Ich hielt die Luft an. Ich konnte nichts sehen."
+    ]
+   },
+   "items": [
+    {
+     "id": "sc-erzaehlprofi-01",
+     "typ": "zuordnen",
+     "stufe": 1,
+     "kompetenz": "formulieren",
+     "frage": "Welches treffende Verb kann „ging“ ersetzen, welches „sagte“ und welches „machte“? Ordne zu.",
+     "gruppen": [
+      "statt „ging“",
+      "statt „sagte“",
+      "statt „machte“"
+     ],
+     "elemente": [
+      {
+       "t": "schlich",
+       "g": 0
+      },
+      {
+       "t": "tappte",
+       "g": 0
+      },
+      {
+       "t": "stolperte",
+       "g": 0
+      },
+      {
+       "t": "flüsterte",
+       "g": 1
+      },
+      {
+       "t": "stammelte",
+       "g": 1
+      },
+      {
+       "t": "riss (die Tür) auf",
+       "g": 2
+      },
+      {
+       "t": "knipste (das Licht) an",
+       "g": 2
+      },
+      {
+       "t": "quietschte",
+       "g": 2
+      }
+     ],
+     "tipp": "Frage dich bei jedem Verb: Beschreibt es, <i>wie sich jemand bewegt</i>, <i>wie jemand spricht</i> – oder <i>was jemand tut oder was ein Ding macht</i>?",
+     "erklaerung": "Schleichen, tappen und stolpern sind Arten, sich zu bewegen. Flüstern und stammeln sind Arten, etwas zu sagen. Statt „machte die Tür auf“, „machte das Licht an“ oder „die Tür machte ein Geräusch“ schreibst du genauer: riss auf, knipste an, quietschte."
+    },
+    {
+     "id": "sc-erzaehlprofi-02",
+     "typ": "luecke",
+     "stufe": 1,
+     "kompetenz": "formulieren",
+     "frage": "Wähle jeweils das Adjektiv, das am besten in eine Gruselgeschichte passt.",
+     "teile": [
+      {
+       "t": "Wir stiegen die "
+      },
+      {
+       "wahl": [
+        "alte",
+        "morsche",
+        "neue"
+       ],
+       "loesung": 1
+      },
+      {
+       "t": " Treppe zum Dachboden hinauf. Oben roch es "
+      },
+      {
+       "wahl": [
+        "modrig",
+        "komisch",
+        "frisch"
+       ],
+       "loesung": 0
+      },
+      {
+       "t": ", und ein "
+      },
+      {
+       "wahl": [
+        "kühler",
+        "leichter",
+        "eisiger"
+       ],
+       "loesung": 2
+      },
+      {
+       "t": " Luftzug strich über mein Gesicht."
+      }
+     ],
+     "tipp": "Mehrere Wörter passen zu einem Dachboden. Welches malt das genaueste und unheimlichste Bild in deinen Kopf?",
+     "erklaerung": "„alt“ ist richtig, aber farblos – eine morsche Treppe kann knacken und brechen. „komisch“ sagt nicht, wie es riecht. Modriger Geruch entsteht, wenn es feucht ist und etwas schimmelt oder fault. Ein eisiger Luftzug ist viel kälter und unheimlicher als ein kühler."
+    },
+    {
+     "id": "sc-erzaehlprofi-03",
+     "typ": "eingabe",
+     "stufe": 2,
+     "kompetenz": "formulieren",
+     "frage": "Setze das Verb ins Präteritum. Schreibe nur das eine Wort auf.",
+     "vorgabe": "schleichen → Ich ___ leise zur Tür.",
+     "loesungen": [
+      "schlich"
+     ],
+     "tipp": "„schleichen“ ist ein starkes Verb. Im Präteritum ändert sich der Vokal, und es gibt keine Endung -te.",
+     "erklaerung": "Richtig ist „schlich“: Ich schlich leise zur Tür. „schleichte“ gibt es nicht, denn starke Verben bilden das Präteritum mit einem neuen Vokal."
+    },
+    {
+     "id": "sc-erzaehlprofi-04",
+     "typ": "markieren",
+     "stufe": 2,
+     "kompetenz": "ueberarbeiten",
+     "frage": "In diesem Text sind zwei Verben ins Präsens gerutscht. Tippe sie an.",
+     "teile": [
+      {
+       "t": "Vorsichtig"
+      },
+      {
+       "t": "öffnete"
+      },
+      {
+       "t": "ich"
+      },
+      {
+       "t": "die Kellertür"
+      },
+      {
+       "t": ".",
+       "fix": true
+      },
+      {
+       "t": "Drinnen"
+      },
+      {
+       "t": "ist",
+       "ziel": true
+      },
+      {
+       "t": "es"
+      },
+      {
+       "t": "stockdunkel"
+      },
+      {
+       "t": ".",
+       "fix": true
+      },
+      {
+       "t": "Ich"
+      },
+      {
+       "t": "tastete"
+      },
+      {
+       "t": "nach dem Lichtschalter"
+      },
+      {
+       "t": ".",
+       "fix": true
+      },
+      {
+       "t": "Plötzlich"
+      },
+      {
+       "t": "höre",
+       "ziel": true
+      },
+      {
+       "t": "ich"
+      },
+      {
+       "t": "ein leises Tropfen"
+      },
+      {
+       "t": ".",
+       "fix": true
+      }
+     ],
+     "tipp": "Die Geschichte steht im Präteritum. Lies jedes Verb und frage dich: Erzählt es von gestern – oder klingt es wie jetzt gerade?",
+     "erklaerung": "„ist“ und „höre“ stehen im Präsens. Im Präteritum heißt es: „Drinnen war es stockdunkel.“ und „Plötzlich hörte ich ein leises Tropfen.“"
+    },
+    {
+     "id": "sc-erzaehlprofi-05",
+     "typ": "single",
+     "stufe": 2,
+     "kompetenz": "ueberarbeiten",
+     "frage": "Ein Ich-Erzähler schreibt: „Ich leuchtete mit der Taschenlampe in den alten Schrank.“ Welcher Satz passt als nächster?",
+     "optionen": [
+      {
+       "text": "Dort entdeckte ich einen staubigen alten Koffer.",
+       "richtig": true
+      },
+      {
+       "text": "Dort entdeckte er einen staubigen alten Koffer.",
+       "richtig": false
+      },
+      {
+       "text": "Dort entdecke ich einen staubigen alten Koffer.",
+       "richtig": false
+      },
+      {
+       "text": "Dort entdeckte man einen staubigen alten Koffer.",
+       "richtig": false
+      }
+     ],
+     "tipp": "Prüfe zwei Dinge: Erzählt der Satz weiter als „ich“? Und steht das Verb im Präteritum wie im ersten Satz?",
+     "erklaerung": "Nur „Dort entdeckte ich …“ bleibt in der Ich-Form und im Präteritum. Die anderen Sätze wechseln zu „er“ oder „man“ oder rutschen ins Präsens."
+    },
+    {
+     "id": "sc-erzaehlprofi-06",
+     "typ": "luecke",
+     "stufe": 2,
+     "kompetenz": "ueberarbeiten",
+     "frage": "Wähle jeweils die richtige Präteritumform.",
+     "teile": [
+      {
+       "t": "Ich "
+      },
+      {
+       "wahl": [
+        "läuft",
+        "lief",
+        "gelaufen"
+       ],
+       "loesung": 1
+      },
+      {
+       "t": " den düsteren Gang entlang. Hinter mir "
+      },
+      {
+       "wahl": [
+        "fiel",
+        "fällt",
+        "fallte"
+       ],
+       "loesung": 0
+      },
+      {
+       "t": " die Tür ins Schloss. „Hallo?“, "
+      },
+      {
+       "wahl": [
+        "riefte",
+        "ruft",
+        "rief"
+       ],
+       "loesung": 2
+      },
+      {
+       "t": " ich und "
+      },
+      {
+       "wahl": [
+        "blieb",
+        "blieben",
+        "bleibt"
+       ],
+       "loesung": 0
+      },
+      {
+       "t": " stehen."
+      }
+     ],
+     "tipp": "Sprich jede Lücke: Heute laufe ich – gestern …? Prüfe auch, ob die Form zu „ich“ oder zu „die Tür“ passt.",
+     "erklaerung": "Richtig sind „lief“, „fiel“, „rief“ und „blieb“. „läuft“, „fällt“ und „ruft“ stehen im Präsens, „gelaufen“ ist keine Präteritumform, „fallte“ und „riefte“ gibt es nicht, und „blieben“ passt zu „wir“, nicht zu „ich“."
+    },
+    {
+     "id": "sc-erzaehlprofi-07",
+     "typ": "matrix",
+     "stufe": 3,
+     "kompetenz": "ueberarbeiten",
+     "frage": "Mia erzählt ihre Geschichte in der Ich-Form und im Präteritum. Passt der Satz so in ihre Geschichte?",
+     "spalten": [
+      "passt",
+      "muss überarbeitet werden"
+     ],
+     "aussagen": [
+      {
+       "text": "Ich hielt den Atem an und lauschte.",
+       "richtig": true
+      },
+      {
+       "text": "„Ist da jemand?“, rief ich in die Dunkelheit.",
+       "richtig": true
+      },
+      {
+       "text": "Mein Freund und ich rannten los, und er schreit laut.",
+       "richtig": false
+      },
+      {
+       "text": "Mia hielt die Taschenlampe mit beiden Händen fest.",
+       "richtig": false
+      }
+     ],
+     "tipp": "Prüfe bei jedem Satz zwei Dinge: Wer erzählt hier? Und in welcher Zeit steht das Verb außerhalb der Anführungszeichen? Wörtliche Rede darf im Präsens stehen.",
+     "erklaerung": "„hielt“, „lauschte“ und „rief“ stehen im Präteritum, „Ist da jemand?“ ist wörtliche Rede und darf im Präsens stehen. „schreit“ muss zu „schrie“ werden. Mia erzählt selbst, also muss es heißen: Ich hielt die Taschenlampe mit beiden Händen fest."
+    },
+    {
+     "id": "sc-erzaehlprofi-08",
+     "typ": "multi",
+     "stufe": 3,
+     "kompetenz": "ueberarbeiten",
+     "frage": "Welche Fassungen vermeiden die Wiederholungen <b>und</b> bleiben in der Ich-Form und im Präteritum?",
+     "vorgabe": "So war es vorher: Ich ging in den dunklen Keller. Dann ging ich zum Regal. Dann sagte ich: „Hier ist es unheimlich.“",
+     "optionen": [
+      {
+       "text": "Ich tappte in den dunklen Keller. Langsam schlich ich zum Regal. Dort flüsterte ich: „Hier ist es unheimlich.“",
+       "richtig": true
+      },
+      {
+       "text": "Vorsichtig stieg ich in den dunklen Keller hinab. Kurz darauf huschte ich zum Regal. Mit zitternder Stimme murmelte ich: „Hier ist es unheimlich.“",
+       "richtig": true
+      },
+      {
+       "text": "Ich ging in den dunklen Keller. Dann ging ich langsam zum Regal. Dann sagte ich leise: „Hier ist es unheimlich.“",
+       "richtig": false
+      },
+      {
+       "text": "Ich schleiche in den dunklen Keller. Langsam tappe ich zum Regal. Dort flüstere ich: „Hier ist es unheimlich.“",
+       "richtig": false
+      },
+      {
+       "text": "Er tappte in den dunklen Keller. Langsam schlich er zum Regal. Dort flüsterte er: „Hier ist es unheimlich.“",
+       "richtig": false
+      }
+     ],
+     "tipp": "Prüfe jede Fassung in drei Schritten: Gibt es noch „ging“, „dann“ oder „sagte“ doppelt? Erzählt ein „ich“? Stehen die Verben außerhalb der wörtlichen Rede im Präteritum?",
+     "erklaerung": "Die beiden richtigen Fassungen nutzen treffende Verben (tappte, schlich, flüsterte, stieg hinab, huschte, murmelte) und wechselnde Satzanfänge. Die anderen wiederholen „ging“ und „dann“, rutschen ins Präsens oder wechseln zu „er“."
+    },
+    {
+     "id": "sc-erzaehlprofi-09",
+     "typ": "markieren",
+     "stufe": 3,
+     "kompetenz": "ueberarbeiten",
+     "frage": "Aylin erzählt in der Ich-Form. An drei Stellen rutscht sie aus der Ich-Form heraus. Tippe diese Sätze an.",
+     "teile": [
+      {
+       "t": "Ich kletterte mit Emir die steile Leiter zum Dachboden hinauf."
+      },
+      {
+       "t": "Man konnte die Hand vor Augen nicht sehen.",
+       "ziel": true
+      },
+      {
+       "t": "Plötzlich klapperte etwas hinter dem Schornstein."
+      },
+      {
+       "t": "Wir lauschten beide mit klopfendem Herzen."
+      },
+      {
+       "t": "Aylin hielt vor Schreck den Atem an.",
+       "ziel": true
+      },
+      {
+       "t": "Emir griff nach meinem Arm."
+      },
+      {
+       "t": "In der Stille hörtest du nur noch dein eigenes Herz pochen.",
+       "ziel": true
+      },
+      {
+       "t": "Es war nur ein loser Fensterladen, der im Wind klapperte."
+      }
+     ],
+     "tipp": "Frage bei jedem Satz: Spricht Aylin hier von sich selbst? Dann muss sie „ich“ sagen – oder „wir“, wenn sie und Emir gemeint sind.",
+     "erklaerung": "Mit „man“, „Aylin“ und „du“ verlässt die Erzählerin die Ich-Form. Richtig wäre: Ich konnte die Hand vor Augen nicht sehen. Ich hielt vor Schreck den Atem an. In der Stille hörte ich nur noch mein eigenes Herz pochen. „Wir“ ist erlaubt, denn damit sind Aylin und Emir gemeint."
+    }
+   ]
+  }
+ ],
+ "auftraege": [
+  {
+   "id": "sa-grusel-dachboden",
+   "titel": "Allein im alten Haus",
+   "textsorte": "Gruselgeschichte",
+   "profil": "grusel",
+   "auftrag": "Fülle zuerst den Schreibplan aus. Lies dann die Einleitung genau und schreibe die Gruselgeschichte in der Ich-Form und im Präteritum weiter: zuerst einen langen, spannenden Hauptteil, danach einen kurzen Schluss. Knüpfe an das Poltern an und steigere die Angst Schritt für Schritt bis zum Schreckmoment. Beschreibe mit allen Sinnen, was du hörst, siehst, riechst und fühlst. Baue die drei Reizwörter sinnvoll ein. Verwende mindestens drei Redewendungen für Angst, eine für Erleichterung und mindestens drei wörtliche Reden. Am Ende löst sich das Geheimnis harmlos und realistisch auf – was hinter dem Poltern steckt, denkst du dir selbst aus. Schreib deine Überschrift in die erste Zeile – sie macht neugierig, verrät aber nichts.",
+   "impuls": "🏠🌙🔦🕯️👣",
+   "einleitung": "An einem stürmischen Abend im November übernachteten mein kleiner Bruder Ben und ich bei Oma und Opa in ihrem alten Bauernhaus am Waldrand. Die beiden waren nur schnell zur Nachbarin nebenan gegangen und hatten versprochen, gleich zurück zu sein. Ben und ich saßen im Wohnzimmer und spielten Karten, während draußen der Wind um das Haus heulte. Auf einmal hörten wir über uns, direkt vom Dachboden, ein dumpfes Poltern.",
+   "reizwoerter": [
+    "flackern",
+    "Taschenlampe",
+    "muffig"
+   ],
+   "ziele": {
+    "angst": 3,
+    "erleichterung": 1,
+    "rede": 3
+   },
+   "minWoerter": 220,
+   "planung": [
+    "Welche Überschrift macht neugierig, ohne die Auflösung zu verraten?",
+    "Was passiert im Hauptteil Schritt für Schritt? Plane mindestens drei Schritte, bei denen die Angst immer größer wird (zum Beispiel: lauschen – die Treppe hinaufsteigen – die Tür zum Dachboden öffnen). Jeder Schritt folgt aus dem vorigen.",
+    "Was hört, sieht, riecht und fühlt die Ich-Figur bei jedem Schritt?",
+    "An welcher Stelle baust du die drei Reizwörter ein, und was sagen oder flüstern die Figuren (mindestens drei wörtliche Reden)?",
+    "Was ist der Höhepunkt – der Schreckmoment, in dem die Angst am größten ist?",
+    "Was steckte wirklich hinter dem Poltern? Wie löst sich der Schreckmoment realistisch und harmlos auf?",
+    "Wie zeigt die Ich-Figur ihre Erleichterung, und wie endet die Geschichte in zwei bis drei kurzen Sätzen?"
+   ],
+   "woerter": [
+    "mir schlug das Herz bis zum Hals",
+    "mir lief ein kalter Schauer über den Rücken",
+    "mir standen die Haare zu Berge",
+    "ich war starr vor Schreck",
+    "meine Knie wurden weich wie Pudding",
+    "ich hielt den Atem an",
+    "mir fiel ein Stein vom Herzen",
+    "ich atmete erleichtert auf",
+    "schlich",
+    "wisperte",
+    "tastete mich vorwärts",
+    "zuckte zusammen",
+    "lauschte",
+    "huschte",
+    "knarzte",
+    "gespenstisch",
+    "staubig",
+    "pechschwarz",
+    "unheimlich",
+    "eisig",
+    "gedämpft",
+    "schummrig",
+    "verstaubt",
+    "auf einmal",
+    "im selben Augenblick",
+    "langsam, ganz langsam"
+   ],
+   "checkliste": [
+    "Meine Überschrift passt, macht neugierig und verrät die Auflösung nicht.",
+    "Ich habe alle drei Reizwörter sinnvoll in die Geschichte eingebaut.",
+    "Meine Geschichte knüpft an die Einleitung an: Ich erzähle, was es mit dem Poltern auf sich hat, und jeder Schritt folgt logisch aus dem vorigen.",
+    "Mein Hauptteil ist der längste Teil. Die Angst steigt Schritt für Schritt bis zum Höhepunkt.",
+    "Ich beschreibe mit allen Sinnen, was ich höre, sehe, rieche und fühle, und verwende Gruselzutaten wie Dunkelheit, seltsame Geräusche, Schatten oder Stille.",
+    "Ich verwende mindestens drei Redewendungen für Angst und eine für Erleichterung.",
+    "Ich habe mindestens drei wörtliche Reden mit Anführungszeichen, Redebegleitsatz und richtigen Satzzeichen geschrieben.",
+    "Der Schreckmoment löst sich realistisch und harmlos auf, und man spürt meine Erleichterung.",
+    "Mein Schluss ist kurz – deutlich kürzer als der Hauptteil.",
+    "Ich erzähle durchgehend in der Ich-Form und im Präteritum.",
+    "Meine Satzanfänge sind abwechslungsreich, und ich verwende treffende Verben und Adjektive.",
+    "Ich habe meinen Text Satz für Satz auf Rechtschreibfehler geprüft."
+   ]
+  },
+  {
+   "id": "sa-grusel-schullandheim",
+   "titel": "Nachts im Schullandheim",
+   "textsorte": "Gruselgeschichte",
+   "profil": "grusel",
+   "auftrag": "Fülle zuerst den Schreibplan aus. Diese Geschichte ist die Profi-Stufe: Lies die Einleitung genau und schreibe die Gruselgeschichte in der Ich-Form und im Präteritum weiter: zuerst einen langen, spannenden Hauptteil, danach einen kurzen Schluss. Knüpfe an das Schlurfen an. Lass die Spannung zweimal kurz sinken (ein falscher Alarm, ein Moment der Stille) und danach noch stärker steigen, bis zum Schreckmoment. Beschreibe mit allen Sinnen, was du hörst, siehst, riechst und fühlst. Baue die drei Reizwörter sinnvoll ein. Verwende mindestens vier Redewendungen für Angst, eine für Erleichterung und mindestens drei wörtliche Reden. Am Ende löst sich das Geheimnis harmlos und realistisch auf – wer oder was auf dem Flur war, denkst du dir selbst aus. Schreib deine Überschrift in die erste Zeile – sie macht neugierig, verrät aber nichts.",
+   "impuls": "🌙🛏️🚪👣🔦",
+   "einleitung": "In der letzten Nacht unserer Schullandheimwoche im Bayerischen Wald lag ich mit fünf anderen Kindern aus meiner Klasse in unserem Zimmer im zweiten Stock. Es war schon weit nach Mitternacht, und alle anderen schliefen tief und fest. Nur ich konnte nicht einschlafen, weil mir die Nachtwanderung noch im Kopf herumging. Da hörte ich draußen auf dem dunklen Flur ein seltsames Schlurfen, das langsam näher kam.",
+   "reizwoerter": [
+    "rascheln",
+    "Vorhang",
+    "düster"
+   ],
+   "ziele": {
+    "angst": 4,
+    "erleichterung": 1,
+    "rede": 3
+   },
+   "minWoerter": 260,
+   "planung": [
+    "Welche Überschrift macht neugierig, ohne die Auflösung zu verraten?",
+    "Was passiert im Hauptteil Schritt für Schritt? Plane mindestens vier Schritte (zum Beispiel: lauschen – ein Kind wecken – zur Zimmertür schleichen – auf den Flur spähen). Jeder Schritt folgt aus dem vorigen.",
+    "Wo sinkt die Spannung zweimal kurz (falscher Alarm, plötzliche Stille), und wie steigt sie danach noch stärker an?",
+    "Was hört, sieht, riecht und fühlt die Ich-Figur bei jedem Schritt?",
+    "An welcher Stelle baust du die drei Reizwörter ein, und was sagen oder flüstern die Figuren (mindestens drei wörtliche Reden)?",
+    "Was ist der Höhepunkt? Und was steckte wirklich hinter dem Schlurfen – wie löst sich alles realistisch und harmlos auf?",
+    "Wie zeigt die Ich-Figur ihre Erleichterung, und wie endet die Geschichte in zwei bis drei kurzen Sätzen?"
+   ],
+   "woerter": [
+    "ich bekam eine Gänsehaut",
+    "mir blieb fast das Herz stehen",
+    "ich zitterte wie Espenlaub",
+    "mir wurde heiß und kalt zugleich",
+    "ich war wie angewurzelt",
+    "mir stand der kalte Schweiß auf der Stirn",
+    "ich hielt den Atem an",
+    "mir fiel ein Stein vom Herzen",
+    "meine Angst war wie weggeblasen",
+    "Puh!",
+    "flüsterte",
+    "schlurfte",
+    "kroch",
+    "spähte",
+    "erstarrte",
+    "presste mich an die Wand",
+    "horchte",
+    "gespenstisch",
+    "schattenhaft",
+    "totenstill",
+    "eisig",
+    "gedämpft",
+    "schummrig",
+    "fahl",
+    "plötzlich",
+    "in diesem Moment",
+    "Schritt für Schritt"
+   ],
+   "checkliste": [
+    "Meine Überschrift passt, macht neugierig und verrät die Auflösung nicht.",
+    "Ich habe alle drei Reizwörter sinnvoll in die Geschichte eingebaut.",
+    "Meine Geschichte knüpft an die Einleitung an: Ich erzähle, was es mit dem Schlurfen auf sich hat, und jeder Schritt folgt logisch aus dem vorigen.",
+    "Mein Hauptteil ist der längste Teil. Die Angst steigt Schritt für Schritt bis zum Höhepunkt.",
+    "Die Spannung sinkt zweimal kurz und steigt danach noch stärker an.",
+    "Ich beschreibe mit allen Sinnen, was ich höre, sehe, rieche und fühle, und verwende Gruselzutaten wie Dunkelheit, seltsame Geräusche, Schatten oder Stille.",
+    "Ich verwende mindestens vier Redewendungen für Angst und eine für Erleichterung.",
+    "Ich habe mindestens drei wörtliche Reden mit Anführungszeichen, Redebegleitsatz und richtigen Satzzeichen geschrieben.",
+    "Der Schreckmoment löst sich realistisch und harmlos auf, und man spürt meine Erleichterung.",
+    "Mein Schluss ist kurz – deutlich kürzer als der Hauptteil.",
+    "Ich erzähle durchgehend in der Ich-Form und im Präteritum.",
+    "Meine Satzanfänge sind abwechslungsreich, und ich verwende treffende Verben und Adjektive.",
+    "Ich habe meinen Text Satz für Satz auf Rechtschreibfehler geprüft."
+   ]
+  }
+ ]
+}

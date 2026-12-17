@@ -15,9 +15,9 @@ Anmeldung und ohne externe Server.
 | **Digital-Labor** | 5 Fälle mit simulierten, anklickbaren Internetseiten (Suchmaschine, Website mit Menü, Klassenchat und soziales Netzwerk, E-Mail-Postfach, Wetter- und Fahrplan-App), 20 Fragen zu den Kompetenzen *finden, navigieren, verknüpfen, bewerten* | BYLET-D, LehrplanPLUS Lernbereich 2 |
 | **Lese-Labor** | 6 Texte (Sachtext, Erzählung, Gedicht, Sachtext mit Tabelle, Anleitung, Meinungsartikel) mit je 5 Fragen, dazu 2 **Geschichten in vier Abschnitten** mit je 20 Fragen (BYLET-V-Probe) | BYLET-V, Lernbereich 2 |
 | **Lese-Tempo** | **Blitz-Lesen** (114 Wörter, 59 Sätze, 7 + 6 Stufen) und Satz-Check mit 90 Sätzen „stimmt / stimmt nicht“ auf Zeit | BYLET-F |
-| **Rechtschreib-Labor** | 8 Themen zu den Strategien *mitsprechen, nachdenken, merken* und zur Zeichensetzung, plus Hör- und Blitz-Diktat | Lernbereich 3 |
+| **Rechtschreib-Labor** | 8 Themen zu den Strategien *mitsprechen, nachdenken, merken* und zur Zeichensetzung, plus Hör- und Blitz-Diktat (5 Diktate, u. a. ein Grusel-Diktat mit typischen Fehlerwörtern) | Lernbereich 3 |
 | **Grammatik-Labor** | 8 Themen: Wortarten, Wortbildung, Zeitformen, Satzglieder, die vier Fälle | Lernbereich 4 |
-| **Schreib-Werkstatt** | 6 Themen zu Planen, Formulieren und Überarbeiten, 4 Schreibaufträge mit automatischem Schreib-Check | Lernbereich 3 |
+| **Schreib-Werkstatt** | 10 Themen zu Planen, Formulieren und Überarbeiten – darunter *Spannung bis zum Höhepunkt*, *Mit allen Sinnen*, *Angst und Erleichterung zeigen*, *Treffende Wörter, Präteritum und Ich-Form* –, 6 Schreibaufträge mit automatischem Schreib-Check; zwei Gruselgeschichten mit vorgegebener Einleitung und Reizwörtern, geprüft nach den Punkten eines typischen Bewertungsbogens (Reizwörter, ≥ 3 Angst-Redewendungen, Erleichterung, ≥ 3 wörtliche Reden, Sinne, Gruselzutaten, Hauptteil länger als Schluss, Präteritum, Ich-Form, treffende Verben) | Lernbereich 3 |
 
 ### BYLES-Fahrplan (nach der Elterninformation zu BYLES 2026/27)
 
