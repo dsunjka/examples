@@ -3,7 +3,7 @@ const SPEICHER_KEY = 'lese-labor-profi:v1';
 const EINST_STANDARD = {
   zeitDigital: 40, zeitLesen: 30, zeitTest: 20, zeitGross: 45, timerZeigen: true,
   schrift: 'normal', weit: false, ruhig: false, thema: 'auto', effekte: 'voll', toene: false,
-  stimme: '', sprechTempo: 0.85, tempoDauer: 180, blitzSek: 3,
+  stimme: '', sprechTempo: 0.85, tempoDauer: 180, blitzSek: 3, spielLimit: 20,
 };
 const AVATARE = ['🦊', '🦉', '🐢', '🐙', '🦔', '🐝', '🐧', '🦁', '🐼', '🐸', '🦄', '🐳'];
 const INTERVALLE = [0, 864e5, 2 * 864e5, 4 * 864e5, 8 * 864e5, 16 * 864e5];
@@ -58,6 +58,8 @@ function bereinigeProfil(p, { mitLaufend = false } = {}) {
   n.tempo = alleTempo.slice(-60);
   n.blitz = (Array.isArray(p.blitz) ? p.blitz : []).filter(istObj).slice(-60).map((x) => ({ datum: zahl(x.datum), w: zahl(x.w, 7), s: zahl(x.s, 6), richtig: zahl(x.richtig, 100), gesamt: zahl(x.gesamt, 100) }));
   n.geaendert = zahl(p.geaendert);
+  if (istObj(p.spielzeit)) n.spielzeit = { sek: zahl(p.spielzeit.sek, 2700), heute: zahl(p.spielzeit.heute, 2700), tag: typeof p.spielzeit.tag === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(p.spielzeit.tag) ? p.spielzeit.tag : '' };
+  if (typeof p.spielstand === 'string' && p.spielstand.length < 60000) { try { if (istObj(JSON.parse(p.spielstand))) n.spielstand = p.spielstand; } catch (e) { /* kaputter Spielstand */ } }
   n.byles = {};
   if (istObj(p.byles)) for (const k of ['p', 'f', 'v', 'd']) if (p.byles[k]) n.byles[k] = zahl(p.byles[k]);
   n.grossZaehler = Number.isFinite(Number(p.grossZaehler)) && p.grossZaehler != null ? zahl(p.grossZaehler, 1e6) : n.pruefungen.filter((x) => x.art === 'gross').length;
@@ -81,7 +83,7 @@ const EINST_ERLAUBT = {
   zeitDigital: [30, 40, 50, 60, 0], zeitLesen: [20, 30, 40, 0], zeitTest: [15, 20, 30, 0], zeitGross: [30, 45, 60, 0], timerZeigen: [true, false],
   schrift: ['normal', 'gross', 'sehrgross'], weit: [true, false], ruhig: [true, false], thema: ['auto', 'light', 'dark'],
   effekte: ['voll', 'sanft', 'aus'], toene: [true, false],
-  sprechTempo: [0.7, 0.85, 1], tempoDauer: [60, 120, 180], blitzSek: [2, 3, 5],
+  sprechTempo: [0.7, 0.85, 1], tempoDauer: [60, 120, 180], blitzSek: [2, 3, 5], spielLimit: [0, 10, 20, 30, 45],
 };
 function pruefeEinstellungen(e) {
   const out = { ...EINST_STANDARD };
@@ -176,6 +178,8 @@ function notiereErgebnis(id, status, { sauber = false } = {}) {
   let punkte = 1;
   if (status === 'richtig') {
     r.ok++;
+    // Sternenzeit nur, solange die Aufgabe noch gelernt wird (nicht für längst Gekonntes)
+    if ((r.b || 0) < 3) { try { spielzeitDazu(sauber ? STERNENZEIT.aufgabe : STERNENZEIT.aufgabeHilfe); } catch (e) { /* egal */ } }
     if (sauber) { r.l = 'r'; r.b = Math.min(5, (r.b || 0) + 1); punkte = 10; if (warFehler) p.fehlerBehoben++; }
     else { r.l = 'h'; r.b = Math.max(1, r.b || 0); punkte = 5; }
   } else {

@@ -123,6 +123,9 @@ document.addEventListener('click', async (ev) => {
     /* Tempo */
     case 'tempo-start': tempoStart(); return;
     case 'blitz-start': blitzStart(); return;
+    case 'spiel-start': spielStart(); return;
+    case 'spiel-info': spielInfo(); return;
+    case 'spiel-ende': spielStoppen(); SPIEL = null; zeige('start'); return;
     case 'blitz-uebung': blitzUebung(); return;
     case 'blitz-los': blitzLos(); return;
     case 'blitz-wahl': blitzWahl(Number(ds.i)); return;
@@ -203,7 +206,7 @@ document.addEventListener('change', (ev) => {
     try { syncEinstellungGeaendert(); } catch (e) { /* egal */ }
     const k = el.getAttribute('data-einst');
     let v = el.type === 'checkbox' ? el.checked : el.value;
-    if (['zeitDigital', 'zeitLesen', 'zeitTest', 'zeitGross', 'tempoDauer', 'blitzSek', 'sprechTempo'].includes(k)) v = Number(v);
+    if (['zeitDigital', 'zeitLesen', 'zeitTest', 'zeitGross', 'tempoDauer', 'blitzSek', 'sprechTempo', 'spielLimit'].includes(k)) v = Number(v);
     E()[k] = v; speichern(); wendeEinstellungenAn();
     return;
   }
@@ -277,6 +280,7 @@ window.addEventListener('popstate', async () => {
   if (n === 'sitzung' && SITZ) { const ok = await sitzungBeenden(); if (ok === false) zurueckLegen(); return; }
   if (n === 'tempo-lauf') { tempoStopp(); TEMPO = null; zeige('tempo'); return; }
   if (n === 'blitz-lauf') { blitzAbbruch(); return; }
+  if (n === 'spiel') { spielStoppen(); SPIEL = null; zeige('start'); return; }
   if (n === 'daumen') {
     if (DAUMEN && !DAUMEN.fertig && DAUMEN.i > 0) { DAUMEN.i--; try { history.pushState({ lese: n }, '', '#byles'); verlaufGesetzt = true; } catch (e) { /* egal */ } render(); daumenFokus(); } else zeige('byles');
     return;
@@ -286,7 +290,7 @@ window.addEventListener('popstate', async () => {
 window.addEventListener('hashchange', () => {
   const h = location.hash.slice(1);
   if (!HASH_ANSICHTEN.has(h) || h === ANSICHT.name) return;
-  if (['sitzung', 'tempo-lauf', 'blitz-lauf', 'daumen'].includes(ANSICHT.name)) return;
+  if (['sitzung', 'tempo-lauf', 'blitz-lauf', 'daumen', 'spiel'].includes(ANSICHT.name)) return;
   zeige(h);
 });
 

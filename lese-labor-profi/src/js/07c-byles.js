@@ -260,7 +260,7 @@ function blitzFertig() {
   const eintrag = blitzEintrag();
   // Station zählt, sobald beide Teile durchgespielt sind – auch Stufe 0 ist ein ehrlicher Versuch
   const gezaehlt = true;
-  if (p) { if (gezaehlt) bylesMerke('f'); punkteDazu((eintrag.w + eintrag.s) * 3); merkeTag(); }
+  if (p) { if (gezaehlt) bylesMerke('f'); punkteDazu((eintrag.w + eintrag.s) * 3); spielzeitDazu(STERNENZEIT.blitz, 'Blitz-Lesen'); merkeTag(); }
   blitzSichern();
   const fehler = BLITZ.fehlerListe.slice(0, 12), herkunft = BLITZ.herkunft;
   BLITZ = null;

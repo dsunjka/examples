@@ -313,6 +313,7 @@ function missionPruefen() {
   if (!p || !p.mission || p.mission.erledigt.length < p.mission.ids.length || p.missionGeschafft === p.mission.datum) return;
   p.missionGeschafft = p.mission.datum;
   punkteDazu(30);
+  spielzeitDazu(STERNENZEIT.mission, 'Tagesmission geschafft');
   if (SITZ && SITZ.art === 'mission') SITZ.punkte += 30;
   speichern();
   feiern(() => { zeigeAbzeichen({ sym: '🎁', name: 'Mission geschafft!', text: '+30 Laborpunkte – morgen wartet eine neue Mission.' }, 'Tagesmission'); sternenregen(50); ton('fanfare'); }, 3100, 400);

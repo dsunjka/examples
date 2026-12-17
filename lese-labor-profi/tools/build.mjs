@@ -63,7 +63,12 @@ const schriftCSS = existsSync(schriftDatei)
 const css = lies(src('styles.css')).replace('/*@SCHRIFT@*/', schriftCSS);
 const kopf = lies(src('kopf.html')).trim();
 const koerper = lies(src('koerper.html')).trim();
-const skripte = `<script>window.LL_INHALT=${sicherJSON};</script>\n<script>\n(function(){'use strict';\n${js}\n})();\n</script>`;
+// Spiel „Sternentasten“ (eigenes Artefakt der Familie), als Belohnung eingebettet; Schrift statt Google Fonts eingebettet.
+const spielDatei = src('spiel/sternentasten.html');
+const spielSchrift = existsSync(schriftDatei) ? `<style>@font-face { font-family: "Grandstander"; font-weight: 300 900; src: url(data:font/woff2;base64,${readFileSync(schriftDatei).toString('base64')}) format("woff2"); }</style>` : '';
+const spielHTML = existsSync(spielDatei) ? lies(spielDatei).replace('<!-- Lese-Labor PROFI: Die Schrift wird beim Bauen eingebettet (keine externen Quellen). -->', spielSchrift) : '';
+const spielJSON = JSON.stringify(spielHTML).replace(/<!--/g, '<\\!--').replace(/<\//g, '<\\/').replace(/\u2028/g, '\\u2028').replace(/\u2029/g, '\\u2029');
+const skripte = `<script>window.LL_INHALT=${sicherJSON};window.LL_SPIEL=${spielJSON};</script>\n<script>\n(function(){'use strict';\n${js}\n})();\n</script>`;
 
 const fragment = `${kopf}\n<style>\n${css}\n</style>\n${koerper}\n${skripte}\n`;
 const iconPng = existsSync(src('icon-180.png')) ? readFileSync(src('icon-180.png')).toString('base64') : '';

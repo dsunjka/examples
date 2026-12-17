@@ -19,6 +19,16 @@ Anmeldung und ohne externe Server.
 | **Grammatik-Labor** | 8 Themen: Wortarten, Wortbildung, Zeitformen, Satzglieder, die vier Fälle | Lernbereich 4 |
 | **Schreib-Werkstatt** | 10 Themen zu Planen, Formulieren und Überarbeiten – darunter *Spannung bis zum Höhepunkt*, *Mit allen Sinnen*, *Angst und Erleichterung zeigen*, *Treffende Wörter, Präteritum und Ich-Form* –, 6 Schreibaufträge mit automatischem Schreib-Check; zwei Gruselgeschichten mit vorgegebener Einleitung und Reizwörtern, geprüft nach den Punkten eines typischen Bewertungsbogens (Reizwörter, ≥ 3 Angst-Redewendungen, Erleichterung, ≥ 3 wörtliche Reden, Sinne, Gruselzutaten, Hauptteil länger als Schluss, Präteritum, Ich-Form, treffende Verben) | Lernbereich 3 |
 
+### Sternenzeit: Spielen als Belohnung
+
+Das Rhythmusspiel **Sternentasten** (eigenes Spiel, `src/spiel/sternentasten.html`, gemeinfreie und selbst
+komponierte Lieder) ist eingebaut – als Belohnung für Lernen. Sternenzeit gibt es für neu gelernte Aufgaben
+(30 s, mit Hilfe 15 s), Diktat (2 Min ab 8 richtigen Wörtern), Blitz-Lesen (3 Min), Tagesmission (5 Min)
+und vor allem für eine fertige Geschichte (10 Min) – also dort, wo am meisten Übung nötig ist. Tageslimit
+und Guthaben stellen Eltern im Erwachsenen-Bereich ein (10/20/30/45 Min oder aus). Die Zeit läuft nur bei
+offenem Spiel; ein angefangenes Lied darf zu Ende gespielt werden. Spielstand und Sternenzeit hängen am
+Profil und werden mit synchronisiert.
+
 ### BYLES-Fahrplan (nach der Elterninformation zu BYLES 2026/27)
 
 Die Elterninformation der Universität Regensburg beschreibt die vier BYLES-Module der
@@ -106,6 +116,7 @@ node tools/build.mjs                    # baut dist/lese-labor-profi.html und di
 node tests/funktionstest.mjs            # klickt alle Funktionen in iPad-Emulation durch (Playwright)
 node tests/regressionstest.mjs          # Regressionstests: Sicherheit, Speichern, Effekte, Handy-Layout
 node tests/synctest.mjs                 # geräteübergreifendes Speichern mit zwei simulierten Geräten
+node tests/spieltest.mjs                # Sternenzeit verdienen und Sternentasten spielen
 node tools/build.mjs --mit-test         # Testbuild mit Mini-Testdaten nach tests/build/
 ```
 

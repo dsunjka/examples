@@ -238,7 +238,7 @@ function diktatWeiter() {
     D.phase = 'ende';
     const ok = D.ergebnisse.filter((x) => x.ok).length;
     const p = P();
-    if (p && D.id !== '__fehler') { const alt = p.diktate[D.id]; p.diktate[D.id] = { best: Math.max(ok, alt ? alt.best : 0), letzte: ok, datum: Date.now() }; speichern(true); }
+    if (p && D.id !== '__fehler') { const alt = p.diktate[D.id]; p.diktate[D.id] = { best: Math.max(ok, alt ? alt.best : 0), letzte: ok, datum: Date.now() }; if (ok >= 8) spielzeitDazu(STERNENZEIT.diktat, 'Diktat'); speichern(true); }
     pruefeAbzeichen();
     zeige('diktat'); return;
   }
@@ -458,7 +458,7 @@ function schreibFertig() {
   if (n < Math.round(a.minWoerter * 0.6)) { toast(`Dein Text ist noch sehr kurz (${n} Wörter). Schreib noch ein bisschen weiter!`, 3400); return; }
   const neu = !st.fertig;
   st.fertig = true; st.fertigDatum = Date.now();
-  if (neu) punkteDazu(40);
+  if (neu) { punkteDazu(40); spielzeitDazu(n >= a.minWoerter ? STERNENZEIT.schreiben : STERNENZEIT.schreibenKurz, 'Geschichte fertig'); }
   merkeTag(); speichern(true);
   pruefeAbzeichen();
   if (neu) { sternenregen(36); ton('fanfare'); }

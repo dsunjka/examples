@@ -3,13 +3,14 @@ let ANSICHT = { name: 'start', param: null };
 const HASH_ANSICHTEN = new Set(['start', 'digital', 'lesen', 'tempo', 'rechtschreibung', 'grammatik', 'schreiben', 'fortschritt', 'erwachsene', 'info', 'profile', 'byles']);
 let erwachseneOffen = false;
 
-const VERLAUF_ANSICHTEN = new Set(['sitzung', 'tempo-lauf', 'diktat', 'blitz-lauf', 'daumen']);
+const VERLAUF_ANSICHTEN = new Set(['sitzung', 'tempo-lauf', 'diktat', 'blitz-lauf', 'daumen', 'spiel']);
 let verlaufGesetzt = false;
 function zeige(name, param = null) {
   const alt = ANSICHT.name;
   if (alt === 'sitzung' && name !== 'sitzung') stoppeUhr();
   if (alt === 'tempo-lauf' && name !== 'tempo-lauf') tempoStopp();
   if (alt === 'blitz-lauf' && name !== 'blitz-lauf') { blitzStopp(); bildschirmWach(false); }
+  if (alt === 'spiel' && name !== 'spiel') { spielStoppen(); SPIEL = null; }
   if (alt === 'schreibauftrag') schreibVerlassen();
   if (alt === 'diktat' && name !== 'diktat') diktatVerlassen();
   if (!['erwachsene', 'info'].includes(name)) erwachseneOffen = false;
@@ -33,16 +34,17 @@ function render() {
   const app = $('#app');
   if (!P() && !['profile', 'info', 'erwachsene'].includes(ANSICHT.name)) ANSICHT = { name: 'profile', param: null };
   const n = ANSICHT.name;
-  document.documentElement.classList.toggle('in-sitzung', (n === 'sitzung' && !!SITZ) || n === 'tempo-lauf' || n === 'blitz-lauf');
+  document.documentElement.classList.toggle('in-sitzung', (n === 'sitzung' && !!SITZ) || n === 'tempo-lauf' || n === 'blitz-lauf' || n === 'spiel');
   if (n === 'sitzung') { if (SITZ) { renderSitzung(); window.scrollTo(0, 0); return; } ANSICHT = { name: 'start', param: null }; }
   if (n === 'tempo-lauf') { renderTempoLauf(); return; }
+  if (n === 'spiel') { letzteAnsicht = n; renderSpiel(); window.scrollTo(0, 0); return; }
   if (n === 'blitz-lauf') { letzteAnsicht = n; renderBlitzLauf(); window.scrollTo(0, 0); return; }
   const views = {
     profile: viewProfile, start: viewStart, digital: () => viewModul('digital'), lesen: () => viewModul('lesen'),
     rechtschreibung: () => viewModul('rechtschreibung'), grammatik: () => viewModul('grammatik'), schreiben: () => viewModul('schreiben'),
     tempo: viewTempo, 'pruefung-start': viewPruefungStart, ergebnis: viewErgebnis, zusammenfassung: viewZusammenfassung,
     fortschritt: viewFortschritt, erwachsene: viewErwachsene, info: viewInfo, diktat: viewDiktat, schreibauftrag: viewSchreibauftrag,
-    'tempo-ergebnis': viewTempoErgebnis, byles: viewByles, daumen: viewDaumen, 'blitz-ergebnis': viewBlitzErgebnis,
+    'tempo-ergebnis': viewTempoErgebnis, byles: viewByles, daumen: viewDaumen, 'blitz-ergebnis': viewBlitzErgebnis, 'spiel-ende': viewSpielEnde,
   };
   const f = views[ANSICHT.name] || viewStart;
   const { titel = '', html = '', schmal = false } = f(ANSICHT.param) || {};
@@ -170,6 +172,7 @@ function viewStart() {
           <div><span class="boss-label">BOSS-LEVEL</span><h3>BYLET-D-Prüfung</h3><p class="klein leise">${REG.module.digital.gruppen.length} Fälle · ${REG.module.digital.items.length} Fragen · ${E().zeitDigital ? E().zeitDigital + ' Minuten' : 'ohne Zeitlimit'}${besteBylet != null ? ` · Bestwert ${besteBylet}/${REG.module.digital.items.length}` : ''}</p></div>
           <button type="button" class="knopf knopf-signal" data-act="pruef-intro" data-art="digital">Prüfung</button></div>` : ''}
         ${fahrplanBand()}
+        ${sternenzeitBand()}
         <div class="labore">${karten}</div>
         <div class="schnell-liste">
           <button type="button" class="schnell" data-act="fehler-kiste" ${kiste ? '' : 'disabled'}><b>${icon('kiste', '')} Fehler-Kiste ${kiste ? `<span class="zahl-blase">${kiste}</span>` : ''}</b><span>${kiste ? 'Übe die Aufgaben, die noch nicht geklappt haben.' : 'Leer – super!'}</span></button>
@@ -411,6 +414,7 @@ function viewErwachsene() {
       </section>
       <section class="karte" style="display:grid;gap:14px"><h2 style="font-size:1.2rem">Darstellung & Vorlesen</h2>
         <div class="feld"><label for="schrift">Schriftgröße</label>${sel('schrift', ['normal', 'gross', 'sehrgross'], e.schrift, (w) => ({ normal: 'Normal', gross: 'Groß', sehrgross: 'Sehr groß' })[w])}</div>
+        <div class="feld"><label for="spielLimit">Sternentasten: Spielzeit, die man pro Tag durch Lernen verdienen kann</label>${sel('spielLimit', [0, 10, 20, 30, 45], e.spielLimit, (w) => (w ? w + ' Minuten' : 'aus (kein Spiel)'))}</div>
         <div class="feld"><label for="effekte">Effekte und Animationen</label>${sel('effekte', ['voll', 'sanft', 'aus'], e.effekte, (w) => ({ voll: 'Volle Pracht (Glitzer, Sternschnuppen)', sanft: 'Sanft (wenig Bewegung)', aus: 'Aus (ganz ruhig)' })[w])}</div>
         ${schalter('toene', 'Töne bei richtigen Antworten und Level-up', e.toene)}
         ${schalter('weit', 'Weiter Zeilenabstand in Lesetexten (Lesehilfe)', e.weit)}
@@ -487,6 +491,8 @@ function viewInfo() {
         <tr><td>Schreib-Werkstatt</td><td>Lernbereich 3: Texte planen, schreiben und überarbeiten</td></tr></tbody></table></div>
       <h2 style="font-size:1.15rem">So übt Ihr Kind sinnvoll</h2>
       <ul style="margin:0;padding-left:20px;display:grid;gap:4px"><li>Lieber 10–15 Minuten täglich als einmal lange. Die Tagesmission ist dafür gemacht.</li><li>Erst im <b>Training</b> üben (mit Tipps und Erklärungen), dann die <b>Prüfung</b> machen.</li><li>Die <b>Fehler-Kiste</b> sammelt alles, was noch nicht geklappt hat.</li><li>Sprechen Sie mit Ihrem Kind über die digitalen Fälle: Werbung, Kettenbriefe, Betrugsmails und persönliche Daten.</li><li>Im Diktat und in der Schreib-Werkstatt sind Autokorrektur und Rechtschreibprüfung ausgeschaltet.</li></ul>
+      <h2 style="font-size:1.15rem">Sternenzeit: Spielen als Belohnung</h2>
+      <p>Das Rhythmusspiel <b>Sternentasten</b> ist eingebaut, aber nicht frei verfügbar: Spielzeit („Sternenzeit“) verdient Ihr Kind durch Lernen – am meisten mit einer fertigen Geschichte in der Schreib-Werkstatt (+10 Min), der Tagesmission (+5 Min), Blitz-Lesen (+3 Min) und Diktaten (+2 Min); jede neu gelernte Aufgabe bringt 30 Sekunden, längst Gekonntes nichts mehr. Wie viel pro Tag verdient werden kann (Standard 20 Minuten, auch „aus“), stellen Sie im Bereich „Für Erwachsene“ ein. Die Zeit läuft nur, solange das Spiel offen ist; ein angefangenes Lied darf zu Ende gespielt werden.</p>
       <h2 style="font-size:1.15rem">Datenschutz</h2>
       <p>Keine Registrierung, keine Werbung, keine Tracker, keine Cookies, keine externen Schriften oder Server. Namen und Lernfortschritt werden im Speicher dieses Browsers (localStorage) abgelegt. Öffnen Sie die App über claude.ai, wird der Stand zusätzlich im privaten Speicher Ihres claude.ai-Kontos gesichert, damit er auf allen Ihren Geräten gleich ist; diesen Bereich kann niemand sonst lesen, auch nicht der Besitzer der Seite. Die eigenständige Datei überträgt nichts. Löschen und Sichern können Sie im Bereich „Für Erwachsene“. Die Vorlesefunktion im Diktat nutzt die Sprachausgabe des Geräts.</p>
       <div class="aktionen"><button type="button" class="knopf" data-nav="start">Zurück zum Labor</button></div></section>`,
