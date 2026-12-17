@@ -57,6 +57,7 @@ function bereinigeProfil(p, { mitLaufend = false } = {}) {
   n.tempoRekord = Math.max(zahl(p.tempoRekord, 1000), 0, ...alleTempo.map((t) => Math.max(0, t.richtig - t.falsch)));
   n.tempo = alleTempo.slice(-60);
   n.blitz = (Array.isArray(p.blitz) ? p.blitz : []).filter(istObj).slice(-60).map((x) => ({ datum: zahl(x.datum), w: zahl(x.w, 7), s: zahl(x.s, 6), richtig: zahl(x.richtig, 100), gesamt: zahl(x.gesamt, 100) }));
+  n.geaendert = zahl(p.geaendert);
   n.byles = {};
   if (istObj(p.byles)) for (const k of ['p', 'f', 'v', 'd']) if (p.byles[k]) n.byles[k] = zahl(p.byles[k]);
   n.grossZaehler = Number.isFinite(Number(p.grossZaehler)) && p.grossZaehler != null ? zahl(p.grossZaehler, 1e6) : n.pruefungen.filter((x) => x.art === 'gross').length;
@@ -108,6 +109,7 @@ function speichern(sofort = false) {
     catch (e) { speicherOk = false; }
   };
   if (sofort) los(); else speicherTimer = setTimeout(los, 250);
+  try { syncPlanen(); } catch (e) { /* Online-Abgleich ist optional */ }
 }
 /** Offene Eingaben übernehmen und nur dann schreiben, wenn dieser Tab etwas geändert hat. */
 function allesSichern() {
@@ -156,6 +158,7 @@ function neuesProfil(name, avatar) {
 }
 function profilLoeschen(id) {
   delete DB.profile[id];
+  try { syncGeloescht(id); } catch (e) { /* egal */ }
   if (DB.aktivesProfil === id) DB.aktivesProfil = Object.keys(DB.profile)[0] || null;
   speichern(true);
 }

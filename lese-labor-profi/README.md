@@ -85,8 +85,13 @@ Die fertige App ist **eine einzige Datei**: `dist/lese-labor-profi.html`.
 ## Datenschutz
 
 Keine Registrierung, keine Werbung, keine Tracker, keine Cookies, keine externen Schriften oder
-Bibliotheken. Spitznamen und Lernfortschritt liegen ausschließlich im `localStorage` des Browsers
+Bibliotheken. Spitznamen und Lernfortschritt liegen im `localStorage` des Browsers
 auf dem Gerät. Im Diktat wird die Sprachausgabe des Geräts genutzt.
+
+**Geräteübergreifend:** Wird die App über claude.ai geöffnet (Artifact), gleicht sie Profile, Fortschritt und
+Einstellungen mit dem privaten Speicher des angemeldeten claude.ai-Kontos ab (`data/users/<id>/…`, für niemanden
+sonst lesbar, auch nicht für den Besitzer der Seite). Jedes Gerät mit demselben Konto sieht denselben Stand; pro
+Profil gewinnt die neueste Änderung. Die eigenständige HTML-Datei bleibt rein lokal (Sichern per Code oder Datei).
 
 ## Eigene Aufgaben einsetzen
 
@@ -100,6 +105,7 @@ Internetseiten. Eigene Fälle oder Fragen ersetzen einfach die passende Datei, d
 node tools/build.mjs                    # baut dist/lese-labor-profi.html und dist/artifact.html, prüft alle Inhalte
 node tests/funktionstest.mjs            # klickt alle Funktionen in iPad-Emulation durch (Playwright)
 node tests/regressionstest.mjs          # Regressionstests: Sicherheit, Speichern, Effekte, Handy-Layout
+node tests/synctest.mjs                 # geräteübergreifendes Speichern mit zwei simulierten Geräten
 node tools/build.mjs --mit-test         # Testbuild mit Mini-Testdaten nach tests/build/
 ```
 

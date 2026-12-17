@@ -429,6 +429,7 @@ function viewErwachsene() {
         <button type="button" class="knopf knopf-zweit knopf-klein" data-nav="profile">Neues Profil</button>
       </section>
       <section class="karte" style="display:grid;gap:14px"><h2 style="font-size:1.2rem">Fortschritt sichern</h2>
+        ${syncStatusHTML()}
         <p class="klein leise">Der Fortschritt liegt nur in diesem Browser. Safari kann gespeicherte Daten von Websites löschen, die einige Tage nicht geöffnet wurden. Eine App auf dem Home-Bildschirm hat außerdem einen eigenen, getrennten Speicher. Sichern Sie den Fortschritt deshalb regelmäßig, z. B. vor den Ferien.</p>
         ${!speicherOk ? '<p class="banner">⚠️ Dieser Browser kann gerade nicht speichern (Speicher voll oder privater Modus).</p>' : ''}
         <p class="klein" id="letzte-sicherung"><b>Letzte Sicherung:</b> ${DB.letzteSicherung ? datumLesbar(DB.letzteSicherung) : 'noch nie'}</p>
@@ -487,7 +488,7 @@ function viewInfo() {
       <h2 style="font-size:1.15rem">So übt Ihr Kind sinnvoll</h2>
       <ul style="margin:0;padding-left:20px;display:grid;gap:4px"><li>Lieber 10–15 Minuten täglich als einmal lange. Die Tagesmission ist dafür gemacht.</li><li>Erst im <b>Training</b> üben (mit Tipps und Erklärungen), dann die <b>Prüfung</b> machen.</li><li>Die <b>Fehler-Kiste</b> sammelt alles, was noch nicht geklappt hat.</li><li>Sprechen Sie mit Ihrem Kind über die digitalen Fälle: Werbung, Kettenbriefe, Betrugsmails und persönliche Daten.</li><li>Im Diktat und in der Schreib-Werkstatt sind Autokorrektur und Rechtschreibprüfung ausgeschaltet.</li></ul>
       <h2 style="font-size:1.15rem">Datenschutz</h2>
-      <p>Keine Registrierung, keine Werbung, keine Tracker, keine Cookies, keine externen Schriften oder Server. Namen und Lernfortschritt werden ausschließlich im Speicher dieses Browsers (localStorage) abgelegt und verlassen das Gerät nicht. Löschen und Sichern können Sie im Bereich „Für Erwachsene“. Die Vorlesefunktion im Diktat nutzt die Sprachausgabe des Geräts.</p>
+      <p>Keine Registrierung, keine Werbung, keine Tracker, keine Cookies, keine externen Schriften oder Server. Namen und Lernfortschritt werden im Speicher dieses Browsers (localStorage) abgelegt. Öffnen Sie die App über claude.ai, wird der Stand zusätzlich im privaten Speicher Ihres claude.ai-Kontos gesichert, damit er auf allen Ihren Geräten gleich ist; diesen Bereich kann niemand sonst lesen, auch nicht der Besitzer der Seite. Die eigenständige Datei überträgt nichts. Löschen und Sichern können Sie im Bereich „Für Erwachsene“. Die Vorlesefunktion im Diktat nutzt die Sprachausgabe des Geräts.</p>
       <div class="aktionen"><button type="button" class="knopf" data-nav="start">Zurück zum Labor</button></div></section>`,
   };
 }

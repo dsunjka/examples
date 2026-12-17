@@ -82,7 +82,7 @@ document.addEventListener('click', async (ev) => {
     case 'ava': neuProfilAvatar = ds.ava; $$('.ava-wahl button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.ava === neuProfilAvatar))); return;
     case 'profil-loeschen': {
       const p = DB.profile[ds.id]; if (!p) return;
-      const ok = await dialog({ titel: `Profil „${p.name}“ löschen?`, text: 'Der ganze Fortschritt dieses Profils wird von diesem Gerät gelöscht. Das kann man nicht rückgängig machen.', knoepfe: [{ label: 'Abbrechen', wert: false, stil: 'knopf-zweit' }, { label: 'Löschen', wert: true, stil: 'knopf-gefahr' }] });
+      const ok = await dialog({ titel: `Profil „${p.name}“ löschen?`, text: 'Der ganze Fortschritt dieses Profils wird gelöscht – auch auf anderen Geräten mit demselben claude.ai-Konto. Das kann man nicht rückgängig machen.', knoepfe: [{ label: 'Abbrechen', wert: false, stil: 'knopf-zweit' }, { label: 'Löschen', wert: true, stil: 'knopf-gefahr' }] });
       if (ok) { profilLoeschen(ds.id); zeige(P() ? 'erwachsene' : 'profile'); }
       return;
     }
@@ -200,6 +200,7 @@ document.addEventListener('change', (ev) => {
   if (!(el instanceof Element)) return;
   if (el.matches('select[data-act="lk"]')) { antwortAktion('lk', { g: el.dataset.g, wert: el.value }); return; }
   if (el.matches('[data-einst]')) {
+    try { syncEinstellungGeaendert(); } catch (e) { /* egal */ }
     const k = el.getAttribute('data-einst');
     let v = el.type === 'checkbox' ? el.checked : el.value;
     if (['zeitDigital', 'zeitLesen', 'zeitTest', 'zeitGross', 'tempoDauer', 'blitzSek', 'sprechTempo'].includes(k)) v = Number(v);
@@ -299,6 +300,7 @@ function starteApp() {
   try { sternenhimmel(); } catch (e) { /* Hintergrund ist nur Schmuck */ }
   wendeEinstellungenAn();
   try { pruefeLeistung(); } catch (e) { /* nur Schmuck */ }
+  syncStarten();
   if (DB.aktivesProfil && !DB.profile[DB.aktivesProfil]) DB.aktivesProfil = Object.keys(DB.profile)[0] || null;
   const h = location.hash.slice(1);
   zeige(P() ? (HASH_ANSICHTEN.has(h) && h !== 'profile' ? h : 'start') : 'profile');
