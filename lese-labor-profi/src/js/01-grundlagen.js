@@ -75,8 +75,9 @@ const TYP_HINWEIS = {
   zuordnen: 'Tippe erst ein Kärtchen an, dann die passende Kiste.',
   reihenfolge: 'Bringe alles mit den Pfeilen in die richtige Reihenfolge.',
   eingabe: 'Tippe deine Antwort ein. Groß- und Kleinschreibung zählt.',
+  freitext: 'Schreib selbst. Achte auf die Punkte in der Liste – danach siehst du einen Mustertext.',
 };
-const TYP_NAME = { single: 'Eine Antwort', multi: 'Mehrfachauswahl', matrix: 'Aussagen prüfen', luecke: 'Lückentext', markieren: 'Antippen', zuordnen: 'Zuordnen', reihenfolge: 'Reihenfolge', eingabe: 'Eintippen' };
+const TYP_NAME = { freitext: 'Selbst schreiben', single: 'Eine Antwort', multi: 'Mehrfachauswahl', matrix: 'Aussagen prüfen', luecke: 'Lückentext', markieren: 'Antippen', zuordnen: 'Zuordnen', reihenfolge: 'Reihenfolge', eingabe: 'Eintippen' };
 
 /* ---------- Inhaltsregister ---------- */
 const REG = { items: {}, gruppen: {}, module: {} };

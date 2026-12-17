@@ -21,6 +21,7 @@ function leereAntwort(it, perm) {
     case 'zuordnen': return (it.elemente || []).map(() => -1);
     case 'reihenfolge': return { ordnung: (perm && perm.reihe) ? perm.reihe.slice() : (it.reihe || []).map((_, i) => i), beruehrt: false };
     case 'eingabe': return '';
+    case 'freitext': return '';
     default: return null;
   }
 }
@@ -49,6 +50,7 @@ function sichereAntwort(it, a, perm) {
       case 'zuordnen': return Array.isArray(a) && a.length === it.elemente.length && a.every((v) => v === -1 || idx(v, it.gruppen.length)) ? a : leer;
       case 'reihenfolge': { const n = it.reihe.length; return a && Array.isArray(a.ordnung) && a.ordnung.length === n && new Set(a.ordnung).size === n && a.ordnung.every((v) => idx(v, n)) ? { ordnung: a.ordnung, beruehrt: !!a.beruehrt } : leer; }
       case 'eingabe': return typeof a === 'string' ? a.slice(0, 200) : leer;
+      case 'freitext': return typeof a === 'string' ? a.slice(0, 5000) : leer;
       default: return leer;
     }
   } catch (e) { return leer; }
@@ -61,7 +63,7 @@ function antwortStand(it, a) {
     case 'matrix': case 'luecke': { const n = a.filter((x) => x != null).length; return n === 0 ? 'leer' : n === a.length ? 'voll' : 'teil'; }
     case 'zuordnen': { const n = a.filter((x) => x >= 0).length; return n === 0 ? 'leer' : n === a.length ? 'voll' : 'teil'; }
     case 'reihenfolge': return a.beruehrt ? 'voll' : 'leer';
-    case 'eingabe': return String(a).trim() ? 'voll' : 'leer';
+    case 'eingabe': case 'freitext': return String(a).trim() ? 'voll' : 'leer';
     default: return 'leer';
   }
 }
@@ -106,6 +108,7 @@ function bewerte(it, a) {
       if (loes.some((l) => l.toLowerCase() === g.toLowerCase())) return { status: 'teilweise', richtigAnz: 0, gesamt: 1, gross: true };
       return { status: 'falsch', richtigAnz: 0, gesamt: 1 };
     }
+    case 'freitext': return ftPruefen(it, a);
     default: return { status: 'falsch', richtigAnz: 0, gesamt: 1 };
   }
 }
@@ -141,7 +144,7 @@ function aendereAntwort(it, a, act, ds, ui) {
       [o[k], o[z]] = [o[z], o[k]];
       return { ordnung: o, beruehrt: true };
     }
-    case 'eingabe': return ds.wert;
+    case 'eingabe': case 'freitext': return ds.wert;
     default: return a;
   }
 }
@@ -238,6 +241,16 @@ function renderAntwortflaeche(it, a, perm, modus, ui = {}, gesperrt = false) {
       return `<input class="eingabe ${cls}" type="text" id="eingabe-${esc(it.id)}" data-act="eingabe" value="${esc(a || '')}" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" enterkeyhint="done" aria-label="Deine Antwort" ${L || gesperrt ? 'readonly' : ''}>
         ${L && erg.status !== 'richtig' ? `<p class="mx-loesung">Richtig ist: ${esc((it.loesungen || [])[0] || '')}</p>` : ''}`;
     }
+    case 'freitext': {
+      // Schreibfeld; nach dem Prüfen: Kriterien-Liste und – in der Lösung – ein Mustertext zum Vergleichen
+      const erg = a && String(a).trim() && (modus !== 'edit' || gesperrt) ? ftPruefen(it, a) : null;
+      const n = FT.woerter(a || '').length;
+      return `${it.ausgangstext ? `<div class="einleitung-vorgabe"><span class="klein leise">Ausgangstext:</span><p>${rich(it.ausgangstext)}</p></div>` : ''}
+        <textarea class="schreibfeld freitext-feld" id="freitext-${esc(it.id)}" data-act="freitext" rows="7" autocomplete="off" autocorrect="off" spellcheck="false" aria-label="Dein Text" placeholder="Schreib hier deinen Text …" ${L || gesperrt ? 'readonly' : ''}>${esc(a || '')}</textarea>
+        <p class="klein leise freitext-zaehler"><span id="ft-zaehler">${n}</span> Wörter</p>
+        <ul class="ft-kriterien" aria-label="Kriterien">${(it.kriterien || []).map((k, i) => { const r = erg ? erg.kriterien[i] : ftKriterium(k, ''); return `<li class="${erg ? (r.ok ? 'gut' : 'tipp') : ''}"><i aria-hidden="true">${erg ? (r.ok ? '✓' : '!') : '○'}</i><span>${esc(erg ? r.text : ftKriterium(k, a || '').text.replace(/ \((jetzt|gefunden)[^)]*\)/, ''))}</span></li>`; }).join('')}</ul>
+        ${L && it.muster ? `<div class="ft-muster"><b>So könnte es aussehen:</b><p>${rich(it.muster).replace(/\n/g, '<br>')}</p></div>` : ''}`;
+    }
     default: return '<p>Unbekannter Aufgabentyp.</p>';
   }
 }
@@ -246,7 +259,8 @@ const LOB = ['Richtig – stark gelesen!', 'Super, das stimmt!', 'Genau so! Prim
 function rueckmeldung(it, erg, { versuch = 1, zeigeLoesung = false } = {}) {
   if (erg.status === 'richtig') return { cls: 'r', titel: LOB[Math.floor(Math.random() * LOB.length)], text: '' };
   let text = '';
-  if (erg.gross) text = 'Fast! Achte auf die Groß- und Kleinschreibung.';
+  if (it.typ === 'freitext') { const offen = (erg.kriterien || []).filter((k) => !k.ok).map((k) => k.text); text = offen.length ? `Noch offen: ${offen.join(' · ')}.` : ''; }
+  else if (erg.gross) text = 'Fast! Achte auf die Groß- und Kleinschreibung.';
   else if (erg.status === 'teilweise') {
     if (it.typ === 'multi' || it.typ === 'markieren') text = `Du hast ${erg.tp} von ${erg.n} richtigen gefunden${erg.fp ? `, aber auch ${plural(erg.fp, 'falsche', 'falsche')} gewählt` : ''}.`;
     else text = `${erg.richtigAnz} von ${erg.gesamt} sind richtig.`;

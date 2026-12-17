@@ -64,7 +64,7 @@ document.addEventListener('click', async (ev) => {
     case 's-tipp': tippZeigen(); return;
     case 's-pruefen': pruefen(); return;
     case 's-loesung': loesungZeigen(); return;
-    case 's-nochmal': { SITZ.phase[aktId()] = 'edit'; zeichneAufgabe(); const f = $('input.eingabe'); if (f) f.focus(); else fokus('.frage-text'); return; }
+    case 's-nochmal': { SITZ.phase[aktId()] = 'edit'; zeichneAufgabe(); const f = $('input.eingabe, textarea.freitext-feld'); if (f) f.focus(); else fokus('.frage-text'); return; }
     case 's-springen': {
       const z = el.dataset.ziel === 'quelle' ? $('.quelle-spalte') : $('#aufgabe-spalte');
       if (z) z.scrollIntoView({ block: 'start', behavior: sanft() });
@@ -221,6 +221,7 @@ document.addEventListener('input', (ev) => {
   const el = ev.target;
   if (!(el instanceof Element)) return;
   if (el.matches('input[data-act="eingabe"]')) { antwortAktion('eingabe', { wert: el.value }); return; }
+  if (el.matches('textarea[data-act="freitext"]')) { antwortAktion('freitext', { wert: el.value }); return; }
   if (el.matches('[data-act="profil-name"]')) {
     const p = DB.profile[el.dataset.id], n = el.value.trim().slice(0, 24);
     if (p && n) { p.name = n; speichern(); }

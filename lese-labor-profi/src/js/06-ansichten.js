@@ -193,7 +193,8 @@ const MODUL_INFO = {
     <ul><li>Lies die Frage zuerst, dann den Text.</li><li>Die kleinen Zahlen zeigen die Absätze. Fragen beziehen sich manchmal darauf.</li><li>Markiere Schlüsselwörter mit dem Textmarker.</li><li><b>Geschichten in vier Teilen</b> laufen wie im BYLET-V: Nach jedem Abschnitt kommen 4 Fragen, am Ende 4 Fragen zur ganzen Geschichte.</li></ul>`,
   rechtschreibung: `<p>Rechtschreib-Profis kennen Strategien: <b>Mitsprechen</b> (Silben schwingen), <b>Nachdenken</b> (verlängern, ableiten, Artikelprobe) und <b>Merken</b> (Merkwörter). Jedes Thema beginnt mit einem Merkkasten.</p>`,
   grammatik: `<p>Hier untersuchst du Sprache wie im Labor: Wortarten bestimmen, Zeitformen bilden, Satzglieder umstellen und die vier Fälle erfragen.</p>`,
-  schreiben: `<p>Gute Texte werden geplant, geschrieben und überarbeitet. Übe die einzelnen Schritte und schreibe dann eigene Texte mit Schreib-Check.</p>`,
+  schreiben: `<p>Hier schreibst du <b>selbst</b>. Ganze Texte schreibst du oben mit Schreibplan und Schreib-Check. Im Schreib-Training übst du einzelne Schritte – mit vielen kurzen Schreibaufgaben, bei denen du selbst formulierst und danach einen Mustertext siehst.</p>
+    <ul><li>Erst planen, dann schreiben, dann überarbeiten.</li><li>Lies deinen Text am Ende Satz für Satz noch einmal – auch auf Rechtschreibung.</li><li>Eine fertige Geschichte bringt am meisten Sternenzeit.</li></ul>`,
 };
 function gruppeKarte(gid, mod) {
   const g = REG.gruppen[gid], d = g.daten;
@@ -202,7 +203,7 @@ function gruppeKarte(gid, mod) {
   const kurzText = String(beschr || '').replace(/<[^>]+>/g, '');
   const geschafft = g.items.filter((id) => itemStatus(id) === 'r').length;
   return `<article class="gruppe-karte" style="--farbe:${mod.farbe}">
-    <span class="nr">${esc(nr)}</span><h3>${esc(g.titel)}</h3>
+    <span class="nr">${esc(nr)}${g.items.some((x) => REG.items[x].it.typ === 'freitext') ? ` · ✍️ ${g.items.filter((x) => REG.items[x].it.typ === 'freitext').length} Schreibaufgaben` : ''}</span><h3>${esc(g.titel)}</h3>
     <p>${esc(kurzText.length > 150 ? kurzText.slice(0, 147) + '…' : kurzText)}</p>
     <div class="zeile-zwischen"><div class="punkte-reihe" role="img" aria-label="${geschafft} von ${g.items.length} gemeistert">${g.items.map((id) => `<i class="status-punkt s-${itemStatus(id)}"></i>`).join('')}</div><span class="klein leise">${geschafft}/${g.items.length}</span></div>
     <button type="button" class="knopf knopf-klein" data-act="training-gruppe" data-g="${esc(gid)}">${geschafft === g.items.length ? 'Wiederholen' : geschafft || g.items.some((id) => itemStatus(id) !== 'neu') ? 'Weiterüben' : 'Trainieren'}</button>
@@ -230,7 +231,7 @@ function viewModul(id) {
     }).join('')}${P().fehlerwoerter.length ? `<article class="gruppe-karte" style="--farbe:var(--m-kiste)"><span class="nr">Fehlerwörter</span><h3>Meine Fehlerwörter</h3><p>${plural(P().fehlerwoerter.length, 'Wort', 'Wörter')} aus deinen Diktaten. Schreibst du ein Wort richtig, verschwindet es aus der Liste.</p><div class="beispiele">${P().fehlerwoerter.slice(-10).map((w) => `<span>${esc(w)}</span>`).join('')}</div><button type="button" class="knopf knopf-klein" data-act="diktat" data-id="__fehler">Fehlerwörter üben</button></article>` : ''}</div>`;
   }
   if (id === 'schreiben' && ((INHALT.schreiben || {}).auftraege || []).length) {
-    extra = `<h2 class="abschnitt-titel">Schreibaufträge mit Schreib-Check</h2><div class="gruppen">${INHALT.schreiben.auftraege.map((a) => {
+    extra = `<h2 class="abschnitt-titel">✍️ Selbst schreiben: ganze Texte mit Schreib-Check</h2><div class="gruppen">${INHALT.schreiben.auftraege.map((a) => {
       const st = P().texte[a.id];
       return `<article class="gruppe-karte" style="--farbe:${mod.farbe}"><span class="nr">${esc(a.textsorte)}</span><h3>${esc(a.titel)} <span aria-hidden="true">${esc(a.impuls || '')}</span></h3><p>${esc(a.auftrag.length > 140 ? a.auftrag.slice(0, 137) + '…' : a.auftrag)}</p><p class="klein leise">${st && st.fertig ? '✓ fertig geschrieben' : st && st.text ? 'angefangen' : 'noch nicht begonnen'}</p><button type="button" class="knopf knopf-klein" data-act="schreibauftrag" data-id="${esc(a.id)}">${st && st.text ? 'Weiterschreiben' : 'Schreiben'}</button></article>`;
     }).join('')}</div>`;
@@ -239,10 +240,11 @@ function viewModul(id) {
     titel: mod.titel,
     html: `${laufendBanner()}<div class="modul-kopf" style="--farbe:${mod.farbe}"><span class="labor-symbol">${icon(mod.icon)}</span><div><h1>${esc(mod.titel)}</h1><p>${esc(mod.kurz)}</p></div></div>
       <div class="info-box" style="--farbe:${mod.farbe}">${MODUL_INFO[id] || ''}</div>
-      <div class="zeile-zwischen"><h2 class="abschnitt-titel">Training · ${s.gemeistert} von ${s.gesamt} gemeistert</h2>
+      ${id === 'schreiben' ? extra : ''}
+      <div class="zeile-zwischen"><h2 class="abschnitt-titel">${id === 'schreiben' ? 'Schreib-Training mit kurzen Schreibaufgaben' : 'Training'} · ${s.gemeistert} von ${s.gesamt} gemeistert</h2>
         <button type="button" class="knopf knopf-zweit knopf-klein" data-act="training-modul" data-m="${id}">Gemischt üben</button></div>
       <div class="gruppen">${gruppen.map((gid) => gruppeKarte(gid, mod)).join('')}</div>
-      ${extra}
+      ${id === 'schreiben' ? '' : extra}
       ${pruef ? `<h2 class="abschnitt-titel">Prüfen</h2><div class="pruef-karten">${pruef}</div>` : ''}`,
   };
 }

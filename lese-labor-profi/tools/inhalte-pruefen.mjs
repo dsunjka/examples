@@ -1,8 +1,14 @@
 // Strukturprüfung aller Inhaltspakete (siehe CONTENT-SPEC.md).
 // Rückgabe: Liste von Befunden { stufe: 'fehler'|'hinweis', datei, ort, text }.
+import { readFileSync } from 'node:fs';
+import { createContext, runInContext } from 'node:vm';
+// Dieselbe Freitext-Prüfung wie in der App (src/js/03b-freitext.js): Mustertexte müssen ihre Kriterien erfüllen.
+const FT_KONTEXT = createContext({});
+runInContext(readFileSync(new URL('../src/js/03b-freitext.js', import.meta.url), 'utf8') + '\nthis.ftPruefen = ftPruefen; this.ftKriterium = ftKriterium;', FT_KONTEXT);
+const { ftPruefen, ftKriterium } = FT_KONTEXT;
 const KLASSEN = new Set('w-kopf w-logo w-menue aktiv w-inhalt w-fuss w-spalten w-karte w-kasten w-kasten--info w-kasten--warnung w-kasten--tipp w-bild w-tabelle w-knopf w-marke w-klein w-datum w-autor w-werbung w-werbung-label s-suchfeld s-filter s-anzahl s-treffer s-url s-titel s-text s-info s-anzeige s-anzeige-label p-beitrag p-kopf p-avatar p-name p-konto p-zeit p-haken p-text p-bild p-leiste p-kommentar c-gruppe c-verlauf c-nachricht c-ich c-absender c-text c-zeit c-hinweis m-liste m-eintrag m-neu m-von m-betreff m-vorschau m-datum m-mail m-kopfzeilen m-text m-anhang m-warnung a-reiter a-kachel a-gross a-symbol a-zeile a-raster a-zelle a-fahrt a-hinweis'.split(' '));
 const TAGS = new Set('h1 h2 h3 h4 p ul ol li strong em b i small span div a button br hr table thead tbody tr th td dl dt dd details summary time caption'.split(' '));
-const TYPEN = new Set(['single', 'multi', 'matrix', 'luecke', 'markieren', 'zuordnen', 'reihenfolge', 'eingabe']);
+const TYPEN = new Set(['single', 'multi', 'matrix', 'luecke', 'markieren', 'zuordnen', 'reihenfolge', 'eingabe', 'freitext']);
 const KOMP = {
   digital: ['finden', 'navigieren', 'verknuepfen', 'bewerten'], lesen: ['entnehmen', 'schliessen', 'reflektieren'],
   rechtschreibung: ['mitsprechen', 'nachdenken', 'merken', 'zeichen'], grammatik: ['wortarten', 'wortbildung', 'zeitformen', 'satzglieder', 'faelle'],
@@ -45,6 +51,14 @@ export function pruefeInhalte(pakete) {
       case 'markieren': { const te = it.teile || [], z = te.filter((t) => t.ziel).length, tap = te.filter((t) => !t.fix).length; if (!z || z >= tap) add('fehler', datei, ort, 'markieren: mind. 1 Ziel, nicht alle Teile'); if (te.some((t) => typeof t.t !== 'string' || !t.t)) add('fehler', datei, ort, 'markieren: Teil ohne Text'); break; }
       case 'zuordnen': { const gr = it.gruppen || [], el = it.elemente || []; if (gr.length < 2 || el.length < 3 || el.some((e) => !(Number.isInteger(e.g) && e.g >= 0 && e.g < gr.length))) add('fehler', datei, ort, 'zuordnen: Gruppen/Elemente ungültig'); break; }
       case 'reihenfolge': if ((it.reihe || []).length < 3) add('fehler', datei, ort, 'reihenfolge: mind. 3 Elemente'); if (new Set(it.reihe || []).size !== (it.reihe || []).length) add('fehler', datei, ort, 'reihenfolge: doppelte Elemente'); break;
+      case 'freitext': {
+        const ks = it.kriterien || [];
+        if (!ks.length || typeof it.muster !== 'string' || !it.muster.trim()) { add('fehler', datei, ort, 'freitext: kriterien und muster nötig'); break; }
+        const erg = ftPruefen(it, it.muster);
+        if (erg.status !== 'richtig') add('fehler', datei, ort, `freitext: Mustertext erfüllt nicht alle Kriterien (${erg.kriterien.filter((k) => !k.ok).map((k) => k.text).join('; ')})`);
+        if (ks.some((k) => ftKriterium(k, '').text === 'unbekanntes Kriterium')) add('fehler', datei, ort, 'freitext: unbekanntes Kriterium');
+        break;
+      }
       case 'eingabe': if (!(it.loesungen || []).length || (it.loesungen || []).some((l) => !String(l).trim())) add('fehler', datei, ort, 'eingabe: loesungen fehlen'); break;
     }
     if (it.tippSeite && extra.seiten && !extra.seiten.has(it.tippSeite)) add('fehler', datei, ort, `tippSeite "${it.tippSeite}" existiert nicht`);

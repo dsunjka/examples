@@ -756,6 +756,14 @@ p.info-box { display: block; }
 .analyse li { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 10px; align-items: start; padding: 10px 12px; border-radius: 14px; background: rgba(255, 255, 255, .05); border: 1px solid var(--rand); }
 .analyse li i { font-style: normal; font-weight: 900; width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; color: var(--dunkel); font-size: .8rem; }
 .analyse li.gut i { background: var(--mint); } .analyse li.tipp i { background: var(--gold); }
+.freitext-feld { min-height: 180px; font-size: 1.08rem; }
+.freitext-zaehler { margin: -4px 0 0; text-align: right; }
+.ft-kriterien { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.ft-kriterien li { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 10px; align-items: start; padding: 8px 12px; border-radius: 12px; background: rgba(255, 255, 255, .05); border: 1px solid var(--rand); font-size: .95rem; }
+.ft-kriterien li i { font-style: normal; font-weight: 900; width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; color: var(--dunkel); background: rgba(255, 255, 255, .38); font-size: .78rem; }
+.ft-kriterien li.gut i { background: var(--mint); } .ft-kriterien li.tipp i { background: var(--gold); }
+.ft-muster { background: #fffaf2; color: #1b1530; border-radius: 14px; padding: 12px 14px; border-left: 4px solid var(--mint); }
+.ft-muster p { margin-top: 4px; line-height: 1.55; }
 .zaehler { font-variant-numeric: tabular-nums; font-weight: 800; color: var(--cyan); }
 .impuls { font-size: 2.8rem; letter-spacing: .12em; filter: drop-shadow(0 0 12px rgba(255, 255, 255, .35)); }
 .notiz-feld { width: 100%; min-height: 44px; border-radius: 12px; border: 1px solid rgba(196, 168, 255, .55); background: rgba(10, 5, 32, .6); color: var(--text); padding: 8px 10px; font-size: 1rem; }
@@ -1232,8 +1240,9 @@ const TYP_HINWEIS = {
   zuordnen: 'Tippe erst ein Kärtchen an, dann die passende Kiste.',
   reihenfolge: 'Bringe alles mit den Pfeilen in die richtige Reihenfolge.',
   eingabe: 'Tippe deine Antwort ein. Groß- und Kleinschreibung zählt.',
+  freitext: 'Schreib selbst. Achte auf die Punkte in der Liste – danach siehst du einen Mustertext.',
 };
-const TYP_NAME = { single: 'Eine Antwort', multi: 'Mehrfachauswahl', matrix: 'Aussagen prüfen', luecke: 'Lückentext', markieren: 'Antippen', zuordnen: 'Zuordnen', reihenfolge: 'Reihenfolge', eingabe: 'Eintippen' };
+const TYP_NAME = { freitext: 'Selbst schreiben', single: 'Eine Antwort', multi: 'Mehrfachauswahl', matrix: 'Aussagen prüfen', luecke: 'Lückentext', markieren: 'Antippen', zuordnen: 'Zuordnen', reihenfolge: 'Reihenfolge', eingabe: 'Eintippen' };
 
 /* ---------- Inhaltsregister ---------- */
 const REG = { items: {}, gruppen: {}, module: {} };
@@ -1641,6 +1650,7 @@ function leereAntwort(it, perm) {
     case 'zuordnen': return (it.elemente || []).map(() => -1);
     case 'reihenfolge': return { ordnung: (perm && perm.reihe) ? perm.reihe.slice() : (it.reihe || []).map((_, i) => i), beruehrt: false };
     case 'eingabe': return '';
+    case 'freitext': return '';
     default: return null;
   }
 }
@@ -1669,6 +1679,7 @@ function sichereAntwort(it, a, perm) {
       case 'zuordnen': return Array.isArray(a) && a.length === it.elemente.length && a.every((v) => v === -1 || idx(v, it.gruppen.length)) ? a : leer;
       case 'reihenfolge': { const n = it.reihe.length; return a && Array.isArray(a.ordnung) && a.ordnung.length === n && new Set(a.ordnung).size === n && a.ordnung.every((v) => idx(v, n)) ? { ordnung: a.ordnung, beruehrt: !!a.beruehrt } : leer; }
       case 'eingabe': return typeof a === 'string' ? a.slice(0, 200) : leer;
+      case 'freitext': return typeof a === 'string' ? a.slice(0, 5000) : leer;
       default: return leer;
     }
   } catch (e) { return leer; }
@@ -1681,7 +1692,7 @@ function antwortStand(it, a) {
     case 'matrix': case 'luecke': { const n = a.filter((x) => x != null).length; return n === 0 ? 'leer' : n === a.length ? 'voll' : 'teil'; }
     case 'zuordnen': { const n = a.filter((x) => x >= 0).length; return n === 0 ? 'leer' : n === a.length ? 'voll' : 'teil'; }
     case 'reihenfolge': return a.beruehrt ? 'voll' : 'leer';
-    case 'eingabe': return String(a).trim() ? 'voll' : 'leer';
+    case 'eingabe': case 'freitext': return String(a).trim() ? 'voll' : 'leer';
     default: return 'leer';
   }
 }
@@ -1726,6 +1737,7 @@ function bewerte(it, a) {
       if (loes.some((l) => l.toLowerCase() === g.toLowerCase())) return { status: 'teilweise', richtigAnz: 0, gesamt: 1, gross: true };
       return { status: 'falsch', richtigAnz: 0, gesamt: 1 };
     }
+    case 'freitext': return ftPruefen(it, a);
     default: return { status: 'falsch', richtigAnz: 0, gesamt: 1 };
   }
 }
@@ -1761,7 +1773,7 @@ function aendereAntwort(it, a, act, ds, ui) {
       [o[k], o[z]] = [o[z], o[k]];
       return { ordnung: o, beruehrt: true };
     }
-    case 'eingabe': return ds.wert;
+    case 'eingabe': case 'freitext': return ds.wert;
     default: return a;
   }
 }
@@ -1858,6 +1870,16 @@ function renderAntwortflaeche(it, a, perm, modus, ui = {}, gesperrt = false) {
       return `<input class="eingabe ${cls}" type="text" id="eingabe-${esc(it.id)}" data-act="eingabe" value="${esc(a || '')}" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" enterkeyhint="done" aria-label="Deine Antwort" ${L || gesperrt ? 'readonly' : ''}>
         ${L && erg.status !== 'richtig' ? `<p class="mx-loesung">Richtig ist: ${esc((it.loesungen || [])[0] || '')}</p>` : ''}`;
     }
+    case 'freitext': {
+      // Schreibfeld; nach dem Prüfen: Kriterien-Liste und – in der Lösung – ein Mustertext zum Vergleichen
+      const erg = a && String(a).trim() && (modus !== 'edit' || gesperrt) ? ftPruefen(it, a) : null;
+      const n = FT.woerter(a || '').length;
+      return `${it.ausgangstext ? `<div class="einleitung-vorgabe"><span class="klein leise">Ausgangstext:</span><p>${rich(it.ausgangstext)}</p></div>` : ''}
+        <textarea class="schreibfeld freitext-feld" id="freitext-${esc(it.id)}" data-act="freitext" rows="7" autocomplete="off" autocorrect="off" spellcheck="false" aria-label="Dein Text" placeholder="Schreib hier deinen Text …" ${L || gesperrt ? 'readonly' : ''}>${esc(a || '')}</textarea>
+        <p class="klein leise freitext-zaehler"><span id="ft-zaehler">${n}</span> Wörter</p>
+        <ul class="ft-kriterien" aria-label="Kriterien">${(it.kriterien || []).map((k, i) => { const r = erg ? erg.kriterien[i] : ftKriterium(k, ''); return `<li class="${erg ? (r.ok ? 'gut' : 'tipp') : ''}"><i aria-hidden="true">${erg ? (r.ok ? '✓' : '!') : '○'}</i><span>${esc(erg ? r.text : ftKriterium(k, a || '').text.replace(/ \((jetzt|gefunden)[^)]*\)/, ''))}</span></li>`; }).join('')}</ul>
+        ${L && it.muster ? `<div class="ft-muster"><b>So könnte es aussehen:</b><p>${rich(it.muster).replace(/\n/g, '<br>')}</p></div>` : ''}`;
+    }
     default: return '<p>Unbekannter Aufgabentyp.</p>';
   }
 }
@@ -1866,7 +1888,8 @@ const LOB = ['Richtig – stark gelesen!', 'Super, das stimmt!', 'Genau so! Prim
 function rueckmeldung(it, erg, { versuch = 1, zeigeLoesung = false } = {}) {
   if (erg.status === 'richtig') return { cls: 'r', titel: LOB[Math.floor(Math.random() * LOB.length)], text: '' };
   let text = '';
-  if (erg.gross) text = 'Fast! Achte auf die Groß- und Kleinschreibung.';
+  if (it.typ === 'freitext') { const offen = (erg.kriterien || []).filter((k) => !k.ok).map((k) => k.text); text = offen.length ? `Noch offen: ${offen.join(' · ')}.` : ''; }
+  else if (erg.gross) text = 'Fast! Achte auf die Groß- und Kleinschreibung.';
   else if (erg.status === 'teilweise') {
     if (it.typ === 'multi' || it.typ === 'markieren') text = `Du hast ${erg.tp} von ${erg.n} richtigen gefunden${erg.fp ? `, aber auch ${plural(erg.fp, 'falsche', 'falsche')} gewählt` : ''}.`;
     else text = `${erg.richtigAnz} von ${erg.gesamt} sind richtig.`;
@@ -1876,6 +1899,64 @@ function rueckmeldung(it, erg, { versuch = 1, zeigeLoesung = false } = {}) {
   return { cls: erg.status === 'teilweise' ? 't' : 'f', titel: erg.status === 'teilweise' ? 'Fast!' : 'Das stimmt noch nicht.', text };
 }
 function stufeHTML(n) { return `<span class="stufe" role="img" title="Schwierigkeit ${n} von 3" aria-label="Schwierigkeit ${n} von 3">${[1, 2, 3].map((i) => `<i class="${i <= n ? 'voll' : ''}"></i>`).join('')}</span>`; }
+
+/* ---- 03b-freitext.js ---- */
+/* ===== Freitext: kurze Schreibaufgaben mit Kriterien-Check =====
+   Ein Kind formuliert selbst (2–8 Sätze). Geprüft werden konkrete, beobachtbare Kriterien
+   (z. B. „mindestens 3 Sinne“, „Präteritum“, „ohne das Wort Angst“). Danach sieht es einen Mustertext.
+   Das Modul ist rein (kein DOM) – tools/freitext-pruefen.mjs nutzt es, um jeden Mustertext zu prüfen. */
+const FT = {
+  woerter: (t) => String(t).match(/[A-Za-zÄÖÜäöüß]+(?:-[A-Za-zÄÖÜäöüß]+)*/g) || [],
+  saetze: (t) => (String(t).replace(/\n+/g, ' ').match(/[^.!?]+[.!?]+["“”»«]?/g) || []).map((s) => s.trim()).filter((s) => /[A-Za-zÄÖÜäöüß]/.test(s)),
+  ohneRede: (t) => String(t).toLowerCase().replace(/[„"»“«][^„"»“«]*[“"«»”]/g, ' '),
+  stamm: (w) => String(w).toLowerCase().replace(/(en|n|e)$/, ''),
+  ANGST: [
+    /herz\w*[^.!?]{0,40}(hose|hals|raste|rast|klopf|poch|hämmer|stehen|still)/, /gänsehaut/, /schauer[^.!?]{0,40}(rücken|lief|jagte|kroch)/,
+    /knie[^.!?]{0,30}(weich|zitter|pudding|schlotter)/, /haare[^.!?]{0,30}(berge|stellten sich)/, /blut[^.!?]{0,30}(gefr|stock|adern)/,
+    /angewurzelt/, /(atem|luft)[^.!?]{0,20}(stockte|anhielt|weg)|(hielt|stockte)[^.!?]{0,15}(atem|luft)/, /espenlaub/, /(kalter|angst)schweiß|schweiß[^.!?]{0,25}(stirn|ausbrach|brach)/,
+    /kloß im hals/, /(heiß und kalt|mulmig|flau im magen)/, /starr vor|wie gelähmt|zur salzsäule/, /(zähne[^.!?]{0,20}klapper|klapper[^.!?]{0,20}zähne)/,
+  ],
+  ERLEICHTERUNG: [/stein[^.!?]{0,25}herzen/, /atmete[^.!?]{0,20}auf|aufgeatmet|aufatmen/, /erleichter/, /angst[^.!?]{0,20}(weg|verflog|verschwand|weggeblasen)/, /puh\b/],
+  SINNE: {
+    hören: /hör|knarr|quietsch|knack|raschel|heult|heulte|flüster|polter|klirr|tropf|summ|kratz|pfiff|rauscht|wimmer|krach|stille|geräusch|klopf|ächz|knister|zwitscher|brumm/,
+    sehen: /sah\b|sahen|seh|sieh|schatten|finster|flacker|glitzer|leucht|blitz|schimmer|nebel|umriss|gestalt|funkel|dämmer|grau|schwarz|bunt|hell|dunkel|golden|rot|blau|grün/,
+    riechen: /roch|duft|gestank|stank|modrig|muffig|riech|faulig|schimmel|rauch/,
+    fühlen: /kalt|eisig|feucht|klebrig|rau\b|glitschig|spürte|fühlte|zitter|gänsehaut|schauer|berühr|nass|frier|fror|weich|warm|heiß|staubig|kitzel/,
+    schmecken: /schmeck|geschmack|bitter|salzig|süß|sauer|auf der zunge/,
+  },
+  PRAESENS: /^(ist|sind|bin|hat|habe|geht|gehe|sieht|sehe|hört|höre|kommt|komme|macht|mache|steht|stehe|sagt|sage|läuft|laufe|gibt|rennt|renne|schaut|schaue|denkt|denke|weiß|will|kann|muss|liegt|sitzt|öffnet|öffne|springt|schreit|ruft|fällt|knarrt|quietscht|schleiche|schleicht|bekomme|bekommt|merke|merkt|spüre|spürt|wird|werde|fliegt|fahre|fährt|isst|esse|nimmt|nehme)$/i,
+};
+/** Ein Kriterium prüfen → { ok, text } (text ist kindgerecht). */
+function ftKriterium(k, text) {
+  const t = String(text || ''), klein = t.toLowerCase(), ohne = FT.ohneRede(t), w = FT.woerter(t), s = FT.saetze(t);
+  switch (k.art) {
+    case 'woerter': return { ok: w.length >= k.min, text: k.text || `mindestens ${k.min} Wörter (jetzt ${w.length})` };
+    case 'hoechstens': return { ok: w.length > 0 && w.length <= k.max, text: k.text || `höchstens ${k.max} Wörter (jetzt ${w.length})` };
+    case 'saetze': { const n = s.length; return { ok: n >= (k.min || 0) && n <= (k.max || 99), text: k.text || (k.max ? `${k.min || 1}–${k.max} Sätze (jetzt ${n})` : `mindestens ${k.min} Sätze (jetzt ${n})`) }; }
+    case 'enthaelt': { const n = (k.woerter || []).filter((x) => klein.includes(FT.stamm(x))).length, min = k.min || k.woerter.length; return { ok: n >= min, text: k.text || `benutze ${min === k.woerter.length ? '' : `mindestens ${min} von diesen: `}${k.woerter.map((x) => `„${x}“`).join(', ')}` }; }
+    case 'nicht': { const treffer = (k.woerter || []).filter((x) => new RegExp(`(^|[^a-zäöüß])${FT.stamm(x)}`, 'i').test(klein)); return { ok: treffer.length === 0, text: k.text || `ohne die Wörter ${k.woerter.map((x) => `„${x}“`).join(', ')}` }; }
+    case 'angst': { const n = FT.ANGST.filter((r) => r.test(klein)).length; return { ok: n >= (k.min || 1), text: k.text || `mindestens ${k.min || 1} Redewendung für Angst (gefunden: ${n})` }; }
+    case 'erleichterung': { const n = FT.ERLEICHTERUNG.filter((r) => r.test(klein)).length; return { ok: n >= (k.min || 1), text: k.text || 'eine Redewendung für Erleichterung' }; }
+    case 'sinne': { const n = Object.values(FT.SINNE).filter((r) => r.test(ohne)).length; return { ok: n >= (k.min || 3), text: k.text || `mindestens ${k.min || 3} verschiedene Sinne (gefunden: ${n})` }; }
+    case 'rede': { const n = (t.match(/[„»]|(^|[\s(])"(?=\S)/g) || []).length; return { ok: n >= (k.min || 1), text: k.text || `mindestens ${k.min || 1} wörtliche Rede mit „…“` }; }
+    case 'praeteritum': { const p = [...new Set(FT.woerter(ohne).filter((x) => FT.PRAESENS.test(x)))]; return { ok: p.length === 0, text: k.text || (p.length ? `im Präteritum erzählen (im Präsens: ${p.slice(0, 3).join(', ')})` : 'im Präteritum erzählen') }; }
+    case 'praesens': { const n = FT.woerter(ohne).filter((x) => FT.PRAESENS.test(x)).length; return { ok: n >= 1, text: k.text || 'im Präsens schreiben' }; }
+    case 'ichform': { const n = (ohne.match(/\b(ich|mich|mir|mein\w*)\b/g) || []).length, fremd = /\b(er|sie) (ging|lief|sah|hörte|dachte)\b/.test(ohne); return { ok: n >= (k.min || 2) && !fremd, text: k.text || 'in der Ich-Form erzählen' }; }
+    case 'satzanfaenge': {
+      const anf = s.map((x) => (FT.woerter(x)[0] || '').toLowerCase()).filter(Boolean);
+      const doppelt = anf.some((a, i) => i && a === anf[i - 1]), verschieden = new Set(anf).size;
+      return { ok: !doppelt && verschieden >= Math.min(anf.length, k.min || 3), text: k.text || 'abwechslungsreiche Satzanfänge (nie zweimal hintereinander gleich)' };
+    }
+    case 'frage': return { ok: /\?/.test(t), text: k.text || 'mindestens eine Frage' };
+    default: return { ok: false, text: 'unbekanntes Kriterium' };
+  }
+}
+function ftPruefen(it, text) {
+  const liste = (it.kriterien || []).map((k) => ftKriterium(k, text));
+  const ok = liste.filter((x) => x.ok).length, n = liste.length;
+  const status = !String(text || '').trim() ? 'leer' : ok === n ? 'richtig' : ok >= Math.ceil(n / 2) ? 'teilweise' : 'falsch';
+  return { status, kriterien: liste, richtigAnz: ok, gesamt: n };
+}
 
 /* ---- 04-quellen.js ---- */
 /* ===== Quellen: simulierter Browser, Lesetexte, Merkkasten, Textmarker ===== */
@@ -2298,6 +2379,7 @@ function antwortAktion(act, ds) {
   const id = aktId(), it = aktIt();
   if (!istPruefung() && SITZ.phase[id] !== 'edit') return;
   SITZ.antworten[id] = aendereAntwort(it, SITZ.antworten[id], act, ds, SITZ.ui);
+  if (act === 'freitext') { const k = $('#pruefen-knopf'); if (k) k.disabled = antwortStand(it, SITZ.antworten[id]) === 'leer'; const z = $('#ft-zaehler'); if (z) z.textContent = String(FT.woerter(SITZ.antworten[id]).length); if (istPruefung()) { zeichneKopf(); sitzungMerken(); } return; }
   if (act === 'eingabe') { const k = $('#pruefen-knopf'); if (k) k.disabled = antwortStand(it, SITZ.antworten[id]) === 'leer'; if (istPruefung()) { zeichneKopf(); sitzungMerken(); } return; }
   zeichneAntwortNeu();
 }
@@ -2791,7 +2873,8 @@ const MODUL_INFO = {
     <ul><li>Lies die Frage zuerst, dann den Text.</li><li>Die kleinen Zahlen zeigen die Absätze. Fragen beziehen sich manchmal darauf.</li><li>Markiere Schlüsselwörter mit dem Textmarker.</li><li><b>Geschichten in vier Teilen</b> laufen wie im BYLET-V: Nach jedem Abschnitt kommen 4 Fragen, am Ende 4 Fragen zur ganzen Geschichte.</li></ul>`,
   rechtschreibung: `<p>Rechtschreib-Profis kennen Strategien: <b>Mitsprechen</b> (Silben schwingen), <b>Nachdenken</b> (verlängern, ableiten, Artikelprobe) und <b>Merken</b> (Merkwörter). Jedes Thema beginnt mit einem Merkkasten.</p>`,
   grammatik: `<p>Hier untersuchst du Sprache wie im Labor: Wortarten bestimmen, Zeitformen bilden, Satzglieder umstellen und die vier Fälle erfragen.</p>`,
-  schreiben: `<p>Gute Texte werden geplant, geschrieben und überarbeitet. Übe die einzelnen Schritte und schreibe dann eigene Texte mit Schreib-Check.</p>`,
+  schreiben: `<p>Hier schreibst du <b>selbst</b>. Ganze Texte schreibst du oben mit Schreibplan und Schreib-Check. Im Schreib-Training übst du einzelne Schritte – mit vielen kurzen Schreibaufgaben, bei denen du selbst formulierst und danach einen Mustertext siehst.</p>
+    <ul><li>Erst planen, dann schreiben, dann überarbeiten.</li><li>Lies deinen Text am Ende Satz für Satz noch einmal – auch auf Rechtschreibung.</li><li>Eine fertige Geschichte bringt am meisten Sternenzeit.</li></ul>`,
 };
 function gruppeKarte(gid, mod) {
   const g = REG.gruppen[gid], d = g.daten;
@@ -2800,7 +2883,7 @@ function gruppeKarte(gid, mod) {
   const kurzText = String(beschr || '').replace(/<[^>]+>/g, '');
   const geschafft = g.items.filter((id) => itemStatus(id) === 'r').length;
   return `<article class="gruppe-karte" style="--farbe:${mod.farbe}">
-    <span class="nr">${esc(nr)}</span><h3>${esc(g.titel)}</h3>
+    <span class="nr">${esc(nr)}${g.items.some((x) => REG.items[x].it.typ === 'freitext') ? ` · ✍️ ${g.items.filter((x) => REG.items[x].it.typ === 'freitext').length} Schreibaufgaben` : ''}</span><h3>${esc(g.titel)}</h3>
     <p>${esc(kurzText.length > 150 ? kurzText.slice(0, 147) + '…' : kurzText)}</p>
     <div class="zeile-zwischen"><div class="punkte-reihe" role="img" aria-label="${geschafft} von ${g.items.length} gemeistert">${g.items.map((id) => `<i class="status-punkt s-${itemStatus(id)}"></i>`).join('')}</div><span class="klein leise">${geschafft}/${g.items.length}</span></div>
     <button type="button" class="knopf knopf-klein" data-act="training-gruppe" data-g="${esc(gid)}">${geschafft === g.items.length ? 'Wiederholen' : geschafft || g.items.some((id) => itemStatus(id) !== 'neu') ? 'Weiterüben' : 'Trainieren'}</button>
@@ -2828,7 +2911,7 @@ function viewModul(id) {
     }).join('')}${P().fehlerwoerter.length ? `<article class="gruppe-karte" style="--farbe:var(--m-kiste)"><span class="nr">Fehlerwörter</span><h3>Meine Fehlerwörter</h3><p>${plural(P().fehlerwoerter.length, 'Wort', 'Wörter')} aus deinen Diktaten. Schreibst du ein Wort richtig, verschwindet es aus der Liste.</p><div class="beispiele">${P().fehlerwoerter.slice(-10).map((w) => `<span>${esc(w)}</span>`).join('')}</div><button type="button" class="knopf knopf-klein" data-act="diktat" data-id="__fehler">Fehlerwörter üben</button></article>` : ''}</div>`;
   }
   if (id === 'schreiben' && ((INHALT.schreiben || {}).auftraege || []).length) {
-    extra = `<h2 class="abschnitt-titel">Schreibaufträge mit Schreib-Check</h2><div class="gruppen">${INHALT.schreiben.auftraege.map((a) => {
+    extra = `<h2 class="abschnitt-titel">✍️ Selbst schreiben: ganze Texte mit Schreib-Check</h2><div class="gruppen">${INHALT.schreiben.auftraege.map((a) => {
       const st = P().texte[a.id];
       return `<article class="gruppe-karte" style="--farbe:${mod.farbe}"><span class="nr">${esc(a.textsorte)}</span><h3>${esc(a.titel)} <span aria-hidden="true">${esc(a.impuls || '')}</span></h3><p>${esc(a.auftrag.length > 140 ? a.auftrag.slice(0, 137) + '…' : a.auftrag)}</p><p class="klein leise">${st && st.fertig ? '✓ fertig geschrieben' : st && st.text ? 'angefangen' : 'noch nicht begonnen'}</p><button type="button" class="knopf knopf-klein" data-act="schreibauftrag" data-id="${esc(a.id)}">${st && st.text ? 'Weiterschreiben' : 'Schreiben'}</button></article>`;
     }).join('')}</div>`;
@@ -2837,10 +2920,11 @@ function viewModul(id) {
     titel: mod.titel,
     html: `${laufendBanner()}<div class="modul-kopf" style="--farbe:${mod.farbe}"><span class="labor-symbol">${icon(mod.icon)}</span><div><h1>${esc(mod.titel)}</h1><p>${esc(mod.kurz)}</p></div></div>
       <div class="info-box" style="--farbe:${mod.farbe}">${MODUL_INFO[id] || ''}</div>
-      <div class="zeile-zwischen"><h2 class="abschnitt-titel">Training · ${s.gemeistert} von ${s.gesamt} gemeistert</h2>
+      ${id === 'schreiben' ? extra : ''}
+      <div class="zeile-zwischen"><h2 class="abschnitt-titel">${id === 'schreiben' ? 'Schreib-Training mit kurzen Schreibaufgaben' : 'Training'} · ${s.gemeistert} von ${s.gesamt} gemeistert</h2>
         <button type="button" class="knopf knopf-zweit knopf-klein" data-act="training-modul" data-m="${id}">Gemischt üben</button></div>
       <div class="gruppen">${gruppen.map((gid) => gruppeKarte(gid, mod)).join('')}</div>
-      ${extra}
+      ${id === 'schreiben' ? '' : extra}
       ${pruef ? `<h2 class="abschnitt-titel">Prüfen</h2><div class="pruef-karten">${pruef}</div>` : ''}`,
   };
 }
@@ -4551,7 +4635,7 @@ document.addEventListener('click', async (ev) => {
     case 's-tipp': tippZeigen(); return;
     case 's-pruefen': pruefen(); return;
     case 's-loesung': loesungZeigen(); return;
-    case 's-nochmal': { SITZ.phase[aktId()] = 'edit'; zeichneAufgabe(); const f = $('input.eingabe'); if (f) f.focus(); else fokus('.frage-text'); return; }
+    case 's-nochmal': { SITZ.phase[aktId()] = 'edit'; zeichneAufgabe(); const f = $('input.eingabe, textarea.freitext-feld'); if (f) f.focus(); else fokus('.frage-text'); return; }
     case 's-springen': {
       const z = el.dataset.ziel === 'quelle' ? $('.quelle-spalte') : $('#aufgabe-spalte');
       if (z) z.scrollIntoView({ block: 'start', behavior: sanft() });
@@ -4708,6 +4792,7 @@ document.addEventListener('input', (ev) => {
   const el = ev.target;
   if (!(el instanceof Element)) return;
   if (el.matches('input[data-act="eingabe"]')) { antwortAktion('eingabe', { wert: el.value }); return; }
+  if (el.matches('textarea[data-act="freitext"]')) { antwortAktion('freitext', { wert: el.value }); return; }
   if (el.matches('[data-act="profil-name"]')) {
     const p = DB.profile[el.dataset.id], n = el.value.trim().slice(0, 24);
     if (p && n) { p.name = n; speichern(); }

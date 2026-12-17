@@ -65,5 +65,6 @@ export async function beantworte(page, it, richtig = true) {
       break;
     }
     case 'eingabe': await page.fill('input.eingabe', richtig ? it.loesungen[0] : 'xyz'); break;
+    case 'freitext': await page.fill('textarea.freitext-feld', richtig ? it.muster : 'Das war es.'); break;
   }
 }

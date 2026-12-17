@@ -737,6 +737,14 @@ p.info-box { display: block; }
 .analyse li { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 10px; align-items: start; padding: 10px 12px; border-radius: 14px; background: rgba(255, 255, 255, .05); border: 1px solid var(--rand); }
 .analyse li i { font-style: normal; font-weight: 900; width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; color: var(--dunkel); font-size: .8rem; }
 .analyse li.gut i { background: var(--mint); } .analyse li.tipp i { background: var(--gold); }
+.freitext-feld { min-height: 180px; font-size: 1.08rem; }
+.freitext-zaehler { margin: -4px 0 0; text-align: right; }
+.ft-kriterien { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.ft-kriterien li { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 10px; align-items: start; padding: 8px 12px; border-radius: 12px; background: rgba(255, 255, 255, .05); border: 1px solid var(--rand); font-size: .95rem; }
+.ft-kriterien li i { font-style: normal; font-weight: 900; width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; color: var(--dunkel); background: rgba(255, 255, 255, .38); font-size: .78rem; }
+.ft-kriterien li.gut i { background: var(--mint); } .ft-kriterien li.tipp i { background: var(--gold); }
+.ft-muster { background: #fffaf2; color: #1b1530; border-radius: 14px; padding: 12px 14px; border-left: 4px solid var(--mint); }
+.ft-muster p { margin-top: 4px; line-height: 1.55; }
 .zaehler { font-variant-numeric: tabular-nums; font-weight: 800; color: var(--cyan); }
 .impuls { font-size: 2.8rem; letter-spacing: .12em; filter: drop-shadow(0 0 12px rgba(255, 255, 255, .35)); }
 .notiz-feld { width: 100%; min-height: 44px; border-radius: 12px; border: 1px solid rgba(196, 168, 255, .55); background: rgba(10, 5, 32, .6); color: var(--text); padding: 8px 10px; font-size: 1rem; }

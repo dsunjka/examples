@@ -112,6 +112,20 @@ Das Kind tippt ein Wort oder eine kurze Wortgruppe. Verglichen wird exakt
 akzeptierten Schreibungen in `loesungen` aufzählen. Nur einsetzen, wenn die Lösung
 eindeutig ist.
 
+### 2.9 `freitext` – selbst formulieren (vor allem Schreib-Werkstatt)
+```json
+{ "typ": "freitext", "frage": "Schreib 3 bis 5 Sätze …", "ausgangstext": "(optional)",
+  "kriterien": [ {"art": "saetze", "min": 3, "max": 5}, {"art": "sinne", "min": 3}, {"art": "praeteritum"},
+                 {"art": "nicht", "woerter": ["Angst"], "text": "ohne das Wort „Angst“"} ],
+  "muster": "Mustertext, der alle Kriterien erfüllt" }
+```
+Das Kind schreibt selbst. Die App prüft die Kriterien (Liste und Regeln in `src/js/03b-freitext.js`:
+`woerter`, `hoechstens`, `saetze`, `enthaelt`, `nicht`, `angst`, `erleichterung`, `sinne`, `rede`,
+`praeteritum`, `praesens`, `ichform`, `satzanfaenge`, `frage`) und zeigt danach den Mustertext.
+Alle Kriterien erfüllt = richtig, mindestens die Hälfte = teilweise. Die Inhaltsprüfung verlangt, dass
+der Mustertext seine eigenen Kriterien erfüllt; `node tools/freitext-pruefen.mjs <datei> [id "Probetext"]`
+prüft Muster- und Probetexte.
+
 ## 3. Module und ihre Dateien
 
 ### 3.1 Digital-Labor (BYLET-D) – `modul: "digital"`

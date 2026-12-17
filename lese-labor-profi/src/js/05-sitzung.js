@@ -221,6 +221,7 @@ function antwortAktion(act, ds) {
   const id = aktId(), it = aktIt();
   if (!istPruefung() && SITZ.phase[id] !== 'edit') return;
   SITZ.antworten[id] = aendereAntwort(it, SITZ.antworten[id], act, ds, SITZ.ui);
+  if (act === 'freitext') { const k = $('#pruefen-knopf'); if (k) k.disabled = antwortStand(it, SITZ.antworten[id]) === 'leer'; const z = $('#ft-zaehler'); if (z) z.textContent = String(FT.woerter(SITZ.antworten[id]).length); if (istPruefung()) { zeichneKopf(); sitzungMerken(); } return; }
   if (act === 'eingabe') { const k = $('#pruefen-knopf'); if (k) k.disabled = antwortStand(it, SITZ.antworten[id]) === 'leer'; if (istPruefung()) { zeichneKopf(); sitzungMerken(); } return; }
   zeichneAntwortNeu();
 }
