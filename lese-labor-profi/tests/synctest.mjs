@@ -53,6 +53,7 @@ try {
   const pb = Object.values(await profil(b));
   check(pb.length === 1 && pb[0].name === 'Testkind' && pb[0].punkte >= 10, 'Gerät B hat das Profil nicht übernommen');
   check(await b.isVisible('.profil-karte, [data-act="profil-wahl"], .held'), 'Gerät B zeigt das Profil nicht an');
+  check((await b.textContent('body')).includes('all euren Geräten'), 'Hinweis spricht noch von „nur auf diesem Gerät“');
 
   console.log('• Gerät B löst eine Aufgabe – Gerät A übernimmt es beim Zurückkehren');
   if (await b.isVisible('[data-act="profil-wahl"]')) await b.click('[data-act="profil-wahl"]');

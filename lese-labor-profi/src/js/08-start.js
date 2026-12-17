@@ -186,8 +186,9 @@ document.addEventListener('click', async (ev) => {
       return;
     }
     case 'alles-loeschen': {
-      const ok = await dialog({ titel: 'Wirklich alles löschen?', text: 'Alle Profile, Ergebnisse, Texte und Einstellungen werden von diesem Gerät gelöscht.', knoepfe: [{ label: 'Abbrechen', wert: false, stil: 'knopf-zweit' }, { label: 'Alles löschen', wert: true, stil: 'knopf-gefahr' }] });
+      const ok = await dialog({ titel: 'Wirklich alles löschen?', text: syncAktiv() ? 'Alle Profile, Ergebnisse, Texte und Einstellungen werden gelöscht – auf diesem Gerät und im Online-Speicher, also auf allen Geräten.' : 'Alle Profile, Ergebnisse, Texte und Einstellungen werden von diesem Gerät gelöscht.', knoepfe: [{ label: 'Abbrechen', wert: false, stil: 'knopf-zweit' }, { label: 'Alles löschen', wert: true, stil: 'knopf-gefahr' }] });
       if (ok) {
+        try { for (const id of Object.keys(DB.profile)) syncGeloescht(id); } catch (x) { /* nur lokal */ }
         try { for (const k of Object.keys(window.localStorage)) if (k.startsWith(SPEICHER_KEY + ':')) window.localStorage.removeItem(k); } catch (x) { /* Speicher nicht verfügbar */ }
         speicherWarnung = '';
         DB = leererSpeicher(); speichern(true); erwachseneOffen = false; wendeEinstellungenAn(); zeige('profile');

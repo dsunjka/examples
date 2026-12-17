@@ -25,6 +25,8 @@ async function syncStarten() {
     if (!db || !uid) return;
     SYNC.db = db; SYNC.uid = uid;
     await syncAbgleich();
+    // Hinweise auf „geräteübergreifend“ umstellen – aber keine angefangene Eingabe wegwerfen
+    if (['profile', 'start', 'erwachsene', 'info'].includes(ANSICHT.name) && !(document.activeElement && document.activeElement.matches('input, textarea, select'))) zeige(ANSICHT.name, ANSICHT.param);
     document.addEventListener('visibilitychange', () => { if (!document.hidden) syncAbgleich(); });
     setInterval(() => { if (!document.hidden) syncAbgleich(); }, 120000);
   } catch (e) { SYNC.fehler = 'nicht erreichbar'; }

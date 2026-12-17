@@ -1252,7 +1252,7 @@ function modulHatInhalt(id) {
 }
 
 /* ---- 02-speicher.js ---- */
-/* ===== Speicher: Profile, Fortschritt, Punkte, Abzeichen (nur auf diesem Gerät) ===== */
+/* ===== Speicher: Profile, Fortschritt, Punkte, Abzeichen (auf dem Gerät; über claude.ai zusätzlich im Konto, siehe 07d-sync.js) ===== */
 const SPEICHER_KEY = 'lese-labor-profi:v1';
 const EINST_STANDARD = {
   zeitDigital: 40, zeitLesen: 30, zeitTest: 20, zeitGross: 45, timerZeigen: true,
@@ -2671,7 +2671,7 @@ function viewProfile() {
         <div class="feld"><label for="profil-name">Dein Spitzname (freiwillig)</label><input type="text" id="profil-name" maxlength="24" autocomplete="off" placeholder="z. B. Lesefuchs"></div>
         <div class="feld"><span style="font-weight:700;font-size:.95rem">Wähle dein Labor-Tier</span><div class="ava-wahl">${AVATARE.map((a) => `<button type="button" data-act="ava" data-ava="${a}" aria-pressed="${a === neuProfilAvatar}" aria-label="Tier ${a}">${a}</button>`).join('')}</div></div>
         <button type="submit" class="knopf">Labor betreten</button>
-        <p class="hinweis-datenschutz">${icon('schloss')}<span>Keine Anmeldung nötig. Dein Name und dein Fortschritt bleiben nur auf diesem Gerät gespeichert.</span></p>
+        <p class="hinweis-datenschutz">${icon('schloss')}<span>${syncAktiv() ? 'Keine extra Anmeldung nötig. Dein Fortschritt wird privat in eurem claude.ai-Konto gespeichert und ist auf all euren Geräten gleich.' : 'Keine Anmeldung nötig. Dein Name und dein Fortschritt werden auf diesem Gerät gespeichert.'}</span></p>
       </form>
       <p class="klein leise">Neues Gerät? <button type="button" class="knopf knopf-geist knopf-klein" data-nav="erwachsene">Fortschritt mit Sicherungscode wiederherstellen</button></p></section>`,
   };
@@ -2763,7 +2763,7 @@ function viewStart() {
         </div>
       </div>
     </div>
-    <p class="klein leise" style="text-align:center">Keine Werbung · keine Anmeldung · alles bleibt auf diesem Gerät · <button type="button" class="knopf knopf-geist knopf-klein" data-nav="info">Infos für Eltern und Lehrkräfte</button></p>`,
+    <p class="klein leise" style="text-align:center">Keine Werbung · keine extra Anmeldung · ${syncAktiv() ? 'gespeichert auf all euren Geräten' : 'gespeichert auf diesem Gerät'} · <button type="button" class="knopf knopf-geist knopf-klein" data-nav="info">Infos für Eltern und Lehrkräfte</button></p>`,
   };
 }
 
@@ -3004,7 +3004,7 @@ function viewErwachsene() {
         <div class="feld"><label for="sprechTempo">Vorlesetempo</label>${sel('sprechTempo', [0.7, 0.85, 1], e.sprechTempo, (w) => ({ 0.7: 'Langsam', 0.85: 'Ruhig', 1: 'Normal' })[w])}</div>
         <button type="button" class="knopf knopf-zweit knopf-klein" data-act="stimme-test">${icon('lautsprecher')}Stimme testen</button>
       </section>
-      <section class="karte" style="display:grid;gap:14px;grid-column:1/-1"><h2 style="font-size:1.2rem">Übersicht aller Profile auf diesem Gerät</h2>
+      <section class="karte" style="display:grid;gap:14px;grid-column:1/-1"><h2 style="font-size:1.2rem">Übersicht aller Profile</h2>
         ${Object.keys(DB.profile).length ? `<div class="tabelle-scroll"><table class="verlauf-tabelle"><thead><tr><th>Profil</th><th>Gemeistert</th>${MODULE.filter((m) => m.id !== 'tempo' && modulHatInhalt(m.id)).map((m) => `<th>${esc(m.titel.replace('-Labor', '').replace('Schreib-Werkstatt', 'Schreiben'))}</th>`).join('')}<th>BYLET-D (beste)</th><th>Tempo (beste)</th><th>Zuletzt</th></tr></thead><tbody>${Object.values(DB.profile).map((p) => {
           const g = gesamtStand(p), by = p.pruefungen.filter((x) => x.art === 'digital'), tm = p.tempo;
           return `<tr><td>${esc(p.avatar)} ${esc(p.name)}</td><td><b>${g.prozent} %</b></td>${MODULE.filter((m) => m.id !== 'tempo' && modulHatInhalt(m.id)).map((m) => { const s = modulStand(m.id, p); return `<td>${s.gemeistert}/${s.gesamt}</td>`; }).join('')}<td>${by.length ? Math.max(...by.map((x) => x.punkte)) + '/' + by[0].max : '–'}</td><td>${tm.length ? tempoBest(p) : '–'}</td><td>${p.tage.length ? esc(p.tage[p.tage.length - 1].split('-').reverse().join('.')) : '–'}</td></tr>`;
@@ -3024,7 +3024,7 @@ function viewErwachsene() {
         <div class="feld"><label for="import-code">Sicherungscode einfügen</label><textarea id="import-code" placeholder="LLP1:…" autocomplete="off" spellcheck="false"></textarea></div>
         <div class="zeile"><button type="button" class="knopf knopf-zweit knopf-klein" data-act="import">Wiederherstellen</button><button type="button" class="knopf knopf-geist knopf-klein" data-act="datei-waehlen">Datei wählen</button><input type="file" id="import-datei" accept=".txt,.json,text/plain,application/json" hidden></div>
         <hr style="border:0;border-top:1px solid var(--linie);width:100%">
-        <button type="button" class="knopf knopf-gefahr knopf-klein" data-act="alles-loeschen">Alle Daten auf diesem Gerät löschen</button>
+        <button type="button" class="knopf knopf-gefahr knopf-klein" data-act="alles-loeschen">${syncAktiv() ? 'Alle Daten löschen (auf allen Geräten)' : 'Alle Daten auf diesem Gerät löschen'}</button>
       </section></div>
       <p style="text-align:center"><button type="button" class="knopf knopf-geist" data-nav="info">Infos zu BYLET, Lehrplan und Datenschutz</button></p>`,
   };
@@ -4248,6 +4248,8 @@ async function syncStarten() {
     if (!db || !uid) return;
     SYNC.db = db; SYNC.uid = uid;
     await syncAbgleich();
+    // Hinweise auf „geräteübergreifend“ umstellen – aber keine angefangene Eingabe wegwerfen
+    if (['profile', 'start', 'erwachsene', 'info'].includes(ANSICHT.name) && !(document.activeElement && document.activeElement.matches('input, textarea, select'))) zeige(ANSICHT.name, ANSICHT.param);
     document.addEventListener('visibilitychange', () => { if (!document.hidden) syncAbgleich(); });
     setInterval(() => { if (!document.hidden) syncAbgleich(); }, 120000);
   } catch (e) { SYNC.fehler = 'nicht erreichbar'; }
@@ -4655,8 +4657,9 @@ document.addEventListener('click', async (ev) => {
       return;
     }
     case 'alles-loeschen': {
-      const ok = await dialog({ titel: 'Wirklich alles löschen?', text: 'Alle Profile, Ergebnisse, Texte und Einstellungen werden von diesem Gerät gelöscht.', knoepfe: [{ label: 'Abbrechen', wert: false, stil: 'knopf-zweit' }, { label: 'Alles löschen', wert: true, stil: 'knopf-gefahr' }] });
+      const ok = await dialog({ titel: 'Wirklich alles löschen?', text: syncAktiv() ? 'Alle Profile, Ergebnisse, Texte und Einstellungen werden gelöscht – auf diesem Gerät und im Online-Speicher, also auf allen Geräten.' : 'Alle Profile, Ergebnisse, Texte und Einstellungen werden von diesem Gerät gelöscht.', knoepfe: [{ label: 'Abbrechen', wert: false, stil: 'knopf-zweit' }, { label: 'Alles löschen', wert: true, stil: 'knopf-gefahr' }] });
       if (ok) {
+        try { for (const id of Object.keys(DB.profile)) syncGeloescht(id); } catch (x) { /* nur lokal */ }
         try { for (const k of Object.keys(window.localStorage)) if (k.startsWith(SPEICHER_KEY + ':')) window.localStorage.removeItem(k); } catch (x) { /* Speicher nicht verfügbar */ }
         speicherWarnung = '';
         DB = leererSpeicher(); speichern(true); erwachseneOffen = false; wendeEinstellungenAn(); zeige('profile');

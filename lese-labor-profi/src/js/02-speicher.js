@@ -1,4 +1,4 @@
-/* ===== Speicher: Profile, Fortschritt, Punkte, Abzeichen (nur auf diesem Gerät) ===== */
+/* ===== Speicher: Profile, Fortschritt, Punkte, Abzeichen (auf dem Gerät; über claude.ai zusätzlich im Konto, siehe 07d-sync.js) ===== */
 const SPEICHER_KEY = 'lese-labor-profi:v1';
 const EINST_STANDARD = {
   zeitDigital: 40, zeitLesen: 30, zeitTest: 20, zeitGross: 45, timerZeigen: true,
