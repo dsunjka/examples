@@ -573,6 +573,57 @@ try {
     check(m.sw <= m.cw, `Blitz-Wort ragt aus dem Rahmen (${m.sw} > ${m.cw})`);
     await ctx.close();
   }
+  console.log('• Geschichten: Themenauswahl, Schreib-Check mit Punkten, Beispielgeschichte erst nach „fertig“, Eltern-Bogen bleibt gespeichert');
+  {
+    const page = await seite();
+    await profilAnlegen(page);
+    await page.click('.labor-karte[data-nav="schreiben"]');
+    const info = await page.evaluate(() => { const A = window.LL_INHALT.schreiben.auftraege; const kats = {}; for (const a of A) kats[a.kategorie] = (kats[a.kategorie] || 0) + 1; return { kats, story: A.find((a) => a.profil === 'erzaehlung' && a.muster), n: A.length }; });
+    for (const [k, n] of Object.entries(info.kats)) {
+      await page.click(`.kat-chip[data-k="${k}"]`);
+      const karten = (await page.$$('[data-act="schreibauftrag"]')).length;
+      check(karten === n, `Filter ${k}: ${karten} Karten statt ${n}`);
+      check(await page.$eval(`.kat-chip[data-k="${k}"]`, (e) => e.getAttribute('aria-pressed')) === 'true', `Filter ${k} nicht markiert`);
+    }
+    await page.click('.kat-chip[data-k="alle"]');
+    check((await page.$$('[data-act="schreibauftrag"]')).length === info.n, 'Filter „Alle“ zeigt nicht alle Aufträge');
+    await page.click('[data-act="auftrag-zufall"]');
+    check(await page.$('#schreibfeld') !== null, '„Überrasch mich“ öffnet keinen Auftrag');
+    const a = info.story;
+    check(!!a, 'kein Geschichten-Auftrag mit Beispielgeschichte');
+    if (a) {
+      await page.click('[data-nav="start"]'); await page.click('.labor-karte[data-nav="schreiben"]');
+      await page.click(`[data-act="schreibauftrag"][data-id="${a.id}"]`);
+      check(!(await page.$('.beispiel-geschichte')), 'Beispielgeschichte schon vor „fertig“ sichtbar');
+      await page.fill('#schreibfeld', 'ich bin in den wald gegangen. dann war da ein reh. dann bin ich nach hause gegangen. das war schön');
+      await page.click('[data-act="schreib-check"]');
+      const schwach = (await page.textContent('.check-kopf h3')).match(/(\d+) von (\d+)/);
+      check(Number(schwach[1]) <= Number(schwach[2]) / 3, `schwacher Text bekommt zu viele Punkte (${schwach[0]})`);
+      await page.fill('#schreibfeld', a.muster);
+      await page.click('[data-act="schreib-check"]');
+      const voll = (await page.textContent('.check-kopf h3')).match(/(\d+) von (\d+)/);
+      check(voll[1] === voll[2], `Beispielgeschichte bekommt nicht alle Punkte (${voll[0]})`);
+      await page.click('[data-act="schreib-fertig"]'); await page.waitForTimeout(500);
+      await page.click('summary:has-text("4. Vergleichen")');
+      check(!!(await page.$('.beispiel-geschichte')), 'Beispielgeschichte nach „fertig“ nicht sichtbar');
+      check((await page.inputValue('#schreibfeld')) === a.muster, 'Text nach „fertig“ verloren');
+      await page.click('summary:has-text("Eltern-Bogen")');
+      for (let i = 0; i < 8; i++) await page.click(`[data-act="eltern-punkt"][data-i="${i}"][data-w="2"]`);
+      await page.click('[data-act="eltern-punkt"][data-i="7"][data-w="2"]'); // nochmal tippen = abwählen
+      check(/Eltern-Bogen: 14 \/ 16/.test(await page.textContent('.eltern-summe')) && /noch nicht alle/.test(await page.textContent('.eltern-summe')), 'Eltern-Bogen: Abwählen oder Summe falsch');
+      await page.click('[data-act="eltern-punkt"][data-i="7"][data-w="1"]');
+      check(/Gesamt: \d+ \/ \d+ Punkte/.test(await page.textContent('.eltern-summe')), 'Gesamtpunkte fehlen');
+      const d = await gespeichert(page); const t = Object.values(d.profile)[0].texte[a.id];
+      check(t.fertig && t.punkte && t.punkte.ok === t.punkte.n && t.punkte.best === t.punkte.n, 'Schreib-Check-Punkte nicht gespeichert');
+      check(JSON.stringify(t.eltern) === '[2,2,2,2,2,2,2,1]', `Eltern-Bogen nicht gespeichert (${JSON.stringify(t.eltern)})`);
+      check(!!Object.values(d.profile)[0].abzeichen.erzaehlprofi, 'Abzeichen Erzähl-Profi fehlt');
+      await page.reload(); await page.waitForTimeout(400);
+      await page.click('[data-nav="start"]'); await page.click('.labor-karte[data-nav="schreiben"]');
+      check(/Schreib-Check \d+\/\d+ · Eltern 15\/16/.test(await page.textContent('.gruppen')), 'Karte zeigt Punkte nach dem Neuladen nicht');
+    }
+    check(!page.fehlerliste.length, 'JS-Fehler: ' + page.fehlerliste.join(' | '));
+    await page.context().close();
+  }
 } catch (e) {
   fehler++;
   console.log('  ✗ Testabbruch: ' + (e && e.stack ? e.stack.split('\n').slice(0, 3).join(' | ') : e));

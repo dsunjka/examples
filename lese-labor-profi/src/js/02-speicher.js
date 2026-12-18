@@ -66,7 +66,12 @@ function bereinigeProfil(p, { mitLaufend = false } = {}) {
   n.diktate = {};
   if (istObj(p.diktate)) for (const [id, d] of Object.entries(p.diktate)) if (ID_OK.test(id) && istObj(d)) n.diktate[id] = { best: zahl(d.best, 100), letzte: zahl(d.letzte, 100), datum: zahl(d.datum) };
   n.texte = {};
-  if (istObj(p.texte)) for (const [id, t] of Object.entries(p.texte)) if (ID_OK.test(id) && istObj(t)) n.texte[id] = { text: kurztext(t.text, 50000), notizen: (Array.isArray(t.notizen) ? t.notizen : []).map((x) => kurztext(x, 500)).slice(0, 20), check: (Array.isArray(t.check) ? t.check : []).map(Boolean).slice(0, 20), fertig: !!t.fertig, datum: zahl(t.datum), fertigDatum: zahl(t.fertigDatum) };
+  if (istObj(p.texte)) for (const [id, t] of Object.entries(p.texte)) {
+    if (!ID_OK.test(id) || !istObj(t)) continue;
+    const x = n.texte[id] = { text: kurztext(t.text, 50000), notizen: (Array.isArray(t.notizen) ? t.notizen : []).map((y) => kurztext(y, 500)).slice(0, 20), check: (Array.isArray(t.check) ? t.check : []).map(Boolean).slice(0, 20), fertig: !!t.fertig, datum: zahl(t.datum), fertigDatum: zahl(t.fertigDatum) };
+    if (istObj(t.punkte) && zahl(t.punkte.n) > 0) { const m = Math.min(zahl(t.punkte.n), 40); x.punkte = { ok: Math.max(0, Math.min(zahl(t.punkte.ok), m)), n: m, best: Math.max(0, Math.min(zahl(t.punkte.best), m)) }; }
+    if (Array.isArray(t.eltern)) x.eltern = t.eltern.slice(0, 12).map((y) => (y === 0 || y === 1 || y === 2 ? y : null));
+  }
   n.abzeichen = {};
   if (istObj(p.abzeichen)) for (const a of ABZEICHEN) if (p.abzeichen[a.id]) n.abzeichen[a.id] = zahl(p.abzeichen[a.id]) || 1;
   n.tage = (Array.isArray(p.tage) ? p.tage : []).filter((t) => typeof t === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(t)).slice(-400);
@@ -293,6 +298,7 @@ const ABZEICHEN = [
   { id: 'gr', sym: '🧩', name: 'Grammatik-Genie', text: '80 % im Grammatik-Labor gemeistert', test: (p) => { const s = modulStand('grammatik', p); return s.gesamt > 0 && s.gemeistert >= 0.8 * s.gesamt; } },
   { id: 'diktat', sym: '🎧', name: 'Diktat-Krone', text: 'Ein Diktat mit 10 von 10 Wörtern', test: (p) => Object.values(p.diktate).some((d) => d.best >= 10) },
   { id: 'autor', sym: '🖋️', name: 'Schreib-Talent', text: 'Zwei Schreibaufträge fertig geschrieben', test: (p) => Object.values(p.texte).filter((t) => t.fertig).length >= 2 },
+  { id: 'erzaehlprofi', sym: '📖', name: 'Erzähl-Profi', text: 'Eine Geschichte mit allen Punkten im Schreib-Check', test: (p) => Object.values(p.texte).some((t) => t.punkte && t.punkte.n > 0 && t.punkte.best >= t.punkte.n) },
   { id: 'fehler', sym: '🦾', name: 'Fehler-Magie', text: '10 Fehler aus der Fehler-Kiste verbessert', test: (p) => p.fehlerBehoben >= 10, stand: (p) => [p.fehlerBehoben, 10] },
   { id: 'serie5', sym: '🔥', name: 'Dranbleib-Stern', text: 'An 5 Tagen hintereinander geübt', test: (p) => serie(p) >= 5, stand: (p) => [serie(p), 5] },
   { id: 'blitz', sym: '⚡', name: 'Blitz-Auge', text: 'Beim Blitz-Lesen alle 7 Wort-Stufen geschafft', test: (p) => (p.blitz || []).some((x) => x.w >= 7), stand: (p) => [Math.max(0, ...(p.blitz || []).map((x) => x.w)), 7] },

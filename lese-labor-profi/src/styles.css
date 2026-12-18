@@ -1102,3 +1102,25 @@ details.karte[open] > summary::before { transform: rotate(90deg); }
   .blitz-fehler li { grid-template-columns: minmax(0, 1fr) auto; }
   .blitz-fehler li > .leise { grid-column: 1 / -1; }
 }
+
+/* Schreib-Werkstatt: Themenauswahl, Geschichten-Check mit Punkten, Eltern-Bogen */
+.kat-chips { display: flex; flex-wrap: wrap; gap: 8px; margin: 4px 0 14px; }
+.kat-chip { min-height: 44px; padding: 6px 14px; border-radius: 999px; border: 1px solid var(--rand); background: rgba(124, 196, 255, .1); color: var(--text); font: inherit; font-weight: 700; cursor: pointer; }
+.kat-chip[aria-pressed="true"] { background: linear-gradient(135deg, #ff6fd8, #9b6bff); border-color: transparent; color: #12062b; box-shadow: 0 0 14px rgba(255, 111, 216, .55); }
+.kat-chip[aria-pressed="true"] .leise { color: inherit; opacity: .75; }
+.bewertung-info { margin: 0 0 14px; padding: 12px 16px; border-radius: 16px; border: 1px solid var(--rand); background: rgba(124, 196, 255, .08); }
+.bewertung-info summary { cursor: pointer; font-weight: 800; min-height: 32px; }
+.bewertung-info ol { margin: 10px 0 0; padding-left: 20px; display: grid; gap: 8px; line-height: 1.5; }
+.check-kopf { display: grid; gap: 8px; margin: 6px 0 10px; }
+.check-kopf h3 { font-size: 1.05rem; margin: 0; }
+.eltern-bogen { margin: 0; padding-left: 20px; display: grid; gap: 10px; }
+.eltern-bogen li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 10px; align-items: center; }
+.eltern-wahl { display: inline-flex; gap: 6px; }
+.eltern-wahl button { width: 44px; height: 44px; border-radius: 12px; border: 1px solid var(--rand); background: rgba(255, 255, 255, .06); color: var(--text); font: inherit; font-weight: 800; cursor: pointer; }
+.eltern-wahl button[aria-pressed="true"] { background: #ff6fd8; color: #12062b; border-color: transparent; box-shadow: 0 0 12px rgba(255, 111, 216, .6); }
+.eltern-summe { margin: 0; line-height: 1.5; }
+.beispiel-geschichte { margin-top: 10px; padding: 14px 16px; border-radius: 14px; background: #fffaf0; color: #2a1d3d; line-height: 1.6; display: grid; gap: 8px; }
+.beispiel-geschichte h3 { margin: 0; font-size: 1.1rem; color: #2a1d3d; }
+.beispiel-geschichte p { margin: 0; }
+.beispiel-geschichte .leise { color: #6b5a80; }
+@media (max-width: 520px) { .eltern-bogen li { grid-template-columns: 1fr; } }

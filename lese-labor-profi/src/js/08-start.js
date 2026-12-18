@@ -161,6 +161,9 @@ document.addEventListener('click', async (ev) => {
       f.dispatchEvent(new Event('input')); return;
     }
     case 'schreib-check': schreibCheck(); return;
+    case 'auftrag-filter': schreibFilter = ds.k || 'alle'; { const y = window.scrollY; render(); window.scrollTo(0, y); } return;
+    case 'auftrag-zufall': auftragZufall(); return;
+    case 'eltern-punkt': elternPunkt(Number(ds.i), Number(ds.w)); return;
     case 'text-kopieren': { const f = $('#schreibfeld'); if (f) { textKopieren(f.value); } return; }
     case 'schreib-fertig': schreibFertig(); return;
 

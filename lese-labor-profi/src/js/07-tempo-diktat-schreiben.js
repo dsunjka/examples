@@ -278,6 +278,58 @@ function vergleichHTML(ist, soll) {
 }
 
 /* ---------- Schreib-Werkstatt ---------- */
+const AUFTRAG_KAT = [['alle', 'Alle', '✨'], ['grusel', 'Grusel', '👻'], ['abenteuer', 'Abenteuer', '🧭'], ['fantasie', 'Fantasie & Weltraum', '🦄'], ['lustig', 'Lustig', '😂'], ['tiere', 'Tiere', '🐾'], ['erlebnis', 'Erlebnis & Freundschaft', '💛'], ['krimi', 'Detektiv', '🔎'], ['sachtext', 'Sachtexte', '📋']];
+let schreibFilter = 'alle';
+const istGeschichte = (a) => a.profil === 'erzaehlung' || a.profil === 'grusel';
+const elternSumme = (st) => ((st && st.eltern) || []).reduce((s, x) => s + (x || 0), 0);
+const elternFertig = (st) => !!(st && st.eltern) && ELTERN_BOGEN.every((_, i) => st.eltern[i] === 0 || st.eltern[i] === 1 || st.eltern[i] === 2);
+function auftragsAuswahlHTML(mod) {
+  const alle = INHALT.schreiben.auftraege, p = P();
+  const kats = AUFTRAG_KAT.filter(([k]) => k === 'alle' || alle.some((a) => a.kategorie === k));
+  if (!kats.some(([k]) => k === schreibFilter)) schreibFilter = 'alle';
+  const liste = alle.filter((a) => schreibFilter === 'alle' || a.kategorie === schreibFilter);
+  const fertig = alle.filter((a) => (p.texte[a.id] || {}).fertig).length;
+  return `<div class="zeile-zwischen"><h2 class="abschnitt-titel">✍️ Selbst schreiben: ganze Texte mit Schreib-Check · ${fertig} von ${alle.length} fertig</h2>
+    <button type="button" class="knopf knopf-zweit knopf-klein" data-act="auftrag-zufall">🎲 Überrasch mich</button></div>
+    <div class="kat-chips" role="group" aria-label="Thema auswählen">${kats.map(([k, name, sym]) => `<button type="button" class="kat-chip" data-act="auftrag-filter" data-k="${k}" aria-pressed="${k === schreibFilter}"><span aria-hidden="true">${sym}</span> ${esc(name)}${k === 'alle' ? '' : ` <span class="leise">${alle.filter((a) => a.kategorie === k).length}</span>`}</button>`).join('')}</div>
+    <div class="gruppen">${liste.map((a) => {
+      const st = p.texte[a.id] || {}, kat = AUFTRAG_KAT.find(([k]) => k === a.kategorie) || AUFTRAG_KAT[0];
+      const stand = st.fertig ? '✓ fertig geschrieben' : st.text ? 'angefangen' : 'noch nicht begonnen';
+      const punkte = st.punkte && st.punkte.n ? ` · Schreib-Check ${st.punkte.ok}/${st.punkte.n}` : '';
+      const eltern = elternFertig(st) ? ` · Eltern ${elternSumme(st)}/${ELTERN_BOGEN.length * 2}` : '';
+      return `<article class="gruppe-karte" style="--farbe:${mod.farbe}"><span class="nr">${kat[2]} ${esc(a.textsorte)}</span><h3>${esc(a.titel)} <span aria-hidden="true">${esc(a.impuls || '')}</span></h3><p>${esc(a.auftrag.length > 140 ? a.auftrag.slice(0, 137) + '…' : a.auftrag)}</p><p class="klein leise">${stand}${punkte}${eltern}</p><button type="button" class="knopf knopf-klein" data-act="schreibauftrag" data-id="${esc(a.id)}">${st.text ? 'Weiterschreiben' : 'Schreiben'}</button></article>`;
+    }).join('')}</div>`;
+}
+function auftragZufall() {
+  const p = P(), alle = INHALT.schreiben.auftraege.filter((a) => schreibFilter === 'alle' ? istGeschichte(a) : a.kategorie === schreibFilter);
+  const offen = alle.filter((a) => !(p.texte[a.id] || {}).fertig);
+  const wahl = (offen.length ? offen : alle)[Math.floor(Math.random() * (offen.length || alle.length))];
+  if (wahl) zeige('schreibauftrag', wahl.id);
+}
+function bewertungInfoHTML(a) {
+  const namen = geschichteCheck('', a).kriterien.map((k) => k.name);
+  return `<details class="bewertung-info"><summary>So wird deine Geschichte bewertet</summary>
+    <ol class="klein"><li><b>Schreib-Check (Computer): ${namen.length} Punkte</b> – ${namen.map(esc).join(' · ')}. Er zählt und sucht Merkmale. Ob deine Geschichte logisch und spannend ist, kann er nicht beurteilen.</li>
+    <li><b>Selbst-Check:</b> Hake die Liste bei „3. Überarbeiten“ ehrlich ab.</li>
+    <li><b>Eltern-Bogen: ${ELTERN_BOGEN.length * 2} Punkte</b> – ein Erwachsener liest deine Geschichte und bewertet Inhalt, roten Faden, Spannung, Rechtschreibung und Zeichensetzung.</li>
+    <li>Wenn dein Text fertig ist, kannst du ihn mit einer <b>Beispielgeschichte</b> vergleichen.</li></ol></details>`;
+}
+function elternBogenHTML(a, st) {
+  const e = (st && st.eltern) || [], auto = st && st.punkte && st.punkte.n ? st.punkte : null;
+  const summe = elternSumme(st), max = ELTERN_BOGEN.length * 2, komplett = elternFertig(st);
+  return `<p class="klein leise">Bitte die Geschichte einmal laut vorlesen lassen. Dann je Punkt: 0 = noch nicht, 1 = teilweise, 2 = gelungen.</p>
+    <ol class="eltern-bogen">${ELTERN_BOGEN.map((k, i) => `<li><span>${esc(k)}</span><span class="eltern-wahl" role="group" aria-label="${esc(k)}">${[0, 1, 2].map((w) => `<button type="button" data-act="eltern-punkt" data-i="${i}" data-w="${w}" aria-pressed="${e[i] === w}">${w}</button>`).join('')}</span></li>`).join('')}</ol>
+    <p class="eltern-summe"><b>Eltern-Bogen: ${summe} / ${max}</b>${auto ? ` · Schreib-Check: ${auto.ok} / ${auto.n}` : ''}${komplett && auto ? ` · <b>Gesamt: ${summe + auto.ok} / ${max + auto.n} Punkte (${Math.round(100 * (summe + auto.ok) / (max + auto.n))} %)</b>` : komplett ? '' : ' · noch nicht alle Punkte vergeben'}</p>`;
+}
+function elternPunkt(i, w) {
+  schreibSpeichern();
+  const p = P(), st = p.texte[schreibAuftragId] || (p.texte[schreibAuftragId] = { text: '' });
+  const a = INHALT.schreiben.auftraege.find((x) => x.id === schreibAuftragId); if (!a) return;
+  st.eltern = ELTERN_BOGEN.map((_, k) => (st.eltern || [])[k] ?? null);
+  st.eltern[i] = st.eltern[i] === w ? null : w;
+  speichern(true);
+  const box = $('#eltern-bogen'); if (box) box.innerHTML = elternBogenHTML(a, st);
+}
 const STOPPWOERTER = new Set('mein meine meinen meinem meiner meines dein deine deinen deinem deiner deines sein seine seinen seinem seiner seines ihre ihren ihrem ihrer ihres unser unsere unseren unserem unserer unseres euer eure euren eurem eurer eures der die das den dem des ein eine einen einem einer und oder aber ich du er sie es wir ihr mir mich dir dich ihm ihn uns euch sich ist war sind waren hat hatte haben hatten wird wurde nicht auch dann da mit von zu im in am an auf aus bei für nach so wie als wenn weil dass noch schon sehr ganz mal man was wer wo nur doch ja nein'.split(' '));
 function viewSchreibauftrag(id) {
   const a = ((INHALT.schreiben || {}).auftraege || []).find((x) => x.id === id);
@@ -286,6 +338,7 @@ function viewSchreibauftrag(id) {
   return {
     titel: a.titel,
     html: `<div class="modul-kopf" style="--farbe:var(--m-schreiben)"><span class="labor-symbol">${icon('schreiben')}</span><div><h1>${esc(a.titel)}</h1><p>${esc(a.textsorte)} · mindestens ${a.minWoerter} Wörter</p></div></div>
+    ${istGeschichte(a) ? bewertungInfoHTML(a) : ''}
     <div class="schreib-raster">
       <div style="display:grid;gap:14px;min-width:0">
         <section class="karte" style="display:grid;gap:10px"><h2 style="font-size:1.1rem">Dein Auftrag</h2>${a.impuls ? `<p class="impuls" aria-hidden="true">${esc(a.impuls)}</p>` : ''}<p style="line-height:1.55">${rich(a.auftrag)}</p>${(a.reizwoerter || []).length ? `<p><b>Reizwörter:</b> ${a.reizwoerter.map((w) => `<span class="reizwort">${esc(w)}</span>`).join(' ')}</p>` : ''}</section>
@@ -302,6 +355,8 @@ function viewSchreibauftrag(id) {
         <section class="karte" style="display:grid;gap:10px"><h2 style="font-size:1.1rem">3. Überarbeiten: Prüfe selbst</h2>
           <ul class="check-liste">${a.checkliste.map((c, i) => `<li><label><input type="checkbox" data-check="${i}" ${(st.check || [])[i] ? 'checked' : ''}><span>${esc(c)}</span></label></li>`).join('')}</ul>
           <button type="button" class="knopf knopf-signal" data-act="schreib-fertig">${st.fertig ? 'Wieder als fertig speichern' : 'Mein Text ist fertig'}</button></section>
+        ${a.muster ? `<details class="karte" ${st.fertig ? '' : 'inert'}><summary>4. Vergleichen: Beispielgeschichte${st.fertig ? '' : ' 🔒 (erst wenn dein Text fertig ist)'}</summary>${st.fertig ? `<div class="beispiel-geschichte">${a.einleitung ? `<p class="leise"><i>${rich(a.einleitung)}</i></p>` : ''}${a.muster.split('\n').filter((x) => x.trim()).map((x, i) => i === 0 ? `<h3>${esc(x)}</h3>` : `<p>${rich(x)}</p>`).join('')}</div><p class="klein leise">So könnte eine sehr gute Geschichte aussehen. Was hat sie, was deine noch nicht hat? Was ist an deiner Geschichte besonders gut?</p>` : ''}</details>` : ''}
+        ${istGeschichte(a) ? `<details class="karte"><summary>Für Erwachsene: Eltern-Bogen (Inhalt bewerten)</summary><div id="eltern-bogen" style="display:grid;gap:10px;margin-top:10px">${elternBogenHTML(a, st)}</div></details>` : ''}
       </div></div>`,
   };
 }
@@ -373,82 +428,28 @@ function schreibAnalyse(text, auftrag) {
   const absaetze = text.split(/\n\s*\n/).filter((x) => x.trim()).length;
   if (woerter.length > 80 && absaetze < 2) tipp('Gliedere deinen Text in Absätze (Leerzeile zwischen Einleitung, Hauptteil und Schluss).');
   else if (absaetze >= 3 && !grusel) gut(`Dein Text hat ${absaetze} Absätze – übersichtlich gegliedert.`);
-  if (grusel) out.push(...gruselAnalyse(text, auftrag));
   return out;
 }
 
-/* ---------- Schreib-Check für Gruselgeschichten (nach dem Bewertungsbogen einer Lehrkraft) ---------- */
-const ANGST_WENDUNGEN = [
-  /herz\w*[^.!?]{0,40}(hose|hals|raste|rast|klopf|poch|hämmer|stehen|stillstand|still)/, /gänsehaut/, /schauer[^.!?]{0,40}(rücken|lief|jagte|kroch)/,
-  /knie[^.!?]{0,30}(weich|zitter|pudding|schlotter)/, /haare[^.!?]{0,30}(berge|stellten sich)/, /blut[^.!?]{0,30}(gefr|stock|adern)/,
-  /angewurzelt/, /(atem|luft)[^.!?]{0,20}(stockte|anhielt|weg)|(hielt|stockte)[^.!?]{0,15}(atem|luft)/, /espenlaub/, /(kalter|angst)schweiß|schweiß[^.!?]{0,25}(stirn|ausbrach|brach)/,
-  /kloß im hals/, /(heiß und kalt|mulmig|flau im magen|schwindelig)/, /starr vor|wie gelähmt|zur salzsäule/, /zähne[^.!?]{0,20}klapper/, /mir stockte/, /bekam[^.!?]{0,15}(angst|panik)|panik/,
-];
-const ERLEICHTERUNG = [/stein[^.!?]{0,25}herzen/, /atmete[^.!?]{0,20}auf|aufgeatmet|aufatmen/, /erleichter/, /angst[^.!?]{0,20}(weg|verflog|verschwand|weggeblasen)/, /puh\b/, /zum glück|gott sei dank/, /beruhigt/];
-const SINNE = {
-  hören: /hör|hörte|knarr|quietsch|knack|raschel|heult|heulte|flüster|polter|klirr|tropf|summ|kratz|pfiff|rauscht|wimmer|krach|stille|geräusch|schritt|klopf|ächz|knister/,
-  sehen: /sah\b|sahen|seh|sieh|schatten|finster|flacker|glitzer|leucht|blitz|schimmer|nebel|umriss|gestalt|augen\b|erblickt|funkel|dämmer|grau|schwarz/,
-  riechen: /roch|duft|gestank|stank|modrig|muffig|riech|faulig|schimmel|rauch/,
-  fühlen: /kalt|eisig|feucht|klebrig|rau\b|glitschig|spürte|fühlte|zitter|gänsehaut|schauer|berühr|nass|frier|fror|wind (blies|pfiff)|staubig/,
-  schmecken: /schmeck|geschmack|bitter|salzig|trocken im mund|auf der zunge/,
-};
-const GRUSELZUTATEN = { 'Dunkelheit': /nacht|dunkel|finster|mitternacht|mond/, 'Wetter': /sturm|stürmisch|wind|nebel|regen|gewitter|donner|blitz/, 'unheimlicher Ort': /keller|dachboden|speicher|friedhof|wald|ruine|flur|treppe|gang|gruft|scheune|schuppen/, 'Geräusche': /knarr|quietsch|knack|raschel|heul|poltert|ächz|klirr|wimmer|kratz/, 'Schatten und Gestalten': /schatten|gestalt|umriss|augen/, 'Alleinsein': /allein|niemand/, 'Licht': /kerze|taschenlampe|flacker|laterne/ };
-const PRAESENS = /^(ist|sind|bin|hat|habe|geht|gehe|sieht|sehe|hört|höre|kommt|komme|macht|mache|steht|stehe|sagt|sage|läuft|laufe|gibt|rennt|renne|schaut|schaue|denkt|denke|weiß|will|kann|muss|liegt|sitzt|öffnet|öffne|springt|schreit|ruft|fällt|knarrt|quietscht|schleiche|schleicht|bekomme|bekommt|merke|merkt|spüre|spürt|wird|werde)$/i;
-const SCHWACH = { ging: 'schlich, tappte, huschte, stolperte', gingen: 'schlichen, tappten, huschten', sagte: 'flüsterte, keuchte, stammelte, rief', sagten: 'flüsterten, riefen', machte: 'öffnete, knipste an, riss auf', machten: 'öffneten, knipsten an' };
-function gruselAnalyse(text, a) {
-  const out = [], gut = (t) => out.push({ gut: true, t }), tipp = (t) => out.push({ gut: false, t });
-  const zeilen = String(text).split('\n').map((z) => z.trim());
-  const erste = zeilen.find((z) => z);
-  const hatTitel = !!erste && woerterIn(erste).length <= 8 && !/[.!?,:]\s*$/.test(erste);
-  if (hatTitel) gut(`Überschrift: „${erste}“`); else tipp('Schreib in die erste Zeile eine Überschrift, die neugierig macht (ohne Punkt, ohne das Ende zu verraten).');
-  const koerper = hatTitel ? zeilen.slice(zeilen.indexOf(erste) + 1).join('\n') : String(text);
-  const klein = koerper.toLowerCase();
-  const ohneRede = klein.replace(/[„"»“«][^„"»“«]*[“"«»”]/g, ' ');
-  // Reizwörter
-  const rw = a.reizwoerter || [];
-  if (rw.length) {
-    const fehlt = rw.filter((w) => !klein.includes(w.toLowerCase().replace(/(en|n|e)$/, '')));
-    if (fehlt.length) tipp(`Reizwörter: Es fehlt noch ${fehlt.map((w) => `„${w}“`).join(', ')}. Baue ${fehlt.length === 1 ? 'es' : 'sie'} sinnvoll ein.`); else gut(`Alle Reizwörter sind eingebaut (${rw.join(', ')}).`);
-  }
-  const z = a.ziele || { angst: 3, erleichterung: 1, rede: 3 };
-  const angst = ANGST_WENDUNGEN.filter((r) => r.test(klein)).length;
-  if (angst >= z.angst) gut(`${angst} Redewendungen für Angst – stark!`);
-  else tipp(`Redewendungen für Angst: ${angst} von mindestens ${z.angst}. Zum Beispiel: „Mein Herz rutschte mir in die Hose.“, „Ein eiskalter Schauer lief mir über den Rücken.“, „Meine Knie wurden weich wie Pudding.“`);
-  const erl = ERLEICHTERUNG.filter((r) => r.test(klein)).length;
-  if (erl >= z.erleichterung) gut('Du zeigst die Erleichterung am Ende.'); else tipp('Zeig die Erleichterung mit einer Redewendung, z. B. „Mir fiel ein Stein vom Herzen.“ oder „Ich atmete erleichtert auf.“');
-  const reden = (koerper.match(/[„»]|(^|[\s(])"(?=\S)/g) || []).length;
-  if (reden >= z.rede) gut(`${reden} wörtliche Reden – deine Figuren sprechen und denken.`); else tipp(`Wörtliche Rede: ${reden} von mindestens ${z.rede}. Lass die Figuren sprechen oder flüstern, und schreib Gedanken als Frage: „Was war das?“, dachte ich.`);
-  const sinne = Object.entries(SINNE).filter(([, r]) => r.test(ohneRede)).map(([k]) => k);
-  if (sinne.length >= 4) gut(`Mit allen Sinnen: ${sinne.map((s) => s[0].toUpperCase() + s.slice(1)).join(', ')}.`);
-  else { const gr = (s) => s[0].toUpperCase() + s.slice(1); tipp(`Mit allen Sinnen: ${sinne.length ? `Bisher kommt ${sinne.map(gr).join(', ')} vor.` : 'Noch fehlen die Sinne.'} Ergänze ${['hören', 'sehen', 'riechen', 'fühlen'].filter((s) => !sinne.includes(s)).map(gr).join(', ')}: Was hört, sieht, riecht und fühlt die Ich-Figur?`); }
-  const zut = Object.entries(GRUSELZUTATEN).filter(([, r]) => r.test(ohneRede)).map(([k]) => k);
-  if (zut.length >= 4) gut(`Gruselzutaten: ${zut.join(', ')}.`); else tipp(`Gruselzutaten: ${zut.length ? zut.join(', ') : 'noch keine'}. Nimm mehr dazu, z. B. ${Object.keys(GRUSELZUTATEN).filter((k) => !zut.includes(k)).slice(0, 4).join(', ')}.`);
-  // Hauptteil länger als der Schluss
-  const absaetze = koerper.split(/\n+/).map((x) => x.trim()).filter((x) => woerterIn(x).length); // jede neue Zeile zählt als Absatz
-  const nw = woerterIn(koerper).length;
-  if (nw < (a.minWoerter || 200)) tipp(`Dein Hauptteil ist noch knapp: ${nw} Wörter, Ziel mindestens ${a.minWoerter}. Erzähle Schritt für Schritt, was die Ich-Figur tut, hört und denkt, bevor der Schreckmoment kommt.`);
-  if (absaetze.length < 3) tipp('Gliedere in Absätze: mehrere Absätze für den Hauptteil (Spannung steigt) und einen kurzen Schluss-Absatz. Beginne jeden Absatz in einer neuen Zeile.');
-  if (absaetze.length >= 2) {
-    const schluss = woerterIn(absaetze[absaetze.length - 1]).length, haupt = nw - schluss;
-    if (schluss > haupt / 3) tipp(`Dein Schluss (${schluss} Wörter) ist zu lang im Vergleich zum Hauptteil (${haupt} Wörter). Der Hauptteil soll der längste Teil sein – erzähle dort mehr und fasse den Schluss in 2–3 Sätzen.`);
-    else gut(`Aufbau: Der Hauptteil (${haupt} Wörter) ist deutlich länger als der Schluss (${schluss} Wörter).`);
-  }
-  // Präteritum und Ich-Form (außerhalb der wörtlichen Rede)
-  const praes = [...new Set(woerterIn(ohneRede).filter((w) => PRAESENS.test(w)).map((w) => w.toLowerCase()))];
-  if (praes.length >= 2) tipp(`Bleib im Präteritum: ${praes.slice(0, 5).map((w) => `„${w}“`).join(', ')} ${praes.length === 1 ? 'steht' : 'stehen'} im Präsens. Beispiel: ist → war, geht → ging, sieht → sah. In der wörtlichen Rede darf das Präsens stehen.`);
-  else if (nw > 60) gut('Du erzählst im Präteritum.');
-  const ich = (ohneRede.match(/\b(ich|mich|mir|mein\w*)\b/g) || []).length;
-  if (/\bich\b/i.test(a.einleitung || '') && nw > 60) { if (ich >= 5) gut('Du bleibst beim Ich-Erzähler.'); else tipp('Die Einleitung ist in der Ich-Form. Erzähle weiter aus deiner Sicht: „Ich hörte …“, „Mir lief …“.'); }
-  const schwach = Object.keys(SCHWACH).map((v) => [v, (ohneRede.match(new RegExp(`\\b${v}\\b`, 'g')) || []).length]).filter(([, n]) => n);
-  const summe = schwach.reduce((s, [, n]) => s + n, 0);
-  if (summe >= 3) tipp(`Treffende Verben: ${schwach.map(([v, n]) => `„${v}“ (${n}×)`).join(', ')}. Probiere: ${schwach.slice(0, 2).map(([v]) => `${v} → ${SCHWACH[v]}`).join('; ')}.`);
-  return out;
-}
 function schreibCheck() {
   const a = ((INHALT.schreiben || {}).auftraege || []).find((x) => x.id === schreibAuftragId);
   const feld = $('#schreibfeld'); if (!a || !feld) return;
+  if (istGeschichte(a)) {
+    const e = geschichteCheck(feld.value, a);
+    merkePunkte(e);
+    const proz = Math.round(100 * e.ok / e.gesamt);
+    $('#schreib-analyse').innerHTML = `<div class="check-kopf"><h3>Schreib-Check: ${e.ok} von ${e.gesamt} Punkten</h3><div class="balken" role="img" aria-label="${proz} Prozent"><i style="width:${proz}%"></i></div></div><ul class="analyse">${e.kriterien.map((k) => `<li class="${k.ok ? 'gut' : 'tipp'}"><i aria-hidden="true">${k.ok ? '✓' : '!'}</i><span><b>${esc(k.name)}:</b> ${esc(k.t)}</span></li>`).join('')}</ul><p class="klein leise" style="margin-top:8px">Der Schreib-Check zählt Merkmale. Ob deine Geschichte logisch, spannend und verständlich ist, prüfst du mit der Liste unten – und ein Erwachsener mit dem Eltern-Bogen.</p>`;
+    pruefeAbzeichen();
+    return;
+  }
   const erg = schreibAnalyse(feld.value, a);
   $('#schreib-analyse').innerHTML = `<h3 style="font-size:1rem;margin:6px 0 8px">Schreib-Check</h3><ul class="analyse">${erg.map((e) => `<li class="${e.gut ? 'gut' : 'tipp'}"><i aria-hidden="true">${e.gut ? '✓' : '!'}</i><span>${esc(e.t)}</span></li>`).join('')}</ul><p class="klein leise" style="margin-top:8px">Der Schreib-Check zählt nur. Ob dein Text spannend und verständlich ist, prüfst du mit der Liste unten – oder lies ihn jemandem vor.</p>`;
+}
+function merkePunkte(e) {
+  const p = P(); if (!p || !schreibAuftragId) return;
+  const st = p.texte[schreibAuftragId] || (p.texte[schreibAuftragId] = { text: '' });
+  st.punkte = { ok: e.ok, n: e.gesamt, best: Math.max(e.ok, (st.punkte && st.punkte.n === e.gesamt && st.punkte.best) || 0) };
+  speichern();
 }
 function schreibFertig() {
   schreibSpeichern();
@@ -456,12 +457,13 @@ function schreibFertig() {
   const p = P(), st = p.texte[schreibAuftragId];
   const n = woerterIn(st.text || '').length;
   if (n < Math.round(a.minWoerter * 0.6)) { toast(`Dein Text ist noch sehr kurz (${n} Wörter). Schreib noch ein bisschen weiter!`, 3400); return; }
+  if (istGeschichte(a)) merkePunkte(geschichteCheck(st.text || '', a));
   const neu = !st.fertig;
   st.fertig = true; st.fertigDatum = Date.now();
   if (neu) { punkteDazu(40); spielzeitDazu(n >= a.minWoerter ? STERNENZEIT.schreiben : STERNENZEIT.schreibenKurz, 'Geschichte fertig'); }
   merkeTag(); speichern(true);
   pruefeAbzeichen();
-  if (neu) { sternenregen(36); ton('fanfare'); }
+  if (neu) { sternenregen(36); ton('fanfare'); if (a.muster || istGeschichte(a)) { const y = window.scrollY; render(); window.scrollTo(0, y); } }
   toast(neu ? 'Super! Dein Text ist fertig. +40 Laborpunkte' : 'Gespeichert.');
 }
 async function textKopieren(text) {

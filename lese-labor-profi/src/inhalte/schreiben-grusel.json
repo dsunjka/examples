@@ -1825,6 +1825,8 @@
       "id": "sa-grusel-dachboden",
       "titel": "Allein im alten Haus",
       "textsorte": "Gruselgeschichte",
+      "kategorie": "grusel",
+      "erzaehlform": "ich",
       "profil": "grusel",
       "auftrag": "Fülle zuerst den Schreibplan aus. Lies dann die Einleitung genau und schreibe die Gruselgeschichte in der Ich-Form und im Präteritum weiter: zuerst einen langen, spannenden Hauptteil, danach einen kurzen Schluss. Knüpfe an das Poltern an und steigere die Angst Schritt für Schritt bis zum Schreckmoment. Beschreibe mit allen Sinnen, was du hörst, siehst, riechst und fühlst. Baue die drei Reizwörter sinnvoll ein. Verwende mindestens drei Redewendungen für Angst, eine für Erleichterung und mindestens drei wörtliche Reden. Am Ende löst sich das Geheimnis harmlos und realistisch auf – was hinter dem Poltern steckt, denkst du dir selbst aus. Schreib deine Überschrift in die erste Zeile – sie macht neugierig, verrät aber nichts.",
       "impuls": "🏠🌙🔦🕯️👣",
@@ -1890,12 +1892,15 @@
         "Ich erzähle durchgehend in der Ich-Form und im Präteritum.",
         "Meine Satzanfänge sind abwechslungsreich, und ich verwende treffende Verben und Adjektive.",
         "Ich habe meinen Text Satz für Satz auf Rechtschreibfehler geprüft."
-      ]
+      ],
+      "muster": "Das Geheimnis unter dem Dach\nBen ließ vor Schreck seine Karten fallen. „Was war das?“, flüsterte er mit großen Augen. Ich lauschte angestrengt. Da polterte es noch einmal, diesmal lauter. Mir lief ein eiskalter Schauer über den Rücken. Hatten Oma und Opa nicht gesagt, dass außer uns niemand im Haus war?\n„Wir müssen nachsehen“, sagte ich, obwohl mein Herz bis zum Hals klopfte. Ich holte Opas große Taschenlampe aus der Küchenschublade, und Ben klammerte sich an meinen Pullover. Langsam stiegen wir die steile Holztreppe zum Dachboden hinauf. Jede Stufe knarrte unter unseren Füßen. Oben war es stockdunkel und bitterkalt. Es roch muffig nach altem Staub und feuchtem Holz. Zwischen alten Koffern und verstaubten Möbeln suchte ich mit dem Lichtstrahl jede Ecke ab. Im Lichtkegel tanzten unheimliche Schatten über die Balken, und durch die Ritzen pfiff der Wind.\nPlötzlich begann die Taschenlampe zu flackern. „Nicht ausgehen, bitte nicht ausgehen!“, wimmerte Ben. Meine Knie wurden weich wie Pudding. In der hintersten Ecke bewegte sich etwas. Zwei leuchtende grüne Augen starrten uns an! Ich stand wie angewurzelt da und brachte keinen Ton heraus. Im nächsten Augenblick sprang die Gestalt mit einem Satz auf uns zu – und strich mir schnurrend um die Beine.\nEs war Mohrle, Omas schwarzer Kater! Er hatte sich durch das gekippte Dachfenster hereingeschlichen und dabei einen Korb mit alten Weihnachtskugeln umgeworfen. Mir fiel ein riesiger Stein vom Herzen, und auch die Taschenlampe leuchtete wieder hell. Lachend trugen wir Mohrle hinunter ins warme Wohnzimmer.\nAls Oma und Opa kurz darauf zurückkamen, erzählte Ben stolz, wie mutig wir gewesen waren. Von den weichen Knien verriet er natürlich nichts."
     },
     {
       "id": "sa-grusel-schullandheim",
       "titel": "Nachts im Schullandheim",
       "textsorte": "Gruselgeschichte",
+      "kategorie": "grusel",
+      "erzaehlform": "ich",
       "profil": "grusel",
       "auftrag": "Fülle zuerst den Schreibplan aus. Diese Geschichte ist die Profi-Stufe: Lies die Einleitung genau und schreibe die Gruselgeschichte in der Ich-Form und im Präteritum weiter: zuerst einen langen, spannenden Hauptteil, danach einen kurzen Schluss. Knüpfe an das Schlurfen an. Lass die Spannung zweimal kurz sinken (ein falscher Alarm, ein Moment der Stille) und danach noch stärker steigen, bis zum Schreckmoment. Beschreibe mit allen Sinnen, was du hörst, siehst, riechst und fühlst. Baue die drei Reizwörter sinnvoll ein. Verwende mindestens vier Redewendungen für Angst, eine für Erleichterung und mindestens drei wörtliche Reden. Am Ende löst sich das Geheimnis harmlos und realistisch auf – wer oder was auf dem Flur war, denkst du dir selbst aus. Schreib deine Überschrift in die erste Zeile – sie macht neugierig, verrät aber nichts.",
       "impuls": "🌙🛏️🚪👣🔦",
@@ -1963,7 +1968,157 @@
         "Ich erzähle durchgehend in der Ich-Form und im Präteritum.",
         "Meine Satzanfänge sind abwechslungsreich, und ich verwende treffende Verben und Adjektive.",
         "Ich habe meinen Text Satz für Satz auf Rechtschreibfehler geprüft."
-      ]
+      ],
+      "muster": "Schritte in der Nacht\nIch hielt den Atem an und lauschte. Schlurf, schlurf – das Geräusch auf dem Flur kam immer näher. Mein Herz hämmerte so laut, dass ich dachte, alle müssten davon aufwachen. Vorsichtig tastete ich nach meiner Taschenlampe unter dem Kopfkissen.\nAuf einmal raschelte es direkt neben mir. Ich zuckte zusammen, und ein eiskalter Schauer lief mir über den Rücken. Zitternd knipste ich die Lampe an. Doch es war nur Elif, die sich im Schlaf umdrehte und dabei mit ihrer Chipstüte raschelte. „Puh“, dachte ich und musste fast lachen.\nDanach war es ganz still. Nur der Wind blähte den dünnen Vorhang am gekippten Fenster auf, und kühle Nachtluft strich mir über die Arme. Es roch nach Tannennadeln und feuchtem Moos. Vielleicht hatte ich mir das Schlurfen nur eingebildet?\nDoch dann begann es von Neuem, lauter als vorher. Durch den Spalt unter der Tür schimmerte das grüne Licht vom Notausgang. Auf einmal schob sich ein düsterer Schatten davor und blieb genau vor unserer Tür stehen. Langsam bewegte sich die Türklinke nach unten. Meine Knie zitterten wie Espenlaub. „Sofia, wach auf!“, flüsterte ich und rüttelte meine Freundin im Nachbarbett. „Was ist denn?“, murmelte sie verschlafen. Im selben Augenblick quietschte die Tür und öffnete sich einen Spalt. Eine große, helle Gestalt mit wirren Haaren schob sich herein. Ich war starr vor Angst und konnte nicht einmal schreien.\nMit letzter Kraft richtete ich die Taschenlampe auf die Gestalt. Geblendet kniff sie die Augen zusammen. „Mach das Ding aus, ich bin’s doch!“, brummte eine bekannte Stimme. Es war Paul aus unserer Klasse! Er hatte seine Decke wie einen Umhang um die Schultern gewickelt und trug riesige Filzpantoffeln. Auf dem Rückweg von der Toilette hatte er im Dunkeln die Zimmer verwechselt.\nMir fiel ein Stein vom Herzen. Sofia und ich kicherten noch lange unter der Decke, und am nächsten Morgen lachte die ganze Klasse über Pauls Nachtwanderung in Pantoffeln."
+    },
+    {
+      "id": "sa-grusel-nachtwanderung",
+      "titel": "Allein bei der Nachtwanderung",
+      "textsorte": "Gruselgeschichte",
+      "kategorie": "grusel",
+      "profil": "grusel",
+      "erzaehlform": "ich",
+      "auftrag": "Fülle zuerst den Schreibplan aus. Lies dann die Einleitung genau und schreibe die Gruselgeschichte in der Ich-Form und im Präteritum weiter: zuerst einen langen, spannenden Hauptteil, danach einen kurzen Schluss. Erzähle, wie du allein im dunklen Wald nach deiner Gruppe suchst, und steigere die Angst Schritt für Schritt bis zum Schreckmoment. Beschreibe mit allen Sinnen, was du hörst, siehst, riechst und fühlst. Baue die drei Reizwörter sinnvoll ein. Verwende mindestens drei Redewendungen für Angst, eine für Erleichterung und mindestens drei wörtliche Reden. Am Ende löst sich alles harmlos und realistisch auf, und du findest zurück zu den anderen. Schreib deine Überschrift in die erste Zeile – sie macht neugierig, verrät aber nichts.",
+      "impuls": "🌲🌙🔦🦉👣",
+      "einleitung": "Im Juli fuhr unsere Klasse für drei Tage ins Schullandheim am Waldrand. Am letzten Abend machten wir mit unserer Lehrerin Frau Berger und dem Betreuer Herrn Wagner eine Nachtwanderung. Jedes Kind durfte eine Taschenlampe mitnehmen, aber wir sollten sie nur im Notfall einschalten. Ich lief ganz am Ende der Gruppe und bückte mich kurz, weil mein Schnürsenkel aufgegangen war. Als ich mich wieder aufrichtete, waren die Stimmen der anderen verschwunden.",
+      "reizwoerter": [
+        "Käuzchen",
+        "Wurzel",
+        "Laterne"
+      ],
+      "ziele": {
+        "angst": 3,
+        "erleichterung": 1,
+        "rede": 3,
+        "sinne": 4,
+        "zutaten": 4
+      },
+      "minWoerter": 230,
+      "planung": [
+        "Welche Überschrift macht neugierig, ohne die Auflösung zu verraten?",
+        "Was tust du als Erstes, als du merkst, dass die Gruppe weg ist? Plane mindestens drei Schritte, bei denen die Angst immer größer wird (zum Beispiel: rufen – weitergehen – stolpern).",
+        "Was hörst, siehst, riechst und fühlst du bei jedem Schritt im dunklen Wald?",
+        "An welcher Stelle baust du die drei Reizwörter ein, und was rufst oder flüsterst du (mindestens drei wörtliche Reden)?",
+        "Was ist der Höhepunkt – der Schreckmoment, in dem die Angst am größten ist?",
+        "Wer oder was steckt wirklich dahinter? Wie löst sich alles realistisch und harmlos auf?",
+        "Wie zeigst du deine Erleichterung, und wie endet die Geschichte in zwei bis drei kurzen Sätzen?"
+      ],
+      "woerter": [
+        "mir schlug das Herz bis zum Hals",
+        "ein eiskalter Schauer lief mir über den Rücken",
+        "ich bekam eine Gänsehaut",
+        "ich war starr vor Schreck",
+        "meine Knie wurden weich wie Pudding",
+        "ich hielt den Atem an",
+        "mir fiel ein Stein vom Herzen",
+        "ich atmete erleichtert auf",
+        "tastete mich vorwärts",
+        "stolperte",
+        "lauschte",
+        "huschte",
+        "raschelte",
+        "knackte",
+        "stammelte",
+        "wisperte",
+        "stockfinster",
+        "modrig",
+        "unheimlich",
+        "gespenstisch",
+        "feucht",
+        "schaurig",
+        "zwischen den Bäumen",
+        "im selben Augenblick",
+        "ganz in der Nähe"
+      ],
+      "checkliste": [
+        "Meine Überschrift passt, macht neugierig und verrät die Auflösung nicht.",
+        "Ich habe alle drei Reizwörter sinnvoll in die Geschichte eingebaut.",
+        "Meine Geschichte knüpft an die Einleitung an, und jeder Schritt folgt logisch aus dem vorigen.",
+        "Mein Hauptteil ist der längste Teil. Die Angst steigt Schritt für Schritt bis zum Höhepunkt.",
+        "Ich beschreibe mit allen Sinnen, was ich höre, sehe, rieche und fühle, und verwende Gruselzutaten wie Dunkelheit, Geräusche, Schatten oder Alleinsein.",
+        "Ich verwende mindestens drei Redewendungen für Angst und eine für Erleichterung.",
+        "Ich habe mindestens drei wörtliche Reden mit Anführungszeichen, Redebegleitsatz und richtigen Satzzeichen geschrieben.",
+        "Der Schreckmoment löst sich realistisch und harmlos auf, und man spürt meine Erleichterung.",
+        "Mein Schluss ist kurz – deutlich kürzer als der Hauptteil.",
+        "Ich erzähle durchgehend in der Ich-Form und im Präteritum.",
+        "Meine Satzanfänge sind abwechslungsreich, und ich verwende treffende Verben und Adjektive.",
+        "Ich habe meinen Text Satz für Satz auf Rechtschreibfehler geprüft."
+      ],
+      "muster": "Allein zwischen den Bäumen\n„Hallo? Wo seid ihr?“, rief ich in die Dunkelheit. Niemand antwortete. Nur der Wind rauschte in den hohen Tannen. Ein eiskalter Schauer lief mir über den Rücken. Mit zitternden Fingern knipste ich meine Taschenlampe an. Der schmale Lichtkegel huschte über Farn und Baumstämme, doch von meiner Klasse war nichts zu sehen. Ich war ganz allein im Wald.\nVorsichtig tastete ich mich den Pfad entlang. Es roch nach feuchtem Moos und modrigen Blättern. Unter meinen Schuhen knackten Zweige, und irgendwo über mir rief ein Käuzchen. Es klang wie ein klägliches Jammern. Mein Herz hämmerte wie verrückt. „Ganz ruhig bleiben“, flüsterte ich mir selbst zu. In diesem Moment blieb ich mit dem Fuß an einer dicken Wurzel hängen und stolperte. Die Taschenlampe flog ins Laub und erlosch.\nNun war es stockfinster. Auf allen vieren suchte ich im kalten, nassen Laub nach der Lampe. Plötzlich hörte ich hinter mir ein lautes Rascheln. Schritte! Sie kamen langsam näher. Zwischen den Stämmen tauchte ein schwaches, flackerndes Licht auf, und daneben bewegte sich ein riesiger Schatten. Ich war starr vor Schreck, und meine Knie wurden weich wie Pudding. „Wer ist da?“, stammelte ich.\n„Nele, bist du das?“, antwortete eine vertraute Stimme. Es war Herr Wagner mit einer alten Laterne in der Hand! Der riesige Schatten war nur sein Umriss, den das Licht groß an die Bäume warf. „Wir haben gemerkt, dass du fehlst, und sind sofort umgekehrt“, erklärte er und half mir auf. Mir fiel ein Stein vom Herzen.\nIm Schein der Laterne fanden wir sogar meine Taschenlampe im Laub wieder. Gemeinsam liefen wir zu den anderen zurück, und den restlichen Weg blieb ich ganz dicht neben Frau Berger."
+    },
+    {
+      "id": "sa-grusel-spiegel",
+      "titel": "Der Spiegel vom Flohmarkt",
+      "textsorte": "Gruselgeschichte",
+      "kategorie": "grusel",
+      "profil": "grusel",
+      "erzaehlform": "ich",
+      "auftrag": "Fülle zuerst den Schreibplan aus. Lies dann die Einleitung genau und schreibe die Gruselgeschichte in der Ich-Form und im Präteritum weiter: zuerst einen langen, spannenden Hauptteil, danach einen kurzen Schluss. Erzähle, was in der Nacht mit dem Spiegel geschieht, und steigere die Angst Schritt für Schritt bis zum Schreckmoment. Beschreibe mit allen Sinnen, was du hörst, siehst, riechst und fühlst. Baue die drei Reizwörter sinnvoll ein. Verwende mindestens drei Redewendungen für Angst, eine für Erleichterung und mindestens drei wörtliche Reden. Am Ende löst sich das Geheimnis harmlos und realistisch auf – der Spiegel ist kein Zauberspiegel. Was wirklich dahintersteckt, denkst du dir selbst aus. Schreib deine Überschrift in die erste Zeile – sie macht neugierig, verrät aber nichts.",
+      "impuls": "🪞🌙👀🕰️🪟",
+      "einleitung": "Am Samstag war ich mit Papa auf dem Flohmarkt in unserer Stadt. An einem Stand voller alter Sachen entdeckte ich einen kleinen Spiegel mit einem verschnörkelten goldenen Rahmen. Die Verkäuferin, eine alte Frau mit einem grünen Hut, lächelte geheimnisvoll, als ich ihn für zwei Euro kaufte. „Pass gut auf ihn auf“, sagte sie. „Er hat schon viel gesehen.“ Am Abend hängte ich den Spiegel in meinem Zimmer über den Schreibtisch und kuschelte mich ins Bett.",
+      "reizwoerter": [
+        "Mitternacht",
+        "funkeln",
+        "Vorhang"
+      ],
+      "ziele": {
+        "angst": 3,
+        "erleichterung": 1,
+        "rede": 3,
+        "sinne": 4,
+        "zutaten": 4
+      },
+      "minWoerter": 230,
+      "planung": [
+        "Welche Überschrift macht neugierig, ohne die Auflösung zu verraten?",
+        "Was weckt dich in der Nacht? Plane mindestens drei Schritte, bei denen die Angst immer größer wird (zum Beispiel: aufwachen und lauschen – in den Spiegel schauen – aufstehen).",
+        "Was hörst, siehst, riechst und fühlst du bei jedem Schritt?",
+        "An welcher Stelle baust du die drei Reizwörter ein, und was flüsterst oder rufst du (mindestens drei wörtliche Reden)?",
+        "Was ist der Höhepunkt – der Schreckmoment, in dem die Angst am größten ist?",
+        "Was steckt wirklich hinter dem unheimlichen Spiegel? Wie löst sich alles realistisch und harmlos auf?",
+        "Wie zeigst du deine Erleichterung, und wie endet die Geschichte in zwei bis drei kurzen Sätzen?"
+      ],
+      "woerter": [
+        "mein Herz pochte wie wild",
+        "mir blieb fast die Luft weg",
+        "eine Gänsehaut kroch mir über die Arme",
+        "mir standen die Haare zu Berge",
+        "ich zitterte wie Espenlaub",
+        "ich hielt den Atem an",
+        "ich atmete erleichtert auf",
+        "mir fiel ein Stein vom Herzen",
+        "lauschte",
+        "starrte",
+        "wisperte",
+        "schlich",
+        "zog die Decke bis zur Nase",
+        "knipste das Licht an",
+        "kratzte",
+        "flatterte",
+        "geheimnisvoll",
+        "unheimlich",
+        "schummrig",
+        "glühend",
+        "verschnörkelt",
+        "im selben Augenblick",
+        "auf einmal",
+        "ganz leise"
+      ],
+      "checkliste": [
+        "Meine Überschrift passt, macht neugierig und verrät die Auflösung nicht.",
+        "Ich habe alle drei Reizwörter sinnvoll in die Geschichte eingebaut.",
+        "Meine Geschichte knüpft an die Einleitung an, und jeder Schritt folgt logisch aus dem vorigen.",
+        "Mein Hauptteil ist der längste Teil. Die Angst steigt Schritt für Schritt bis zum Höhepunkt.",
+        "Ich beschreibe mit allen Sinnen, was ich höre, sehe, rieche und fühle, und verwende Gruselzutaten wie Dunkelheit, Geräusche, Schatten oder Wind.",
+        "Ich verwende mindestens drei Redewendungen für Angst und eine für Erleichterung.",
+        "Ich habe mindestens drei wörtliche Reden mit Anführungszeichen, Redebegleitsatz und richtigen Satzzeichen geschrieben.",
+        "Das Geheimnis des Spiegels löst sich realistisch und harmlos auf, und man spürt meine Erleichterung.",
+        "Mein Schluss ist kurz – deutlich kürzer als der Hauptteil.",
+        "Ich erzähle durchgehend in der Ich-Form und im Präteritum.",
+        "Meine Satzanfänge sind abwechslungsreich, und ich verwende treffende Verben und Adjektive.",
+        "Ich habe meinen Text Satz für Satz auf Rechtschreibfehler geprüft."
+      ],
+      "muster": "Zwei Augen in der Nacht\nMitten in der Nacht schreckte ich hoch. Irgendetwas hatte mich geweckt. Angestrengt lauschte ich in die Dunkelheit. Da war es wieder: ein leises Kratzen, ganz in der Nähe. Auf meinem Wecker leuchteten die Zahlen 0:00 – es war genau Mitternacht. Mein Herz pochte so laut, dass ich es in den Ohren hörte.\nLangsam richtete ich mich auf und schaute zum Schreibtisch hinüber. Im selben Augenblick blieb mir fast die Luft weg. Im Spiegel funkelten zwei grüne Augen! Sie starrten mich direkt an, und daneben bewegte sich ein dunkler Umriss hin und her. Eine Gänsehaut kroch mir über die Arme. „Das gibt es nicht“, wisperte ich. „Spiegel können doch nicht lebendig werden.“ Schnell zog ich mir die Bettdecke bis unter die Nase. Sie roch nach frischer Wäsche und fühlte sich warm und weich an, aber das half überhaupt nichts.\nWieder kratzte es, diesmal lauter. Ein kühler Windstoß ließ den Vorhang flattern, denn mein Fenster war gekippt. Am ganzen Körper zitternd schlich ich zum Lichtschalter. Ich zählte leise bis drei und knipste das Licht an. „Wer ist da?“, rief ich mit piepsiger Stimme.\nIm hellen Licht sah ich im Spiegel zuerst nur mein eigenes, erschrockenes Gesicht. Doch dahinter war auch das Fenster zu sehen. Draußen auf dem Fensterbrett saß Socke, der dicke schwarze Kater unserer Nachbarn, und kratzte mit der Pfote an der Scheibe. Er war über den Balkon geklettert und wollte zu mir herein. Im Dunkeln hatte der Spiegel nur seine leuchtenden Augen gezeigt. Erleichtert atmete ich auf. „Socke, du kleiner Schlingel!“, kicherte ich und öffnete das Fenster ganz.\nSocke durfte den Rest der Nacht am Fußende meines Bettes schlafen. Und der Spiegel vom Flohmarkt wurde von da an mein Lieblingsstück."
     }
   ]
 }

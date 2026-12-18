@@ -284,6 +284,17 @@ Wie Rechtschreibung, aber ohne `diktate`. `kompetenz`: `wortarten`, `wortbildung
     "minWoerter": 120 } ] }
 ```
 
+Felder der Schreibaufträge:
+
+- `kategorie` (Pflicht): `grusel` | `abenteuer` | `fantasie` | `lustig` | `tiere` | `erlebnis` | `krimi` | `sachtext` – danach kann das Kind Themen auswählen.
+- `profil` (bei Geschichten): `erzaehlung` oder `grusel`. Dann bewertet der **Geschichten-Check** (`src/js/03c-geschichtencheck.js`) den Text mit Punkten wie ein Bewertungsbogen: Überschrift, Reizwörter (falls vorhanden), jede `zusatz`-Regel, Länge (`minWoerter`), mindestens 3 Absätze, Hauptteil am längsten, Höhepunkt-Wörter (plötzlich, im selben Augenblick …), Gefühle (bzw. bei `grusel`: Angst-Redewendungen, Erleichterung, Gruselzutaten), wörtliche Rede, Sinne, Präteritum, Erzählform, Satzanfänge, treffende Verben, Wortwiederholungen, Großschreibung/Satzzeichen.
+- `ziele` (optional): Mindestwerte, Standard `erzaehlung` = `{ "rede": 2, "sinne": 3, "gefuehle": 3 }`, `grusel` = `{ "angst": 3, "erleichterung": 1, "rede": 3, "sinne": 4, "zutaten": 4 }`.
+- `erzaehlform` (optional): `ich` oder `er` – nur setzen, wenn der Auftrag die Erzählform vorgibt.
+- `einleitung` (optional): vorgegebener Anfang; das Kind schreibt Überschrift, Hauptteil und Schluss.
+- `reizwoerter` (optional, bei `grusel` genau 3).
+- `zusatz` (optional): eigene Punkte, z. B. für Märchen `{ "titel": "Märchenanfang", "woerter": ["es war einmal"], "min": 1, "tipp": "…", "gut": "…" }` – Treffer am Wortanfang wie bei `enthaelt`.
+- `muster` (Pflicht bei Geschichten): Beispielgeschichte in Kindersprache (Niveau Ende Klasse 4), Absätze durch `\n`, erste Zeile = Überschrift; bei `einleitung` nur die Fortsetzung. Sie muss im Geschichten-Check **alle** Punkte erreichen (der Build prüft das; einzeln: `node tools/geschichte-pruefen.mjs <datei>`). Das Kind sieht sie erst, wenn es seinen Text als fertig gespeichert hat.
+
 ### 3.6 Lese-Tempo (Leseflüssigkeit, BYLET-F-nah) – `modul: "tempo"`
 ```json
 { "modul": "tempo", "saetze": [ {"t": "Ein Fisch kann Fahrrad fahren.", "r": false} ] }

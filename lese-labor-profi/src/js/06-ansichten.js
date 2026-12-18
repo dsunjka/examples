@@ -231,10 +231,7 @@ function viewModul(id) {
     }).join('')}${P().fehlerwoerter.length ? `<article class="gruppe-karte" style="--farbe:var(--m-kiste)"><span class="nr">Fehlerwörter</span><h3>Meine Fehlerwörter</h3><p>${plural(P().fehlerwoerter.length, 'Wort', 'Wörter')} aus deinen Diktaten. Schreibst du ein Wort richtig, verschwindet es aus der Liste.</p><div class="beispiele">${P().fehlerwoerter.slice(-10).map((w) => `<span>${esc(w)}</span>`).join('')}</div><button type="button" class="knopf knopf-klein" data-act="diktat" data-id="__fehler">Fehlerwörter üben</button></article>` : ''}</div>`;
   }
   if (id === 'schreiben' && ((INHALT.schreiben || {}).auftraege || []).length) {
-    extra = `<h2 class="abschnitt-titel">✍️ Selbst schreiben: ganze Texte mit Schreib-Check</h2><div class="gruppen">${INHALT.schreiben.auftraege.map((a) => {
-      const st = P().texte[a.id];
-      return `<article class="gruppe-karte" style="--farbe:${mod.farbe}"><span class="nr">${esc(a.textsorte)}</span><h3>${esc(a.titel)} <span aria-hidden="true">${esc(a.impuls || '')}</span></h3><p>${esc(a.auftrag.length > 140 ? a.auftrag.slice(0, 137) + '…' : a.auftrag)}</p><p class="klein leise">${st && st.fertig ? '✓ fertig geschrieben' : st && st.text ? 'angefangen' : 'noch nicht begonnen'}</p><button type="button" class="knopf knopf-klein" data-act="schreibauftrag" data-id="${esc(a.id)}">${st && st.text ? 'Weiterschreiben' : 'Schreiben'}</button></article>`;
-    }).join('')}</div>`;
+    extra = auftragsAuswahlHTML(mod);
   }
   return {
     titel: mod.titel,

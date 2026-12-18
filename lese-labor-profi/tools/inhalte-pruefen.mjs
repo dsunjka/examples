@@ -4,8 +4,9 @@ import { readFileSync } from 'node:fs';
 import { createContext, runInContext } from 'node:vm';
 // Dieselbe Freitext-Prüfung wie in der App (src/js/03b-freitext.js): Mustertexte müssen ihre Kriterien erfüllen.
 const FT_KONTEXT = createContext({});
-runInContext(readFileSync(new URL('../src/js/03b-freitext.js', import.meta.url), 'utf8') + '\nthis.ftPruefen = ftPruefen; this.ftKriterium = ftKriterium;', FT_KONTEXT);
-const { ftPruefen, ftKriterium } = FT_KONTEXT;
+runInContext(readFileSync(new URL('../src/js/03b-freitext.js', import.meta.url), 'utf8') + '\n' + readFileSync(new URL('../src/js/03c-geschichtencheck.js', import.meta.url), 'utf8') + '\nthis.ftPruefen = ftPruefen; this.ftKriterium = ftKriterium; this.geschichteCheck = geschichteCheck;', FT_KONTEXT);
+const { ftPruefen, ftKriterium, geschichteCheck } = FT_KONTEXT;
+const KATEGORIEN = new Set(['grusel', 'abenteuer', 'fantasie', 'lustig', 'tiere', 'erlebnis', 'krimi', 'sachtext']);
 const KLASSEN = new Set('w-kopf w-logo w-menue aktiv w-inhalt w-fuss w-spalten w-karte w-kasten w-kasten--info w-kasten--warnung w-kasten--tipp w-bild w-tabelle w-knopf w-marke w-klein w-datum w-autor w-werbung w-werbung-label s-suchfeld s-filter s-anzahl s-treffer s-url s-titel s-text s-info s-anzeige s-anzeige-label p-beitrag p-kopf p-avatar p-name p-konto p-zeit p-haken p-text p-bild p-leiste p-kommentar c-gruppe c-verlauf c-nachricht c-ich c-absender c-text c-zeit c-hinweis m-liste m-eintrag m-neu m-von m-betreff m-vorschau m-datum m-mail m-kopfzeilen m-text m-anhang m-warnung a-reiter a-kachel a-gross a-symbol a-zeile a-raster a-zelle a-fahrt a-hinweis'.split(' '));
 const TAGS = new Set('h1 h2 h3 h4 p ul ol li strong em b i small span div a button br hr table thead tbody tr th td dl dt dd details summary time caption'.split(' '));
 const TYPEN = new Set(['single', 'multi', 'matrix', 'luecke', 'markieren', 'zuordnen', 'reihenfolge', 'eingabe', 'freitext']);
@@ -124,6 +125,15 @@ export function pruefeInhalte(pakete) {
         gruppe(datei, a.id);
         for (const f of ['auftrag', 'planung', 'woerter', 'checkliste']) if (!a[f] || (Array.isArray(a[f]) && !a[f].length)) add('fehler', datei, a.id, `${f} fehlt`);
         if (!(a.minWoerter > 0)) add('fehler', datei, a.id, 'minWoerter fehlt');
+        if (!KATEGORIEN.has(a.kategorie)) add('fehler', datei, a.id, `kategorie fehlt oder unbekannt (${a.kategorie})`);
+        if (a.profil && !['erzaehlung', 'grusel'].includes(a.profil)) add('fehler', datei, a.id, `profil unbekannt (${a.profil})`);
+        if (a.erzaehlform && !['ich', 'er'].includes(a.erzaehlform)) add('fehler', datei, a.id, 'erzaehlform muss "ich" oder "er" sein');
+        for (const zs of a.zusatz || []) if (!zs.titel || !zs.tipp || !Array.isArray(zs.woerter) || !zs.woerter.length) add('fehler', datei, a.id, 'zusatz braucht titel, tipp und woerter');
+        if (a.profil && a.kategorie === 'sachtext') add('fehler', datei, a.id, 'Sachtexte haben kein Geschichten-profil');
+        if (a.profil) {
+          if (typeof a.muster !== 'string' || !a.muster.trim()) add('fehler', datei, a.id, 'Geschichten-Auftrag braucht eine Beispielgeschichte (muster)');
+          else { const e = geschichteCheck(a.muster, a); if (e.ok !== e.gesamt) add('fehler', datei, a.id, `Beispielgeschichte erreicht nur ${e.ok}/${e.gesamt} Punkte: ${e.kriterien.filter((k) => !k.ok).map((k) => k.name).join(', ')}`); }
+        }
         if (a.profil === 'grusel' && (!Array.isArray(a.reizwoerter) || a.reizwoerter.length !== 3 || typeof a.einleitung !== 'string' || !a.einleitung.trim())) add('fehler', datei, a.id, 'Grusel-Auftrag braucht einleitung und genau 3 reizwoerter');
       }
     } else if (d.modul === 'blitz') {
