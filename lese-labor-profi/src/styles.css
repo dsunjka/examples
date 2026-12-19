@@ -1124,3 +1124,21 @@ details.karte[open] > summary::before { transform: rotate(90deg); }
 .beispiel-geschichte p { margin: 0; }
 .beispiel-geschichte .leise { color: #6b5a80; }
 @media (max-width: 520px) { .eltern-bogen li { grid-template-columns: 1fr; } }
+
+/* ===== Eltern: Texte, Protokoll, Nachprüfen ===== */
+.eltern-text { white-space: pre-wrap; overflow-wrap: anywhere; padding: 12px 14px; margin-top: 6px; border-radius: 12px; border: 1px solid var(--rand); background: rgba(124, 196, 255, .08); line-height: 1.6; }
+.eltern-karte, .eltern-aufgabe { display: block; }
+.eltern-aufgabe summary { cursor: pointer; min-height: 44px; }
+.eltern-steuerung { display: grid; gap: 10px; padding-top: 6px; border-top: 1px dashed var(--rand); }
+.notiz-feld[data-act="eltern-notiz"] { width: 100%; resize: vertical; }
+.stat-raster { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 12px; margin-bottom: 14px; }
+.stat-kachel { display: grid; gap: 2px; padding: 12px 14px; border-radius: 14px; border: 1px solid var(--rand); background: rgba(124, 196, 255, .08); text-align: center; }
+.stat-kachel b { font-size: 1.8rem; line-height: 1.1; }
+.stat-kachel span { font-size: .85rem; opacity: .85; }
+.proto-liste { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 4px; }
+.proto-ev { display: grid; grid-template-columns: 92px 170px 1fr; gap: 8px; padding: 6px 8px; border-radius: 8px; font-size: .92rem; background: rgba(255, 255, 255, .03); }
+.proto-ev.ev-falsch { background: rgba(255, 90, 110, .12); }
+.proto-ev.ev-ok { background: rgba(80, 220, 160, .10); }
+.proto-zeit { opacity: .75; font-variant-numeric: tabular-nums; }
+.proto-art { font-weight: 700; }
+@media (max-width: 700px) { .proto-ev { grid-template-columns: 1fr; gap: 2px; } }

@@ -69,6 +69,7 @@ function bereinigeProfil(p, { mitLaufend = false } = {}) {
   if (istObj(p.texte)) for (const [id, t] of Object.entries(p.texte)) {
     if (!ID_OK.test(id) || !istObj(t)) continue;
     const x = n.texte[id] = { text: kurztext(t.text, 50000), notizen: (Array.isArray(t.notizen) ? t.notizen : []).map((y) => kurztext(y, 500)).slice(0, 20), check: (Array.isArray(t.check) ? t.check : []).map(Boolean).slice(0, 20), fertig: !!t.fertig, datum: zahl(t.datum), fertigDatum: zahl(t.fertigDatum) };
+    if (Array.isArray(t.versionen)) x.versionen = t.versionen.filter(istObj).slice(-3).map((v) => ({ t: zahl(v.t), text: kurztext(v.text, 50000), grund: kurztext(v.grund, 10), ok: v.ok == null ? undefined : zahl(v.ok, 99), n: v.n == null ? undefined : zahl(v.n, 99) }));
     if (istObj(t.punkte) && zahl(t.punkte.n) > 0) { const m = Math.min(zahl(t.punkte.n), 40); x.punkte = { ok: Math.max(0, Math.min(zahl(t.punkte.ok), m)), n: m, best: Math.max(0, Math.min(zahl(t.punkte.best), m)) }; }
     if (Array.isArray(t.eltern)) x.eltern = t.eltern.slice(0, 12).map((y) => (y === 0 || y === 1 || y === 2 ? y : null));
   }
@@ -81,6 +82,45 @@ function bereinigeProfil(p, { mitLaufend = false } = {}) {
     n.mission = { datum: p.mission.datum, ids, erledigt: (Array.isArray(p.mission.erledigt) ? p.mission.erledigt : []).filter((id) => ids.includes(id)) };
   }
   if (typeof p.missionGeschafft === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(p.missionGeschafft)) n.missionGeschafft = p.missionGeschafft;
+  // Protokoll, Texte-Mappe, Eltern-Prüfung und Rückmeldung von Claude
+  n.protokoll = {};
+  if (istObj(p.protokoll)) {
+    for (const tag of Object.keys(p.protokoll).filter((t) => /^\d{4}-\d{2}-\d{2}$/.test(t)).sort().slice(-60)) {
+      const l = Array.isArray(p.protokoll[tag]) ? p.protokoll[tag] : [];
+      n.protokoll[tag] = l.filter(istObj).slice(-500).map((x) => {
+        const o = { t: zahl(x.t), e: kurztext(x.e, 20) };
+        if (typeof x.i === 'string' && ID_OK.test(x.i)) o.i = x.i;
+        if (typeof x.m === 'string' && ID_OK.test(x.m)) o.m = x.m;
+        if (typeof x.s === 'string') o.s = kurztext(x.s, 30);
+        if (x.n != null) o.n = zahl(x.n, 99);
+        if (x.a != null) o.a = kurztext(x.a, 600);
+        if (x.k != null) o.k = kurztext(x.k, 300);
+        return o;
+      });
+    }
+  }
+  n.mappe = {};
+  if (istObj(p.mappe)) for (const [id, m] of Object.entries(p.mappe)) {
+    if (!ID_OK.test(id) || !istObj(m)) continue;
+    n.mappe[id] = { text: kurztext(m.text, 5000), datum: zahl(m.datum), status: kurztext(m.status, 12), versionen: (Array.isArray(m.versionen) ? m.versionen : []).filter(istObj).slice(-6).map((v) => ({ t: zahl(v.t), text: kurztext(v.text, 5000), ok: v.ok == null ? null : zahl(v.ok, 99), n: v.n == null ? null : zahl(v.n, 99), status: kurztext(v.status, 12) })) };
+  }
+  n.elternCheck = {};
+  if (istObj(p.elternCheck)) for (const [id, c] of Object.entries(p.elternCheck)) {
+    if (!ID_OK.test(id) || !istObj(c)) continue;
+    const o = { datum: zahl(c.datum) };
+    if (c.s === 'ok' || c.s === 'besprechen') o.s = c.s;
+    if (c.p === 0 || c.p === 1 || c.p === 2) o.p = c.p;
+    if (c.notiz) o.notiz = kurztext(c.notiz, 1000);
+    n.elternCheck[id] = o;
+  }
+  n.claude = {};
+  if (istObj(p.claude)) for (const [id, c] of Object.entries(p.claude)) {
+    if (!ID_OK.test(id) || !istObj(c)) continue;
+    const o = { bewertung: kurztext(c.bewertung, 4000), datum: zahl(c.datum) };
+    if (c.punkte != null) o.punkte = zahl(c.punkte, 100);
+    if (c.max != null) o.max = zahl(c.max, 100);
+    n.claude[id] = o;
+  }
   if (mitLaufend && istObj(p.laufend) && Array.isArray(p.laufend.ids)) n.laufend = p.laufend;
   return n;
 }
@@ -103,6 +143,7 @@ function normalisiereProfil(p) {
   p.diktate = p.diktate || {}; p.texte = p.texte || {}; p.abzeichen = p.abzeichen || {};
   p.tage = p.tage || []; p.punkte = p.punkte || 0; p.fehlerBehoben = p.fehlerBehoben || 0;
   p.fehlerwoerter = p.fehlerwoerter || [];
+  p.protokoll = p.protokoll || {}; p.mappe = p.mappe || {}; p.elternCheck = p.elternCheck || {}; p.claude = p.claude || {};
   return p;
 }
 let DB = null; // wird nach den Abzeichen-Definitionen geladen

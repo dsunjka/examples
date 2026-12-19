@@ -8,6 +8,7 @@ const SYNC_KEY = 'lese-labor-profi:sync';
 const SYNC = { db: null, uid: null, bereit: false, laeuft: false, nochmal: false, timer: null, fehler: '', zuletzt: 0 };
 let syncInfo = (() => { try { const x = JSON.parse(localStorage.getItem(SYNC_KEY) || '{}'); return x && typeof x === 'object' ? x : {}; } catch (e) { return {}; } })();
 syncInfo.stand = syncInfo.stand && typeof syncInfo.stand === 'object' ? syncInfo.stand : {};
+syncInfo.docs = syncInfo.docs && typeof syncInfo.docs === 'object' ? syncInfo.docs : {};
 syncInfo.geloescht = Array.isArray(syncInfo.geloescht) ? syncInfo.geloescht.filter((x) => typeof x === 'string').slice(-200) : [];
 function syncInfoSichern() { try { localStorage.setItem(SYNC_KEY, JSON.stringify(syncInfo)); } catch (e) { /* egal */ } }
 function streuwert(s) { let h = 5381; for (let i = 0; i < s.length; i++) h = ((h * 33) ^ s.charCodeAt(i)) >>> 0; return s.length + ':' + h.toString(36); }
@@ -43,16 +44,99 @@ function syncPlanen() {
 function syncGeloescht(pid) {
   if (!syncInfo.geloescht.includes(pid)) syncInfo.geloescht.push(pid);
   delete syncInfo.stand[pid]; syncInfoSichern();
-  if (syncAktiv()) profilRef(pid).delete().catch(() => {});
+  if (syncAktiv()) { profilRef(pid).delete().catch(() => {}); syncDokumenteLoeschen(pid); }
   syncPlanen();
 }
 function syncEinstellungGeaendert() { syncInfo.einstGeaendert = Date.now(); syncInfoSichern(); syncPlanen(); }
-/** Cloud-Kopie klein halten (höchstens 256 KiB je Dokument): alte Prüfungsantworten weglassen. */
+/** Cloud-Kopie klein halten (höchstens 256 KiB je Dokument). Das volle Protokoll liegt zusätzlich in eigenen Dokumenten. */
 function profilFuerCloud(p) {
   let x = JSON.parse(JSON.stringify(p)), s = JSON.stringify(x);
-  if (s.length > 230000) { x.pruefungen = (x.pruefungen || []).map((e, i, a) => (i < a.length - 5 ? { ...e, antworten: {}, perms: {} } : e)); s = JSON.stringify(x); }
-  if (s.length > 230000) { delete x.laufend; s = JSON.stringify(x); }
+  const schritte = [
+    () => { const t = Object.keys(x.protokoll || {}).sort(); for (const k of t.slice(0, Math.max(0, t.length - 14))) delete x.protokoll[k]; },
+    () => { x.pruefungen = (x.pruefungen || []).map((e, i, a) => (i < a.length - 5 ? { ...e, antworten: {}, perms: {} } : e)); },
+    () => { const t = Object.keys(x.protokoll || {}).sort(); for (const k of t.slice(0, Math.max(0, t.length - 3))) delete x.protokoll[k]; },
+    () => { for (const m of Object.values(x.mappe || {})) m.versionen = (m.versionen || []).slice(-1); for (const t of Object.values(x.texte || {})) delete t.versionen; },
+    () => { delete x.laufend; },
+    () => { x.protokoll = {}; },
+  ];
+  for (const f of schritte) { if (s.length <= 230000) break; f(); s = JSON.stringify(x); }
   return s.length > 250000 ? null : s;
+}
+
+/* ---------- Texte, Aufgaben, Kriterien und Protokoll als eigene Dokumente (für Claude lesbar) ----------
+   data/users/<id>/lese-labor/texte/<profil>__<aufgabe>      Text + Aufgabe + Kriterien + Auto-Check + Eltern-Urteil
+   data/users/<id>/lese-labor/protokoll/<profil>__<tag>      alle Versuche eines Tages samt Aufgabentext und Lösung
+   data/users/<id>/lese-labor/hilfe/liesmich                 Beschreibung, wie Claude Bewertungen zurückschreibt
+   Schreibt Claude in einem Text-Dokument das Feld „claude“, übernimmt die App es als „Rückmeldung von Claude“. */
+const LIESMICH_VERSION = 2;
+const LIESMICH = {
+  version: LIESMICH_VERSION,
+  zweck: 'Lese-Labor PROFI (Deutsch, Klasse 4, Bayern): Texte, die das Kind selbst geschrieben hat, samt Aufgabe und Bewertungskriterien, sowie ein Protokoll aller Versuche. Diese Dokumente sind für Eltern gedacht, die die Texte zusätzlich mit Claude bewerten wollen.',
+  sammlungen: {
+    texte: 'Ein Dokument je Text. Felder: art (freitext|auftrag), titel, aufgabe, ausgangstext, kriterien (automatisch geprüfte Bewertungskriterien mit erfuellt), elternBogen (nur Geschichten, 0–2 je Kriterium), muster (Beispieltext der App), text (der Text des Kindes), versionen (letzte Fassungen), autoPunkte, eltern (Urteil der Eltern), claude (siehe unten).',
+    protokoll: 'Ein Dokument je Tag. ereignisse: e=ok|teil|falsch|tipp|loesung|check|fertig…, i=Aufgaben-ID, s=Übungsart, n=Versuchsnummer, a=Antwort des Kindes, k=Hinweis. aufgaben[id] enthält Aufgabentext und richtige Lösung. zusammenfassung zählt Versuche, Fehler, Tipps.',
+  },
+  bewertungAnleitung: 'Bewerte als freundlicher, genauer Deutschlehrer: Inhalt und roter Faden, Spannung/Wortwahl, Rechtschreibung, Zeichensetzung, Grammatik; prüfe die automatischen Kriterien kritisch. Schreibe dann NUR in das Feld „claude“ des Text-Dokuments (andere Felder überschreibt die App beim nächsten Abgleich): {bewertung: "kurze, kindgerechte Rückmeldung + 2 Tipps für die Eltern (max. 1500 Zeichen)", punkte: Zahl, max: Zahl, datum: "<ISO-Datum>"}. Die App zeigt es im Eltern-Bereich unter „Rückmeldung von Claude“.',
+  datenschutz: 'Die Daten liegen im privaten Bereich des claude.ai-Kontos (data/users/<id>/…). Den Pfad-Platzhalter „me“ löst ArtifactData im Kontext des angemeldeten Nutzers auf.',
+};
+const texteCol = () => metaRef().collection('texte');
+const protoCol = () => metaRef().collection('protokoll');
+const dokHash = (d) => streuwert(JSON.stringify(d));
+async function syncDokumenteLoeschen(pid) {
+  try {
+    for (const [vor, col] of [['t:', texteCol()], ['p:', protoCol()]]) {
+      const snap = await col.get();
+      for (const d of snap.docs) if (d.id.startsWith(pid + '__')) { await col.doc(d.id).delete(); delete syncInfo.docs[vor + d.id]; }
+    }
+    for (const k of Object.keys(syncInfo.docs)) if (k.slice(2).startsWith(pid + '__')) delete syncInfo.docs[k];
+    syncInfoSichern();
+  } catch (e) { /* beim nächsten Löschen erneut versucht */ }
+}
+/** Dokumente abgleichen. Liefert true, wenn eine neue Rückmeldung von Claude übernommen wurde. */
+async function syncClaudeDokumente() {
+  let neu = false;
+  const cloud = {};
+  const snap = await texteCol().get();
+  for (const d of snap.docs) if (d.exists) cloud[d.id] = d.data();
+  // 1) Rückmeldungen von Claude übernehmen
+  for (const x of Object.values(cloud)) {
+    const c = x && x.claude, p = x && DB.profile[x.pid];
+    if (!p || !c || typeof c !== 'object' || !ID_OK.test(String(x.id || '')) || !String(c.bewertung || '').trim()) continue;
+    const alt = (p.claude || {})[x.id];
+    const ts = typeof c.datum === 'number' ? c.datum : (Date.parse(c.datum) || 0);
+    const gleich = alt && alt.bewertung === String(c.bewertung).slice(0, 4000) && (alt.punkte == null ? c.punkte == null : alt.punkte === Number(c.punkte));
+    if (gleich || (alt && ts && ts <= alt.datum)) continue;
+    if (!istObj(p.claude)) p.claude = {};
+    const o = { bewertung: kurztext(c.bewertung, 4000), datum: ts || Date.now() };
+    if (c.punkte != null && Number.isFinite(Number(c.punkte))) o.punkte = zahl(c.punkte, 100);
+    if (c.max != null && Number.isFinite(Number(c.max))) o.max = zahl(c.max, 100);
+    p.claude[x.id] = o; p.geaendert = Date.now(); neu = true;
+  }
+  // 2) Texte hochladen (nur Geändertes)
+  for (const p of Object.values(DB.profile)) {
+    for (const [did, d] of Object.entries(claudeTextDokumente(p))) {
+      if (!DOC_ID_OK.test(did)) continue;
+      const c = cloud[did];
+      if (c && c.claude) d.claude = c.claude;
+      const h = dokHash(d);
+      if (c && syncInfo.docs['t:' + did] === h) continue;
+      await texteCol().doc(did).set(d);
+      syncInfo.docs['t:' + did] = h;
+    }
+  }
+  // 3) Protokoll hochladen (höchstens 30 Tage je Durchgang)
+  let n = 0;
+  for (const p of Object.values(DB.profile)) {
+    for (const tag of Object.keys(p.protokoll || {}).sort().reverse()) {
+      const did = `${p.id}__${tag}`, d = claudeProtokollDokument(p, tag), h = dokHash(d);
+      if (syncInfo.docs['p:' + did] === h) continue;
+      if (n >= 30) { SYNC.nochmal = true; break; }
+      await protoCol().doc(did).set(d);
+      syncInfo.docs['p:' + did] = h; n++;
+    }
+  }
+  if (syncInfo.liesmich !== LIESMICH_VERSION) { await metaRef().collection('hilfe').doc('liesmich').set(LIESMICH); syncInfo.liesmich = LIESMICH_VERSION; }
+  return neu;
 }
 
 async function syncAbgleich() {
@@ -107,6 +191,7 @@ async function syncAbgleich() {
       await profilRef(pid).set({ json, geaendert: p.geaendert || Date.now(), streu });
       syncInfo.stand[pid] = streu;
     }
+    try { if (await syncClaudeDokumente()) { geaendertLokal = true; SYNC.nochmal = true; } SYNC.dokFehler = ''; } catch (e) { SYNC.dokFehler = 'Texte für Claude konnten gerade nicht abgelegt werden.'; }
     const metaNeu = { einstellungen: JSON.stringify(DB.einstellungen), einstGeaendert: syncInfo.einstGeaendert || 0, geloescht: syncInfo.geloescht.slice(-200) };
     if (!meta.exists || m.einstellungen !== metaNeu.einstellungen || (Number(m.einstGeaendert) || 0) !== metaNeu.einstGeaendert || JSON.stringify(cloudGeloescht) !== JSON.stringify(metaNeu.geloescht)) await metaRef().set(metaNeu);
     syncInfoSichern();

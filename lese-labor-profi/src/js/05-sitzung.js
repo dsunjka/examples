@@ -20,8 +20,9 @@ function starteSitzung(cfg) {
     SITZ.antworten[id] = leereAntwort(it, SITZ.perms[id]);
     SITZ.phase[id] = 'edit';
   }
-  if (istPruefung()) sitzungMerken(true);
   zeige('sitzung');
+  if (istPruefung()) sitzungMerken(true);
+  logge({ e: 'start', s: sitzArt(), k: SITZ.titel + ' (' + ids.length + ' Aufgaben)' });
 }
 function sitzungFortsetzen() {
   const p = P(); if (!p || !p.laufend) return;
@@ -30,6 +31,9 @@ function sitzungFortsetzen() {
   SITZ = p.laufend;
   SITZ.ids = ids;
   SITZ.perms = SITZ.perms || {}; SITZ.antworten = SITZ.antworten || {}; SITZ.markiert = SITZ.markiert || {}; SITZ.offen = SITZ.offen || {};
+  for (const k of ['versuche', 'tipp', 'phase', 'ergebnis', 'erste', 'browser', 'marker']) if (!istObj(SITZ[k])) SITZ[k] = {};
+  SITZ.punkte = SITZ.punkte || 0; SITZ.zurueck = istObj(SITZ.zurueck) && SITZ.zurueck.name ? SITZ.zurueck : { name: 'start' };
+  for (const id of SITZ.ids) if (!['edit', 'nochmal', 'fertig', 'loesung'].includes(SITZ.phase[id])) SITZ.phase[id] = 'edit';
   SITZ.abschnittMax = istObj(SITZ.abschnittMax) ? Object.fromEntries(Object.entries(SITZ.abschnittMax).filter(([k, v]) => REG.gruppen[k] && Number.isInteger(v) && v >= 1 && v <= 5)) : {};
   for (const id of SITZ.ids) {
     const it = REG.items[id].it;
@@ -41,13 +45,22 @@ function sitzungFortsetzen() {
   SITZ.index = clamp(SITZ.index || 0, 0, SITZ.ids.length - 1);
   zeige('sitzung');
 }
+/** Stand der laufenden Übung sichern – Prüfungen immer, Training/Mission/Fehler-Kiste sobald etwas getan wurde. */
 function sitzungMerken(sofort = false) {
-  if (!SITZ || !istPruefung() || SITZ.abgegeben) return;
+  if (!SITZ || SITZ.abgegeben) return;
   const p = P(); if (!p) return;
+  if (!istPruefung()) {
+    // Eine unterbrochene Prüfung nie von einer Übung überschreiben lassen
+    if (p.laufend && p.laufend.art === 'pruefung' && p.laufend.id !== SITZ.id) return;
+    const getan = Object.keys(SITZ.ergebnis).length || SITZ.ids.some((id) => antwortStand(REG.items[id].it, SITZ.antworten[id]) !== 'leer');
+    if (!getan) { if (p.laufend && p.laufend.id === SITZ.id) { delete p.laufend; speichern(sofort); } return; }
+  }
   p.laufend = SITZ;
   speichern(sofort);
 }
 function sitzungVerwerfen() { const p = P(); if (p) { delete p.laufend; speichern(true); } }
+/** Nach dem Ende einer Übung den gemerkten Stand löschen (nur wenn es dieselbe Übung ist). */
+function sitzungAbgeschlossen(s) { const p = P(); if (p && s && p.laufend && p.laufend.id === s.id) { delete p.laufend; speichern(true); } }
 
 /* ---------- Darstellung ---------- */
 const aktId = () => SITZ.ids[SITZ.index];
@@ -212,7 +225,8 @@ function zeichneAntwortNeu() {
     if (neu) { try { neu.focus({ preventScroll: true }); } catch (e) { neu.focus(); } }
   }
   const k = $('#pruefen-knopf'); if (k) k.disabled = antwortStand(it, SITZ.antworten[id]) === 'leer';
-  if (istPruefung()) { zeichneKopf(); sitzungMerken(); }
+  if (istPruefung()) zeichneKopf();
+  sitzungMerken();
 }
 
 /* ---------- Aktionen ---------- */
@@ -221,8 +235,8 @@ function antwortAktion(act, ds) {
   const id = aktId(), it = aktIt();
   if (!istPruefung() && SITZ.phase[id] !== 'edit') return;
   SITZ.antworten[id] = aendereAntwort(it, SITZ.antworten[id], act, ds, SITZ.ui);
-  if (act === 'freitext') { const k = $('#pruefen-knopf'); if (k) k.disabled = antwortStand(it, SITZ.antworten[id]) === 'leer'; const z = $('#ft-zaehler'); if (z) z.textContent = String(FT.woerter(SITZ.antworten[id]).length); if (istPruefung()) { zeichneKopf(); sitzungMerken(); } return; }
-  if (act === 'eingabe') { const k = $('#pruefen-knopf'); if (k) k.disabled = antwortStand(it, SITZ.antworten[id]) === 'leer'; if (istPruefung()) { zeichneKopf(); sitzungMerken(); } return; }
+  if (act === 'freitext') { const k = $('#pruefen-knopf'); if (k) k.disabled = antwortStand(it, SITZ.antworten[id]) === 'leer'; const z = $('#ft-zaehler'); if (z) z.textContent = String(FT.woerter(SITZ.antworten[id]).length); if (istPruefung()) zeichneKopf(); sitzungMerken(); return; }
+  if (act === 'eingabe') { const k = $('#pruefen-knopf'); if (k) k.disabled = antwortStand(it, SITZ.antworten[id]) === 'leer'; if (istPruefung()) zeichneKopf(); sitzungMerken(); return; }
   zeichneAntwortNeu();
 }
 function gehe(i) {
@@ -265,6 +279,8 @@ function pruefen() {
   const v = (SITZ.versuche[id] = (SITZ.versuche[id] || 0) + 1);
   if (v === 1) SITZ.erste[id] = erg.status;
   SITZ._letzteErg = { id, erg };
+  logAufgabe(id, erg.status === 'richtig' ? 'ok' : erg.status === 'teilweise' ? 'teil' : 'falsch', { n: v, a: antwortLesbar(it, a) });
+  if (it.typ === 'freitext') mappeNotiere(id, a, erg, erg.status === 'richtig' ? 'richtig' : 'versucht');
   if (erg.status === 'richtig') {
     const sauber = v === 1 && !SITZ.tipp[id];
     SITZ.phase[id] = 'fertig';
@@ -278,6 +294,7 @@ function pruefen() {
   zeichneAufgabe(); zeichneKopf();
   const zeile = $('.frage-karte .aktionen') || $('.rueckmeldung');
   if (zeile && zeile.scrollIntoView) zeile.scrollIntoView({ block: 'nearest', behavior: sanft() });
+  sitzungMerken();
   fokus('.rueckmeldung');
   // Spiel-Effekte: Glitzer und fliegende Punkte bei Richtig, Wackeln bei Fehlern
   if (erg.status === 'richtig') {
@@ -322,14 +339,18 @@ function missionPruefen() {
 function loesungZeigen() {
   const id = aktId(), it = aktIt();
   SITZ.phase[id] = 'loesung';
+  logAufgabe(id, 'loesung', { n: SITZ.versuche[id] || 0 });
   const erste = SITZ.erste[id] || bewerte(it, SITZ.antworten[id]).status;
   abschliessen(id, erste === 'richtig' ? 'falsch' : erste === 'leer' ? 'falsch' : erste, false);
   zeichneAufgabe(); zeichneKopf();
+  sitzungMerken();
   fokus('.rueckmeldung');
 }
 function tippZeigen() {
   const id = aktId(), it = aktIt();
+  if (!SITZ.tipp[id]) logAufgabe(id, 'tipp');
   SITZ.tipp[id] = true;
+  sitzungMerken();
   const g = gruppeVon(id);
   const mitSeite = !!(it.tippSeite && g && g.art === 'fall');
   if (mitSeite) {
@@ -423,6 +444,8 @@ function auswerten() {
     const it = REG.items[id].it, erg = bewerte(it, SITZ.antworten[id]);
     const st = erg.status === 'richtig' ? 'r' : erg.status === 'teilweise' ? 't' : erg.status === 'leer' ? 'leer' : 'f';
     details[id] = st;
+    if (st !== 'leer') { logAufgabe(id, st === 'r' ? 'ok' : st === 't' ? 'teil' : 'falsch', { n: 1, a: antwortLesbar(it, SITZ.antworten[id]) }); if (it.typ === 'freitext') mappeNotiere(id, SITZ.antworten[id], erg, 'abgegeben'); }
+    else logAufgabe(id, 'leer');
     if (st === 'r') punkte++;
     if (st !== 'leer') notiereErgebnis(id, erg.status === 'richtig' ? 'richtig' : erg.status === 'teilweise' ? 'teilweise' : 'falsch', { sauber: true });
   }
@@ -440,6 +463,7 @@ function auswerten() {
     if (p.pruefungen.length > 40) p.pruefungen = p.pruefungen.slice(-40);
     punkteDazu(punkte * 3);
     delete p.laufend;
+    logge({ e: 'abgabe', s: sitzArt(), k: `${SITZ.titel}: ${punkte} von ${SITZ.ids.length}` });
     speichern(true);
   }
   pruefeAbzeichen();
@@ -452,6 +476,8 @@ function trainingFertig() {
   if (SITZ.art === 'mission') missionPruefen();
   pruefeAbzeichen();
   const fertig = SITZ;
+  mappeAusSitzung(fertig); sitzungAbgeschlossen(fertig);
+  logge({ e: 'ende', s: sitzArt(), k: `${fertig.titel}: ${Object.values(fertig.ergebnis).filter((x) => x === 'r').length} sauber richtig von ${fertig.ids.length}` });
   SITZ = null;
   zeige('zusammenfassung', { sitz: fertig });
 }
@@ -471,6 +497,7 @@ async function sitzungBeenden() {
     }
   }
   stoppeUhr();
+  if (!istPruefung()) { mappeAusSitzung(SITZ); sitzungMerken(true); }
   const z = SITZ.zurueck || { name: 'start' };
   SITZ = null;
   zeige(z.name, z.param);

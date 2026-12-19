@@ -13,7 +13,7 @@ function zeige(name, param = null) {
   if (alt === 'spiel' && name !== 'spiel') { spielStoppen(); SPIEL = null; }
   if (alt === 'schreibauftrag') schreibVerlassen();
   if (alt === 'diktat' && name !== 'diktat') diktatVerlassen();
-  if (!['erwachsene', 'info'].includes(name)) erwachseneOffen = false;
+  if (!['erwachsene', 'info', 'eltern'].includes(name)) erwachseneOffen = false;
   ANSICHT = { name, param };
   if (VERLAUF_ANSICHTEN.has(name) && !verlaufGesetzt) {
     // Eigener Verlaufseintrag: Die Zurück-Geste von Safari beendet dann die Übung statt die App zu verlassen.
@@ -43,7 +43,7 @@ function render() {
     profile: viewProfile, start: viewStart, digital: () => viewModul('digital'), lesen: () => viewModul('lesen'),
     rechtschreibung: () => viewModul('rechtschreibung'), grammatik: () => viewModul('grammatik'), schreiben: () => viewModul('schreiben'),
     tempo: viewTempo, 'pruefung-start': viewPruefungStart, ergebnis: viewErgebnis, zusammenfassung: viewZusammenfassung,
-    fortschritt: viewFortschritt, erwachsene: viewErwachsene, info: viewInfo, diktat: viewDiktat, schreibauftrag: viewSchreibauftrag,
+    fortschritt: viewFortschritt, erwachsene: viewErwachsene, eltern: viewEltern, info: viewInfo, diktat: viewDiktat, schreibauftrag: viewSchreibauftrag,
     'tempo-ergebnis': viewTempoErgebnis, byles: viewByles, daumen: viewDaumen, 'blitz-ergebnis': viewBlitzErgebnis, 'spiel-ende': viewSpielEnde,
   };
   const f = views[ANSICHT.name] || viewStart;
@@ -113,7 +113,7 @@ function laufendBanner() {
   const l = p.laufend, ids = (Array.isArray(l.ids) ? l.ids : []).filter((id) => REG.items[id]);
   if (!ids.length) return '';
   const beantw = ids.filter((id) => antwortStand(REG.items[id].it, sichereAntwort(REG.items[id].it, (l.antworten || {})[id], sicherePerm(REG.items[id].it, (l.perms || {})[id]))) !== 'leer').length;
-  return `<div class="banner" role="status"><span>⏸️ Du hast „${esc(l.titel)}“ angefangen: ${beantw} von ${ids.length} beantwortet${l.zeitLimit ? `, noch ${zeitLesbar(Number(l.zeitLimit) - Number(l.verbraucht || 0))} Minuten` : ''}.</span>
+  return `<div class="banner" role="status"><span>⏸️ Du hast „${esc(l.titel)}“ angefangen: ${beantw} von ${ids.length} beantwortet${l.art === 'pruefung' && l.zeitLimit ? `, noch ${zeitLesbar(Number(l.zeitLimit) - Number(l.verbraucht || 0))} Minuten` : ''}.</span>
     <span class="zeile" style="margin-left:auto"><button type="button" class="knopf knopf-klein" data-act="laufend-weiter">Weitermachen</button><button type="button" class="knopf knopf-klein knopf-zweit" data-act="laufend-verwerfen">Verwerfen</button></span></div>`;
 }
 function fahrplanBand() {
@@ -402,6 +402,9 @@ function viewErwachsene() {
   return {
     titel: 'Für Erwachsene',
     html: `<div class="start-raster" style="grid-template-columns:repeat(auto-fit,minmax(min(100%,380px),1fr))">
+      <section class="karte eltern-einstieg" style="display:grid;gap:12px;grid-column:1/-1"><h2 style="font-size:1.2rem">🔍 Nachvollziehen &amp; selbst prüfen</h2>
+        <p class="klein">Alle Texte Ihres Kindes mit Aufgabe und Bewertungskriterien, jeder Versuch und jeder Fehlklick im Protokoll, und zu jeder Aufgabe die richtige Lösung zum eigenen Abhaken. Texte und Protokoll lassen sich außerdem von Claude zusätzlich bewerten.</p>
+        <div class="zeile"><button type="button" class="knopf" data-act="eltern-tab" data-tab="texte">✍️ Texte</button><button type="button" class="knopf knopf-zweit" data-act="eltern-tab" data-tab="protokoll">📋 Protokoll</button><button type="button" class="knopf knopf-zweit" data-act="eltern-tab" data-tab="aufgaben">🔍 Aufgaben nachprüfen</button></div></section>
       <section class="karte" style="display:grid;gap:14px"><h2 style="font-size:1.2rem">Prüfungen</h2>
         <div class="feld"><label for="zeitDigital">BYLET-D-Prüfung</label>${sel('zeitDigital', [30, 40, 50, 60, 0], e.zeitDigital, min)}</div>
         <div class="feld"><label for="zeitLesen">Lese-Check und BYLET-V-Probe</label>${sel('zeitLesen', [20, 30, 40, 0], e.zeitLesen, min)}</div>

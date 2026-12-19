@@ -90,7 +90,7 @@ document.addEventListener('click', async (ev) => {
     /* Start & Labore */
     case 'laufend-weiter': sitzungFortsetzen(); return;
     case 'laufend-verwerfen': {
-      const ok = await dialog({ titel: 'Angefangene Prüfung verwerfen?', text: 'Die Antworten dieser Prüfung werden gelöscht.', knoepfe: [{ label: 'Behalten', wert: false, stil: 'knopf-zweit' }, { label: 'Verwerfen', wert: true, stil: 'knopf-gefahr' }] });
+      const ok = await dialog({ titel: 'Angefangene Übung verwerfen?', text: 'Die bisherigen Antworten dieser Übung werden gelöscht. Was schon gelöst und protokolliert wurde, bleibt gespeichert.', knoepfe: [{ label: 'Behalten', wert: false, stil: 'knopf-zweit' }, { label: 'Verwerfen', wert: true, stil: 'knopf-gefahr' }] });
       if (ok) { sitzungVerwerfen(); render(); }
       return;
     }
@@ -107,7 +107,8 @@ document.addEventListener('click', async (ev) => {
     case 'pruef-los': {
       const cfg = ANSICHT.param; if (!cfg) return;
       const lauf = P() && P().laufend;
-      if (lauf && (lauf.ids || []).some((id) => REG.items[id])) {
+      if (lauf && lauf.art !== 'pruefung') sitzungVerwerfen();
+      else if (lauf && (lauf.ids || []).some((id) => REG.items[id])) {
         const w = await dialog({ titel: 'Angefangene Prüfung', text: `Du hast „${lauf.titel}“ noch nicht abgegeben. Wenn du eine neue Prüfung startest, wird die alte gelöscht.`, knoepfe: [{ label: 'Abbrechen', wert: null, stil: 'knopf-geist' }, { label: 'Alte weitermachen', wert: 'alt', stil: 'knopf-zweit' }, { label: 'Neu starten', wert: 'neu', stil: 'knopf-signal' }] });
         if (w === 'alt') { sitzungFortsetzen(); return; }
         if (w !== 'neu') return;
@@ -164,6 +165,22 @@ document.addEventListener('click', async (ev) => {
     case 'auftrag-filter': schreibFilter = ds.k || 'alle'; { const y = window.scrollY; render(); window.scrollTo(0, y); } return;
     case 'auftrag-zufall': auftragZufall(); return;
     case 'eltern-punkt': elternPunkt(Number(ds.i), Number(ds.w)); return;
+    case 'eltern-tab': {
+      const alt = ANSICHT.name === 'eltern' ? ANSICHT.param || {} : {};
+      const gleich = ANSICHT.name === 'eltern' && (ds.tab || alt.tab) === alt.tab && (ds.pid || alt.pid) === alt.pid;
+      const y = window.scrollY;
+      zeige('eltern', { tab: ds.tab || alt.tab || 'texte', pid: ds.pid || alt.pid || null, f: ds.f || (gleich ? alt.f : undefined), n: ds.n ? Number(ds.n) : (gleich && !ds.f ? alt.n : undefined), alleTage: ds.alle ? true : (gleich ? alt.alleTage : undefined) });
+      if (gleich) window.scrollTo(0, y);
+      return;
+    }
+    case 'eltern-s': case 'eltern-p': {
+      elternSetze(ds.id, act === 'eltern-s' ? 's' : 'p', act === 'eltern-s' ? ds.w : Number(ds.w), ds.pid);
+      const y = window.scrollY;
+      zeige('eltern', ANSICHT.param); window.scrollTo(0, y); return;
+    }
+    case 'eltern-export-kopieren': { const p = DB.profile[ds.pid] || P(); if (p) textKopieren(elternExportMarkdown(p)); return; }
+    case 'eltern-export-datei': { const p = DB.profile[ds.pid] || P(); if (p) elternDatei(`lese-labor-texte-${heute()}.md`, elternExportMarkdown(p)); return; }
+    case 'eltern-prompt': textKopieren(ELTERN_PROMPT); return;
     case 'text-kopieren': { const f = $('#schreibfeld'); if (f) { textKopieren(f.value); } return; }
     case 'schreib-fertig': schreibFertig(); return;
 
@@ -205,6 +222,7 @@ document.addEventListener('click', async (ev) => {
 document.addEventListener('change', (ev) => {
   const el = ev.target;
   if (!(el instanceof Element)) return;
+  if (el.matches('[data-act="eltern-notiz"]')) { elternSetze(el.dataset.id, 'notiz', el.value, el.dataset.pid); toast('Notiz gespeichert.'); return; }
   if (el.matches('select[data-act="lk"]')) { antwortAktion('lk', { g: el.dataset.g, wert: el.value }); return; }
   if (el.matches('[data-einst]')) {
     try { syncEinstellungGeaendert(); } catch (e) { /* egal */ }

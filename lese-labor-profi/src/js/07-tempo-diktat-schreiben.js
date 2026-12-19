@@ -103,6 +103,8 @@ function tempoEnde() {
   const erg = { datum: Date.now(), richtig: TEMPO.richtig, falsch: TEMPO.falsch, dauer: verstrichen, gelesen: TEMPO.i };
   const bisher = tempoBest(p);
   if (p) { p.tempo.push(erg); if (p.tempo.length > 60) p.tempo = p.tempo.slice(-60); p.tempoRekord = Math.max(p.tempoRekord || 0, tempoWert(erg)); punkteDazu(Math.round(tempoWert(erg) / 2)); merkeTag(); speichern(true); }
+  logge({ e: 'tempo', m: 'tempo', k: `Lese-Tempo: ${erg.richtig} richtig, ${erg.falsch} falsch von ${erg.gelesen} Sätzen in ${erg.dauer} s` });
+  for (const f of TEMPO.fehler.slice(0, 12)) logge({ e: 'falsch', m: 'tempo', s: 'tempo', a: f.t, k: f.r ? 'Satz stimmt – als „stimmt nicht“ beurteilt' : 'Satz stimmt nicht – als „stimmt“ beurteilt' });
   pruefeAbzeichen();
   zeige('tempo-ergebnis', { erg, fehler: TEMPO.fehler.slice(), bisher });
 }
@@ -220,6 +222,7 @@ function diktatPruefen(wert) {
   }
   const ok = g === w.wort;
   D.ergebnisse[D.i] = { wort: w.wort, eingabe: g, ok };
+  logge({ e: ok ? 'ok' : 'falsch', m: 'rechtschreibung', s: 'diktat:' + D.modus, a: g, k: `Diktat „${D.id}“, Wort: ${w.wort}` });
   D.phase = 'geprueft';
   if (!ok) { D.korrektur = true; const p = P(); if (p && !p.fehlerwoerter.includes(w.wort)) p.fehlerwoerter.push(w.wort); }
   else {
@@ -431,18 +434,33 @@ function schreibAnalyse(text, auftrag) {
   return out;
 }
 
+/** Fassung des Schreibauftrags festhalten (die letzten drei verschiedenen). */
+function textVersion(grund, extra = {}) {
+  const p = P(); if (!p || !schreibAuftragId) return;
+  const st = p.texte[schreibAuftragId]; if (!st || !String(st.text || '').trim()) return;
+  const v = Array.isArray(st.versionen) ? st.versionen : (st.versionen = []);
+  const l = v[v.length - 1];
+  if (l && l.text === st.text) { Object.assign(l, extra, { t: Date.now(), grund }); } else v.push({ t: Date.now(), text: st.text, grund, ...extra });
+  if (v.length > 3) st.versionen = v.slice(-3);
+  speichern();
+}
 function schreibCheck() {
   const a = ((INHALT.schreiben || {}).auftraege || []).find((x) => x.id === schreibAuftragId);
   const feld = $('#schreibfeld'); if (!a || !feld) return;
+  schreibSpeichern();
   if (istGeschichte(a)) {
     const e = geschichteCheck(feld.value, a);
     merkePunkte(e);
+    textVersion('check', { ok: e.ok, n: e.gesamt });
+    logge({ e: 'check', m: 'schreiben', s: 'schreibauftrag', i: a.id, k: `Schreib-Check ${e.ok}/${e.gesamt}: offen: ${e.kriterien.filter((k) => !k.ok).map((k) => k.name).join(', ') || '–'}` });
     const proz = Math.round(100 * e.ok / e.gesamt);
     $('#schreib-analyse').innerHTML = `<div class="check-kopf"><h3>Schreib-Check: ${e.ok} von ${e.gesamt} Punkten</h3><div class="balken" role="img" aria-label="${proz} Prozent"><i style="width:${proz}%"></i></div></div><ul class="analyse">${e.kriterien.map((k) => `<li class="${k.ok ? 'gut' : 'tipp'}"><i aria-hidden="true">${k.ok ? '✓' : '!'}</i><span><b>${esc(k.name)}:</b> ${esc(k.t)}</span></li>`).join('')}</ul><p class="klein leise" style="margin-top:8px">Der Schreib-Check zählt Merkmale. Ob deine Geschichte logisch, spannend und verständlich ist, prüfst du mit der Liste unten – und ein Erwachsener mit dem Eltern-Bogen.</p>`;
     pruefeAbzeichen();
     return;
   }
   const erg = schreibAnalyse(feld.value, a);
+  textVersion('check', { ok: erg.filter((x) => x.gut).length, n: erg.length });
+  logge({ e: 'check', m: 'schreiben', s: 'schreibauftrag', i: a.id, k: `Schreib-Check: ${erg.filter((x) => x.gut).length}/${erg.length} Hinweise gut` });
   $('#schreib-analyse').innerHTML = `<h3 style="font-size:1rem;margin:6px 0 8px">Schreib-Check</h3><ul class="analyse">${erg.map((e) => `<li class="${e.gut ? 'gut' : 'tipp'}"><i aria-hidden="true">${e.gut ? '✓' : '!'}</i><span>${esc(e.t)}</span></li>`).join('')}</ul><p class="klein leise" style="margin-top:8px">Der Schreib-Check zählt nur. Ob dein Text spannend und verständlich ist, prüfst du mit der Liste unten – oder lies ihn jemandem vor.</p>`;
 }
 function merkePunkte(e) {
@@ -460,6 +478,7 @@ function schreibFertig() {
   if (istGeschichte(a)) merkePunkte(geschichteCheck(st.text || '', a));
   const neu = !st.fertig;
   st.fertig = true; st.fertigDatum = Date.now();
+  textVersion('fertig'); logge({ e: 'fertig', m: 'schreiben', s: 'schreibauftrag', i: a.id, k: `Text fertig: ${n} Wörter` });
   if (neu) { punkteDazu(40); spielzeitDazu(n >= a.minWoerter ? STERNENZEIT.schreiben : STERNENZEIT.schreibenKurz, 'Geschichte fertig'); }
   merkeTag(); speichern(true);
   pruefeAbzeichen();

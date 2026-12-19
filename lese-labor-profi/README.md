@@ -51,6 +51,26 @@ die App überträgt keine Daten und braucht keine Einwilligung.
 Aufgabentypen: Einfachauswahl, **Mehrfachauswahl**, Aussagen beurteilen (Matrix), Lückentext,
 Wörter antippen, Zuordnen, Reihenfolge, Eintippen.
 
+### Eltern: nachvollziehen, selbst prüfen, mit Claude bewerten
+
+Im Erwachsenen-Bereich (Rechenaufgabe) gibt es „Nachvollziehen & selbst prüfen“:
+
+- **Texte:** alle freien Texte (Freitext-Aufgaben und Schreibaufträge) mit Aufgabe, Bewertungskriterien, automatischem Check, früheren Fassungen und Mustertext. Eltern vergeben 0–2 Punkte, haken „geprüft“ oder „besprechen“ ab und schreiben Notizen.
+- **Protokoll:** jeder Versuch mit Uhrzeit und Antworttext (richtig / teilweise / falsch), jeder geöffnete Tipp, jede angezeigte Lösung, außerdem Tempo-, Blitz- und Diktat-Fehler. Dazu Summen je Labor und „Wo hakt es?“.
+- **Aufgaben nachprüfen:** zu jeder bearbeiteten Aufgabe Frage, Antworten des Kindes, richtige Lösung und Erklärung.
+
+Gespeichert wird in `p.protokoll` (60 Tage, je 500 Ereignisse), `p.mappe` (Texte, 6 Fassungen), `p.elternCheck` und `p.claude`. Training, Tagesmission und Fehler-Kiste merken sich ihren Zwischenstand jetzt wie Prüfungen (Banner „Weitermachen“).
+
+**Zugriff durch Claude.** Mit Konto (claude.ai-Fassung) legt die App Texte, Aufgaben und Kriterien als eigene Dokumente im privaten Online-Speicher ab:
+
+| Pfad (`me` = angemeldetes Konto) | Inhalt |
+|---|---|
+| `data/users/me/lese-labor/texte/<profil>__<aufgabe>` | Aufgabe, Kriterien, Text, Fassungen, Auto-Check, Eltern-Urteil, Feld `claude` |
+| `data/users/me/lese-labor/protokoll/<profil>__<tag>` | alle Ereignisse des Tages samt Aufgabentext und Lösung |
+| `data/users/me/lese-labor/hilfe/liesmich` | Aufbau und Anleitung für Claude |
+
+Eine Claude-Code-Sitzung mit den Artifact-Werkzeugen (`ArtifactData`) liest diese Dokumente als das angemeldete Konto und schreibt ihre Bewertung nur in das Feld `claude` (`bewertung`, `punkte`, `max`, `datum`); die App zeigt sie unter „Rückmeldung von Claude“. Ohne diese Werkzeuge (normaler Chat): „Als Markdown für Claude kopieren“ liefert Texte, Aufgaben, Kriterien und Protokoll als Text zum Einfügen.
+
 ### Modi
 
 - **Trainingsmodus**: sofortige Rückmeldung, Tipp, zweiter Versuch, Lösung mit Erklärung, Merkkasten
@@ -117,6 +137,7 @@ node tests/funktionstest.mjs            # klickt alle Funktionen in iPad-Emulati
 node tests/regressionstest.mjs          # Regressionstests: Sicherheit, Speichern, Effekte, Handy-Layout
 node tests/synctest.mjs                 # geräteübergreifendes Speichern mit zwei simulierten Geräten
 node tests/spieltest.mjs                # Sternenzeit verdienen und Sternentasten spielen
+node tests/elterntest.mjs               # Zwischenstand, Protokoll, Eltern-Ansicht, Ablage für Claude
 node tools/build.mjs --mit-test         # Testbuild mit Mini-Testdaten nach tests/build/
 ```
 

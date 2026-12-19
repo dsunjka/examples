@@ -262,6 +262,7 @@ function blitzFertig() {
   const gezaehlt = true;
   if (p) { if (gezaehlt) bylesMerke('f'); punkteDazu((eintrag.w + eintrag.s) * 3); spielzeitDazu(STERNENZEIT.blitz, 'Blitz-Lesen'); merkeTag(); }
   blitzSichern();
+  logge({ e: 'blitz', m: 'tempo', s: 'blitz', k: `Blitz-Lesen: Wörter Stufe ${eintrag.w}, Sätze Stufe ${eintrag.s}; ${eintrag.richtig} von ${eintrag.gesamt} richtig` });
   const fehler = BLITZ.fehlerListe.slice(0, 12), herkunft = BLITZ.herkunft;
   BLITZ = null;
   zeige('blitz-ergebnis', { eintrag, bisher, fehler, gezaehlt, herkunft });

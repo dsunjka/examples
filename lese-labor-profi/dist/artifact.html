@@ -1130,6 +1130,24 @@ details.karte[open] > summary::before { transform: rotate(90deg); }
 .beispiel-geschichte .leise { color: #6b5a80; }
 @media (max-width: 520px) { .eltern-bogen li { grid-template-columns: 1fr; } }
 
+/* ===== Eltern: Texte, Protokoll, Nachprüfen ===== */
+.eltern-text { white-space: pre-wrap; overflow-wrap: anywhere; padding: 12px 14px; margin-top: 6px; border-radius: 12px; border: 1px solid var(--rand); background: rgba(124, 196, 255, .08); line-height: 1.6; }
+.eltern-karte, .eltern-aufgabe { display: block; }
+.eltern-aufgabe summary { cursor: pointer; min-height: 44px; }
+.eltern-steuerung { display: grid; gap: 10px; padding-top: 6px; border-top: 1px dashed var(--rand); }
+.notiz-feld[data-act="eltern-notiz"] { width: 100%; resize: vertical; }
+.stat-raster { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 12px; margin-bottom: 14px; }
+.stat-kachel { display: grid; gap: 2px; padding: 12px 14px; border-radius: 14px; border: 1px solid var(--rand); background: rgba(124, 196, 255, .08); text-align: center; }
+.stat-kachel b { font-size: 1.8rem; line-height: 1.1; }
+.stat-kachel span { font-size: .85rem; opacity: .85; }
+.proto-liste { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 4px; }
+.proto-ev { display: grid; grid-template-columns: 92px 170px 1fr; gap: 8px; padding: 6px 8px; border-radius: 8px; font-size: .92rem; background: rgba(255, 255, 255, .03); }
+.proto-ev.ev-falsch { background: rgba(255, 90, 110, .12); }
+.proto-ev.ev-ok { background: rgba(80, 220, 160, .10); }
+.proto-zeit { opacity: .75; font-variant-numeric: tabular-nums; }
+.proto-art { font-weight: 700; }
+@media (max-width: 700px) { .proto-ev { grid-template-columns: 1fr; gap: 2px; } }
+
 </style>
 <div class="weltall" aria-hidden="true"><div class="nebel n1"></div><div class="nebel n2"></div><canvas id="sterne"></canvas></div>
 <div id="app" class="app" aria-live="off">
@@ -1354,6 +1372,7 @@ function bereinigeProfil(p, { mitLaufend = false } = {}) {
   if (istObj(p.texte)) for (const [id, t] of Object.entries(p.texte)) {
     if (!ID_OK.test(id) || !istObj(t)) continue;
     const x = n.texte[id] = { text: kurztext(t.text, 50000), notizen: (Array.isArray(t.notizen) ? t.notizen : []).map((y) => kurztext(y, 500)).slice(0, 20), check: (Array.isArray(t.check) ? t.check : []).map(Boolean).slice(0, 20), fertig: !!t.fertig, datum: zahl(t.datum), fertigDatum: zahl(t.fertigDatum) };
+    if (Array.isArray(t.versionen)) x.versionen = t.versionen.filter(istObj).slice(-3).map((v) => ({ t: zahl(v.t), text: kurztext(v.text, 50000), grund: kurztext(v.grund, 10), ok: v.ok == null ? undefined : zahl(v.ok, 99), n: v.n == null ? undefined : zahl(v.n, 99) }));
     if (istObj(t.punkte) && zahl(t.punkte.n) > 0) { const m = Math.min(zahl(t.punkte.n), 40); x.punkte = { ok: Math.max(0, Math.min(zahl(t.punkte.ok), m)), n: m, best: Math.max(0, Math.min(zahl(t.punkte.best), m)) }; }
     if (Array.isArray(t.eltern)) x.eltern = t.eltern.slice(0, 12).map((y) => (y === 0 || y === 1 || y === 2 ? y : null));
   }
@@ -1366,6 +1385,45 @@ function bereinigeProfil(p, { mitLaufend = false } = {}) {
     n.mission = { datum: p.mission.datum, ids, erledigt: (Array.isArray(p.mission.erledigt) ? p.mission.erledigt : []).filter((id) => ids.includes(id)) };
   }
   if (typeof p.missionGeschafft === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(p.missionGeschafft)) n.missionGeschafft = p.missionGeschafft;
+  // Protokoll, Texte-Mappe, Eltern-Prüfung und Rückmeldung von Claude
+  n.protokoll = {};
+  if (istObj(p.protokoll)) {
+    for (const tag of Object.keys(p.protokoll).filter((t) => /^\d{4}-\d{2}-\d{2}$/.test(t)).sort().slice(-60)) {
+      const l = Array.isArray(p.protokoll[tag]) ? p.protokoll[tag] : [];
+      n.protokoll[tag] = l.filter(istObj).slice(-500).map((x) => {
+        const o = { t: zahl(x.t), e: kurztext(x.e, 20) };
+        if (typeof x.i === 'string' && ID_OK.test(x.i)) o.i = x.i;
+        if (typeof x.m === 'string' && ID_OK.test(x.m)) o.m = x.m;
+        if (typeof x.s === 'string') o.s = kurztext(x.s, 30);
+        if (x.n != null) o.n = zahl(x.n, 99);
+        if (x.a != null) o.a = kurztext(x.a, 600);
+        if (x.k != null) o.k = kurztext(x.k, 300);
+        return o;
+      });
+    }
+  }
+  n.mappe = {};
+  if (istObj(p.mappe)) for (const [id, m] of Object.entries(p.mappe)) {
+    if (!ID_OK.test(id) || !istObj(m)) continue;
+    n.mappe[id] = { text: kurztext(m.text, 5000), datum: zahl(m.datum), status: kurztext(m.status, 12), versionen: (Array.isArray(m.versionen) ? m.versionen : []).filter(istObj).slice(-6).map((v) => ({ t: zahl(v.t), text: kurztext(v.text, 5000), ok: v.ok == null ? null : zahl(v.ok, 99), n: v.n == null ? null : zahl(v.n, 99), status: kurztext(v.status, 12) })) };
+  }
+  n.elternCheck = {};
+  if (istObj(p.elternCheck)) for (const [id, c] of Object.entries(p.elternCheck)) {
+    if (!ID_OK.test(id) || !istObj(c)) continue;
+    const o = { datum: zahl(c.datum) };
+    if (c.s === 'ok' || c.s === 'besprechen') o.s = c.s;
+    if (c.p === 0 || c.p === 1 || c.p === 2) o.p = c.p;
+    if (c.notiz) o.notiz = kurztext(c.notiz, 1000);
+    n.elternCheck[id] = o;
+  }
+  n.claude = {};
+  if (istObj(p.claude)) for (const [id, c] of Object.entries(p.claude)) {
+    if (!ID_OK.test(id) || !istObj(c)) continue;
+    const o = { bewertung: kurztext(c.bewertung, 4000), datum: zahl(c.datum) };
+    if (c.punkte != null) o.punkte = zahl(c.punkte, 100);
+    if (c.max != null) o.max = zahl(c.max, 100);
+    n.claude[id] = o;
+  }
   if (mitLaufend && istObj(p.laufend) && Array.isArray(p.laufend.ids)) n.laufend = p.laufend;
   return n;
 }
@@ -1388,6 +1446,7 @@ function normalisiereProfil(p) {
   p.diktate = p.diktate || {}; p.texte = p.texte || {}; p.abzeichen = p.abzeichen || {};
   p.tage = p.tage || []; p.punkte = p.punkte || 0; p.fehlerBehoben = p.fehlerBehoben || 0;
   p.fehlerwoerter = p.fehlerwoerter || [];
+  p.protokoll = p.protokoll || {}; p.mappe = p.mappe || {}; p.elternCheck = p.elternCheck || {}; p.claude = p.claude || {};
   return p;
 }
 let DB = null; // wird nach den Abzeichen-Definitionen geladen
@@ -1637,6 +1696,246 @@ function uebernehmeImport({ neu, einst }) {
   return Object.keys(neu).length;
 }
 function importCode(code) { return uebernehmeImport(pruefeCode(code)); }
+
+/* ---- 02b-protokoll.js ---- */
+/* ===== Protokoll, Texte-Mappe und Aufbereitung für Eltern und Claude =====
+   - Protokoll: jede Antwort, jeder Versuch, jeder Tipp und jede angezeigte Lösung wird mit Uhrzeit festgehalten
+     (p.protokoll[Tag] = Liste kurzer Ereignisse).
+   - Mappe: alle freien Texte des Kindes (Freitext-Aufgaben) mit den letzten Fassungen (p.mappe[aufgabenId]).
+   - Eltern-Prüfung: p.elternCheck[id] = { s: 'ok'|'besprechen', p: 0–2, notiz, datum }.
+   - Claude-Rückmeldung: p.claude[id] = { bewertung, punkte, max, datum } – wird aus dem Online-Speicher übernommen.
+   Alles hier ist DOM-frei; die Ansicht steht in 06b-eltern.js, der Abgleich in 07d-sync.js. */
+const PROTO_MAX_TAGE = 60, PROTO_MAX_TAG = 500, MAPPE_VERSIONEN = 6;
+
+const ohneMarkup = (s) => String(s == null ? '' : s).replace(/\*\*|__|<[^>]+>/g, '').replace(/\s+/g, ' ').trim();
+const kuerzen = (s, n = 160) => { s = ohneMarkup(s); return s.length > n ? s.slice(0, n - 1) + '…' : s; };
+
+/** Antwort des Kindes (oder eine Musterlösung) als lesbarer Text – für alle neun Aufgabentypen. */
+function antwortLesbar(it, a, max = 600) {
+  if (!it) return '';
+  const o = (i) => ohneMarkup((it.optionen || [])[i] && it.optionen[i].text);
+  let s = '';
+  try {
+    switch (it.typ) {
+      case 'single': s = a == null ? '' : o(a); break;
+      case 'multi': s = (a || []).map(o).join(' | '); break;
+      case 'matrix': { const sp = it.spalten && it.spalten.length === 2 ? it.spalten : ['richtig', 'falsch']; s = (it.aussagen || []).map((x, z) => `${kuerzen(x.text, 70)} → ${a && a[z] != null ? sp[a[z]] : '–'}`).join(' | '); break; }
+      case 'luecke': s = (it.teile || []).filter((t) => t.wahl).map((t, i) => (a && a[i] != null ? ohneMarkup(t.wahl[a[i]]) : '–')).join(' / '); break;
+      case 'markieren': s = (a || []).map((k) => ohneMarkup(it.teile[k] && it.teile[k].t)).join(' | '); break;
+      case 'zuordnen': s = (it.elemente || []).map((e, i) => `${ohneMarkup(e.t)} → ${a && a[i] >= 0 ? ohneMarkup(it.gruppen[a[i]]) : '–'}`).join(' | '); break;
+      case 'reihenfolge': s = a && a.ordnung ? a.ordnung.map((ri) => kuerzen(it.reihe[ri], 60)).join(' › ') + (a.beruehrt ? '' : ' (Reihenfolge nicht angefasst)') : ''; break;
+      case 'eingabe': case 'freitext': s = String(a == null ? '' : a); break;
+      default: s = '';
+    }
+  } catch (e) { s = ''; }
+  return s.length > max ? s.slice(0, max - 1) + '…' : s;
+}
+/** Die richtige Antwort in der Form einer Kinder-Antwort. */
+function loesungAntwort(it) {
+  switch (it.typ) {
+    case 'single': return (it.optionen || []).findIndex((x) => x.richtig);
+    case 'multi': return (it.optionen || []).map((x, i) => (x.richtig ? i : -1)).filter((i) => i >= 0);
+    case 'matrix': return (it.aussagen || []).map((x) => (x.richtig ? 0 : 1));
+    case 'luecke': return (it.teile || []).filter((t) => t.wahl).map((t) => t.loesung);
+    case 'markieren': return (it.teile || []).map((t, k) => (t.ziel ? k : -1)).filter((k) => k >= 0);
+    case 'zuordnen': return (it.elemente || []).map((e) => e.g);
+    case 'reihenfolge': return { ordnung: (it.reihe || []).map((_, i) => i), beruehrt: true };
+    case 'eingabe': return (it.loesungen || []).join(' / ');
+    case 'freitext': return it.muster || '';
+    default: return null;
+  }
+}
+const loesungLesbar = (it, max = 800) => antwortLesbar(it, loesungAntwort(it), max);
+/** Aufgabenstellung als Text (Frage, Vorgabe, Optionen), damit sie ohne die App verständlich ist. */
+function aufgabeLesbar(it) {
+  let s = ohneMarkup(it.frage);
+  if (it.vorgabe) s += ' ' + ohneMarkup(it.vorgabe);
+  if (it.typ === 'single' || it.typ === 'multi') s += ' Optionen: ' + (it.optionen || []).map((x, i) => `(${String.fromCharCode(65 + i)}) ${ohneMarkup(x.text)}`).join(' ');
+  if (it.typ === 'luecke') s += ' Text: ' + (it.teile || []).map((t) => (t.wahl ? `[${t.wahl.map(ohneMarkup).join(' / ')}]` : ohneMarkup(t.t))).join('');
+  if (it.typ === 'markieren') s += ' Text: ' + (it.teile || []).map((t) => ohneMarkup(t.t)).join(' ');
+  if (it.typ === 'matrix') s += ' Aussagen: ' + (it.aussagen || []).map((x) => ohneMarkup(x.text)).join(' | ');
+  if (it.typ === 'zuordnen') s += ` Gruppen: ${(it.gruppen || []).map(ohneMarkup).join(', ')}. Elemente: ${(it.elemente || []).map((e) => ohneMarkup(e.t)).join(', ')}`;
+  if (it.typ === 'reihenfolge') s += ' Elemente: ' + (it.reihe || []).map((x, i) => `${i + 1}. ${kuerzen(x, 80)}`).join(' | ');
+  return s;
+}
+
+/* ---------- Protokoll ---------- */
+/** Ereignis festhalten. Felder: e (ok|teil|falsch|tipp|loesung|…), i (Aufgabe), m (Labor), s (Übungsart), n (Versuch), a (Antwort), k (Hinweis). */
+function logge(ev) {
+  try {
+    const p = typeof P === 'function' ? P() : null; if (!p) return;
+    const tag = heute();
+    if (!istObj(p.protokoll)) p.protokoll = {};
+    const liste = p.protokoll[tag] || (p.protokoll[tag] = []);
+    liste.push({ t: Date.now(), ...ev });
+    if (liste.length > PROTO_MAX_TAG) liste.splice(0, liste.length - PROTO_MAX_TAG);
+    const tage = Object.keys(p.protokoll).sort();
+    while (tage.length > PROTO_MAX_TAGE) delete p.protokoll[tage.shift()];
+    speichern();
+  } catch (e) { /* Das Protokoll darf nie die Übung stören */ }
+}
+const sitzArt = () => (typeof SITZ !== 'undefined' && SITZ ? (SITZ.art === 'pruefung' ? 'pruefung:' + (SITZ.pruefArt || 'test') : SITZ.art) : '');
+function logAufgabe(id, e, extra = {}) {
+  const info = REG.items[id]; if (!info) return;
+  logge({ e, i: id, m: info.modul, s: sitzArt(), ...extra });
+}
+/** Zusammenfassung aller Ereignisse (optional nur ab einem Tag). */
+function protokollStatistik(p, abTag = '') {
+  const proItem = {}, proModul = {};
+  let versuche = 0, falsch = 0, teil = 0, tipps = 0, loesungen = 0, richtig = 0;
+  for (const [tag, liste] of Object.entries(p.protokoll || {})) {
+    if (tag < abTag) continue;
+    for (const x of liste) {
+      if (!x.i || !REG.items[x.i]) continue;
+      const m = x.m || REG.items[x.i].modul;
+      const a = proItem[x.i] || (proItem[x.i] = { versuche: 0, falsch: 0, teil: 0, tipps: 0, loesungen: 0, richtig: 0, letzte: 0 });
+      const mm = proModul[m] || (proModul[m] = { versuche: 0, falsch: 0, tipps: 0, loesungen: 0, richtig: 0 });
+      a.letzte = Math.max(a.letzte, x.t);
+      if (x.e === 'ok') { a.versuche++; a.richtig++; mm.versuche++; mm.richtig++; versuche++; richtig++; }
+      else if (x.e === 'falsch' || x.e === 'teil') { a.versuche++; mm.versuche++; versuche++; a[x.e === 'falsch' ? 'falsch' : 'teil']++; if (x.e === 'falsch') { mm.falsch++; falsch++; } else teil++; }
+      else if (x.e === 'tipp') { a.tipps++; mm.tipps++; tipps++; }
+      else if (x.e === 'loesung') { a.loesungen++; mm.loesungen++; loesungen++; }
+    }
+  }
+  return { proItem, proModul, versuche, falsch, teil, tipps, loesungen, richtig };
+}
+/** Die Aufgaben mit den meisten Fehlversuchen. */
+function haeufigeFehler(p, n = 10) {
+  const st = protokollStatistik(p);
+  return Object.entries(st.proItem).map(([id, a]) => ({ id, ...a })).filter((a) => a.falsch + a.teil > 0).sort((a, b) => (b.falsch + b.teil * 0.5 + b.loesungen) - (a.falsch + a.teil * 0.5 + a.loesungen)).slice(0, n);
+}
+
+/* ---------- Mappe: freie Texte ---------- */
+function mappeNotiere(id, text, erg, status) {
+  const p = P(); if (!p || !REG.items[id] || REG.items[id].it.typ !== 'freitext') return;
+  text = String(text || '').slice(0, 5000);
+  if (!text.trim()) return;
+  if (!istObj(p.mappe)) p.mappe = {};
+  const m = p.mappe[id] || (p.mappe[id] = { text: '', datum: 0, versionen: [] });
+  m.text = text; m.datum = Date.now();
+  if (status) m.status = status;
+  const letzte = m.versionen[m.versionen.length - 1];
+  const v = { t: Date.now(), text, ok: erg ? erg.richtigAnz || 0 : null, n: erg ? erg.gesamt || 0 : null, status: status || (erg && erg.status) || 'entwurf' };
+  if (letzte && letzte.text === text) { if (erg) { letzte.ok = v.ok; letzte.n = v.n; letzte.status = v.status; letzte.t = v.t; } }
+  else m.versionen.push(v);
+  if (m.versionen.length > MAPPE_VERSIONEN) m.versionen = m.versionen.slice(-MAPPE_VERSIONEN);
+  speichern();
+}
+/** Angefangene, noch ungeprüfte Texte einer Übung in die Mappe legen (beim Verlassen). */
+function mappeAusSitzung(s) {
+  if (!s || !s.ids) return;
+  for (const id of s.ids) {
+    const info = REG.items[id]; if (!info || info.it.typ !== 'freitext') continue;
+    const t = s.antworten && s.antworten[id];
+    if (typeof t === 'string' && t.trim()) { const p = P(); const m = p && p.mappe && p.mappe[id]; if (!m || m.text !== t) mappeNotiere(id, t, null, 'entwurf'); }
+  }
+}
+function elternSetze(id, feld, wert, pid) {
+  const p = DB.profile[pid] || P(); if (!p || !ID_OK.test(id)) return;
+  if (!istObj(p.elternCheck)) p.elternCheck = {};
+  const c = p.elternCheck[id] || (p.elternCheck[id] = {});
+  if (feld === 'notiz') c.notiz = kurztext(wert, 1000); else if (feld === 's') c.s = c.s === wert ? undefined : wert; else if (feld === 'p') c.p = c.p === wert ? undefined : wert;
+  c.datum = Date.now();
+  if (c.s === undefined && c.p === undefined && !c.notiz) delete p.elternCheck[id];
+  speichern(true);
+}
+
+/* ---------- Aufbereitung für Claude: Aufgabe + Bewertungskriterien + Text ---------- */
+const DOC_ID_OK = /^[A-Za-z0-9_\-.~:@+]{1,200}$/;
+const ftKriterienListe = (it) => (it.kriterien || []).map((k) => ({ text: ftKriterium(k, '').text.replace(/ \((jetzt|gefunden)[^)]*\)/, '') }));
+/** Alle freien Texte eines Profils als Dokumente: Freitext-Aufgaben (Mappe) und Schreibaufträge (Geschichten). */
+function claudeTextDokumente(p) {
+  const docs = {};
+  const e = (id) => (p.elternCheck || {})[id] || null, c = (id) => (p.claude || {})[id] || null;
+  for (const [id, m] of Object.entries(p.mappe || {})) {
+    const info = REG.items[id]; if (!info || !m || !m.text) continue;
+    const it = info.it, g = REG.gruppen[info.gruppe];
+    const auto = ftPruefen(it, m.text);
+    docs[`${p.id}__${id}`] = {
+      art: 'freitext', pid: p.id, profil: p.name, id, titel: g ? g.titel : '', labor: info.modul,
+      aufgabe: ohneMarkup(it.frage), ausgangstext: ohneMarkup(it.ausgangstext || ''),
+      kriterien: auto.kriterien.map((k) => ({ text: k.text, erfuellt: !!k.ok })),
+      muster: ohneMarkup(it.muster || ''), text: m.text, status: m.status || '', geaendert: m.datum,
+      versionen: (m.versionen || []).map((v) => ({ zeit: new Date(v.t).toISOString(), text: v.text, kriterienErfuellt: v.ok, kriterienGesamt: v.n })),
+      autoPunkte: { erfuellt: auto.richtigAnz, gesamt: auto.gesamt },
+      eltern: e(id) ? { bewertung: e(id).p ?? null, status: e(id).s || null, notiz: e(id).notiz || '' } : null,
+      claude: c(id) || null,
+    };
+  }
+  const auftraege = (typeof INHALT !== 'undefined' && INHALT.schreiben && INHALT.schreiben.auftraege) || [];
+  for (const [id, t] of Object.entries(p.texte || {})) {
+    const a = auftraege.find((x) => x.id === id); if (!a || !t || !String(t.text || '').trim()) continue;
+    const gs = istGeschichte(a);
+    const auto = gs ? geschichteCheck(t.text, a) : null;
+    docs[`${p.id}__${id}`] = {
+      art: 'auftrag', pid: p.id, profil: p.name, id, titel: a.titel, labor: 'schreiben', textsorte: a.textsorte, aufgabe: ohneMarkup(a.auftrag),
+      planungsfragen: (a.planung || []).map(ohneMarkup), checkliste: (a.checkliste || []).map(ohneMarkup), mindestWoerter: a.minWoerter,
+      kriterien: auto ? auto.kriterien.map((k) => ({ name: k.name, erfuellt: !!k.ok, hinweis: k.t })) : [],
+      elternBogen: gs ? ELTERN_BOGEN.map((k, i) => ({ kriterium: k, punkte: ((t.eltern || [])[i]) ?? null, max: 2 })) : [],
+      muster: ohneMarkup(a.muster || ''), text: t.text, planung: (t.notizen || []).map(ohneMarkup), fertig: !!t.fertig, geaendert: t.fertigDatum || t.datum || 0,
+      autoPunkte: auto ? { erfuellt: auto.ok, gesamt: auto.gesamt } : null,
+      eltern: e(id) ? { bewertung: e(id).p ?? null, status: e(id).s || null, notiz: e(id).notiz || '' } : null,
+      claude: c(id) || null,
+    };
+  }
+  return docs;
+}
+/** Ein Protokolltag als Dokument – samt Aufgabentext und richtiger Lösung der betroffenen Aufgaben. */
+function claudeProtokollDokument(p, tag) {
+  const liste = (p.protokoll || {})[tag] || [];
+  const aufgaben = {};
+  for (const x of liste) {
+    if (!x.i || aufgaben[x.i] || !REG.items[x.i]) continue;
+    const it = REG.items[x.i].it;
+    aufgaben[x.i] = { aufgabe: kuerzen(aufgabeLesbar(it), 700), richtig: it.typ === 'freitext' ? '(Freitext – siehe Kriterien in den Text-Dokumenten)' : loesungLesbar(it, 400) };
+  }
+  const st = protokollStatistik({ protokoll: { [tag]: liste } });
+  return {
+    pid: p.id, profil: p.name, tag, ereignisse: liste.map((x) => ({ zeit: new Date(x.t).toISOString().slice(11, 19), ...x, t: undefined })),
+    zusammenfassung: { versuche: st.versuche, richtig: st.richtig, falsch: st.falsch, tipps: st.tipps, loesungenGezeigt: st.loesungen }, aufgaben,
+    legende: { e: 'ok = richtig, teil = teilweise, falsch, tipp = Tipp geöffnet, loesung = Lösung angezeigt, …', i: 'Aufgaben-ID', s: 'Übungsart', n: 'Versuchsnummer', a: 'Antwort des Kindes' },
+  };
+}
+
+/* ---------- Markdown für einen Claude-Chat (ohne Zugriff auf den Online-Speicher) ---------- */
+function elternExportMarkdown(p) {
+  const z = []; const tagStr = (ts) => new Date(ts).toLocaleString('de-DE', { dateStyle: 'medium', timeStyle: 'short' });
+  z.push(`# Lese-Labor PROFI – Texte und Protokoll`, '', `Stand: ${tagStr(Date.now())} · Klasse 4 Deutsch (Bayern, BYLET-D/BYLES).`, '',
+    'Bitte lies die Texte unten und bewerte sie als freundlicher, genauer Deutschlehrer: Inhalt, roter Faden, Spannung, Wortwahl, Rechtschreibung, Zeichensetzung, Grammatik. Prüfe auch die automatischen Kriterien kritisch. Gib am Ende je Text eine kurze Rückmeldung für das Kind (3 Sätze, kindgerecht) und eine für die Eltern (Stärken, 2 konkrete Übungsvorschläge).', '');
+  const docs = Object.values(claudeTextDokumente(p));
+  z.push(`## Texte (${docs.length})`, '');
+  if (!docs.length) z.push('_Noch keine Texte._', '');
+  for (const d of docs) {
+    z.push(`### ${d.titel || d.id} (${d.art === 'auftrag' ? 'Schreibauftrag ' + d.textsorte : 'Freitext-Aufgabe'}, ID ${d.id})`, '', `**Aufgabe:** ${d.aufgabe}`, '');
+    if (d.ausgangstext) z.push(`**Ausgangstext:** ${d.ausgangstext}`, '');
+    if (d.kriterien.length) z.push('**Bewertungskriterien (automatisch geprüft):**', ...d.kriterien.map((k) => `- [${k.erfuellt ? 'x' : ' '}] ${k.name ? k.name + ': ' : ''}${k.hinweis || k.text || ''}`), '');
+    if (d.checkliste && d.checkliste.length) z.push('**Checkliste fürs Kind:** ' + d.checkliste.join(' · '), '');
+    if (d.autoPunkte) z.push(`**Automatisch:** ${d.autoPunkte.erfuellt} von ${d.autoPunkte.gesamt} Kriterien erfüllt.`, '');
+    z.push('**Text des Kindes:**', '', ...d.text.split('\n').map((l) => '> ' + l), '');
+    if (d.versionen && d.versionen.length > 1) z.push(`_Es gibt ${d.versionen.length} Fassungen; oben die letzte._`, '');
+    if (d.elternBogen && d.elternBogen.some((x) => x.punkte != null)) z.push('**Eltern-Bogen:** ' + d.elternBogen.map((x) => `${x.kriterium} ${x.punkte ?? '–'}/2`).join(' · '), '');
+    if (d.eltern) z.push(`**Eltern:** ${d.eltern.bewertung != null ? d.eltern.bewertung + '/2 ' : ''}${d.eltern.status || ''} ${d.eltern.notiz ? '– ' + d.eltern.notiz : ''}`, '');
+    if (d.muster) z.push(`<details><summary>Mustertext der App</summary>\n\n${d.muster}\n\n</details>`, '');
+  }
+  const st = protokollStatistik(p);
+  z.push('## Protokoll (letzte 60 Tage)', '', `Versuche: ${st.versuche} · richtig: ${st.richtig} · falsch: ${st.falsch} · Tipps: ${st.tipps} · Lösung gezeigt: ${st.loesungen}`, '');
+  const fe = haeufigeFehler(p, 12);
+  if (fe.length) {
+    z.push('| Aufgabe | falsch | teilweise | Tipps | Lösung gezeigt | Aufgabentext | richtig wäre |', '|---|---|---|---|---|---|---|');
+    for (const f of fe) { const it = REG.items[f.id].it; z.push(`| ${f.id} | ${f.falsch} | ${f.teil} | ${f.tipps} | ${f.loesungen} | ${kuerzen(aufgabeLesbar(it), 120).replace(/\|/g, '/')} | ${(it.typ === 'freitext' ? '–' : loesungLesbar(it, 120)).replace(/\|/g, '/')} |`); }
+    z.push('');
+  }
+  const tage = Object.keys(p.protokoll || {}).sort().slice(-14).reverse();
+  for (const tag of tage) {
+    z.push(`### ${tag}`, '');
+    for (const x of p.protokoll[tag]) {
+      if (!x.i) { z.push(`- ${new Date(x.t).toISOString().slice(11, 16)} ${x.e}${x.k ? ' – ' + x.k : ''}`); continue; }
+      z.push(`- ${new Date(x.t).toISOString().slice(11, 16)} ${x.i} · ${x.e}${x.n ? ' (Versuch ' + x.n + ')' : ''}${x.a ? ' – Antwort: ' + kuerzen(x.a, 140).replace(/\n/g, ' ') : ''}`);
+    }
+    z.push('');
+  }
+  return z.join('\n');
+}
 
 /* ---- 03-aufgaben.js ---- */
 /* ===== Aufgaben: Darstellung, Eingabe und Auswertung aller Aufgabentypen ===== */
@@ -2412,8 +2711,9 @@ function starteSitzung(cfg) {
     SITZ.antworten[id] = leereAntwort(it, SITZ.perms[id]);
     SITZ.phase[id] = 'edit';
   }
-  if (istPruefung()) sitzungMerken(true);
   zeige('sitzung');
+  if (istPruefung()) sitzungMerken(true);
+  logge({ e: 'start', s: sitzArt(), k: SITZ.titel + ' (' + ids.length + ' Aufgaben)' });
 }
 function sitzungFortsetzen() {
   const p = P(); if (!p || !p.laufend) return;
@@ -2422,6 +2722,9 @@ function sitzungFortsetzen() {
   SITZ = p.laufend;
   SITZ.ids = ids;
   SITZ.perms = SITZ.perms || {}; SITZ.antworten = SITZ.antworten || {}; SITZ.markiert = SITZ.markiert || {}; SITZ.offen = SITZ.offen || {};
+  for (const k of ['versuche', 'tipp', 'phase', 'ergebnis', 'erste', 'browser', 'marker']) if (!istObj(SITZ[k])) SITZ[k] = {};
+  SITZ.punkte = SITZ.punkte || 0; SITZ.zurueck = istObj(SITZ.zurueck) && SITZ.zurueck.name ? SITZ.zurueck : { name: 'start' };
+  for (const id of SITZ.ids) if (!['edit', 'nochmal', 'fertig', 'loesung'].includes(SITZ.phase[id])) SITZ.phase[id] = 'edit';
   SITZ.abschnittMax = istObj(SITZ.abschnittMax) ? Object.fromEntries(Object.entries(SITZ.abschnittMax).filter(([k, v]) => REG.gruppen[k] && Number.isInteger(v) && v >= 1 && v <= 5)) : {};
   for (const id of SITZ.ids) {
     const it = REG.items[id].it;
@@ -2433,13 +2736,22 @@ function sitzungFortsetzen() {
   SITZ.index = clamp(SITZ.index || 0, 0, SITZ.ids.length - 1);
   zeige('sitzung');
 }
+/** Stand der laufenden Übung sichern – Prüfungen immer, Training/Mission/Fehler-Kiste sobald etwas getan wurde. */
 function sitzungMerken(sofort = false) {
-  if (!SITZ || !istPruefung() || SITZ.abgegeben) return;
+  if (!SITZ || SITZ.abgegeben) return;
   const p = P(); if (!p) return;
+  if (!istPruefung()) {
+    // Eine unterbrochene Prüfung nie von einer Übung überschreiben lassen
+    if (p.laufend && p.laufend.art === 'pruefung' && p.laufend.id !== SITZ.id) return;
+    const getan = Object.keys(SITZ.ergebnis).length || SITZ.ids.some((id) => antwortStand(REG.items[id].it, SITZ.antworten[id]) !== 'leer');
+    if (!getan) { if (p.laufend && p.laufend.id === SITZ.id) { delete p.laufend; speichern(sofort); } return; }
+  }
   p.laufend = SITZ;
   speichern(sofort);
 }
 function sitzungVerwerfen() { const p = P(); if (p) { delete p.laufend; speichern(true); } }
+/** Nach dem Ende einer Übung den gemerkten Stand löschen (nur wenn es dieselbe Übung ist). */
+function sitzungAbgeschlossen(s) { const p = P(); if (p && s && p.laufend && p.laufend.id === s.id) { delete p.laufend; speichern(true); } }
 
 /* ---------- Darstellung ---------- */
 const aktId = () => SITZ.ids[SITZ.index];
@@ -2604,7 +2916,8 @@ function zeichneAntwortNeu() {
     if (neu) { try { neu.focus({ preventScroll: true }); } catch (e) { neu.focus(); } }
   }
   const k = $('#pruefen-knopf'); if (k) k.disabled = antwortStand(it, SITZ.antworten[id]) === 'leer';
-  if (istPruefung()) { zeichneKopf(); sitzungMerken(); }
+  if (istPruefung()) zeichneKopf();
+  sitzungMerken();
 }
 
 /* ---------- Aktionen ---------- */
@@ -2613,8 +2926,8 @@ function antwortAktion(act, ds) {
   const id = aktId(), it = aktIt();
   if (!istPruefung() && SITZ.phase[id] !== 'edit') return;
   SITZ.antworten[id] = aendereAntwort(it, SITZ.antworten[id], act, ds, SITZ.ui);
-  if (act === 'freitext') { const k = $('#pruefen-knopf'); if (k) k.disabled = antwortStand(it, SITZ.antworten[id]) === 'leer'; const z = $('#ft-zaehler'); if (z) z.textContent = String(FT.woerter(SITZ.antworten[id]).length); if (istPruefung()) { zeichneKopf(); sitzungMerken(); } return; }
-  if (act === 'eingabe') { const k = $('#pruefen-knopf'); if (k) k.disabled = antwortStand(it, SITZ.antworten[id]) === 'leer'; if (istPruefung()) { zeichneKopf(); sitzungMerken(); } return; }
+  if (act === 'freitext') { const k = $('#pruefen-knopf'); if (k) k.disabled = antwortStand(it, SITZ.antworten[id]) === 'leer'; const z = $('#ft-zaehler'); if (z) z.textContent = String(FT.woerter(SITZ.antworten[id]).length); if (istPruefung()) zeichneKopf(); sitzungMerken(); return; }
+  if (act === 'eingabe') { const k = $('#pruefen-knopf'); if (k) k.disabled = antwortStand(it, SITZ.antworten[id]) === 'leer'; if (istPruefung()) zeichneKopf(); sitzungMerken(); return; }
   zeichneAntwortNeu();
 }
 function gehe(i) {
@@ -2657,6 +2970,8 @@ function pruefen() {
   const v = (SITZ.versuche[id] = (SITZ.versuche[id] || 0) + 1);
   if (v === 1) SITZ.erste[id] = erg.status;
   SITZ._letzteErg = { id, erg };
+  logAufgabe(id, erg.status === 'richtig' ? 'ok' : erg.status === 'teilweise' ? 'teil' : 'falsch', { n: v, a: antwortLesbar(it, a) });
+  if (it.typ === 'freitext') mappeNotiere(id, a, erg, erg.status === 'richtig' ? 'richtig' : 'versucht');
   if (erg.status === 'richtig') {
     const sauber = v === 1 && !SITZ.tipp[id];
     SITZ.phase[id] = 'fertig';
@@ -2670,6 +2985,7 @@ function pruefen() {
   zeichneAufgabe(); zeichneKopf();
   const zeile = $('.frage-karte .aktionen') || $('.rueckmeldung');
   if (zeile && zeile.scrollIntoView) zeile.scrollIntoView({ block: 'nearest', behavior: sanft() });
+  sitzungMerken();
   fokus('.rueckmeldung');
   // Spiel-Effekte: Glitzer und fliegende Punkte bei Richtig, Wackeln bei Fehlern
   if (erg.status === 'richtig') {
@@ -2714,14 +3030,18 @@ function missionPruefen() {
 function loesungZeigen() {
   const id = aktId(), it = aktIt();
   SITZ.phase[id] = 'loesung';
+  logAufgabe(id, 'loesung', { n: SITZ.versuche[id] || 0 });
   const erste = SITZ.erste[id] || bewerte(it, SITZ.antworten[id]).status;
   abschliessen(id, erste === 'richtig' ? 'falsch' : erste === 'leer' ? 'falsch' : erste, false);
   zeichneAufgabe(); zeichneKopf();
+  sitzungMerken();
   fokus('.rueckmeldung');
 }
 function tippZeigen() {
   const id = aktId(), it = aktIt();
+  if (!SITZ.tipp[id]) logAufgabe(id, 'tipp');
   SITZ.tipp[id] = true;
+  sitzungMerken();
   const g = gruppeVon(id);
   const mitSeite = !!(it.tippSeite && g && g.art === 'fall');
   if (mitSeite) {
@@ -2815,6 +3135,8 @@ function auswerten() {
     const it = REG.items[id].it, erg = bewerte(it, SITZ.antworten[id]);
     const st = erg.status === 'richtig' ? 'r' : erg.status === 'teilweise' ? 't' : erg.status === 'leer' ? 'leer' : 'f';
     details[id] = st;
+    if (st !== 'leer') { logAufgabe(id, st === 'r' ? 'ok' : st === 't' ? 'teil' : 'falsch', { n: 1, a: antwortLesbar(it, SITZ.antworten[id]) }); if (it.typ === 'freitext') mappeNotiere(id, SITZ.antworten[id], erg, 'abgegeben'); }
+    else logAufgabe(id, 'leer');
     if (st === 'r') punkte++;
     if (st !== 'leer') notiereErgebnis(id, erg.status === 'richtig' ? 'richtig' : erg.status === 'teilweise' ? 'teilweise' : 'falsch', { sauber: true });
   }
@@ -2832,6 +3154,7 @@ function auswerten() {
     if (p.pruefungen.length > 40) p.pruefungen = p.pruefungen.slice(-40);
     punkteDazu(punkte * 3);
     delete p.laufend;
+    logge({ e: 'abgabe', s: sitzArt(), k: `${SITZ.titel}: ${punkte} von ${SITZ.ids.length}` });
     speichern(true);
   }
   pruefeAbzeichen();
@@ -2844,6 +3167,8 @@ function trainingFertig() {
   if (SITZ.art === 'mission') missionPruefen();
   pruefeAbzeichen();
   const fertig = SITZ;
+  mappeAusSitzung(fertig); sitzungAbgeschlossen(fertig);
+  logge({ e: 'ende', s: sitzArt(), k: `${fertig.titel}: ${Object.values(fertig.ergebnis).filter((x) => x === 'r').length} sauber richtig von ${fertig.ids.length}` });
   SITZ = null;
   zeige('zusammenfassung', { sitz: fertig });
 }
@@ -2863,6 +3188,7 @@ async function sitzungBeenden() {
     }
   }
   stoppeUhr();
+  if (!istPruefung()) { mappeAusSitzung(SITZ); sitzungMerken(true); }
   const z = SITZ.zurueck || { name: 'start' };
   SITZ = null;
   zeige(z.name, z.param);
@@ -2927,7 +3253,7 @@ function zeige(name, param = null) {
   if (alt === 'spiel' && name !== 'spiel') { spielStoppen(); SPIEL = null; }
   if (alt === 'schreibauftrag') schreibVerlassen();
   if (alt === 'diktat' && name !== 'diktat') diktatVerlassen();
-  if (!['erwachsene', 'info'].includes(name)) erwachseneOffen = false;
+  if (!['erwachsene', 'info', 'eltern'].includes(name)) erwachseneOffen = false;
   ANSICHT = { name, param };
   if (VERLAUF_ANSICHTEN.has(name) && !verlaufGesetzt) {
     // Eigener Verlaufseintrag: Die Zurück-Geste von Safari beendet dann die Übung statt die App zu verlassen.
@@ -2957,7 +3283,7 @@ function render() {
     profile: viewProfile, start: viewStart, digital: () => viewModul('digital'), lesen: () => viewModul('lesen'),
     rechtschreibung: () => viewModul('rechtschreibung'), grammatik: () => viewModul('grammatik'), schreiben: () => viewModul('schreiben'),
     tempo: viewTempo, 'pruefung-start': viewPruefungStart, ergebnis: viewErgebnis, zusammenfassung: viewZusammenfassung,
-    fortschritt: viewFortschritt, erwachsene: viewErwachsene, info: viewInfo, diktat: viewDiktat, schreibauftrag: viewSchreibauftrag,
+    fortschritt: viewFortschritt, erwachsene: viewErwachsene, eltern: viewEltern, info: viewInfo, diktat: viewDiktat, schreibauftrag: viewSchreibauftrag,
     'tempo-ergebnis': viewTempoErgebnis, byles: viewByles, daumen: viewDaumen, 'blitz-ergebnis': viewBlitzErgebnis, 'spiel-ende': viewSpielEnde,
   };
   const f = views[ANSICHT.name] || viewStart;
@@ -3027,7 +3353,7 @@ function laufendBanner() {
   const l = p.laufend, ids = (Array.isArray(l.ids) ? l.ids : []).filter((id) => REG.items[id]);
   if (!ids.length) return '';
   const beantw = ids.filter((id) => antwortStand(REG.items[id].it, sichereAntwort(REG.items[id].it, (l.antworten || {})[id], sicherePerm(REG.items[id].it, (l.perms || {})[id]))) !== 'leer').length;
-  return `<div class="banner" role="status"><span>⏸️ Du hast „${esc(l.titel)}“ angefangen: ${beantw} von ${ids.length} beantwortet${l.zeitLimit ? `, noch ${zeitLesbar(Number(l.zeitLimit) - Number(l.verbraucht || 0))} Minuten` : ''}.</span>
+  return `<div class="banner" role="status"><span>⏸️ Du hast „${esc(l.titel)}“ angefangen: ${beantw} von ${ids.length} beantwortet${l.art === 'pruefung' && l.zeitLimit ? `, noch ${zeitLesbar(Number(l.zeitLimit) - Number(l.verbraucht || 0))} Minuten` : ''}.</span>
     <span class="zeile" style="margin-left:auto"><button type="button" class="knopf knopf-klein" data-act="laufend-weiter">Weitermachen</button><button type="button" class="knopf knopf-klein knopf-zweit" data-act="laufend-verwerfen">Verwerfen</button></span></div>`;
 }
 function fahrplanBand() {
@@ -3316,6 +3642,9 @@ function viewErwachsene() {
   return {
     titel: 'Für Erwachsene',
     html: `<div class="start-raster" style="grid-template-columns:repeat(auto-fit,minmax(min(100%,380px),1fr))">
+      <section class="karte eltern-einstieg" style="display:grid;gap:12px;grid-column:1/-1"><h2 style="font-size:1.2rem">🔍 Nachvollziehen &amp; selbst prüfen</h2>
+        <p class="klein">Alle Texte Ihres Kindes mit Aufgabe und Bewertungskriterien, jeder Versuch und jeder Fehlklick im Protokoll, und zu jeder Aufgabe die richtige Lösung zum eigenen Abhaken. Texte und Protokoll lassen sich außerdem von Claude zusätzlich bewerten.</p>
+        <div class="zeile"><button type="button" class="knopf" data-act="eltern-tab" data-tab="texte">✍️ Texte</button><button type="button" class="knopf knopf-zweit" data-act="eltern-tab" data-tab="protokoll">📋 Protokoll</button><button type="button" class="knopf knopf-zweit" data-act="eltern-tab" data-tab="aufgaben">🔍 Aufgaben nachprüfen</button></div></section>
       <section class="karte" style="display:grid;gap:14px"><h2 style="font-size:1.2rem">Prüfungen</h2>
         <div class="feld"><label for="zeitDigital">BYLET-D-Prüfung</label>${sel('zeitDigital', [30, 40, 50, 60, 0], e.zeitDigital, min)}</div>
         <div class="feld"><label for="zeitLesen">Lese-Check und BYLET-V-Probe</label>${sel('zeitLesen', [20, 30, 40, 0], e.zeitLesen, min)}</div>
@@ -3453,6 +3782,135 @@ function toast(text, ms = 2600) {
   toastTimer = setTimeout(() => { t.hidden = true; }, ms);
 }
 
+/* ---- 06b-eltern.js ---- */
+/* ===== Eltern-Bereich: Texte, Protokoll und Aufgaben nachprüfen ===== */
+const EV_NAME = {
+  ok: '✓ richtig', teil: '½ teilweise', falsch: '✗ falsch', tipp: '💡 Tipp geöffnet', loesung: '👁 Lösung angezeigt', leer: '– nicht beantwortet',
+  start: '▶ Übung gestartet', ende: '■ Übung beendet', abgabe: '⏹ Prüfung abgegeben', tempo: '⏱ Lese-Tempo', blitz: '⚡ Blitz-Lesen', check: '✎ Schreib-Check', fertig: '✔ Text fertig',
+};
+const zeitKurz = (t) => new Date(t).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' });
+const tagKurz = (tag) => { try { return new Date(tag + 'T12:00:00').toLocaleDateString('de-DE', { weekday: 'short', day: 'numeric', month: 'long' }); } catch (e) { return tag; } };
+const ELTERN_TABS = [['texte', '✍️ Texte'], ['protokoll', '📋 Protokoll'], ['aufgaben', '🔍 Aufgaben nachprüfen']];
+
+function elternSteuerung(p, id) {
+  const c = (p.elternCheck || {})[id] || {};
+  const knopf = (feld, w, text) => `<button type="button" class="knopf knopf-klein ${c[feld] === w ? '' : 'knopf-zweit'}" data-act="eltern-${feld}" data-id="${esc(id)}" data-pid="${esc(p.id)}" data-w="${w}" aria-pressed="${c[feld] === w}">${text}</button>`;
+  return `<div class="eltern-steuerung">
+    <div class="zeile">${knopf('s', 'ok', '✓ Geprüft, passt')}${knopf('s', 'besprechen', '🔸 Besprechen')}</div>
+    <div class="feld"><label for="en-${esc(id)}">Notiz der Eltern (nur für Erwachsene sichtbar)</label><textarea id="en-${esc(id)}" class="notiz-feld" rows="2" maxlength="1000" data-act="eltern-notiz" data-id="${esc(id)}" data-pid="${esc(p.id)}" placeholder="z. B. Satzanfänge üben, „Stimme“ mit Doppelkonsonant …">${esc(c.notiz || '')}</textarea></div></div>`;
+}
+function elternPunkteSteuerung(p, id) {
+  const c = (p.elternCheck || {})[id] || {};
+  return `<div class="zeile" role="group" aria-label="Bewertung durch die Eltern"><span class="klein"><b>Eure Bewertung:</b></span>${[[0, '0 – noch nicht'], [1, '1 – teilweise'], [2, '2 – gelungen']].map(([w, t]) => `<button type="button" class="knopf knopf-klein ${c.p === w ? '' : 'knopf-zweit'}" data-act="eltern-p" data-id="${esc(id)}" data-pid="${esc(p.id)}" data-w="${w}" aria-pressed="${c.p === w}">${t}</button>`).join('')}</div>`;
+}
+function claudeBox(p, id) {
+  const c = (p.claude || {})[id]; if (!c) return '';
+  return `<div class="info-box" style="--farbe:var(--akzent)"><b>Rückmeldung von Claude${c.punkte != null ? ` – ${c.punkte}${c.max ? ' von ' + c.max : ''} Punkte` : ''}</b><p style="white-space:pre-wrap;margin:6px 0 0">${esc(c.bewertung)}</p><p class="klein leise" style="margin-top:6px">${esc(datumLesbar(c.datum))}</p></div>`;
+}
+
+function elternTextKarte(p, d) {
+  const w = FT.woerter(d.text).length;
+  const kri = d.kriterien.length ? `<ul class="ft-kriterien" aria-label="Bewertungskriterien">${d.kriterien.map((k) => `<li class="${k.erfuellt ? 'gut' : 'tipp'}"><i aria-hidden="true">${k.erfuellt ? '✓' : '!'}</i><span>${esc(k.name ? k.name + ': ' + (k.hinweis || '') : k.text)}</span></li>`).join('')}</ul>` : '';
+  const bogen = d.elternBogen && d.elternBogen.length ? `<p class="klein"><b>Eltern-Bogen (aus dem Schreibauftrag):</b> ${d.elternBogen.map((x) => `${esc(x.kriterium)} ${x.punkte == null ? '–' : x.punkte}/2`).join(' · ')}</p>` : '';
+  const alt = (d.versionen || []).slice(0, -1).reverse();
+  return `<article class="karte eltern-karte" style="display:grid;gap:10px"><div class="zeile" style="justify-content:space-between"><h3 style="font-size:1.1rem;margin:0">${esc(d.titel || d.id)}</h3><span class="etikett">${d.art === 'auftrag' ? 'Schreibauftrag · ' + esc(d.textsorte || '') : 'Freitext-Aufgabe'}</span></div>
+    <p class="klein leise">${w} Wörter · ${d.geaendert ? esc(datumLesbar(d.geaendert)) : ''}${d.status ? ' · Stand: ' + esc(d.status) : ''}${d.fertig ? ' · als fertig markiert' : ''}</p>
+    <details open><summary><b>Aufgabe</b></summary><p>${esc(d.aufgabe)}</p>${d.ausgangstext ? `<p class="einleitung-vorgabe"><span class="klein leise">Ausgangstext:</span> ${esc(d.ausgangstext)}</p>` : ''}</details>
+    <div><b>Text des Kindes</b><div class="eltern-text">${esc(d.text)}</div></div>
+    ${d.autoPunkte ? `<p class="klein"><b>Automatischer Check:</b> ${d.autoPunkte.erfuellt} von ${d.autoPunkte.gesamt} Kriterien erfüllt. Er zählt nur Merkmale – Inhalt, Logik und Rechtschreibung bewerten Sie bitte selbst.</p>` : ''}${kri}${bogen}
+    ${alt.length ? `<details><summary>Frühere Fassungen (${alt.length})</summary>${alt.map((v) => `<p class="klein leise" style="margin:8px 0 2px">${esc(new Date(v.t).toLocaleString('de-DE', { dateStyle: 'medium', timeStyle: 'short' }))}${v.ok != null ? ` · ${v.ok}/${v.n} Kriterien` : ''}</p><div class="eltern-text">${esc(v.text)}</div>`).join('')}</details>` : ''}
+    ${d.muster ? `<details><summary>Mustertext der App ansehen</summary><div class="eltern-text">${esc(d.muster)}</div></details>` : ''}
+    ${claudeBox(p, d.id)}${elternPunkteSteuerung(p, d.id)}${elternSteuerung(p, d.id)}</article>`;
+}
+
+function elternTexteTab(p) {
+  const docs = Object.values(claudeTextDokumente(p)).sort((a, b) => (b.geaendert || 0) - (a.geaendert || 0));
+  return `<p class="klein leise">Alle freien Texte Ihres Kindes mit Aufgabe, Bewertungskriterien und früheren Fassungen. Tipp: „Als Markdown für Claude“ oben enthält genau diese Angaben für eine zusätzliche Bewertung.</p>
+    ${docs.length ? docs.map((d) => elternTextKarte(p, d)).join('') : '<section class="karte"><p>Noch keine Texte. Sobald Ihr Kind in der Schreib-Werkstatt oder bei einer Freitext-Aufgabe schreibt und prüft, erscheinen sie hier.</p></section>'}`;
+}
+
+function elternEreignisZeile(x) {
+  const it = x.i && REG.items[x.i] ? REG.items[x.i].it : null;
+  return `<li class="proto-ev ev-${esc(x.e)}"><span class="proto-zeit">${zeitKurz(x.t)}</span><span class="proto-art">${esc(EV_NAME[x.e] || x.e)}</span><span class="proto-text">${it ? esc(kuerzen(it.frage, 90)) : ''}${x.k ? ' ' + esc(x.k) : ''}${x.n ? ` <span class="klein leise">(Versuch ${x.n})</span>` : ''}${x.a ? `<br><span class="klein">Antwort: <i>${esc(kuerzen(x.a, 220))}</i></span>` : ''}</span></li>`;
+}
+function elternProtokollTab(p, param) {
+  const st = protokollStatistik(p);
+  const tage = Object.keys(p.protokoll || {}).sort().reverse();
+  const kachel = (n, t) => `<div class="stat-kachel"><b>${n}</b><span>${t}</span></div>`;
+  const mod = Object.entries(st.proModul).sort((a, b) => b[1].falsch - a[1].falsch);
+  const fe = haeufigeFehler(p, 8);
+  const alle = !!(param && param.alleTage), zeige_ = alle ? tage : tage.slice(0, 7);
+  return `<div class="stat-raster">${kachel(st.versuche, 'Versuche')}${kachel(st.richtig, 'richtig')}${kachel(st.falsch, 'falsch')}${kachel(st.teil, 'teilweise')}${kachel(st.tipps, 'Tipps geöffnet')}${kachel(st.loesungen, 'Lösung angezeigt')}</div>
+    ${mod.length ? `<section class="karte"><h2 style="font-size:1.1rem">Nach Labor</h2><div class="tabelle-scroll"><table class="verlauf-tabelle"><thead><tr><th>Labor</th><th>Versuche</th><th>richtig</th><th>falsch</th><th>Tipps</th><th>Lösung</th></tr></thead><tbody>${mod.map(([m, v]) => `<tr><td>${esc(MODUL[m] ? MODUL[m].titel : m)}</td><td>${v.versuche}</td><td>${v.richtig}</td><td>${v.falsch}</td><td>${v.tipps}</td><td>${v.loesungen}</td></tr>`).join('')}</tbody></table></div></section>` : ''}
+    ${fe.length ? `<section class="karte" style="display:grid;gap:8px"><h2 style="font-size:1.1rem">Wo hakt es? Die meisten Fehlversuche</h2><ol style="margin:0;padding-left:22px;display:grid;gap:6px">${fe.map((f) => `<li><b>${f.falsch + f.teil}× nicht richtig</b>${f.tipps ? `, ${f.tipps}× Tipp` : ''}${f.loesungen ? `, ${f.loesungen}× Lösung gezeigt` : ''}: ${esc(kuerzen(REG.items[f.id].it.frage, 110))}</li>`).join('')}</ol></section>` : ''}
+    <section class="karte" style="display:grid;gap:10px"><h2 style="font-size:1.1rem">Verlauf nach Tagen</h2>
+    ${zeige_.length ? zeige_.map((tag, i) => { const l = p.protokoll[tag], s = protokollStatistik({ protokoll: { [tag]: l } }); return `<details ${i === 0 ? 'open' : ''}><summary><b>${esc(tagKurz(tag))}</b> – ${s.versuche} Versuche, ${s.falsch} falsch, ${s.tipps} Tipps</summary><ul class="proto-liste">${l.map(elternEreignisZeile).join('')}</ul></details>`; }).join('') : '<p class="leise">Noch nichts protokolliert. Ab jetzt wird jeder Versuch festgehalten.</p>'}
+    ${!alle && tage.length > 7 ? `<button type="button" class="knopf knopf-zweit knopf-klein" data-act="eltern-tab" data-tab="protokoll" data-alle="1" data-pid="${esc(p.id)}">Ältere Tage zeigen (${tage.length - 7})</button>` : ''}</section>`;
+}
+
+function elternAufgabenTab(p, param) {
+  const f = (param && param.f) || 'fehler', n = (param && param.n) || 30;
+  let ids = Object.keys(p.items || {}).filter((id) => REG.items[id] && p.items[id].v > 0);
+  const gesamt = ids.length;
+  if (f === 'fehler') ids = ids.filter((id) => p.items[id].x > 0 || p.items[id].l === 'f' || p.items[id].l === 't');
+  else if (f === 'offen') ids = ids.filter((id) => !(p.elternCheck || {})[id]);
+  ids.sort((a, b) => (p.items[b].x - p.items[a].x) || (p.items[b].z - p.items[a].z));
+  const chip = (k, t) => `<button type="button" class="kat-chip" data-act="eltern-tab" data-tab="aufgaben" data-f="${k}" data-pid="${esc(p.id)}" aria-pressed="${f === k}">${t}</button>`;
+  const ereignisse = {};
+  for (const tag of Object.keys(p.protokoll || {}).sort().reverse()) for (const x of p.protokoll[tag].slice().reverse()) if (x.i && (x.e === 'ok' || x.e === 'teil' || x.e === 'falsch') && (ereignisse[x.i] = ereignisse[x.i] || []).length < 4) ereignisse[x.i].push(x);
+  const karte = (id) => {
+    const it = REG.items[id].it, r = p.items[id], g = REG.gruppen[REG.items[id].gruppe];
+    const ev = (ereignisse[id] || []).map((x) => `<li class="proto-ev ev-${x.e}"><span class="proto-zeit">${esc(datumLesbar(x.t))} ${zeitKurz(x.t)}</span><span class="proto-art">${esc(EV_NAME[x.e])}</span><span class="proto-text">${x.a ? `<i>${esc(kuerzen(x.a, 200))}</i>` : ''}</span></li>`).join('');
+    const c = (p.elternCheck || {})[id];
+    return `<details class="karte eltern-aufgabe"><summary><b>${esc(kuerzen(it.frage, 100))}</b> <span class="klein leise">· ${r.x}× falsch, ${r.ok}× richtig${c && c.s ? ' · ' + (c.s === 'ok' ? '✓ geprüft' : '🔸 besprechen') : ''}</span></summary>
+      <div style="display:grid;gap:10px;margin-top:10px"><p class="klein leise">${esc(MODUL[REG.items[id].modul].titel)}${g ? ' · ' + esc(g.titel) : ''} · Typ: ${esc(TYP_NAME[it.typ] || it.typ)}</p>
+      <p><b>Aufgabe:</b> ${esc(aufgabeLesbar(it))}</p>
+      <p><b>Richtig ist:</b> ${esc(it.typ === 'freitext' ? '(Freitext – siehe Tab „Texte“)' : loesungLesbar(it))}</p>
+      <p class="klein"><b>Erklärung:</b> ${esc(ohneMarkup(it.erklaerung))}</p>
+      ${ev ? `<div><b class="klein">Letzte Antworten Ihres Kindes</b><ul class="proto-liste">${ev}</ul></div>` : '<p class="klein leise">Keine Antworttexte protokolliert (die Aufgabe wurde vor dem Protokoll gelöst).</p>'}
+      ${elternSteuerung(p, id)}</div></details>`;
+  };
+  return `<p class="klein leise">Hier sehen Sie zu jeder bearbeiteten Aufgabe die Frage, die Antworten Ihres Kindes und die richtige Lösung – und können sie selbst abhaken oder zum Besprechen markieren.</p>
+    <div class="zeile" role="group" aria-label="Filter">${chip('fehler', 'Mit Fehlern')}${chip('offen', 'Noch nicht von mir geprüft')}${chip('alle', `Alle bearbeiteten (${gesamt})`)}</div>
+    ${ids.length ? ids.slice(0, n).map(karte).join('') : '<section class="karte"><p>Keine Aufgaben in dieser Auswahl.</p></section>'}
+    ${ids.length > n ? `<button type="button" class="knopf knopf-zweit knopf-klein" data-act="eltern-tab" data-tab="aufgaben" data-f="${esc(f)}" data-n="${n + 30}" data-pid="${esc(p.id)}">Mehr zeigen (${ids.length - n})</button>` : ''}`;
+}
+
+function viewEltern(param) {
+  if (!erwachseneOffen) return viewErwachsene();
+  const prm = param || {};
+  const p = DB.profile[prm.pid] || P();
+  if (!p) return viewErwachsene();
+  const tab = ['texte', 'protokoll', 'aufgaben'].includes(prm.tab) ? prm.tab : 'texte';
+  const profile = Object.values(DB.profile);
+  const inhalt = tab === 'texte' ? elternTexteTab(p) : tab === 'protokoll' ? elternProtokollTab(p, prm) : elternAufgabenTab(p, prm);
+  return {
+    titel: 'Texte & Protokoll',
+    html: `<div class="modul-kopf" style="--farbe:var(--akzent)"><span class="labor-symbol" aria-hidden="true">🔍</span><div><h1>Nachvollziehen &amp; selbst prüfen</h1><p>Texte, Antworten und jeder Versuch von ${esc(p.avatar)} ${esc(p.name)}</p></div></div>
+    ${profile.length > 1 ? `<div class="zeile" role="group" aria-label="Profil">${profile.map((q) => `<button type="button" class="kat-chip" aria-pressed="${q.id === p.id}" data-act="eltern-tab" data-tab="${tab}" data-pid="${esc(q.id)}">${esc(q.avatar)} ${esc(q.name)}</button>`).join('')}</div>` : ''}
+    <section class="karte" style="display:grid;gap:10px"><h2 style="font-size:1.1rem">Mit Claude zusätzlich bewerten</h2>
+      <p class="klein">${syncAktiv() ? `<b>Online abgelegt:</b> Texte, Aufgaben, Kriterien und das Protokoll liegen für Claude lesbar im privaten Speicher Ihres Kontos (Pfad <code>data/users/me/lese-labor/texte</code> und <code>…/protokoll</code>). In einer Claude-Code-Sitzung mit den Artifact-Werkzeugen kann Claude sie lesen und eine Bewertung zurückschreiben, die hier erscheint.${SYNC.dokFehler ? ' <b>' + esc(SYNC.dokFehler) + '</b>' : ''}` : 'Online-Speicher ist hier nicht aktiv (nur in der claude.ai-Fassung). Nutzen Sie den Markdown-Export für einen normalen Claude-Chat.'}</p>
+      <div class="zeile"><button type="button" class="knopf knopf-klein" data-act="eltern-export-kopieren" data-pid="${esc(p.id)}">Als Markdown für Claude kopieren</button><button type="button" class="knopf knopf-zweit knopf-klein" data-act="eltern-export-datei" data-pid="${esc(p.id)}">Als Datei speichern</button><button type="button" class="knopf knopf-geist knopf-klein" data-act="eltern-prompt">Beispiel-Auftrag für Claude</button></div></section>
+    <div class="zeile eltern-tabs" role="group" aria-label="Bereiche">${ELTERN_TABS.map(([k, t]) => `<button type="button" class="kat-chip" aria-pressed="${k === tab}" data-act="eltern-tab" data-tab="${k}" data-pid="${esc(p.id)}">${t}</button>`).join('')}</div>
+    ${inhalt}
+    <p style="text-align:center"><button type="button" class="knopf knopf-geist" data-nav="erwachsene">Zurück zum Erwachsenen-Bereich</button></p>`,
+  };
+}
+const ELTERN_PROMPT = 'Lies mit ArtifactData im Artifact „Lese-Labor PROFI“ die Collection data/users/me/lese-labor/texte (und …/protokoll für die Versuche; …/hilfe/liesmich erklärt den Aufbau). Bewerte die neuen Texte meines Kindes (Klasse 4, Bayern) anhand der Aufgabe und der Bewertungskriterien im Dokument: Inhalt, roter Faden, Spannung, Rechtschreibung, Zeichensetzung. Schreibe je Text nur das Feld „claude“ (bewertung, punkte, max, datum) zurück und fasse zum Schluss zusammen, was wir üben sollten.';
+async function elternDatei(name, text) {
+  try {
+    if (window.claude && typeof window.claude.use === 'function') {
+      if (!(await downloadsVerfuegbar())) { toast('Speichern als Datei ist hier nicht möglich. Nutzen Sie „Kopieren“.'); return; }
+      const r = await downloadsNS.save({ filename: name, data: text });
+      toast(r && r.status === 'saved' ? 'Datei gespeichert.' : 'Die Datei wurde nicht gespeichert.');
+      return;
+    }
+    const url = URL.createObjectURL(new Blob([text], { type: 'text/markdown' }));
+    const a = document.createElement('a'); a.href = url; a.download = name; document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 2000);
+  } catch (e) { toast('Die Datei wurde nicht gespeichert.'); }
+}
+
 /* ---- 07-tempo-diktat-schreiben.js ---- */
 /* ===== Lese-Tempo, Diktat und Schreib-Werkstatt ===== */
 
@@ -3559,6 +4017,8 @@ function tempoEnde() {
   const erg = { datum: Date.now(), richtig: TEMPO.richtig, falsch: TEMPO.falsch, dauer: verstrichen, gelesen: TEMPO.i };
   const bisher = tempoBest(p);
   if (p) { p.tempo.push(erg); if (p.tempo.length > 60) p.tempo = p.tempo.slice(-60); p.tempoRekord = Math.max(p.tempoRekord || 0, tempoWert(erg)); punkteDazu(Math.round(tempoWert(erg) / 2)); merkeTag(); speichern(true); }
+  logge({ e: 'tempo', m: 'tempo', k: `Lese-Tempo: ${erg.richtig} richtig, ${erg.falsch} falsch von ${erg.gelesen} Sätzen in ${erg.dauer} s` });
+  for (const f of TEMPO.fehler.slice(0, 12)) logge({ e: 'falsch', m: 'tempo', s: 'tempo', a: f.t, k: f.r ? 'Satz stimmt – als „stimmt nicht“ beurteilt' : 'Satz stimmt nicht – als „stimmt“ beurteilt' });
   pruefeAbzeichen();
   zeige('tempo-ergebnis', { erg, fehler: TEMPO.fehler.slice(), bisher });
 }
@@ -3676,6 +4136,7 @@ function diktatPruefen(wert) {
   }
   const ok = g === w.wort;
   D.ergebnisse[D.i] = { wort: w.wort, eingabe: g, ok };
+  logge({ e: ok ? 'ok' : 'falsch', m: 'rechtschreibung', s: 'diktat:' + D.modus, a: g, k: `Diktat „${D.id}“, Wort: ${w.wort}` });
   D.phase = 'geprueft';
   if (!ok) { D.korrektur = true; const p = P(); if (p && !p.fehlerwoerter.includes(w.wort)) p.fehlerwoerter.push(w.wort); }
   else {
@@ -3887,18 +4348,33 @@ function schreibAnalyse(text, auftrag) {
   return out;
 }
 
+/** Fassung des Schreibauftrags festhalten (die letzten drei verschiedenen). */
+function textVersion(grund, extra = {}) {
+  const p = P(); if (!p || !schreibAuftragId) return;
+  const st = p.texte[schreibAuftragId]; if (!st || !String(st.text || '').trim()) return;
+  const v = Array.isArray(st.versionen) ? st.versionen : (st.versionen = []);
+  const l = v[v.length - 1];
+  if (l && l.text === st.text) { Object.assign(l, extra, { t: Date.now(), grund }); } else v.push({ t: Date.now(), text: st.text, grund, ...extra });
+  if (v.length > 3) st.versionen = v.slice(-3);
+  speichern();
+}
 function schreibCheck() {
   const a = ((INHALT.schreiben || {}).auftraege || []).find((x) => x.id === schreibAuftragId);
   const feld = $('#schreibfeld'); if (!a || !feld) return;
+  schreibSpeichern();
   if (istGeschichte(a)) {
     const e = geschichteCheck(feld.value, a);
     merkePunkte(e);
+    textVersion('check', { ok: e.ok, n: e.gesamt });
+    logge({ e: 'check', m: 'schreiben', s: 'schreibauftrag', i: a.id, k: `Schreib-Check ${e.ok}/${e.gesamt}: offen: ${e.kriterien.filter((k) => !k.ok).map((k) => k.name).join(', ') || '–'}` });
     const proz = Math.round(100 * e.ok / e.gesamt);
     $('#schreib-analyse').innerHTML = `<div class="check-kopf"><h3>Schreib-Check: ${e.ok} von ${e.gesamt} Punkten</h3><div class="balken" role="img" aria-label="${proz} Prozent"><i style="width:${proz}%"></i></div></div><ul class="analyse">${e.kriterien.map((k) => `<li class="${k.ok ? 'gut' : 'tipp'}"><i aria-hidden="true">${k.ok ? '✓' : '!'}</i><span><b>${esc(k.name)}:</b> ${esc(k.t)}</span></li>`).join('')}</ul><p class="klein leise" style="margin-top:8px">Der Schreib-Check zählt Merkmale. Ob deine Geschichte logisch, spannend und verständlich ist, prüfst du mit der Liste unten – und ein Erwachsener mit dem Eltern-Bogen.</p>`;
     pruefeAbzeichen();
     return;
   }
   const erg = schreibAnalyse(feld.value, a);
+  textVersion('check', { ok: erg.filter((x) => x.gut).length, n: erg.length });
+  logge({ e: 'check', m: 'schreiben', s: 'schreibauftrag', i: a.id, k: `Schreib-Check: ${erg.filter((x) => x.gut).length}/${erg.length} Hinweise gut` });
   $('#schreib-analyse').innerHTML = `<h3 style="font-size:1rem;margin:6px 0 8px">Schreib-Check</h3><ul class="analyse">${erg.map((e) => `<li class="${e.gut ? 'gut' : 'tipp'}"><i aria-hidden="true">${e.gut ? '✓' : '!'}</i><span>${esc(e.t)}</span></li>`).join('')}</ul><p class="klein leise" style="margin-top:8px">Der Schreib-Check zählt nur. Ob dein Text spannend und verständlich ist, prüfst du mit der Liste unten – oder lies ihn jemandem vor.</p>`;
 }
 function merkePunkte(e) {
@@ -3916,6 +4392,7 @@ function schreibFertig() {
   if (istGeschichte(a)) merkePunkte(geschichteCheck(st.text || '', a));
   const neu = !st.fertig;
   st.fertig = true; st.fertigDatum = Date.now();
+  textVersion('fertig'); logge({ e: 'fertig', m: 'schreiben', s: 'schreibauftrag', i: a.id, k: `Text fertig: ${n} Wörter` });
   if (neu) { punkteDazu(40); spielzeitDazu(n >= a.minWoerter ? STERNENZEIT.schreiben : STERNENZEIT.schreibenKurz, 'Geschichte fertig'); }
   merkeTag(); speichern(true);
   pruefeAbzeichen();
@@ -4464,6 +4941,7 @@ function blitzFertig() {
   const gezaehlt = true;
   if (p) { if (gezaehlt) bylesMerke('f'); punkteDazu((eintrag.w + eintrag.s) * 3); spielzeitDazu(STERNENZEIT.blitz, 'Blitz-Lesen'); merkeTag(); }
   blitzSichern();
+  logge({ e: 'blitz', m: 'tempo', s: 'blitz', k: `Blitz-Lesen: Wörter Stufe ${eintrag.w}, Sätze Stufe ${eintrag.s}; ${eintrag.richtig} von ${eintrag.gesamt} richtig` });
   const fehler = BLITZ.fehlerListe.slice(0, 12), herkunft = BLITZ.herkunft;
   BLITZ = null;
   zeige('blitz-ergebnis', { eintrag, bisher, fehler, gezaehlt, herkunft });
@@ -4564,6 +5042,7 @@ const SYNC_KEY = 'lese-labor-profi:sync';
 const SYNC = { db: null, uid: null, bereit: false, laeuft: false, nochmal: false, timer: null, fehler: '', zuletzt: 0 };
 let syncInfo = (() => { try { const x = JSON.parse(localStorage.getItem(SYNC_KEY) || '{}'); return x && typeof x === 'object' ? x : {}; } catch (e) { return {}; } })();
 syncInfo.stand = syncInfo.stand && typeof syncInfo.stand === 'object' ? syncInfo.stand : {};
+syncInfo.docs = syncInfo.docs && typeof syncInfo.docs === 'object' ? syncInfo.docs : {};
 syncInfo.geloescht = Array.isArray(syncInfo.geloescht) ? syncInfo.geloescht.filter((x) => typeof x === 'string').slice(-200) : [];
 function syncInfoSichern() { try { localStorage.setItem(SYNC_KEY, JSON.stringify(syncInfo)); } catch (e) { /* egal */ } }
 function streuwert(s) { let h = 5381; for (let i = 0; i < s.length; i++) h = ((h * 33) ^ s.charCodeAt(i)) >>> 0; return s.length + ':' + h.toString(36); }
@@ -4599,16 +5078,99 @@ function syncPlanen() {
 function syncGeloescht(pid) {
   if (!syncInfo.geloescht.includes(pid)) syncInfo.geloescht.push(pid);
   delete syncInfo.stand[pid]; syncInfoSichern();
-  if (syncAktiv()) profilRef(pid).delete().catch(() => {});
+  if (syncAktiv()) { profilRef(pid).delete().catch(() => {}); syncDokumenteLoeschen(pid); }
   syncPlanen();
 }
 function syncEinstellungGeaendert() { syncInfo.einstGeaendert = Date.now(); syncInfoSichern(); syncPlanen(); }
-/** Cloud-Kopie klein halten (höchstens 256 KiB je Dokument): alte Prüfungsantworten weglassen. */
+/** Cloud-Kopie klein halten (höchstens 256 KiB je Dokument). Das volle Protokoll liegt zusätzlich in eigenen Dokumenten. */
 function profilFuerCloud(p) {
   let x = JSON.parse(JSON.stringify(p)), s = JSON.stringify(x);
-  if (s.length > 230000) { x.pruefungen = (x.pruefungen || []).map((e, i, a) => (i < a.length - 5 ? { ...e, antworten: {}, perms: {} } : e)); s = JSON.stringify(x); }
-  if (s.length > 230000) { delete x.laufend; s = JSON.stringify(x); }
+  const schritte = [
+    () => { const t = Object.keys(x.protokoll || {}).sort(); for (const k of t.slice(0, Math.max(0, t.length - 14))) delete x.protokoll[k]; },
+    () => { x.pruefungen = (x.pruefungen || []).map((e, i, a) => (i < a.length - 5 ? { ...e, antworten: {}, perms: {} } : e)); },
+    () => { const t = Object.keys(x.protokoll || {}).sort(); for (const k of t.slice(0, Math.max(0, t.length - 3))) delete x.protokoll[k]; },
+    () => { for (const m of Object.values(x.mappe || {})) m.versionen = (m.versionen || []).slice(-1); for (const t of Object.values(x.texte || {})) delete t.versionen; },
+    () => { delete x.laufend; },
+    () => { x.protokoll = {}; },
+  ];
+  for (const f of schritte) { if (s.length <= 230000) break; f(); s = JSON.stringify(x); }
   return s.length > 250000 ? null : s;
+}
+
+/* ---------- Texte, Aufgaben, Kriterien und Protokoll als eigene Dokumente (für Claude lesbar) ----------
+   data/users/<id>/lese-labor/texte/<profil>__<aufgabe>      Text + Aufgabe + Kriterien + Auto-Check + Eltern-Urteil
+   data/users/<id>/lese-labor/protokoll/<profil>__<tag>      alle Versuche eines Tages samt Aufgabentext und Lösung
+   data/users/<id>/lese-labor/hilfe/liesmich                 Beschreibung, wie Claude Bewertungen zurückschreibt
+   Schreibt Claude in einem Text-Dokument das Feld „claude“, übernimmt die App es als „Rückmeldung von Claude“. */
+const LIESMICH_VERSION = 2;
+const LIESMICH = {
+  version: LIESMICH_VERSION,
+  zweck: 'Lese-Labor PROFI (Deutsch, Klasse 4, Bayern): Texte, die das Kind selbst geschrieben hat, samt Aufgabe und Bewertungskriterien, sowie ein Protokoll aller Versuche. Diese Dokumente sind für Eltern gedacht, die die Texte zusätzlich mit Claude bewerten wollen.',
+  sammlungen: {
+    texte: 'Ein Dokument je Text. Felder: art (freitext|auftrag), titel, aufgabe, ausgangstext, kriterien (automatisch geprüfte Bewertungskriterien mit erfuellt), elternBogen (nur Geschichten, 0–2 je Kriterium), muster (Beispieltext der App), text (der Text des Kindes), versionen (letzte Fassungen), autoPunkte, eltern (Urteil der Eltern), claude (siehe unten).',
+    protokoll: 'Ein Dokument je Tag. ereignisse: e=ok|teil|falsch|tipp|loesung|check|fertig…, i=Aufgaben-ID, s=Übungsart, n=Versuchsnummer, a=Antwort des Kindes, k=Hinweis. aufgaben[id] enthält Aufgabentext und richtige Lösung. zusammenfassung zählt Versuche, Fehler, Tipps.',
+  },
+  bewertungAnleitung: 'Bewerte als freundlicher, genauer Deutschlehrer: Inhalt und roter Faden, Spannung/Wortwahl, Rechtschreibung, Zeichensetzung, Grammatik; prüfe die automatischen Kriterien kritisch. Schreibe dann NUR in das Feld „claude“ des Text-Dokuments (andere Felder überschreibt die App beim nächsten Abgleich): {bewertung: "kurze, kindgerechte Rückmeldung + 2 Tipps für die Eltern (max. 1500 Zeichen)", punkte: Zahl, max: Zahl, datum: "<ISO-Datum>"}. Die App zeigt es im Eltern-Bereich unter „Rückmeldung von Claude“.',
+  datenschutz: 'Die Daten liegen im privaten Bereich des claude.ai-Kontos (data/users/<id>/…). Den Pfad-Platzhalter „me“ löst ArtifactData im Kontext des angemeldeten Nutzers auf.',
+};
+const texteCol = () => metaRef().collection('texte');
+const protoCol = () => metaRef().collection('protokoll');
+const dokHash = (d) => streuwert(JSON.stringify(d));
+async function syncDokumenteLoeschen(pid) {
+  try {
+    for (const [vor, col] of [['t:', texteCol()], ['p:', protoCol()]]) {
+      const snap = await col.get();
+      for (const d of snap.docs) if (d.id.startsWith(pid + '__')) { await col.doc(d.id).delete(); delete syncInfo.docs[vor + d.id]; }
+    }
+    for (const k of Object.keys(syncInfo.docs)) if (k.slice(2).startsWith(pid + '__')) delete syncInfo.docs[k];
+    syncInfoSichern();
+  } catch (e) { /* beim nächsten Löschen erneut versucht */ }
+}
+/** Dokumente abgleichen. Liefert true, wenn eine neue Rückmeldung von Claude übernommen wurde. */
+async function syncClaudeDokumente() {
+  let neu = false;
+  const cloud = {};
+  const snap = await texteCol().get();
+  for (const d of snap.docs) if (d.exists) cloud[d.id] = d.data();
+  // 1) Rückmeldungen von Claude übernehmen
+  for (const x of Object.values(cloud)) {
+    const c = x && x.claude, p = x && DB.profile[x.pid];
+    if (!p || !c || typeof c !== 'object' || !ID_OK.test(String(x.id || '')) || !String(c.bewertung || '').trim()) continue;
+    const alt = (p.claude || {})[x.id];
+    const ts = typeof c.datum === 'number' ? c.datum : (Date.parse(c.datum) || 0);
+    const gleich = alt && alt.bewertung === String(c.bewertung).slice(0, 4000) && (alt.punkte == null ? c.punkte == null : alt.punkte === Number(c.punkte));
+    if (gleich || (alt && ts && ts <= alt.datum)) continue;
+    if (!istObj(p.claude)) p.claude = {};
+    const o = { bewertung: kurztext(c.bewertung, 4000), datum: ts || Date.now() };
+    if (c.punkte != null && Number.isFinite(Number(c.punkte))) o.punkte = zahl(c.punkte, 100);
+    if (c.max != null && Number.isFinite(Number(c.max))) o.max = zahl(c.max, 100);
+    p.claude[x.id] = o; p.geaendert = Date.now(); neu = true;
+  }
+  // 2) Texte hochladen (nur Geändertes)
+  for (const p of Object.values(DB.profile)) {
+    for (const [did, d] of Object.entries(claudeTextDokumente(p))) {
+      if (!DOC_ID_OK.test(did)) continue;
+      const c = cloud[did];
+      if (c && c.claude) d.claude = c.claude;
+      const h = dokHash(d);
+      if (c && syncInfo.docs['t:' + did] === h) continue;
+      await texteCol().doc(did).set(d);
+      syncInfo.docs['t:' + did] = h;
+    }
+  }
+  // 3) Protokoll hochladen (höchstens 30 Tage je Durchgang)
+  let n = 0;
+  for (const p of Object.values(DB.profile)) {
+    for (const tag of Object.keys(p.protokoll || {}).sort().reverse()) {
+      const did = `${p.id}__${tag}`, d = claudeProtokollDokument(p, tag), h = dokHash(d);
+      if (syncInfo.docs['p:' + did] === h) continue;
+      if (n >= 30) { SYNC.nochmal = true; break; }
+      await protoCol().doc(did).set(d);
+      syncInfo.docs['p:' + did] = h; n++;
+    }
+  }
+  if (syncInfo.liesmich !== LIESMICH_VERSION) { await metaRef().collection('hilfe').doc('liesmich').set(LIESMICH); syncInfo.liesmich = LIESMICH_VERSION; }
+  return neu;
 }
 
 async function syncAbgleich() {
@@ -4663,6 +5225,7 @@ async function syncAbgleich() {
       await profilRef(pid).set({ json, geaendert: p.geaendert || Date.now(), streu });
       syncInfo.stand[pid] = streu;
     }
+    try { if (await syncClaudeDokumente()) { geaendertLokal = true; SYNC.nochmal = true; } SYNC.dokFehler = ''; } catch (e) { SYNC.dokFehler = 'Texte für Claude konnten gerade nicht abgelegt werden.'; }
     const metaNeu = { einstellungen: JSON.stringify(DB.einstellungen), einstGeaendert: syncInfo.einstGeaendert || 0, geloescht: syncInfo.geloescht.slice(-200) };
     if (!meta.exists || m.einstellungen !== metaNeu.einstellungen || (Number(m.einstGeaendert) || 0) !== metaNeu.einstGeaendert || JSON.stringify(cloudGeloescht) !== JSON.stringify(metaNeu.geloescht)) await metaRef().set(metaNeu);
     syncInfoSichern();
@@ -4894,7 +5457,7 @@ document.addEventListener('click', async (ev) => {
     /* Start & Labore */
     case 'laufend-weiter': sitzungFortsetzen(); return;
     case 'laufend-verwerfen': {
-      const ok = await dialog({ titel: 'Angefangene Prüfung verwerfen?', text: 'Die Antworten dieser Prüfung werden gelöscht.', knoepfe: [{ label: 'Behalten', wert: false, stil: 'knopf-zweit' }, { label: 'Verwerfen', wert: true, stil: 'knopf-gefahr' }] });
+      const ok = await dialog({ titel: 'Angefangene Übung verwerfen?', text: 'Die bisherigen Antworten dieser Übung werden gelöscht. Was schon gelöst und protokolliert wurde, bleibt gespeichert.', knoepfe: [{ label: 'Behalten', wert: false, stil: 'knopf-zweit' }, { label: 'Verwerfen', wert: true, stil: 'knopf-gefahr' }] });
       if (ok) { sitzungVerwerfen(); render(); }
       return;
     }
@@ -4911,7 +5474,8 @@ document.addEventListener('click', async (ev) => {
     case 'pruef-los': {
       const cfg = ANSICHT.param; if (!cfg) return;
       const lauf = P() && P().laufend;
-      if (lauf && (lauf.ids || []).some((id) => REG.items[id])) {
+      if (lauf && lauf.art !== 'pruefung') sitzungVerwerfen();
+      else if (lauf && (lauf.ids || []).some((id) => REG.items[id])) {
         const w = await dialog({ titel: 'Angefangene Prüfung', text: `Du hast „${lauf.titel}“ noch nicht abgegeben. Wenn du eine neue Prüfung startest, wird die alte gelöscht.`, knoepfe: [{ label: 'Abbrechen', wert: null, stil: 'knopf-geist' }, { label: 'Alte weitermachen', wert: 'alt', stil: 'knopf-zweit' }, { label: 'Neu starten', wert: 'neu', stil: 'knopf-signal' }] });
         if (w === 'alt') { sitzungFortsetzen(); return; }
         if (w !== 'neu') return;
@@ -4968,6 +5532,22 @@ document.addEventListener('click', async (ev) => {
     case 'auftrag-filter': schreibFilter = ds.k || 'alle'; { const y = window.scrollY; render(); window.scrollTo(0, y); } return;
     case 'auftrag-zufall': auftragZufall(); return;
     case 'eltern-punkt': elternPunkt(Number(ds.i), Number(ds.w)); return;
+    case 'eltern-tab': {
+      const alt = ANSICHT.name === 'eltern' ? ANSICHT.param || {} : {};
+      const gleich = ANSICHT.name === 'eltern' && (ds.tab || alt.tab) === alt.tab && (ds.pid || alt.pid) === alt.pid;
+      const y = window.scrollY;
+      zeige('eltern', { tab: ds.tab || alt.tab || 'texte', pid: ds.pid || alt.pid || null, f: ds.f || (gleich ? alt.f : undefined), n: ds.n ? Number(ds.n) : (gleich && !ds.f ? alt.n : undefined), alleTage: ds.alle ? true : (gleich ? alt.alleTage : undefined) });
+      if (gleich) window.scrollTo(0, y);
+      return;
+    }
+    case 'eltern-s': case 'eltern-p': {
+      elternSetze(ds.id, act === 'eltern-s' ? 's' : 'p', act === 'eltern-s' ? ds.w : Number(ds.w), ds.pid);
+      const y = window.scrollY;
+      zeige('eltern', ANSICHT.param); window.scrollTo(0, y); return;
+    }
+    case 'eltern-export-kopieren': { const p = DB.profile[ds.pid] || P(); if (p) textKopieren(elternExportMarkdown(p)); return; }
+    case 'eltern-export-datei': { const p = DB.profile[ds.pid] || P(); if (p) elternDatei(`lese-labor-texte-${heute()}.md`, elternExportMarkdown(p)); return; }
+    case 'eltern-prompt': textKopieren(ELTERN_PROMPT); return;
     case 'text-kopieren': { const f = $('#schreibfeld'); if (f) { textKopieren(f.value); } return; }
     case 'schreib-fertig': schreibFertig(); return;
 
@@ -5009,6 +5589,7 @@ document.addEventListener('click', async (ev) => {
 document.addEventListener('change', (ev) => {
   const el = ev.target;
   if (!(el instanceof Element)) return;
+  if (el.matches('[data-act="eltern-notiz"]')) { elternSetze(el.dataset.id, 'notiz', el.value, el.dataset.pid); toast('Notiz gespeichert.'); return; }
   if (el.matches('select[data-act="lk"]')) { antwortAktion('lk', { g: el.dataset.g, wert: el.value }); return; }
   if (el.matches('[data-einst]')) {
     try { syncEinstellungGeaendert(); } catch (e) { /* egal */ }
