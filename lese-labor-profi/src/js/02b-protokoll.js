@@ -156,7 +156,8 @@ function claudeTextDokumente(p) {
       aufgabe: ohneMarkup(it.frage), ausgangstext: ohneMarkup(it.ausgangstext || ''),
       kriterien: auto.kriterien.map((k) => ({ text: k.text, erfuellt: !!k.ok })),
       muster: ohneMarkup(it.muster || ''), text: m.text, status: m.status || '', geaendert: m.datum,
-      versionen: (m.versionen || []).map((v) => ({ zeit: new Date(v.t).toISOString(), text: v.text, kriterienErfuellt: v.ok, kriterienGesamt: v.n })),
+      versionen: (m.versionen || []).map((v) => ({ zeit: new Date(v.t).toISOString(), text: v.text, kriterienErfuellt: v.ok, kriterienGesamt: v.n, runde: v.runde ?? null })),
+      ueberarbeitung: rundenFuerDoc(p, id),
       autoPunkte: { erfuellt: auto.richtigAnz, gesamt: auto.gesamt },
       eltern: e(id) ? { bewertung: e(id).p ?? null, status: e(id).s || null, notiz: e(id).notiz || '' } : null,
       claude: c(id) || null,
@@ -172,13 +173,21 @@ function claudeTextDokumente(p) {
       planungsfragen: (a.planung || []).map(ohneMarkup), checkliste: (a.checkliste || []).map(ohneMarkup), mindestWoerter: a.minWoerter,
       kriterien: auto ? auto.kriterien.map((k) => ({ name: k.name, erfuellt: !!k.ok, hinweis: k.t })) : [],
       elternBogen: gs ? ELTERN_BOGEN.map((k, i) => ({ kriterium: k, punkte: ((t.eltern || [])[i]) ?? null, max: 2 })) : [],
-      muster: ohneMarkup(a.muster || ''), text: t.text, planung: (t.notizen || []).map(ohneMarkup), fertig: !!t.fertig, geaendert: t.fertigDatum || t.datum || 0,
+      muster: ohneMarkup(a.muster || ''), text: t.text, ueberarbeitung: rundenFuerDoc(p, id), versionen: (t.versionen || []).map((v) => ({ zeit: new Date(v.t).toISOString(), text: v.text, grund: v.grund, runde: v.runde ?? null, kriterienErfuellt: v.ok ?? null, kriterienGesamt: v.n ?? null })), planung: (t.notizen || []).map(ohneMarkup), fertig: !!t.fertig, geaendert: t.fertigDatum || t.datum || 0,
       autoPunkte: auto ? { erfuellt: auto.ok, gesamt: auto.gesamt } : null,
       eltern: e(id) ? { bewertung: e(id).p ?? null, status: e(id).s || null, notiz: e(id).notiz || '' } : null,
       claude: c(id) || null,
     };
   }
   return docs;
+}
+/** Überarbeitungsrunden samt Status für Claude (ohne die langen Texte). */
+function rundenFuerDoc(p, id) {
+  const text = textAktuell(p, id);
+  return ((p.runden || {})[id] || []).map((r) => ({
+    runde: r.nr, von: r.von, freigegebenAnKind: r.freigegeben, vomKindAbgeschlossen: r.fertig, check: r.check || null,
+    anmerkungen: r.anmerkungen.map((a) => ({ zitat: a.zitat, art: a.art, kommentar: a.kommentar, von: a.von, status: a.weg ? 'von Eltern entfernt' : anStatus(text, a), loesungAufgedeckt: !!a.aufgedeckt })),
+  }));
 }
 /** Ein Protokolltag als Dokument – samt Aufgabentext und richtiger Lösung der betroffenen Aufgaben. */
 function claudeProtokollDokument(p, tag) {
@@ -215,6 +224,7 @@ function elternExportMarkdown(p) {
     if (d.versionen && d.versionen.length > 1) z.push(`_Es gibt ${d.versionen.length} Fassungen; oben die letzte._`, '');
     if (d.elternBogen && d.elternBogen.some((x) => x.punkte != null)) z.push('**Eltern-Bogen:** ' + d.elternBogen.map((x) => `${x.kriterium} ${x.punkte ?? '–'}/2`).join(' · '), '');
     if (d.eltern) z.push(`**Eltern:** ${d.eltern.bewertung != null ? d.eltern.bewertung + '/2 ' : ''}${d.eltern.status || ''} ${d.eltern.notiz ? '– ' + d.eltern.notiz : ''}`, '');
+    for (const r of d.ueberarbeitung || []) z.push(`**Überarbeitungsrunde ${r.runde} (${r.von}${r.vomKindAbgeschlossen ? ', vom Kind überarbeitet' : ''}):** ` + r.anmerkungen.map((a) => `„${a.zitat}“ [${a.art}, ${a.status}] ${a.kommentar}`).join(' · '), '');
     if (d.muster) z.push(`<details><summary>Mustertext der App</summary>\n\n${d.muster}\n\n</details>`, '');
   }
   const st = protokollStatistik(p);

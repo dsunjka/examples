@@ -1,7 +1,7 @@
 /* ===== Eltern-Bereich: Texte, Protokoll und Aufgaben nachprüfen ===== */
 const EV_NAME = {
   ok: '✓ richtig', teil: '½ teilweise', falsch: '✗ falsch', tipp: '💡 Tipp geöffnet', loesung: '👁 Lösung angezeigt', leer: '– nicht beantwortet',
-  start: '▶ Übung gestartet', ende: '■ Übung beendet', abgabe: '⏹ Prüfung abgegeben', tempo: '⏱ Lese-Tempo', blitz: '⚡ Blitz-Lesen', check: '✎ Schreib-Check', fertig: '✔ Text fertig',
+  start: '▶ Übung gestartet', ende: '■ Übung beendet', abgabe: '⏹ Prüfung abgegeben', tempo: '⏱ Lese-Tempo', blitz: '⚡ Blitz-Lesen', check: '✎ Schreib-Check', fertig: '✔ Text fertig', freigabe: '📤 Rückmeldung freigegeben', revision: '🛠️ Text überarbeitet', aufgedeckt: '🔓 Lösung aufgedeckt',
 };
 const zeitKurz = (t) => new Date(t).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' });
 const tagKurz = (tag) => { try { return new Date(tag + 'T12:00:00').toLocaleDateString('de-DE', { weekday: 'short', day: 'numeric', month: 'long' }); } catch (e) { return tag; } };
@@ -20,7 +20,7 @@ function elternPunkteSteuerung(p, id) {
 }
 function claudeBox(p, id) {
   const c = (p.claude || {})[id]; if (!c) return '';
-  return `<div class="info-box" style="--farbe:var(--akzent)"><b>Rückmeldung von Claude${c.punkte != null ? ` – ${c.punkte}${c.max ? ' von ' + c.max : ''} Punkte` : ''}</b><p style="white-space:pre-wrap;margin:6px 0 0">${esc(c.bewertung)}</p><p class="klein leise" style="margin-top:6px">${esc(datumLesbar(c.datum))}</p></div>`;
+  return `<div class="info-box" style="--farbe:var(--akzent)"><b>Rückmeldung von Claude${c.punkte != null ? ` – ${c.punkte}${c.max ? ' von ' + c.max : ''} Punkte` : ''}</b><p style="white-space:pre-wrap;margin:6px 0 0">${esc(c.bewertung)}</p>${c.gesamt ? `<p class="klein"><b>An das Kind:</b> ${esc(c.gesamt)}</p>` : ''}<p class="klein leise" style="margin-top:6px">${esc(datumLesbar(c.datum))}</p></div>`;
 }
 
 function elternTextKarte(p, d) {
@@ -35,7 +35,7 @@ function elternTextKarte(p, d) {
     ${d.autoPunkte ? `<p class="klein"><b>Automatischer Check:</b> ${d.autoPunkte.erfuellt} von ${d.autoPunkte.gesamt} Kriterien erfüllt. Er zählt nur Merkmale – Inhalt, Logik und Rechtschreibung bewerten Sie bitte selbst.</p>` : ''}${kri}${bogen}
     ${alt.length ? `<details><summary>Frühere Fassungen (${alt.length})</summary>${alt.map((v) => `<p class="klein leise" style="margin:8px 0 2px">${esc(new Date(v.t).toLocaleString('de-DE', { dateStyle: 'medium', timeStyle: 'short' }))}${v.ok != null ? ` · ${v.ok}/${v.n} Kriterien` : ''}</p><div class="eltern-text">${esc(v.text)}</div>`).join('')}</details>` : ''}
     ${d.muster ? `<details><summary>Mustertext der App ansehen</summary><div class="eltern-text">${esc(d.muster)}</div></details>` : ''}
-    ${claudeBox(p, d.id)}${elternPunkteSteuerung(p, d.id)}${elternSteuerung(p, d.id)}</article>`;
+    ${claudeBox(p, d.id)}${elternRundenHTML(p, d)}${elternPunkteSteuerung(p, d.id)}${elternSteuerung(p, d.id)}</article>`;
 }
 
 function elternTexteTab(p) {
@@ -111,7 +111,7 @@ function viewEltern(param) {
     <p style="text-align:center"><button type="button" class="knopf knopf-geist" data-nav="erwachsene">Zurück zum Erwachsenen-Bereich</button></p>`,
   };
 }
-const ELTERN_PROMPT = 'Lies mit ArtifactData im Artifact „Lese-Labor PROFI“ die Collection data/users/me/lese-labor/texte (und …/protokoll für die Versuche; …/hilfe/liesmich erklärt den Aufbau). Bewerte die neuen Texte meines Kindes (Klasse 4, Bayern) anhand der Aufgabe und der Bewertungskriterien im Dokument: Inhalt, roter Faden, Spannung, Rechtschreibung, Zeichensetzung. Schreibe je Text nur das Feld „claude“ (bewertung, punkte, max, datum) zurück und fasse zum Schluss zusammen, was wir üben sollten.';
+const ELTERN_PROMPT = 'Lies mit ArtifactData im Artifact „Lese-Labor PROFI“ die Collection data/users/me/lese-labor/texte (und …/protokoll für die Versuche; …/hilfe/liesmich erklärt den Aufbau). Bewerte die neuen Texte meines Kindes (Klasse 4, Bayern) anhand der Aufgabe und der Bewertungskriterien im Dokument: Inhalt, roter Faden, Spannung, Rechtschreibung, Zeichensetzung. Schreibe je Text nur das Feld „claude“ (bewertung, punkte, max, datum, gesamt und anmerkungen mit zitat, art, kommentar als Hinweis statt Lösung, optional tipp und loesung; lies dazu hilfe/liesmich) zurück, beginne mit 2–3 Lob-Anmerkungen und nenne höchstens 8 Verbesserungen und fasse zum Schluss zusammen, was wir üben sollten.';
 async function elternDatei(name, text) {
   try {
     if (window.claude && typeof window.claude.use === 'function') {

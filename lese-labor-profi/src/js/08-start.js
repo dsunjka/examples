@@ -165,6 +165,9 @@ document.addEventListener('click', async (ev) => {
     case 'auftrag-filter': schreibFilter = ds.k || 'alle'; { const y = window.scrollY; render(); window.scrollTo(0, y); } return;
     case 'auftrag-zufall': auftragZufall(); return;
     case 'eltern-punkt': elternPunkt(Number(ds.i), Number(ds.w)); return;
+    case 'ue-start': case 'ue-modus': case 'ue-alle': case 'an-zeigen': case 'an-hier': case 'ue-stelle': case 'an-loesung': case 'an-erledigt': case 'ue-fertig':
+    case 'eltern-freigeben': case 'eltern-zurueck': case 'eltern-runde-weg': case 'eltern-an-ok': case 'eltern-an-weg': case 'eltern-an-uebernehmen': case 'eltern-an-neu':
+      ueAktion(act, ds); return;
     case 'eltern-tab': {
       const alt = ANSICHT.name === 'eltern' ? ANSICHT.param || {} : {};
       const gleich = ANSICHT.name === 'eltern' && (ds.tab || alt.tab) === alt.tab && (ds.pid || alt.pid) === alt.pid;
@@ -222,6 +225,8 @@ document.addEventListener('click', async (ev) => {
 document.addEventListener('change', (ev) => {
   const el = ev.target;
   if (!(el instanceof Element)) return;
+  if (el.matches('[data-act="eltern-an-text"]')) { elternRundeAendern(el.dataset, 'an', el.value); return; }
+  if (el.matches('[data-act="eltern-gesamt"]')) { elternRundeAendern(el.dataset, 'gesamt', el.value); return; }
   if (el.matches('[data-act="eltern-notiz"]')) { elternSetze(el.dataset.id, 'notiz', el.value, el.dataset.pid); toast('Notiz gespeichert.'); return; }
   if (el.matches('select[data-act="lk"]')) { antwortAktion('lk', { g: el.dataset.g, wert: el.value }); return; }
   if (el.matches('[data-einst]')) {
@@ -242,6 +247,7 @@ document.addEventListener('input', (ev) => {
   const el = ev.target;
   if (!(el instanceof Element)) return;
   if (el.matches('input[data-act="eingabe"]')) { antwortAktion('eingabe', { wert: el.value }); return; }
+  if (el.matches('textarea[data-act="ue-text"]')) { const p = P(), id = ANSICHT.param && ANSICHT.param.id; if (p && id) { textSetzen(p, id, el.value); speichern(); } return; }
   if (el.matches('textarea[data-act="freitext"]')) { antwortAktion('freitext', { wert: el.value }); return; }
   if (el.matches('[data-act="profil-name"]')) {
     const p = DB.profile[el.dataset.id], n = el.value.trim().slice(0, 24);

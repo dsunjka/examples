@@ -43,7 +43,7 @@ function render() {
     profile: viewProfile, start: viewStart, digital: () => viewModul('digital'), lesen: () => viewModul('lesen'),
     rechtschreibung: () => viewModul('rechtschreibung'), grammatik: () => viewModul('grammatik'), schreiben: () => viewModul('schreiben'),
     tempo: viewTempo, 'pruefung-start': viewPruefungStart, ergebnis: viewErgebnis, zusammenfassung: viewZusammenfassung,
-    fortschritt: viewFortschritt, erwachsene: viewErwachsene, eltern: viewEltern, info: viewInfo, diktat: viewDiktat, schreibauftrag: viewSchreibauftrag,
+    fortschritt: viewFortschritt, erwachsene: viewErwachsene, eltern: viewEltern, ueberarbeiten: viewUeberarbeiten, ueberarbeitet: viewUeberarbeitet, info: viewInfo, diktat: viewDiktat, schreibauftrag: viewSchreibauftrag,
     'tempo-ergebnis': viewTempoErgebnis, byles: viewByles, daumen: viewDaumen, 'blitz-ergebnis': viewBlitzErgebnis, 'spiel-ende': viewSpielEnde,
   };
   const f = views[ANSICHT.name] || viewStart;
@@ -142,7 +142,7 @@ function viewStart() {
   }).join('');
   return {
     titel: 'Labor-Übersicht',
-    html: `${laufendBanner()}${!speicherOk ? `<div class="banner">⚠️ Dieser Browser erlaubt gerade kein Speichern (z. B. privater Modus). Sichere deinen Fortschritt im Erwachsenen-Bereich mit einem Code.</div>` : ''}
+    html: `${laufendBanner()}${rueckmeldungBanner()}${!speicherOk ? `<div class="banner">⚠️ Dieser Browser erlaubt gerade kein Speichern (z. B. privater Modus). Sichere deinen Fortschritt im Erwachsenen-Bereich mit einem Code.</div>` : ''}
     <div class="start-raster">
       <section class="karte held" aria-label="Dein Labor">
         <div class="held-oben">
@@ -235,7 +235,7 @@ function viewModul(id) {
   }
   return {
     titel: mod.titel,
-    html: `${laufendBanner()}<div class="modul-kopf" style="--farbe:${mod.farbe}"><span class="labor-symbol">${icon(mod.icon)}</span><div><h1>${esc(mod.titel)}</h1><p>${esc(mod.kurz)}</p></div></div>
+    html: `${laufendBanner()}${rueckmeldungBanner()}<div class="modul-kopf" style="--farbe:${mod.farbe}"><span class="labor-symbol">${icon(mod.icon)}</span><div><h1>${esc(mod.titel)}</h1><p>${esc(mod.kurz)}</p></div></div>
       <div class="info-box" style="--farbe:${mod.farbe}">${MODUL_INFO[id] || ''}</div>
       ${id === 'schreiben' ? extra : ''}
       <div class="zeile-zwischen"><h2 class="abschnitt-titel">${id === 'schreiben' ? 'Schreib-Training mit kurzen Schreibaufgaben' : 'Training'} · ${s.gemeistert} von ${s.gesamt} gemeistert</h2>

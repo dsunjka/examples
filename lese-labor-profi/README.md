@@ -71,6 +71,15 @@ Gespeichert wird in `p.protokoll` (60 Tage, je 500 Ereignisse), `p.mappe` (Texte
 
 Eine Claude-Code-Sitzung mit den Artifact-Werkzeugen (`ArtifactData`) liest diese Dokumente als das angemeldete Konto und schreibt ihre Bewertung nur in das Feld `claude` (`bewertung`, `punkte`, `max`, `datum`); die App zeigt sie unter „Rückmeldung von Claude“. Ohne diese Werkzeuge (normaler Chat): „Als Markdown für Claude kopieren“ liefert Texte, Aufgaben, Kriterien und Protokoll als Text zum Einfügen.
 
+### Überarbeiten mit Rückmeldung (Kind) und Anmerkungen (Eltern/Claude)
+
+Rückmeldungen laufen in **Runden**: Claude oder die Eltern markieren Textstellen (Zitat, Art, Hinweis, optional Merksatz und Lösung), die Eltern **geben frei**, danach überarbeitet das Kind seinen Text.
+
+- **Kind:** Banner „Neue Rückmeldung“ → Text mit farbigen Marken (grün gelungen, rot wellig Rechtschreibung, orange Zeichensetzung, blau Grammatik, lila Wortwahl, rosa Inhalt, gelb Idee). Tipp auf eine Marke öffnet eine Sprechblase mit einem Hinweis (nicht der Lösung; die Lösung lässt sich auf Wunsch aufdecken). „Hier verbessern“ markiert die Stelle im Eingabefeld. Zunächst höchstens 5 offene Hinweise. Am Ende: Vorher/Nachher mit Änderungen, Check-Verlauf, Laborpunkte, Abzeichen „Überarbeiter“.
+- **Eltern:** im Reiter „Texte“ pro Text die Runden: Anmerkungen ändern, ausblenden, bestätigen; eigene Anmerkung durch Markieren im Text; „Ans Kind freigeben“; nach der Überarbeitung die Änderungen ansehen.
+- **Claude:** schreibt im Feld `claude` des Text-Dokuments zusätzlich `gesamt` und `anmerkungen: [{zitat, nr, art, kommentar, tipp, loesung}]` (Format steht in `hilfe/liesmich`). Die App legt daraus eine noch nicht freigegebene Runde an und schreibt Stand und neue Fassung in `ueberarbeitung`, `text` und `versionen` zurück.
+- Anker ist das **Zitat**, nicht die Position – Marken finden sich nach dem Umschreiben wieder; ist das Zitat verschwunden, gilt der Hinweis als geändert/erledigt.
+
 ### Modi
 
 - **Trainingsmodus**: sofortige Rückmeldung, Tipp, zweiter Versuch, Lösung mit Erklärung, Merkkasten

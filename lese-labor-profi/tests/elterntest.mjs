@@ -156,6 +156,67 @@ try {
   check(nachher.claude && nachher.claude.punkte === 3, 'App hat die Claude-Bewertung überschrieben');
   check(a.fehlerliste.length === 0, 'JS-Fehler: ' + a.fehlerliste.join(' | '));
 
+  console.log('• Überarbeiten: Claude-Anmerkungen → Freigabe durch Eltern → Kind verbessert → Vorher/Nachher');
+  const docPfad = `data/users/nutzer1/lese-labor/texte/${pid}__${FT_ID}`;
+  const dok = JSON.parse(speicher.get(docPfad));
+  dok.claude = { bewertung: 'Kurz, aber auf dem Weg.', punkte: 4, max: 10, datum: '2026-12-21', gesamt: 'Schreib mehr Sätze und begründe.', anmerkungen: [
+    { zitat: 'Das war', art: 'lob', kommentar: 'Klarer Anfang!' },
+    { zitat: 'es.', art: 'wortwahl', kommentar: 'Was war es genau? Schreib einen ganzen Satz mit „weil“.', tipp: 'Meinung + weil + Grund', loesung: 'Ich finde Hunde toll, weil sie treu sind.' } ] };
+  speicher.set(docPfad, JSON.stringify(dok));
+  await a.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+  await a.waitForTimeout(3000);
+  p = await profil(a);
+  check(p.runden && p.runden[FT_ID] && p.runden[FT_ID][0].anmerkungen.length === 2 && !p.runden[FT_ID][0].freigegeben, 'Claude-Anmerkungen wurden nicht als nicht freigegebene Runde angelegt');
+  await a.click('[data-act="eltern-tab"][data-tab="texte"]');
+  t = await a.textContent('#inhalt');
+  check(t.includes('noch nicht freigegeben') && (await a.$$('.runden-block .an-text mark.an')).length === 2, 'Eltern sehen Runde und Marken im Text nicht');
+  // Eltern überarbeiten den Hinweis und geben frei
+  await a.fill('.runde-karte .eltern-an textarea >> nth=1', 'Was war es genau? Schreib einen ganzen Satz mit „weil“ – du schaffst das!'); await a.press('.runde-karte .eltern-an textarea >> nth=1', 'Tab');
+  await a.click(`[data-act="eltern-freigeben"][data-id="${FT_ID}"]`);
+  await a.waitForTimeout(400);
+  check((await a.textContent('#inhalt')).includes('freigegeben – Kind arbeitet'), 'Freigabe wird in der Eltern-Ansicht nicht angezeigt');
+  await a.click('.kopf [data-nav="start"]');
+  check(await a.isVisible('.rueckmeldung-band'), 'Kind sieht die freigegebene Rückmeldung nicht auf der Startseite');
+  await a.click(`[data-act="ue-start"][data-id="${FT_ID}"]`);
+  check((await a.$$('#an-text mark.an')).length === 2, 'Marken im Kindertext fehlen');
+  await a.click('#an-text mark.an-wortwahl');
+  check((await a.textContent('.an-blase')).includes('du schaffst das'), 'Sprechblase zeigt den (geänderten) Hinweis nicht');
+  check(!(await a.textContent('.an-blase')).includes('Ich finde Hunde toll'), 'Lösung ist ungefragt sichtbar');
+  await a.click('[data-act="an-loesung"]');
+  check((await a.textContent('.an-blase')).includes('Ich finde Hunde toll'), 'Lösung lässt sich nicht aufdecken');
+  await a.click('[data-act="an-hier"]');
+  const sel = await a.evaluate(() => { const f = document.querySelector('#ue-text'); return f.value.slice(f.selectionStart, f.selectionEnd); });
+  check(sel === 'es.', 'Die Stelle wird im Bearbeiten-Modus nicht markiert (war: ' + sel + ')');
+  await a.fill('#ue-text', 'Das war eine tolle Idee, weil Hunde treu sind und gern spielen.');
+  await a.waitForTimeout(500);
+  await a.click('[data-act="ue-fertig"]');
+  await a.waitForSelector('.titel-urkunde');
+  t = await a.textContent('#inhalt');
+  check(t.includes('Gut überarbeitet') && (await a.$$('.an-text.diff ins')).length >= 1 && (await a.$$('.an-text.diff del')).length >= 1, 'Vorher/Nachher-Ansicht fehlt');
+  await a.waitForTimeout(500);
+  p = await profil(a);
+  const rr = p.runden[FT_ID][0];
+  check(rr.fertig && rr.anmerkungen.find((x) => x.art === 'wortwahl').status === 'erledigt' && rr.anmerkungen.find((x) => x.art === 'wortwahl').aufgedeckt, 'Runde nicht korrekt abgeschlossen');
+  check(p.mappe[FT_ID].text.startsWith('Das war eine tolle Idee') && p.mappe[FT_ID].versionen.some((v) => v.status === 'ueberarbeitet' && v.runde === 1), 'Neue Fassung fehlt in der Mappe');
+  check(Object.values(p.protokoll).flat().some((x) => x.e === 'revision' && x.i === FT_ID) && Object.values(p.protokoll).flat().some((x) => x.e === 'aufgedeckt'), 'Überarbeitung nicht protokolliert');
+  check(!!p.abzeichen.ueberarbeiter, 'Abzeichen „Überarbeiter“ fehlt');
+  await a.waitForTimeout(4500);
+  const nach = JSON.parse(speicher.get(docPfad));
+  check(nach.text.startsWith('Das war eine tolle Idee') && nach.ueberarbeitung[0].vomKindAbgeschlossen && nach.ueberarbeitung[0].anmerkungen.some((x) => x.art === 'wortwahl' && x.status === 'erledigt' && x.loesungAufgedeckt), 'Claude sieht die Überarbeitung nicht im Dokument');
+  check(nach.claude && nach.claude.anmerkungen && nach.claude.anmerkungen.length === 2, 'Claudes Feld wurde überschrieben');
+  await elternOeffnen(a);
+  await a.click('.eltern-einstieg [data-tab="texte"]');
+  t = await a.textContent('#inhalt');
+  check(t.includes('vom Kind überarbeitet') && t.includes('Änderungen des Kindes'), 'Eltern sehen die Überarbeitung nicht');
+  // Eltern ergänzen eine eigene Anmerkung → neue Runde
+  await a.click('.an-neu summary');
+  await a.fill(`#an-z-${FT_ID}`, 'tolle Idee'); await a.fill(`#an-k-${FT_ID}`, 'Welche Idee meinst du genau?');
+  await a.click(`[data-act="eltern-an-neu"][data-id="${FT_ID}"]`);
+  await a.waitForTimeout(400);
+  p = await profil(a);
+  check(p.runden[FT_ID].length === 2 && p.runden[FT_ID][1].von === 'eltern' && !p.runden[FT_ID][1].freigegeben, 'Eigene Anmerkung der Eltern legt keine neue Runde an');
+  check(a.fehlerliste.length === 0, 'JS-Fehler (Überarbeiten): ' + a.fehlerliste.join(' | '));
+
   console.log('• Markdown-Export für einen Claude-Chat (ohne Konto)');
   const b = await seite(false);
   await profilAnlegen(b, 'Testkind');

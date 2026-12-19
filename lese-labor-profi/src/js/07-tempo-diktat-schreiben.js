@@ -341,6 +341,7 @@ function viewSchreibauftrag(id) {
   return {
     titel: a.titel,
     html: `<div class="modul-kopf" style="--farbe:var(--m-schreiben)"><span class="labor-symbol">${icon('schreiben')}</span><div><h1>${esc(a.titel)}</h1><p>${esc(a.textsorte)} · mindestens ${a.minWoerter} Wörter</p></div></div>
+    ${rueckmeldungBanner(id)}
     ${istGeschichte(a) ? bewertungInfoHTML(a) : ''}
     <div class="schreib-raster">
       <div style="display:grid;gap:14px;min-width:0">

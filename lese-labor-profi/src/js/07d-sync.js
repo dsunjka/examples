@@ -68,7 +68,7 @@ function profilFuerCloud(p) {
    data/users/<id>/lese-labor/protokoll/<profil>__<tag>      alle Versuche eines Tages samt Aufgabentext und Lösung
    data/users/<id>/lese-labor/hilfe/liesmich                 Beschreibung, wie Claude Bewertungen zurückschreibt
    Schreibt Claude in einem Text-Dokument das Feld „claude“, übernimmt die App es als „Rückmeldung von Claude“. */
-const LIESMICH_VERSION = 2;
+const LIESMICH_VERSION = 3;
 const LIESMICH = {
   version: LIESMICH_VERSION,
   zweck: 'Lese-Labor PROFI (Deutsch, Klasse 4, Bayern): Texte, die das Kind selbst geschrieben hat, samt Aufgabe und Bewertungskriterien, sowie ein Protokoll aller Versuche. Diese Dokumente sind für Eltern gedacht, die die Texte zusätzlich mit Claude bewerten wollen.',
@@ -76,7 +76,7 @@ const LIESMICH = {
     texte: 'Ein Dokument je Text. Felder: art (freitext|auftrag), titel, aufgabe, ausgangstext, kriterien (automatisch geprüfte Bewertungskriterien mit erfuellt), elternBogen (nur Geschichten, 0–2 je Kriterium), muster (Beispieltext der App), text (der Text des Kindes), versionen (letzte Fassungen), autoPunkte, eltern (Urteil der Eltern), claude (siehe unten).',
     protokoll: 'Ein Dokument je Tag. ereignisse: e=ok|teil|falsch|tipp|loesung|check|fertig…, i=Aufgaben-ID, s=Übungsart, n=Versuchsnummer, a=Antwort des Kindes, k=Hinweis. aufgaben[id] enthält Aufgabentext und richtige Lösung. zusammenfassung zählt Versuche, Fehler, Tipps.',
   },
-  bewertungAnleitung: 'Bewerte als freundlicher, genauer Deutschlehrer: Inhalt und roter Faden, Spannung/Wortwahl, Rechtschreibung, Zeichensetzung, Grammatik; prüfe die automatischen Kriterien kritisch. Schreibe dann NUR in das Feld „claude“ des Text-Dokuments (andere Felder überschreibt die App beim nächsten Abgleich): {bewertung: "kurze, kindgerechte Rückmeldung + 2 Tipps für die Eltern (max. 1500 Zeichen)", punkte: Zahl, max: Zahl, datum: "<ISO-Datum>"}. Die App zeigt es im Eltern-Bereich unter „Rückmeldung von Claude“.',
+  bewertungAnleitung: 'Bewerte als freundlicher, genauer Deutschlehrer: Inhalt und roter Faden, Spannung/Wortwahl, Rechtschreibung, Zeichensetzung, Grammatik; prüfe die automatischen Kriterien kritisch. Schreibe dann NUR in das Feld „claude“ des Text-Dokuments (andere Felder überschreibt die App beim nächsten Abgleich): {bewertung: "kurze, kindgerechte Rückmeldung + 2 Tipps für die Eltern (max. 1500 Zeichen)", punkte: Zahl, max: Zahl, datum: "<ISO-Datum>"}. Die App zeigt es im Eltern-Bereich unter „Rückmeldung von Claude“. ANMERKUNGEN IM TEXT (empfohlen): Ergänze im Feld „claude“ eine Liste anmerkungen: [{zitat: "wörtliche Textstelle (max. 200 Zeichen, genau so wie im Text)", nr: n-tes Vorkommen (Standard 1), art: lob|rechtschreibung|zeichensetzung|grammatik|wortwahl|inhalt|idee, kommentar: "kindgerechter HINWEIS, der zum Selbstverbessern führt, nicht die Lösung", tipp: "optional: Regel oder Merksatz", loesung: "optional: richtige Schreibweise, das Kind darf sie auf Wunsch aufdecken"}] sowie gesamt: "kurzer Gesamtkommentar an das Kind (max. 500 Zeichen)". Beginne mit 2–3 Lob-Anmerkungen, danach höchstens 8 Verbesserungen, die wichtigsten zuerst. Die Eltern sehen die Anmerkungen zuerst und geben sie frei; danach überarbeitet das Kind seinen Text. Den Stand der Überarbeitung (je Anmerkung offen/erledigt/bestaetigt, neue Fassung unter versionen) schreibt die App in das Feld „ueberarbeitung“ und „text“; lies es für die nächste Runde und schreibe dann ein NEUES „claude“ mit neuer datum.',
   datenschutz: 'Die Daten liegen im privaten Bereich des claude.ai-Kontos (data/users/<id>/…). Den Pfad-Platzhalter „me“ löst ArtifactData im Kontext des angemeldeten Nutzers auf.',
 };
 const texteCol = () => metaRef().collection('texte');
@@ -98,19 +98,24 @@ async function syncClaudeDokumente() {
   const cloud = {};
   const snap = await texteCol().get();
   for (const d of snap.docs) if (d.exists) cloud[d.id] = d.data();
-  // 1) Rückmeldungen von Claude übernehmen
+  // 1) Rückmeldungen von Claude übernehmen (Gesamturteil und Anmerkungen im Text)
   for (const x of Object.values(cloud)) {
     const c = x && x.claude, p = x && DB.profile[x.pid];
-    if (!p || !c || typeof c !== 'object' || !ID_OK.test(String(x.id || '')) || !String(c.bewertung || '').trim()) continue;
+    if (!p || !c || typeof c !== 'object' || !ID_OK.test(String(x.id || ''))) continue;
+    const anm = Array.isArray(c.anmerkungen) ? c.anmerkungen : [];
+    if (!String(c.bewertung || '').trim() && !anm.length) continue;
+    const sig = streuwert(JSON.stringify([c.bewertung, c.punkte, c.max, c.gesamt, anm]));
     const alt = (p.claude || {})[x.id];
+    if (alt && alt.sig === sig) continue;
     const ts = typeof c.datum === 'number' ? c.datum : (Date.parse(c.datum) || 0);
-    const gleich = alt && alt.bewertung === String(c.bewertung).slice(0, 4000) && (alt.punkte == null ? c.punkte == null : alt.punkte === Number(c.punkte));
-    if (gleich || (alt && ts && ts <= alt.datum)) continue;
     if (!istObj(p.claude)) p.claude = {};
-    const o = { bewertung: kurztext(c.bewertung, 4000), datum: ts || Date.now() };
+    const o = { bewertung: kurztext(c.bewertung, 4000), datum: ts || Date.now(), sig };
+    if (c.gesamt) o.gesamt = kurztext(c.gesamt, 1500);
     if (c.punkte != null && Number.isFinite(Number(c.punkte))) o.punkte = zahl(c.punkte, 100);
     if (c.max != null && Number.isFinite(Number(c.max))) o.max = zahl(c.max, 100);
-    p.claude[x.id] = o; p.geaendert = Date.now(); neu = true;
+    p.claude[x.id] = o;
+    if (anm.length && textInfo(p, x.id)) { const r = rundeAnlegen(p, x.id, { von: 'claude', quelle: sig, gesamt: c.gesamt || '', anmerkungen: anm }); if (r.anmerkungen.length) logge({ e: 'rueckmeldung', i: x.id, m: 'schreiben', k: `Claude: ${r.anmerkungen.length} Anmerkungen (noch nicht freigegeben)` }); }
+    p.geaendert = Date.now(); neu = true;
   }
   // 2) Texte hochladen (nur Geändertes)
   for (const p of Object.values(DB.profile)) {

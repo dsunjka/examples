@@ -35,6 +35,11 @@ function ladeSpeicher() {
 }
 const zahl = (v, max = 1e13) => { const n = Number(v); return Number.isFinite(n) ? Math.max(0, Math.min(max, Math.round(n))) : 0; };
 const ID_OK = /^[a-z0-9-]{1,64}$/;
+const AN_ARTEN = {
+  lob: { name: 'Gelungen', sym: '⭐' }, rechtschreibung: { name: 'Rechtschreibung', sym: '✏️' }, zeichensetzung: { name: 'Zeichensetzung', sym: '❗' },
+  grammatik: { name: 'Grammatik', sym: '🔧' }, wortwahl: { name: 'Wortwahl', sym: '💬' }, inhalt: { name: 'Inhalt', sym: '🧩' }, idee: { name: 'Idee', sym: '💡' },
+};
+const AN_STATUS = ['offen', 'erledigt', 'bestaetigt'];
 const istObj = (v) => v && typeof v === 'object' && !Array.isArray(v);
 const kurztext = (v, max = 20000) => String(v == null ? '' : v).slice(0, max);
 /** Profil auf Typen und Wertebereiche prüfen (schützt auch vor manipulierten Sicherungscodes). */
@@ -69,7 +74,7 @@ function bereinigeProfil(p, { mitLaufend = false } = {}) {
   if (istObj(p.texte)) for (const [id, t] of Object.entries(p.texte)) {
     if (!ID_OK.test(id) || !istObj(t)) continue;
     const x = n.texte[id] = { text: kurztext(t.text, 50000), notizen: (Array.isArray(t.notizen) ? t.notizen : []).map((y) => kurztext(y, 500)).slice(0, 20), check: (Array.isArray(t.check) ? t.check : []).map(Boolean).slice(0, 20), fertig: !!t.fertig, datum: zahl(t.datum), fertigDatum: zahl(t.fertigDatum) };
-    if (Array.isArray(t.versionen)) x.versionen = t.versionen.filter(istObj).slice(-3).map((v) => ({ t: zahl(v.t), text: kurztext(v.text, 50000), grund: kurztext(v.grund, 10), ok: v.ok == null ? undefined : zahl(v.ok, 99), n: v.n == null ? undefined : zahl(v.n, 99) }));
+    if (Array.isArray(t.versionen)) x.versionen = t.versionen.filter(istObj).slice(-5).map((v) => ({ t: zahl(v.t), text: kurztext(v.text, 50000), grund: kurztext(v.grund, 10), runde: v.runde == null ? undefined : zahl(v.runde, 999), ok: v.ok == null ? undefined : zahl(v.ok, 99), n: v.n == null ? undefined : zahl(v.n, 99) }));
     if (istObj(t.punkte) && zahl(t.punkte.n) > 0) { const m = Math.min(zahl(t.punkte.n), 40); x.punkte = { ok: Math.max(0, Math.min(zahl(t.punkte.ok), m)), n: m, best: Math.max(0, Math.min(zahl(t.punkte.best), m)) }; }
     if (Array.isArray(t.eltern)) x.eltern = t.eltern.slice(0, 12).map((y) => (y === 0 || y === 1 || y === 2 ? y : null));
   }
@@ -113,10 +118,26 @@ function bereinigeProfil(p, { mitLaufend = false } = {}) {
     if (c.notiz) o.notiz = kurztext(c.notiz, 1000);
     n.elternCheck[id] = o;
   }
+  n.runden = {};
+  if (istObj(p.runden)) for (const [id, rs] of Object.entries(p.runden)) {
+    if (!ID_OK.test(id) || !Array.isArray(rs)) continue;
+    const l = rs.filter(istObj).slice(-6).map((r) => ({
+      nr: zahl(r.nr, 999) || 1, von: r.von === 'claude' ? 'claude' : 'eltern', quelle: kurztext(r.quelle, 40), datum: zahl(r.datum), freigegeben: !!r.freigegeben, fertig: !!r.fertig, fertigDatum: zahl(r.fertigDatum),
+      vorher: kurztext(r.vorher, 20000), nachher: r.nachher == null ? undefined : kurztext(r.nachher, 20000), gesamt: kurztext(r.gesamt, 1500),
+      check: istObj(r.check) && istObj(r.check.vor) && istObj(r.check.nach) ? { vor: { ok: zahl(r.check.vor.ok, 99), n: zahl(r.check.vor.n, 99) }, nach: { ok: zahl(r.check.nach.ok, 99), n: zahl(r.check.nach.n, 99) } } : undefined,
+      anmerkungen: (Array.isArray(r.anmerkungen) ? r.anmerkungen : []).filter(istObj).slice(0, 40).map((a) => ({
+        id: kurztext(a.id, 24) || 'x', von: a.von === 'claude' ? 'claude' : 'eltern', zitat: kurztext(a.zitat, 200), nr: Math.min(20, Math.max(1, zahl(a.nr, 20) || 1)), art: AN_ARTEN[a.art] ? a.art : 'inhalt',
+        kommentar: kurztext(a.kommentar, 500), tipp: a.tipp ? kurztext(a.tipp, 300) : undefined, loesung: a.loesung ? kurztext(a.loesung, 200) : undefined,
+        status: AN_STATUS.includes(a.status) ? a.status : 'offen', aufgedeckt: !!a.aufgedeckt, weg: !!a.weg,
+      })).filter((a) => a.zitat && a.kommentar),
+    }));
+    if (l.length) n.runden[id] = l;
+  }
   n.claude = {};
   if (istObj(p.claude)) for (const [id, c] of Object.entries(p.claude)) {
     if (!ID_OK.test(id) || !istObj(c)) continue;
-    const o = { bewertung: kurztext(c.bewertung, 4000), datum: zahl(c.datum) };
+    const o = { bewertung: kurztext(c.bewertung, 4000), datum: zahl(c.datum), sig: kurztext(c.sig, 30) };
+    if (c.gesamt) o.gesamt = kurztext(c.gesamt, 1500);
     if (c.punkte != null) o.punkte = zahl(c.punkte, 100);
     if (c.max != null) o.max = zahl(c.max, 100);
     n.claude[id] = o;
@@ -143,7 +164,7 @@ function normalisiereProfil(p) {
   p.diktate = p.diktate || {}; p.texte = p.texte || {}; p.abzeichen = p.abzeichen || {};
   p.tage = p.tage || []; p.punkte = p.punkte || 0; p.fehlerBehoben = p.fehlerBehoben || 0;
   p.fehlerwoerter = p.fehlerwoerter || [];
-  p.protokoll = p.protokoll || {}; p.mappe = p.mappe || {}; p.elternCheck = p.elternCheck || {}; p.claude = p.claude || {};
+  p.protokoll = p.protokoll || {}; p.mappe = p.mappe || {}; p.elternCheck = p.elternCheck || {}; p.claude = p.claude || {}; p.runden = p.runden || {};
   return p;
 }
 let DB = null; // wird nach den Abzeichen-Definitionen geladen
@@ -339,6 +360,7 @@ const ABZEICHEN = [
   { id: 'gr', sym: '🧩', name: 'Grammatik-Genie', text: '80 % im Grammatik-Labor gemeistert', test: (p) => { const s = modulStand('grammatik', p); return s.gesamt > 0 && s.gemeistert >= 0.8 * s.gesamt; } },
   { id: 'diktat', sym: '🎧', name: 'Diktat-Krone', text: 'Ein Diktat mit 10 von 10 Wörtern', test: (p) => Object.values(p.diktate).some((d) => d.best >= 10) },
   { id: 'autor', sym: '🖋️', name: 'Schreib-Talent', text: 'Zwei Schreibaufträge fertig geschrieben', test: (p) => Object.values(p.texte).filter((t) => t.fertig).length >= 2 },
+  { id: 'ueberarbeiter', sym: '🛠️', name: 'Überarbeiter', text: 'Einen Text mit Hinweisen überarbeitet', test: (p) => Object.values(p.runden || {}).some((rs) => rs.some((r) => r.fertig)) },
   { id: 'erzaehlprofi', sym: '📖', name: 'Erzähl-Profi', text: 'Eine Geschichte mit allen Punkten im Schreib-Check', test: (p) => Object.values(p.texte).some((t) => t.punkte && t.punkte.n > 0 && t.punkte.best >= t.punkte.n) },
   { id: 'fehler', sym: '🦾', name: 'Fehler-Magie', text: '10 Fehler aus der Fehler-Kiste verbessert', test: (p) => p.fehlerBehoben >= 10, stand: (p) => [p.fehlerBehoben, 10] },
   { id: 'serie5', sym: '🔥', name: 'Dranbleib-Stern', text: 'An 5 Tagen hintereinander geübt', test: (p) => serie(p) >= 5, stand: (p) => [serie(p), 5] },
