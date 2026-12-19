@@ -1487,6 +1487,7 @@
     const tabs = [
       ['overview', '📊 Überblick'],
       ['progress', '📈 Lernstand'],
+      ['lesen', '📖 Lesen lernen'],
       ...(k4Tab() ? [['klasse4', '🎒 Klasse 3/4']] : []),
       ['settings', '⚙️ Einstellungen'],
       ['didactics', '🎓 Pädagogik'],
@@ -1499,7 +1500,7 @@
     content.appendChild(tabBar);
     const body = el('div');
     content.appendChild(body);
-    ({ overview: renderOverview, progress: renderProgress, klasse4: renderKlasse4, settings: renderSettings, didactics: renderDidactics, help: renderHelp })[tab](body);
+    ({ overview: renderOverview, progress: renderProgress, lesen: renderLesen, klasse4: renderKlasse4, settings: renderSettings, didactics: renderDidactics, help: renderHelp })[tab](body);
   };
 
   /** Tab „Klasse 3/4“: nur für Kinder der Lernstufe Klasse 4 – oder mit schon gesammelten Karten, Abzeichen und Zeiten (nach einem Zurückstellen). */
@@ -2139,6 +2140,153 @@
       body.appendChild(card);
     });
     });
+  }
+
+  /* ------------------------------------------------------------------
+     Tab „Lesen lernen“ (Sofortpaket AP-S, docs/LESEN-LERNEN-KONZEPT.md 6.3 und Abschnitt 8)
+     Zum LESEN für Erwachsene, nichts wird vorgelesen. Kein Lernstand, kein Speicherfeld:
+     der Zustand der Lesekarten (Karte, GROSS/wie im Buch, Ton) lebt nur in dieser Sitzung.
+     Texte: js/data/lesen-daten.js (LT.lesenDaten).
+     ------------------------------------------------------------------ */
+  const lesenUi = { i: 0, upper: true, sound: false, fit: null };
+  window.addEventListener('resize', () => { if (lesenUi.fit) lesenUi.fit(); });
+
+  /** Darf die Karte jetzt die natürliche Stimme abspielen? (Gerätestimme gibt es hier in keinem Fall.) */
+  function lesenVoiceOn() {
+    const V = LT.voice;
+    return !!(V && V.enabled && V.available && V.available());
+  }
+
+  /** Gibt es für genau diesen Text eine ganze Aufnahme? Nur dann darf die Karte etwas abspielen (nie die Gerätestimme). */
+  function lesenRecorded(text) {
+    const V = LT.voice;
+    if (!V || !V.map || !V.split || !V.lookup) return false;
+    const parts = V.split(text).filter((x) => /[A-Za-zÄÖÜäöüß0-9]/.test(x));
+    return parts.length > 0 && parts.every((x) => !!V.lookup(x));
+  }
+
+  function renderLesen(body) {
+    const D = LT.lesenDaten;
+    if (!D) return;
+    const jump = (node) => () => {
+      if (!node || !node.scrollIntoView) return;
+      const tabs = document.querySelector('.parents .tabs'); // klebt die Tab-Leiste oben, nicht darunter landen
+      node.style.scrollMarginTop = ((tabs && getComputedStyle(tabs).position === 'sticky' && tabs.getBoundingClientRect().height) || 0) + 8 + 'px';
+      node.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    };
+
+    // Einleitung
+    const intro = el('div.p-card.lesen-intro',
+      el('h3', 'Lesen lernen'),
+      el('p', 'Hilfen für Erwachsene, wenn ein Kind Buchstaben kennt und das Lesen beginnt. Alles auf dieser Seite wird gelesen, nicht vorgelesen. Es gibt keinen Lernstand und keine Wertung.')
+    );
+    body.appendChild(intro);
+
+    // Leitfaden (Abschnitt 8) als kurze Karten; die erste ist die wichtigste
+    const guideHead = el('h2.p-group-head', 'Leitfaden');
+    body.appendChild(guideHead);
+    D.guide.forEach((g, n) => {
+      const card = el('div.p-card.lesen-guide' + (n === 0 ? '.first' : ''), { data: { guide: g.id } }, el('h3', g.title));
+      if (g.intro) card.appendChild(el('p', g.intro));
+      if (g.rows) card.appendChild(el('div.lesen-steps', g.rows.map(([t, w, d]) => el('div.lesen-step', el('b', `${t} · ${w}`), el('span', d)))));
+      if (g.steps) card.appendChild(el('ul', g.steps.map(([b, d]) => el('li', el('b', b + ' '), d))));
+      if (g.ordered) card.appendChild(el('ol', g.ordered.map((x) => el('li', x))));
+      if (g.list) card.appendChild(el('ul', g.list.map((x) => el('li', x))));
+      (g.paras || []).forEach((t) => card.appendChild(el('p', t)));
+      if (n === 0) {
+        card.appendChild(el('div.lesen-jumps',
+          el('button.p-btn.light', { type: 'button', on: { click: () => jump(cardsCard)() } }, '⬇️ Zu den Lesekarten'),
+          el('button.p-btn.light', { type: 'button', on: { click: () => jump(askCard)() } }, '⬇️ Wann nachfragen?')));
+      }
+      body.appendChild(card);
+    });
+
+    // Lesekarten (ohne Wertung)
+    const deck = D.cards.syllables.concat(D.cards.words);
+    const cardsCard = el('div.p-card.lesen-cards', { data: { lesen: 'karten' } }, el('h3', 'Lesekarten zum gemeinsamen Lesen'));
+    cardsCard.appendChild(el('p.p-muted', 'Das Kind liest laut, Sie hören zu. Eine Karte pro Bildschirm, ohne Wertung und zunächst ohne Ton. Mit „Ton: an“ spielt ein Tipp auf die Karte die vorhandene Aufnahme ab.'));
+    const anyRecorded = lesenVoiceOn() && deck.some((c) => lesenRecorded(c.say));
+    const btnUpper = el('button.lesen-seg', { type: 'button', 'aria-pressed': 'true' }, 'GROSS');
+    const btnBook = el('button.lesen-seg', { type: 'button', 'aria-pressed': 'false' }, 'wie im Buch');
+    const btnSound = anyRecorded ? el('button.lesen-seg.lesen-sound', { type: 'button', 'aria-pressed': 'false' }, '🔈 Ton: aus') : null;
+    cardsCard.appendChild(el('div.lesen-toolbar', el('div.lesen-segs', { role: 'group', 'aria-label': 'Schreibweise' }, btnUpper, btnBook), btnSound));
+    const kind = el('div.lesen-kind');
+    const text = el('div.lesen-text');
+    const face = el('div.lesen-face', { data: { lesen: 'karte' } }, text);
+    const stage = el('div.lesen-stage', kind, face);
+    const count = el('div.lesen-count', { 'aria-live': 'polite' });
+    const prev = el('button.lesen-nav.prev', { type: 'button' }, '‹ Zurück');
+    const next = el('button.lesen-nav.next', { type: 'button' }, 'Weiter ›');
+    cardsCard.appendChild(stage);
+    cardsCard.appendChild(el('div.lesen-navrow', prev, count, next));
+    body.appendChild(cardsCard);
+
+    const cur = () => deck[Math.max(0, Math.min(deck.length - 1, lesenUi.i))];
+    const shown = (c) => (lesenUi.upper ? c.text.toUpperCase() : c.text);
+    function fit() {
+      // Schrift so groß wie möglich, aber ohne Überlauf (Schrift Andika lädt manchmal erst nach dem ersten Bild)
+      text.style.fontSize = '';
+      let guard = 40;
+      while (guard-- > 0 && text.scrollWidth > face.clientWidth - 24) {
+        const px = parseFloat(getComputedStyle(text).fontSize);
+        if (px <= 40) break;
+        text.style.fontSize = Math.floor(px * 0.92) + 'px';
+      }
+    }
+    function paint() {
+      const c = cur();
+      text.textContent = shown(c);
+      kind.textContent = c.kind;
+      count.textContent = `${lesenUi.i + 1} von ${deck.length}`;
+      prev.disabled = lesenUi.i <= 0;
+      next.disabled = lesenUi.i >= deck.length - 1;
+      btnUpper.setAttribute('aria-pressed', String(lesenUi.upper));
+      btnBook.setAttribute('aria-pressed', String(!lesenUi.upper));
+      face.setAttribute('aria-label', shown(c));
+      const hear = lesenUi.sound && lesenVoiceOn() && lesenRecorded(c.say);
+      face.classList.toggle('hearable', !!hear);
+      if (hear) { face.setAttribute('role', 'button'); face.tabIndex = 0; face.setAttribute('aria-label', shown(c) + ' – antippen zum Anhören'); } else { face.removeAttribute('role'); face.removeAttribute('tabindex'); }
+      if (btnSound) {
+        btnSound.setAttribute('aria-pressed', String(lesenUi.sound));
+        btnSound.textContent = lesenUi.sound ? '🔊 Ton: an' : '🔈 Ton: aus';
+      }
+      fit();
+    }
+    const go = (d) => { lesenUi.i = Math.max(0, Math.min(deck.length - 1, lesenUi.i + d)); paint(); };
+    prev.addEventListener('click', () => go(-1));
+    next.addEventListener('click', () => go(1));
+    btnUpper.addEventListener('click', () => { lesenUi.upper = true; paint(); });
+    btnBook.addEventListener('click', () => { lesenUi.upper = false; paint(); });
+    if (btnSound) btnSound.addEventListener('click', () => { lesenUi.sound = !lesenUi.sound; if (!lesenUi.sound && LT.voice.stop) LT.voice.stop(); paint(); });
+    // Nur die ganze Aufnahme dieser Karte, direkt aus dem Verzeichnis: fehlt sie oder ist die natürliche Stimme aus,
+    // bleibt die Karte stumm (kein Rückfall auf die Gerätestimme).
+    const hearNow = async () => {
+      const c = cur();
+      if (!lesenUi.sound || !lesenVoiceOn() || !lesenRecorded(c.say)) return;
+      face.classList.add('on');
+      try {
+        const clip = await LT.voice.find(c.say, 1500);
+        if (clip && c === cur()) await LT.voice.play(clip, () => c === cur());
+      } catch (e) { /* stumm bleiben */ }
+      face.classList.remove('on');
+    };
+    face.addEventListener('click', hearNow);
+    face.addEventListener('keydown', (e) => { if ((e.key === 'Enter' || e.key === ' ') && face.classList.contains('hearable')) { e.preventDefault(); hearNow(); } });
+    lesenUi.fit = () => { if (face.isConnected) fit(); }; // ein einziger resize-Listener (Zeile unten), zeigt auf die aktuelle Karte
+    if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { if (face.isConnected) fit(); }).catch(() => {});
+    paint();
+
+    // Was die App nicht kann (Abschnitt 4.11)
+    body.appendChild(el('div.p-card.lesen-limits', { data: { lesen: 'grenzen' } },
+      el('h3', D.limits.title),
+      el('ul', D.limits.items.map(([b, d]) => el('li', el('b', b), d ? ' ' + d : '')))));
+
+    // Wann nachfragen? (Abschnitt 8.3)
+    const askCard = el('div.p-card.lesen-ask', { data: { lesen: 'nachfragen' } }, el('h3', D.ask.title));
+    D.ask.intro.forEach((t) => askCard.appendChild(el('p', t)));
+    askCard.appendChild(el('div.lesen-asks', D.ask.rows.map(([obs, who]) => el('div.lesen-ask-row', el('p.lesen-obs', obs), el('p.lesen-who', el('b', 'Wen fragen: '), who)))));
+    askCard.appendChild(el('p', D.ask.outro));
+    body.appendChild(askCard);
   }
 
   function renderHelp(body) {

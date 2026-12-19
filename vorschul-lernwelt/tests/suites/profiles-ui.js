@@ -320,13 +320,13 @@ module.exports = async function profilesUi(env) {
   {
     const page = await open(env, { local: { profile: kid(10, { name: 'Mia' }), 'p:pk1:profile': kid(4, { name: 'Kind1' }), profiles: reg(2) }, picked: true });
     const seen = {};
-    for (const tab of ['overview', 'progress', 'didactics', 'settings', 'help']) {
+    for (const tab of ['overview', 'progress', 'lesen', 'didactics', 'settings', 'help']) {
       seen[tab] = await page.evaluate((t) => { LT.app.showParents(t); const h = document.querySelector('[data-kid-head]'); return h ? h.textContent : null; }, tab);
     }
-    add('Kopfzeile „🦊 Mia (spielt gerade)“ oben in Überblick, Lernstand, Pädagogik und Einstellungen (nicht in der Hilfe)', ['overview', 'progress', 'didactics', 'settings'].every((t) => /🦊 Mia/.test(seen[t] || '') && /spielt gerade/.test(seen[t])) && seen.help === null, JSON.stringify(seen));
+    add('Kopfzeile „🦊 Mia (spielt gerade)“ oben in Überblick, Lernstand, Pädagogik und Einstellungen (nicht in der Hilfe)', ['overview', 'progress', 'lesen', 'didactics', 'settings'].every((t) => /🦊 Mia/.test(seen[t] || '') && /spielt gerade/.test(seen[t])) && seen.help === null, JSON.stringify(seen));
     await page.evaluate(() => LT.app.showParents('progress'));
     const st = await page.evaluate(() => { const h = document.querySelector('[data-kid-head]'); const tabs = h.parentElement; return { sticky: getComputedStyle(tabs).position, inTabs: tabs.classList.contains('tabs'), first: tabs.firstElementChild === h, tabsCount: tabs.querySelectorAll('.tab').length, top: Math.round(h.getBoundingClientRect().top) }; });
-    add('Kopfzeile ist fest (klebt mit den Reitern oben) und steht über den Reitern', st.sticky === 'sticky' && st.inTabs && st.first && st.tabsCount === 5 && st.top >= 0, JSON.stringify(st));
+    add('Kopfzeile ist fest (klebt mit den Reitern oben) und steht über den Reitern', st.sticky === 'sticky' && st.inTabs && st.first && st.tabsCount === 6 && st.top >= 0, JSON.stringify(st));
     // Wechsel aus der Kopfzeile
     await page.click('[data-kid-head-switch]');
     await page.waitForSelector('[data-kid-pick="pk1"]');
