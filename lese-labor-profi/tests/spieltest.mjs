@@ -65,6 +65,18 @@ try {
   await page.goto(url + '#start'); await page.reload(); await page.waitForTimeout(400);
   check(!(await page.isVisible('.spiel-band')), 'Spiel trotz „aus“ sichtbar');
   check(fl.length === 0, 'JS-/Konsolenfehler: ' + fl.join(' | '));
+  console.log('• Spielrahmen füllt den Bildschirm (Handy, Hochkant-Tablet, schmales Fenster, hoher Rahmen)');
+  for (const [name, opt] of [['iPhone', devices['iPhone 13']], ['iPad hoch', { viewport: { width: 820, height: 1180 } }], ['schmal', { viewport: { width: 700, height: 900 } }], ['iPad quer', { viewport: { width: 1180, height: 820 } }]]) {
+    const c2 = await browser.newContext(opt); const pg = await c2.newPage();
+    await pg.goto(url); await profilAnlegen(pg, 'Rahmenkind'); await pg.waitForTimeout(600);
+    await pg.evaluate((k) => { const d = JSON.parse(localStorage.getItem(k)); const q = d.profile[d.aktivesProfil]; q.spielzeit = { sek: 600, heute: 600, tag: new Date().toISOString().slice(0, 10) }; localStorage.setItem(k, JSON.stringify(d)); }, KEY);
+    await pg.reload(); await pg.click('[data-act="spiel-start"]');
+    const fr = await (await pg.waitForSelector('#spiel-rahmen')).contentFrame();
+    await fr.waitForSelector('#menu .song', { timeout: 8000 });
+    const m = await pg.evaluate(() => ({ r: document.querySelector('#spiel-rahmen').getBoundingClientRect().height, w: innerHeight }));
+    check(m.r >= 400 && m.r >= m.w * 0.8, `${name}: Spielrahmen nur ${Math.round(m.r)} px hoch (Fenster ${m.w} px)`);
+    await c2.close();
+  }
 } catch (e) { fehler++; console.log('  ✗ Testabbruch: ' + String(e.stack || e).split('\n').slice(0, 3).join(' | ')); }
 finally { await browser.close(); server.close(); }
 console.log(`\n${fehler ? '✗' : '✓'} ${ok} Spiel-Prüfungen bestanden, ${fehler} fehlgeschlagen`);
