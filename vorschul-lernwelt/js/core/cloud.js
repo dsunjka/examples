@@ -89,7 +89,7 @@
   });
   if (TEST && LT.config.cloud && typeof LT.config.cloud === 'object') Object.assign(cfg, LT.config.cloud); // Tests: window.LT = { config: { cloud: {…} } } vor dem Laden
   /** Schlüssel, die nicht ins Konto gehören (gerätebezogen) bzw. nur Verwaltung sind. */
-  const EXCLUDE = ['voiceName', 'naturalVoiceOn', 'cloudSync', 'profiles', 'profileActive', 'profileDevice', 'setupHints', 'deviceId'];
+  const EXCLUDE = ['voiceName', 'naturalVoiceOn', 'cloudSync', 'profiles', 'profileActive', 'profileDevice', 'setupHints', 'deviceId', 'lesenHoerprobe'];
   const MARK = 'lt-cloud';
 
   /** Dieser Tab wurde von einem anderen für ersetzt erklärt (Import, Zurücksetzen) und lädt neu: er schreibt weder lokal noch ins Konto. */

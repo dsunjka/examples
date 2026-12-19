@@ -1,0 +1,1153 @@
+Bestandsliste Lese-Treppe (nur lesend), Stand 2026-12-19, Verzeichnis mit 46013 Einträgen
+
+Zusammenfassung (vorhanden = eigene ganze Aufnahme für genau diesen Text; Status laut LT.lesenAudio.STATUS;
+„Varianten“ = weitere vorhandene Schreibweisen, die nicht gebraucht werden, aber trotzdem in die Hörprobe kommen):
+  laut       48 Texte: 26 vorhanden (geprüft 0, unsauber 0, falsch 0, ungeprüft 26), 22 fehlen, dazu 6 Varianten
+  silbe     201 Texte: 96 vorhanden (geprüft 0, unsauber 0, falsch 0, ungeprüft 96), 105 fehlen, dazu 29 Varianten
+  teil       35 Texte: 15 vorhanden (geprüft 0, unsauber 0, falsch 0, ungeprüft 15), 20 fehlen, dazu 16 Varianten
+  gedehnt    99 Texte: 94 vorhanden (geprüft 0, unsauber 0, falsch 0, ungeprüft 94), 5 fehlen, dazu 0 Varianten
+  wort      412 Texte: 275 vorhanden (geprüft 0, unsauber 0, falsch 0, ungeprüft 275), 137 fehlen, dazu 0 Varianten
+  quatsch   148 Texte: 1 vorhanden (geprüft 0, unsauber 0, falsch 0, ungeprüft 1), 147 fehlen, dazu 0 Varianten
+  satz       65 Texte: 5 vorhanden (geprüft 0, unsauber 0, falsch 0, ungeprüft 5), 60 fehlen, dazu 0 Varianten
+
+== Lücken nach Konzept 5.2 (Arbeitsliste für AP10; nichts davon wird zusammengesetzt) ==
+  Teilverbindungen t h p k d g b (Form „Taaa“): 15 von 35 vorhanden, es fehlen 20: Tiii Teee Hiii Heee Pooo Peee Puuu Kooo Kiii Keee Daaa Deee Duuu Gaaa Gooo Giii Geee Booo Biii Beee
+  KV gedehnt f w r (Form „Fffaaa.“, Hilfe H3 ab 5a): 0 von 15 vorhanden, es fehlen 15: Fffaaa. Fffooo. Fffiii. Fffeee. Fffuuu. Wwwaaa. Wwwooo. Wwwiii. Wwweee. Wwwuuu. Rrraaa. Rrrooo. Rrriii. Rrreee. Rrruuu.
+  VK normal m l s n (Form „Am“, Stufe 4b): 9 von 20 vorhanden, es fehlen 11: Al As Om Ol Os On Il Is Ul Us Un
+  VK gedehnt (Form „Aaammm.“, Ü3 und Hilfe H3 in 4b): 0 von 20 vorhanden, es fehlen 20: Aaammm. Aaalll. Aaasss. Aaannn. Ooommm. Ooolll. Ooosss. Ooonnn. Iiimmm. Iiilll. Iiisss. Iiinnn. Eeemmm. Eeelll. Eeesss. Eeennn. Uuummm. Uuulll. Uuusss. Uuunnn.
+  KV normal f w r (Form „Fa“): 13 von 15 vorhanden, es fehlen 2: Fu Wu
+  KV normal t h p k (Form „Ta“): 17 von 20 vorhanden, es fehlen 3: Hi He Pu
+  KV normal d g b (Form „Da“): 13 von 15 vorhanden, es fehlen 2: Bi Bu
+
+== Laute (einzeln, gedehnt) ==
+  [da ] Mmm            g:m        l  ungeprueft
+  [da ] Mmmm.          g:m        l  ungeprueft
+  [da ] Aaa            g:a        l  ungeprueft
+  [da ] Aaaa.          g:a        l  ungeprueft
+  [da ] Lll            g:l        l  ungeprueft, Pegel -3 dB
+  [da ] Llll.          g:l        l  ungeprueft
+  [da ] Ooo            g:o        l  ungeprueft, Pegel -1.5 dB
+  [da ] Oooo.          g:o        l  ungeprueft
+  [da ] Sss            g:s        l  ungeprueft, Pegel +7.5 dB
+  [da ] Ssss.          g:s        l  ungeprueft, Pegel +13 dB
+  [da ] Iii            g:i        l  ungeprueft
+  [da ] Iiii.          g:i        l  ungeprueft
+  [da ] Eee            g:e        l  ungeprueft, Pegel -2.5 dB
+  [da ] Eeee.          g:e        l  ungeprueft
+  [da ] Uuu            g:u        l  ungeprueft, Pegel -3 dB
+  [da ] Uuuu.          g:u        l  ungeprueft
+  [da ] Nnn            g:n        l  ungeprueft, Pegel -2 dB
+  [da ] Nnnn.          g:n        l  ungeprueft
+  [da ] Rrr            g:r        l  ungeprueft
+  [FEHLT] Rrrr.          g:r        l
+  [da ] Fff            g:f        l  ungeprueft
+  [FEHLT] Ffff.          g:f        l
+  [da ] Www            g:w        l  ungeprueft
+  [FEHLT] Wwww.          g:w        l
+  [da ] Eiii           g:ei       l  ungeprueft
+  [FEHLT] Eiiii.         g:ei       l
+  [da ] Auuu           g:au       l  ungeprueft
+  [FEHLT] Auuuu.         g:au       l
+  [da ] Schhh          g:sch      l  ungeprueft
+  [FEHLT] Schhhh.        g:sch      l
+  [da ] Chhh           g:ch       l  ungeprueft
+  [FEHLT] Chhhh.         g:ch       l
+  [da ] Euuu           g:eu       l  ungeprueft
+  [FEHLT] Euuuu.         g:eu       l
+  [FEHLT] Äää            g:ä        l
+  [FEHLT] Ääää.          g:ä        l
+  [FEHLT] Ööö            g:ö        l
+  [FEHLT] Öööö.          g:ö        l
+  [FEHLT] Üüü            g:ü        l
+  [FEHLT] Üüüü.          g:ü        l
+  [da ] Mm             g:m        l  ungeprueft, Variante
+  [da ] Ll             g:l        l  ungeprueft, Variante
+  [da ] Ss             g:s        l  ungeprueft, Variante
+  [da ] Nn             g:n        l  ungeprueft, Variante
+  [da ] Ff             g:f        l  ungeprueft, Variante
+  [da ] Eiii.          g:ei       l  ungeprueft, Variante
+  [FEHLT] Zzz            g:z        l
+  [FEHLT] Zzzz.          g:z        l
+  [FEHLT] Jjj            g:j        l
+  [FEHLT] Jjjj.          g:j        l
+  [FEHLT] Vvv            g:v        l
+  [FEHLT] Vvvv.          g:v        l
+  [FEHLT] Pfff           g:pf       l
+  [FEHLT] Pffff.         g:pf       l
+
+== Silben (normal, gedehnt verbunden) ==
+  [da ] Ma             s:ma       n  ungeprueft
+  [da ] Mo             s:mo       n  ungeprueft
+  [da ] Mi             s:mi       n  ungeprueft
+  [da ] Me             s:me       n  ungeprueft
+  [da ] Mu             s:mu       n  ungeprueft
+  [da ] La             s:la       n  ungeprueft
+  [da ] Lo             s:lo       n  ungeprueft
+  [da ] Li             s:li       n  ungeprueft
+  [da ] Le             s:le       n  ungeprueft, Pegel -1.5 dB
+  [da ] Lu             s:lu       n  ungeprueft
+  [da ] Sa             s:sa       n  ungeprueft
+  [da ] So             s:so       n  ungeprueft, Pegel -1.5 dB
+  [TEILE] Si             s:si       n
+  [da ] Se             s:se       n  ungeprueft, Pegel -1.5 dB
+  [TEILE] Su             s:su       n
+  [da ] Na             s:na       n  ungeprueft
+  [da ] No             s:no       n  ungeprueft, Pegel -2 dB
+  [da ] Ni             s:ni       n  ungeprueft, Pegel -3.5 dB
+  [da ] Ne             s:ne       n  ungeprueft, Pegel -2.5 dB
+  [da ] Nu             s:nu       n  ungeprueft, Pegel -3 dB
+  [da ] Fa             s:fa       n  ungeprueft
+  [da ] Fo             s:fo       n  ungeprueft
+  [da ] Fi             s:fi       n  ungeprueft
+  [da ] Fe             s:fe       n  ungeprueft
+  [FEHLT] Fu             s:fu       n
+  [da ] Wa             s:wa       n  ungeprueft
+  [da ] Wo             s:wo       n  ungeprueft
+  [da ] Wi             s:wi       n  ungeprueft
+  [da ] We             s:we       n  ungeprueft
+  [FEHLT] Wu             s:wu       n
+  [da ] Ra             s:ra       n  ungeprueft
+  [da ] Ro             s:ro       n  ungeprueft
+  [da ] Ri             s:ri       n  ungeprueft
+  [da ] Re             s:re       n  ungeprueft
+  [da ] Ru             s:ru       n  ungeprueft
+  [da ] Ta             s:ta       n  ungeprueft, Pegel -3 dB
+  [da ] To             s:to       n  ungeprueft, Pegel -1.5 dB
+  [da ] Ti             s:ti       n  ungeprueft
+  [da ] Te             s:te       n  ungeprueft, Pegel -1.5 dB
+  [da ] Tu             s:tu       n  ungeprueft
+  [da ] Ha             s:ha       n  ungeprueft, Pegel -1.5 dB
+  [da ] Ho             s:ho       n  ungeprueft, Pegel -3.5 dB
+  [FEHLT] Hi             s:hi       n
+  [FEHLT] He             s:he       n
+  [da ] Hu             s:hu       n  ungeprueft, Pegel -2 dB
+  [da ] Pa             s:pa       n  ungeprueft
+  [da ] Po             s:po       n  ungeprueft
+  [da ] Pi             s:pi       n  ungeprueft, Pegel -1.5 dB
+  [da ] Pe             s:pe       n  ungeprueft, Pegel -3.5 dB
+  [FEHLT] Pu             s:pu       n
+  [da ] Ka             s:ka       n  ungeprueft
+  [da ] Ko             s:ko       n  ungeprueft
+  [da ] Ki             s:ki       n  ungeprueft
+  [da ] Ke             s:ke       n  ungeprueft
+  [da ] Ku             s:ku       n  ungeprueft, Pegel -2 dB
+  [da ] Da             s:da       n  ungeprueft
+  [da ] Do             s:do       n  ungeprueft, Pegel -3 dB
+  [da ] Di             s:di       n  ungeprueft
+  [da ] De             s:de       n  ungeprueft
+  [da ] Du             s:du       n  ungeprueft, Pegel -1.5 dB
+  [da ] Ga             s:ga       n  ungeprueft
+  [da ] Go             s:go       n  ungeprueft
+  [da ] Gi             s:gi       n  ungeprueft, Pegel -3 dB
+  [da ] Ge             s:ge       n  ungeprueft, Pegel -2.5 dB
+  [da ] Gu             s:gu       n  ungeprueft
+  [da ] Ba             s:ba       n  ungeprueft
+  [da ] Bo             s:bo       n  ungeprueft
+  [FEHLT] Bi             s:bi       n
+  [da ] Be             s:be       n  ungeprueft, Pegel -1.5 dB
+  [FEHLT] Bu             s:bu       n
+  [FEHLT] Fffaaa.        s:fa       g
+  [FEHLT] Fffooo.        s:fo       g
+  [FEHLT] Fffiii.        s:fi       g
+  [FEHLT] Fffeee.        s:fe       g
+  [FEHLT] Fffuuu.        s:fu       g
+  [FEHLT] Wwwaaa.        s:wa       g
+  [FEHLT] Wwwooo.        s:wo       g
+  [FEHLT] Wwwiii.        s:wi       g
+  [FEHLT] Wwweee.        s:we       g
+  [FEHLT] Wwwuuu.        s:wu       g
+  [FEHLT] Rrraaa.        s:ra       g
+  [FEHLT] Rrrooo.        s:ro       g
+  [FEHLT] Rrriii.        s:ri       g
+  [FEHLT] Rrreee.        s:re       g
+  [FEHLT] Rrruuu.        s:ru       g
+  [da ] Am             s:am       n  ungeprueft
+  [FEHLT] Aaammm.        s:am       g
+  [FEHLT] Al             s:al       n
+  [FEHLT] Aaalll.        s:al       g
+  [FEHLT] As             s:as       n
+  [FEHLT] Aaasss.        s:as       g
+  [da ] An             s:an       n  ungeprueft
+  [FEHLT] Aaannn.        s:an       g
+  [FEHLT] Om             s:om       n
+  [FEHLT] Ooommm.        s:om       g
+  [FEHLT] Ol             s:ol       n
+  [FEHLT] Ooolll.        s:ol       g
+  [FEHLT] Os             s:os       n
+  [FEHLT] Ooosss.        s:os       g
+  [FEHLT] On             s:on       n
+  [FEHLT] Ooonnn.        s:on       g
+  [da ] Im             s:im       n  ungeprueft, Pegel -1.5 dB
+  [FEHLT] Iiimmm.        s:im       g
+  [FEHLT] Il             s:il       n
+  [FEHLT] Iiilll.        s:il       g
+  [FEHLT] Is             s:is       n
+  [FEHLT] Iiisss.        s:is       g
+  [da ] In             s:in       n  ungeprueft, Pegel -2 dB
+  [FEHLT] Iiinnn.        s:in       g
+  [da ] Em             s:em       n  ungeprueft, Pegel -1.5 dB
+  [FEHLT] Eeemmm.        s:em       g
+  [da ] El             s:el       n  ungeprueft
+  [FEHLT] Eeelll.        s:el       g
+  [da ] Es             s:es       n  ungeprueft
+  [FEHLT] Eeesss.        s:es       g
+  [da ] En             s:en       n  ungeprueft, Pegel -3.5 dB
+  [FEHLT] Eeennn.        s:en       g
+  [da ] Um             s:um       n  ungeprueft, Pegel -2.5 dB
+  [FEHLT] Uuummm.        s:um       g
+  [FEHLT] Ul             s:ul       n
+  [FEHLT] Uuulll.        s:ul       g
+  [FEHLT] Us             s:us       n
+  [FEHLT] Uuusss.        s:us       g
+  [FEHLT] Un             s:un       n
+  [FEHLT] Uuunnn.        s:un       g
+  [da ] Ma.            s:ma       n  ungeprueft
+  [da ] Mmmaaa.        s:ma       g  ungeprueft, Variante
+  [da ] Mo.            s:mo       n  ungeprueft
+  [da ] Mmmooo.        s:mo       g  ungeprueft, Variante
+  [da ] Mi.            s:mi       n  ungeprueft
+  [da ] Mmmiii.        s:mi       g  ungeprueft, Variante
+  [da ] Me.            s:me       n  ungeprueft
+  [da ] Mmmeee.        s:me       g  ungeprueft, Variante
+  [da ] Mu.            s:mu       n  ungeprueft
+  [da ] Mmmuuu.        s:mu       g  ungeprueft, Variante
+  [da ] La.            s:la       n  ungeprueft
+  [da ] Lllaaa.        s:la       g  ungeprueft, Variante
+  [da ] Lo.            s:lo       n  ungeprueft
+  [da ] Lllooo.        s:lo       g  ungeprueft, Variante
+  [da ] Li.            s:li       n  ungeprueft
+  [da ] Llliii.        s:li       g  ungeprueft, Variante
+  [da ] Le.            s:le       n  ungeprueft
+  [da ] Llleee.        s:le       g  ungeprueft, Variante
+  [da ] Lu.            s:lu       n  ungeprueft
+  [da ] Llluuu.        s:lu       g  ungeprueft, Variante
+  [da ] Sa.            s:sa       n  ungeprueft
+  [da ] Sssaaa.        s:sa       g  ungeprueft, Variante, Pegel +1.5 dB
+  [da ] So.            s:so       n  ungeprueft
+  [da ] Sssooo.        s:so       g  ungeprueft, Variante
+  [da ] Si.            s:si       n  ungeprueft
+  [da ] Sssiii.        s:si       g  ungeprueft, Variante
+  [da ] Se.            s:se       n  ungeprueft, Pegel +2 dB
+  [da ] Ssseee.        s:se       g  ungeprueft, Variante
+  [da ] Su.            s:su       n  ungeprueft
+  [da ] Sssuuu.        s:su       g  ungeprueft, Variante
+  [da ] Na.            s:na       n  ungeprueft
+  [da ] Nnnaaa.        s:na       g  ungeprueft, Variante
+  [da ] No.            s:no       n  ungeprueft
+  [da ] Nnnooo.        s:no       g  ungeprueft, Variante
+  [da ] Ni.            s:ni       n  ungeprueft, Pegel -1.5 dB
+  [da ] Nnniii.        s:ni       g  ungeprueft, Variante
+  [da ] Ne.            s:ne       n  ungeprueft
+  [da ] Nnneee.        s:ne       g  ungeprueft, Variante
+  [da ] Nu.            s:nu       n  ungeprueft
+  [da ] Nnnuuu.        s:nu       g  ungeprueft, Variante
+  [da ] Wo.            s:wo       n  ungeprueft
+  [TEILE] Ta.            s:ta       n
+  [TEILE] To.            s:to       n
+  [TEILE] Ti.            s:ti       n
+  [TEILE] Te.            s:te       n
+  [TEILE] Tu.            s:tu       n
+  [TEILE] Ha.            s:ha       n
+  [TEILE] Ho.            s:ho       n
+  [FEHLT] Hi.            s:hi       n
+  [FEHLT] He.            s:he       n
+  [TEILE] Hu.            s:hu       n
+  [TEILE] Pa.            s:pa       n
+  [TEILE] Po.            s:po       n
+  [TEILE] Pi.            s:pi       n
+  [TEILE] Pe.            s:pe       n
+  [FEHLT] Pu.            s:pu       n
+  [TEILE] Ka.            s:ka       n
+  [TEILE] Ko.            s:ko       n
+  [TEILE] Ki.            s:ki       n
+  [TEILE] Ke.            s:ke       n
+  [TEILE] Ku.            s:ku       n
+  [TEILE] Da.            s:da       n
+  [TEILE] Do.            s:do       n
+  [TEILE] Di.            s:di       n
+  [TEILE] De.            s:de       n
+  [da ] Du.            s:du       n  ungeprueft
+  [TEILE] Ga.            s:ga       n
+  [TEILE] Go.            s:go       n
+  [TEILE] Gi.            s:gi       n
+  [TEILE] Ge.            s:ge       n
+  [TEILE] Gu.            s:gu       n
+  [TEILE] Ba.            s:ba       n
+  [TEILE] Bo.            s:bo       n
+  [FEHLT] Bi.            s:bi       n
+  [TEILE] Be.            s:be       n
+  [FEHLT] Bu.            s:bu       n
+  [da ] Scha           s:scha     n  ungeprueft, Variante
+  [da ] Scho           s:scho     n  ungeprueft, Variante
+  [da ] Schi           s:schi     n  ungeprueft, Variante
+  [da ] Sche           s:sche     n  ungeprueft, Variante
+  [da ] Schu           s:schu     n  ungeprueft, Variante
+  [da ] Ommm           s:om       g  ungeprueft, Variante
+  [da ] Isss           s:is       g  ungeprueft, Variante
+  [da ] Ennn           s:en       g  ungeprueft, Variante
+  [da ] Ufff           s:uf       g  ungeprueft, Variante
+  [TEILE] Am.            s:am       n
+  [da ] An.            s:an       n  ungeprueft
+  [da ] Im.            s:im       n  ungeprueft, Pegel -2 dB
+  [da ] In.            s:in       n  ungeprueft, Pegel -1.5 dB
+  [TEILE] Um.            s:um       n
+  [da ] Es.            s:es       n  ungeprueft
+  [TEILE] En.            s:en       n
+  [TEILE] Em.            s:em       n
+  [TEILE] El.            s:el       n
+  [FEHLT] Al.            s:al       n
+  [FEHLT] As.            s:as       n
+  [FEHLT] Ol.            s:ol       n
+  [FEHLT] Om.            s:om       n
+  [FEHLT] Os.            s:os       n
+  [FEHLT] On.            s:on       n
+  [FEHLT] Il.            s:il       n
+  [FEHLT] Is.            s:is       n
+  [FEHLT] Ul.            s:ul       n
+  [FEHLT] Us.            s:us       n
+  [FEHLT] Un.            s:un       n
+
+== Teilverbindungen (Stopp-Laut + gedehnter Selbstlaut) ==
+  [da ] Taaa           s:ta       t  ungeprueft
+  [da ] Tooo           s:to       t  ungeprueft
+  [FEHLT] Tiii           s:ti       t
+  [FEHLT] Teee           s:te       t
+  [da ] Tuuu           s:tu       t  ungeprueft
+  [da ] Haaa           s:ha       t  ungeprueft
+  [da ] Hooo           s:ho       t  ungeprueft, Pegel -1.5 dB
+  [FEHLT] Hiii           s:hi       t
+  [FEHLT] Heee           s:he       t
+  [da ] Huuu           s:hu       t  ungeprueft
+  [da ] Paaa           s:pa       t  ungeprueft
+  [FEHLT] Pooo           s:po       t
+  [da ] Piii           s:pi       t  ungeprueft
+  [FEHLT] Peee           s:pe       t
+  [FEHLT] Puuu           s:pu       t
+  [da ] Kaaa           s:ka       t  ungeprueft
+  [FEHLT] Kooo           s:ko       t
+  [FEHLT] Kiii           s:ki       t
+  [FEHLT] Keee           s:ke       t
+  [da ] Kuuu           s:ku       t  ungeprueft, Pegel -1.5 dB
+  [FEHLT] Daaa           s:da       t
+  [da ] Dooo           s:do       t  ungeprueft
+  [da ] Diii           s:di       t  ungeprueft
+  [FEHLT] Deee           s:de       t
+  [FEHLT] Duuu           s:du       t
+  [FEHLT] Gaaa           s:ga       t
+  [FEHLT] Gooo           s:go       t
+  [FEHLT] Giii           s:gi       t
+  [FEHLT] Geee           s:ge       t
+  [da ] Guuu           s:gu       t  ungeprueft
+  [da ] Baaa           s:ba       t  ungeprueft
+  [FEHLT] Booo           s:bo       t
+  [FEHLT] Biii           s:bi       t
+  [FEHLT] Beee           s:be       t
+  [da ] Buuu           s:bu       t  ungeprueft
+  [da ] Maaa           s:ma       t  ungeprueft, Variante
+  [da ] Miii           s:mi       t  ungeprueft, Variante
+  [da ] Meee           s:me       t  ungeprueft, Variante
+  [da ] Muuu           s:mu       t  ungeprueft, Variante
+  [da ] Laaa           s:la       t  ungeprueft, Variante
+  [da ] Leee           s:le       t  ungeprueft, Variante
+  [da ] Luuu           s:lu       t  ungeprueft, Variante
+  [da ] Saaa           s:sa       t  ungeprueft, Variante
+  [da ] Sooo           s:so       t  ungeprueft, Variante
+  [da ] Naaa           s:na       t  ungeprueft, Variante
+  [da ] Fiii           s:fi       t  ungeprueft, Variante
+  [da ] Wooo           s:wo       t  ungeprueft, Variante
+  [da ] Raaa           s:ra       t  ungeprueft, Variante
+  [da ] Rooo           s:ro       t  ungeprueft, Variante
+  [da ] Schaaa         s:scha     t  ungeprueft, Variante
+  [da ] Schuuu         s:schu     t  ungeprueft, Variante
+
+== Gedehnte Wörter (Laut-Roboter 1b, Hilfe H3) ==
+  [da ] Mooond         w:mond     g  ungeprueft
+  [da ] Mooond.        w:mond     g  ungeprueft
+  [da ] Naaase         w:nase     g  ungeprueft
+  [da ] Naaase.        w:nase     g  ungeprueft
+  [da ] Sooofa         w:sofa     g  ungeprueft
+  [da ] Sooofa.        w:sofa     g  ungeprueft
+  [da ] Laaama         w:lama     g  ungeprueft
+  [da ] Laaama.        w:lama     g  ungeprueft
+  [da ] Rooose         w:rose     g  ungeprueft
+  [da ] Rooose.        w:rose     g  ungeprueft
+  [da ] Waaal          w:wal      g  ungeprueft
+  [da ] Waaal.         w:wal      g  ungeprueft
+  [da ] Mauuus         w:maus     g  ungeprueft
+  [da ] Mauuus.        w:maus     g  ungeprueft
+  [da ] Hauuus         w:haus     g  ungeprueft
+  [da ] Hauuus.        w:haus     g  ungeprueft
+  [da ] Haaase         w:hase     g  ungeprueft
+  [da ] Haaase.        w:hase     g  ungeprueft
+  [da ] Hooose         w:hose     g  ungeprueft
+  [da ] Hooose.        w:hose     g  ungeprueft, Pegel -1.5 dB
+  [da ] Huuut          w:hut      g  ungeprueft
+  [da ] Huuut.         w:hut      g  ungeprueft
+  [da ] Eiiis          w:eis      g  ungeprueft
+  [da ] Eiiis.         w:eis      g  ungeprueft
+  [da ] Reiiis         w:reis     g  ungeprueft
+  [da ] Reiiis.        w:reis     g  ungeprueft
+  [da ] Seiiife        w:seife    g  ungeprueft
+  [da ] Seiiife.       w:seife    g  ungeprueft
+  [da ] Luuupe         w:lupe     g  ungeprueft
+  [da ] Luuupe.        w:lupe     g  ungeprueft
+  [da ] Kiiiwi         w:kiwi     g  ungeprueft
+  [da ] Kiiiwi.        w:kiwi     g  ungeprueft
+  [da ] Dooose         w:dose     g  ungeprueft
+  [da ] Dooose.        w:dose     g  ungeprueft
+  [da ] Diiino         w:dino     g  ungeprueft
+  [da ] Diiino.        w:dino     g  ungeprueft
+  [da ] Buuus          w:bus      g  ungeprueft
+  [TEILE] Buuus.         w:bus      g
+  [da ] Schaaal        w:schal    g  ungeprueft
+  [da ] Schaaal.       w:schal    g  ungeprueft
+  [da ] Schaaaf        w:schaf    g  ungeprueft
+  [da ] Schaaaf.       w:schaf    g  ungeprueft
+  [FEHLT] Bieeene        w:biene    g
+  [FEHLT] Bieeene.       w:biene    g
+  [da ] Euuule         w:eule     g  ungeprueft
+  [da ] Euuule.        w:eule     g  ungeprueft
+  [da ] Bauuum         w:baum     g  ungeprueft
+  [da ] Bauuum.        w:baum     g  ungeprueft
+  [da ] Beiiin         w:bein     g  ungeprueft
+  [da ] Beiiin.        w:bein     g  ungeprueft
+  [da ] Fiiisch        w:fisch    g  ungeprueft
+  [TEILE] Fiiisch.       w:fisch    g
+  [da ] Saaalat        w:salat    g  ungeprueft
+  [TEILE] Saaalat.       w:salat    g
+  [da ] Maiiis         w:mais     g  ungeprueft
+  [da ] Maiiis.        w:mais     g  ungeprueft
+  [da ] Tooomate       w:tomate   g  ungeprueft
+  [da ] Kaaamel        w:kamel    g  ungeprueft
+  [da ] Raaakete       w:rakete   g  ungeprueft
+  [da ] Piiirat        w:pirat    g  ungeprueft
+  [da ] Eeente         w:ente     g  ungeprueft
+  [da ] Wooolke        w:wolke    g  ungeprueft
+  [da ] Tuuulpe        w:tulpe    g  ungeprueft
+  [da ] Kaaaktus       w:kaktus   g  ungeprueft
+  [da ] Baaanane       w:banane   g  ungeprueft
+  [da ] Paaanda        w:panda    g  ungeprueft
+  [da ] Taaasche       w:tasche   g  ungeprueft
+  [da ] Bluuume        w:blume    g  ungeprueft
+  [da ] Bluuume.       w:blume    g  ungeprueft
+  [da ] Brooot         w:brot     g  ungeprueft
+  [da ] Brooot.        w:brot     g  ungeprueft
+  [da ] Kraaan         w:kran     g  ungeprueft
+  [da ] Kraaan.        w:kran     g  ungeprueft
+  [da ] Krooone        w:krone    g  ungeprueft
+  [da ] Krooone.       w:krone    g  ungeprueft
+  [da ] Frooosch       w:frosch   g  ungeprueft
+  [da ] Miiilch        w:milch    g  ungeprueft
+  [da ] Keeeks         w:keks     g  ungeprueft
+  [da ] Keeeks.        w:keks     g  ungeprueft
+  [da ] Zeeebra        w:zebra    g  ungeprueft
+  [da ] Zeeelt         w:zelt     g  ungeprueft
+  [da ] Sooonne        w:sonne    g  ungeprueft
+  [da ] Baaall         w:ball     g  ungeprueft
+  [da ] Aaaffe         w:affe     g  ungeprueft
+  [da ] Taaasse        w:tasse    g  ungeprueft
+  [da ] Haaammer       w:hammer   g  ungeprueft
+  [da ] Kaaatze        w:katze    g  ungeprueft
+  [da ] Tiiiger        w:tiger    g  ungeprueft
+  [da ] Tiiiger.       w:tiger    g  ungeprueft
+  [da ] Iiigel         w:igel     g  ungeprueft
+  [da ] Iiigel.        w:igel     g  ungeprueft
+  [da ] Beeesen        w:besen    g  ungeprueft
+  [da ] Beeesen.       w:besen    g  ungeprueft
+  [da ] Biiiene        w:biene    g  ungeprueft
+  [da ] Biiiene.       w:biene    g  ungeprueft, Pegel -1.5 dB
+  [da ] Briiief        w:brief    g  ungeprueft
+  [da ] Briiief.       w:brief    g  ungeprueft
+  [da ] Ziiiege        w:ziege    g  ungeprueft
+  [da ] Ziiiege.       w:ziege    g  ungeprueft
+
+== Wörter ==
+  [da ] Wal            w:wal      n  ungeprueft
+  [da ] Wal.           w:wal      n  ungeprueft
+  [da ] Ananas         w:ananas   n  ungeprueft
+  [da ] Ananas.        w:ananas   n  ungeprueft
+  [da ] Omas           w:omas     n  ungeprueft
+  [TEILE] Omas.          w:omas     n
+  [FEHLT] Lamas          w:lamas    n
+  [FEHLT] Lamas.         w:lamas    n
+  [FEHLT] Sofas          w:sofas    n
+  [FEHLT] Sofas.         w:sofas    n
+  [FEHLT] Limos          w:limos    n
+  [FEHLT] Limos.         w:limos    n
+  [FEHLT] Ufos           w:ufos     n
+  [FEHLT] Ufos.          w:ufos     n
+  [FEHLT] Mamas          w:mamas    n
+  [FEHLT] Mamas.         w:mamas    n
+  [da ] Emil           w:emil     n  ungeprueft
+  [TEILE] Emil.          w:emil     n
+  [FEHLT] Roman          w:roman    n
+  [FEHLT] Roman.         w:roman    n
+  [FEHLT] Salim          w:salim    n
+  [FEHLT] Salim.         w:salim    n
+  [FEHLT] Olaf           w:olaf     n
+  [FEHLT] Olaf.          w:olaf     n
+  [FEHLT] Linus          w:linus    n
+  [FEHLT] Linus.         w:linus    n
+  [FEHLT] Rufus          w:rufus    n
+  [FEHLT] Rufus.         w:rufus    n
+  [FEHLT] Alan           w:alan     n
+  [FEHLT] Alan.          w:alan     n
+  [FEHLT] Anis           w:anis     n
+  [FEHLT] Anis.          w:anis     n
+  [da ] Elif           w:elif     n  ungeprueft
+  [TEILE] Elif.          w:elif     n
+  [FEHLT] Malin          w:malin    n
+  [FEHLT] Malin.         w:malin    n
+  [da ] Nun            w:nun      n  ungeprueft
+  [TEILE] Nun.           w:nun      n
+  [da ] Mal            w:mal      n  ungeprueft
+  [TEILE] Mal.           w:mal      n
+  [da ] Was            w:was      n  ungeprueft
+  [da ] Was.           w:was      n  ungeprueft
+  [da ] Man            w:man      n  ungeprueft
+  [TEILE] Man.           w:man      n
+  [da ] Mama           w:mama     n  ungeprueft
+  [da ] Mama.          w:mama     n  ungeprueft
+  [da ] Lama           w:lama     n  ungeprueft, Pegel -2 dB
+  [da ] Lama.          w:lama     n  ungeprueft
+  [da ] Oma            w:oma      n  ungeprueft
+  [da ] Oma.           w:oma      n  ungeprueft
+  [da ] Sofa           w:sofa     n  ungeprueft
+  [da ] Sofa.          w:sofa     n  ungeprueft
+  [da ] Ufo            w:ufo      n  ungeprueft
+  [da ] Ufo.           w:ufo      n  ungeprueft
+  [da ] Limo           w:limo     n  ungeprueft
+  [TEILE] Limo.          w:limo     n
+  [da ] Mofa           w:mofa     n  ungeprueft
+  [TEILE] Mofa.          w:mofa     n
+  [FEHLT] Mara           w:mara     n
+  [FEHLT] Mara.          w:mara     n
+  [FEHLT] Luna           w:luna     n
+  [FEHLT] Luna.          w:luna     n
+  [FEHLT] Sara           w:sara     n
+  [FEHLT] Sara.          w:sara     n
+  [FEHLT] Mimi           w:mimi     n
+  [FEHLT] Mimi.          w:mimi     n
+  [FEHLT] Uli            w:uli      n
+  [FEHLT] Uli.           w:uli      n
+  [FEHLT] Lola           w:lola     n
+  [FEHLT] Lola.          w:lola     n
+  [FEHLT] Lisa           w:lisa     n
+  [FEHLT] Lisa.          w:lisa     n
+  [FEHLT] Mona           w:mona     n
+  [FEHLT] Mona.          w:mona     n
+  [da ] Lena           w:lena     n  ungeprueft
+  [TEILE] Lena.          w:lena     n
+  [da ] Nora           w:nora     n  ungeprueft
+  [TEILE] Nora.          w:nora     n
+  [da ] Rosa           w:rosa     n  ungeprueft
+  [TEILE] Rosa.          w:rosa     n
+  [da ] Mila           w:mila     n  ungeprueft
+  [TEILE] Mila.          w:mila     n
+  [da ] Nina           w:nina     n  ungeprueft
+  [TEILE] Nina.          w:nina     n
+  [FEHLT] Nino           w:nino     n
+  [FEHLT] Nino.          w:nino     n
+  [FEHLT] Lilo           w:lilo     n
+  [FEHLT] Lilo.          w:lilo     n
+  [FEHLT] Momo           w:momo     n
+  [FEHLT] Momo.          w:momo     n
+  [da ] Ali            w:ali      n  ungeprueft
+  [TEILE] Ali.           w:ali      n
+  [FEHLT] Sina           w:sina     n
+  [FEHLT] Sina.          w:sina     n
+  [da ] Leni           w:leni     n  ungeprueft
+  [TEILE] Leni.          w:leni     n
+  [FEHLT] Fifi           w:fifi     n
+  [FEHLT] Fifi.          w:fifi     n
+  [FEHLT] Ina            w:ina      n
+  [FEHLT] Ina.           w:ina      n
+  [FEHLT] Susi           w:susi     n
+  [FEHLT] Susi.          w:susi     n
+  [FEHLT] Sami           w:sami     n
+  [FEHLT] Sami.          w:sami     n
+  [FEHLT] Romi           w:romi     n
+  [FEHLT] Romi.          w:romi     n
+  [da ] Nase           w:nase     n  ungeprueft
+  [da ] Nase.          w:nase     n  ungeprueft, Pegel -1.5 dB
+  [da ] Rose           w:rose     n  ungeprueft, Pegel -1.5 dB
+  [da ] Rose.          w:rose     n  ungeprueft
+  [da ] Wale           w:wale     n  ungeprueft
+  [TEILE] Wale.          w:wale     n
+  [FEHLT] Nele           w:nele     n
+  [FEHLT] Nele.          w:nele     n
+  [FEHLT] Ole            w:ole      n
+  [FEHLT] Ole.           w:ole      n
+  [FEHLT] Uwe            w:uwe      n
+  [FEHLT] Uwe.           w:uwe      n
+  [FEHLT] Lene           w:lene     n
+  [FEHLT] Lene.          w:lene     n
+  [FEHLT] Lore           w:lore     n
+  [FEHLT] Lore.          w:lore     n
+  [FEHLT] Lise           w:lise     n
+  [FEHLT] Lise.          w:lise     n
+  [FEHLT] Fine           w:fine     n
+  [FEHLT] Fine.          w:fine     n
+  [FEHLT] Mine           w:mine     n
+  [FEHLT] Mine.          w:mine     n
+  [FEHLT] Line           w:line     n
+  [FEHLT] Line.          w:line     n
+  [da ] Papa           w:papa     n  ungeprueft
+  [da ] Papa.          w:papa     n  ungeprueft
+  [da ] Opa            w:opa      n  ungeprueft
+  [da ] Opa.           w:opa      n  ungeprueft
+  [da ] Tomate         w:tomate   n  ungeprueft
+  [da ] Tomate.        w:tomate   n  ungeprueft
+  [da ] Hase           w:hase     n  ungeprueft
+  [da ] Hase.          w:hase     n  ungeprueft
+  [da ] Hose           w:hose     n  ungeprueft, Pegel -2 dB
+  [da ] Hose.          w:hose     n  ungeprueft, Pegel -2 dB
+  [da ] Hut            w:hut      n  ungeprueft, Pegel -1.5 dB
+  [da ] Hut.           w:hut      n  ungeprueft, Pegel -3 dB
+  [da ] Kamel          w:kamel    n  ungeprueft
+  [da ] Kamel.         w:kamel    n  ungeprueft
+  [da ] Lupe           w:lupe     n  ungeprueft, Pegel -1.5 dB
+  [da ] Lupe.          w:lupe     n  ungeprueft, Pegel -2 dB
+  [da ] Kanu           w:kanu     n  ungeprueft
+  [da ] Kanu.          w:kanu     n  ungeprueft
+  [da ] Kiwi           w:kiwi     n  ungeprueft, Pegel -1.5 dB
+  [da ] Kiwi.          w:kiwi     n  ungeprueft, Pegel -1.5 dB
+  [da ] Rakete         w:rakete   n  ungeprueft
+  [da ] Rakete.        w:rakete   n  ungeprueft
+  [da ] Salat          w:salat    n  ungeprueft
+  [da ] Salat.         w:salat    n  ungeprueft
+  [da ] Pirat          w:pirat    n  ungeprueft
+  [da ] Pirat.         w:pirat    n  ungeprueft
+  [da ] Kuli           w:kuli     n  ungeprueft
+  [TEILE] Kuli.          w:kuli     n
+  [da ] Ente           w:ente     n  ungeprueft
+  [da ] Ente.          w:ente     n  ungeprueft
+  [da ] Wolke          w:wolke    n  ungeprueft
+  [da ] Wolke.         w:wolke    n  ungeprueft
+  [da ] Palme          w:palme    n  ungeprueft
+  [da ] Palme.         w:palme    n  ungeprueft
+  [da ] Tulpe          w:tulpe    n  ungeprueft
+  [da ] Tulpe.         w:tulpe    n  ungeprueft
+  [da ] Maske          w:maske    n  ungeprueft
+  [TEILE] Maske.         w:maske    n
+  [da ] Kaktus         w:kaktus   n  ungeprueft
+  [da ] Kaktus.        w:kaktus   n  ungeprueft
+  [da ] Tom            w:tom      n  ungeprueft
+  [TEILE] Tom.           w:tom      n
+  [da ] Tim            w:tim      n  ungeprueft
+  [da ] Tim.           w:tim      n  ungeprueft
+  [FEHLT] Tina           w:tina     n
+  [FEHLT] Tina.          w:tina     n
+  [FEHLT] Kati           w:kati     n
+  [FEHLT] Kati.          w:kati     n
+  [FEHLT] Toni           w:toni     n
+  [FEHLT] Toni.          w:toni     n
+  [FEHLT] Kira           w:kira     n
+  [FEHLT] Kira.          w:kira     n
+  [FEHLT] Ute            w:ute      n
+  [FEHLT] Ute.           w:ute      n
+  [da ] Dose           w:dose     n  ungeprueft, Pegel -2 dB
+  [da ] Dose.          w:dose     n  ungeprueft, Pegel -2 dB
+  [da ] Dino           w:dino     n  ungeprueft, Pegel -1.5 dB
+  [da ] Dino.          w:dino     n  ungeprueft
+  [da ] Banane         w:banane   n  ungeprueft
+  [da ] Banane.        w:banane   n  ungeprueft
+  [da ] Bus            w:bus      n  ungeprueft
+  [da ] Bus.           w:bus      n  ungeprueft, Pegel -2.5 dB
+  [da ] Panda          w:panda    n  ungeprueft
+  [da ] Panda.         w:panda    n  ungeprueft
+  [FEHLT] Gabi           w:gabi     n
+  [FEHLT] Gabi.          w:gabi     n
+  [FEHLT] Bibi           w:bibi     n
+  [FEHLT] Bibi.          w:bibi     n
+  [da ] Ida            w:ida      n  ungeprueft
+  [TEILE] Ida.           w:ida      n
+  [FEHLT] Udo            w:udo      n
+  [FEHLT] Udo.           w:udo      n
+  [FEHLT] Dora           w:dora     n
+  [FEHLT] Dora.          w:dora     n
+  [FEHLT] Dana           w:dana     n
+  [FEHLT] Dana.          w:dana     n
+  [FEHLT] Boris          w:boris    n
+  [FEHLT] Boris.         w:boris    n
+  [da ] Ben            w:ben      n  ungeprueft
+  [da ] Ben.           w:ben      n  ungeprueft
+  [FEHLT] Edi            w:edi      n
+  [FEHLT] Edi.           w:edi      n
+  [da ] Eis            w:eis      n  ungeprueft
+  [da ] Eis.           w:eis      n  ungeprueft
+  [da ] Reis           w:reis     n  ungeprueft
+  [da ] Reis.          w:reis     n  ungeprueft
+  [da ] Bein           w:bein     n  ungeprueft
+  [da ] Bein.          w:bein     n  ungeprueft
+  [da ] Seife          w:seife    n  ungeprueft, Pegel -1.5 dB
+  [da ] Seife.         w:seife    n  ungeprueft
+  [da ] Maus           w:maus     n  ungeprueft
+  [da ] Maus.          w:maus     n  ungeprueft, Pegel -1.5 dB
+  [da ] Haus           w:haus     n  ungeprueft
+  [da ] Haus.          w:haus     n  ungeprueft
+  [da ] Auto           w:auto     n  ungeprueft
+  [da ] Auto.          w:auto     n  ungeprueft
+  [da ] Auge           w:auge     n  ungeprueft
+  [TEILE] Auge.          w:auge     n
+  [da ] Raupe          w:raupe    n  ungeprueft
+  [da ] Raupe.         w:raupe    n  ungeprueft
+  [da ] Taube          w:taube    n  ungeprueft
+  [da ] Taube.         w:taube    n  ungeprueft
+  [da ] Baum           w:baum     n  ungeprueft, Pegel -2.5 dB
+  [da ] Baum.          w:baum     n  ungeprueft, Pegel -3 dB
+  [da ] Schaf          w:schaf    n  ungeprueft
+  [da ] Schaf.         w:schaf    n  ungeprueft, Pegel +3 dB
+  [da ] Schal          w:schal    n  ungeprueft
+  [da ] Schal.         w:schal    n  ungeprueft
+  [da ] Schule         w:schule   n  ungeprueft
+  [da ] Schule.        w:schule   n  ungeprueft
+  [da ] Fisch          w:fisch    n  ungeprueft
+  [da ] Fisch.         w:fisch    n  ungeprueft
+  [da ] Tasche         w:tasche   n  ungeprueft
+  [da ] Tasche.        w:tasche   n  ungeprueft
+  [da ] Schere         w:schere   n  ungeprueft
+  [da ] Schere.        w:schere   n  ungeprueft
+  [da ] Biene          w:biene    n  ungeprueft, Pegel -2.5 dB
+  [da ] Biene.         w:biene    n  ungeprueft
+  [FEHLT] Liese          w:liese    n
+  [FEHLT] Liese.         w:liese    n
+  [da ] Die            w:die      n  ungeprueft
+  [da ] Die.           w:die      n  ungeprueft
+  [da ] Sie            w:sie      n  ungeprueft
+  [da ] Sie.           w:sie      n  ungeprueft
+  [da ] Wie            w:wie      n  ungeprueft
+  [da ] Wie.           w:wie      n  ungeprueft
+  [da ] Nie            w:nie      n  ungeprueft
+  [TEILE] Nie.           w:nie      n
+  [da ] Buch           w:buch     n  ungeprueft
+  [da ] Buch.          w:buch     n  ungeprueft
+  [da ] Ich            w:ich      n  ungeprueft
+  [da ] Ich.           w:ich      n  ungeprueft
+  [da ] Auch           w:auch     n  ungeprueft
+  [da ] Auch.          w:auch     n  ungeprueft
+  [da ] Nach           w:nach     n  ungeprueft
+  [TEILE] Nach.          w:nach     n
+  [da ] Mich           w:mich     n  ungeprueft
+  [TEILE] Mich.          w:mich     n
+  [da ] Dich           w:dich     n  ungeprueft
+  [TEILE] Dich.          w:dich     n
+  [da ] Sich           w:sich     n  ungeprueft
+  [TEILE] Sich.          w:sich     n
+  [da ] Eule           w:eule     n  ungeprueft, Pegel -2 dB
+  [da ] Eule.          w:eule     n  ungeprueft, Pegel -2 dB
+  [da ] Euro           w:euro     n  ungeprueft
+  [TEILE] Euro.          w:euro     n
+  [da ] Neu            w:neu      n  ungeprueft
+  [TEILE] Neu.           w:neu      n
+  [da ] Neun           w:neun     n  ungeprueft
+  [da ] Neun.          w:neun     n  ungeprueft
+  [da ] Heute          w:heute    n  ungeprueft
+  [da ] Heute.         w:heute    n  ungeprueft
+  [da ] Blume          w:blume    n  ungeprueft
+  [da ] Blume.         w:blume    n  ungeprueft
+  [da ] Brot           w:brot     n  ungeprueft
+  [da ] Brot.          w:brot     n  ungeprueft
+  [da ] Brief          w:brief    n  ungeprueft
+  [da ] Brief.         w:brief    n  ungeprueft
+  [da ] Krake          w:krake    n  ungeprueft
+  [da ] Krake.         w:krake    n  ungeprueft
+  [da ] Kran           w:kran     n  ungeprueft
+  [da ] Kran.          w:kran     n  ungeprueft
+  [da ] Krone          w:krone    n  ungeprueft
+  [da ] Krone.         w:krone    n  ungeprueft
+  [da ] Traube         w:traube   n  ungeprueft
+  [da ] Traube.        w:traube   n  ungeprueft
+  [da ] Drache         w:drache   n  ungeprueft
+  [TEILE] Drache.        w:drache   n
+  [da ] Flasche        w:flasche  n  ungeprueft
+  [da ] Flasche.       w:flasche  n  ungeprueft
+  [da ] Frosch         w:frosch   n  ungeprueft
+  [da ] Frosch.        w:frosch   n  ungeprueft
+  [da ] Wolf           w:wolf     n  ungeprueft
+  [da ] Wolf.          w:wolf     n  ungeprueft
+  [da ] Fleisch        w:fleisch  n  ungeprueft
+  [TEILE] Fleisch.       w:fleisch  n
+  [da ] Milch          w:milch    n  ungeprueft
+  [da ] Milch.         w:milch    n  ungeprueft
+  [da ] Saft           w:saft     n  ungeprueft
+  [da ] Saft.          w:saft     n  ungeprueft
+  [da ] Keks           w:keks     n  ungeprueft
+  [da ] Keks.          w:keks     n  ungeprueft
+  [da ] Frau           w:frau     n  ungeprueft
+  [da ] Frau.          w:frau     n  ungeprueft
+  [da ] Krokodil       w:krokodil n  ungeprueft
+  [da ] Krokodil.      w:krokodil n  ungeprueft
+  [da ] Mikrofon       w:mikrofon n  ungeprueft
+  [da ] Mikrofon.      w:mikrofon n  ungeprueft
+  [da ] Zebra          w:zebra    n  ungeprueft
+  [da ] Zebra.         w:zebra    n  ungeprueft
+  [da ] Zelt           w:zelt     n  ungeprueft
+  [da ] Zelt.          w:zelt     n  ungeprueft
+  [da ] Ziege          w:ziege    n  ungeprueft
+  [da ] Ziege.         w:ziege    n  ungeprueft
+  [da ] Zitrone        w:zitrone  n  ungeprueft
+  [da ] Zitrone.       w:zitrone  n  ungeprueft
+  [da ] Zwiebel        w:zwiebel  n  ungeprueft
+  [da ] Zwiebel.       w:zwiebel  n  ungeprueft
+  [da ] Jacke          w:jacke    n  ungeprueft
+  [da ] Jacke.         w:jacke    n  ungeprueft
+  [da ] Käse           w:käse     n  ungeprueft
+  [da ] Käse.          w:käse     n  ungeprueft
+  [da ] Löwe           w:löwe     n  ungeprueft
+  [da ] Löwe.          w:löwe     n  ungeprueft
+  [da ] Küken          w:küken    n  ungeprueft
+  [da ] Küken.         w:küken    n  ungeprueft
+  [da ] Fuß            w:fuß      n  ungeprueft
+  [da ] Fuß.           w:fuß      n  ungeprueft
+  [da ] Vogel          w:vogel    n  ungeprueft
+  [da ] Vogel.         w:vogel    n  ungeprueft
+  [da ] Pfau           w:pfau     n  ungeprueft
+  [da ] Pfau.          w:pfau     n  ungeprueft
+  [da ] Stift          w:stift    n  ungeprueft
+  [da ] Stift.         w:stift    n  ungeprueft
+  [da ] Spinne         w:spinne   n  ungeprueft
+  [da ] Spinne.        w:spinne   n  ungeprueft
+  [da ] Sonne          w:sonne    n  ungeprueft
+  [da ] Sonne.         w:sonne    n  ungeprueft
+  [da ] Ball           w:ball     n  ungeprueft
+  [da ] Ball.          w:ball     n  ungeprueft
+  [da ] Affe           w:affe     n  ungeprueft
+  [da ] Affe.          w:affe     n  ungeprueft
+  [da ] Tasse          w:tasse    n  ungeprueft
+  [da ] Tasse.         w:tasse    n  ungeprueft
+  [da ] Brille         w:brille   n  ungeprueft
+  [da ] Brille.        w:brille   n  ungeprueft
+  [da ] Hammer         w:hammer   n  ungeprueft
+  [da ] Hammer.        w:hammer   n  ungeprueft
+  [da ] Katze          w:katze    n  ungeprueft
+  [da ] Katze.         w:katze    n  ungeprueft
+  [da ] Schnecke       w:schnecke n  ungeprueft
+  [da ] Schnecke.      w:schnecke n  ungeprueft
+  [da ] Wecker         w:wecker   n  ungeprueft
+  [TEILE] Wecker.        w:wecker   n
+  [da ] Roboter        w:roboter  n  ungeprueft
+  [da ] Roboter.       w:roboter  n  ungeprueft
+  [da ] Tiger          w:tiger    n  ungeprueft
+  [da ] Tiger.         w:tiger    n  ungeprueft
+  [da ] Esel           w:esel     n  ungeprueft
+  [TEILE] Esel.          w:esel     n
+  [da ] Igel           w:igel     n  ungeprueft
+  [da ] Igel.          w:igel     n  ungeprueft
+  [da ] Löffel         w:löffel   n  ungeprueft
+  [da ] Löffel.        w:löffel   n  ungeprueft
+  [da ] Regen          w:regen    n  ungeprueft
+  [da ] Regen.         w:regen    n  ungeprueft
+  [da ] Besen          w:besen    n  ungeprueft
+  [da ] Besen.         w:besen    n  ungeprueft
+  [da ] Er             w:er       n  ungeprueft
+  [da ] Er.            w:er       n  ungeprueft
+  [da ] Wir            w:wir      n  ungeprueft
+  [da ] Wir.           w:wir      n  ungeprueft
+  [da ] Ist            w:ist      n  ungeprueft
+  [da ] Ist.           w:ist      n  ungeprueft
+  [da ] Und            w:und      n  ungeprueft
+  [da ] Und.           w:und      n  ungeprueft
+  [da ] Der            w:der      n  ungeprueft
+  [da ] Der.           w:der      n  ungeprueft
+  [da ] Das            w:das      n  ungeprueft
+  [da ] Das.           w:das      n  ungeprueft
+  [da ] Ein            w:ein      n  ungeprueft
+  [da ] Ein.           w:ein      n  ungeprueft
+  [da ] Eine           w:eine     n  ungeprueft
+  [da ] Eine.          w:eine     n  ungeprueft
+  [da ] Auf            w:auf      n  ungeprueft
+  [da ] Auf.           w:auf      n  ungeprueft
+  [da ] Mit            w:mit      n  ungeprueft
+  [da ] Mit.           w:mit      n  ungeprueft
+  [da ] Nicht          w:nicht    n  ungeprueft
+  [da ] Nicht.         w:nicht    n  ungeprueft
+  [da ] Ja             w:ja       n  ungeprueft
+  [da ] Ja.            w:ja       n  ungeprueft
+  [da ] Nein           w:nein     n  ungeprueft
+  [da ] Nein.          w:nein     n  ungeprueft
+  [da ] Bin            w:bin      n  ungeprueft
+  [TEILE] Bin.           w:bin      n
+  [da ] Hat            w:hat      n  ungeprueft
+  [da ] Hat.           w:hat      n  ungeprueft
+  [da ] Mais           w:mais     n  ungeprueft
+  [da ] Mais.          w:mais     n  ungeprueft
+  [da ] Mond           w:mond     n  ungeprueft, Pegel -1.5 dB
+  [da ] Mond.          w:mond     n  ungeprueft, Pegel -1.5 dB
+
+== Quatschwörter ==
+  [FEHLT] Lim            q:lim      n
+  [FEHLT] Lim.           q:lim      n
+  [FEHLT] Sul            q:sul      n
+  [FEHLT] Sul.           q:sul      n
+  [FEHLT] Nif            q:nif      n
+  [FEHLT] Nif.           q:nif      n
+  [FEHLT] Mif            q:mif      n
+  [FEHLT] Mif.           q:mif      n
+  [FEHLT] Fes            q:fes      n
+  [FEHLT] Fes.           q:fes      n
+  [FEHLT] Ras            q:ras      n
+  [FEHLT] Ras.           q:ras      n
+  [FEHLT] Wul            q:wul      n
+  [FEHLT] Wul.           q:wul      n
+  [FEHLT] Rof            q:rof      n
+  [FEHLT] Rof.           q:rof      n
+  [da ] Sen            q:sen      n  ungeprueft
+  [TEILE] Sen.           q:sen      n
+  [FEHLT] Lof            q:lof      n
+  [FEHLT] Lof.           q:lof      n
+  [FEHLT] Nef            q:nef      n
+  [FEHLT] Nef.           q:nef      n
+  [FEHLT] Fum            q:fum      n
+  [FEHLT] Fum.           q:fum      n
+  [FEHLT] Wus            q:wus      n
+  [FEHLT] Wus.           q:wus      n
+  [FEHLT] Nol            q:nol      n
+  [FEHLT] Nol.           q:nol      n
+  [FEHLT] Lumo           q:lumo     n
+  [FEHLT] Lumo.          q:lumo     n
+  [FEHLT] Nisa           q:nisa     n
+  [FEHLT] Nisa.          q:nisa     n
+  [FEHLT] Sulo           q:sulo     n
+  [FEHLT] Sulo.          q:sulo     n
+  [FEHLT] Molu           q:molu     n
+  [FEHLT] Molu.          q:molu     n
+  [FEHLT] Felu           q:felu     n
+  [FEHLT] Felu.          q:felu     n
+  [FEHLT] Rasu           q:rasu     n
+  [FEHLT] Rasu.          q:rasu     n
+  [FEHLT] Wela           q:wela     n
+  [FEHLT] Wela.          q:wela     n
+  [FEHLT] Fumo           q:fumo     n
+  [FEHLT] Fumo.          q:fumo     n
+  [FEHLT] Lenu           q:lenu     n
+  [FEHLT] Lenu.          q:lenu     n
+  [FEHLT] Nufa           q:nufa     n
+  [FEHLT] Nufa.          q:nufa     n
+  [FEHLT] Mulo           q:mulo     n
+  [FEHLT] Mulo.          q:mulo     n
+  [FEHLT] Silu           q:silu     n
+  [FEHLT] Silu.          q:silu     n
+  [FEHLT] Wafo           q:wafo     n
+  [FEHLT] Wafo.          q:wafo     n
+  [FEHLT] Rilu           q:rilu     n
+  [FEHLT] Rilu.          q:rilu     n
+  [FEHLT] Sefa           q:sefa     n
+  [FEHLT] Sefa.          q:sefa     n
+  [FEHLT] Lume           q:lume     n
+  [FEHLT] Lume.          q:lume     n
+  [FEHLT] Nise           q:nise     n
+  [FEHLT] Nise.          q:nise     n
+  [FEHLT] Sule           q:sule     n
+  [FEHLT] Sule.          q:sule     n
+  [FEHLT] Lufe           q:lufe     n
+  [FEHLT] Lufe.          q:lufe     n
+  [FEHLT] Fene           q:fene     n
+  [FEHLT] Fene.          q:fene     n
+  [FEHLT] Rafe           q:rafe     n
+  [FEHLT] Rafe.          q:rafe     n
+  [FEHLT] Wile           q:wile     n
+  [FEHLT] Wile.          q:wile     n
+  [FEHLT] Mile           q:mile     n
+  [FEHLT] Mile.          q:mile     n
+  [FEHLT] Tapu           q:tapu     n
+  [FEHLT] Tapu.          q:tapu     n
+  [FEHLT] Kito           q:kito     n
+  [FEHLT] Kito.          q:kito     n
+  [FEHLT] Hupa           q:hupa     n
+  [FEHLT] Hupa.          q:hupa     n
+  [FEHLT] Pata           q:pata     n
+  [FEHLT] Pata.          q:pata     n
+  [FEHLT] Kopu           q:kopu     n
+  [FEHLT] Kopu.          q:kopu     n
+  [FEHLT] Hita           q:hita     n
+  [FEHLT] Hita.          q:hita     n
+  [FEHLT] Puko           q:puko     n
+  [FEHLT] Puko.          q:puko     n
+  [FEHLT] Toki           q:toki     n
+  [FEHLT] Toki.          q:toki     n
+  [FEHLT] Pelu           q:pelu     n
+  [FEHLT] Pelu.          q:pelu     n
+  [FEHLT] Hamo           q:hamo     n
+  [FEHLT] Hamo.          q:hamo     n
+  [FEHLT] Tumi           q:tumi     n
+  [FEHLT] Tumi.          q:tumi     n
+  [FEHLT] Dola           q:dola     n
+  [FEHLT] Dola.          q:dola     n
+  [FEHLT] Gabo           q:gabo     n
+  [FEHLT] Gabo.          q:gabo     n
+  [FEHLT] Bimu           q:bimu     n
+  [FEHLT] Bimu.          q:bimu     n
+  [FEHLT] Dugi           q:dugi     n
+  [FEHLT] Dugi.          q:dugi     n
+  [FEHLT] Bado           q:bado     n
+  [FEHLT] Bado.          q:bado     n
+  [FEHLT] Bila           q:bila     n
+  [FEHLT] Bila.          q:bila     n
+  [FEHLT] Dumo           q:dumo     n
+  [FEHLT] Dumo.          q:dumo     n
+  [FEHLT] Bugi           q:bugi     n
+  [FEHLT] Bugi.          q:bugi     n
+  [FEHLT] Digu           q:digu     n
+  [FEHLT] Digu.          q:digu     n
+  [FEHLT] Schilo         q:schilo   n
+  [FEHLT] Schilo.        q:schilo   n
+  [FEHLT] Laumo          q:laumo    n
+  [FEHLT] Laumo.         q:laumo    n
+  [FEHLT] Feisa          q:feisa    n
+  [FEHLT] Feisa.         q:feisa    n
+  [FEHLT] Rausi          q:rausi    n
+  [FEHLT] Rausi.         q:rausi    n
+  [FEHLT] Schufa         q:schufa   n
+  [FEHLT] Schufa.        q:schufa   n
+  [FEHLT] Maschu         q:maschu   n
+  [FEHLT] Maschu.        q:maschu   n
+  [FEHLT] Leuna          q:leuna    n
+  [FEHLT] Leuna.         q:leuna    n
+  [FEHLT] Weisu          q:weisu    n
+  [FEHLT] Weisu.         q:weisu    n
+  [FEHLT] Brol           q:brol     n
+  [FEHLT] Brol.          q:brol     n
+  [FEHLT] Klum           q:klum     n
+  [FEHLT] Klum.          q:klum     n
+  [FEHLT] Trof           q:trof     n
+  [FEHLT] Trof.          q:trof     n
+  [FEHLT] Klef           q:klef     n
+  [FEHLT] Klef.          q:klef     n
+  [FEHLT] Plos           q:plos     n
+  [FEHLT] Plos.          q:plos     n
+  [FEHLT] Blif           q:blif     n
+  [FEHLT] Blif.          q:blif     n
+  [FEHLT] Fral           q:fral     n
+  [FEHLT] Fral.          q:fral     n
+  [FEHLT] Frul           q:frul     n
+  [FEHLT] Frul.          q:frul     n
+  [FEHLT] Trul           q:trul     n
+  [FEHLT] Trul.          q:trul     n
+
+== Sätze ==
+  [TEILE] Oma malt eine Rose. z:1        n
+  [TEILE] Oma malt eine Blume. z:2        n
+  [TEILE] Oma malt eine Wolke. z:3        n
+  [TEILE] Oma malt eine Tulpe. z:4        n
+  [TEILE] Mama kauft Brot. z:5        n
+  [TEILE] Mama kauft Milch. z:6        n
+  [TEILE] Mama kauft Saft. z:7        n
+  [TEILE] Mama kauft Eis. z:8        n
+  [da ] Das Auto ist rot. z:9        n  ungeprueft
+  [TEILE] Das Auto ist blau. z:10       n
+  [TEILE] Das Auto ist lila. z:11       n
+  [TEILE] Das Auto ist bunt. z:12       n
+  [TEILE] Papa kocht Reis. z:13       n
+  [TEILE] Papa kocht Fisch. z:14       n
+  [TEILE] Papa kocht Fleisch. z:15       n
+  [TEILE] Papa kocht Milch. z:16       n
+  [FEHLT] Uli hat ein Auto. z:17       n
+  [FEHLT] Uli hat ein Buch. z:18       n
+  [FEHLT] Uli hat ein Eis. z:19       n
+  [FEHLT] Uli hat ein Sofa. z:20       n
+  [TEILE] Der Hase ist im Haus. z:21       n
+  [TEILE] Der Hase ist im Auto. z:22       n
+  [TEILE] Der Hase ist im Kanu. z:23       n
+  [TEILE] Der Hase ist am Baum. z:24       n
+  [TEILE] Wo ist das Lama? z:25       n
+  [TEILE] Wo ist das Schaf? z:26       n
+  [TEILE] Wo ist das Kamel? z:27       n
+  [TEILE] Wo ist das Krokodil? z:28       n
+  [TEILE] Mila hat eine Tasche. z:29       n
+  [TEILE] Mila hat eine Krone. z:30       n
+  [TEILE] Mila hat eine Dose. z:31       n
+  [TEILE] Mila hat eine Lupe. z:32       n
+  [TEILE] Papa baut ein Haus. z:33       n
+  [TEILE] Papa baut ein Auto. z:34       n
+  [TEILE] Papa baut ein Kanu. z:35       n
+  [TEILE] Papa baut ein Ufo. z:36       n
+  [TEILE] Die Maus hat Eis. z:37       n
+  [TEILE] Die Maus hat Brot. z:38       n
+  [TEILE] Die Maus hat Saft. z:39       n
+  [TEILE] Die Maus hat Milch. z:40       n
+  [FEHLT] Wo ist Momo?   z:41       n
+  [TEILE] Das Lama lacht. z:42       n
+  [FEHLT] Lisa weint.    z:43       n
+  [TEILE] Tom lacht laut. z:44       n
+  [da ] Der Wal ist blau. z:45       n  ungeprueft
+  [TEILE] Nina liest ein Buch. z:46       n
+  [TEILE] Die Eule ist leise. z:47       n
+  [FEHLT] Mimi hat eine Maus. z:48       n
+  [TEILE] Der Frosch ist klein. z:49       n
+  [FEHLT] Uli holt Milch. z:50       n
+  [TEILE] Mama hilft Opa. z:51       n
+  [TEILE] Das Kamel ist alt. z:52       n
+  [TEILE] Die Rose ist rot. z:53       n
+  [TEILE] Die Oma ist lila.            n
+  [TEILE] Der Hase liest ein Buch.            n
+  [TEILE] Der Wal ist im Kanu.            n
+  [da ] Die Sonne ist heiß.            n  ungeprueft
+  [TEILE] Der Baum ist im Haus.            n
+  [da ] Das Eis ist kalt.            n  ungeprueft
+  [TEILE] Die Maus ist klein.            n
+  [TEILE] Das Lama ist blau.            n
+  [TEILE] Mama kocht Reis.            n
+  [TEILE] Das Haus ist im Ei.            n
+  [da ] Opa liest ein Buch.            n  ungeprueft
+  [TEILE] Das Eis ist heiß.            n
+
+== Benötigte Clips je Stufe ==
+  Hauptclips: Laute gedehnt (l), Silben normal (n), Wörter normal (n). Dazu: g = gedehnte Verbindung (Rutsche, Hilfe H3),
+  t = Teilverbindung (7a, 7b), gW = gedehntes Wort (Hilfe H3 ab 5a). Fehllisten stehen vollständig.
+  Stufe 1     4 von   4 vorhanden, 0 fehlen
+  Stufe 2     4 von   4 vorhanden, 0 fehlen | g 4 von 4
+  Stufe 3    15 von  15 vorhanden, 0 fehlen | g 15 von 15
+  Stufe 4a   20 von  20 vorhanden, 0 fehlen | g 20 von 20
+  Stufe 4b    9 von  20 vorhanden, 11 fehlen: s:al (Silbe), s:as (Silbe), s:ol (Silbe), s:om (Silbe), s:os (Silbe), s:on (Silbe), s:il (Silbe), s:is (Silbe), s:ul (Silbe), s:us (Silbe), s:un (Silbe) | g 3 von 20
+      g fehlt: s:am, s:an, s:im, s:in, s:um, s:es, s:em, s:el, s:al, s:as, s:ol, s:os, s:on, s:il, s:ul, s:us, s:un
+  Stufe 5a   14 von  46 vorhanden, 32 fehlen: w:mara (Wort), w:luna (Wort), w:sara (Wort), w:mimi (Wort), w:uli (Wort), w:lola (Wort), w:lisa (Wort), w:mona (Wort), w:nino (Wort), w:lilo (Wort), w:momo (Wort), w:sina (Wort), w:fifi (Wort), w:ina (Wort), w:susi (Wort), w:sami (Wort), w:romi (Wort), q:lumo (Quatschwort), q:nisa (Quatschwort), q:sulo (Quatschwort), q:molu (Quatschwort), q:felu (Quatschwort), q:rasu (Quatschwort), q:wela (Quatschwort), q:fumo (Quatschwort), q:lenu (Quatschwort), q:nufa (Quatschwort), q:mulo (Quatschwort), q:silu (Quatschwort), q:wafo (Quatschwort), q:rilu (Quatschwort), q:sefa (Quatschwort) | gW 2 von 2
+  Stufe 5b    3 von  20 vorhanden, 17 fehlen: w:nele (Wort), w:ole (Wort), w:uwe (Wort), w:lene (Wort), w:lore (Wort), w:lise (Wort), w:fine (Wort), w:mine (Wort), w:line (Wort), q:lume (Quatschwort), q:nise (Quatschwort), q:sule (Quatschwort), q:lufe (Quatschwort), q:fene (Quatschwort), q:rafe (Quatschwort), q:wile (Quatschwort), q:mile (Quatschwort) | gW 2 von 2
+  Stufe 6    18 von  44 vorhanden, 26 fehlen: w:lamas (Wort), w:sofas (Wort), w:limos (Wort), w:ufos (Wort), w:mamas (Wort), w:roman (Wort), w:salim (Wort), w:olaf (Wort), w:linus (Wort), w:rufus (Wort), w:alan (Wort), w:anis (Wort), w:malin (Wort), q:lim (Quatschwort), q:sul (Quatschwort), q:nif (Quatschwort), q:mif (Quatschwort), q:fes (Quatschwort), q:ras (Quatschwort), q:wul (Quatschwort), q:rof (Quatschwort), q:lof (Quatschwort), q:nef (Quatschwort), q:fum (Quatschwort), q:wus (Quatschwort), q:nol (Quatschwort) | gW 3 von 3
+  Stufe 7a   39 von  58 vorhanden, 19 fehlen: s:hi (Silbe), s:he (Silbe), s:pu (Silbe), w:tina (Wort), w:kati (Wort), w:toni (Wort), w:kira (Wort), w:ute (Wort), q:tapu (Quatschwort), q:kito (Quatschwort), q:hupa (Quatschwort), q:pata (Quatschwort), q:kopu (Quatschwort), q:hita (Quatschwort), q:puko (Quatschwort), q:toki (Quatschwort), q:pelu (Quatschwort), q:hamo (Quatschwort), q:tumi (Quatschwort) | t 10 von 20, gW 14 von 14
+      t fehlt: s:ti, s:te, s:hi, s:he, s:po, s:pu, s:pe, s:ko, s:ki, s:ke
+  Stufe 7b   20 von  38 vorhanden, 18 fehlen: s:bi (Silbe), s:bu (Silbe), w:gabi (Wort), w:bibi (Wort), w:udo (Wort), w:dora (Wort), w:dana (Wort), w:boris (Wort), w:edi (Wort), q:dola (Quatschwort), q:gabo (Quatschwort), q:bimu (Quatschwort), q:dugi (Quatschwort), q:bado (Quatschwort), q:bila (Quatschwort), q:dumo (Quatschwort), q:bugi (Quatschwort), q:digu (Quatschwort) | t 5 von 15, gW 5 von 5
+      t fehlt: s:da, s:du, s:de, s:ga, s:go, s:gi, s:ge, s:bo, s:bi, s:be
+  Stufe 8a   34 von  43 vorhanden, 9 fehlen: w:liese (Wort), q:schilo (Quatschwort), q:laumo (Quatschwort), q:feisa (Quatschwort), q:rausi (Quatschwort), q:schufa (Quatschwort), q:maschu (Quatschwort), q:leuna (Quatschwort), q:weisu (Quatschwort) | gW 13 von 13
+  Stufe 8b   18 von  27 vorhanden, 9 fehlen: q:brol (Quatschwort), q:klum (Quatschwort), q:trof (Quatschwort), q:klef (Quatschwort), q:plos (Quatschwort), q:blif (Quatschwort), q:fral (Quatschwort), q:frul (Quatschwort), q:trul (Quatschwort) | gW 8 von 8
+  Stufe 9    59 von  59 vorhanden, 0 fehlen | gW 12 von 12
+  Stufe 10    2 von  53 vorhanden, 51 fehlen: z:1 (Satz), z:2 (Satz), z:3 (Satz), z:4 (Satz), z:5 (Satz), z:6 (Satz), z:7 (Satz), z:8 (Satz), z:10 (Satz), z:11 (Satz), z:12 (Satz), z:13 (Satz), z:14 (Satz), z:15 (Satz), z:16 (Satz), z:17 (Satz), z:18 (Satz), z:19 (Satz), z:20 (Satz), z:21 (Satz), z:22 (Satz), z:23 (Satz), z:24 (Satz), z:25 (Satz), z:26 (Satz), z:27 (Satz), z:28 (Satz), z:29 (Satz), z:30 (Satz), z:31 (Satz), z:32 (Satz), z:33 (Satz), z:34 (Satz), z:35 (Satz), z:36 (Satz), z:37 (Satz), z:38 (Satz), z:39 (Satz), z:40 (Satz), z:41 (Satz), z:42 (Satz), z:43 (Satz), z:44 (Satz), z:46 (Satz), z:47 (Satz), z:48 (Satz), z:49 (Satz), z:50 (Satz), z:51 (Satz), z:52 (Satz), z:53 (Satz)
+
+== Anleitungssätze: vorhandene Aufnahmen, die sich wiederverwenden lassen ==
+  (Wunschliste und kurze Anleitungs- und Lobsätze aus tests/voice-required.json, jeweils als ganze Aufnahme. App-Sätze stammen aus anderen Spielen:
+   ob einer zur Lese-Treppe passt, entscheidet die Durchsicht von Hand.)
+  [ganz Wunsch] Hör gut zu.
+  [ganz Wunsch] Hör gut zu!
+  [ganz Wunsch] Hör genau hin.
+  [ganz Wunsch] Schau genau hin.
+  [ganz Wunsch] Probier es noch einmal.
+  [ganz Wunsch] Welche Silbe ist das?
+  [ganz Wunsch] Welches Wort ist das?
+  [ganz Wunsch] Welches Bild passt?
+  [ganz Wunsch] Tippe auf das passende Bild.
+  [ganz Wunsch] Super!
+  [ganz Wunsch] Toll!
+  [ganz Wunsch] Prima!
+  [ganz Wunsch] Sehr gut!
+  [ganz Wunsch] Gut gemacht!
+  [ganz Wunsch] Richtig!
+  [ganz Wunsch] Fast!
+  [ganz App] Hör genau auf den ersten Laut.
+  [ganz App] Hör genau auf den zweiten Laut.
+  [ganz App] Hör mal genau.
+  [ganz App] Super zusammengeschoben!
+  [ganz App] Lies den Anfang genau.
+  [ganz App] Lies weiter.
+  [ganz App] Lies das letzte Wort genau.
+  [ganz App] Lies noch einmal in der Geschichte nach.
+  [ganz App] Tipp auf die leuchtende Tonne.
+  [ganz App] Richtig! Das ist genau eins.
+  [ganz App] Tippe dazu auf das Geld unten.
+  [ganz App] Tippe zuerst eine Zahl.
+  [ganz App] Tippe zuerst Punkte an.
+  [ganz App] Tippe auf eine Nummer.
+  [ganz App] Super! Jetzt geht es weiter.
+  [ganz App] Nochmal spielen? Dann tipp auf die Pfeile.
+  [ganz App] Tippe auf den grünen Haken.
+  nur aus Teilen zusammensetzbar: Lies laut! | Lies mit! | Lies das Wort! | Lies die Silbe! | Sprich mir nach. | Sprich mit! | Zieh den Finger nach unten. | Noch einmal! | Noch einmal. | Versuch es noch einmal. | Komm, wir üben! | Wir lesen zusammen. | Was hörst du? | Welcher Laut ist das? | Tippe auf das richtige Bild. | Wo ist das Wort? | Mach mit! | Das war richtig! | Das hast du toll gemacht! | Das war schwer. | Jetzt bist du dran. | Jetzt lese ich. | Ich lese vor. | Das gibt es nicht. | Ist das Wort echt? | Fertig gelesen? | Bist du fertig? | Das reicht für heute. | Bis morgen! | Hör zu: Mmmaaa. | Zieh die Laute zusammen. | Zusammen sprechen wir die Silbe.
+  fehlen (Kandidaten für AP10): Fahr mit dem Finger unter den Buchstaben entlang. | Fahr mit dem Finger die Rutsche entlang. | Los geht's! | Weiter geht's! | Das ist ein Quatschwort.

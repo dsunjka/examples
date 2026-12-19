@@ -2148,7 +2148,7 @@
      der Zustand der Lesekarten (Karte, GROSS/wie im Buch, Ton) lebt nur in dieser Sitzung.
      Texte: js/data/lesen-daten.js (LT.lesenDaten).
      ------------------------------------------------------------------ */
-  const lesenUi = { i: 0, upper: true, sound: false, fit: null };
+  const lesenUi = { i: 0, upper: true, sound: false, fit: null, hoer: false };
   window.addEventListener('resize', () => { if (lesenUi.fit) lesenUi.fit(); });
 
   /** Darf die Karte jetzt die natürliche Stimme abspielen? (Gerätestimme gibt es hier in keinem Fall.) */
@@ -2168,6 +2168,12 @@
   function renderLesen(body) {
     const D = LT.lesenDaten;
     if (!D) return;
+    // Hörprobe der Laut-Aufnahmen (AP4, js/core/hoerprobe.js): eigene Seite im selben Tab; Zurück führt hierher
+    if (lesenUi.hoer && LT.hoerprobe && LT.laut) {
+      lesenUi.hoer = false;
+      LT.hoerprobe.mount(body, { onClose: () => A.showParents('lesen') });
+      return;
+    }
     const jump = (node) => () => {
       if (!node || !node.scrollIntoView) return;
       const tabs = document.querySelector('.parents .tabs'); // klebt die Tab-Leiste oben, nicht darunter landen
@@ -2181,6 +2187,7 @@
       el('p', 'Hilfen für Erwachsene, wenn ein Kind Buchstaben kennt und das Lesen beginnt. Alles auf dieser Seite wird gelesen, nicht vorgelesen. Es gibt keinen Lernstand und keine Wertung.')
     );
     body.appendChild(intro);
+    if (LT.hoerprobe && LT.laut) body.appendChild(LT.hoerprobe.card(() => { lesenUi.hoer = true; A.showParents('lesen'); }));
 
     // Leitfaden (Abschnitt 8) als kurze Karten; die erste ist die wichtigste
     const guideHead = el('h2.p-group-head', 'Leitfaden');
