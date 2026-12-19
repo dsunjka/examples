@@ -19,7 +19,7 @@
              3. → Flo liest die Silben vor und zeigt das passende Bild.
    - Wörter über ctx.item (Schlüssel = Wort, z. B. „Oma“).
    - Nach der richtigen Antwort wird das Wort silbisch vorgelesen (O – ma. Oma!).
-   - Stufen: 1 kurze Wörter aus M A L O I E U S R N T H (2 Bilder)
+   - Stufen: 1 kurze Wörter aus M A L O I E U S R N T H (3 Bilder: Ziel + 2 Ablenker)
              → 2 kurze Wörter, dazu B D F G K P W (3 Bilder)
              → 3 zwei- und dreisilbige Wörter (3 Bilder)
              → 4 umgekehrt: Bild → richtiges Wort unter ähnlichen (MAUS/HAUS/LAUS)
@@ -192,7 +192,7 @@
     const pool = WORDS[level];
     const target = ctx.item(letterPool(ctx, pool, (w) => [w.plain]) || targetPool(pool), (w) => w.say, { avoid: 6 });
     // Knobel-Aufgabe auf Stufe 3 (Stufe 4 ist eine andere Aufgabenart): ein Bild mehr
-    const nDis = level === 1 ? 1 : level === 3 && ctx.flow > 0 && ctx.level === 3 ? 3 : 2;
+    const nDis = level === 1 ? 2 : level === 3 && ctx.flow > 0 && ctx.level === 3 ? 3 : 2;
     const others = pickDistractors(target, pool, nDis);
     const multi = target.t.includes('-');
     // Wort-Einführung ganz am Anfang (kein await davor): Bildnamen aller Auswahlbilder in gemischter
@@ -295,7 +295,7 @@
       skill: 'Erstes Lesen (Silbenmethode)',
       goal: 'Ihr Kind erliest selbstständig kurze, lauttreue Wörter in Großbuchstaben und ordnet ihnen ein Bild zu. Die Silben sind abwechselnd blau und rot gefärbt und mit Silbenbögen markiert – so fällt das Zusammenschleifen leichter. Das Wort wird vor der Antwort bewusst nicht vorgelesen; erst nach Fehlversuchen liest Flo die Silben vor.',
       levels: [
-        'Kurze Wörter nur aus den ersten Buchstaben M A L O I E U S R N T H (OMA, LAMA, NASE, ESEL, HUT …) – 2 Bilder',
+        'Kurze Wörter nur aus den ersten Buchstaben M A L O I E U S R N T H (OMA, LAMA, NASE, ESEL, HUT …) – 3 Bilder',
         'Kurze Wörter mit weiteren Buchstaben (OPA, SOFA, IGEL, BUS, DINO …) – 3 Bilder',
         'Zwei- und dreisilbige Wörter (TOMATE, BANANE, RAKETE, KROKODIL …) – 3 Bilder',
         'Umgekehrt: Zum Bild das richtige Wort unter ähnlichen finden (MAUS/HAUS/LAUS)',

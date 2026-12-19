@@ -19,8 +19,9 @@
           Buchstabennamen. Flo schiebt die Karten zusammen und dehnt die Silbe
           („Mmmaaa.“); das Kind wählt die gehörte Silbe unter drei gesprochenen
           („Ma“, „Mo“, „La“ – eine unterscheidet sich im Selbstlaut, eine im
-          Mitlaut). Knobel-Aufgabe (ab der 3. Aufgabe bei flow > 0): Flo spielt nur
-          die beiden Laute – das Kind schiebt sie selbst zusammen. Nur Dauerlaute
+          Mitlaut). Knobel-Aufgabe (ab der 3. Aufgabe bei flow > 0): Flo spielt gar nichts
+          vorab, nicht einmal die Einzellaute – das Kind liest die zusammengerückten Karten
+          selbst (Karten bleiben antippbar: Laut auf Antippen); die Auflösung folgt nach der Wahl. Nur Dauerlaute
           M L S N und die Selbstlaute A O I E U (Pakete MAOL, SIEU, RNTH);
           T und H (Stopp-/Hauchlaut) lassen sich nicht dehnen und fehlen hier.
           R fehlt vorerst: ein sauberes, gedehntes „rrr“ ließ sich mit der Stimme
@@ -481,7 +482,10 @@
   async function blendTask(ctx) {
     const pool = blendPool(ctx);
     const t = ctx.item(pool, (x) => x.key, { avoid: Math.min(4, pool.length - 1) });
-    // Knobel-Aufgabe: Flo dehnt die Silbe NICHT vor – das Kind schiebt selbst zusammen
+    // Knobel-Aufgabe: Flo spielt weder die Einzellaute noch die gedehnte Silbe vorab. Das Kind sieht die
+    // zwei Buchstaben (schon zusammengerückt) und liest die Silbe selbst; die Karten bleiben antippbar
+    // (Laut auf Antippen, z. B. als Hilfe). Gewählt wird danach unter gesprochenen Silben, die Auflösung
+    // („Mmmaaa. Ma.“) kommt wie immer erst nach der Wahl.
     const self = ctx.flow > 0 && ctx.index >= 2;
     const cardC = soundCard(ctx, t.c);
     const cardV = soundCard(ctx, t.v);
@@ -494,21 +498,24 @@
       await ctx.say('Jeder Buchstabe hat einen Laut. Tippe auf die Karten und hör gut zu!');
       if (!ctx.active) return;
     }
-    // die beiden Laute nacheinander (Karte leuchtet mit)
-    for (const [card, L] of [[cardC, t.c], [cardV, t.v]]) {
-      card.classList.add('on');
-      await ctx.say(soundOf(L));
-      card.classList.remove('on');
-      if (!ctx.active) return;
-      await ctx.sleep(200);
-    }
-    // zusammenschieben
-    row.classList.add('joined');
-    await ctx.sleep(450);
-    if (!ctx.active) return;
     if (self) {
+      row.classList.add('joined', 'self');
+      await ctx.sleep(300);
+      if (!ctx.active) return;
       await ctx.instruct('Jetzt schiebst du die Laute zusammen! Welche Silbe ist das?');
     } else {
+      // die beiden Laute nacheinander (Karte leuchtet mit)
+      for (const [card, L] of [[cardC, t.c], [cardV, t.v]]) {
+        card.classList.add('on');
+        await ctx.say(soundOf(L));
+        card.classList.remove('on');
+        if (!ctx.active) return;
+        await ctx.sleep(200);
+      }
+      // zusammenschieben
+      row.classList.add('joined');
+      await ctx.sleep(450);
+      if (!ctx.active) return;
       await ctx.say('Jetzt schiebe ich die Laute zusammen.');
       if (!ctx.active) return;
       row.classList.add('on');
@@ -517,6 +524,7 @@
       if (!ctx.active) return;
       await ctx.instruct('Welche Silbe hast du gehört?');
     }
+    if (!ctx.active) return;
 
     // Ablenker: einer mit anderem Selbstlaut (Ma → Mo), einer mit anderem Mitlaut (Ma → La)
     const otherV = U.pick(t.vows.filter((v) => v !== t.v));
@@ -542,7 +550,8 @@
       explain: (item) => (item.x.v !== t.v
         ? `Hör genau auf den zweiten Laut. ${soundOf(t.v)}`
         : `Hör genau auf den ersten Laut. ${soundOf(t.c)}`),
-      hintSay: 'Sprich die Laute leise nach und schieb sie zusammen.',
+      // Knobel-Aufgabe: nichts wurde vorgesprochen, der Hinweis schickt auf die antippbaren Karten (Satz ist ganz aufgenommen)
+      hintSay: self ? 'Tippe auf die Karten und hör gut zu!' : 'Sprich die Laute leise nach und schieb sie zusammen.',
       modelSay: `Hör mal genau. ${blend}`,
       praise: false,
       correctSay: () => S2.proc(ctx, `Richtig! ${blend}`, `Super zusammengeschoben! ${blend}`),
@@ -568,7 +577,7 @@
         'Groß- und Kleinbuchstaben einander zuordnen (M ↔ m)',
         'Anlaut hören: „Mit welchem Buchstaben fängt Mond an?“ (Hilfe über die Anlauttabelle)',
         'Der eigene Name (Lücke füllen, sofern im Elternbereich eingetragen) im Wechsel mit leicht verwechselbaren Buchstaben (b/d/p/q, M/W, E/F …) inklusive Formtipps',
-        'Silben bauen: Zwei Buchstabenkarten (M + A) klingen als gedehnte Laute („mmm“, „aaa“), Flo schiebt sie zusammen („mmmaaa – Ma“) – welche Silbe war das? Nur Laute, die sich dehnen lassen (M, L, S, N und A, O, I, E, U)',
+        'Silben bauen: Zwei Buchstabenkarten (M + A) klingen als gedehnte Laute („mmm“, „aaa“), Flo schiebt sie zusammen („mmmaaa – Ma“) – welche Silbe war das? Nur Laute, die sich dehnen lassen (M, L, S, N und A, O, I, E, U). Knobel-Aufgabe (nach mehreren Treffern): Flo spielt vorab nichts mehr vor, Ihr Kind liest die zusammengerückten Buchstaben selbst (die Karten bleiben antippbar), danach wählt es und Flo löst auf',
       ],
       tip: 'Gehen Sie auf Buchstabenjagd: Welche Buchstaben aus dem Namen Ihres Kindes finden Sie auf Schildern, Verpackungen oder Nummernschildern? Sprechen Sie dabei den Laut („mmm wie Maus“) statt des Buchstabennamens.',
     },

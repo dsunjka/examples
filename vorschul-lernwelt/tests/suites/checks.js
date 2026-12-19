@@ -978,7 +978,7 @@ function layoutJobs() {
         await check('Startseite', () => LT.app.showHome());
         for (const a of LT.areas) await check('Insel ' + a.id, () => LT.app.showArea(a.id));
         await check('Album', () => LT.app.showAlbum());
-        for (const t of ['overview', 'progress', 'settings', 'didactics', 'help']) await check('Eltern ' + t, () => LT.app.showParents(t));
+        for (const t of ['overview', 'progress', 'lesen', 'settings', 'didactics', 'help']) await check('Eltern ' + t, () => LT.app.showParents(t));
         if (LT.reise) { await check('Reise Teil 1', () => LT.reise.show()); await check('Reise Teil 2', () => LT.reise.show({ journey: 'schule' })); }
         for (const id of LT.gameOrder) {
           await check('Spiel ' + id, async () => { LT.test.start(id, 1); await wait(250); });
@@ -2648,6 +2648,10 @@ module.exports = {
       ['klasse4', { name: 'english-layout4', run: (env) => require('./english')('layout4')(env, { boot }) }],
       ['klasse4', { name: 'english-layout5', run: (env) => require('./english')('layout5')(env, { boot }) }],
       ['klasse4', { name: 'english-layout6', run: (env) => require('./english')('layout6')(env, { boot }) }],
+      ['layout', { name: 'lesen-eltern', run: (env) => require('./lesen')('eltern')(env, { boot }) }],
+      ['layout', { name: 'lesen-layout', run: (env) => require('./lesen')('layout')(env, { boot }) }],
+      ['games', { name: 'lesen-buchstaben', run: (env) => require('./lesen')('buchstaben')(env, { boot }) }],
+      ['games', { name: 'lesen-erstes', run: (env) => require('./lesen')('erstes')(env, { boot }) }],
       ['embed', { name: 'embed', run: embed }],
       ['voice', { name: 'voice', run: voice }],
       ['3d', { name: '3d', run: threeD }],

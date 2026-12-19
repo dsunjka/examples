@@ -1,0 +1,57 @@
+/* ==========================================================================
+   Elternbereich, Tab „Lesen lernen“ (js/app.js renderLesen, Texte js/data/lesen-daten.js)
+   Lesekarten: sehr große Schrift (Andika, wie die App sie für Erstleser nutzt), eine Karte
+   pro Bildschirm mit großen Zurück-/Weiter-Tasten. Nichts ragt seitlich heraus.
+   ========================================================================== */
+.parents .lesen-guide.first { border: 2px solid #c9d3f0; background: linear-gradient(180deg, #fff, #f7f9ff); }
+.parents .lesen-guide h3, .parents .lesen-cards h3, .parents .lesen-limits h3, .parents .lesen-ask h3, .parents .lesen-intro h3 { margin-top: 0; overflow-wrap: anywhere; }
+.parents .lesen-guide ul, .parents .lesen-guide ol, .parents .lesen-limits ul { padding-left: 22px; margin: 8px 0; }
+.parents .lesen-guide li, .parents .lesen-limits li { margin: 6px 0; }
+.parents .lesen-steps { display: grid; gap: 8px; margin: 10px 0; }
+.parents .lesen-step { display: flex; flex-direction: column; gap: 2px; padding: 10px 12px; border-radius: 12px; background: #f3f5fb; }
+.parents .lesen-step b { font-size: 15px; }
+.parents .lesen-step span { font-size: 16px; line-height: 1.5; }
+.parents .lesen-jumps { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 12px; }
+.parents .lesen-jumps .p-btn { min-height: 44px; }
+
+.parents .lesen-toolbar { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin: 12px 0; }
+.parents .lesen-segs { display: inline-flex; border-radius: 999px; background: #eef0f7; padding: 4px; gap: 4px; }
+.parents .lesen-seg { appearance: none; border: 0; cursor: pointer; font-family: inherit; font-size: 16px; font-weight: 700; min-height: 44px; padding: 8px 18px; border-radius: 999px; background: transparent; color: var(--ink); }
+.parents .lesen-seg[aria-pressed="true"] { background: var(--ink); color: #fff; }
+.parents .lesen-sound { background: #eef0f7; }
+.parents .lesen-sound[aria-pressed="true"] { background: #1f7a4d; color: #fff; }
+
+.parents .lesen-stage { display: flex; flex-direction: column; align-items: center; gap: 6px; }
+.parents .lesen-kind { font-size: 14px; font-weight: 600; color: var(--ink-soft); text-transform: uppercase; letter-spacing: .05em; }
+.parents .lesen-face {
+  width: 100%; box-sizing: border-box; display: flex; align-items: center; justify-content: center;
+  min-height: clamp(170px, 30vh, 340px); padding: 12px; border-radius: 24px; background: #fff;
+  border: 3px solid #d7ddf0; box-shadow: 0 4px 0 #d7ddf0; overflow: hidden; user-select: none; -webkit-user-select: none;
+}
+.parents .lesen-face.hearable { cursor: pointer; border-color: #1f7a4d; box-shadow: 0 4px 0 #1f7a4d; }
+.parents .lesen-face.hearable:focus-visible { outline: 3px solid #4a90e2; outline-offset: 3px; }
+.parents .lesen-face.on { background: #effaf3; }
+.parents .lesen-text {
+  font-family: var(--font); font-weight: 700; color: var(--ink); line-height: 1.1; white-space: nowrap;
+  font-size: min(22vw, 200px); letter-spacing: 0.02em; max-width: 100%;
+}
+.parents .lesen-navrow { display: flex; align-items: stretch; gap: 10px; margin-top: 12px; }
+.parents .lesen-count { flex: 0 0 auto; align-self: center; font-size: 15px; color: var(--ink-soft); min-width: 64px; text-align: center; }
+.parents .lesen-nav { flex: 1 1 0; appearance: none; border: 0; cursor: pointer; font-family: inherit; font-size: 20px; font-weight: 700; min-height: 64px; border-radius: 18px; background: var(--ink); color: #fff; box-shadow: 0 4px 0 rgba(0, 0, 0, .25); }
+.parents .lesen-nav:active:not(:disabled) { transform: translateY(2px); box-shadow: 0 2px 0 rgba(0, 0, 0, .25); }
+.parents .lesen-nav:disabled { opacity: .35; cursor: default; box-shadow: none; }
+
+.parents .lesen-asks { display: grid; gap: 10px; margin: 12px 0; }
+.parents .lesen-ask-row { padding: 10px 12px; border-radius: 12px; background: #f3f5fb; }
+.parents .lesen-ask-row p { margin: 0; }
+.parents .lesen-ask-row .lesen-who { margin-top: 6px; color: var(--ink-soft); }
+
+@media (max-width: 520px) {
+  .parents .lesen-seg { padding: 8px 14px; font-size: 15px; }
+  .parents .lesen-nav { font-size: 18px; }
+}
+
+/* Handy: die klebende Tab-Leiste (mehrere Zeilen) soll auf dieser Seite nicht ein Viertel des Bildschirms verdecken */
+@media (max-width: 520px) {
+  .parents:has(.lesen-cards) .tabs { position: static; }
+}
