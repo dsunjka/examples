@@ -7,11 +7,12 @@ const zeitKurz = (t) => new Date(t).toLocaleTimeString('de-DE', { hour: '2-digit
 const tagKurz = (tag) => { try { return new Date(tag + 'T12:00:00').toLocaleDateString('de-DE', { weekday: 'short', day: 'numeric', month: 'long' }); } catch (e) { return tag; } };
 const ELTERN_TABS = [['texte', '✍️ Texte'], ['protokoll', '📋 Protokoll'], ['aufgaben', '🔍 Aufgaben nachprüfen']];
 
-function elternSteuerung(p, id) {
+function elternSteuerung(p, id, hinweisFeld = false) {
   const c = (p.elternCheck || {})[id] || {};
   const knopf = (feld, w, text) => `<button type="button" class="knopf knopf-klein ${c[feld] === w ? '' : 'knopf-zweit'}" data-act="eltern-${feld}" data-id="${esc(id)}" data-pid="${esc(p.id)}" data-w="${w}" aria-pressed="${c[feld] === w}">${text}</button>`;
   return `<div class="eltern-steuerung">
     <div class="zeile">${knopf('s', 'ok', '✓ Geprüft, passt')}${knopf('s', 'besprechen', '🔸 Besprechen')}</div>
+    ${hinweisFeld ? `<div class="feld"><label for="eh-${esc(id)}">Hinweis an das Kind (erscheint bei der Aufgabe, wenn es sie wiederholt)</label><input type="text" id="eh-${esc(id)}" class="notiz-feld" maxlength="300" data-act="eltern-hinweis" data-id="${esc(id)}" data-pid="${esc(p.id)}" value="${esc(c.hinweis || '')}" placeholder="z. B. Lies die Aufgabe noch einmal genau – was wird gefragt?"></div>` : ''}
     <div class="feld"><label for="en-${esc(id)}">Notiz der Eltern (nur für Erwachsene sichtbar)</label><textarea id="en-${esc(id)}" class="notiz-feld" rows="2" maxlength="1000" data-act="eltern-notiz" data-id="${esc(id)}" data-pid="${esc(p.id)}" placeholder="z. B. Satzanfänge üben, „Stimme“ mit Doppelkonsonant …">${esc(c.notiz || '')}</textarea></div></div>`;
 }
 function elternPunkteSteuerung(p, id) {
@@ -67,23 +68,30 @@ function elternAufgabenTab(p, param) {
   const f = (param && param.f) || 'fehler', n = (param && param.n) || 30;
   let ids = Object.keys(p.items || {}).filter((id) => REG.items[id] && p.items[id].v > 0);
   const gesamt = ids.length;
-  if (f === 'fehler') ids = ids.filter((id) => p.items[id].x > 0 || p.items[id].l === 'f' || p.items[id].l === 't');
+  if (f === 'fehler') { const pf = new Set(Object.values(p.protokoll || {}).flat().filter((x) => x.i && (x.e === 'falsch' || x.e === 'teil' || x.e === 'loesung')).map((x) => x.i)); ids = ids.filter((id) => p.items[id].x > 0 || p.items[id].l === 'f' || p.items[id].l === 't' || pf.has(id) || (p.elternCheck || {})[id]); }
   else if (f === 'offen') ids = ids.filter((id) => !(p.elternCheck || {})[id]);
   ids.sort((a, b) => (p.items[b].x - p.items[a].x) || (p.items[b].z - p.items[a].z));
   const chip = (k, t) => `<button type="button" class="kat-chip" data-act="eltern-tab" data-tab="aufgaben" data-f="${k}" data-pid="${esc(p.id)}" aria-pressed="${f === k}">${t}</button>`;
   const ereignisse = {};
   for (const tag of Object.keys(p.protokoll || {}).sort().reverse()) for (const x of p.protokoll[tag].slice().reverse()) if (x.i && (x.e === 'ok' || x.e === 'teil' || x.e === 'falsch') && (ereignisse[x.i] = ereignisse[x.i] || []).length < 4) ereignisse[x.i].push(x);
+  /** Was hat das Kind seit dem Hinweis der Eltern getan? */
+  const wiederholt = (p, id, c) => {
+    if (!c || !(c.hinweis || c.s === 'besprechen')) return '';
+    const ev = Object.values(p.protokoll || {}).flat().filter((x) => x.i === id && x.t > (c.datum || 0) && ['ok', 'teil', 'falsch'].includes(x.e));
+    return `<p class="klein"><b>Seit Ihrem Hinweis:</b> ${ev.length ? `${plural(ev.length, 'Versuch', 'Versuche')}, zuletzt ${EV_NAME[ev[ev.length - 1].e]}` : 'noch nicht wiederholt'}</p>`;
+  };
   const karte = (id) => {
     const it = REG.items[id].it, r = p.items[id], g = REG.gruppen[REG.items[id].gruppe];
     const ev = (ereignisse[id] || []).map((x) => `<li class="proto-ev ev-${x.e}"><span class="proto-zeit">${esc(datumLesbar(x.t))} ${zeitKurz(x.t)}</span><span class="proto-art">${esc(EV_NAME[x.e])}</span><span class="proto-text">${x.a ? `<i>${esc(kuerzen(x.a, 200))}</i>` : ''}</span></li>`).join('');
     const c = (p.elternCheck || {})[id];
-    return `<details class="karte eltern-aufgabe"><summary><b>${esc(kuerzen(it.frage, 100))}</b> <span class="klein leise">· ${r.x}× falsch, ${r.ok}× richtig${c && c.s ? ' · ' + (c.s === 'ok' ? '✓ geprüft' : '🔸 besprechen') : ''}</span></summary>
+    return `<details class="karte eltern-aufgabe" data-id="${esc(id)}"><summary><b>${esc(kuerzen(it.frage, 100))}</b> <span class="klein leise">· ${r.x}× falsch, ${r.ok}× richtig${c && c.s ? ' · ' + (c.s === 'ok' ? '✓ geprüft' : '🔸 besprechen') : ''}</span></summary>
       <div style="display:grid;gap:10px;margin-top:10px"><p class="klein leise">${esc(MODUL[REG.items[id].modul].titel)}${g ? ' · ' + esc(g.titel) : ''} · Typ: ${esc(TYP_NAME[it.typ] || it.typ)}</p>
       <p><b>Aufgabe:</b> ${esc(aufgabeLesbar(it))}</p>
       <p><b>Richtig ist:</b> ${esc(it.typ === 'freitext' ? '(Freitext – siehe Tab „Texte“)' : loesungLesbar(it))}</p>
       <p class="klein"><b>Erklärung:</b> ${esc(ohneMarkup(it.erklaerung))}</p>
       ${ev ? `<div><b class="klein">Letzte Antworten Ihres Kindes</b><ul class="proto-liste">${ev}</ul></div>` : '<p class="klein leise">Keine Antworttexte protokolliert (die Aufgabe wurde vor dem Protokoll gelöst).</p>'}
-      ${elternSteuerung(p, id)}</div></details>`;
+      ${wiederholt(p, id, c)}
+      ${elternSteuerung(p, id, true)}</div></details>`;
   };
   return `<p class="klein leise">Hier sehen Sie zu jeder bearbeiteten Aufgabe die Frage, die Antworten Ihres Kindes und die richtige Lösung – und können sie selbst abhaken oder zum Besprechen markieren.</p>
     <div class="zeile" role="group" aria-label="Filter">${chip('fehler', 'Mit Fehlern')}${chip('offen', 'Noch nicht von mir geprüft')}${chip('alle', `Alle bearbeiteten (${gesamt})`)}</div>

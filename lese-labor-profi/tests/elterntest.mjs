@@ -217,6 +217,30 @@ try {
   check(p.runden[FT_ID].length === 2 && p.runden[FT_ID][1].von === 'eltern' && !p.runden[FT_ID][1].freigegeben, 'Eigene Anmerkung der Eltern legt keine neue Runde an');
   check(a.fehlerliste.length === 0, 'JS-Fehler (Überarbeiten): ' + a.fehlerliste.join(' | '));
 
+  console.log('• Hinweis der Eltern bei normaler Aufgabe → Kind wiederholt → Eltern sehen das Ergebnis');
+  await a.click('[data-act="eltern-tab"][data-tab="aufgaben"]');
+  await a.click(`.eltern-aufgabe[data-id="${falschAntwort}"] summary`);
+  await a.fill(`#eh-${falschAntwort}`, 'Lies die Frage noch einmal ganz genau!'); await a.press(`#eh-${falschAntwort}`, 'Tab');
+  await a.click(`.eltern-aufgabe[data-id="${falschAntwort}"] [data-act="eltern-s"][data-w="besprechen"]`);
+  await a.waitForTimeout(400);
+  p = await profil(a);
+  check(p.elternCheck[falschAntwort].hinweis && p.elternCheck[falschAntwort].s === 'besprechen', 'Hinweis/Besprechen nicht gespeichert');
+  await a.click('.kopf [data-nav="start"]');
+  check((await a.textContent('.rueckmeldung-band >> nth=0')).includes('zum Wiederholen markiert') || (await a.$$eval('.rueckmeldung-band', (e) => e.map((x) => x.textContent).join('|'))).includes('zum Wiederholen markiert'), 'Banner für markierte Aufgaben fehlt');
+  await a.click('[data-act="training-ids"]');
+  check(await a.isVisible('.eltern-hinweis') && (await a.textContent('.eltern-hinweis')).includes('Lies die Frage noch einmal'), 'Hinweis der Eltern erscheint nicht bei der Aufgabe');
+  const itW = await aktuellesItem(a);
+  check(itW && itW.id === falschAntwort, 'Falsche Aufgabe in der Wiederholung');
+  await beantworte(a, itW, true); await a.click('[data-act="s-pruefen"]'); await a.waitForTimeout(500);
+  p = await profil(a);
+  check(Object.values(p.protokoll).flat().some((x) => x.i === falschAntwort && x.e === 'ok' && /Hinweis der Eltern/.test(x.k || '')), 'Wiederholung nicht als solche protokolliert');
+  await a.click('[data-act="s-beenden"]'); if (await a.isVisible('.dialog')) await a.click('.dialog [data-dlg="1"]');
+  await elternOeffnen(a);
+  await a.click('.eltern-einstieg [data-tab="aufgaben"]');
+  await a.click(`.eltern-aufgabe[data-id="${falschAntwort}"] summary`);
+  check((await a.textContent(`.eltern-aufgabe[data-id="${falschAntwort}"]`)).includes('Seit Ihrem Hinweis: 1 Versuch'), 'Eltern sehen die Wiederholung nicht');
+  check(a.fehlerliste.length === 0, 'JS-Fehler (Hinweise): ' + a.fehlerliste.join(' | '));
+
   console.log('• Markdown-Export für einen Claude-Chat (ohne Konto)');
   const b = await seite(false);
   await profilAnlegen(b, 'Testkind');

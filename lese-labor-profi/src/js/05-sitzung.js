@@ -176,6 +176,8 @@ function zeichneAufgabe() {
       ${loesungZeigen ? `<p>${rich(it.erklaerung)}</p>` : ''}
       ${loesungZeigen && pkt ? `<p class="klein leise">+${plural(pkt, 'Laborpunkt', 'Laborpunkte')}</p>` : ''}</div>`;
   }
+  const eh = !pruef ? elternHinweisFuer(id) : '';
+  const ehBox = eh ? `<div class="eltern-hinweis" role="note"><b>💬 Hinweis von deinen Eltern:</b><span>${esc(eh)}</span></div>` : (!pruef && ((P().elternCheck || {})[id] || {}).s === 'besprechen' ? '<div class="eltern-hinweis" role="note"><b>💬 Deine Eltern möchten diese Aufgabe mit dir besprechen.</b></div>' : '');
   const tipp = !pruef && SITZ.tipp[id] && it.tipp ? `<div class="tipp-box" role="note"><b>Tipp:</b><span>${rich(it.tipp)}</span></div>` : '';
   const leer = antwortStand(it, a) === 'leer';
   const letzte = SITZ.index === SITZ.ids.length - 1;
@@ -202,7 +204,7 @@ function zeichneAufgabe() {
       ${it.vorgabe ? `<p class="frage-vorgabe">${rich(it.vorgabe)}</p>` : ''}
       <p class="hinweis-typ">${esc(TYP_HINWEIS[it.typ] || '')}</p>
       <div class="antwort" id="antwort">${renderAntwortflaeche(it, a, SITZ.perms[id], loesungZeigen ? 'loesung' : 'edit', SITZ.ui, gesperrt)}</div>
-      ${tipp}${rm}
+      ${ehBox}${tipp}${rm}
       <div class="aktionen">${aktionen}</div>
     </article>`;
   if (erg && phase === 'fertig') { /* bereits gefeiert */ }
@@ -279,7 +281,7 @@ function pruefen() {
   const v = (SITZ.versuche[id] = (SITZ.versuche[id] || 0) + 1);
   if (v === 1) SITZ.erste[id] = erg.status;
   SITZ._letzteErg = { id, erg };
-  logAufgabe(id, erg.status === 'richtig' ? 'ok' : erg.status === 'teilweise' ? 'teil' : 'falsch', { n: v, a: antwortLesbar(it, a) });
+  logAufgabe(id, erg.status === 'richtig' ? 'ok' : erg.status === 'teilweise' ? 'teil' : 'falsch', { n: v, a: antwortLesbar(it, a), ...(elternHinweisFuer(id) ? { k: 'Wiederholung nach Hinweis der Eltern' } : {}) });
   if (it.typ === 'freitext') mappeNotiere(id, a, erg, erg.status === 'richtig' ? 'richtig' : 'versucht');
   if (erg.status === 'richtig') {
     const sauber = v === 1 && !SITZ.tipp[id];

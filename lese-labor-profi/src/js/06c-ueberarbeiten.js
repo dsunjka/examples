@@ -4,9 +4,9 @@ const anVon = (a) => (a.von === 'claude' ? AN_AUS_CLAUDE : AN_AUS_ELTERN);
 
 /** Hinweis-Band auf Start, Schreib-Labor und Schreibauftrag, solange Rückmeldungen offen sind. */
 function rueckmeldungBanner(nurId = null) {
-  const p = P(); if (!p || !p.runden) return '';
+  const p = P(); if (!p) return '';
   const z = [];
-  for (const [id, rs] of Object.entries(p.runden)) {
+  for (const [id, rs] of Object.entries(p.runden || {})) {
     if (nurId && id !== nurId) continue;
     const r = rs.filter((x) => x.freigegeben && !x.fertig).pop(), info = r && textInfo(p, id);
     if (!r || !info) continue;
@@ -14,9 +14,18 @@ function rueckmeldungBanner(nurId = null) {
     z.push(`<div class="banner rueckmeldung-band" role="status"><span>💬 <b>Neue Rückmeldung</b> zu „${esc(info.titel)}“: ${n ? plural(n, 'Hinweis wartet', 'Hinweise warten') : 'alles bearbeitet'} auf dich.</span>
       <span class="zeile" style="margin-left:auto"><button type="button" class="knopf knopf-klein" data-act="ue-start" data-id="${esc(id)}">Überarbeiten</button></span></div>`);
   }
-  return z.join('');
+  return (nurId ? '' : elternAufgabenBanner()) + z.join('');
 }
 
+/** Hinweis der Eltern zu einer normalen Aufgabe (nur wenn gesetzt). */
+function elternHinweisFuer(id) { const p = P(), c = p && p.elternCheck && p.elternCheck[id]; return c && c.hinweis ? c.hinweis : ''; }
+/** Band „Aufgaben von den Eltern“: markierte Aufgaben, die noch nicht richtig wiederholt wurden. */
+function elternAufgabenBanner() {
+  const p = P(); if (!p || !p.elternCheck) return '';
+  const offen = Object.entries(p.elternCheck).filter(([id, c]) => REG.items[id] && REG.items[id].it.typ !== 'freitext' && (c.s === 'besprechen' || c.hinweis) && !Object.values(p.protokoll || {}).flat().some((x) => x.i === id && x.e === 'ok' && x.t > (c.datum || 0)));
+  if (!offen.length) return '';
+  return `<div class="banner rueckmeldung-band" role="status"><span>💬 Deine Eltern haben dir <b>${plural(offen.length, 'Aufgabe', 'Aufgaben')}</b> zum Wiederholen markiert.</span><span class="zeile" style="margin-left:auto"><button type="button" class="knopf knopf-klein" data-act="training-ids" data-ids="${offen.map(([id]) => esc(id)).join(',')}" data-titel="Von den Eltern markiert">Wiederholen</button></span></div>`;
+}
 function anLegende(anm) {
   const arten = [...new Set(anm.map((a) => a.art))];
   return `<div class="an-legende" aria-label="Farben">${arten.map((k) => `<span class="an-chip an-${k}">${AN_ARTEN[k].sym} ${esc(AN_ARTEN[k].name)}</span>`).join('')}</div>`;

@@ -1177,3 +1177,5 @@ mark.an.sel { outline: 3px solid #fff; box-shadow: 0 0 14px rgba(255, 255, 255, 
 .etikett-warn { background: rgba(255, 179, 71, .25); }
 ins { background: rgba(80, 220, 160, .30); text-decoration: none; border-radius: 4px; }
 del { background: rgba(255, 90, 110, .25); border-radius: 4px; }
+.eltern-hinweis { display: grid; gap: 4px; padding: 10px 12px; border-radius: 12px; border: 2px solid #50dca0; background: rgba(80, 220, 160, .12); margin: 8px 0; }
+.eltern-hinweis { display: grid; gap: 4px; padding: 10px 12px; border-radius: 12px; border: 2px solid #50dca0; background: rgba(80, 220, 160, .12); margin: 8px 0; }

@@ -116,6 +116,7 @@ function bereinigeProfil(p, { mitLaufend = false } = {}) {
     if (c.s === 'ok' || c.s === 'besprechen') o.s = c.s;
     if (c.p === 0 || c.p === 1 || c.p === 2) o.p = c.p;
     if (c.notiz) o.notiz = kurztext(c.notiz, 1000);
+    if (c.hinweis) o.hinweis = kurztext(c.hinweis, 300);
     n.elternCheck[id] = o;
   }
   n.runden = {};
@@ -294,8 +295,9 @@ function gesamtStand(p = P()) {
 }
 function fehlerKiste(p = P()) {
   if (!p) return [];
-  return Object.keys(p.items).filter((id) => REG.items[id] && ['f', 't', 'h'].includes(p.items[id].l))
-    .sort((a, b) => (p.items[a].z || 0) - (p.items[b].z || 0));
+  const bespr = (id) => !!(p.elternCheck && p.elternCheck[id] && p.elternCheck[id].s === 'besprechen');
+  return Object.keys(p.items).filter((id) => REG.items[id] && (['f', 't', 'h'].includes(p.items[id].l) || bespr(id)))
+    .sort((a, b) => (bespr(b) - bespr(a)) || (p.items[a].z || 0) - (p.items[b].z || 0));
 }
 function faelligeWiederholungen(p = P()) {
   if (!p) return [];

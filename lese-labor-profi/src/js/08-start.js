@@ -225,6 +225,7 @@ document.addEventListener('click', async (ev) => {
 document.addEventListener('change', (ev) => {
   const el = ev.target;
   if (!(el instanceof Element)) return;
+  if (el.matches('[data-act="eltern-hinweis"]')) { elternSetze(el.dataset.id, 'hinweis', el.value, el.dataset.pid); toast('Hinweis gespeichert.'); return; }
   if (el.matches('[data-act="eltern-an-text"]')) { elternRundeAendern(el.dataset, 'an', el.value); return; }
   if (el.matches('[data-act="eltern-gesamt"]')) { elternRundeAendern(el.dataset, 'gesamt', el.value); return; }
   if (el.matches('[data-act="eltern-notiz"]')) { elternSetze(el.dataset.id, 'notiz', el.value, el.dataset.pid); toast('Notiz gespeichert.'); return; }

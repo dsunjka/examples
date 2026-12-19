@@ -134,9 +134,9 @@ function elternSetze(id, feld, wert, pid) {
   const p = DB.profile[pid] || P(); if (!p || !ID_OK.test(id)) return;
   if (!istObj(p.elternCheck)) p.elternCheck = {};
   const c = p.elternCheck[id] || (p.elternCheck[id] = {});
-  if (feld === 'notiz') c.notiz = kurztext(wert, 1000); else if (feld === 's') c.s = c.s === wert ? undefined : wert; else if (feld === 'p') c.p = c.p === wert ? undefined : wert;
+  if (feld === 'notiz') c.notiz = kurztext(wert, 1000); else if (feld === 'hinweis') c.hinweis = kurztext(wert, 300); else if (feld === 's') c.s = c.s === wert ? undefined : wert; else if (feld === 'p') c.p = c.p === wert ? undefined : wert;
   c.datum = Date.now();
-  if (c.s === undefined && c.p === undefined && !c.notiz) delete p.elternCheck[id];
+  if (c.s === undefined && c.p === undefined && !c.notiz && !c.hinweis) delete p.elternCheck[id];
   speichern(true);
 }
 

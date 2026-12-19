@@ -1196,6 +1196,8 @@ mark.an.sel { outline: 3px solid #fff; box-shadow: 0 0 14px rgba(255, 255, 255, 
 .etikett-warn { background: rgba(255, 179, 71, .25); }
 ins { background: rgba(80, 220, 160, .30); text-decoration: none; border-radius: 4px; }
 del { background: rgba(255, 90, 110, .25); border-radius: 4px; }
+.eltern-hinweis { display: grid; gap: 4px; padding: 10px 12px; border-radius: 12px; border: 2px solid #50dca0; background: rgba(80, 220, 160, .12); margin: 8px 0; }
+.eltern-hinweis { display: grid; gap: 4px; padding: 10px 12px; border-radius: 12px; border: 2px solid #50dca0; background: rgba(80, 220, 160, .12); margin: 8px 0; }
 
 </style>
 </head>
@@ -1470,6 +1472,7 @@ function bereinigeProfil(p, { mitLaufend = false } = {}) {
     if (c.s === 'ok' || c.s === 'besprechen') o.s = c.s;
     if (c.p === 0 || c.p === 1 || c.p === 2) o.p = c.p;
     if (c.notiz) o.notiz = kurztext(c.notiz, 1000);
+    if (c.hinweis) o.hinweis = kurztext(c.hinweis, 300);
     n.elternCheck[id] = o;
   }
   n.runden = {};
@@ -1648,8 +1651,9 @@ function gesamtStand(p = P()) {
 }
 function fehlerKiste(p = P()) {
   if (!p) return [];
-  return Object.keys(p.items).filter((id) => REG.items[id] && ['f', 't', 'h'].includes(p.items[id].l))
-    .sort((a, b) => (p.items[a].z || 0) - (p.items[b].z || 0));
+  const bespr = (id) => !!(p.elternCheck && p.elternCheck[id] && p.elternCheck[id].s === 'besprechen');
+  return Object.keys(p.items).filter((id) => REG.items[id] && (['f', 't', 'h'].includes(p.items[id].l) || bespr(id)))
+    .sort((a, b) => (bespr(b) - bespr(a)) || (p.items[a].z || 0) - (p.items[b].z || 0));
 }
 function faelligeWiederholungen(p = P()) {
   if (!p) return [];
@@ -1907,9 +1911,9 @@ function elternSetze(id, feld, wert, pid) {
   const p = DB.profile[pid] || P(); if (!p || !ID_OK.test(id)) return;
   if (!istObj(p.elternCheck)) p.elternCheck = {};
   const c = p.elternCheck[id] || (p.elternCheck[id] = {});
-  if (feld === 'notiz') c.notiz = kurztext(wert, 1000); else if (feld === 's') c.s = c.s === wert ? undefined : wert; else if (feld === 'p') c.p = c.p === wert ? undefined : wert;
+  if (feld === 'notiz') c.notiz = kurztext(wert, 1000); else if (feld === 'hinweis') c.hinweis = kurztext(wert, 300); else if (feld === 's') c.s = c.s === wert ? undefined : wert; else if (feld === 'p') c.p = c.p === wert ? undefined : wert;
   c.datum = Date.now();
-  if (c.s === undefined && c.p === undefined && !c.notiz) delete p.elternCheck[id];
+  if (c.s === undefined && c.p === undefined && !c.notiz && !c.hinweis) delete p.elternCheck[id];
   speichern(true);
 }
 
@@ -3110,6 +3114,8 @@ function zeichneAufgabe() {
       ${loesungZeigen ? `<p>${rich(it.erklaerung)}</p>` : ''}
       ${loesungZeigen && pkt ? `<p class="klein leise">+${plural(pkt, 'Laborpunkt', 'Laborpunkte')}</p>` : ''}</div>`;
   }
+  const eh = !pruef ? elternHinweisFuer(id) : '';
+  const ehBox = eh ? `<div class="eltern-hinweis" role="note"><b>💬 Hinweis von deinen Eltern:</b><span>${esc(eh)}</span></div>` : (!pruef && ((P().elternCheck || {})[id] || {}).s === 'besprechen' ? '<div class="eltern-hinweis" role="note"><b>💬 Deine Eltern möchten diese Aufgabe mit dir besprechen.</b></div>' : '');
   const tipp = !pruef && SITZ.tipp[id] && it.tipp ? `<div class="tipp-box" role="note"><b>Tipp:</b><span>${rich(it.tipp)}</span></div>` : '';
   const leer = antwortStand(it, a) === 'leer';
   const letzte = SITZ.index === SITZ.ids.length - 1;
@@ -3136,7 +3142,7 @@ function zeichneAufgabe() {
       ${it.vorgabe ? `<p class="frage-vorgabe">${rich(it.vorgabe)}</p>` : ''}
       <p class="hinweis-typ">${esc(TYP_HINWEIS[it.typ] || '')}</p>
       <div class="antwort" id="antwort">${renderAntwortflaeche(it, a, SITZ.perms[id], loesungZeigen ? 'loesung' : 'edit', SITZ.ui, gesperrt)}</div>
-      ${tipp}${rm}
+      ${ehBox}${tipp}${rm}
       <div class="aktionen">${aktionen}</div>
     </article>`;
   if (erg && phase === 'fertig') { /* bereits gefeiert */ }
@@ -3213,7 +3219,7 @@ function pruefen() {
   const v = (SITZ.versuche[id] = (SITZ.versuche[id] || 0) + 1);
   if (v === 1) SITZ.erste[id] = erg.status;
   SITZ._letzteErg = { id, erg };
-  logAufgabe(id, erg.status === 'richtig' ? 'ok' : erg.status === 'teilweise' ? 'teil' : 'falsch', { n: v, a: antwortLesbar(it, a) });
+  logAufgabe(id, erg.status === 'richtig' ? 'ok' : erg.status === 'teilweise' ? 'teil' : 'falsch', { n: v, a: antwortLesbar(it, a), ...(elternHinweisFuer(id) ? { k: 'Wiederholung nach Hinweis der Eltern' } : {}) });
   if (it.typ === 'freitext') mappeNotiere(id, a, erg, erg.status === 'richtig' ? 'richtig' : 'versucht');
   if (erg.status === 'richtig') {
     const sauber = v === 1 && !SITZ.tipp[id];
@@ -4035,11 +4041,12 @@ const zeitKurz = (t) => new Date(t).toLocaleTimeString('de-DE', { hour: '2-digit
 const tagKurz = (tag) => { try { return new Date(tag + 'T12:00:00').toLocaleDateString('de-DE', { weekday: 'short', day: 'numeric', month: 'long' }); } catch (e) { return tag; } };
 const ELTERN_TABS = [['texte', '✍️ Texte'], ['protokoll', '📋 Protokoll'], ['aufgaben', '🔍 Aufgaben nachprüfen']];
 
-function elternSteuerung(p, id) {
+function elternSteuerung(p, id, hinweisFeld = false) {
   const c = (p.elternCheck || {})[id] || {};
   const knopf = (feld, w, text) => `<button type="button" class="knopf knopf-klein ${c[feld] === w ? '' : 'knopf-zweit'}" data-act="eltern-${feld}" data-id="${esc(id)}" data-pid="${esc(p.id)}" data-w="${w}" aria-pressed="${c[feld] === w}">${text}</button>`;
   return `<div class="eltern-steuerung">
     <div class="zeile">${knopf('s', 'ok', '✓ Geprüft, passt')}${knopf('s', 'besprechen', '🔸 Besprechen')}</div>
+    ${hinweisFeld ? `<div class="feld"><label for="eh-${esc(id)}">Hinweis an das Kind (erscheint bei der Aufgabe, wenn es sie wiederholt)</label><input type="text" id="eh-${esc(id)}" class="notiz-feld" maxlength="300" data-act="eltern-hinweis" data-id="${esc(id)}" data-pid="${esc(p.id)}" value="${esc(c.hinweis || '')}" placeholder="z. B. Lies die Aufgabe noch einmal genau – was wird gefragt?"></div>` : ''}
     <div class="feld"><label for="en-${esc(id)}">Notiz der Eltern (nur für Erwachsene sichtbar)</label><textarea id="en-${esc(id)}" class="notiz-feld" rows="2" maxlength="1000" data-act="eltern-notiz" data-id="${esc(id)}" data-pid="${esc(p.id)}" placeholder="z. B. Satzanfänge üben, „Stimme“ mit Doppelkonsonant …">${esc(c.notiz || '')}</textarea></div></div>`;
 }
 function elternPunkteSteuerung(p, id) {
@@ -4095,23 +4102,30 @@ function elternAufgabenTab(p, param) {
   const f = (param && param.f) || 'fehler', n = (param && param.n) || 30;
   let ids = Object.keys(p.items || {}).filter((id) => REG.items[id] && p.items[id].v > 0);
   const gesamt = ids.length;
-  if (f === 'fehler') ids = ids.filter((id) => p.items[id].x > 0 || p.items[id].l === 'f' || p.items[id].l === 't');
+  if (f === 'fehler') { const pf = new Set(Object.values(p.protokoll || {}).flat().filter((x) => x.i && (x.e === 'falsch' || x.e === 'teil' || x.e === 'loesung')).map((x) => x.i)); ids = ids.filter((id) => p.items[id].x > 0 || p.items[id].l === 'f' || p.items[id].l === 't' || pf.has(id) || (p.elternCheck || {})[id]); }
   else if (f === 'offen') ids = ids.filter((id) => !(p.elternCheck || {})[id]);
   ids.sort((a, b) => (p.items[b].x - p.items[a].x) || (p.items[b].z - p.items[a].z));
   const chip = (k, t) => `<button type="button" class="kat-chip" data-act="eltern-tab" data-tab="aufgaben" data-f="${k}" data-pid="${esc(p.id)}" aria-pressed="${f === k}">${t}</button>`;
   const ereignisse = {};
   for (const tag of Object.keys(p.protokoll || {}).sort().reverse()) for (const x of p.protokoll[tag].slice().reverse()) if (x.i && (x.e === 'ok' || x.e === 'teil' || x.e === 'falsch') && (ereignisse[x.i] = ereignisse[x.i] || []).length < 4) ereignisse[x.i].push(x);
+  /** Was hat das Kind seit dem Hinweis der Eltern getan? */
+  const wiederholt = (p, id, c) => {
+    if (!c || !(c.hinweis || c.s === 'besprechen')) return '';
+    const ev = Object.values(p.protokoll || {}).flat().filter((x) => x.i === id && x.t > (c.datum || 0) && ['ok', 'teil', 'falsch'].includes(x.e));
+    return `<p class="klein"><b>Seit Ihrem Hinweis:</b> ${ev.length ? `${plural(ev.length, 'Versuch', 'Versuche')}, zuletzt ${EV_NAME[ev[ev.length - 1].e]}` : 'noch nicht wiederholt'}</p>`;
+  };
   const karte = (id) => {
     const it = REG.items[id].it, r = p.items[id], g = REG.gruppen[REG.items[id].gruppe];
     const ev = (ereignisse[id] || []).map((x) => `<li class="proto-ev ev-${x.e}"><span class="proto-zeit">${esc(datumLesbar(x.t))} ${zeitKurz(x.t)}</span><span class="proto-art">${esc(EV_NAME[x.e])}</span><span class="proto-text">${x.a ? `<i>${esc(kuerzen(x.a, 200))}</i>` : ''}</span></li>`).join('');
     const c = (p.elternCheck || {})[id];
-    return `<details class="karte eltern-aufgabe"><summary><b>${esc(kuerzen(it.frage, 100))}</b> <span class="klein leise">· ${r.x}× falsch, ${r.ok}× richtig${c && c.s ? ' · ' + (c.s === 'ok' ? '✓ geprüft' : '🔸 besprechen') : ''}</span></summary>
+    return `<details class="karte eltern-aufgabe" data-id="${esc(id)}"><summary><b>${esc(kuerzen(it.frage, 100))}</b> <span class="klein leise">· ${r.x}× falsch, ${r.ok}× richtig${c && c.s ? ' · ' + (c.s === 'ok' ? '✓ geprüft' : '🔸 besprechen') : ''}</span></summary>
       <div style="display:grid;gap:10px;margin-top:10px"><p class="klein leise">${esc(MODUL[REG.items[id].modul].titel)}${g ? ' · ' + esc(g.titel) : ''} · Typ: ${esc(TYP_NAME[it.typ] || it.typ)}</p>
       <p><b>Aufgabe:</b> ${esc(aufgabeLesbar(it))}</p>
       <p><b>Richtig ist:</b> ${esc(it.typ === 'freitext' ? '(Freitext – siehe Tab „Texte“)' : loesungLesbar(it))}</p>
       <p class="klein"><b>Erklärung:</b> ${esc(ohneMarkup(it.erklaerung))}</p>
       ${ev ? `<div><b class="klein">Letzte Antworten Ihres Kindes</b><ul class="proto-liste">${ev}</ul></div>` : '<p class="klein leise">Keine Antworttexte protokolliert (die Aufgabe wurde vor dem Protokoll gelöst).</p>'}
-      ${elternSteuerung(p, id)}</div></details>`;
+      ${wiederholt(p, id, c)}
+      ${elternSteuerung(p, id, true)}</div></details>`;
   };
   return `<p class="klein leise">Hier sehen Sie zu jeder bearbeiteten Aufgabe die Frage, die Antworten Ihres Kindes und die richtige Lösung – und können sie selbst abhaken oder zum Besprechen markieren.</p>
     <div class="zeile" role="group" aria-label="Filter">${chip('fehler', 'Mit Fehlern')}${chip('offen', 'Noch nicht von mir geprüft')}${chip('alle', `Alle bearbeiteten (${gesamt})`)}</div>
@@ -4161,9 +4175,9 @@ const anVon = (a) => (a.von === 'claude' ? AN_AUS_CLAUDE : AN_AUS_ELTERN);
 
 /** Hinweis-Band auf Start, Schreib-Labor und Schreibauftrag, solange Rückmeldungen offen sind. */
 function rueckmeldungBanner(nurId = null) {
-  const p = P(); if (!p || !p.runden) return '';
+  const p = P(); if (!p) return '';
   const z = [];
-  for (const [id, rs] of Object.entries(p.runden)) {
+  for (const [id, rs] of Object.entries(p.runden || {})) {
     if (nurId && id !== nurId) continue;
     const r = rs.filter((x) => x.freigegeben && !x.fertig).pop(), info = r && textInfo(p, id);
     if (!r || !info) continue;
@@ -4171,9 +4185,18 @@ function rueckmeldungBanner(nurId = null) {
     z.push(`<div class="banner rueckmeldung-band" role="status"><span>💬 <b>Neue Rückmeldung</b> zu „${esc(info.titel)}“: ${n ? plural(n, 'Hinweis wartet', 'Hinweise warten') : 'alles bearbeitet'} auf dich.</span>
       <span class="zeile" style="margin-left:auto"><button type="button" class="knopf knopf-klein" data-act="ue-start" data-id="${esc(id)}">Überarbeiten</button></span></div>`);
   }
-  return z.join('');
+  return (nurId ? '' : elternAufgabenBanner()) + z.join('');
 }
 
+/** Hinweis der Eltern zu einer normalen Aufgabe (nur wenn gesetzt). */
+function elternHinweisFuer(id) { const p = P(), c = p && p.elternCheck && p.elternCheck[id]; return c && c.hinweis ? c.hinweis : ''; }
+/** Band „Aufgaben von den Eltern“: markierte Aufgaben, die noch nicht richtig wiederholt wurden. */
+function elternAufgabenBanner() {
+  const p = P(); if (!p || !p.elternCheck) return '';
+  const offen = Object.entries(p.elternCheck).filter(([id, c]) => REG.items[id] && REG.items[id].it.typ !== 'freitext' && (c.s === 'besprechen' || c.hinweis) && !Object.values(p.protokoll || {}).flat().some((x) => x.i === id && x.e === 'ok' && x.t > (c.datum || 0)));
+  if (!offen.length) return '';
+  return `<div class="banner rueckmeldung-band" role="status"><span>💬 Deine Eltern haben dir <b>${plural(offen.length, 'Aufgabe', 'Aufgaben')}</b> zum Wiederholen markiert.</span><span class="zeile" style="margin-left:auto"><button type="button" class="knopf knopf-klein" data-act="training-ids" data-ids="${offen.map(([id]) => esc(id)).join(',')}" data-titel="Von den Eltern markiert">Wiederholen</button></span></div>`;
+}
 function anLegende(anm) {
   const arten = [...new Set(anm.map((a) => a.art))];
   return `<div class="an-legende" aria-label="Farben">${arten.map((k) => `<span class="an-chip an-${k}">${AN_ARTEN[k].sym} ${esc(AN_ARTEN[k].name)}</span>`).join('')}</div>`;
@@ -6040,6 +6063,7 @@ document.addEventListener('click', async (ev) => {
 document.addEventListener('change', (ev) => {
   const el = ev.target;
   if (!(el instanceof Element)) return;
+  if (el.matches('[data-act="eltern-hinweis"]')) { elternSetze(el.dataset.id, 'hinweis', el.value, el.dataset.pid); toast('Hinweis gespeichert.'); return; }
   if (el.matches('[data-act="eltern-an-text"]')) { elternRundeAendern(el.dataset, 'an', el.value); return; }
   if (el.matches('[data-act="eltern-gesamt"]')) { elternRundeAendern(el.dataset, 'gesamt', el.value); return; }
   if (el.matches('[data-act="eltern-notiz"]')) { elternSetze(el.dataset.id, 'notiz', el.value, el.dataset.pid); toast('Notiz gespeichert.'); return; }
