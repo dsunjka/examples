@@ -33,6 +33,7 @@
 
   const KEY = 'lesenHoerprobe';
   const SEK_JE_CLIP = 12; // grobe Schätzung für die Zeitanzeige
+  const STUFEN_BLOECKE = ['B1', 'B2', 'B3', 'B4', 'B5']; // Stufen 1 bis 4b (lesen-audio.js BLOECKE)
   const EXTRA = 2; // so viele zusätzliche Durchgänge sind bei „unsicher“ erlaubt
   const AUD = () => LT.lesenAudio;
 
@@ -46,12 +47,21 @@
   H.save = function (d) {
     try { if (LT.store) LT.store.set(KEY, d); return true; } catch (e) { return false; }
   };
-  H.addRunde = function (text, runde) {
+  /** ersetzeLetzte: ein erneutes Urteil nach „‹ Vorheriger“ ersetzt den letzten Durchgang dieses Clips (Fehltipp), statt einen weiteren anzuhängen. */
+  H.addRunde = function (text, runde, ersetzeLetzte) {
     const d = H.load();
     const liste = (d.runden[text] = d.runden[text] || []);
+    if (ersetzeLetzte && liste.length) liste.pop();
     // t kennzeichnet den Durchgang (Export, Zusammenführen): je Clip immer verschieden und aufsteigend
     const t = Math.max(Date.now(), liste.reduce((m, x) => Math.max(m, x && x.t || 0), 0) + 1);
     liste.push(Object.assign({}, runde, { t }));
+    return H.save(d);
+  };
+  /** Alle Durchgänge eines Clips verwerfen (neu beurteilen). */
+  H.verwerfe = function (text) {
+    const d = H.load();
+    if (!d.runden[text]) return true;
+    delete d.runden[text];
     return H.save(d);
   };
   H.reset = function () {
@@ -71,10 +81,15 @@
     if (H.statusVon(e, d) !== 'ungeprueft') return false;
     return gut(r) < need(e) && r.length < need(e) + EXTRA;
   };
+  /** Mehrfach gehört, aber nie entschieden (zum Beispiel immer „Weiß nicht“ oder „Unsicher“): bleibt „ungeprueft“, wird nicht mehr angeboten. */
+  H.unentschieden = function (e, d) {
+    d = d || H.load();
+    return H.statusVon(e, d) === 'ungeprueft' && (d.runden[e.t] || []).length > 0 && !H.braucht(e, d);
+  };
   H.fortschritt = function () {
     const d = H.load();
     const liste = AUD().HOERPROBE;
-    const z = { gesamt: liste.length, geprueft: 0, unsauber: 0, falsch: 0, ungeprueft: 0, offen: 0, durchgaengeOffen: 0, durchgaengeGesamt: 0, gehoert: 0, zweiter: 0, kritGesamt: 0, blocks: {} };
+    const z = { gesamt: liste.length, geprueft: 0, unsauber: 0, falsch: 0, ungeprueft: 0, offen: 0, durchgaengeOffen: 0, durchgaengeGesamt: 0, gehoert: 0, zweiter: 0, kritGesamt: 0, unentschieden: 0, blocks: {} };
     AUD().BLOECKE.forEach((b) => { z.blocks[b.id] = { id: b.id, name: b.name, gesamt: 0, fertig: 0, offen: 0 }; });
     liste.forEach((e) => {
       const st = H.statusVon(e, d);
@@ -90,6 +105,9 @@
         b.offen++;
         z.durchgaengeOffen += Math.max(1, need(e) - gut(r));
         if (r.length >= 2) z.zweiter++;
+      } else if (H.unentschieden(e, d)) {
+        z.unentschieden++; // nicht fertig: der Block steht erst auf ✔, wenn der Clip neu beurteilt wurde
+        b.offen++;
       } else {
         b.fertig++;
         z.zweiter++; // entschieden (zwei gute Durchgänge oder früher ausgesondert)
@@ -107,6 +125,12 @@
     if (modus === 'eins') q = q.filter((e) => !(d.runden[e.t] || []).length);
     else if (modus === 'zwei') q = q.filter((e) => (d.runden[e.t] || []).length > 0);
     else if (typeof modus === 'string' && modus.indexOf('block:') === 0) q = q.filter((e) => e.b === modus.slice(6));
+    else if (modus === 'stufen') {
+      // zuerst die Blöcke der Stufen 1 bis 4b: erst ihr erster, dann (nach erneutem Tippen) ihr zweiter Durchgang
+      q = q.filter((e) => STUFEN_BLOECKE.indexOf(e.b) >= 0);
+      const eins = q.filter((e) => !(d.runden[e.t] || []).length);
+      q = eins.length ? eins : q;
+    }
     else if (modus === 'weiter') {
       const eins = q.filter((e) => !(d.runden[e.t] || []).length);
       q = eins.length ? eins : q;
@@ -183,7 +207,7 @@
     const min = Math.ceil((z.durchgaengeGesamt * SEK_JE_CLIP) / 60);
     return min >= 90 ? `${Math.round(min / 30) / 2} Stunden`.replace('.', ',') : `${Math.round(min / 5) * 5} Minuten`;
   }
-  const STATUS_TEXT = { geprueft: 'geprüft', unsauber: 'unsauber', falsch: 'falsch (gesperrt)', ungeprueft: 'noch offen' };
+  const STATUS_TEXT = { geprueft: 'geprüft', unsauber: 'unsauber', falsch: 'falsch (gesperrt)', ungeprueft: 'noch offen', unentschieden: 'unentschieden (nicht freigegeben)' };
   const klein = (e) => (e.k.indexOf('w:') === 0 ? e.soll : e.soll.toLowerCase());
   const ART_TEXT = { l: 'einzelner Laut', n: 'Silbe normal', g: 'Silbe gedehnt', t: 'Teilverbindung' };
   const artText = (e) => (e.k.indexOf('w:') === 0 ? 'gedehntes Wort' : ART_TEXT[e.a] || '');
@@ -201,6 +225,8 @@
     let step = 'start';
     let pick = null;
     let runde = 0;
+    let ersetze = null; // nach „‹ Vorheriger“: Clip, dessen letzter Durchgang beim nächsten Urteil ersetzt wird
+    const geurteilt = new Set(); // Clips, die in DIESER Folge schon ein Urteil bekommen haben: nur deren letzter Durchgang darf ersetzt werden (nach „Überspringen“ bleibt ein älterer Durchgang erhalten)
 
     const stop = () => { token.n++; try { LT.laut.stop(); } catch (e) { /* egal */ } };
     const close = () => { stop(); if (opts.onClose) opts.onClose(); };
@@ -228,7 +254,7 @@
           el('li', `${z.gesamt} Clips, jeder in zwei Durchgängen: insgesamt etwa ${zeitGesamt(z)}. Es geht auch in Etappen: Jede Antwort wird sofort auf diesem Gerät gespeichert.`),
           el('li', 'Am besten in ruhiger Umgebung, Ton an und Stummschalter aus, gern mit Kopfhörern. Es spricht nie die Stimme des Geräts.'),
           el('li', 'Die wichtigsten Clips kommen zuerst (Stufen 1 bis 4b). Innerhalb eines Blocks ist die Reihenfolge gemischt; der Block steht erst nach dem Aufdecken da. Bei den kritischen Clips (alle Laute, rückwärts gesprochene Silben, Silben mit e i o u, m n r s sch) stehen nur ähnlich klingende Antworten zur Wahl.'),
-          el('li', 'Tipp: „Weiter hören“ lässt die Blindprobe blind. Wer „Dieser Block“ wählt, weiß vorher, welche Laute kommen.')
+          el('li', 'Tipp: Für den Start reichen die Stufen 1 bis 4b (102 Clips, zwei Durchgänge, etwa 40 Minuten): Wählen Sie „Zuerst Stufen 1 bis 4b“ und tippen Sie nach dem ersten Durchgang noch einmal darauf. „Weiter hören“ spielt dagegen zuerst den ersten Durchgang aller Clips. Wer „Dieser Block“ wählt, weiß vorher, welche Laute kommen.')
         )
       );
       host.appendChild(intro);
@@ -237,12 +263,13 @@
         el('h3', 'Fortschritt'),
         bar(z),
         el('p.hp-count', `${z.gehoert} von ${z.gesamt} Clips gehört · zweiter Durchgang ${z.zweiter} von ${z.gesamt} · ${zeitText(z)}`),
-        el('p.p-muted', `geprüft ${z.geprueft} · unsauber ${z.unsauber} · falsch ${z.falsch} · noch offen ${z.ungeprueft}`)
+        el('p.p-muted', `geprüft ${z.geprueft} · unsauber ${z.unsauber} · falsch ${z.falsch} · noch offen ${z.ungeprueft}${z.unentschieden ? ' · unentschieden ' + z.unentschieden : ''}`)
       );
-      const e1 = H.warteschlange('eins').length, e2 = H.warteschlange('zwei').length;
-      const go = (modus) => () => { queue = H.warteschlange(modus); pos = 0; if (!queue.length) { LT.ui.toast('Hier ist nichts mehr offen'); return; } clipStart(); };
+      const e1 = H.warteschlange('eins').length, e2 = H.warteschlange('zwei').length, sOffen = H.warteschlange('stufen').length;
+      const go = (modus) => () => { queue = H.warteschlange(modus); pos = 0; geurteilt.clear(); ersetze = null; if (!queue.length) { LT.ui.toast('Hier ist nichts mehr offen'); return; } clipStart(); };
       prog.appendChild(el('div.hp-actions',
         el('button.p-btn.hp-go', { type: 'button', disabled: z.offen ? null : true, on: { click: go('weiter') } }, z.gehoert ? 'Weiter hören' : 'Hörprobe starten'),
+        sOffen ? el('button.p-btn.light.hp-stufen', { type: 'button', on: { click: go('stufen') } }, `Zuerst Stufen 1 bis 4b (${sOffen} Clips)`) : null,
         e2 ? el('button.p-btn.light', { type: 'button', on: { click: go('zwei') } }, `Zweiter Durchgang (${e2})`) : null,
         e1 && e2 ? el('button.p-btn.light', { type: 'button', on: { click: go('eins') } }, `Nur erster Durchgang (${e1})`) : null
       ));
@@ -268,6 +295,7 @@
       const e = queue[pos];
       const d = H.load();
       runde = (d.runden[e.t] || []).length;
+      if (ersetze === e.t && runde > 0) runde--; else ersetze = null;
       step = 'hoeren';
       pick = null;
       token.cur = ++token.n;
@@ -310,8 +338,8 @@
           urt('r', 'Klingt richtig', 'good'), urt('u', 'Unsauber', 'meh'), urt('f', 'Falsch', 'bad'), urt('?', 'Unsicher', 'unk')));
       }
       kopf.appendChild(el('div.hp-nav',
-        el('button.p-btn.light', { type: 'button', disabled: pos > 0 ? null : true, on: { click: () => { if (pos > 0) { pos--; clipStart(); } } } }, '‹ Vorheriger'),
-        el('button.p-btn.light', { type: 'button', on: { click: () => { pos++; clipStart(); } } }, 'Überspringen ›'),
+        el('button.p-btn.light', { type: 'button', disabled: pos > 0 ? null : true, on: { click: () => { if (pos > 0) { pos--; ersetze = geurteilt.has(queue[pos].t) ? queue[pos].t : null; clipStart(); } } } }, '‹ Vorheriger'),
+        el('button.p-btn.light', { type: 'button', on: { click: () => { pos++; ersetze = null; clipStart(); } } }, 'Überspringen ›'),
         el('button.p-btn.light', { type: 'button', on: { click: renderStart } }, 'Pause, zur Übersicht')
       ));
       host.appendChild(kopf);
@@ -329,7 +357,9 @@
       const b = pick === null ? '?' : pick === e.soll ? 'o' : 'x';
       const r = { b, u };
       if (b === 'x') r.p = pick;
-      H.addRunde(e.t, r);
+      H.addRunde(e.t, r, ersetze === e.t && geurteilt.has(e.t));
+      geurteilt.add(e.t);
+      ersetze = null;
       pos++;
       clipStart();
     }
@@ -395,11 +425,12 @@
     /* ---- Auffällige Clips ---- */
     function listeKarte() {
       const d = H.load();
-      const rows = AUD().HOERPROBE.map((e) => ({ e, st: H.statusVon(e, d) })).filter((x) => x.st === 'falsch' || x.st === 'unsauber');
+      const rows = AUD().HOERPROBE.map((e) => ({ e, st: H.unentschieden(e, d) ? 'unentschieden' : H.statusVon(e, d) })).filter((x) => x.st === 'falsch' || x.st === 'unsauber' || x.st === 'unentschieden');
       const card = el('div.p-card.hp-bad', { data: { hp: 'auffaellig' } }, el('h3', 'Auffällige Clips'));
       if (!rows.length) { card.appendChild(el('p.p-muted', 'Bisher ist nichts als unsauber oder falsch aufgefallen.')); return card; }
-      card.appendChild(el('p.p-muted', 'Falsche Clips werden nie gespielt, unsaubere nur, wenn es ausdrücklich erlaubt ist. Tippen spielt den Clip zur Kontrolle.'));
-      card.appendChild(el('ul.hp-badlist', rows.map(({ e, st }) => el('li', el('button.hp-chip', { type: 'button', on: { click: () => playClip(e, null) } }, '🔊 ' + e.t), ` ${klein(e)} · ${STATUS_TEXT[st]}`))));
+      card.appendChild(el('p.p-muted', 'Falsche Clips werden nie gespielt, unsaubere nur, wenn es ausdrücklich erlaubt ist. Tippen spielt den Clip zur Kontrolle. „Neu beurteilen“ verwirft die Durchgänge dieses Clips (zum Beispiel nach einem Fehltipp), er kommt dann wieder dran. Unentschiedene Clips wurden mehrfach ohne klares Urteil gehört.'));
+      card.appendChild(el('ul.hp-badlist', rows.map(({ e, st }) => el('li', el('button.hp-chip', { type: 'button', on: { click: () => playClip(e, null) } }, '🔊 ' + e.t), ` ${klein(e)} · ${STATUS_TEXT[st]} `,
+        el('button.p-btn.light.small.hp-neu', { type: 'button', data: { t: e.t }, on: { click: () => { H.verwerfe(e.t); renderStart(); } } }, 'Neu beurteilen')))));
       return card;
     }
 
@@ -414,6 +445,7 @@
       el('h3', 'Hörprobe der Laut-Aufnahmen'),
       el('p', `Bevor die Lese-Treppe Laute und Silben abspielt, sollte ein Mensch sie angehört haben: Klingt „Mmm“ nach m, „Ssss“ nach s? Das dauert etwa ${zeitGesamt(z)} und geht auch in Etappen.`),
       el('p.p-muted', z.gehoert ? `Stand: ${z.gehoert} von ${z.gesamt} Clips gehört.` : 'Noch nicht begonnen.'),
+      el('p.p-muted', 'Das Ergebnis gilt nur auf diesem Gerät. Schon auf einem anderen Gerät gehört? Dort „Ergebnis sichern“, hier „Aus Text wiederherstellen“.'),
       el('div.hp-actions', el('button.p-btn.hp-open', { type: 'button', on: { click: onOpen } }, z.gehoert ? 'Hörprobe fortsetzen' : 'Hörprobe öffnen'))
     );
     return card;

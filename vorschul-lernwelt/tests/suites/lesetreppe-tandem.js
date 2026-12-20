@@ -659,16 +659,16 @@ module.exports = (part) => async function lesetreppeTandem(env) {
     });
 
     await guard('Check: fehlende Clips zählen nicht als Fehler', async () => {
-      // Die Eltern haben „Sssiii.“ / `s:si` abgelehnt: der Teil entfällt und ist „nicht geprüft“, die Startstufe sinkt nicht, es gibt keinen Abbruch-Hinweis
+      // Die Eltern haben „Sssiii.“ / `s:si` (Teil c) und `s:li` (Teil d; seit der Nachprüfung liest (d) andere Silben als (c)) abgelehnt: der Teil entfällt und ist „nicht geprüft“, die Startstufe sinkt nicht, es gibt keinen Abbruch-Hinweis
       const sperre = (page, re) => page.evaluate((src) => { const t = LT.laut.text.bind(LT.laut); const r = new RegExp(src); LT.laut.text = (k, a) => (r.test(k + '|' + a) ? null : t(k, a)); }, re);
       let page = await oeffne();
-      await sperre(page, '^s:si\\|');
+      await sperre(page, '^s:(si|li)\\|');
       const erg = await checkLauf(page, 'allein');
       const v = await verlauf(page);
       const l = await lesen(page);
       const hinw = await page.evaluate(() => LT.leseTreppe.check.hinweise(LT.leseTreppe.verlauf.teile, { modus: 'allein' }));
       const u4 = erg.seen.filter((s) => s.u === 'U4').length, u5 = erg.seen.filter((s) => s.u === 'U5').length;
-      add('Allein, Clip „si“ nicht freigegeben: Hör-Rutsche und Lese-Probe entfallen für „si“ (2 statt 3), das Kind besteht, Startstufe 3, kein Fehler, Hinweis „Ein Teil des Checks fehlt“, kein Abbruch-Hinweis', u4 === 2 && u5 === 2 && v.teile.c === true && v.teile.d === true && l.check.start === '3' && v.teile.offen && v.teile.offen.indexOf('c') >= 0 && v.teile.offen.indexOf('d') >= 0 && hinw.some((t) => /Ein Teil des Checks fehlt/.test(t)) && !hinw.some((t) => /in Ordnung/.test(t)), JSON.stringify([u4, u5, v.teile, l.check, hinw]));
+      add('Allein, Clips „si“ und „li“ nicht freigegeben: Hör-Rutsche entfällt für „si“, Lese-Probe für „li“ (2 statt 3; eine weitere, wenn ihr „si“ oder „li“ als Ablenker gezogen wird), das Kind besteht, Startstufe 3, kein Fehler, Hinweis „Ein Teil des Checks fehlt“, kein Abbruch-Hinweis', u4 === 2 && u5 >= 1 && u5 <= 2 && v.teile.c === true && v.teile.d === true && l.check.start === '3' && v.teile.offen && v.teile.offen.indexOf('c') >= 0 && v.teile.offen.indexOf('d') >= 0 && hinw.some((t) => /Ein Teil des Checks fehlt/.test(t)) && !hinw.some((t) => /in Ordnung/.test(t)), JSON.stringify([u4, u5, v.teile, l.check, hinw]));
       await page.context().close();
       // Zu zweit, alle Clips der Silben gesperrt (außer den Vorprüfungen): (c) nicht prüfbar, (d) bis (f) laufen im Tandem
       page = await oeffne();

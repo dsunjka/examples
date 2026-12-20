@@ -19,5 +19,6 @@ module.exports = async function lesenKern() {
     const bad = r.filter((x) => !x.ok);
     out.push({ name: `Lese-Treppe Kern: alle ${r.length} Eigenschaften auch mit Startwerten ${i === 0 ? '7, 424242, 99' : '31337, 5, 8675309'}`, ok: !bad.length, reason: bad.slice(0, 3).map((x) => x.name + ': ' + x.reason).join(' | ') });
   });
+  require('../lib/lesetreppe-nachpruefung')().forEach((x) => out.push(x)); // Abschlussprüfung Meilenstein 1
   return out;
 };

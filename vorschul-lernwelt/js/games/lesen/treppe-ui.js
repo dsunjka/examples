@@ -123,10 +123,12 @@
      2  Laute, Silben, Wörter: nur über LT.laut
      ====================================================================== */
   const normalArt = (key) => (String(key).charAt(0) === 'g' ? 'l' : 'n');
-  /** Gibt es einen freigegebenen Clip (vorhanden, nicht gesperrt, Status nach LT.laut.config)? */
-  UI.spielbar = (key, art) => !!(LT.laut && LT.laut.text(key, art));
+  /** Ist die natürliche Stimme (Flos Aufnahmen) eingeschaltet? Mit „Gerätestimme gewählt“ bleibt LT.laut stumm (laut.js), die Lese-Treppe wäre nicht lösbar. */
+  UI.stimmeAn = () => !(LT.voice && LT.voice.enabled === false);
+  /** Gibt es einen freigegebenen Clip (vorhanden, nicht gesperrt, Status nach LT.laut.config) und ist die natürliche Stimme an? */
+  UI.spielbar = (key, art) => !!(LT.laut && UI.stimmeAn() && LT.laut.text(key, art));
   /** Wiedergabe. Promise<boolean>. Im Testmodus wird nur vermerkt (UI.klaenge), nichts abgespielt. */
-  UI.klang = async function (ctx, key, art) {
+  UI.klang = async function (ctx, key, art, opts) {
     if (!ctx.active || !LT.laut) return false;
     const text = LT.laut.text(key, art);
     if (!text) return false;
@@ -136,23 +138,33 @@
       await ctx.sleep(30);
       return true;
     }
-    try { return await LT.laut.play(key, art, { isCurrent: () => ctx.active }); } catch (e) { return false; }
+    try { return await LT.laut.play(key, art, Object.assign({ isCurrent: () => ctx.active }, opts)); } catch (e) { return false; }
   };
-  /** Welche Clips braucht die Aufgabe (Schlüssel, Art)? Fehlt einer, wird sie übersprungen (4.6, 5.4). */
-  UI.braucht = function (a) {
-    const k = a.ziel.key, L = [];
-    switch (a.uebung) {
-      case 'U1': case 'U2': L.push([k, 'l']); break;
-      case 'U3': L.push([k, 'g']); break;
-      case 'U4': L.push([k, 'g']); (a.antworten || []).forEach((x) => L.push([x.key, 'n'])); break;
-      case 'U5': (a.antworten || []).forEach((x) => L.push([x.key, 'n'])); break;
-      case 'U6': if (a.vorlesen) L.push([k, normalArt(k)]); break;
-      case 'U7': case 'U10': L.push([k, normalArt(k)]); break;
-      case 'U11': L.push([k, 'g']); break;
-      default: break;
-    }
-    return L;
+  /**
+   * Gedehnte Verbindung zur Rutsche (5.4 Nr. 5): Die Karten rutschen erst, wenn der Clip startet, und die Bewegung dauert so lang wie der Clip.
+   * Startet kein Clip (kein Ton, Testmodus), rutschen sie trotzdem. r = Rutsche oder null. Liefert true, wenn der Clip gespielt wurde.
+   */
+  UI.verbindung = async function (ctx, key, art, r) {
+    let anim = null;
+    const los = (sek) => { if (!anim && r) anim = r.zusammen(true, sek); return anim; };
+    const spiel = UI.klang(ctx, key, art, { onStart: (sek) => { los(sek); } });
+    if (LT.config.test) los();
+    const ok = await spiel;
+    if (!ok) los();
+    if (anim) await anim;
+    return ok;
   };
+  /** Warum gibt es keinen Ton? 'aus' (Gerätestimme gewählt) | 'gesperrt' (Hörprobe begonnen, aber nicht genug freigegeben) | 'ungehoert' (noch keine Hörprobe). */
+  UI.tonGrund = function () {
+    if (!UI.stimmeAn()) return 'aus';
+    const A = LT.lesenAudio, L = LT.laut;
+    if (!A || !L) return 'ungehoert';
+    const texte = {};
+    Object.keys(A.ZUORDNUNG || {}).forEach((k) => { const z = A.ZUORDNUNG[k]; Object.keys(z).forEach((art) => (z[art] || []).forEach((t) => { texte[t] = 1; })); });
+    return Object.keys(texte).some((t) => L.status(t) !== 'ungeprueft') ? 'gesperrt' : 'ungehoert';
+  };
+  /** Welche Clips braucht die Aufgabe (Schlüssel, Art)? Fehlt einer, wird sie übersprungen (4.6, 5.4). Die Liste führt der Kern (K.clipBedarf). */
+  UI.braucht = (a) => K.clipBedarf(a);
   UI.machbar = (a) => UI.braucht(a).every(([k, art]) => UI.spielbar(k, art));
 
   /* ======================================================================
@@ -235,9 +247,12 @@
       punkt.classList.remove('an');
       punkt.style.transform = '';
     };
-    R.zusammen = async function (on) {
+    /** Karten zusammenschieben. sek: Dauer der Bewegung (bei einer Verbindung die Länge des Clips, 5.4 Nr. 5), sonst 0,9 s. */
+    R.zusammen = async function (on, sek) {
+      const dauer = Math.max(0.5, Math.min(3, sek || 0.9));
+      root.style.setProperty('--zus-dauer', dauer.toFixed(2) + 's');
       root.classList.toggle('is-zusammen', !!on);
-      await ctx.sleep(950);
+      await ctx.sleep(Math.round(dauer * 1000) + 50);
     };
     R.markiere = (i, an) => { if (karten[i]) karten[i].classList.toggle('lt-an', !!an); };
     R.puls = (i) => { const k = karten[i]; if (!k) return; k.classList.remove('lt-puls'); void k.offsetWidth; k.classList.add('lt-puls'); };
@@ -530,7 +545,7 @@
       testMarke(ctx, ref, null);
       r.root.classList.add('ist-rutscht');
       // Beim Start der Bewegung startet die gedehnte Verbindung; die Karten verschmelzen währenddessen (5.4 Nr. 5)
-      await Promise.all([UI.klang(ctx, a.ziel.key, 'g'), r.zusammen(true)]);
+      await UI.verbindung(ctx, a.ziel.key, 'g', r);
       if (!hier(ctx)) return;
       UI.merke(ctx, UI.TEXTE.mitsprechen);
       await UI.sag(ctx, UI.TEXTE.mitsprechen);
@@ -566,7 +581,7 @@
     const vorspielen = async () => {
       r.root.classList.remove('is-zusammen');
       await ctx.sleep(120);
-      await Promise.all([UI.klang(ctx, a.ziel.key, 'g'), r.zusammen(true)]);
+      await UI.verbindung(ctx, a.ziel.key, 'g', r);
     };
     ton.addEventListener('click', async () => { if (!driver.busy) { driver.busy = true; await vorspielen(); driver.busy = false; } });
     const cfg = {
@@ -619,21 +634,23 @@
         await UI.sag(ctx, UI.TEXTE.tippLaute);
         const gr = H.zerlege(a.ziel.text.toLowerCase());
         r.tippbar((i) => { const t = 'g:' + gr[i]; if (UI.spielbar(t, 'l')) return UI.klang(ctx, t, 'l'); return UI.klang(ctx, a.ziel.key, 't'); });
-      } else if (h === 'H3') { r.root.classList.remove('is-zusammen'); await ctx.sleep(100); await Promise.all([UI.klang(ctx, a.ziel.key, UI.spielbar(a.ziel.key, 'g') ? 'g' : 't'), r.zusammen(true)]); }
+      } else if (h === 'H3') { r.root.classList.remove('is-zusammen'); await ctx.sleep(100); await UI.verbindung(ctx, a.ziel.key, UI.spielbar(a.ziel.key, 'g') ? 'g' : 't', r); }
       else { await UI.klang(ctx, a.ziel.key, 'n'); if (bl) bl.loesung(); await UI.sag(ctx, UI.TEXTE.sagAuch); }
     };
     const moeglich = (h) => h !== 'H3' || UI.spielbar(a.ziel.key, 'g') || UI.spielbar(a.ziel.key, 't') || a.ziel.key.charAt(0) === 'g';
     /* Phase 1: Lesen. Der Hilfe-Knopf darf schon jetzt gedrückt werden. */
     let lesenOffen = true;
+    let hilfeLaeuft = false; // ein Doppeltipp löst nicht zwei Hilfe-Stufen auf einmal aus (wie die Sperre in Ü6 und in der Auswahl)
     const hilfeLesen = async () => {
-      if (!lesenOffen) return;
+      if (!lesenOffen || hilfeLaeuft) return;
       let rr = K.hilfeSchritt(stand, hilfeItem(), 'knopf');
       stand = rr.stand;
       for (let g = 0; g < 5 && rr.hilfe && !moeglich(rr.hilfe); g++) { rr = K.hilfeSchritt(stand, hilfeItem(), 'knopf'); stand = rr.stand; }
       if (!rr.hilfe) return;
+      hilfeLaeuft = true;
       UI.hilfeLog.push(rr.hilfe);
       fertig.disabled = true;
-      await effekt(rr.hilfe);
+      try { await effekt(rr.hilfe); } finally { hilfeLaeuft = false; }
       fertig.disabled = false;
     };
     if (b.hilfe) b.hilfe.addEventListener('click', hilfeLesen);
@@ -740,10 +757,11 @@
       sperre = true;
       const h = rr.hilfe;
       UI.hilfeLog.push(h);
-      if (h === 'H1') { felder.classList.add('lt-glimm'); await UI.sag(ctx, UI.TEXTE.finger); await ctx.sleep(900); felder.classList.remove('lt-glimm'); }
+      // Ü6 hat keine Schrift zum Mitfahren: H1 spielt die Silbe noch einmal vor (gedehnt, wenn es den Clip gibt), H2 zeigt nur die erste Karte (H4 löst erst)
+      if (h === 'H1') { felder.classList.add('lt-glimm'); await UI.klang(ctx, a.ziel.key, UI.spielbar(a.ziel.key, 'g') ? 'g' : normalArt(a.ziel.key)); await ctx.sleep(500); felder.classList.remove('lt-glimm'); }
       else if (h === 'H2') {
         await UI.sag(ctx, UI.TEXTE.tippLaute);
-        for (const id of loesung) { const kn = kartenKn[a.karten.findIndex((x) => x.id === id)]; glimmen(kn); if (a.tonProKarte) await UI.klang(ctx, 'g:' + a.karten.find((x) => x.id === id).text, 'l'); else await ctx.sleep(250); }
+        for (const id of loesung.slice(0, 1)) { const kn = kartenKn[a.karten.findIndex((x) => x.id === id)]; glimmen(kn); if (a.tonProKarte) await UI.klang(ctx, 'g:' + a.karten.find((x) => x.id === id).text, 'l'); else await ctx.sleep(250); }
       } else if (h === 'H3') { felder.classList.add('is-zusammen'); await UI.klang(ctx, a.ziel.key, UI.spielbar(a.ziel.key, 'g') ? 'g' : 't'); felder.classList.remove('is-zusammen'); }
       else {
         raeumen();
@@ -845,7 +863,7 @@
     anders.addEventListener('click', async () => {
       anders.disabled = true; ja.disabled = true;
       testMarke(ctx, ref, null);
-      if (!istLaut && r.karten.length > 1) { r.root.classList.remove('is-zusammen'); await ctx.sleep(100); await Promise.all([UI.klang(ctx, a.ziel.key, UI.spielbar(a.ziel.key, 'g') ? 'g' : 'n'), r.zusammen(true)]); }
+      if (!istLaut && r.karten.length > 1) { r.root.classList.remove('is-zusammen'); await ctx.sleep(100); await UI.verbindung(ctx, a.ziel.key, UI.spielbar(a.ziel.key, 'g') ? 'g' : 'n', r); }
       else await UI.klang(ctx, a.ziel.key, normalArt(a.ziel.key));
       await UI.sag(ctx, UI.TEXTE.sagAuch);
       ende(true);

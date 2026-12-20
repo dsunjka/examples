@@ -168,6 +168,7 @@
       } else {
         if (opts.interrupt !== false) {
           if (LT.voice) LT.voice.stop();
+          if (LT.laut) LT.laut.stop(); // nie zwei Stimmen gleichzeitig: auch ein laufender Laut- oder Silben-Clip endet
           if (S.supported) { try { synth.cancel(); } catch (e) { /* ignore */ } }
           await new Promise((r) => setTimeout(r, 40));
         }
@@ -259,6 +260,7 @@
     S._token++;
     S.speaking = false;
     if (LT.voice) LT.voice.stop();
+    if (LT.laut) LT.laut.stop();
     if (S.supported) {
       try { synth.cancel(); } catch (e) { /* ignore */ }
     }

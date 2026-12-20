@@ -81,7 +81,7 @@
     if (gedehnt) {
       UI.hilfeLog.push('H3');
       if (r) { r.root.classList.remove('is-zusammen'); await ctx.sleep(100); }
-      await Promise.all([UI.klang(ctx, h.key, gedehnt), r ? r.zusammen(true) : Promise.resolve()]);
+      await UI.verbindung(ctx, h.key, gedehnt, r);
     }
     const normal = h.art === 'g' ? 'l' : 'n';
     if (UI.spielbar(h.key, normal)) {
@@ -168,6 +168,7 @@
       const urteil = await T.itemSeite(ctx, {
         stufe, teile: teileFuer(it, q.schrift, modus), coaching: K.coaching(stufe, it, rnd),
         hilfe: { key: it.key, art: it.art }, nr: i, anteil: i / queue.length,
+        anweisung: it.art === 'g' ? UI.TEXTE.echo : undefined, // einzelne Buchstaben: „Sag den Laut!“, nicht „Lies vor!“ (sonst nennt das Kind den Buchstabennamen)
       });
       if (!urteil || !ctx.active) return false;
       // Prüfaufgabe = Item aus dem Material der Stufe (4.8: mindestens 12 von 15, Wertung ab 10 Items). Nach der Heimatstufe des Items allein (K.bewerteTandem ohne

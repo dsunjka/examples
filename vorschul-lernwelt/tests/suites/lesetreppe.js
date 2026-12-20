@@ -488,6 +488,32 @@ module.exports = (part) => async function lesetreppe(env) {
       const h = await page.evaluate(() => ({ text: document.querySelector('.lt-wrap').textContent, aufgabe: !!document.querySelector('.lt-wrap[data-uebung]') }));
       add('Ohne freigegebene Aufnahmen: Hinweis für Erwachsene (Hörprobe), keine stumme Aufgabe', /Hörprobe/.test(h.text) && !h.aufgabe, JSON.stringify(h));
       await page.context().close();
+      // Gerätestimme gewählt (natürliche Stimme aus): eigener Hinweis statt stummer Aufgaben (Nachprüfung audio-2, ui-2)
+      page = await oeffne();
+      await page.evaluate(() => { LT.voice.setEnabled(false); });
+      await START(page, 2);
+      await warteAuf(page, '[data-lt=ton-hinweis]');
+      const hv = await page.evaluate(() => ({ grund: document.querySelector('[data-lt=ton-hinweis]').dataset.grund, text: document.querySelector('.lt-wrap').textContent, aufgabe: !!document.querySelector('.lt-wrap[data-uebung]') }));
+      add('Natürliche Stimme aus (Gerätestimme gewählt): Hinweis „Stimme ausgeschaltet“ für Erwachsene, keine stumme Aufgabe', hv.grund === 'aus' && /Stimme/.test(hv.text) && !hv.aufgabe && !/Hörprobe/.test(hv.text), JSON.stringify(hv));
+      await page.context().close();
+      // Hörprobe gemacht, aber die gedehnten Verbindungen der Stufe 2 sind gesperrt: eigener Hinweis (zu zweit üben), „Zurück“ führt zur Startkarte (audio-1, ui-6)
+      page = await oeffne();
+      await page.evaluate(() => {
+        LT.leseTreppe.ui.strictAudio = true;
+        const A = LT.lesenAudio;
+        A.HOERPROBE.forEach((e) => { A.STATUS[e.t] = 'geprueft'; });
+        ['Mmmaaa.', 'Mmmooo.', 'Lllaaa.', 'Lllooo.'].forEach((t) => { A.STATUS[t] = 'falsch'; });
+      });
+      await START(page, 2, { karte: true });
+      await warteAuf(page, '[data-lt=allein]');
+      await page.click('[data-lt=allein]');
+      await warteAuf(page, '[data-lt=ton-hinweis]');
+      const hg = await page.evaluate(() => ({ grund: document.querySelector('[data-lt=ton-hinweis]').dataset.grund, text: document.querySelector('.lt-wrap').textContent, aufgabe: !!document.querySelector('.lt-wrap[data-uebung]') }));
+      add('Sind die gedehnten Verbindungen der Stufe 2 in der Hörprobe gesperrt: Hinweis „nicht genug freigegeben“, zu zweit üben (nicht noch einmal die Hörprobe verlangen)', hg.grund === 'gesperrt' && /Zu zweit/.test(hg.text) && !hg.aufgabe, JSON.stringify(hg));
+      await page.click('[data-lt=zurueck]');
+      await warteAuf(page, '.lt-start');
+      add('„Zurück“ auf der Hinweiskarte führt zur Startkarte (dort ist „Zu zweit“ ohne Hörprobe möglich), nicht zur Insel', true, '');
+      await page.context().close();
       page = await oeffne();
       await page.evaluate(SPY);
       await page.evaluate(() => { const f = LT.progress.lesenSitzungBuchen; LT.progress.lesenSitzungBuchen = (s) => { const r = f(s); r.ereignisse.push({ art: 'aufstieg', stufe: s.stufe }); return r; }; });

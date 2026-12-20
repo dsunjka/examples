@@ -2165,6 +2165,15 @@
     return parts.length > 0 && parts.every((x) => !!V.lookup(x));
   }
 
+  /** Silben-Karten laufen nur über LT.laut (Sperrliste, Prüfstatus, Pegel; 5.4 Nr. 1), Wörter über die ganze Aufnahme. */
+  const lesenSilbeKey = (c) => (c && c.kind === 'Silbe' && LT.laut ? 's:' + c.text.toLowerCase() : null);
+  function lesenHoerbar(c) {
+    if (!lesenVoiceOn()) return false;
+    const k = lesenSilbeKey(c);
+    if (k) return !!LT.laut.text(k, 'n');
+    return lesenRecorded(c.say);
+  }
+
   function renderLesen(body) {
     const D = LT.lesenDaten;
     if (!D) return;
@@ -2229,7 +2238,7 @@
     let deck = deckFuer();
     const cardsCard = el('div.p-card.lesen-cards', { data: { lesen: 'karten' } }, el('h3', 'Lesekarten zum gemeinsamen Lesen'));
     cardsCard.appendChild(el('p.p-muted', 'Das Kind liest laut, Sie hören zu. Eine Karte pro Bildschirm, ohne Wertung und zunächst ohne Ton. Mit „Ton: an“ spielt ein Tipp auf die Karte die vorhandene Aufnahme ab.'));
-    const anyRecorded = lesenVoiceOn() && (stufen.length ? [].concat.apply([], stufen.map(kartenFuer)) : grund).some((c) => lesenRecorded(c.say));
+    const anyRecorded = (stufen.length ? [].concat.apply([], stufen.map(kartenFuer)) : grund).some((c) => lesenHoerbar(c));
     const btnUpper = el('button.lesen-seg', { type: 'button', 'aria-pressed': 'true' }, 'GROSS');
     const btnBook = el('button.lesen-seg', { type: 'button', 'aria-pressed': 'false' }, 'wie im Buch');
     const btnSound = anyRecorded ? el('button.lesen-seg.lesen-sound', { type: 'button', 'aria-pressed': 'false' }, '🔈 Ton: aus') : null;
@@ -2270,7 +2279,7 @@
       btnBook.setAttribute('aria-pressed', String(!lesenUi.upper));
       stufeBtns.forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.stufe === lesenUi.stufe)));
       face.setAttribute('aria-label', shown(c));
-      const hear = lesenUi.sound && lesenVoiceOn() && lesenRecorded(c.say);
+      const hear = lesenUi.sound && lesenHoerbar(c);
       face.classList.toggle('hearable', !!hear);
       if (hear) { face.setAttribute('role', 'button'); face.tabIndex = 0; face.setAttribute('aria-label', shown(c) + ' – antippen zum Anhören'); } else { face.removeAttribute('role'); face.removeAttribute('tabindex'); }
       if (btnSound) {
@@ -2290,9 +2299,11 @@
     // bleibt die Karte stumm (kein Rückfall auf die Gerätestimme).
     const hearNow = async () => {
       const c = cur();
-      if (!lesenUi.sound || !lesenVoiceOn() || !lesenRecorded(c.say)) return;
+      if (!lesenUi.sound || !lesenHoerbar(c)) return;
       face.classList.add('on');
       try {
+        const sk = lesenSilbeKey(c);
+        if (sk) { await LT.laut.play(sk, 'n', { isCurrent: () => c === cur() }); face.classList.remove('on'); return; }
         const clip = await LT.voice.find(c.say, 1500);
         if (clip && c === cur()) await LT.voice.play(clip, () => c === cur());
       } catch (e) { /* stumm bleiben */ }

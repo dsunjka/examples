@@ -152,7 +152,7 @@
     title: 'Flos Lese-Treppe für Ihr Kind',
     items: [
       ['Wo?', 'Im Buchstabenland, Kachel 🪜 „Flos Lese-Treppe“. Sie erscheint zusammen mit dem ABC-Entdecker (Flos Reise, Kapitel „Berge“) oder sofort mit Einstellungen → „Alles freischalten“.'],
-      ['Zuerst die Hörprobe.', 'Allein mit Flo spielt die Lese-Treppe nur Laute und Silben, die Sie angehört und freigegeben haben (Karte „Hörprobe“ gleich darunter). Für die Stufen 1 bis 4b genügen die ersten fünf Blöcke. Bis dahin sieht Ihr Kind einen Hinweis für Erwachsene.'],
+      ['Zuerst die Hörprobe.', 'Allein mit Flo spielt die Lese-Treppe nur Laute und Silben, die Sie angehört und freigegeben haben (Karte „Hörprobe“ gleich darunter). Für die Stufen 1 bis 4 genügen die ersten fünf Blöcke. Bis dahin sieht Ihr Kind einen Hinweis für Erwachsene.'],
       ['Wo beginnen?', 'Auf der Startkarte der Lese-Treppe stehen für Erwachsene der Lese-Check (drei bis fünf Minuten, am besten zu zweit) und die Lesekarten.'],
       ['Zu zweit.', 'Mit „Zu zweit“ liest Ihr Kind laut vor und Sie urteilen. Das geht auch ohne Hörprobe.'],
     ],
@@ -1269,8 +1269,12 @@
     const gewoehnlich = m.silben.concat(m.woerter, m.quatsch, m.blitz, m.saetze, m.laute);
     info.lesekarten = gewoehnlich.slice(0, 12).map((it) => (id === '1' ? it.gross + ' ' + it.klein : it.text));
     /* Lesekarten je Stufe (4.8 Variante ohne Wertung, AP6): höchstens 12 Karten { kind, text, beide? }. Stufe 1: der Laut, groß und klein zugleich (`beide`). */
+    // Stufe 3: die Lehrreihe aus 4.4 (ma mo la lo, dann sa so si mi li, dann die Silben mit e und u), nicht die Reihenfolge der Daten
+    const reihe3 = [].concat.apply([], SCHRITTE_3);
+    const pos3 = (it) => { const i = reihe3.indexOf(it.text); return i < 0 ? 99 : i; };
+    const lehrreihe3 = (x, y) => pos3(x) - pos3(y);
     const art = [['Silbe', m.silben], ['Wort', m.woerter], ['Wort', m.quatsch], ['Wort', m.blitz], ['Satz', m.saetze], ['Laut', m.laute]];
-    info.lesekartenListe = [].concat.apply([], art.map(([kind, l]) => l.slice().sort((x, y) => (y.stufe === id ? 1 : 0) - (x.stufe === id ? 1 : 0)).map((it) => ({ kind, text: id === '1' && kind === 'Laut' ? it.klein : it.text, beide: id === '1' && kind === 'Laut' })))).slice(0, 12); // Karten der eigenen Stufe zuerst
+    info.lesekartenListe = [].concat.apply([], art.map(([kind, l]) => l.slice().sort(id === '3' && kind === 'Silbe' ? lehrreihe3 : (x, y) => (y.stufe === id ? 1 : 0) - (x.stufe === id ? 1 : 0)).map((it) => ({ kind, text: id === '1' && kind === 'Laut' ? it.klein : it.text, beide: id === '1' && kind === 'Laut' })))).slice(0, 12); // Karten der eigenen Stufe zuerst
   });
   // neue Grapheme je Stufe (Einführung)
   GRUPPEN.forEach((g) => { if (g.grapheme.length) STUFEN_INFO[g.stufe].neu.grapheme = STUFEN_INFO[g.stufe].neu.grapheme.concat(g.grapheme); });
@@ -1433,7 +1437,7 @@
     a: { gross: ['S', 'N', 'I', 'E'], klein: ['m', 'a', 'l', 'o'], hinweis: 'Kleinbuchstaben m a l o: Kriterium 1 für `klein` (4.3)' },
     b: { aufgaben: [{ wort: 'Mond', laut: 'm' }, { wort: 'Lama', laut: 'l' }, { wort: 'Oma', laut: 'o' }], frage: 'Womit fängt … an?' },
     c: { aufgaben: [{ clip: 'Mmmaaa.', ziel: 'ma', ablenker: ['mo', 'la'] }, { clip: 'Lllooo.', ziel: 'lo', ablenker: ['la', 'mo'] }, { clip: 'Sssiii.', ziel: 'si', ablenker: ['so', 'mi'] }] },
-    d: { silben: ['ma', 'lo', 'si'], art: 'U5' },
+    d: { silben: ['sa', 'li', 'lu'], art: 'U5' }, // nie dieselben Silben wie in (c) (ma, lo, si und ihre Ablenker): sonst läse das Kind (d) aus dem Gedächtnis
     e: { woerter: ['Oma', 'Lama', 'Nase'], art: 'U9' },
     f: { saetze: ['Mama ruft Lea.', 'Wo ist Momo?'], art: 'SB' },
     /* höchster fehlerfreier Teil → Startstufe (e zählt nur, wenn d gelang; f nur, wenn e gelang) */

@@ -128,13 +128,19 @@
     await Promise.all([warte(ctx, weiter), gesprochen]);
   }
 
-  /** Hinweis für Erwachsene: ohne freigegebene Aufnahmen bleibt die Lese-Treppe stumm und wäre nicht lösbar (5.4). */
+  /** Hinweis für Erwachsene: ohne freigegebene Aufnahmen bleibt die Lese-Treppe stumm und wäre nicht lösbar (5.4). Der Grund steht im Text (UI.tonGrund). */
   async function toninfo(ctx) {
     const ok = symKnopf('lt-zurueck', '↩️', 'Zurück', 'zurueck');
+    const grund = UI.tonGrund();
+    const T = {
+      aus: ['Die natürliche Stimme ist ausgeschaltet', 'Für Erwachsene: Die Lese-Treppe spielt Laute und Silben nur mit Flos aufgenommener Stimme, nie mit der Stimme des Geräts. Bitte stellen Sie im Elternbereich die Stimme wieder auf Flo (natürliche Stimme).'],
+      gesperrt: ['Für diese Stufe ist noch nicht genug freigegeben', 'Für Erwachsene: In der Hörprobe sind Clips dieser Stufe als unsauber oder falsch beurteilt oder noch nicht fertig gehört. Üben Sie diese Stufe vorerst „Zu zweit“. Unter „Lesen lernen“ in der Hörprobe können Sie offene Clips hören und neu beurteilen.'],
+      ungehoert: ['Noch kein Ton freigegeben', 'Für Erwachsene: Die Lese-Treppe spielt nur Laute, Silben und Wörter, die Sie angehört und freigegeben haben. Bitte machen Sie im Elternbereich unter „Lesen lernen“ die Hörprobe. Danach kann Ihr Kind üben. Zu zweit geht es auch schon jetzt. Schon auf einem anderen Gerät gehört? Dort „Ergebnis sichern“, hier „Aus Text wiederherstellen“.'],
+    }[grund];
     karte(ctx, 'lt-hinweis',
-      el('div.lt-hinweisbox', { role: 'note', data: { lt: 'ton-hinweis' } },
-        el('p.lt-hinweis-titel', 'Noch kein Ton freigegeben'),
-        el('p', 'Für Erwachsene: Die Lese-Treppe spielt nur Laute, Silben und Wörter, die Sie angehört und freigegeben haben. Bitte machen Sie im Elternbereich unter „Lesen lernen“ die Hörprobe. Danach kann Ihr Kind üben.')),
+      el('div.lt-hinweisbox', { role: 'note', data: { lt: 'ton-hinweis', grund } },
+        el('p.lt-hinweis-titel', T[0]),
+        el('p', T[1])),
       el('div.lt-wahlzeile', ok));
     ctx.markTest(ok, true);
     await warte(ctx, ok);
@@ -186,14 +192,20 @@
   };
   const seedNeu = () => (Math.floor(Math.random() * 0x7fffffff) ^ (Date.now() & 0x7fffffff)) >>> 0;
 
+  /** Der Kern wählt Ziele und Ablenker nur aus freigegebenen Clips (K.freigabe: Hörprobe, Stimme an) und rechnet den Aufstieg nur mit allein spielbaren Items. */
+  function mitFreigabe(fn) {
+    const alt = K.freigabe;
+    K.freigabe = (key, art) => UI.spielbar(key, art);
+    try { return fn(); } finally { K.freigabe = alt; }
+  }
   function planBauen(stufe, rnd) {
     const now = Date.now();
     const tag = U.today(new Date(now));
     const schreiber = P().tabId();
     const lesen = P().lesen();
     const e = einstellungen();
-    return K.sitzungsplan({ lesen, kasten: P().items('lesetreppe'), now, tag, schreiber },
-      { rnd, stufe, gebautBis: K.GEBAUT_BIS, schriftEinst: e.schrift, fibel: e.fibel, quote: quoteHeute(lesen, stufe, tag, schreiber) });
+    return mitFreigabe(() => K.sitzungsplan({ lesen, kasten: P().items('lesetreppe'), now, tag, schreiber },
+      { rnd, stufe, gebautBis: K.GEBAUT_BIS, schriftEinst: e.schrift, fibel: e.fibel, quote: quoteHeute(lesen, stufe, tag, schreiber) }));
   }
   /** Aufgaben, deren Clips fehlen oder nicht freigegeben sind, fallen weg (4.6, 5.4). */
   const spielbarePlan = (plan) => Object.assign({}, plan, { eintraege: plan.eintraege.filter((e) => UI.machbar(e.aufgabe)).map((e, i) => Object.assign({}, e, { nr: i })) });
@@ -201,10 +213,12 @@
   /* ======================================================================
      4  Die Sitzung
      ====================================================================== */
+  const MIN_PRUEF_ALLEIN = 5;
   async function sitzung(ctx, stufe) {
     const rnd = K.rng(seedNeu());
     let plan = spielbarePlan(planBauen(stufe, rnd));
-    if (!plan.eintraege.some((e) => e.pruef)) { await toninfo(ctx); return false; }
+    // zu wenige machbare Prüfaufgaben (kein Ton, gesperrte Clips der Hörprobe): Hinweis für Erwachsene statt einer Stufe, die nie eine Wertung erreicht
+    if (plan.eintraege.filter((e) => e.pruef).length < MIN_PRUEF_ALLEIN) { await toninfo(ctx); return 'kein-ton'; }
 
     const ergebnisse = [];
     LT.leseTreppe.verlauf = { stufe, ergebnisse, plan }; // für die Tests
@@ -212,7 +226,7 @@
     const buchen = (vollstaendig) => {
       if (gebucht || !ergebnisse.length) return;
       gebucht = true;
-      const r = P().lesenSitzungBuchen({ stufe, ergebnisse, vollstaendig: K.vollstaendig(vollstaendig, ratemuster), ratemuster: ratemuster ? true : undefined });
+      const r = mitFreigabe(() => P().lesenSitzungBuchen({ stufe, ergebnisse, vollstaendig: K.vollstaendig(vollstaendig, ratemuster), ratemuster: ratemuster ? true : undefined }));
       ereignisse = (r && r.ereignisse) || [];
     };
     // Abbruch (Zurück-Knopf, Seite verlassen): nur eine längere Sitzung wird gebucht, und nie als vollständig
@@ -244,16 +258,20 @@
       if (!erg || !ctx.active) return false;
       geuebt++;
       if (!erg.ohneWertung) {
-        const r = K.bewerte(a, erg.stand, { gewaehlt: erg.gewaehlt == null ? undefined : erg.gewaehlt, sek: erg.sek == null ? undefined : erg.sek });
+        const r = K.bewerte(a, erg.stand, { gewaehlt: erg.gewaehlt == null ? undefined : erg.gewaehlt, sek: erg.sek == null ? undefined : erg.sek, kasten: P().items('lesetreppe') });
         ergebnisse.push(r);
         if (r.kasten && !ratemuster) P().lesenKarte(r.key, r.kasten, Date.now(), a.schrift);
         if (!ratemuster && K.ratemuster(ergebnisse)) {
           ratemuster = true;
           await pauseKarte(ctx, 'rate', UI.TEXTE.pause, 'Wir machen es jetzt ganz leicht.', 'Weiter');
           if (!ctx.active) return false;
-          const leicht = K.leichteAufgabe(plan, rnd);
+          const leicht = mitFreigabe(() => K.leichteAufgabe(plan, rnd));
           if (leicht && UI.machbar(leicht)) { const x = await UI.laufe(ctx, leicht, { nr: idx, anteil: idx / gesamt() }); if (!x) return false; }
-        } else if (r.zwilling && !ratemuster) { plan = K.zwillingEinfuegen(plan, idx, r, rnd); LT.leseTreppe.verlauf.plan = plan; }
+        } else if (r.zwilling && !ratemuster) {
+          // Zwilling nur mit freigegebenen Clips (wie der Plan, spielbarePlan): sonst entfällt er, statt stumm zu bleiben
+          const neu = mitFreigabe(() => K.zwillingEinfuegen(plan, idx, r, rnd));
+          if (neu !== plan && neu.eintraege.every((x) => x.rolle !== 'zwilling' || UI.machbar(x.aufgabe))) { plan = neu; LT.leseTreppe.verlauf.plan = plan; }
+        }
       }
       idx++;
     }
@@ -283,10 +301,10 @@
         'Stufe 1: Laute statt Buchstabennamen (m, a, l, o), Hören und Wiederfinden',
         'Stufe 2: Hör-Rutsche mit Schrift: die gehörte Silbe unter drei gesprochenen Silben wählen',
         'Stufe 3: Silben-Rutsche: die geschriebene Silbe selbst verbinden',
-        'Stufe 4a: Zaubersilben mit weiteren Lauten',
-        'Stufe 4b: umgekehrte Silben (zum Beispiel „am“, „im“)',
+        'Stufe 4, erster Teil: Zaubersilben mit weiteren Lauten',
+        'Stufe 4, zweiter Teil: umgekehrte Silben (zum Beispiel „am“, „im“)',
       ],
-      tip: 'Üben Sie nicht mit „Buchstabennamen“, sondern mit den Lauten (mmm, aaa, nicht „Em“, „A“). Zwei kurze Sitzungen am Tag reichen. Fragen Sie danach: „Zeig mir, wie Flo die Buchstaben zusammenschiebt.“',
+      tip: 'Üben Sie nicht mit „Buchstabennamen“, sondern mit den Lauten (mmm, sss, lll statt „Em“, „Es“, „El“). Zwei kurze Sitzungen am Tag reichen. Fragen Sie danach: „Zeig mir, wie Flo die Buchstaben zusammenschiebt.“',
     },
     speechTexts() { return UI.alleTexte(); },
 
@@ -300,30 +318,34 @@
       // Nach einer echten Sitzung feiert das Spiel selbst (Treppenbild); die Engine zeigt kein zweites Rundenende ({ eigenesEnde: true }).
       let stufe = stufeFuer(ctx);
       let direkt = p.modus || null; // Tests und Reise: gleich ins Tandem, in den Lese-Check oder zu den Lesekarten
-      if (!test || p.karte || direkt) {
-        for (;;) {
-          const wahl = direkt || (await startKarte(ctx, stufe));
-          const warDirekt = !!direkt;
-          direkt = null;
-          if (!ctx.active) return { ohneRunde: true };
-          if (wahl === 'allein') break;
-          const mod = LT.leseTreppe[wahl === 'zweit' ? 'tandem' : wahl === 'check' ? 'check' : 'lesekarten'];
-          if (!mod || typeof mod.start !== 'function') return { ohneRunde: true }; // Tandem, Check und Lesekarten sind immer geladen (index.html)
-          // 'zurueck' = zurück zur Startkarte; true = eine Tandem-Sitzung lief (feiert selbst, zählt als Runde); sonst ohne Runde zurück zur Insel
-          const r = await mod.start(ctx, { stufe, grenze: !!p.grenze, checkModus: p.checkModus });
-          if (!ctx.active) return { ohneRunde: true };
-          if (r === true && wahl === 'zweit') return { eigenesEnde: true };
-          // direkter Einstieg (Tests, Reise): nach dem Check zurück zur Insel; sonst zur Startkarte (nach dem Check gilt vielleicht eine andere Stufe)
-          if (r === 'zurueck' || (wahl === 'check' && !warDirekt)) { stufe = stufeFuer(ctx); continue; }
+      const interaktiv = !test || !!p.karte || !!direkt;
+      for (;;) {
+        if (interaktiv) {
+          for (;;) {
+            const wahl = direkt || (await startKarte(ctx, stufe));
+            const warDirekt = !!direkt;
+            direkt = null;
+            if (!ctx.active) return { ohneRunde: true };
+            if (wahl === 'allein') break;
+            const mod = LT.leseTreppe[wahl === 'zweit' ? 'tandem' : wahl === 'check' ? 'check' : 'lesekarten'];
+            if (!mod || typeof mod.start !== 'function') return { ohneRunde: true }; // Tandem, Check und Lesekarten sind immer geladen (index.html)
+            // 'zurueck' = zurück zur Startkarte; true = eine Tandem-Sitzung lief (feiert selbst, zählt als Runde); sonst ohne Runde zurück zur Insel
+            const r = await mod.start(ctx, { stufe, grenze: !!p.grenze, checkModus: p.checkModus });
+            if (!ctx.active) return { ohneRunde: true };
+            if (r === true && wahl === 'zweit') return { eigenesEnde: true };
+            // direkter Einstieg (Tests, Reise): nach dem Check zurück zur Insel; sonst zur Startkarte (nach dem Check gilt vielleicht eine andere Stufe)
+            if (r === 'zurueck' || (wahl === 'check' && !warDirekt)) { stufe = stufeFuer(ctx); continue; }
+            return { ohneRunde: true };
+          }
+        }
+        if ((!test || p.grenze) && !K.darfSitzung(P().lesen(), U.today(), P().tabId())) {
+          await pauseKarte(ctx, 'heute', UI.TEXTE.heuteGenug, UI.KANDIDATEN.morgen, 'Fertig');
           return { ohneRunde: true };
         }
+        const lief = await sitzung(ctx, stufe);
+        if (lief === 'kein-ton' && interaktiv && ctx.active) { stufe = stufeFuer(ctx); continue; } // Hinweis „Zurück“: wieder zur Startkarte (dort ist „Zu zweit“ ohne Hörprobe möglich)
+        return lief === true ? { eigenesEnde: true } : { ohneRunde: true };
       }
-      if ((!test || p.grenze) && !K.darfSitzung(P().lesen(), U.today(), P().tabId())) {
-        await pauseKarte(ctx, 'heute', UI.TEXTE.heuteGenug, UI.KANDIDATEN.morgen, 'Fertig');
-        return { ohneRunde: true };
-      }
-      const lief = await sitzung(ctx, stufe);
-      return lief ? { eigenesEnde: true } : { ohneRunde: true };
     },
   });
 })();

@@ -50,6 +50,8 @@ async function eltern(env, { boot }) {
     V.available = () => !!V.enabled;
     V.find = async (t, w) => { const c = await find.call(V, t, w); if (c) window.__said.push(t); return c; };
     V.play = async () => true;
+    // Silben-Karten laufen nur über LT.laut (5.4 Nr. 1): nur freigegebene Clips (Hörprobe) klingen; hier alle als geprüft
+    if (LT.lesenAudio) LT.lesenAudio.HOERPROBE.forEach((e) => { LT.lesenAudio.STATUS[e.t] = 'geprueft'; });
   });
   // Die Lesekarten zeigen standardmäßig die Karten der angezeigten Stufe der Lese-Treppe (AP6, ersetzen die Grundkarten): Stufen 1 und 2 sind sicher → Stufe 3 (zwölf Silben)
   await page.evaluate(() => { const l = LT.progress.lesen(); l.sicher = Object.assign({}, l.sicher, { '1': 1, '2': 1 }); LT.progress.lesenSetzen(l); });

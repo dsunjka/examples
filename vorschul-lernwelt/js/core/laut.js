@@ -24,7 +24,7 @@
      LT.laut.text(key, art, opts)      erster spielbarer Text oder null; opts.streng: nur „geprueft“
      LT.laut.bereit(key, art)          „Clip vorhanden und geprüft?“ (streng)
      LT.laut.play(key, art, opts)      Item-Clip spielen; opts.isCurrent() bricht ab, wenn false
-     LT.laut.playText(text, opts)      einen bestimmten Text spielen (opts.pruef: Hörprobe, ohne Sperre)
+     LT.laut.playText(text, opts)      einen bestimmten Text spielen (opts.pruef: Hörprobe, ohne Sperre; opts.onStart(sekunden): beim Start des Clips)
      LT.laut.stop()                    laufenden Clip anhalten
      LT.laut.gainDb(text), gainLinear(text)
    ========================================================================== */
@@ -175,6 +175,7 @@
         src.onended = finish;
         t = setTimeout(finish, buf.duration * 1000 + 800); // Sicherheitsnetz
         current = { src, finish };
+        if (opts.onStart) { try { opts.onStart(buf.duration); } catch (e) { /* Aufrufer darf den Ton nicht stören */ } }
         src.start();
       });
     } catch (e) {

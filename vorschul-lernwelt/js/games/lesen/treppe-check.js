@@ -41,8 +41,8 @@
      1  Texte für Erwachsene: Ergebniszeile, Hinweise, Startstufe
      ====================================================================== */
   C.ERGEBNIS = {
-    f: 'Auch kurze Sätze gelingen schon. Ihr Kind beginnt bei den flüssigen Wörtern.',
-    e: 'Silben und kurze Wörter gelingen schon. Ihr Kind beginnt bei den Wörtern.',
+    f: 'Auch kurze Sätze gelingen schon.',
+    e: 'Silben und kurze Wörter gelingen schon.',
     d: 'Laute und Silben gelingen schon. Ihr Kind beginnt beim Silbenlesen.',
     dOhneLaute: 'Silben lesen gelingt schon; bei einzelnen Buchstaben ist noch Übung gut. Ihr Kind beginnt beim Silbenlesen.',
     ac: 'Laute sicher, und zwei Laute zu einer Silbe zusammenhören gelingt schon. Das Verbinden beim Lesen kommt als Nächstes.',
@@ -306,14 +306,18 @@
       await UI.laufe(ctx, lautAufgabe('m', false, rnd, ['a', 'o']), { nr: nr++, anteil: 0.98 });
     };
     let weiter = true;
+    // Schrift der Leseteile: Hat das Kind in (a) die Kleinbuchstaben gelesen, zeigt (d) „Ma“ (4.3); Wörter und Sätze (e, f, ab Stufe 5a) stehen immer „wie im Buch“, nur eine ausdrückliche Einstellung „nur groß“ bleibt
+    const dSchrift = teile.aKlein === true && modusSchrift === 'gross' && einst.schrift !== 'gross' ? 'Ma' : modusSchrift;
+    const buchSchrift = einst.schrift === 'gross' ? 'gross' : 'buch';
     // (d) drei Silben
     let d = true, nD = 0;
     for (const silbe of L.d.silben) {
       let ok;
-      if (zweit) ok = await tandemUrteil({ teile: UI.teile(silbe, modusSchrift), coaching: coachWarten });
+      if (zweit) ok = await tandemUrteil({ teile: UI.teile(silbe, dSchrift), coaching: coachWarten });
       else {
         const a = silbenAufgabe('U5', '3', silbe, null, rnd);
         if (!a || !UI.machbar(a)) continue; // Clip fehlt oder ist nicht freigegeben: die Silbe entfällt, sie zählt nicht als Fehler
+        a.schriftModus = dSchrift; // allein dieselbe Schrift wie zu zweit („Ma“ nach Teil (a) mit Kleinbuchstaben)
         const erg = await UI.laufe(ctx, a, kon());
         ok = erg ? ohneHilfeOk(erg) : null;
       }
@@ -330,7 +334,7 @@
     if (weiter && zweit) {
       let e = true;
       for (const w of L.e.woerter) {
-        const ok = await tandemUrteil({ teile: UI.teile(w, modusSchrift), coaching: coachWort });
+        const ok = await tandemUrteil({ teile: UI.teile(w, buchSchrift), coaching: coachWort });
         if (ok === null) return 'zurueck';
         if (!ok) { e = false; break; }
       }
@@ -339,7 +343,7 @@
       if (weiter) {
         let f = true;
         for (const s of L.f.saetze) {
-          const ok = await tandemUrteil({ satz: modusSchrift === 'gross' ? s.toUpperCase() : s, coaching: coachSatz, anweisung: UI.TEXTE.liesVor });
+          const ok = await tandemUrteil({ satz: buchSchrift === 'gross' ? s.toUpperCase() : s, coaching: coachSatz, anweisung: UI.TEXTE.liesVor });
           if (ok === null) return 'zurueck';
           if (!ok) { f = false; break; }
         }
