@@ -536,11 +536,11 @@
   };
 
   /** Lautsprecher-Knopf (z. B. für „Wort nochmal hören“). */
-  UI.speakButton = function (getText, { cls = '' } = {}) {
+  UI.speakButton = function (getText, { cls = '', sayOpts = null } = {}) {
     return el('button.btn-round' + (cls ? '.' + cls : ''), {
       'aria-label': 'Nochmal hören',
       title: 'Nochmal hören',
-      on: { click: () => { const t = typeof getText === 'function' ? getText() : getText; if (t) LT.speech.say(t, { force: true }); } },
+      on: { click: () => { const t = typeof getText === 'function' ? getText() : getText; if (t) LT.speech.say(t, Object.assign({ force: true }, sayOpts || {})); } },
     }, U.emoji('🔊'));
   };
 

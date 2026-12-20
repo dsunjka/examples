@@ -26,6 +26,9 @@
      Lerninhalte (items)             je Inhalt: Kästchen/Fälligkeit vom jüngeren Stand (t, n); Zähler n, w = Maximum
      Einstellungen                   je Schlüssel der jüngere Stempel (profile.settingsT, ms); ohne Stempel gilt savedAt
                                      des Profils als Stempel (das Profil mit dem späteren savedAt gewinnt)
+     Lese-Treppe (profile.lesen)     eigene Regel (mergeLesen, nur monotone Felder): Zähler je Schreiber (je Zahl Maximum, nie über Schreiber
+                                     hinweg gemischt), sicher/seit/klein/kleinVoll/schatz der frühere Zeitpunkt, teilung (z, tag) das Maximum,
+                                     check.maxStart das Höhere; nachweis/kleinProbe behalten je Stufe die 30 jüngsten Tage (Konzept 6.4)
      alles andere (unbekannte Felder) Zahlen Maximum, Wahrheitswerte ODER, Listen Vereinigung, Objekte rekursiv
 
    STERNE-MODELL (Entscheidung): Beitragsbuch je Gerät (profile.led.stars = { b, d: { <Geräte-Id>: Sterne } }).
@@ -235,6 +238,10 @@
     const out = deep(a, b);
     out.b = win.b;
     out.d = win.d;
+    // `u` (Lese-Treppe, 4.7): Kalendertag des letzten Aufstiegs; der spätere gewinnt (blockiert höchstens ein zweites Aufsteigen am selben Tag, nie ein Absinken).
+    // `sg`/`sk` (0/1, Stufe 1: Laut groß/klein erkannt) wachsen nur: Maximum (deep).
+    const ua = typeof a.u === 'string' ? a.u : '', ub = typeof b.u === 'string' ? b.u : '';
+    if (ua || ub) out.u = ua >= ub ? ua : ub; else delete out.u;
     return out;
   }
   /** Obergrenzen je Spiel (Lerninhalte) bzw. insgesamt (Wörter): Parameter o.itemMax / o.vocabMax, sonst die Werte der App
@@ -250,8 +257,12 @@
     const v = o && Number(o.itemMax);
     if (v > 0) return v;
     try { const P = root.LT && root.LT.progress; if (P && typeof P.itemMax === 'function') { const n = Number(P.itemMax(game)); if (n > 0) return n; } } catch (e) { /* egal */ }
+    if (has(ITEM_MAX_FIXED, game)) return ITEM_MAX_FIXED[game];
     return limitOf(o, 'itemMax', 'ITEM_MAX', 200);
   }
+  /** Feste Obergrenzen für Spiele, deren Definition (def.itemMax) nicht überall geladen ist (Node-Tests, Konto-Abgleich vor dem Spiel). EINE Quelle: LT.progress.itemMax liest sie auch. */
+  const ITEM_MAX_FIXED = { lesetreppe: 400 };
+  M.ITEM_MAX_FIXED = ITEM_MAX_FIXED;
   function mergeItems(a, b, o) {
     const out = {};
     union(a, b).forEach((game) => {
@@ -605,6 +616,124 @@
   }
   M.k4 = mergeK4;
 
+  /* ---------------- Lese-Treppe (profile.lesen, Konzept 6.4, AP3) ----------------
+     NUR monotone Felder, jeder Zähler je Schreiber: Ein Maximum über Zähler VERSCHIEDENER Schreiber könnte Wertepaare erzeugen, die nie
+     vorkamen (Prüfbericht M1: 9 von 9 auf Gerät X, 3 von 10 auf Gerät Y ergäbe 9 von 10 = Wertung). Hier steht jeder Schreiber für sich
+     (nachweis[stufe][tag][schreiber]); je Zahl eines Schreibers gilt das Maximum, weil alle Zahlen eines Schreibers nur wachsen. Die Flags
+     w/wt (Wertung) werden nie neu berechnet, sondern nur übernommen: Das Zusammenführen erzeugt so weder eine Wertung noch einen Aufstieg,
+     den nicht ein einzelner Schreiber erreicht hat. Die Stufe wird aus check.maxStart und sicher berechnet (beide wachsen nur): sie sinkt nie.
+     Kürzen („die 30 jüngsten Tage je Stufe“) ist das Behalten der größten Schlüssel einer Vereinigung und verträgt sich daher mit
+     Vertauschen und Zusammensetzen (top-k einer Vereinigung); der Aufstieg steht in `sicher` und geht dadurch nicht verloren. */
+  /** Reihenfolge der Stufen (muss zu LT.lesenDaten.STUFEN passen: tests/suites/lesen-speichern.js prüft das). */
+  const LESEN_STUFEN = ['1', '2', '3', '4a', '4b', '5a', '5b', '6', '7a', '7b', '8a', '8b', '9', '10'];
+  M.LESEN_STUFEN = LESEN_STUFEN;
+  const LESEN_TAGE = 30, LESEN_TAGE_GESAMT = 90;
+  const lesenRang = (s) => LESEN_STUFEN.indexOf(String(s));
+  /** Die höhere von zwei Stufen-Kennungen (unbekannte stehen unten, bei Gleichstand der Text). */
+  const lesenHoeher = (x, y) => (cmpNum(lesenRang(x), lesenRang(y)) || cmpStr(String(x), String(y))) >= 0 ? x : y;
+  /** Der frühere vorhandene (positive) Zeitpunkt; undefined, wenn keiner. */
+  function minPos(x, y) {
+    const px = num(x) > 0, py = num(y) > 0;
+    return px && py ? Math.min(num(x), num(y)) : px ? num(x) : py ? num(y) : undefined;
+  }
+  /** Zeitpunkt-Karte { schlüssel: ms }: je Schlüssel der frühere Zeitpunkt (Vereinigung). */
+  function mergeEarliestMs(a, b) {
+    const out = {};
+    union(a, b).forEach((k) => { const v = minPos(isObj(a) ? a[k] : undefined, isObj(b) ? b[k] : undefined); if (v !== undefined) put(out, k, v); });
+    return out;
+  }
+  /** Zähler-Eintrag eines Schreibers: je Zahl Maximum, anderes (unbekannte Felder) wie üblich. */
+  function mergeWriterRecord(x, y) {
+    if (!isObj(x)) return isObj(y) ? clone(y) : undefined;
+    if (!isObj(y)) return clone(x);
+    const out = {};
+    union(x, y).forEach((k) => put(out, k, deep(x[k], y[k])));
+    return out;
+  }
+  /** { tag: { schreiber: Eintrag } } mit den `keep` jüngsten Tagen (Schlüssel 'JJJJ-MM-TT' sortieren wie die Zeit). */
+  function mergeDays(a, b, keep) {
+    const out = {};
+    union(a, b).forEach((tag) => {
+      const x = isObj(a) && isObj(a[tag]) ? a[tag] : {}, y = isObj(b) && isObj(b[tag]) ? b[tag] : {};
+      const w = {};
+      union(x, y).forEach((s) => { const r = mergeWriterRecord(x[s], y[s]); if (r !== undefined) put(w, s, r); });
+      put(out, tag, w);
+    });
+    Object.keys(out).sort().slice(0, Math.max(0, Object.keys(out).length - keep)).forEach((k) => delete out[k]);
+    return out;
+  }
+  /** { schlüssel: { schreiber: Zahl } } (fehler, paare, tage-ähnlich): je Schreiber das Maximum. */
+  function mergeWriterCounts(a, b) {
+    const out = {};
+    union(a, b).forEach((k) => {
+      const x = isObj(a) && isObj(a[k]) ? a[k] : {}, y = isObj(b) && isObj(b[k]) ? b[k] : {};
+      const w = {};
+      union(x, y).forEach((s) => put(w, s, Math.max(num(x[s]), num(y[s]))));
+      put(out, k, w);
+    });
+    return out;
+  }
+  function mergeLesenCheck(a, b) {
+    if (!isObj(a)) return isObj(b) ? clone(b) : undefined;
+    if (!isObj(b)) return clone(a);
+    // t, start vom jüngeren Check; bei gleichem t die höhere Startstufe (ein völlig gleicher Rang entscheidet der Text)
+    const win = (cmpNum(num(a.t), num(b.t)) || cmpNum(lesenRang(a.start), lesenRang(b.start)) || cmpStr(String(a.start), String(b.start))) >= 0 ? a : b;
+    const rest = (c) => { const r = {}; Object.keys(c).forEach((k) => { if (k !== 't' && k !== 'start' && k !== 'maxStart') r[k] = c[k]; }); return r; };
+    const out = deep(rest(a), rest(b));
+    if (has(win, 't')) out.t = win.t;
+    if (has(win, 'start')) out.start = win.start;
+    const ms = [a.maxStart, b.maxStart].filter((v) => typeof v === 'string' && v);
+    if (ms.length) out.maxStart = ms.reduce(lesenHoeher);
+    return out;
+  }
+  function mergeLesen(a, b, o) {
+    if (!isObj(a)) return isObj(b) ? clone(b) : undefined;
+    if (!isObj(b)) return clone(a);
+    const KNOWN = ['v', 'check', 'nachweis', 'sicher', 'teilung', 'seit', 'klein', 'kleinVoll', 'kleinProbe', 'fehler', 'paare', 'schatz', 'tage'];
+    const rest = (c) => { const r = {}; Object.keys(c).forEach((k) => { if (KNOWN.indexOf(k) < 0) put(r, k, c[k]); }); return r; };
+    const out = deep(rest(a), rest(b)); // unbekannte Felder späterer Versionen: wie üblich (Zahlen Maximum, Listen Vereinigung …)
+    const keep = (o && Number(o.lesenTage) > 0) ? Math.floor(Number(o.lesenTage)) : LESEN_TAGE;
+    if (has(a, 'v') || has(b, 'v')) out.v = Math.max(num(a.v), num(b.v));
+    const ck = mergeLesenCheck(a.check, b.check);
+    if (ck) out.check = ck;
+    const nw = {};
+    union(a.nachweis, b.nachweis).forEach((st) => put(nw, st, mergeDays(isObj(a.nachweis) ? a.nachweis[st] : undefined, isObj(b.nachweis) ? b.nachweis[st] : undefined, keep)));
+    out.nachweis = nw;
+    out.sicher = mergeEarliestMs(a.sicher, b.sicher);
+    out.seit = mergeEarliestMs(a.seit, b.seit);
+    out.schatz = mergeEarliestMs(a.schatz, b.schatz);
+    ['klein', 'kleinVoll'].forEach((k) => { const v = minPos(a[k], b[k]); if (v !== undefined) out[k] = v; });
+    // Teilung: höherer Zustand gewinnt, bei gleichem Zustand der spätere Tag – der Zustand sinkt nie
+    const tl = {};
+    union(a.teilung, b.teilung).forEach((st) => {
+      const x = isObj(a.teilung) && isObj(a.teilung[st]) ? a.teilung[st] : null, y = isObj(b.teilung) && isObj(b.teilung[st]) ? b.teilung[st] : null;
+      if (!x || !y) { put(tl, st, clone(x || y)); return; }
+      const c = cmpNum(num(x.z), num(y.z)) || cmpStr(String(x.tag || ''), String(y.tag || '')) || cmpStr(canon(x), canon(y));
+      put(tl, st, clone(c >= 0 ? x : y));
+    });
+    out.teilung = tl;
+    out.kleinProbe = mergeDays(a.kleinProbe, b.kleinProbe, keep);
+    out.fehler = mergeWriterCounts(a.fehler, b.fehler);
+    out.paare = mergeWriterCounts(a.paare, b.paare);
+    const tg = {};
+    union(a.tage, b.tage).forEach((tag) => {
+      const x = isObj(a.tage) && isObj(a.tage[tag]) ? a.tage[tag] : {}, y = isObj(b.tage) && isObj(b.tage[tag]) ? b.tage[tag] : {};
+      const w = {};
+      union(x, y).forEach((s) => put(w, s, Math.max(num(x[s]), num(y[s]))));
+      put(tg, tag, w);
+    });
+    Object.keys(tg).sort().slice(0, Math.max(0, Object.keys(tg).length - LESEN_TAGE_GESAMT)).forEach((k) => delete tg[k]);
+    out.tage = tg;
+    return out;
+  }
+  M.lesen = mergeLesen;
+  /** Stufe aus profile.lesen berechnen (Kopie der Regel in treppe-kern.js, K.stufeBerechnet – nur für Tests und den Abgleich ohne Kern): erste Stufe ab check.maxStart, die nicht in sicher steht. */
+  M.lesenStufe = function (l) {
+    const ab = isObj(l) && isObj(l.check) && l.check.maxStart ? Math.max(0, lesenRang(l.check.maxStart)) : 0;
+    for (let i = ab; i < LESEN_STUFEN.length; i++) if (!(isObj(l) && isObj(l.sicher) && l.sicher[LESEN_STUFEN[i]])) return LESEN_STUFEN[i];
+    return LESEN_STUFEN[LESEN_STUFEN.length - 1];
+  };
+
   M.profile = function (a, b, o) {
     if (!isObj(a)) return clone(b);
     if (!isObj(b)) return clone(a);
@@ -673,6 +802,7 @@
     if (has(a, 'unlockSeen') || has(b, 'unlockSeen')) out.unlockSeen = mergeUnlockMap(a.unlockSeen, b.unlockSeen);
     if (has(a, 'unlockQueue') || has(b, 'unlockQueue')) out.unlockQueue = mergeQueue(a.unlockQueue, b.unlockQueue, out.unlockSeen);
     if (has(a, 'k4') || has(b, 'k4')) out.k4 = mergeK4(a.k4, b.k4);
+    if (has(a, 'lesen') || has(b, 'lesen')) { const l = mergeLesen(a.lesen, b.lesen, o); if (l === undefined) delete out.lesen; else out.lesen = l; }
     // Runden-Journal
     if (has(a, 'round') || has(b, 'round')) { const r = mergeRound(a.round, b.round); if (r === undefined) delete out.round; else out.round = r; }
     return out;
@@ -1016,6 +1146,13 @@
       }
       if (isObj(q.k4) && isObj(q.k4.code) && !codeCovers(isObj(p.k4) ? p.k4.code : null, q.k4.code)) return false;
       if (isObj(q.k4) && isObj(q.k4.gallery) && !galleryCovers(isObj(p.k4) ? p.k4.gallery : null, q.k4.gallery)) return false;
+      if (isObj(q.lesen)) { // Lese-Treppe: Aufstiege, Schatz, Teilungszustand und Startstufe gehen nie verloren (Zähler-Tage dürfen gekürzt werden)
+        const pl = isObj(p.lesen) ? p.lesen : {};
+        if (!subset(q.lesen.sicher, pl.sicher) || !subset(q.lesen.schatz, pl.schatz)) return false;
+        for (const st of keysOf(q.lesen.teilung)) { if (!isObj(pl.teilung) || !isObj(pl.teilung[st]) || !geq(pl.teilung[st].z, q.lesen.teilung[st] && q.lesen.teilung[st].z)) return false; }
+        if (isObj(q.lesen.check) && q.lesen.check.maxStart && !(isObj(pl.check) && pl.check.maxStart && lesenRang(pl.check.maxStart) >= lesenRang(q.lesen.check.maxStart))) return false;
+        if (q.lesen.klein && !pl.klein) return false;
+      }
       if (isObj(q.vocab) && keysOf(p.vocab).length < limitOf(null, 'vocabMax', 'VOCAB_MAX', 1500) && !subset(q.vocab, p.vocab)) return false;
       if (isObj(q.items)) {
         for (const g of Object.keys(q.items)) {

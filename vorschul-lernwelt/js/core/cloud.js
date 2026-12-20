@@ -201,7 +201,7 @@
     const p = keys.profile;
     if (!p) return true;
     const n = (o) => (o && typeof o === 'object' ? Object.keys(o).length : 0);
-    return !(p.stars > 0 || p.bonusStickers > 0 || n(p.games) || n(p.items) || n(p.vocab) || n(p.k4 && p.k4.skills) || n(p.k4 && p.k4.cards) || n(p.k4 && p.k4.bd) || n(p.k4 && p.k4.fo) || n(p.k4 && p.k4.gallery && p.k4.gallery.rm) || n(p.k4 && p.k4.gallery && p.k4.gallery.at) || n(p.k4 && p.k4.code && p.k4.code.st) || (p.k4 && p.k4.code && p.k4.code.g > 0) || (p.stickers && p.stickers.length));
+    return !(p.stars > 0 || p.bonusStickers > 0 || n(p.games) || n(p.items) || n(p.vocab) || n(p.k4 && p.k4.skills) || n(p.k4 && p.k4.cards) || n(p.k4 && p.k4.bd) || n(p.k4 && p.k4.fo) || n(p.k4 && p.k4.gallery && p.k4.gallery.rm) || n(p.k4 && p.k4.gallery && p.k4.gallery.at) || n(p.k4 && p.k4.code && p.k4.code.st) || (p.k4 && p.k4.code && p.k4.code.g > 0) || n(p.lesen && p.lesen.nachweis) || n(p.lesen && p.lesen.sicher) || (p.lesen && p.lesen.check) || (p.stickers && p.stickers.length));
   }
   /** Forscherwelt (profile.k4.fo: { Einheit: { c: [Karten], x: [Versuche] } }): gelesene Karten + geschaffte Versuche */
   function foCount(fo) {
@@ -217,9 +217,11 @@
     const stations = n(keys.reise && keys.reise.done) + n(keys['reise-schule'] && keys['reise-schule'].done);
     const stickers = Array.isArray(p.stickers) ? p.stickers.length : 0;
     const k4 = p.k4 && typeof p.k4 === 'object' ? n(p.k4.cards) + n(p.k4.bd) + foCount(p.k4.fo) + (p.k4.gallery && typeof p.k4.gallery === 'object' ? n(p.k4.gallery.rm) + n(p.k4.gallery.at) : 0) + (p.k4.code && typeof p.k4.code === 'object' ? n(p.k4.code.st) + (Array.isArray(p.k4.code.skins) ? Math.max(0, p.k4.code.skins.length - 1) : 0) : 0) : 0; // Klasse 4: verschiedene Sammelkarten + Abzeichen + Mal-Bilder (Arbeiten, Plätze) + gelöste Code-Labor-Level und Roboter
-    return stars + stations * 10 + stickers + k4;
+    const lesen = p.lesen && typeof p.lesen === 'object' ? n(p.lesen.sicher) : 0; // Lese-Treppe: sicher gekonnte Stufen (wachsen nur)
+    return stars + stations * 10 + stickers + k4 + lesen;
   }
   C._progress = progressValue;
+  C._isFresh = isFresh;
   /** Fingerabdruck eines Stand-Textes wie localSnapshot().sig (ohne Tageszeit): gleich bei gleichem Inhalt, egal wie die Spielzeituhr steht. '' wenn unlesbar. */
   function payloadSig(payload) {
     try {

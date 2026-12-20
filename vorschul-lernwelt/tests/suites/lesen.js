@@ -51,16 +51,26 @@ async function eltern(env, { boot }) {
     V.find = async (t, w) => { const c = await find.call(V, t, w); if (c) window.__said.push(t); return c; };
     V.play = async () => true;
   });
+  // Die Lesekarten zeigen standardmäßig die Karten der angezeigten Stufe der Lese-Treppe (AP6, ersetzen die Grundkarten): Stufen 1 und 2 sind sicher → Stufe 3 (zwölf Silben)
+  await page.evaluate(() => { const l = LT.progress.lesen(); l.sicher = Object.assign({}, l.sicher, { '1': 1, '2': 1 }); LT.progress.lesenSetzen(l); });
   await openViaParentGate(page);
 
   const r = await page.evaluate(async () => {
     const D = LT.lesenDaten, o = {};
+    const deckSoll = D.STUFEN_INFO['3'].lesekartenListe;
+    o.deckSoll = deckSoll.map((c) => c.text);
+    o.sayFuer = (c) => (c.kind === 'Silbe' ? c.text.charAt(0).toUpperCase() + c.text.slice(1) + '.' : c.kind === 'Wort' ? c.text.charAt(0).toUpperCase() + c.text.slice(1) : null);
     window.__dev.length = 0; // Begrüßungen von Startseite/Elterntor gehören nicht zur Lesen-Seite
     const q = (s) => document.querySelector(s);
     const qa = (s) => [...document.querySelectorAll(s)];
     o.tab = q('.parents .tab.active') && q('.parents .tab.active').textContent;
     o.guide = qa('.lesen-guide').map((c) => c.querySelector('h3').textContent);
     o.firstIsFirst = q('.lesen-guide').classList.contains('first');
+    // Karte „Flos Lese-Treppe für Ihr Kind“ (Meilenstein 1): steht vor der Hörprobe und vor dem Leitfaden, nennt Ort und Hörprobe
+    const tr = q('[data-lesen="treppe"]'), cardsAll = qa('.parents .p-card');
+    o.treppe = tr && { title: tr.querySelector('h3').textContent, n: tr.querySelectorAll('li').length, soll: D.treppe.items.length, text: tr.textContent,
+      vorHoer: cardsAll.indexOf(tr) >= 0 && cardsAll.indexOf(tr) < cardsAll.findIndex((c) => /Hörprobe/.test((c.querySelector('h3') || {}).textContent || '')),
+      vorLeitfaden: cardsAll.indexOf(tr) < cardsAll.indexOf(q('.lesen-guide')) };
     o.limitsTitle = q('[data-lesen="grenzen"] h3') && q('[data-lesen="grenzen"] h3').textContent;
     o.limitsItems = qa('[data-lesen="grenzen"] li').length;
     o.askTitle = q('[data-lesen="nachfragen"] h3') && q('[data-lesen="nachfragen"] h3').textContent;
@@ -104,7 +114,7 @@ async function eltern(env, { boot }) {
       bSound.click();
       o.hearableOn = face.classList.contains('hearable');
       const played = [];
-      for (let i = 0; i < D.cards.syllables.length + D.cards.words.length; i++) {
+      for (let i = 0; i < deckSoll.length; i++) {
         window.__said.length = 0;
         face.click();
         await new Promise((r) => setTimeout(r, 30));
@@ -142,20 +152,22 @@ async function eltern(env, { boot }) {
     LT.config.test = cfgTest;
     window.__dev.length = devBefore; // Begrüßungen der Startseite o. Ä. im Fenster mit Testmodus aus gehören nicht zur Lesen-Seite
     if (window.speechSynthesis && realSpeak) window.speechSynthesis.speak = realSpeak;
-    o.unrecorded = D.cards.syllables.concat(D.cards.words).filter((c) => !whole(c.say)).map((c) => c.say);
+    o.unrecorded = deckSoll.map((c) => o.sayFuer(c)).filter((t) => t && !whole(t));
+    o.sayList = deckSoll.map((c) => o.sayFuer(c));
     return o;
   });
   add('Tab „📖 Lesen lernen“ öffnet über 🔒 → Passwort', /Lesen lernen/.test(r.tab || ''), r.tab);
   add(`Leitfaden: acht Karten, erste „Mein Kind kennt Buchstaben, kann sie aber nicht verbinden“ und hervorgehoben`,
     r.guide.length === 8 && r.guide.length === r.dataGuide && r.guide[0] === 'Mein Kind kennt Buchstaben, kann sie aber nicht verbinden' && r.firstIsFirst, JSON.stringify(r.guide));
+  add('Karte „Flos Lese-Treppe für Ihr Kind“ vor Hörprobe und Leitfaden: Ort (Buchstabenland, 🪜), Hörprobe zuerst, Lese-Check, Zu zweit', !!r.treppe && r.treppe.title === 'Flos Lese-Treppe für Ihr Kind' && r.treppe.n === 4 && r.treppe.n === r.treppe.soll
+    && /Buchstabenland/.test(r.treppe.text) && /🪜/.test(r.treppe.text) && /Hörprobe/.test(r.treppe.text) && /Lese-Check/.test(r.treppe.text) && /Zu zweit/.test(r.treppe.text) && r.treppe.vorHoer && r.treppe.vorLeitfaden, JSON.stringify(r.treppe));
   add('„Was die App nicht kann“ und „Wann nachfragen?“ stehen auf der Seite', r.limitsTitle === 'Was die App nicht kann' && r.limitsItems >= 5 && r.askTitle === 'Wann nachfragen?' && r.askRows === r.dataRows && r.askRows >= 7, JSON.stringify([r.limitsTitle, r.limitsItems, r.askTitle, r.askRows]));
-  add('Lesekarten: 9 Silben und 5 Wörter, erste Karte „MA“, Zurück am Anfang gesperrt, Weiter am Ende gesperrt', r.upperSeen.length === 14 && r.upperSeen.slice(0, 9).join(' ') === 'MA MO MI LA LO LI SA SO SI' && r.upperSeen.slice(9).join(' ') === 'MAMA OMA LAMA LIMO SOFA' && r.prevDisabled0 && r.nextDisabledEnd && r.count0 === '1 von 14' && r.countEnd === '14 von 14' && r.backWorks, JSON.stringify([r.upperSeen, r.count0, r.countEnd]));
-  add('Umschalter „wie im Buch“: ma mo mi … und Mama Oma …; „GROSS“ schaltet zurück', r.bookSeen.join(' ') === 'ma mo mi la lo li sa so si Mama Oma Lama Limo Sofa' && r.pressed.join() === 'false,true' && r.backToUpper, JSON.stringify([r.bookSeen, r.pressed]));
+  add('Lesekarten: zwölf Karten der angezeigten Stufe (hier Stufe 3), GROSS, Zurück am Anfang gesperrt, Weiter am Ende gesperrt', r.upperSeen.length === 12 && r.upperSeen.join(' ') === r.deckSoll.map((t) => t.toUpperCase()).join(' ') && r.prevDisabled0 && r.nextDisabledEnd && r.count0 === '1 von 12' && r.countEnd === '12 von 12' && r.backWorks, JSON.stringify([r.upperSeen, r.count0, r.countEnd]));
+  add('Umschalter „wie im Buch“: Kleinschreibung wie in den Daten; „GROSS“ schaltet zurück', r.bookSeen.join(' ') === r.deckSoll.join(' ') && r.pressed.join() === 'false,true' && r.backToUpper, JSON.stringify([r.bookSeen, r.pressed]));
   add('Standard: Karte nur Schrift – Tippen spielt nichts, Ton aus', r.soundDefault === 'false' && !r.hearableOff && !r.saidOff.length, JSON.stringify([r.soundDefault, r.hearableOff, r.saidOff]));
-  add('Alle 14 Karten sind als Aufnahme vorhanden (voice-check „ganz“)', !r.unrecorded.length, r.unrecorded.join(' | '));
-  const exp = ['Ma.', 'Mo.', 'Mi.', 'La.', 'Lo.', 'Li.', 'Sa.', 'So.', 'Si.', 'Mama', 'Oma', 'Lama', 'Limo', 'Sofa'];
-  add('Ton an: Tipp spielt je Karte genau diese Aufnahme (Silbe „Ma.“, Wort „Mama“ …), sonst nichts',
-    r.soundBtn && r.hearableOn && r.played && r.played.length === 14 && r.played.every((p, i) => p[1].length === 1 && p[1][0] === exp[i]), JSON.stringify(r.played));
+  const exp = r.sayList;
+  add('Ton an: Tipp spielt bei jeder ganz aufgenommenen Karte genau diese Aufnahme (Silbe „Sa.“ …), bei allen anderen nichts (nie die Gerätestimme)',
+    r.soundBtn && r.played && r.played.length === 12 && r.played.every((p, i) => (exp[i] && r.unrecorded.indexOf(exp[i]) < 0 ? p[1].length === 1 && p[1][0] === exp[i] : p[1].length === 0)) && r.played.some((p) => p[1].length === 1), JSON.stringify([r.played, r.unrecorded]));
   add('Ton wieder aus: Tippen ist stumm', r.soundBtn && r.saidAfterOff && !r.saidAfterOff.length, JSON.stringify(r.saidAfterOff));
 
   add('Natürliche Stimme aus (und Testmodus aus): kein Ton-Knopf, Tippen spielt nichts, speechSynthesis.speak wird nie aufgerufen', !r.offSoundBtn && r.offSaid === 0 && r.offSpeak === 0, JSON.stringify([r.offSoundBtn, r.offSaid, r.offSpeak]));
@@ -179,6 +191,7 @@ async function layout(env, { boot }) {
   const out = [];
   for (const [name, viewport] of VIEWPORTS) {
     const page = await boot(env, { viewport });
+    await page.evaluate(() => { const l = LT.progress.lesen(); l.sicher = Object.assign({}, l.sicher, { '1': 1, '2': 1 }); LT.progress.lesenSetzen(l); }); // angezeigte Stufe 3: zwölf Karten
     await openViaParentGate(page);
     const r = await page.evaluate(async () => {
       const wait = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -193,14 +206,14 @@ async function layout(env, { boot }) {
       for (const upper of [true, false]) {
         (upper ? bUp : bBook).click();
         while (!prev.disabled) prev.click();
-        for (let i = 0; i < 14; i++) {
+        for (let i = 0; i < 12; i++) {
           await wait(15);
           o.texts++;
           if (text.scrollWidth > face.clientWidth + 1) o.bad.push(`${text.textContent}: Schrift breiter als Karte (${text.scrollWidth} > ${face.clientWidth})`);
           const fr = face.getBoundingClientRect();
           if (fr.right > W + 1 || fr.left < -1) o.bad.push(`${text.textContent}: Karte ragt heraus`);
           if (parseFloat(getComputedStyle(text).fontSize) < 60) o.bad.push(`${text.textContent}: Schrift unter 60 px`);
-          if (i < 13) next.click();
+          if (i < 11) next.click();
         }
       }
       // Seite insgesamt ohne seitlichen Überlauf (oben, bei den Karten, am Ende)
@@ -222,7 +235,7 @@ async function layout(env, { boot }) {
       return o;
     });
     const bad = [...r.bad.slice(0, 3), r.overflowTop && 'Überlauf oben', r.overflowCards && 'Überlauf bei den Karten', r.overflowEnd && 'Überlauf am Ende', ...(r.wide.length ? ['zu breit: ' + r.wide.join(', ')] : [])].filter(Boolean);
-    out.push(res(`Lesen lernen Layout ${name}: kein Überlauf, alle 28 Kartentexte (GROSS und wie im Buch) passen`, !bad.length && r.texts === 28, bad.join('; ') || `${r.texts} Texte`));
+    out.push(res(`Lesen lernen Layout ${name}: kein Überlauf, alle 24 Kartentexte (GROSS und wie im Buch) passen`, !bad.length && r.texts === 24, bad.join('; ') || `${r.texts} Texte`));
     out.push(res(`Lesen lernen Layout ${name}: Tasten ≥ 44 px (Weiter/Zurück ≥ 56 px hoch), Karte ≥ 150 px hoch`, r.navH >= 56 && r.navW >= 80 && r.segH >= 44 && r.faceH >= 150, JSON.stringify({ navH: r.navH, navW: r.navW, segH: r.segH, faceH: r.faceH })));
   }
   return out;

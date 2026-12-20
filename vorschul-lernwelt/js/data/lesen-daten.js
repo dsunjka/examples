@@ -15,6 +15,8 @@
      LT.lesenDaten.limits     „Was die App nicht kann“ { title, items }
      LT.lesenDaten.ask        „Wann nachfragen?“ { title, intro, rows, outro }
      LT.lesenDaten.cards      Lesekarten { syllables, words } (Text klein/groß je nach Umschalter)
+     LT.lesenDaten.treppe     „Flos Lese-Treppe für Ihr Kind“ { title, items: [[fett, text]] } (wo das Spiel steht, Hörprobe zuerst, Lese-Check, Tandem)
+     LT.lesenDaten.STUFEN_INFO[stufe].lesekartenListe  Lesekarten je Stufe (AP6, spielintern und Elternbereich)
    ========================================================================== */
 (function () {
   'use strict';
@@ -144,7 +146,19 @@
     words: ['Mama', 'Oma', 'Lama', 'Limo', 'Sofa'].map((t) => ({ kind: 'Wort', text: t, say: t })),
   };
 
-  LT.lesenDaten = { guide, limits, ask, cards };
+  /* „So findet Ihr Kind Flos Lese-Treppe“ (Meilenstein 1, Karte oben im Tab „Lesen lernen“): wo das Spiel steht, warum zuerst die Hörprobe,
+     wo Lese-Check und Tandem liegen. Nur zum Lesen für Erwachsene (nichts davon wird gesprochen). */
+  const treppe = {
+    title: 'Flos Lese-Treppe für Ihr Kind',
+    items: [
+      ['Wo?', 'Im Buchstabenland, Kachel 🪜 „Flos Lese-Treppe“. Sie erscheint zusammen mit dem ABC-Entdecker (Flos Reise, Kapitel „Berge“) oder sofort mit Einstellungen → „Alles freischalten“.'],
+      ['Zuerst die Hörprobe.', 'Allein mit Flo spielt die Lese-Treppe nur Laute und Silben, die Sie angehört und freigegeben haben (Karte „Hörprobe“ gleich darunter). Für die Stufen 1 bis 4b genügen die ersten fünf Blöcke. Bis dahin sieht Ihr Kind einen Hinweis für Erwachsene.'],
+      ['Wo beginnen?', 'Auf der Startkarte der Lese-Treppe stehen für Erwachsene der Lese-Check (drei bis fünf Minuten, am besten zu zweit) und die Lesekarten.'],
+      ['Zu zweit.', 'Mit „Zu zweit“ liest Ihr Kind laut vor und Sie urteilen. Das geht auch ohne Hörprobe.'],
+    ],
+  };
+
+  LT.lesenDaten = { guide, limits, ask, cards, treppe };
 })();
 
 /* ==========================================================================
@@ -1254,6 +1268,9 @@
     info.items = keys;
     const gewoehnlich = m.silben.concat(m.woerter, m.quatsch, m.blitz, m.saetze, m.laute);
     info.lesekarten = gewoehnlich.slice(0, 12).map((it) => (id === '1' ? it.gross + ' ' + it.klein : it.text));
+    /* Lesekarten je Stufe (4.8 Variante ohne Wertung, AP6): höchstens 12 Karten { kind, text, beide? }. Stufe 1: der Laut, groß und klein zugleich (`beide`). */
+    const art = [['Silbe', m.silben], ['Wort', m.woerter], ['Wort', m.quatsch], ['Wort', m.blitz], ['Satz', m.saetze], ['Laut', m.laute]];
+    info.lesekartenListe = [].concat.apply([], art.map(([kind, l]) => l.slice().sort((x, y) => (y.stufe === id ? 1 : 0) - (x.stufe === id ? 1 : 0)).map((it) => ({ kind, text: id === '1' && kind === 'Laut' ? it.klein : it.text, beide: id === '1' && kind === 'Laut' })))).slice(0, 12); // Karten der eigenen Stufe zuerst
   });
   // neue Grapheme je Stufe (Einführung)
   GRUPPEN.forEach((g) => { if (g.grapheme.length) STUFEN_INFO[g.stufe].neu.grapheme = STUFEN_INFO[g.stufe].neu.grapheme.concat(g.grapheme); });
@@ -1386,7 +1403,7 @@
     teilung: { nachSitzungenOhneWertung: 3, elternhinweisNachSitzungen: 9, maxZustand: 3, jeStufeHoechstensEinmal: true },
     abklaerung: { stufe: '3', wochenVon: 6, wochenBis: 8, mindestSitzungen: 18, hinweisText: 'Siehe LT.lesenDaten.ask, Zeile „sechs bis acht Wochen“.' },
     karteikasten: { fachAbstandTage: [0, 1, 2, 4, 8, 16], faecher: 6, startFach: 1, hoechstensFaecherProTag: 1, itemMax: 400, aufstiegAbFach: 2 },
-    abstieg: { gibtEs: false, auffrischNachWiederholungenUnter: 0.6, wiederholungenInFolge: 2 },
+    abstieg: { gibtEs: false, auffrischNachWiederholungenUnter: 0.6, wiederholungenInFolge: 2, mindestensAufgabenJeTag: 4 }, // mindestens 4 Wiederholungen einer sicheren Stufe an einem Tag, damit der Tag zählt
     tage: { hoechstensJeStufe: 30 },
     zusatz: {
       '1': { tandemAlleGrapheme: true, ohneTandemUe2: [9, 10], jedesGraphemGrossUndKlein: true },
@@ -1404,7 +1421,7 @@
       '10': { saetze: [8, 10] },
     },
     tandem: { knopfVerzoegerungMs: 1000, knoepfe: ['gelesen', 'mit Hilfe', 'noch nicht'], wertung: { gelesen: 'H0', mitHilfe: 'H2', nochNicht: 'H4' } },
-    schrift: { klein: { ueberpruefungKleinProbe: [9, 10], ueberpruefungAufwaermenAufgaben: [3, 4] }, stufenAutomatik: ['2', '3', '4a', '4b'], buchAb: '5a' },
+    schrift: { klein: { ueberpruefungKleinProbe: [9, 10], ueberpruefungAufwaermenAufgaben: [5, 6] /* 5 je Sitzung, höchstens 6 beim Auffüllen auf 10 am Tag; das Konzept nennt „drei bis vier“, das ergäbe bei zwei Sitzungen höchstens 8 von nötigen 10 */ }, stufenAutomatik: ['2', '3', '4a', '4b'], buchAb: '5a' },
     hilfe: { stufen: ['H0', 'H1', 'H2', 'H3', 'H4'], zaehltAlsOhneHilfe: 'H0', zwillingsaufgabeNachAufgaben: [1, 2], uebersprungenWennClipFehlt: true },
     check: { dauerMinuten: [3, 5], nurAnheben: true },
     gebautBis: { nachAP6: '4b', nachAP7: '7b', nachAP11: '10' },

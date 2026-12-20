@@ -29,7 +29,10 @@
      async task(ctx) { … },
      // type 'single' | 'free': wird einmal aufgerufen; Promise auflösen, wenn das Spiel fertig ist.
      //   Rückgabe optional { score: 0..1 }  (sonst aus ctx.correct/ctx.wrong berechnet)
+     //   { ohneRunde: true }   – es lief nichts Wertbares (z. B. nur eine Karte): keine Runde, keine Sterne, kein Rundenende, zurück zur Insel
+     //   { eigenesEnde: true } – die Runde zählt wie üblich, aber das Spiel hat schon selbst gefeiert: kein zweites Rundenende, dann zurück
      async play(ctx) { … },
+     nurAufnahme: true,          // (optional) 🔊 und Flo sprechen die Anweisung nur als Aufnahme, nie mit der Gerätestimme (Lese-Treppe)
    });
 
    ctx (Kontext je Aufgabe):
@@ -259,12 +262,14 @@
       demoDone: false, // Vormachen ganz vorbei („Jetzt du!“ gesagt)
     };
     E.current = session;
+    E.verlassen = false; // true, sobald das Spiel die Runde selbst beendet hat (ohneRunde / eigenesEnde)
 
     const area = LT.areaById(def.area);
     const total = def.type === 'tasks' ? def.rounds : 0;
     const dots = el('div.dots', { 'aria-hidden': 'true' });
     for (let i = 0; i < total; i++) dots.appendChild(el('i.dot'));
-    const replayBtn = LT.ui.speakButton(() => session.instruction, { cls: 'replay' });
+    const sayOpts = def.nurAufnahme ? { nurAufnahme: true } : null; // Lese-Treppe: die Anweisung nie mit der Gerätestimme (speech.js)
+    const replayBtn = LT.ui.speakButton(() => session.instruction, { cls: 'replay', sayOpts });
     const { screen } = LT.ui.screen({
       area,
       className: 'game-screen game-' + gameId,
@@ -280,7 +285,7 @@
     session.stage = stage;
     session.dots = dots;
     LT.ui.setMascot({ big: false, hidden: false });
-    LT.ui.onMascotTap = () => session.instruction && LT.speech.say(session.instruction);
+    LT.ui.onMascotTap = () => session.instruction && LT.speech.say(session.instruction, sayOpts || undefined);
 
     run(session).catch((err) => {
       console.error('Fehler im Spiel', gameId, err);
@@ -329,6 +334,7 @@
   function exit(session, result) {
     if (E.current !== session) return;
     stopCurrent();
+    E.verlassen = true;
     const cb = session.opts.onExit;
     if (cb) cb(result);
     else if (LT.app) LT.app.showArea(session.def.area);
@@ -754,8 +760,10 @@
       if (session.aborted) return;
       const res = (await def.play(ctx)) || {};
       if (session.aborted) return;
+      if (res.ohneRunde) { session.finished = true; exit(session, null); return; }
       for (const [k, ok] of ctx._tracked) LT.progress.itemResult(def.id, k, ok == null ? ctx.wrongCount === 0 : ok);
       if (LT.test) LT.test.solver = null;
+      if (res.eigenesEnde) session.eigenesEnde = true;
       if (def.type === 'free') score = null;
       else if (typeof res.score === 'number') score = U.clamp(res.score, 0, 1);
       else {
@@ -772,6 +780,7 @@
     LT.ui.bumpStars();
     try { if (LT.k4s) LT.k4s.onRound(def, result); } catch (err) { console.error(err); } // Klasse 4: Karten, Abzeichen, Missionen, Rekorde
     if (LT.app && LT.app.onRoundFinished) LT.app.onRoundFinished(def.id, result);
+    if (session.eigenesEnde) { exit(session, result); return; }
     await showRoundEnd(session, result);
   }
 
@@ -1264,7 +1273,7 @@
       state() {
         return {
           game: E.current && E.current.id,
-          ended: !!document.querySelector('[data-test="round-end"]'),
+          ended: !!document.querySelector('[data-test="round-end"]') || (E.verlassen === true && !E.current), // Rundenende oder vom Spiel selbst beendet (eigenesEnde / ohneRunde)
           hasMark: !!document.querySelector('[data-test-correct]'),
           hasSolver: typeof LT.test.solver === 'function',
         };

@@ -40,7 +40,7 @@
   const PREVIEW = params.get('preview') === '1';
 
   /** U4: Spiele ohne Reise-Station, die mit einem anderen Spiel frei werden. */
-  const GRANT_WITH = { koerper: 'gefuehle' };
+  const GRANT_WITH = { koerper: 'gefuehle', lesetreppe: 'buchstaben' };
   /** U4: Spiele, die mit einem geschafften Kapitel frei werden. */
   const GRANT_CHAPTER = { ausmalen: 'wald' };
   const VERSION = 1;

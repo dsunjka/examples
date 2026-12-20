@@ -78,13 +78,13 @@ function spieleSitzung(K, D, plan, kind, rnd, ctx) {
   return { erg, kasten, elapsed, regulaer, plan: pl };
 }
 
-/** Mehrere Tage mit je zwei Sitzungen. opts: { kind, tage, seed, schreiber, lesen, rateErkennung, stopp (Funktion(lesen) → true), sitzungenProTag, stufe, quote } */
+/** Mehrere Tage mit je zwei Sitzungen. opts: { kind, tage, seed, schreiber, lesen, kasten, versatz, rateErkennung, stopp (Funktion(lesen, ereignisse, plan) → true), sitzungenProTag, stufe, quote } */
 function simuliere(K, D, o) {
   const rnd = K.rng(o.seed);
   let lesen = o.lesen || K.leerLesen();
   let kasten = o.kasten || {};
   const ev = [];
-  const base = 1.75e12;
+  const base = 1.75e12 + (o.versatz || 0) * DAY; // versatz: Tage Abstand zum Startwert (Fortsetzung einer früheren Simulation)
   const sch = o.schreiber || 'X';
   const proTag = o.sitzungenProTag || 2;
   let quote = null, sitzungen = 0, ratesitz = 0, plaene = [];
@@ -138,6 +138,10 @@ function artStimmt(art, ziel, text) {
 const sperrMemo = new Map();
 const sperrR = (t) => { let r = sperrMemo.get(t); if (r === undefined) { r = !!(R.sperrNah(t) || R.sperrwort(t)); sperrMemo.set(t, r); } return r; };
 const graphemeVon = (it) => (it.graphem ? [it.graphem] : it.grapheme ? [].concat.apply([], Array.isArray(it.grapheme[0]) ? it.grapheme : [it.grapheme]) : []);
+/** Hat ein Item eine Aufnahme? Eigene Prüfung am Aufnahme-Verzeichnis der Daten (D.audio), nicht über die Hilfsfunktionen des Kerns. */
+const hatAufnahme = (D, key) => { const a = D.audio[key]; return !!a && ['l', 'n', 'g', 't'].some((k) => a[k] && Object.keys(a[k]).some((t) => a[k][t] === 1)); };
+/** Item zu einer Hör-Antwort (Silbe, Wort oder Quatschwort; ohne Bindestrich) */
+const itemZuText = (H, text) => { const t = String(text).replace(/-/g, '').toLowerCase(); return H.item('s:' + t) || H.item('w:' + t) || H.item('q:' + t) || null; };
 const chiQuadrat = (zaehler, erwartet) => zaehler.reduce((s, c) => s + ((c - erwartet) * (c - erwartet)) / erwartet, 0);
 const KRIT = { 2: 25, 3: 28, 4: 31 }; // sehr weit hinten (p < 0,0001) – feste Startwerte, die Tests bleiben stabil
 
@@ -160,7 +164,7 @@ function run(opts) {
 
   /* ============ K1: 10 000 Aufgaben je Stufe ============ */
   const rnd = K.rng(o.seeds[0]);
-  const badG = [], bad1 = [], badN = [], badK = [], badArt = [], badDia = [], badBild = [], badFb = [], badPos = [], badNull = [], badLint = [], badBau = [], badF5 = [];
+  const badG = [], bad1 = [], badN = [], badK = [], badArt = [], badDia = [], badBild = [], badFb = [], badPos = [], badNull = [], badLint = [], badBau = [], badF5 = [], badClip = [];
   const posZ = {};
   const artZaehl = {};
   let gesamt = 0;
@@ -172,6 +176,11 @@ function run(opts) {
         const a = K.aufgabe(s, u, rnd, {});
         gesamt++;
         if (!a) { badNull.push(`${s}/${u}: keine Aufgabe`); continue; }
+        // Aufnahme-Pflicht (Stufen bis GEBAUT_BIS): Ziel und jede Hör-Antwort haben allein eine Aufnahme (eigene Prüfung am Verzeichnis D.audio)
+        if (si(s) <= si(K.GEBAUT_BIS)) {
+          if (!hatAufnahme(D, a.ziel.key)) badClip.push(`${s}/${u}: Ziel ${a.ziel.key} ohne Aufnahme`);
+          if (a.hoer) a.antworten.forEach((x) => { const it = (x.key && H.item(x.key)) || itemZuText(H, x.text); if (!it || !hatAufnahme(D, it.key)) badClip.push(`${s}/${u} ${a.ziel.text}: Hör-Antwort „${x.text}“ ohne Aufnahme`); });
+        }
         const lint = K.pruefeAufgabe(a);
         if (lint.length) badLint.push(`${s}/${u} ${a.ziel.text}: ${lint[0]}`);
         const zText = a.ziel.text;
@@ -256,6 +265,7 @@ function run(opts) {
   add('kein Ausweichen auf andere Ablenker-Arten', badFb);
   add('Ü9: Bilder vorhanden, verschieden und nicht vorab benannt', badBild);
   add('Ü5: Blasen erst nach „Fertig gelesen“', badF5);
+  add('Aufnahme-Pflicht: Ziel und jede Hör-Antwort einer Aufgabe haben eine Aufnahme (Stufen bis ' + K.GEBAUT_BIS + ', Ü4, Ü5, Ü11)', badClip);
   add('Ü6: Lösung baubar, nur der Zieltext gilt, 4 bis 6 Karten', badBau);
   const chiBad = [];
   Object.keys(posZ).forEach((k) => {
@@ -277,7 +287,8 @@ function run(opts) {
     allItems.forEach((it) => { if (r() < 0.35) k[it.key] = { b: Math.floor(r() * 6), d: now - Math.floor(r() * 10) * DAY, n: 1 + Math.floor(r() * 5), w: 0, t: now - 5 * DAY, u: '2020-01-01' }; });
     return k;
   };
-  const badPlan = { dopp: [], pruef: [], lese: [], laenge: [], frueh: [], neu: [], gebaut: [], quatschJN: [], quote: [], ersteAufgabe: [], dauer: [], z: [] };
+  const badPlan = { dopp: [], pruef: [], lese: [], laenge: [], frueh: [], neu: [], gebaut: [], quatschJN: [], quote: [], ersteAufgabe: [], dauer: [], z: [], clip: [], neuAlle: [], aufw: [], klein: [] };
+  const SWD = D.SCHWELLEN;
   const NPL = o.kurz ? 40 : 120;
   const geplant = {};
   ST.forEach((s) => {
@@ -330,6 +341,29 @@ function run(opts) {
         g.forEach((x) => { if (vor.indexOf(x) < 0 && !gesehen.has(x)) gen.add(x); });
       });
       if (gen.size > 2 && !z) badPlan.neu.push(`${s}#${i}: Prüfaufgaben mit ${gen.size} ungesehenen Graphemen (${[...gen].join('')})`);
+      // höchstens zwei neue Elemente je Sitzung gilt für ALLE Einträge des Plans (Aufwärmen, Neues, Ausklang), der Laut-Roboter (Ü11) ist ausgenommen
+      {
+        const genAlle = new Set();
+        E.filter((e) => e.uebung !== 'U11').forEach((e) => graphemeVon(H.item(e.aufgabe.ziel.key)).forEach((x) => { if (vor.indexOf(x) < 0 && !gesehen.has(x)) genAlle.add(x); }));
+        if (genAlle.size > 2 && !z) badPlan.neuAlle.push(`${s}#${i}: Plan mit ${genAlle.size} ungesehenen Graphemen (${[...genAlle].join(' ')}), ${E.filter((e) => e.phase === 'ausklang').map((e) => e.aufgabe.ziel.text).join('/')} im Ausklang`);
+      }
+      // Aufnahme-Pflicht (nur Stufen bis K.CLIP_PFLICHT_BIS): außer im Tandem hat jedes Ziel und jede Hör-Antwort eine Aufnahme
+      if (si(s) <= si(K.GEBAUT_BIS)) {
+        E.forEach((e) => {
+          const a = e.aufgabe;
+          if (!hatAufnahme(D, a.ziel.key)) badPlan.clip.push(`${s}#${i} ${e.rolle}/${a.uebung}: Ziel ${a.ziel.key} ohne Aufnahme`);
+          if (a.hoer) a.antworten.forEach((x) => { const it = (x.key && H.item(x.key)) || D.bild1b.find((b) => b.key === x.key) || itemZuText(H, x.text); if (!it || !hatAufnahme(D, it.key)) badPlan.clip.push(`${s}#${i} ${a.uebung}: Hör-Antwort „${x.text}“ ohne Aufnahme (${x.art})`); });
+        });
+      }
+      // Aufwärmen: geschätzte Zeit höchstens 2 Minuten (die reservierten Kleinschrift-Aufgaben ausgenommen), höchstens zwei Dutzend insgesamt
+      {
+        const W = E.filter((e) => e.phase === 'aufwaermen');
+        const sek = W.filter((e) => !e.reserviert).reduce((t, e) => t + e.aufgabe.sekunden, 0);
+        if (sek > SWD.sitzung.aufwaermenMinuten * 60) badPlan.aufw.push(`${s}#${i}: Aufwärmen ${sek} s ohne Kleinschrift`);
+        const nk = W.filter((e) => e.rolle === 'kleinProbe').length;
+        if (si(s) >= si('2') && nk < SWD.schrift.klein.ueberpruefungAufwaermenAufgaben[0]) badPlan.klein.push(`${s}#${i}: nur ${nk} Kleinschrift-Aufgaben (klein fehlt)`);
+        if (nk) for (let j = 1; j < W.length; j++) if (W[j].rolle === 'kleinProbe' && W[j - 1].rolle === 'kleinProbe' && W[j].aufgabe.ziel.key === W[j - 1].aufgabe.ziel.key) badPlan.klein.push(`${s}#${i}: gleiches Graphem direkt hintereinander`);
+      }
       // geschätzte Dauer: nicht mehr als zehn Minuten (plus Reserve für Hilfe), nicht weniger als vier
       if (plan.sekunden > 900) badPlan.dauer.push(`${s}#${i}: ${plan.sekunden} s`);
     }
@@ -341,6 +375,9 @@ function run(opts) {
   add('Sitzungsplan: Prüfaufgaben stehen vor allen Ü3-, Ü10- und Ü8-Aufgaben der Phase „Neues“', badPlan.frueh);
   add('Sitzungsplan: höchstens zwei neue Elemente (Grapheme) je Sitzung', badPlan.neu);
   add('Sitzungsplan: bei Stufenteilung nur Ziele aus T1 bzw. T2', badPlan.z);
+  add('Sitzungsplan: höchstens zwei neue Elemente je Sitzung für ALLE Einträge (auch Aufwärmen und Ausklang; Laut-Roboter ausgenommen)', badPlan.neuAlle);
+  add('Aufnahme-Pflicht: jedes Ziel (außer Tandem) und jede Hör-Antwort jeder geplanten Aufgabe hat allein eine Aufnahme (Stufen bis ' + K.GEBAUT_BIS + ')', badPlan.clip);
+  add('Aufwärmen: höchstens zwei Minuten (geschätzt, ohne die reservierten Kleinschrift-Aufgaben); solange klein fehlt, mindestens fünf Ü2 mit Kleinbuchstaben, nie dasselbe Graphem direkt hintereinander', badPlan.aufw.concat(badPlan.klein));
   add('Ja/Nein-Quatschsätze sind nie Prüfaufgaben (kein Eintrag in D.STUFEN_INFO[10].pruef, keine Wertung, nie im Plan)',
     badPlan.quatschJN.concat(D.STUFEN_INFO['10'].pruef.indexOf('JN') >= 0 ? ['JN in pruef'] : [], D.quatschsaetze.filter((q) => q.wertung !== false).map((q) => q.text)));
   // Phase Aufwärmen: fällige Karten höchstens 6
@@ -406,6 +443,32 @@ function run(opts) {
     if (v2.lesen.nachweis['4a']['2026-09-01'].X.w) bad2.push('Tandem mit 4 × „noch nicht“ ergibt eine Wertung');
     if (!erg2[0].zwilling || erg2[0].kasten !== 'falsch') bad2.push('„noch nicht“: Zwilling und Fach 0 fehlen');
     add('Tandem: 15 Urteile → tn/tok, Wertung aus dem Tandem (wt), „noch nicht“ gibt Zwillingsaufgabe und Fach 0', bad2);
+    // Aufwärm- und Auffrischkarten anderer Stufen zählen nicht als Prüfaufgaben (4.7): bei fälligen Karten früherer Stufen im Karteikasten hat nur ein Item aus dem
+    // Material der Stufe (D.STUFEN_INFO[stufe].items, unabhängig vom Kern gelesen) das Kennzeichen `aktuelleStufe`
+    {
+      const bad3 = [];
+      const now = 1.75e12;
+      const alleKeys = (s) => [].concat.apply([], Object.keys(D.STUFEN_INFO[s].items).map((k) => D.STUFEN_INFO[s].items[k]));
+      let fremd = 0, eigene = 0;
+      ['2', '3', '4a', '4b'].forEach((s) => {
+        const mat = new Set(alleKeys(s));
+        const kasten = {};
+        ST.slice(0, ST.indexOf(s)).forEach((f) => alleKeys(f).forEach((key) => { if (!mat.has(key)) kasten[key] = { b: 0, d: now - DAY, n: 1, w: 0, t: now - 5 * DAY, u: '' }; }));
+        const lesen = K.leerLesen(); lesen.check = { maxStart: s, start: s, t: 1 };
+        for (let i = 0; i < 12; i++) {
+          const pl = K.tandemPlan({ lesen, kasten, now }, { rnd: K.rng(i + 71), stufe: s, gebautBis: '10' });
+          pl.items.forEach((x) => {
+            const drin = mat.has(x.item.key);
+            if (x.aktuelleStufe && !drin) bad3.push(`${s}: ${x.item.key} (nicht im Stufenmaterial) gilt als Prüfaufgabe`);
+            if (!x.aktuelleStufe && drin) bad3.push(`${s}: ${x.item.key} (im Stufenmaterial) gilt nicht als Prüfaufgabe`);
+            if (drin) eigene++; else fremd++;
+          });
+          if (pl.items.filter((x) => x.aktuelleStufe).length !== pl.ausAktuellerStufe) bad3.push(`${s}: ausAktuellerStufe stimmt nicht mit den Kennzeichen überein`);
+        }
+      });
+      if (!fremd || !eigene) bad3.push(`Probe ohne Wirkung: ${fremd} fremde, ${eigene} eigene Items (es müssen fällige Karten anderer Stufen im Plan vorkommen)`);
+      add('Tandem-Plan: fällige Karten früherer Stufen (Auffrischen) haben nie `aktuelleStufe`, Items des Stufenmaterials immer', bad3);
+    }
   }
 
   /* ============ K4: GEBAUT_BIS, Stufe aus Belegen ============ */
@@ -774,7 +837,7 @@ function run(opts) {
       const lesen = K.leerLesen(); lesen.check = { maxStart: '3', start: '3', t: 1 };
       const p = K.sitzungsplan({ lesen, kasten: {}, now: 1.75e12, tag: '2026-06-01', schreiber: 'X' }, { rnd: K.rng(4) });
       const kp = p.eintraege.filter((e) => e.rolle === 'kleinProbe');
-      if (kp.length < 3 || kp.some((e) => e.pruef || e.aufgabe.schrift !== 'klein')) bad.push('Aufwärmen ohne Kleinbuchstaben-Aufgaben');
+      if (kp.length < D.SCHWELLEN.schrift.klein.ueberpruefungAufwaermenAufgaben[0] || kp.some((e) => e.pruef || e.aufgabe.schrift !== 'klein')) bad.push('Aufwärmen ohne (genug) Kleinbuchstaben-Aufgaben');
       lesen.klein = 1;
       const p2 = K.sitzungsplan({ lesen, kasten: {}, now: 1.75e12, tag: '2026-06-01', schreiber: 'X' }, { rnd: K.rng(4) });
       if (p2.eintraege.some((e) => e.rolle === 'kleinProbe')) bad.push('Kleinbuchstaben-Aufgaben trotz klein');
@@ -824,11 +887,234 @@ function run(opts) {
     const bad2 = [];
     ST.forEach((s) => { [1, 2].forEach((z) => { const t = K.stoff(s, z); const n = Object.keys(t).reduce((a, k) => a + t[k].length, 0); if (n < 2) bad2.push(`${s} T${z}: ${n} Items`); }); });
     add('Teilmengen T1 und T2 haben in jeder Stufe mindestens zwei Items', bad2);
-    // Auffrischen
+    // Auffrischen: eigener Zähler der Wiederholungen (an/aok), nie die Wertung der Stufe
     const lz = K.leerLesen(); lz.sicher['3'] = Date.parse('2026-01-01T00:00:00');
-    lz.nachweis['3'] = { '2026-01-05': { X: { n: 10, ok: 5, nl: 10, s: 1 } }, '2026-01-06': { X: { n: 10, ok: 5, nl: 10, s: 1 } } };
-    const lz2 = JSON.parse(JSON.stringify(lz)); lz2.nachweis['3']['2026-01-06'].X.ok = 9;
-    add('Auffrisch-Aufgaben: zwei Wiederholungstage in Folge unter 60 % an einer sicheren Stufe, kein Abstieg', K.auffrischNoetig(lz, '3') && !K.auffrischNoetig(lz2, '3') && !lz.sicher['2'] ? [] : ['Auffrischen falsch']);
+    lz.nachweis['3'] = { '2026-01-05': { X: { n: 0, ok: 0, an: 10, aok: 5, s: 0 } }, '2026-01-06': { X: { n: 0, ok: 0, an: 10, aok: 5, s: 0 } } };
+    const lz2 = JSON.parse(JSON.stringify(lz)); lz2.nachweis['3']['2026-01-06'].X.aok = 9;
+    const lz3 = JSON.parse(JSON.stringify(lz)); lz3.nachweis['3']['2026-01-06'].X.an = 3; // zu wenige Wiederholungen: der Tag zählt nicht
+    const lz4 = JSON.parse(JSON.stringify(lz)); lz4.nachweis['3']['2026-01-05'].X = { n: 10, ok: 5, nl: 10, s: 1 }; // die Wertung der Stufe selbst ist keine Wiederholung
+    add('Auffrisch-Aufgaben: zwei Wiederholungstage in Folge unter 60 % an einer sicheren Stufe (Zähler an/aok, mindestens 4 Wiederholungen je Tag), kein Abstieg',
+      K.auffrischNoetig(lz, '3') && !K.auffrischNoetig(lz2, '3') && !K.auffrischNoetig(lz3, '3') && !K.auffrischNoetig(lz4, '3') && !lz.sicher['2'] ? [] : ['Auffrischen falsch']);
+  }
+
+  /* ============ A11: Nachbesserung AP2 (Prüfbericht): Ma → ma, Kleinschrift erreichbar, Auffrischen im Ablauf, Zusatzbedingungen, Kleinigkeiten ============ */
+  /* A11a: Ma → ma erst nach einem Tag mit Wertung (oder einem Aufstieg) NACH dem Tag von `klein`, nie im selben Aufruf */
+  {
+    const bad = [];
+    // Normalfall: Kind beginnt auf Stufe 1; Aufstieg aus Stufe 1 setzt klein (Kriterium 2), aber noch nicht kleinVoll → Stufe 2 zeigt „Ma“
+    o.seeds.forEach((seed) => {
+      const l = K.leerLesen(); l.check = { maxStart: '1', start: '1', t: 1 };
+      let erster = null;
+      const sim = simuliere(K, D, { kind: { p: 1, sek: 6 }, tage: 40, seed, lesen: l, gebautBis: '4b', stopp: (lesen, ev) => { if (ev.some((e) => e.art === 'aufstieg' && e.stufe === '1')) { erster = { lesen: JSON.parse(JSON.stringify(lesen)), ev }; return true; } return false; } });
+      if (!erster) { bad.push(`${seed}: kein Aufstieg aus Stufe 1`); return; }
+      if (!erster.ev.some((e) => e.art === 'klein')) bad.push(`${seed}: Aufstieg aus Stufe 1 setzt klein nicht`);
+      if (erster.ev.some((e) => e.art === 'kleinVoll') || erster.lesen.kleinVoll) bad.push(`${seed}: kleinVoll schon im Aufruf des Aufstiegs aus Stufe 1`);
+      if (K.schriftModus('2', erster.lesen) !== 'Ma') bad.push(`${seed}: Stufe 2 zeigt ${K.schriftModus('2', erster.lesen)} statt Ma`);
+      // weiter: kleinVoll kommt später, an einem Tag NACH dem Tag von klein
+      const l2 = erster.lesen;
+      const sim2 = simuliere(K, D, { kind: { p: 1, sek: 6 }, tage: 40, seed: seed + 1, lesen: l2, kasten: sim.kasten, versatz: sim.tage, gebautBis: '4b', stopp: (lesen) => !!lesen.kleinVoll });
+      const kv = sim2.ereignisse.find((e) => e.art === 'kleinVoll');
+      if (!kv) bad.push(`${seed}: kleinVoll kommt nie`);
+      else if (kv.tag <= K.tagVon(l2.klein)) bad.push(`${seed}: kleinVoll am Tag von klein`);
+    });
+    // fester Fall: Kriterium 3 und Aufstieg im selben Aufruf → klein ja, kleinVoll nein; am nächsten Tag mit Wertung → kleinVoll
+    const kern = {}; D.STUFEN_INFO['3'].kernsatz.forEach((t) => { kern['s:' + t] = { b: 2 }; });
+    const mkP = (n) => Array.from({ length: n }, (_, i) => ({ key: 's:ma', pruef: true, lese: true, ohneHilfe: true, auswahl: true, erstRichtig: true, sek: 8, position: i % 3, tandem: false, fehler: null }));
+    const mkKP = (n) => Array.from({ length: n }, () => ({ key: 'g:m', pruef: false, kleinProbe: true, ohneHilfe: true, tandem: false, fehler: null }));
+    let lesen = K.leerLesen();
+    lesen = K.verbuche(lesen, { stufe: '3', tag: '2026-07-01', now: Date.parse('2026-07-01T12:00:00'), schreiber: 'X', ergebnisse: mkP(10), vollstaendig: true }, kern).lesen;
+    const v = K.verbuche(lesen, { stufe: '3', tag: '2026-07-02', now: Date.parse('2026-07-02T12:00:00'), schreiber: 'X', ergebnisse: mkP(10).concat(mkKP(10)), vollstaendig: true }, kern);
+    if (!v.ereignisse.some((e) => e.art === 'aufstieg') || !v.ereignisse.some((e) => e.art === 'klein')) bad.push('fester Fall: Aufstieg und klein im selben Aufruf erwartet');
+    if (v.lesen.kleinVoll || v.ereignisse.some((e) => e.art === 'kleinVoll')) bad.push('fester Fall: kleinVoll im selben Aufruf wie klein');
+    const v2 = K.verbuche(v.lesen, { stufe: '4a', tag: '2026-07-03', now: Date.parse('2026-07-03T12:00:00'), schreiber: 'X', ergebnisse: mkP(10), vollstaendig: true }, kern);
+    if (!v2.lesen.kleinVoll) bad.push('fester Fall: am nächsten Tag mit Wertung folgt kleinVoll nicht');
+    // am selben Tag wie klein: auch eine zweite Sitzung mit Wertung ändert nichts
+    const v3 = K.verbuche(v.lesen, { stufe: '4a', tag: '2026-07-02', now: Date.parse('2026-07-02T18:00:00'), schreiber: 'X', ergebnisse: mkP(10), vollstaendig: true }, kern);
+    if (v3.lesen.kleinVoll) bad.push('fester Fall: kleinVoll noch am Tag von klein');
+    add('Ma → ma: Aufstieg aus Stufe 1 setzt klein, aber nicht kleinVoll (Stufe 2 zeigt „Ma“); kleinVoll nie im selben Aufruf wie klein, erst an einem späteren Tag mit Wertung oder Aufstieg', bad);
+  }
+  /* A11b: ein ehrliches Kind erreicht klein nach Kriterium 3 (ohne Stufe 1, ohne Lese-Check Teil a) in endlich vielen Tagen */
+  {
+    const bad = [], tage = [];
+    ['2', '3', '4a', '4b'].forEach((s) => o.seeds.forEach((seed) => {
+      const l = K.leerLesen(); l.check = { maxStart: s, start: s, t: 1 };
+      const sim = simuliere(K, D, { kind: { p: 0.97, sek: 8 }, tage: 12, seed, lesen: l, stufe: s, gebautBis: '4b', stopp: (lesen) => !!lesen.klein });
+      if (!sim.lesen.klein) bad.push(`${s}/${seed}: klein nach 12 Tagen nicht gesetzt`);
+      else { tage.push(sim.tage); if (sim.lesen.sicher['1']) bad.push(`${s}/${seed}: klein über Stufe 1`); }
+      // die Aufgaben der Kleinschrift gehen nie in die Wertung ein
+      Object.keys(sim.lesen.nachweis[s] || {}).forEach((t) => { const z = sim.lesen.nachweis[s][t].X; if (z.n > sim.plaene.length * 30) bad.push('Zahlen unplausibel'); });
+    }));
+    // zwei Sitzungen am Tag füllen auf zehn auf: die zweite Sitzung plant nach fünf gebuchten höchstens sechs, nie weniger als den Rest
+    const lesen = K.leerLesen(); lesen.check = { maxStart: '3', start: '3', t: 1 };
+    lesen.kleinProbe['2026-06-01'] = { X: { n: 5, ok: 5 } };
+    const now = Date.parse('2026-06-01T15:00:00');
+    const p = K.sitzungsplan({ lesen, kasten: {}, now, tag: '2026-06-01', schreiber: 'X' }, { rnd: K.rng(4) });
+    const nk = p.eintraege.filter((e) => e.rolle === 'kleinProbe').length;
+    if (nk < 5 || nk > 6) bad.push('zweite Sitzung plant ' + nk + ' Aufgaben der Kleinschrift nach fünf gebuchten');
+    // sechs fällige Karten dürfen die Kleinschrift nie verdrängen
+    const kasten = {}; D.STUFEN_INFO['3'].items.silben.slice(0, 8).forEach((k) => { kasten[k] = { b: 0, d: now - DAY, n: 2, w: 1, t: now - 2 * DAY, u: '2020-01-01' }; });
+    const lesen2 = K.leerLesen(); lesen2.check = { maxStart: '3', start: '3', t: 1 };
+    const p2 = K.sitzungsplan({ lesen: lesen2, kasten, now, tag: '2026-06-02', schreiber: 'X' }, { rnd: K.rng(5), quote: 0.99 });
+    if (p2.eintraege.filter((e) => e.rolle === 'kleinProbe').length < 5) bad.push('Kleinschrift mit sechs fälligen Karten und Quote über 95 % verdrängt');
+    add('Kleinschrift: ein ehrliches Kind (97 %) erreicht klein nach Kriterium 3 auf allen Stufen 2 bis 4b binnen 12 Tagen; die Aufgaben sind reserviert (nie gestrichen) und füllen am Tag auf zehn auf', bad, 'Tage: ' + tage.join(', '));
+  }
+  /* A11c: Auffrischen löst im echten Ablauf aus (Karten der sicheren Stufe 3 in Sitzungen der Stufe 4a), und wieder aus, wenn es besser läuft */
+  {
+    const bad = [];
+    o.seeds.slice(0, o.kurz ? 2 : 3).forEach((seed) => {
+      const base = 1.75e12;
+      const l = K.leerLesen(); l.check = { maxStart: '4a', start: '4a', t: 1 }; l.sicher['3'] = base - DAY; l.sicher['2'] = base - 2 * DAY; l.sicher['1'] = base - 3 * DAY; l.klein = base - 5 * DAY; l.kleinVoll = base - 4 * DAY;
+      const kasten = {};
+      D.STUFEN_INFO['3'].items.silben.forEach((k) => { kasten[k] = { b: 1, d: base - DAY, n: 1, w: 0, t: base - 3 * DAY, u: '2020-01-01' }; });
+      let zeug = null;
+      const schwach = (lesen) => ['1', '2', '3'].find((x) => K.auffrischNoetig(lesen, x));
+      const sim = simuliere(K, D, { kind: { p: 0.3, sek: 8 }, tage: 14, seed, lesen: l, kasten, stufe: '4a', gebautBis: '4b', stopp: (lesen) => !!schwach(lesen) });
+      const W = schwach(sim.lesen); // die Stufe, die als geschwächt gilt (3, oder 2, wenn dort Karten ebenfalls fällig waren)
+      if (!W) { bad.push(`${seed}: Auffrischen löst in 14 Tagen mit 30 % nicht aus`); return; }
+      // Wiederholungen gehen nie in die Wertung der Stufe 3 ein
+      Object.keys(sim.lesen.nachweis[W] || {}).forEach((t) => Object.keys(sim.lesen.nachweis[W][t]).forEach((w) => { const z = sim.lesen.nachweis[W][t][w]; if (z.n || z.w || z.tn) bad.push(`${seed}: Wiederholungen der Stufe ${W} in der Wertung (${JSON.stringify(z)})`); }));
+      // der nächste Plan enthält Auffrisch-Aufgaben dieser Stufe an erster Stelle des Aufwärmens
+      const now = 1.75e12 + sim.tage * DAY + 12 * 3600000;
+      const plan = K.sitzungsplan({ lesen: sim.lesen, kasten: sim.kasten, now, tag: K.tagVon(now), schreiber: 'X' }, { rnd: K.rng(seed), gebautBis: '4b', stufe: '4a' });
+      const af = plan.eintraege.filter((e) => e.rolle === 'auffrisch');
+      if (!af.length || af.some((e) => e.aufgabe.ziel.stufe !== schwach(sim.lesen) || e.pruef)) bad.push(`${seed}: keine Auffrisch-Aufgaben der Stufe ${W} im Plan (${af.length})`);
+      else if (plan.eintraege[0].rolle !== 'auffrisch') bad.push(`${seed}: Auffrisch-Aufgaben nicht am Anfang`);
+      zeug = sim;
+      // wird es besser, endet die Auffrischung (zwei gute Wiederholungstage in Folge)
+      const sim2 = simuliere(K, D, { kind: { p: 1, sek: 8 }, tage: 10, seed: seed + 5, lesen: zeug.lesen, kasten: zeug.kasten, versatz: zeug.tage, stufe: '4a', gebautBis: '4b', stopp: (lesen) => !schwach(lesen) });
+      if (schwach(sim2.lesen)) bad.push(`${seed}: Auffrischen endet nicht, obwohl das Kind wieder alles richtig hat`);
+      if (['1', '2', '3'].some((x) => sim2.lesen.sicher[x] !== zeug.lesen.sicher[x])) bad.push('sicher verändert (kein Abstieg)');
+    });
+    add('Auffrischen im echten Ablauf: Wiederholungen einer sicheren Stufe (30 % richtig) lösen es aus, Auffrisch-Aufgaben stehen vorn im Plan, zählen nie für die Wertung, enden bei guten Ergebnissen, kein Abstieg', bad);
+  }
+  /* A11d: Zusatzbedingungen der Stufen genau an der Schwelle und eins darunter (4.4) */
+  {
+    const bad = [];
+    const gut = (b) => ({ b: b === undefined ? 1 : b, d: 1, n: 3, w: 0, t: 1, u: '2020-01-01' });
+    const Z = D.SCHWELLEN.zusatz;
+    const check = (s, kasten, soll, was) => { const r = K.zusatzBedingung(s, kasten).ok; if (r !== soll) bad.push(`${s}: ${was} → ${r} statt ${soll}`); };
+    const keysVon = (s, art) => D.STUFEN_INFO[s].items[art].slice();
+    // Stufe 1: jedes Graphem groß UND klein ohne Hilfe richtig (sg, sk), Fach ≥ 1
+    {
+      const laute = D.laute.filter((l) => D.STUFEN_INFO['1'].gruppen.indexOf(l.gruppe) >= 0 && l.stufe === '1').map((l) => l.key);
+      const voll = {}; laute.forEach((k) => { voll[k] = Object.assign(gut(1), { sg: 1, sk: 1 }); });
+      check('1', voll, true, 'alle groß und klein');
+      const ohneKlein = JSON.parse(JSON.stringify(voll)); delete ohneKlein[laute[0]].sk;
+      check('1', ohneKlein, false, 'ein Graphem nur groß');
+      const ohneGross = JSON.parse(JSON.stringify(voll)); delete ohneGross[laute[3]].sg;
+      check('1', ohneGross, false, 'ein Graphem nur klein');
+      const fach0 = JSON.parse(JSON.stringify(voll)); fach0[laute[1]].b = 0;
+      check('1', fach0, false, 'ein Graphem in Fach 0');
+      const fehlt = JSON.parse(JSON.stringify(voll)); delete fehlt[laute[2]];
+      check('1', fehlt, false, 'ein Graphem fehlt');
+      // über kastenNach: Ü2 groß und klein richtig setzt sg/sk; mit Hilfe (keep) setzt nichts
+      let k = {};
+      const r = (key, schrift, aktion) => ({ key, kasten: aktion, schrift });
+      laute.forEach((key) => { k = K.kastenNach(k, r(key, 'gross', 'richtig'), 1.75e12); });
+      check('1', k, false, 'nur groß erkannt');
+      laute.forEach((key) => { k = K.kastenNach(k, r(key, 'klein', 'keep'), 1.75e12 + DAY); });
+      check('1', k, false, 'klein nur mit Hilfe');
+      laute.forEach((key) => { k = K.kastenNach(k, r(key, 'klein', 'richtig'), 1.75e12 + 2 * DAY); });
+      check('1', k, true, 'groß und klein richtig');
+    }
+    // Stufe 3 (Kernsatz), 4a (16 von 20) siehe oben; 4b: mindestens 5 VK-Silben erlesen
+    { const ks = keysVon('4b', 'silben'); const k = {}; ks.slice(0, Z['4b'].mindestensVkSilben).forEach((x) => { k[x] = gut(1); }); check('4b', k, true, 'fünf VK-Silben'); delete k[Object.keys(k)[0]]; check('4b', k, false, 'vier VK-Silben'); const k0 = {}; ks.slice(0, 9).forEach((x) => { k0[x] = gut(0); }); check('4b', k0, false, 'neun VK-Silben in Fach 0'); }
+    // 5a: 12 verschiedene Wörter, 5b: 6, 6: 4 Quatschwörter
+    [['5a', 'woerter', Z['5a'].verschiedeneWoerter], ['5b', 'woerter', Z['5b'].verschiedeneWoerter], ['6', 'quatsch', Z['6'].mindestensQuatschwoerter]].forEach(([s, art, n]) => {
+      const ks = keysVon(s, art); const k = {}; ks.slice(0, n).forEach((x) => { k[x] = gut(1); }); check(s, k, true, `${n} Items`); delete k[Object.keys(k)[0]]; check(s, k, false, `${n - 1} Items`);
+      const k0 = {}; ks.forEach((x) => { k0[x] = gut(0); }); check(s, k0, false, 'alle in Fach 0');
+    });
+    // 7a, 7b, 8a: je neuem Graphem (Team) genug richtige Items
+    ['7a', '7b', '8a'].forEach((s) => {
+      const info = D.STUFEN_INFO[s];
+      const neu = s === '8a' ? ['ei', 'au', 'sch', 'ie', 'ch', 'eu'] : info.neu.grapheme;
+      const min = s === '8a' ? Z['8a'].jeTeam[0] : Z[s].jeNeuemGraphemMindestensRichtig;
+      const items = ['silben', 'woerter', 'quatsch'].filter((a) => info.items[a]).reduce((l, a) => l.concat(info.items[a]), []).filter((k) => H.item(k));
+      const voll = {}; neu.forEach((g) => items.filter((k) => graphemeVon(H.item(k)).indexOf(g) >= 0).slice(0, min).forEach((k) => { voll[k] = gut(1); }));
+      check(s, voll, true, `je ${neu.length === 1 ? 'Graphem' : 'neuem Graphem/Team'} ${min} Items`);
+      neu.forEach((g) => {
+        const k = JSON.parse(JSON.stringify(voll));
+        // eins darunter: bei g alle Items mit g (die in voll stehen) auf Fach 0 bis nur min - 1 übrig bleiben
+        const mitG = Object.keys(k).filter((x) => graphemeVon(H.item(x)).indexOf(g) >= 0);
+        let ueber = mitG.length - (min - 1); const gesamtMitG = (x) => Object.keys(k).filter((q) => k[q].b >= 1 && graphemeVon(H.item(q)).indexOf(g) >= 0).length;
+        mitG.forEach((x) => { if (gesamtMitG() > min - 1) k[x].b = 0; });
+        if (gesamtMitG() !== min - 1) { void ueber; return; } // Durchmischung (ein Item mit zwei neuen Graphemen): nicht eindeutig prüfbar
+        check(s, k, false, `${g} nur ${min - 1} Items`);
+      });
+    });
+    add('Zusatzbedingungen aller gebauten und folgenden Stufen (1, 3, 4a, 4b, 5a, 5b, 6, 7a, 7b, 8a) genau an der Schwelle und eins darunter; Stufe 1 verlangt jedes Graphem groß UND klein (Ü2 und Tandem)', bad);
+  }
+  /* A11e: Kleinigkeiten: Tandem-Kennzeichnung, Stufe 9 verschiedene Wörter, Quote über 95 % mischt Neues, Fibel */
+  {
+    const bad = [];
+    // bewerteTandem: Prüfaufgabe nur mit Nachweis der aktuellen Stufe
+    const ma = H.item('s:ma'), nase = H.item('w:nase');
+    if (K.bewerteTandem(ma, 'gelesen').pruef) bad.push('ohne Angabe darf ein Tandem-Item keine Prüfaufgabe sein');
+    if (!K.bewerteTandem(ma, 'gelesen', { stufe: ma.stufe }).pruef) bad.push('Item der aktuellen Stufe ist Prüfaufgabe');
+    if (K.bewerteTandem(ma, 'gelesen', { stufe: '4a' }).pruef) bad.push('fälliges Item einer anderen Stufe ist keine Prüfaufgabe');
+    if (!K.bewerteTandem(nase, 'gelesen', { stufe: '9', pruef: true }).pruef || K.bewerteTandem(ma, 'gelesen', { stufe: ma.stufe, pruef: false }).pruef) bad.push('extra.pruef gilt ausdrücklich');
+    // Stufe 9: 15 mal dasselbe Wort ergibt nur ein verschiedenes Wort
+    {
+      const erg = Array.from({ length: 20 }, () => K.bewerteTandem(nase, 'gelesen', { stufe: '9', pruef: true }));
+      const z = K.zahlen(erg);
+      if (z.tn !== 1 || z.tok !== 1) bad.push(`Stufe 9: 20 mal dasselbe Wort zählt ${z.tn}`);
+      const verschieden = D.woerter.slice(0, 20).map((w) => K.bewerteTandem(w, 'gelesen', { stufe: '9', pruef: true }));
+      if (K.zahlen(verschieden).tn !== 20 || !K.wertungErreicht('9', K.zahlen(verschieden)).tandem) bad.push('Stufe 9: 20 verschiedene Wörter ergeben keine Tandem-Wertung');
+      const e4 = Array.from({ length: 12 }, () => K.bewerteTandem(ma, 'gelesen', { stufe: '4a', pruef: true }));
+      if (K.zahlen(e4).tn !== 12) bad.push('andere Stufen zählen Items, nicht Wörter');
+      // Tandem-Plan der Stufe 9: Wörter von heute kommen nicht wieder, solange genug andere da sind
+      const lesen = K.leerLesen(); lesen.check = { maxStart: '9', start: '9', t: 1 };
+      const now = 1.75e12;
+      const p1 = K.tandemPlan({ lesen, kasten: {}, now }, { rnd: K.rng(8), gebautBis: '10' });
+      const kasten = {}; p1.items.forEach((x) => { kasten[x.item.key] = { b: 1, d: now, n: 1, w: 0, t: now, u: K.tagVon(now) }; });
+      const p2 = K.tandemPlan({ lesen, kasten, now: now + 3600000 }, { rnd: K.rng(9), gebautBis: '10' });
+      const dopp = p2.items.filter((x) => kasten[x.item.key]).length;
+      if (dopp) bad.push(`Stufe 9: ${dopp} Wörter der ersten Tandem-Runde kommen am selben Tag wieder`);
+      if (new Set(p1.items.map((x) => x.item.key)).size !== p1.items.length) bad.push('Stufe 9: Tandem-Runde mit doppelten Wörtern');
+    }
+    // Stufe 1 im Tandem: jedes Item mit Schriftform, alle Grapheme in beiden Formen, Ergebnis trägt die Schrift in den Karteikasten
+    {
+      const lesen = K.leerLesen(); lesen.check = { maxStart: '1', start: '1', t: 1 };
+      const gesehen = {}; ['m', 'a', 'l', 'o'].forEach((g) => { gesehen['g:' + g] = { b: 1, d: 1, n: 2, w: 0, t: 1, u: '2020-01-01' }; }); // alle vier Laute sind schon dran
+      for (let i = 0; i < 20; i++) {
+        const t = K.tandemPlan({ lesen, kasten: gesehen, now: 1.75e12 }, { rnd: K.rng(i + 3), gebautBis: '10' });
+        if (t.items.some((x) => x.schrift !== 'gross' && x.schrift !== 'klein')) bad.push('Tandem Stufe 1: Item ohne Schriftform');
+        const formen = new Set(t.items.map((x) => x.item.key + '|' + x.schrift));
+        if (formen.size < 7) bad.push(`Tandem Stufe 1: nur ${formen.size} von 8 Formen in 15 Items`);
+        for (let j = 1; j < t.items.length; j++) if (t.items[j].item.key === t.items[j - 1].item.key) bad.push('Tandem Stufe 1: dasselbe Graphem direkt hintereinander');
+      }
+      const r = K.bewerteTandem(H.item('g:m'), 'gelesen', { stufe: '1', schrift: 'klein' });
+      const k = K.kastenNach({}, r, 1.75e12);
+      if (!(k['g:m'] && k['g:m'].sk === 1 && !k['g:m'].sg)) bad.push('Tandem-Urteil „gelesen“ mit Schrift setzt sk nicht');
+    }
+    // Quote über 95 %: es kommen zusätzliche Neue-Aufgaben, die Prüfaufgaben und das Aufwärmen bleiben
+    {
+      const lesen = K.leerLesen(); lesen.check = { maxStart: '4a', start: '4a', t: 1 }; lesen.klein = 1;
+      const now = 1.75e12;
+      const mk = (q) => K.sitzungsplan({ lesen, kasten: {}, now, tag: K.tagVon(now), schreiber: 'X' }, { rnd: K.rng(12), quote: q, gebautBis: '10' });
+      const a = mk(undefined), b = mk(0.99);
+      const nNeu = (p) => p.eintraege.filter((e) => e.rolle === 'neu').length;
+      if (nNeu(a) !== 0 || nNeu(b) < 1) bad.push(`Quote über 95 %: ${nNeu(b)} neue Aufgaben (ohne Quote ${nNeu(a)})`);
+      const aw = (p) => p.eintraege.filter((e) => e.phase === 'aufwaermen').length;
+      if (aw(b) < aw(a)) bad.push('Quote über 95 % kürzt das Aufwärmen');
+      if (b.eintraege.filter((e) => e.rolle === 'neu').some((e) => e.pruef || e.phase !== 'neues')) bad.push('neue Aufgaben zählen oder stehen in der falschen Phase');
+    }
+    // Fibel (E5): bevorzugt Grapheme der Fibel innerhalb desselben Schritts, Stufenregeln bleiben
+    {
+      const o0 = K.neueElemente('3', {}), o1 = K.neueElemente('3', {}, { fibel: ['u', 'e'] }), o2 = K.neueElemente('3', {}, { fibel: ['s'] });
+      if (o0.neu.join() !== 's,i') bad.push('Standard-Reihenfolge Stufe 3: ' + o0.neu.join());
+      if (o1.neu.join() !== 's,i') bad.push('Fibel mit e und u darf den Schritt s i nicht überspringen: ' + o1.neu.join());
+      if (o2.neu.join() !== 's,i') bad.push('Fibel mit s: ' + o2.neu.join());
+      const g1 = K.neueElemente('1', {}), g1f = K.neueElemente('1', {}, { fibel: ['l', 'o'] });
+      if (g1.neu.join() !== 'm,a' || g1f.neu.join() !== 'l,o') bad.push(`Stufe 1: Standard ${g1.neu.join()}, Fibel l o ergibt ${g1f.neu.join()}`);
+      if (g1f.neu.length > 2 || g1f.zugelassen.some((g) => D.STUFEN_INFO['1'].erlaubt.indexOf(g) < 0)) bad.push('Fibel verletzt die Stufenregeln');
+      const g6 = K.neueElemente('7a', {}, { fibel: ['k', 'p'] });
+      if (g6.neu.join() !== 'p,k' && g6.neu.join() !== 'k,p') bad.push('7a mit Fibel k p: ' + g6.neu.join());
+      const lesen = K.leerLesen(); lesen.check = { maxStart: '1', start: '1', t: 1 };
+      const pl = K.sitzungsplan({ lesen, kasten: {}, now: 1.75e12, tag: '2026-01-01', schreiber: 'X' }, { rnd: K.rng(3), fibel: ['l', 'o'] });
+      if (pl.neueGrapheme.join() !== 'l,o') bad.push('Sitzungsplan nimmt die Fibel nicht: ' + pl.neueGrapheme.join());
+    }
+    add('Kleinigkeiten: Tandem-Prüfaufgabe nur mit Nachweis, Stufe 9 zählt verschiedene Wörter, Tandem Stufe 1 mit Schriftform, Quote über 95 % mischt Neues ein, Fibel-Anschluss', bad);
   }
   return out;
 }
