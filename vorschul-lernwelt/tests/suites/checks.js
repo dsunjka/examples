@@ -1662,9 +1662,9 @@ async function unlockData(env) {
     __ul.fresh();
     const rows = [];
     ['reise', 'schule'].forEach((jid) => R.test.chapters(jid).forEach((c, i) => { const r = __ul.chapter(jid, i); rows.push([c.id, r.games.length, U.openGames().length, U.openIslands().length]); __ul.drain(); }));
-    const exp = { wald: [11, 11, 7], hof: [8, 19, 7], schloss: [3, 48, 7], start: [0, 48, 7], klasse: [7, 55, 11], ausflug: [3, 80, 11] };
+    const exp = { wald: [11, 11, 7], hof: [8, 19, 7], schloss: [3, 49, 7], start: [0, 49, 7], klasse: [7, 56, 11], ausflug: [3, 81, 11] };
     const wrong = rows.filter(([id, n, cum, isl]) => exp[id] && [n, cum, isl].join() !== exp[id].join());
-    add('Freischaltung: Verteilung je Kapitel (wald 11, hof +8 … Teil 2 bis 80)', !wrong.length && rows.every((r) => r[1] <= 11), JSON.stringify(wrong.length ? wrong : rows));
+    add('Freischaltung: Verteilung je Kapitel (wald 11, hof +8 … Teil 2 bis 81)', !wrong.length && rows.every((r) => r[1] <= 11), JSON.stringify(wrong.length ? wrong : rows));
     const st = U.stats();
     add('Freischaltung: nach beiden Teilen alle Spiele und Inseln frei', st.games === st.gamesTotal && st.islands === st.islandsTotal, JSON.stringify(st));
     __ul.fresh();
@@ -2492,17 +2492,23 @@ module.exports = {
   jobs(suites) {
     const all = [
       ['data', { name: 'data', run: data }],
+      ['data', { name: 'lesetreppe-lint', run: () => require('./lesetreppe-lint')() }],
+      ['data', { name: 'lesetreppe-daten', run: () => require('./lesetreppe-daten')() }],
+      ['data', { name: 'laut-daten', run: () => require('./laut')('daten')() }],
       ['unit', { name: 'unit', run: unit }],
       ['unit', { name: 'unlock', run: unlockUnit }],
+      ['unit', { name: 'lesen-kern', run: () => require('./lesetreppe-kern')() }],
       ['unit', { name: 'vocab', run: vocabUnit }],
       ['unit', { name: 'vocab-sprache2', run: (env) => require('./vocab-sprache2')(env, { boot }) }],
       ['unit', { name: 'vocab-deutsch1', run: (env) => require('./vocab-deutsch1')(env, { boot }) }],
       ...['sprache1', 'sprache2', 'deutsch1'].map((g) => ['unit', { name: 'vocab-steer-' + g, run: (env) => require('./vocab-steer')(g)(env, { boot }) }]),
       ['data', { name: 'unlock-data', run: unlockData }],
       ['unit', { name: 'ton-freischalten', run: (env) => require('./ton')(env) }],
+      ['unit', { name: 'laut-unit', run: () => require('./laut')('unit')() }],
       ['storage', { name: 'storage', run: storage }],
       ['storage', { name: 'cloud', run: (env) => require('./cloud')(env, { boot }) }],
       ['storage', { name: 'speichern', run: (env) => require('./speichern')(env, { boot }) }],
+      ['storage', { name: 'lesen-speichern', run: (env) => require('./lesen-speichern')(env, { boot }) }],
       ['storage', { name: 'profiles', run: (env) => require('./profiles')(env, { boot }) }],
       ['storage', { name: 'profiles-ui', run: (env) => require('./profiles-ui')(env, { boot }) }],
       ['storage', { name: 'profiles-cloud', run: (env) => require('./profiles-cloud')(env, { boot }) }],
@@ -2650,8 +2656,30 @@ module.exports = {
       ['klasse4', { name: 'english-layout6', run: (env) => require('./english')('layout6')(env, { boot }) }],
       ['layout', { name: 'lesen-eltern', run: (env) => require('./lesen')('eltern')(env, { boot }) }],
       ['layout', { name: 'lesen-layout', run: (env) => require('./lesen')('layout')(env, { boot }) }],
+      ['layout', { name: 'hoerprobe-ablauf', run: (env) => require('./laut')('ablauf')(env, { boot }) }],
+      ['layout', { name: 'hoerprobe-layout', run: (env) => require('./laut')('layout')(env, { boot }) }],
       ['games', { name: 'lesen-buchstaben', run: (env) => require('./lesen')('buchstaben')(env, { boot }) }],
       ['games', { name: 'lesen-erstes', run: (env) => require('./lesen')('erstes')(env, { boot }) }],
+      ['games', { name: 'lesetreppe-logik', run: (env) => require('./lesetreppe')('logik')(env, { boot }) }],
+      ['games', { name: 'lesetreppe-spielen', run: (env) => require('./lesetreppe')('spielen')(env, { boot }) }],
+      ['layout', { name: 'lesetreppe-layout0', run: (env) => require('./lesetreppe')('layout0')(env, { boot }) }],
+      ['layout', { name: 'lesetreppe-layout1', run: (env) => require('./lesetreppe')('layout1')(env, { boot }) }],
+      ['layout', { name: 'lesetreppe-layout2', run: (env) => require('./lesetreppe')('layout2')(env, { boot }) }],
+      ['layout', { name: 'lesetreppe-layout3', run: (env) => require('./lesetreppe')('layout3')(env, { boot }) }],
+      ['layout', { name: 'lesetreppe-layout4', run: (env) => require('./lesetreppe')('layout4')(env, { boot }) }],
+      ['layout', { name: 'lesetreppe-layout5', run: (env) => require('./lesetreppe')('layout5')(env, { boot }) }],
+      ['layout', { name: 'lesetreppe-layout6', run: (env) => require('./lesetreppe')('layout6')(env, { boot }) }],
+      ['games', { name: 'lesetreppe-tandem-logik', run: (env) => require('./lesetreppe-tandem')('logik')(env, { boot }) }],
+      ['games', { name: 'lesetreppe-tandem-tandem', run: (env) => require('./lesetreppe-tandem')('tandem')(env, { boot }) }],
+      ['games', { name: 'lesetreppe-tandem-check', run: (env) => require('./lesetreppe-tandem')('check')(env, { boot }) }],
+      ['games', { name: 'lesetreppe-tandem-karten', run: (env) => require('./lesetreppe-tandem')('karten')(env, { boot }) }],
+      ['layout', { name: 'lesetreppe-tandem-layout0', run: (env) => require('./lesetreppe-tandem')('layout0')(env, { boot }) }],
+      ['layout', { name: 'lesetreppe-tandem-layout1', run: (env) => require('./lesetreppe-tandem')('layout1')(env, { boot }) }],
+      ['layout', { name: 'lesetreppe-tandem-layout2', run: (env) => require('./lesetreppe-tandem')('layout2')(env, { boot }) }],
+      ['layout', { name: 'lesetreppe-tandem-layout3', run: (env) => require('./lesetreppe-tandem')('layout3')(env, { boot }) }],
+      ['layout', { name: 'lesetreppe-tandem-layout4', run: (env) => require('./lesetreppe-tandem')('layout4')(env, { boot }) }],
+      ['layout', { name: 'lesetreppe-tandem-layout5', run: (env) => require('./lesetreppe-tandem')('layout5')(env, { boot }) }],
+      ['layout', { name: 'lesetreppe-tandem-layout6', run: (env) => require('./lesetreppe-tandem')('layout6')(env, { boot }) }],
       ['embed', { name: 'embed', run: embed }],
       ['voice', { name: 'voice', run: voice }],
       ['3d', { name: '3d', run: threeD }],

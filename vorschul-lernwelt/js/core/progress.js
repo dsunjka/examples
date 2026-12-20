@@ -746,19 +746,41 @@
   P.itemMax = function (id) {
     const d = LT.games && LT.games[id];
     const v = Math.round(Number(d && d.itemMax));
-    return v > 0 ? Math.min(P.ITEM_MAX_CAP, v) : P.ITEM_MAX;
+    if (v > 0) return Math.min(P.ITEM_MAX_CAP, v);
+    // feste Grenzen für Spiele, deren Definition (noch) nicht geladen ist: eine Quelle in LT.merge (dort gilt dieselbe Grenze beim Zusammenführen)
+    const f = merger() && merger().ITEM_MAX_FIXED, fv = Math.round(Number(f && f[id]));
+    return fv > 0 ? Math.min(P.ITEM_MAX_CAP, fv) : P.ITEM_MAX;
   };
   P.items = function (id) {
     const all = (P.profile.items = P.profile.items || {});
     return (all[id] = all[id] || {});
   };
-  P.itemResult = function (id, key, ok, now = Date.now()) {
+  /**
+   * Ergebnis zu einem Lerninhalt buchen. Ohne `opts` (alle bestehenden Spiele): wie immer (neu & richtig → Kästchen 2, Fehler → 0).
+   * `opts` (Lese-Treppe, Konzept 4.7; jede Option ist einzeln wirksam, ohne `opts` ändert sich nichts):
+   *   keep: true       richtig mit Hilfe vor der Antwort: Kästchen bleibt (nur t, d, n ändern sich); ein neuer Inhalt kommt in Kästchen 0. Bei ok = false ohne Wirkung.
+   *   startBox: 1      Startkästchen eines neuen Inhalts nach richtiger Antwort (statt 2)
+   *   maxPerDay: 1     höchstens ein Kästchen Aufstieg je Kalendertag (Ortszeit): verglichen wird mit `u`, dem Tag des letzten Aufstiegs, nicht mit `t`
+   *   mark: 'sg'|'sk'  vermerkt bei richtiger Antwort das 0/1-Feld (Stufe 1: Laut groß bzw. klein erkannt); wächst nur, beim Zusammenführen Maximum
+   * Neues Eintragsfeld `u` ('JJJJ-MM-TT'): wird nur bei einem Aufstieg gesetzt (bei jedem `opts`-Objekt, auch einem leeren: dann gelten die neuen Regeln mit Startkästchen 2 und ohne Tagesgrenze); Einträge ohne `u` gelten als „heute noch nicht aufgestiegen“.
+   */
+  P.itemResult = function (id, key, ok, now = Date.now(), opts) {
     key = String(key);
     const items = P.items(id);
     const it = items[key] || { b: -1, d: 0, n: 0, w: 0, t: 0 };
     const fresh = it.b < 0;
-    if (ok) it.b = fresh ? 2 : Math.min(5, it.b + 1);
-    else { it.b = 0; it.w++; }
+    const o = opts && typeof opts === 'object' ? opts : null;
+    if (!o) {
+      if (ok) it.b = fresh ? 2 : Math.min(5, it.b + 1);
+      else { it.b = 0; it.w++; }
+    } else if (ok) {
+      const day = U.today(new Date(now));
+      const top = P.ITEM_DAYS.length - 1;
+      if (o.keep) { if (fresh) it.b = 0; }
+      else if (fresh) { const sb = o.startBox == null ? NaN : Math.round(Number(o.startBox)); it.b = Number.isFinite(sb) ? Math.max(0, Math.min(top, sb)) : 2; it.u = day; }
+      else if (!(o.maxPerDay && it.u === day) && it.b < top) { it.b++; it.u = day; }
+      if (o.mark === 'sg' || o.mark === 'sk') it[o.mark] = 1;
+    } else { it.b = 0; it.w++; }
     it.d = now + P.ITEM_DAYS[it.b] * DAY;
     it.n++;
     it.t = now;
@@ -794,6 +816,61 @@
       learned: keys.filter((k) => items[k].b >= 4).length,
       tricky: keys.filter((k) => items[k].b <= 1 && items[k].w > 0).sort((a, b) => items[b].w - items[a].w || items[b].t - items[a].t).slice(0, 6),
     };
+  };
+
+  /* ---------------- Lese-Treppe: profile.lesen (Konzept 6.4, AP3) ----------------
+     Daten: profile.lesen = { v, check, nachweis, sicher, teilung, seit, klein, kleinVoll, kleinProbe, fehler, paare, schatz, tage, reakt? }.
+     Alle Zähler stehen je Schreiber (P.tabId()), nie als Summe; Zusammenführen: LT.merge.lesen (nur monotone Regeln).
+     Die Rechenregeln (Wertung, Aufstieg, Teilung, Stufe) liegen in LT.leseTreppe.kern (reine Funktionen, js/games/lesen/treppe-kern.js);
+     hier steht nur das Speichern. Ohne geladenen Kern liefern die Schreibfunktionen null (nichts wird verändert).
+     Schreiber-Schlüssel: P.tabId() = <Geräte-Id>.<Platz 0–f> bzw. <Geräte-Id>.r<Zufall>. Er hat die nötige Eigenschaft (ein Schreiber erhöht nur
+     seine eigenen Zähler): ein Platz gehört per Web-Lock genau einem offenen Tab, ohne Lock gilt ein Zufallsschlüssel (tests/suites/speichern.js:
+     17 Tabs, ohne Locks, abgelehnter Lock). Zwei Tabs nacheinander auf demselben Platz setzen denselben Zähler fort (Zahlen wachsen nur). */
+  const lesenKern = () => (LT.leseTreppe && LT.leseTreppe.kern) || null;
+  /** profile.lesen (nur lesen!) oder ein leerer Stand; legt nichts im Profil an (ein Profil ohne Lese-Treppe bleibt unverändert). */
+  P.lesen = function () {
+    const l = P.profile && P.profile.lesen;
+    if (l && typeof l === 'object' && !Array.isArray(l)) return l;
+    const k = lesenKern();
+    return k ? k.leerLesen() : { v: 1, nachweis: {}, sicher: {}, teilung: {}, seit: {}, fehler: {}, paare: {}, schatz: {}, tage: {}, kleinProbe: {} };
+  };
+  /** Neuen Stand von profile.lesen ablegen und sofort speichern. */
+  P.lesenSetzen = function (lesen) {
+    if (!lesen || typeof lesen !== 'object') return null;
+    P.profile.lesen = lesen;
+    P.save(true);
+    return lesen;
+  };
+  /** Berechnete Stufe, angezeigte Stufe (höchstens GEBAUT_BIS) und ob die Berechnete darüber liegt (6.4). Sinkt nie. */
+  P.lesenStufe = function (gebautBis) {
+    const k = lesenKern();
+    return k ? k.stufeAngezeigt(P.lesen(), gebautBis) : null;
+  };
+  /**
+   * Eine Sitzung der Lese-Treppe buchen (Wertung je Tag und Schreiber = dieses Gerät bzw. dieser Tab).
+   *   sitz: { stufe, ergebnisse, vollstaendig, ratemuster?, now? }  (tag und schreiber setzt diese Funktion)
+   * Der Karteikasten (profile.items.lesetreppe) muss schon fortgeschrieben sein (P.lesenKarte). Liefert { lesen, ereignisse } oder null.
+   */
+  P.lesenSitzungBuchen = function (sitz) {
+    const k = lesenKern();
+    if (!k || !sitz) return null;
+    const now = sitz.now || Date.now();
+    const r = k.verbuche(P.lesen(), Object.assign({}, sitz, { now, tag: sitz.tag || U.today(new Date(now)), schreiber: sitz.schreiber || P.tabId() }), P.items('lesetreppe'));
+    P.lesenSetzen(r.lesen);
+    return r;
+  };
+  /** Lese-Check anwenden (maxStart wächst nur). teile: { a … f, aKlein } (Kern: startstufeAusCheck). */
+  P.lesenCheck = function (teile, now) {
+    const k = lesenKern();
+    if (!k) return null;
+    return P.lesenSetzen(k.checkAnwenden(P.lesen(), teile, now || Date.now()));
+  };
+  /** Ein Ergebnis in den Karteikasten der Lese-Treppe schreiben (Regeln 4.7). aktion: 'richtig' | 'keep' | 'falsch'; schrift ('gross'|'klein'): nur Laute der Stufe 1. */
+  P.lesenKarte = function (key, aktion, now, schrift) {
+    const o = { startBox: 1, maxPerDay: 1 };
+    if (aktion === 'keep') o.keep = true;
+    if (aktion === 'richtig' && (schrift === 'gross' || schrift === 'klein')) o.mark = schrift === 'klein' ? 'sk' : 'sg';
+    return P.itemResult('lesetreppe', key, aktion !== 'falsch', now || Date.now(), o);
   };
 
   /* ---------------- Wort-Einführung (LT.vocab) ---------------- */

@@ -148,7 +148,8 @@
   /**
    * Text vorlesen. Gibt ein Promise zurück, das nach dem Sprechen aufgelöst wird.
    * opts: { rate, pitch, interrupt (Standard true), silent (nur Sprechblase),
-   *         force (ausdrücklicher Wunsch: auch im Lesemodus 'tap'), device (nur Gerätestimme, keine Aufnahmen) }
+   *         force (ausdrücklicher Wunsch: auch im Lesemodus 'tap'), device (nur Gerätestimme, keine Aufnahmen),
+   *         nurAufnahme (nie die Gerätestimme: fehlt das Stimmpaket oder die Aufnahme, bleibt es stumm; Lese-Treppe) }
    */
   S.say = async function (text, opts = {}) {
     text = String(text == null ? '' : text).replace(/\s+/g, ' ').trim();
@@ -167,6 +168,7 @@
       } else {
         if (opts.interrupt !== false) {
           if (LT.voice) LT.voice.stop();
+          if (LT.laut) LT.laut.stop(); // nie zwei Stimmen gleichzeitig: auch ein laufender Laut- oder Silben-Clip endet
           if (S.supported) { try { synth.cancel(); } catch (e) { /* ignore */ } }
           await new Promise((r) => setTimeout(r, 40));
         }
@@ -194,10 +196,10 @@
               V.stats.dev++;
               V.stats.missing.push(sentence + (clip ? ' (Abspielfehler)' : ''));
               if (V.stats.missing.length > 20) V.stats.missing.shift();
-              if (S.supported) await speakOne(sentence, opts, token);
+              if (S.supported && !opts.nurAufnahme) await speakOne(sentence, opts, token);
             }
           }
-        } else if (S.supported) {
+        } else if (S.supported && !opts.nurAufnahme) {
           for (const part of chunks(text)) {
             if (token !== S._token) break;
             await speakOne(part, opts, token);
@@ -258,6 +260,7 @@
     S._token++;
     S.speaking = false;
     if (LT.voice) LT.voice.stop();
+    if (LT.laut) LT.laut.stop();
     if (S.supported) {
       try { synth.cancel(); } catch (e) { /* ignore */ }
     }

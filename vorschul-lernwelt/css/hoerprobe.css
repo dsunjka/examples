@@ -1,0 +1,67 @@
+/* ==========================================================================
+   Hörprobe der Laut-Aufnahmen (js/core/hoerprobe.js), Elternbereich, Tab „Lesen lernen“
+   Große Tasten (mindestens 48 px), nichts ragt seitlich heraus (iPhone 375 px bis iPad quer).
+   ========================================================================== */
+.parents .hp-back { margin-bottom: 12px; min-height: 44px; }
+.parents .hp-intro h3, .parents .hp-progress h3, .parents .hp-blocks h3, .parents .hp-save h3, .parents .hp-bad h3, .parents .hp-entry h3, .parents .hp-done h3 { margin-top: 0; overflow-wrap: anywhere; }
+.parents .hp-intro ul { padding-left: 22px; margin: 8px 0; }
+.parents .hp-intro li { margin: 6px 0; }
+
+.parents .hp-bar { height: 14px; border-radius: 999px; background: #e4e8f4; overflow: hidden; margin: 8px 0; }
+.parents .hp-bar-fill { height: 100%; background: #1f7a4d; border-radius: 999px; transition: width .2s; }
+.parents .hp-count { font-weight: 600; margin: 6px 0; }
+.parents .hp-actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 12px; }
+.parents .hp-actions .p-btn { min-height: 48px; }
+.parents .hp-go { font-size: 18px; padding: 12px 22px; }
+
+.parents .hp-block { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 12px; border-radius: 12px; background: #f3f5fb; margin: 8px 0; }
+.parents .hp-block.done { background: #effaf3; }
+.parents .hp-block-name { display: flex; flex-direction: column; gap: 2px; min-width: 0; overflow-wrap: anywhere; }
+.parents .hp-block .p-btn { flex: 0 0 auto; min-height: 44px; }
+.parents .hp-ok { flex: 0 0 auto; color: #1f7a4d; font-weight: 700; font-size: 20px; min-width: 44px; text-align: center; }
+
+.parents .hp-meta { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 12px; font-size: 14px; color: var(--ink-soft); }
+.parents .hp-where { font-weight: 700; overflow-wrap: anywhere; }
+.parents .hp-time { margin: 4px 0 12px; }
+.parents .hp-play { display: flex; align-items: center; justify-content: center; gap: 12px; width: 100%; box-sizing: border-box; min-height: 72px; border: 0; border-radius: 20px; cursor: pointer; font-family: inherit; font-size: 22px; font-weight: 700; background: #1f7a4d; color: #fff; box-shadow: 0 4px 0 rgba(0, 0, 0, .25); touch-action: manipulation; }
+.parents .hp-play:active { transform: translateY(2px); box-shadow: 0 2px 0 rgba(0, 0, 0, .25); }
+.parents .hp-play-icon { font-size: 30px; }
+.parents .hp-q { font-size: 18px; font-weight: 700; margin: 16px 0 8px; }
+.parents .hp-opts { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.parents .hp-opt { appearance: none; border: 3px solid #d7ddf0; border-radius: 18px; background: #fff; color: var(--ink); cursor: pointer; font-family: var(--font); font-weight: 700; font-size: clamp(26px, 8vw, 40px); min-height: 72px; padding: 6px 8px; box-sizing: border-box; box-shadow: 0 4px 0 #d7ddf0; overflow-wrap: anywhere; touch-action: manipulation; }
+.parents .hp-opt:active { transform: translateY(2px); box-shadow: 0 2px 0 #d7ddf0; }
+.parents .hp-unknown { width: 100%; margin-top: 10px; min-height: 48px; }
+
+.parents .hp-reveal { text-align: center; border-radius: 18px; padding: 14px 10px; margin-top: 14px; background: #f3f5fb; }
+.parents .hp-reveal.ok { background: #effaf3; }
+.parents .hp-reveal.bad { background: #fdeeee; }
+.parents .hp-reveal, .parents .hp-back { scroll-margin-top: 76px; }
+.parents .hp-soll { font-family: var(--font); font-weight: 700; font-size: clamp(40px, 14vw, 84px); line-height: 1.1; overflow-wrap: anywhere; }
+.parents .hp-sub { font-size: 14px; color: var(--ink-soft); margin-top: 4px; overflow-wrap: anywhere; }
+.parents .hp-verdict { font-weight: 700; margin-top: 6px; }
+.parents .hp-verds { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.parents .hp-verd { appearance: none; border: 0; border-radius: 16px; cursor: pointer; font-family: inherit; font-size: 18px; font-weight: 700; min-height: 64px; padding: 8px; box-sizing: border-box; color: #fff; box-shadow: 0 4px 0 rgba(0, 0, 0, .25); touch-action: manipulation; }
+.parents .hp-verd:active { transform: translateY(2px); box-shadow: 0 2px 0 rgba(0, 0, 0, .25); }
+.parents .hp-verd.good { background: #1f7a4d; }
+.parents .hp-verd.meh { background: #b7791f; }
+.parents .hp-verd.bad { background: #c0392b; }
+.parents .hp-verd.unk { background: #5b6178; }
+.parents .hp-nav { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 16px; }
+.parents .hp-nav .p-btn { flex: 1 1 140px; min-height: 48px; }
+
+.parents .hp-text { display: block; width: 100%; box-sizing: border-box; min-height: 120px; margin: 10px 0 4px; padding: 10px; border-radius: 12px; border: 2px solid #d7ddf0; font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 16px; resize: vertical; } /* mindestens 16px: iOS Safari zoomt sonst beim Antippen */
+.parents .hp-msg { min-height: 1.4em; margin: 8px 0 0; }
+.parents .hp-badlist { padding-left: 18px; margin: 8px 0; }
+.parents .hp-badlist li { margin: 8px 0; overflow-wrap: anywhere; }
+.parents .hp-chip { appearance: none; border: 0; border-radius: 999px; background: #eef0f7; color: var(--ink); font-family: inherit; font-size: 15px; font-weight: 700; min-height: 44px; padding: 6px 14px; cursor: pointer; }
+
+@media (max-width: 520px) {
+  .parents .hp-play { font-size: 20px; }
+  .parents .hp-verd { font-size: 16px; }
+  .parents .hp-block { flex-direction: column; align-items: stretch; }
+  .parents .hp-block .p-btn { width: 100%; }
+}
+/* Handy: die klebende Tab-Leiste soll auf dieser Seite nicht ein Viertel des Bildschirms verdecken */
+@media (max-width: 520px) {
+  .parents:has(.hp-clip) .tabs, .parents:has(.hp-intro) .tabs { position: static; }
+}

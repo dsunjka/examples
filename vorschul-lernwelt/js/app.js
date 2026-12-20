@@ -2148,7 +2148,7 @@
      der Zustand der Lesekarten (Karte, GROSS/wie im Buch, Ton) lebt nur in dieser Sitzung.
      Texte: js/data/lesen-daten.js (LT.lesenDaten).
      ------------------------------------------------------------------ */
-  const lesenUi = { i: 0, upper: true, sound: false, fit: null };
+  const lesenUi = { i: 0, upper: true, sound: false, fit: null, hoer: false, stufe: '' }; // stufe: Kennung der Lese-Treppe (AP6); '' = noch nicht gewählt, dann die angezeigte Stufe des Kindes
   window.addEventListener('resize', () => { if (lesenUi.fit) lesenUi.fit(); });
 
   /** Darf die Karte jetzt die natürliche Stimme abspielen? (Gerätestimme gibt es hier in keinem Fall.) */
@@ -2160,14 +2160,29 @@
   /** Gibt es für genau diesen Text eine ganze Aufnahme? Nur dann darf die Karte etwas abspielen (nie die Gerätestimme). */
   function lesenRecorded(text) {
     const V = LT.voice;
-    if (!V || !V.map || !V.split || !V.lookup) return false;
+    if (!text || !V || !V.map || !V.split || !V.lookup) return false;
     const parts = V.split(text).filter((x) => /[A-Za-zÄÖÜäöüß0-9]/.test(x));
     return parts.length > 0 && parts.every((x) => !!V.lookup(x));
+  }
+
+  /** Silben-Karten laufen nur über LT.laut (Sperrliste, Prüfstatus, Pegel; 5.4 Nr. 1), Wörter über die ganze Aufnahme. */
+  const lesenSilbeKey = (c) => (c && c.kind === 'Silbe' && LT.laut ? 's:' + c.text.toLowerCase() : null);
+  function lesenHoerbar(c) {
+    if (!lesenVoiceOn()) return false;
+    const k = lesenSilbeKey(c);
+    if (k) return !!LT.laut.text(k, 'n');
+    return lesenRecorded(c.say);
   }
 
   function renderLesen(body) {
     const D = LT.lesenDaten;
     if (!D) return;
+    // Hörprobe der Laut-Aufnahmen (AP4, js/core/hoerprobe.js): eigene Seite im selben Tab; Zurück führt hierher
+    if (lesenUi.hoer && LT.hoerprobe && LT.laut) {
+      lesenUi.hoer = false;
+      LT.hoerprobe.mount(body, { onClose: () => A.showParents('lesen') });
+      return;
+    }
     const jump = (node) => () => {
       if (!node || !node.scrollIntoView) return;
       const tabs = document.querySelector('.parents .tabs'); // klebt die Tab-Leiste oben, nicht darunter landen
@@ -2181,6 +2196,13 @@
       el('p', 'Hilfen für Erwachsene, wenn ein Kind Buchstaben kennt und das Lesen beginnt. Alles auf dieser Seite wird gelesen, nicht vorgelesen. Es gibt keinen Lernstand und keine Wertung.')
     );
     body.appendChild(intro);
+    // Wo steht das Spiel, warum zuerst die Hörprobe (Meilenstein 1): ohne diese Karte fanden Eltern die Lese-Treppe nur über das Buchstabenland
+    if (D.treppe && LT.games && LT.games.lesetreppe) {
+      body.appendChild(el('div.p-card.lesen-treppe-info', { data: { lesen: 'treppe' } },
+        el('h3', D.treppe.title),
+        el('ul', D.treppe.items.map(([b, d]) => el('li', el('b', b), ' ' + d)))));
+    }
+    if (LT.hoerprobe && LT.laut) body.appendChild(LT.hoerprobe.card(() => { lesenUi.hoer = true; A.showParents('lesen'); }));
 
     // Leitfaden (Abschnitt 8) als kurze Karten; die erste ist die wichtigste
     const guideHead = el('h2.p-group-head', 'Leitfaden');
@@ -2201,15 +2223,28 @@
       body.appendChild(card);
     });
 
-    // Lesekarten (ohne Wertung)
-    const deck = D.cards.syllables.concat(D.cards.words);
+    // Lesekarten (ohne Wertung): je Stufe der Lese-Treppe (AP6, 4.8: ersetzen die Grundkarten des Sofortpakets). Zuerst die Karten der angezeigten Stufe.
+    const grund = D.cards.syllables.concat(D.cards.words); // nur Rückfall, falls die Lese-Treppe nicht geladen ist
+    const LK = LT.leseTreppe && LT.leseTreppe.kern;
+    const stufen = LK && D.STUFEN ? D.STUFEN.filter((id) => LK.stufeIndex(id) <= LK.stufeIndex(LK.GEBAUT_BIS) && D.STUFEN_INFO[id] && D.STUFEN_INFO[id].lesekartenListe) : [];
+    const stufenName = (id) => (LT.leseTreppe.lesekarten && LT.leseTreppe.lesekarten.stufenName ? LT.leseTreppe.lesekarten.stufenName(id) : 'Stufe ' + id);
+    // Ton nur, wo es für genau diesen Text eine ganze Aufnahme gibt (lesenRecorded prüft das zur Laufzeit); Laute und Sätze bleiben stumm
+    const kartenFuer = (id) => D.STUFEN_INFO[id].lesekartenListe.map((c) => ({ kind: c.kind, text: c.text, beide: !!c.beide, say: c.kind === 'Silbe' ? c.text.charAt(0).toUpperCase() + c.text.slice(1) + '.' : c.kind === 'Wort' ? c.text.charAt(0).toUpperCase() + c.text.slice(1) : null }));
+    if (stufen.length && stufen.indexOf(lesenUi.stufe) < 0) {
+      const st = P.lesenStufe && P.lesenStufe(LK.GEBAUT_BIS);
+      lesenUi.stufe = st && stufen.indexOf(st.angezeigt) >= 0 ? st.angezeigt : stufen[0];
+    }
+    const deckFuer = () => (stufen.length ? kartenFuer(lesenUi.stufe) : grund);
+    let deck = deckFuer();
     const cardsCard = el('div.p-card.lesen-cards', { data: { lesen: 'karten' } }, el('h3', 'Lesekarten zum gemeinsamen Lesen'));
     cardsCard.appendChild(el('p.p-muted', 'Das Kind liest laut, Sie hören zu. Eine Karte pro Bildschirm, ohne Wertung und zunächst ohne Ton. Mit „Ton: an“ spielt ein Tipp auf die Karte die vorhandene Aufnahme ab.'));
-    const anyRecorded = lesenVoiceOn() && deck.some((c) => lesenRecorded(c.say));
+    const anyRecorded = (stufen.length ? [].concat.apply([], stufen.map(kartenFuer)) : grund).some((c) => lesenHoerbar(c));
     const btnUpper = el('button.lesen-seg', { type: 'button', 'aria-pressed': 'true' }, 'GROSS');
     const btnBook = el('button.lesen-seg', { type: 'button', 'aria-pressed': 'false' }, 'wie im Buch');
     const btnSound = anyRecorded ? el('button.lesen-seg.lesen-sound', { type: 'button', 'aria-pressed': 'false' }, '🔈 Ton: aus') : null;
+    const stufeBtns = stufen.length ? stufen.map((id) => [id, stufenName(id)]).map(([id, t]) => el('button.lesen-seg', { type: 'button', 'aria-pressed': String(lesenUi.stufe === id), data: { lesen: 'stufe', stufe: id } }, t)) : [];
     cardsCard.appendChild(el('div.lesen-toolbar', el('div.lesen-segs', { role: 'group', 'aria-label': 'Schreibweise' }, btnUpper, btnBook), btnSound));
+    if (stufeBtns.length) cardsCard.appendChild(el('div.lesen-toolbar', el('div.lesen-segs.lesen-stufen', { role: 'group', 'aria-label': 'Karten für diese Stufe der Lese-Treppe' }, stufeBtns)));
     const kind = el('div.lesen-kind');
     const text = el('div.lesen-text');
     const face = el('div.lesen-face', { data: { lesen: 'karte' } }, text);
@@ -2222,7 +2257,7 @@
     body.appendChild(cardsCard);
 
     const cur = () => deck[Math.max(0, Math.min(deck.length - 1, lesenUi.i))];
-    const shown = (c) => (lesenUi.upper ? c.text.toUpperCase() : c.text);
+    const shown = (c) => (c.beide ? c.text.toUpperCase() + ' ' + c.text : lesenUi.upper ? c.text.toUpperCase() : c.text);
     function fit() {
       // Schrift so groß wie möglich, aber ohne Überlauf (Schrift Andika lädt manchmal erst nach dem ersten Bild)
       text.style.fontSize = '';
@@ -2242,8 +2277,9 @@
       next.disabled = lesenUi.i >= deck.length - 1;
       btnUpper.setAttribute('aria-pressed', String(lesenUi.upper));
       btnBook.setAttribute('aria-pressed', String(!lesenUi.upper));
+      stufeBtns.forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.stufe === lesenUi.stufe)));
       face.setAttribute('aria-label', shown(c));
-      const hear = lesenUi.sound && lesenVoiceOn() && lesenRecorded(c.say);
+      const hear = lesenUi.sound && lesenHoerbar(c);
       face.classList.toggle('hearable', !!hear);
       if (hear) { face.setAttribute('role', 'button'); face.tabIndex = 0; face.setAttribute('aria-label', shown(c) + ' – antippen zum Anhören'); } else { face.removeAttribute('role'); face.removeAttribute('tabindex'); }
       if (btnSound) {
@@ -2253,6 +2289,7 @@
       fit();
     }
     const go = (d) => { lesenUi.i = Math.max(0, Math.min(deck.length - 1, lesenUi.i + d)); paint(); };
+    stufeBtns.forEach((b) => b.addEventListener('click', () => { lesenUi.stufe = b.dataset.stufe; lesenUi.i = 0; deck = deckFuer(); paint(); }));
     prev.addEventListener('click', () => go(-1));
     next.addEventListener('click', () => go(1));
     btnUpper.addEventListener('click', () => { lesenUi.upper = true; paint(); });
@@ -2262,9 +2299,11 @@
     // bleibt die Karte stumm (kein Rückfall auf die Gerätestimme).
     const hearNow = async () => {
       const c = cur();
-      if (!lesenUi.sound || !lesenVoiceOn() || !lesenRecorded(c.say)) return;
+      if (!lesenUi.sound || !lesenHoerbar(c)) return;
       face.classList.add('on');
       try {
+        const sk = lesenSilbeKey(c);
+        if (sk) { await LT.laut.play(sk, 'n', { isCurrent: () => c === cur() }); face.classList.remove('on'); return; }
         const clip = await LT.voice.find(c.say, 1500);
         if (clip && c === cur()) await LT.voice.play(clip, () => c === cur());
       } catch (e) { /* stumm bleiben */ }

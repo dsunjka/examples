@@ -2,6 +2,8 @@
 
 Stand: Dezember 2026 · App „Lernwelt mit Flo" (Repo `vorschul-lernwelt`, Stand Commit `7a1576e`) · Dieses Dokument ist Analyse und Plan. Am Repo wurde nichts geändert, es wurden keine Aufnahmen erzeugt.
 
+**Umsetzungsstand:** AP-S und AP1 bis AP6 umgesetzt (Meilenstein 1, Stufen 1 bis 4b; Beschreibung für Eltern und Entwickler: `README.md`, Abschnitt „Flos Lese-Treppe“).
+
 Fassung 2 arbeitet einen unabhängigen Prüfbericht ein (Befunde H1 bis H4, M1 bis M12, N1 bis N13). Was aus jedem Befund geworden ist, steht in Anhang A. Nach einer Kontrolle der Fassung 2 wurden elf weitere Punkte nachgebessert (Anhang A, Teil „Nachbesserung").
 
 Leseanleitung: Die Abschnitte 1, 8 und 9 sind für Eltern geschrieben. Die Abschnitte 4 bis 7 sind die Spezifikation für die Umsetzung. Fachbegriffe stehen beim ersten Auftreten in Klammern erklärt.
@@ -273,7 +275,7 @@ Regeln:
 - Ein neues Graphem kommt erst, wenn die vorhandenen in ihrer Stufe sicher sind. Höchstens **zwei neue Elemente je Sitzung**.
 - Jedes neue Graphem wird zuerst als Laut eingeführt (Ü1 und Ü2, groß und klein nebeneinander: `S s`), bevor es in Silben erscheint.
 - **Schrift (groß/klein).** Ziel ist die Schrift, wie sie im Buch steht (Silben klein: `ma`; Namenwörter mit großem Anfang: `Mama`). Die App hat bisher vor allem Großbuchstaben gelehrt (K13). Damit nicht zwei neue Dinge gleichzeitig kommen, gilt die Einstellung „Schrift: automatisch" (E4). Sie gilt für die **Stufen 2 bis 4b** (Stufe 1 zeigt immer groß und klein nebeneinander, ab `5a` gilt immer „wie im Buch"):
-  - **Kleinbuchstaben sicher** (Feld `klein`, 6.4) heißt: eines von drei Kriterien ist erfüllt: (1) im Lese-Check Teil (a) alle vier Kleinbuchstaben richtig; (2) Stufe 1 als sicher vermerkt (ihr Aufstieg verlangt groß und klein); (3) Ü2 mit den Kleinbuchstaben der aktuellen Grapheme an einem Tag 9 von 10 richtig ohne Hilfe (Zahlen eines Schreibers, 6.4 Feld `kleinProbe`). Für Kriterium 3 enthält das Aufwärmen der Stufen 2 bis 4b, solange `klein` fehlt, je Sitzung drei bis vier solche Ü2-Aufgaben. Sie zählen nicht für die Wertung der Stufe. Damit erreicht auch ein Kind, das per Lese-Check auf Stufe 2 oder 3 einsteigt und Stufe 1 nie durchläuft, die Kleinschrift.
+  - **Kleinbuchstaben sicher** (Feld `klein`, 6.4) heißt: eines von drei Kriterien ist erfüllt: (1) im Lese-Check Teil (a) alle vier Kleinbuchstaben richtig; (2) Stufe 1 als sicher vermerkt (ihr Aufstieg verlangt groß und klein); (3) Ü2 mit den Kleinbuchstaben der aktuellen Grapheme an einem Tag 9 von 10 richtig ohne Hilfe (Zahlen eines Schreibers, 6.4 Feld `kleinProbe`). Für Kriterium 3 enthält das Aufwärmen der Stufen 2 bis 4b, solange `klein` fehlt, je Sitzung drei bis vier solche Ü2-Aufgaben (umgesetzt in AP2 mit **fünf je Sitzung, höchstens sechs beim Auffüllen auf zehn am Tag**: Bei drei bis vier je Sitzung ergäben zwei Sitzungen höchstens acht Aufgaben, das Kriterium verlangt aber zehn an einem Tag. `LT.lesenDaten.SCHWELLEN.schrift.klein.ueberpruefungAufwaermenAufgaben = [5, 6]`; Startwert bis AP-P). Sie zählen nicht für die Wertung der Stufe. Damit erreicht auch ein Kind, das per Lese-Check auf Stufe 2 oder 3 einsteigt und Stufe 1 nie durchläuft, die Kleinschrift.
   - **Anzeige:** Solange `klein` fehlt, zeigen die Stufen 2 bis 4b Großbuchstaben (`M`, `A`, `MA`). Ist `klein` gesetzt, wechselt die Anzeige zu `Ma` (großer Anfang, Rest klein).
   - **Schritt `Ma` → `ma`:** sobald nach dem Wechsel zu `Ma` ein Tag mit Wertung in der laufenden Stufe erreicht ist, spätestens beim nächsten Stufenaufstieg. Der Zeitpunkt steht im Feld `kleinVoll` (6.4).
   - Erreicht ein Kind `5a`, ohne dass `klein` gesetzt ist, gilt trotzdem „wie im Buch"; das Aufwärmen schiebt weiter Ü2-Aufgaben mit Kleinbuchstaben ein, und der Elternbereich zeigt einen Hinweis.
@@ -533,7 +535,7 @@ Der Elternbereich zeigt, woher die Wertungen stammen: „sicher (von Ihnen best�
 
 Aufgaben mit Hilfe ab H1 gehen als „nicht ohne Hilfe" in die Quote ein. Ü3, Ü7 (allein), Ü8, Ü10, Ü11 und die Ja/Nein-Quatschsätze der Stufe 10 zählen nicht (Übungen ohne Wertung).
 
-**Abstieg gibt es nicht.** Zeigt eine sichere Stufe später Schwächen (zwei Wiederholungen in Folge unter 60 %), schiebt die App Auffrisch-Aufgaben dieser Stufe an den Anfang der nächsten Sitzungen. Die erreichte Stufe bleibt stehen.
+**Abstieg gibt es nicht.** Zeigt eine sichere Stufe später Schwächen (zwei Wiederholungen in Folge unter 60 %; ein Tag zählt für diese Beurteilung erst ab **mindestens vier** Wiederholungen von Items sicherer Stufen, `SCHWELLEN.abstieg.mindestensAufgabenJeTag = 4`, Startwert bis AP-P; die Wiederholungen werden je Tag und Schreiber in `an` und `aok` gezählt, 6.4), schiebt die App Auffrisch-Aufgaben dieser Stufe an den Anfang der nächsten Sitzungen. Die erreichte Stufe bleibt stehen.
 
 **Wenn es nicht weitergeht.** Gezählt werden vollständige Sitzungen (4.2) der Stufe an Tagen ohne Wertung, summiert über alle Schreiber (6.4, Feld `s`).
 
@@ -574,7 +576,7 @@ Regeln der Lese-Treppe:
 
 Das verlangt eine kleine Erweiterung in `js/core/progress.js`: Heute kennt `P.itemResult(id, key, ok, now)` nur richtig oder falsch, ein neuer, richtig gelöster Inhalt springt sofort in Fach 2, und der Eintrag `{ b, d, n, w, t }` kennt nur den Zeitpunkt „zuletzt gesehen" (`t`) (`progress.js:740–774`). Mit `t` allein ließe sich „ein Fach je Tag" nicht prüfen: Nach „falsch, dann richtig" am selben Tag stünde `t` schon auf heute, und der Inhalt bliebe in Fach 0. Neu:
 - ein fünftes Argument `opts` mit `keep: true` (Fach bleibt, nur Zeitstempel und Zähler ändern sich; ein neuer Inhalt mit `b = -1` bekommt Fach 0), `startBox: 1` (Startfach für neue Inhalte nach richtiger Antwort) und `maxPerDay: 1` (höchstens ein Fach Aufstieg je Kalendertag);
-- ein neues Feld `u` im Eintrag: Kalendertag (`JJJJ-MM-TT`, Ortszeit) des letzten Aufstiegs. Es wird nur bei einem Aufstieg gesetzt; `maxPerDay` vergleicht mit `u`, nicht mit `t`. Einträge ohne `u` gelten als „heute noch nicht aufgestiegen". Das Feld reist mit dem Eintrag (vorhandene Regel „je Inhalt der jüngere Stand").
+- ein neues Feld `u` im Eintrag: Kalendertag (`JJJJ-MM-TT`, Ortszeit) des letzten Aufstiegs. Es wird nur bei einem Aufstieg gesetzt; `maxPerDay` vergleicht mit `u`, nicht mit `t`. Einträge ohne `u` gelten als „heute noch nicht aufgestiegen". Beim Zusammenführen gilt für `u` der **spätere Tag** und für `sg`/`sk` das Maximum (siehe 6.4, Karteikasten): Der Gewinner-Vergleich (`t`, `b`, `d`) berücksichtigt `u` nicht, und „`u` vom Gewinner" wäre bei Gleichstand nicht assoziativ; der spätere Tag ist monoton und entspricht dem Verhalten auf einem einzigen Gerät. Er blockiert höchstens ein zweites Aufsteigen am selben Tag, nie ein Absinken.
 
 Ohne `opts` verhält sich die Funktion wie bisher; bestehende Spiele ändern sich nicht. Das Spiel `lesetreppe` setzt `itemMax: 400`.
 
@@ -805,7 +807,7 @@ Dateien (Vorschlag):
 | `js/games/lesen/treppe-ui.js` | Übungsformen Ü1 bis Ü11, Rutsche, Hilfe-Leiter |
 | `js/games/lesen/treppe-tandem.js` | Tandem, Lese-Check, Lesekarten |
 | `js/games/lesen/lesetreppe.js` | Anmeldung des Spiels, Sitzungsablauf, Elterntexte, `speechTexts()` |
-| `css/games/lesetreppe.css` | Gestaltung |
+| `css/lesen-treppe.css` | Gestaltung |
 | `js/core/laut.js` | Abspielen von Laut-Clips ohne Rückfall, Lautstärke-Ausgleich |
 
 **Geändert:**
@@ -877,7 +879,8 @@ profile.lesen = {
         tn: <Tandem-Items>, tok: <davon „gelesen">,
         s: <vollständige Sitzungen (4.2)>,
         w: <1, wenn an diesem Tag eine Wertung entstand, sonst 0>, wt: <1, wenn sie aus dem Tandem stammt>,
-        rs: <Sitzungen mit Ratemuster>
+        rs: <Sitzungen mit Ratemuster>,
+        an: <Wiederholungen von Items dieser (sicheren) Stufe in Sitzungen einer höheren Stufe>, aok: <davon ohne Hilfe>   // Auffrischen (4.7), nie Teil der Wertung
     } } }
   },
   sicher:  { "<stufe>": <ms erster Zeitpunkt> },               // Stufe dauerhaft als sicher vermerkt
@@ -894,6 +897,8 @@ profile.lesen = {
 ```
 
 `<stufe>` ist eine interne Kennung aus `STUFEN` (4.2). Vergleiche („höher", „Maximum") laufen über die Position in `STUFEN`. `<schreiber>` ist `P.tabId()`. AP3 prüft zuerst, ob `P.tabId()` die dafür nötige Eigenschaft hat (ein Schreiber erhöht nur seine eigenen Zähler).
+
+**Ergebnis der Vorprüfung (AP3).** `P.tabId()` (`<Geräte-Id>.<Platz 0–f>` per Web-Lock, sonst `<Geräte-Id>.r<Zufall>`) taugt als Schreiber-Schlüssel: Ein Platz gehört zur selben Zeit genau einem offenen Tab, ohne Lock oder bei abgelehntem Lock gilt ein eigener Zufallsschlüssel, nie ein geteilter Platz. Zwei Tabs nacheinander auf demselben Platz setzen denselben Zähler fort (Zahlen wachsen nur). Geprüft in `tests/suites/speichern.js` (17 Tabs, ohne Locks, abgelehnter Lock) und für `profile.lesen` in `tests/suites/lesen-speichern.js` (zwei und drei Tabs). Ein eigener Schlüssel war nicht nötig. Zugriff: `LT.progress.lesen()`, `lesenSitzungBuchen`, `lesenCheck`, `lesenStufe`, `lesenKarte`; Zusammenführen: `LT.merge.lesen`. Der Karteikasten-Eintrag trägt zusätzlich `u` (Tag des letzten Aufstiegs) und für Stufe 1 die 0/1-Felder `sg`, `sk` (Laut groß/klein ohne Hilfe erkannt); beim Zusammenführen: `u` der spätere Tag, `sg`/`sk` Maximum.
 
 Zusammenführen je Feld:
 
@@ -920,11 +925,13 @@ Während einer Teilung (Zustand 1 oder 2) gelten dieselben Bedingungen für die 
 
 **Die Stufe wird berechnet:** die erste Kennung in `STUFEN` ab `check.maxStart` (ohne Check: ab `1`), die nicht in `sicher` steht. Weil `maxStart` und `sicher` nur wachsen, kann die Stufe durch Zusammenführen oder durch einen wiederholten Check nie sinken. **Angezeigt und geübt** wird die berechnete Stufe, höchstens aber `GEBAUT_BIS` (4.2); liegt sie darüber, übt das Kind auf `GEBAUT_BIS`, und Wertungen und `sicher` werden für diese Stufe vermerkt (Stufe 0 in 4.4). Das gespeicherte `maxStart` bleibt unverändert. Spätere Änderungen der Schwellen (nach AP-P) ändern keine schon vermerkten Wertungen und Aufstiege.
 
-Der **Karteikasten** nutzt das vorhandene `profile.items['lesetreppe']` mit der vorhandenen Zusammenführungsregel (je Inhalt der jüngere Stand, Zähler Maximum). Keine Änderung an dieser Regel. Die Erweiterung von `P.itemResult` steht in 4.7.
+Der **Karteikasten** nutzt das vorhandene `profile.items['lesetreppe']` mit der vorhandenen Zusammenführungsregel (je Inhalt der jüngere Stand für `b`, `d`, `t`; Zähler Maximum). Die Regel wird nur um die neuen Felder erweitert: `u` = **späterer Tag**, `sg`/`sk` = Maximum (Begründung in 4.7: Der Gewinner-Vergleich kennt `u` nicht, „`u` vom Gewinner" wäre bei Gleichstand nicht assoziativ). Die Erweiterung von `P.itemResult` steht in 4.7.
 
 **Einstellungen** (Lese-Schwerpunkt, Silbenfarben, Schrift, Fibel-Buchstaben, Lese-Weiche) liegen in den vorhandenen Einstellungen mit Zeitstempel je Schlüssel.
 
-Weitere Pflichten: `profile.lesen` in Export, Import und Konto-Abgleich aufnehmen. Alte Stände ohne das Feld müssen fehlerfrei laufen. Begrenzung der Größe: `nachweis` behält je Stufe die 30 jüngsten Tage. „Die 30 jüngsten Schlüssel einer Vereinigung" verträgt sich mit dem Zusammenführen, und weil der Aufstieg in `sicher` steht, geht durch das Kürzen kein Aufstieg verloren. Folge, die gewollt ist: Die beiden Wertungen einer Stufe müssen innerhalb ihrer 30 jüngsten Übungstage liegen. Das Kürzen wird als Eigenschaftstest geprüft.
+Weitere Pflichten: `profile.lesen` in Export, Import und Konto-Abgleich aufnehmen. Alte Stände ohne das Feld müssen fehlerfrei laufen. Begrenzung der Größe: `nachweis` behält je Stufe die 30 jüngsten Tage. „Die 30 jüngsten Schlüssel einer Vereinigung" verträgt sich mit dem Zusammenführen, und weil der Aufstieg in `sicher` steht, geht durch das Kürzen kein Aufstieg verloren. Folge, die gewollt ist: Die beiden Wertungen einer Stufe müssen innerhalb ihrer 30 jüngsten Übungstage liegen. Das Kürzen wird als Eigenschaftstest geprüft, auf rohen Ständen mit mehr als 30 Tagen und gegen ein unabhängiges Orakel (die 30 größten Tagesschlüssel der Vereinigung; der jüngste Tag jeder Seite bleibt).
+
+**Entscheidung zum Kerndokument (AP3).** `M.coreBuild` (die schnelle Spur „was nie verloren gehen darf") bekommt **keine** Felder der Lese-Treppe. Gründe: Das Kerndokument hat ein festes, kompaktes Format (Hash-Kürzel, keine Zähler je Schreiber); die Lese-Treppe braucht Zähler je Schreiber und eine eigene Zusammenführung, und diese in ein zweites Format zu pressen würde eine zweite Regel mit eigenen Fehlern erzeugen. `profile.lesen` bleibt klein (je Stufe höchstens 30 Tage, `tage` höchstens 90) und reist mit jedem vollen Abgleich im Profil. Das Kerndokument führt auch den Karteikasten (`items`) nicht. Der Startschutz bleibt wirksam: `isFresh` zählt `nachweis`, `sicher` und `check` als Inhalt, ein Gerät mit nur einem Lese-Stand gilt also nicht als leer und überschreibt nie das Konto. Geprüft in `tests/suites/lesen-speichern.js`. Wieder aufzugreifen, wenn die volle Sicherung in Teile zerlegt wird oder AP12 zeigt, dass Aufstiege bei Konto-Störungen verloren gehen.
 
 ### 6.5 Tests
 
@@ -1046,7 +1053,7 @@ Für alle Pakete gilt:
 
 ### AP5 – Oberfläche Stufen 1 bis 4b
 
-- Dateien: `js/games/lesen/treppe-ui.js`, `lesetreppe.js`, `css/games/lesetreppe.css`, `index.html`, `sw.js`.
+- Dateien: `js/games/lesen/treppe-ui.js`, `lesetreppe.js`, `css/lesen-treppe.css`, `index.html`, `sw.js`.
 - Umfang: Ü1 bis Ü7, Ü10, Ü11 (Ü3 mit VK in 4b nur im Tandem, bis AP10); Rutsche mit Zieh-Geste und Antipp-Ersatz; Knopf „Fertig gelesen"; Hilfe-Leiter H1 bis H4; Darstellung groß/klein nach Schrift-Einstellung; Sitzungsablauf; Treppenbild mit Podesten; Feier; alle Sätze in `speechTexts()`.
 - Tests: Suite `lesetreppe` (Spielen), Layout-Matrix, Barrierefreiheit.
 - Abnahme: Ein Prüfer spielt jede Übungsform im Browser auf iPhone- und iPad-Größe durch und legt Bildschirmfotos vor. Ü5 ist nachweislich nicht durch Hinsehen lösbar (auch nicht über `aria`-Texte oder die Reihenfolge im Dokument). In keinem Text steht „leise lesen".
@@ -1371,3 +1378,13 @@ Die Kontrolle nannte elf offene Punkte. Alle wurden geprüft und treffen zu; kei
 | Stufe 9, Aufstiegskriterium | ja | Stufe 9 | Je Tag mindestens 20 verschiedene Lese-Schatz-Wörter in höchstens zwei Tandem-Sitzungen, davon mindestens 90 % „gelesen", an zwei Tagen; allein nach der allgemeinen Wertung. |
 
 Die Abdeckung in 5.2 wurde nur lesend mit `node tools/voice-check.js "<Text>" …` ermittelt.
+
+### Nachbesserung nach AP2 und AP3 (Abweichungen von Werten des Konzepts)
+
+| Wert | Konzept | umgesetzt | Begründung, Stand |
+|---|---|---|---|
+| Aufwärm-Aufgaben Kleinschrift je Sitzung (4.3) | drei bis vier | fünf, höchstens sechs beim Auffüllen | Zwei Sitzungen mit höchstens vier Aufgaben ergäben nur acht von nötigen zehn. Startwert bis AP-P. |
+| Abstieg: Mindestzahl Wiederholungen je Tag (4.7) | nicht genannt | vier (`mindestensAufgabenJeTag`) | Ein Tag mit ein bis drei Wiederholungen ist als Anteil zu zufällig (60 %-Schwelle). Startwert bis AP-P. |
+| Zähler `an`, `aok` je Tag und Schreiber (4.7, 6.4) | nicht genannt | in 6.4 und 4.7 eingetragen | Beurteilung des Auffrischens ohne Einfluss auf die Wertung. |
+| Karteikasten `u` beim Zusammenführen (4.7, 6.4) | „vom jüngeren Stand" | späterer Tag; `sg`/`sk` Maximum | Assoziativität, siehe 4.7. |
+| Kerndokument (6.4) | offen | ohne Lese-Treppe, Begründung in 6.4 | Entscheidung AP3. |
