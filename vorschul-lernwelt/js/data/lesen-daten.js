@@ -152,7 +152,7 @@
     title: 'Flos Lese-Treppe für Ihr Kind',
     items: [
       ['Wo?', 'Im Buchstabenland, Kachel 🪜 „Flos Lese-Treppe“. Sie erscheint zusammen mit dem ABC-Entdecker (Flos Reise, Kapitel „Berge“) oder sofort mit Einstellungen → „Alles freischalten“.'],
-      ['Zuerst die Hörprobe.', 'Allein mit Flo spielt die Lese-Treppe nur Laute und Silben, die Sie angehört und freigegeben haben (Karte „Hörprobe“ gleich darunter). Für die Stufen 1 bis 4 genügen die ersten fünf Blöcke. Bis dahin sieht Ihr Kind einen Hinweis für Erwachsene.'],
+      ['Zuerst die Hörprobe.', 'Allein mit Flo spielt die Lese-Treppe nur Laute und Silben, die Sie angehört und freigegeben haben (Karte „Hörprobe“ gleich darunter). Für die ersten vier Stufen genügen die ersten fünf Blöcke (102 Clips in zwei Durchgängen, etwa 50 Minuten; alle Stufen zusammen etwa 2,5 Stunden). „Weiter hören“ beginnt genau damit. Bis dahin sieht Ihr Kind einen Hinweis für Erwachsene.'],
       ['Wo beginnen?', 'Auf der Startkarte der Lese-Treppe stehen für Erwachsene der Lese-Check (drei bis fünf Minuten, am besten zu zweit) und die Lesekarten.'],
       ['Zu zweit.', 'Mit „Zu zweit“ liest Ihr Kind laut vor und Sie urteilen. Das geht auch ohne Hörprobe.'],
     ],
@@ -1402,8 +1402,13 @@
       minutenMin: 8, minutenMax: 10, maxAufgaben: 24, tandemItems: 15, tandemAusAktuellerStufe: 12,
       aufwaermenMinuten: 2, neuesMinuten: [4, 5], ausklangMinuten: 2,
       maxFaelligeKarten: 6, maxNeueElemente: 2, lautRoboterAufgaben: [2, 3],
+      modellStufe2: { vor: [0, 4, 8] }, // Stufe 2: Ü3-Modell vor der 1., 5. und 9. Ü4-Prüfaufgabe (4.9: Wechsel aus Modell und Prüfaufgaben)
       sitzungenProTagAngeboten: 2, quoteZiel: [0.8, 0.9], quoteMischtSichereKartenUnter: 0.7, quoteMischtNeueKartenUeber: 0.95,
     },
+    /* 4.6 „Reaktion der App“ (Konzept 4.6 Tabelle, 4.9): Fehler der letzten Sitzungstage lösen Zusatzaufgaben UM die Prüfaufgaben herum aus.
+       fensterTage: der heutige Tag und der letzte frühere Sitzungstag, wenn er höchstens so viele Kalendertage zurückliegt.
+       schwelle: Fehler je Art im Fenster, ab der reagiert wird (V und K je Paar). anzahl: Zusatzaufgaben je Art. maxGesamt: Obergrenze je Sitzung. */
+    reaktion: { fensterTage: 7, schwelle: { V: 2, K: 2, D: 2, S: 1 }, anzahl: { V: 3, K: 2, D: 3, S: 4 }, maxGesamt: 6, tageAufbewahren: 14 },
     teilung: { nachSitzungenOhneWertung: 3, elternhinweisNachSitzungen: 9, maxZustand: 3, jeStufeHoechstensEinmal: true },
     abklaerung: { stufe: '3', wochenVon: 6, wochenBis: 8, mindestSitzungen: 18, hinweisText: 'Siehe LT.lesenDaten.ask, Zeile „sechs bis acht Wochen“.' },
     karteikasten: { fachAbstandTage: [0, 1, 2, 4, 8, 16], faecher: 6, startFach: 1, hoechstensFaecherProTag: 1, itemMax: 400, aufstiegAbFach: 2 },

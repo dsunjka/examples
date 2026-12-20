@@ -819,7 +819,7 @@
   };
 
   /* ---------------- Lese-Treppe: profile.lesen (Konzept 6.4, AP3) ----------------
-     Daten: profile.lesen = { v, check, nachweis, sicher, teilung, seit, klein, kleinVoll, kleinProbe, fehler, paare, schatz, tage }.
+     Daten: profile.lesen = { v, check, nachweis, sicher, teilung, seit, klein, kleinVoll, kleinProbe, fehler, paare, schatz, tage, reakt? }.
      Alle Zähler stehen je Schreiber (P.tabId()), nie als Summe; Zusammenführen: LT.merge.lesen (nur monotone Regeln).
      Die Rechenregeln (Wertung, Aufstieg, Teilung, Stufe) liegen in LT.leseTreppe.kern (reine Funktionen, js/games/lesen/treppe-kern.js);
      hier steht nur das Speichern. Ohne geladenen Kern liefern die Schreibfunktionen null (nichts wird verändert).

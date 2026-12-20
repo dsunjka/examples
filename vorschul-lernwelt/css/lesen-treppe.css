@@ -243,6 +243,14 @@
 .lt-lk-text { font-size: clamp(44px, 10vmin, 84px); font-weight: 700; line-height: 1.1; overflow-wrap: anywhere; white-space: pre; }
 .lt-lk-art { font-size: 12px; color: var(--ink-soft, #5c6080); }
 
+/* Ü4/Ü5: Schrift etwas kleiner als bei den anderen Übungen, damit Karte, drei Blasen und Haken auch auf Tablets ohne Scrollen ins Bild passen */
+.lt-wrap[data-uebung="U4"], .lt-wrap[data-uebung="U5"] { --fs: clamp(56px, 12vmin, 112px); }
+/* Ü4/Ü5 auf kleinen Handys (z. B. 375 x 667): weniger Luft unten und zwischen den Reihen, damit Blasen und Haken ohne Scrollen sichtbar sind */
+@media (max-height: 860px) {
+  .lt-wrap[data-uebung="U4"], .lt-wrap[data-uebung="U5"] { padding-bottom: 6px; gap: 6px; }
+  .lt-wrap[data-uebung="U4"] .lt-mitte, .lt-wrap[data-uebung="U5"] .lt-mitte { gap: 6px; }
+  .lt-wrap[data-uebung="U4"] .lt-unten, .lt-wrap[data-uebung="U5"] .lt-unten { gap: 8px; padding-bottom: 0; }
+}
 @media (max-height: 520px) {
   .lt-wrap { --fs: clamp(56px, 15vmin, 96px); gap: 6px; padding-bottom: 6px; }
   .lt-mitte { flex-direction: row; flex-wrap: wrap; gap: 8px 24px; }

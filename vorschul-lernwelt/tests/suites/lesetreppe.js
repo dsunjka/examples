@@ -592,6 +592,23 @@ module.exports = (part) => async function lesetreppe(env) {
     };
     const lum = (c) => { const m = c.match(/[\\d.]+/g).map(Number); const f = (v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); }; return 0.2126 * f(m[0]) + 0.7152 * f(m[1]) + 0.0722 * f(m[2]); };
     const kontrast = (a, b) => { const x = lum(a), y = lum(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); };
+    /* Ü4 und Ü5 (nach „Fertig gelesen“): der Bestätigungsknopf und ALLE Antwortblasen liegen ohne Scrollen im sichtbaren Bereich (Bühne und Fenster), die Aufgabe scrollt nicht */
+    async function ohneScrollen(label, erwarteBlasen) {
+      await wait(150);
+      const w = $('.lt-wrap');
+      if (!w) { bad.push(label + ': keine Aufgabe'); return; }
+      w.scrollTop = 0; window.scrollTo(0, 0);
+      const sb = R(stage());
+      const blasen = $$('.lt-blase').filter((n) => n.offsetWidth > 0), ok = $$('.lt-ok').filter((n) => n.offsetWidth > 0);
+      chk(blasen.length === erwarteBlasen, label + ': ' + blasen.length + ' statt ' + erwarteBlasen + ' Antwortblasen sichtbar');
+      chk(ok.length === 1, label + ': Bestätigungsknopf nicht sichtbar (' + ok.length + ')');
+      blasen.concat(ok).forEach((n, i) => {
+        const r = R(n);
+        if (!inV(r) || r.top < sb.top - 1 || r.bottom > sb.bottom + 1) bad.push(label + ' ohne Scrollen nicht sichtbar: ' + (n.dataset.lt || n.className) + ' ' + i + ' ' + box(n) + ' Bühne ' + Math.round(sb.top) + '-' + Math.round(sb.bottom) + ' Fenster ' + W + 'x' + H);
+      });
+      chk(w.scrollHeight <= w.clientHeight + 1, label + ': Aufgabe lässt sich scrollen (' + w.scrollHeight + '>' + w.clientHeight + ')');
+      chk(document.documentElement.scrollHeight <= H + 1, label + ': Seite lässt sich scrollen (' + document.documentElement.scrollHeight + '>' + H + ')');
+    }
     async function check(label) {
       await wait(150);
       const w = $('.lt-wrap');
@@ -644,6 +661,7 @@ module.exports = (part) => async function lesetreppe(env) {
               await warteAuf(page, '.lt-blase');
               await blasenBereit(page);
               await checkNow(label + ' Blasen');
+              await run(label + ' ohne Scrollen', `await ohneScrollen(${JSON.stringify(label + ' ohne Scrollen')}, 3);`);
               await blasenBereit(page);
               await page.evaluate(() => { const l = LT.leseTreppe.ui.aktuell.loesung; [...document.querySelectorAll('.lt-blase')].find((b) => Number(b.dataset.pos) !== l).click(); });
               await page.waitForFunction(() => !document.querySelector('.lt-ok').disabled);
@@ -657,8 +675,9 @@ module.exports = (part) => async function lesetreppe(env) {
             } else if (st.u === 'U4') {
               await page.waitForTimeout(200);
               await checkNow(label);
-              // falsche Wahl → Vergleich einblenden
               await blasenBereit(page);
+              await run(label + ' ohne Scrollen', `await ohneScrollen(${JSON.stringify(label + ' ohne Scrollen')}, 3);`);
+              // falsche Wahl → Vergleich einblenden
               await page.evaluate(() => { [...document.querySelectorAll('.lt-blase')].find((b) => !b.hasAttribute('data-test-correct')).click(); });
               await page.waitForFunction(() => { const o = document.querySelector('.lt-ok'); return !!o && !o.disabled; }, null, { timeout: 60000 });
               await page.click('.lt-ok');
@@ -679,7 +698,7 @@ module.exports = (part) => async function lesetreppe(env) {
       await START(page, 3);
       await warteAuf(page, '[data-lt=ton-hinweis]');
       await checkNow('Hinweis');
-      add(`Layout ${vname}: Karten und alle Übungsformen aller Stufen: nichts ragt heraus, Ziele ≥ 60 px und erreichbar, Silben groß, nichts Endloses`, bad.length === 0, bad.slice(0, 6).join(' | '));
+      add(`Layout ${vname}: Karten und alle Übungsformen aller Stufen: nichts ragt heraus, Ziele ≥ 60 px und erreichbar, Silben groß, nichts Endloses; in Ü4 und Ü5 (nach „Fertig gelesen“) liegen Bestätigungsknopf und alle drei Antwortblasen ohne Scrollen im sichtbaren Bereich`, bad.length === 0, bad.slice(0, 6).join(' | '));
       await page.context().close();
     });
   }

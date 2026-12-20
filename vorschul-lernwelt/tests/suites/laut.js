@@ -495,6 +495,8 @@ async function ablauf(env, { boot }) {
     o.blocks = qa('.hp-block').length;
     o.nBlocks = A.BLOECKE.length;
     o.saveCard = !!q('[data-hp="sichern"]');
+    o.startAll = qa('.hp-intro, .hp-progress, .hp-blocks').map((n) => n.textContent).join(' ');
+    o.stufenKnopf = q('.hp-stufen') && q('.hp-stufen').textContent;
     // Start
     q('.hp-go').click();
     await wait(30);
@@ -600,8 +602,11 @@ async function ablauf(env, { boot }) {
   });
   const lt = r.firstT;
   add('Karte im Tab „Lesen lernen“ mit Knopf, Speicher ist geräteweit (kein Kinder-Schlüssel)', /Hörprobe/.test(r.cardText) && /öffnen/.test(r.cardBtn) && r.keyGlobal === true, r.cardBtn + ' ' + r.keyGlobal);
+  add('Zeitangaben stimmen und sind einheitlich: erste vier Stufen etwa 50 Minuten (102 Clips × 2 Durchgänge × 15 s), alle Stufen etwa 2,5 Stunden (282 Clips); Eltern sehen keine Kennungen 4a/4b, der Knopf heißt „Nur die ersten vier Stufen“',
+    /etwa 50 Minuten/.test(r.cardText) && /etwa 2,5 Stunden/.test(r.cardText) && /noch etwa 50 Minuten/.test(r.cardText) && /etwa 2,5 Stunden/.test(r.startAll) && /etwa 50 Minuten/.test(r.startAll) && !/4[ab]/.test(r.cardText + ' ' + r.startAll) && /^Nur die ersten vier Stufen \(102 Clips, etwa 50 Minuten\)/.test(r.stufenKnopf || ''),
+    JSON.stringify([r.cardText.slice(0, 400), r.stufenKnopf]));
   add('Startseite: 0 Clips gehört von Gesamtzahl, Blöcke aufgelistet, Karte „Ergebnis sichern“', r.start && /^0 von \d+ Clips gehört/.test(r.startCount) && r.blocks === r.nBlocks && r.saveCard, `${r.startCount} / ${r.blocks}`);
-  add('erster Clip ist ein Clip des wichtigsten Blocks (Block 1) und läuft sofort, als Hörprobe-Aufruf (pruef)', r.step0 === 'hoeren' && r.autoplay.length === 1 && r.autoplay[0][0] === lt && r.pruefFlag === true && r.queueLen > 250, JSON.stringify(r.autoplay));
+  add('erster Clip ist ein Clip des wichtigsten Blocks (Block 1) und läuft sofort, als Hörprobe-Aufruf (pruef)', r.step0 === 'hoeren' && r.autoplay.length === 1 && r.autoplay[0][0] === lt && r.pruefFlag === true && r.queueLen === 384, JSON.stringify(r.autoplay) + ' ' + r.queueLen);
   add('Blindprobe: vier Antworten, der Clip-Text und die Lösung sind vor der Wahl nicht zu sehen', r.opts.length === 4 && r.opts.indexOf(r.firstSoll) >= 0 && r.noTextBefore, JSON.stringify(r.opts));
   add('Blindprobe ist blind: im Clip-Bereich (außer den Antworten) steht weder Lösung noch Aufnahmetext noch Beispielwort noch Blockname, und die Seite nennt den Block nicht', r.noLeakText && !r.pageHasBlockName, String(r.noLeakText) + String(r.pageHasBlockName));
   add('Blindprobe ist blind: kein aria-, title-, alt-, value- oder data-Attribut (außer data-opt) verrät Lösung, Text oder Block, und die vier Antwort-Tasten tragen dieselben Attribute und nur Text', r.leakAttrs.length === 0 && r.optAttrsEqual && r.optTextOnly, JSON.stringify(r.leakAttrs) + r.optAttrsEqual + r.optTextOnly);
@@ -613,6 +618,86 @@ async function ablauf(env, { boot }) {
   add('Alles löschen (mit Rückfrage) leert den Speicher, Fortschritt wieder 0', r.afterReset === null && /^0 von/.test(r.countReset), JSON.stringify(r.afterReset) + r.countReset);
   add('Aus Text wiederherstellen bringt den Stand zurück (Fortschritt 2, Status falsch), zweimal importieren erzeugt keine Doppelten', /^2 von/.test(r.countRestored) && r.restoredStatus[1] === 'falsch' && r.restoredStatus[0] === 'ungeprueft' && r.runden2x === 1, JSON.stringify([r.countRestored, r.restoredStatus, r.runden2x]));
   add('Unsinn oder fremdes JSON wird abgelehnt, mit Meldung', /kein Ergebnis|Kein Ergebnis/.test(r.garbage) && /kein Ergebnis der Hörprobe/.test(r.garbage2), r.garbage + ' | ' + r.garbage2);
+
+  // „Nur die ersten vier Stufen“: ein Clip, der im ersten Durchgang als „falsch“ entschieden wird, kommt im zweiten nicht noch einmal
+  const r3 = await page.evaluate(async () => {
+    const LT = window.LT, A = LT.lesenAudio, H = LT.hoerprobe;
+    const q = (s) => document.querySelector(s), qa = (s) => [...document.querySelectorAll(s)];
+    const wait = (ms) => new Promise((x) => setTimeout(x, ms));
+    H.reset();
+    LT.app.showParents('lesen');
+    await wait(50);
+    q('.hp-open').click();
+    await wait(40);
+    window.__played.length = 0;
+    const label = q('.hp-stufen') && q('.hp-stufen').textContent;
+    q('.hp-stufen').click();
+    await wait(30);
+    const seen = [];
+    while (q('[data-hp="clip"]') && seen.length < 400) {
+      const t = window.__played[window.__played.length - 1][0];
+      const e = A.helfer.eintragFuer(t);
+      seen.push(t);
+      qa('.hp-opt').filter((b) => b.dataset.opt === e.soll)[0].click();
+      (seen.length === 1 ? q('.hp-verd.bad') : q('.hp-verd.good')).click();
+      await wait(2);
+    }
+    return { label, n: seen.length, first: seen.filter((t) => t === seen[0]).length, status: H.statusVon(A.helfer.eintragFuer(seen[0])), prog: H.fortschritt().stufen };
+  });
+  add('„Nur die ersten vier Stufen“: beide Durchgänge hintereinander (204 Clips), ein im ersten Durchgang als „falsch“ entschiedener Clip kommt nicht noch einmal (203), danach nichts mehr offen',
+    /^Nur die ersten vier Stufen \(102 Clips/.test(r3.label) && r3.n === 203 && r3.first === 1 && r3.status === 'falsch' && r3.prog.offen === 0, JSON.stringify(r3));
+
+  // „‹ Vorheriger“ in einer Folge mit beiden Durchgängen: ein Clip steht zweimal darin. Urteile gelten je Position (ein übersprungener Eintrag des zweiten
+  // Durchgangs ersetzt beim neuen Urteil NICHT den ersten Durchgang), und „‹ Vorheriger“ springt über Einträge, die die Folge übersprungen hat
+  const r4 = await page.evaluate(async () => {
+    const LT = window.LT, A = LT.lesenAudio, H = LT.hoerprobe;
+    const q = (s) => document.querySelector(s), qa = (s) => [...document.querySelectorAll(s)];
+    const wait = (ms) => new Promise((x) => setTimeout(x, ms));
+    H.reset();
+    LT.app.showParents('lesen');
+    await wait(50);
+    q('.hp-open').click();
+    await wait(40);
+    window.__played.length = 0;
+    q('.hp-stufen').click();
+    await wait(30);
+    const posNr = () => +((/Clip (\d+) von/.exec(q('.hp-pos').textContent) || [])[1]);
+    const cur = () => window.__played[window.__played.length - 1][0];
+    const nav = (re) => qa('.hp-nav .p-btn').filter((b) => re.test(b.textContent))[0];
+    const urteil = (cls) => { const e = A.helfer.eintragFuer(cur()); qa('.hp-opt').filter((b) => b.dataset.opt === e.soll)[0].click(); q('.hp-verd.' + cls).click(); };
+    const o = { skipOk: null, skipBack: null, backToA: null, keepOk: null };
+    const A0 = cur(); urteil('good'); await wait(2);
+    o.B0 = cur(); urteil('bad'); await wait(2);
+    const shown = new Set([1, 2]);
+    let guard = 0;
+    while (q('[data-hp="clip"]') && guard++ < 420) {
+      const k = posNr(), t = cur();
+      if (o.skipOk === null && k > 2 && !shown.has(k - 1)) {
+        // der Eintrag davor war der zweite Durchgang von B (im ersten als „falsch“ entschieden) und wurde übersprungen
+        nav(/Vorheriger/).click(); await wait(2);
+        o.skipOk = posNr() === k - 2 && shown.has(k - 2); o.skipInfo = [k, posNr()];
+        nav(/Überspringen/).click(); await wait(2);
+        o.skipBack = posNr() === k;
+        continue;
+      }
+      shown.add(k);
+      if (t === A0 && k > 2 && o.keepOk === null) {
+        nav(/Überspringen/).click(); await wait(2);
+        nav(/Vorheriger/).click(); await wait(2);
+        o.backToA = cur() === A0 && posNr() === k;
+        urteil('good'); await wait(2);
+        o.rundenA = (H.load().runden[A0] || []).map((x) => x.b + x.u);
+        o.keepOk = o.rundenA.length === 2;
+        o.statusA = H.statusVon(A.helfer.eintragFuer(A0));
+        continue;
+      }
+      urteil('good'); await wait(2);
+    }
+    o.offen = H.fortschritt().stufen.offen;
+    return o;
+  });
+  add('„‹ Vorheriger“ mit zwei Durchgängen in einer Folge: nach „Überspringen“ des zweiten Durchgangs ersetzt das neue Urteil nicht den ersten (zwei gute Durchgänge, geprüft); „‹ Vorheriger“ überspringt den schon entschiedenen Eintrag',
+    r4.skipOk === true && r4.skipBack === true && r4.backToA === true && r4.keepOk === true && r4.statusA === 'geprueft' && r4.offen === 0, JSON.stringify(r4));
 
   // Ganzer Durchlauf: Durchgang 1 mit richtigen Antworten, Reihenfolge nach Wichtigkeit und gemischt, danach Durchgang 2 (alle Clips)
   const r2 = await page.evaluate(async () => {
@@ -633,7 +718,9 @@ async function ablauf(env, { boot }) {
         const t = window.__played[window.__played.length - 1][0];
         const e = A.helfer.eintragFuer(t);
         folge.push(e);
-        qa('.hp-opt').filter((b) => b.dataset.opt === e.soll)[0].click();
+        const opt = qa('.hp-opt').filter((b) => b.dataset.opt === e.soll)[0];
+        if (!opt) throw new Error('lauf: keine Antwort für ' + t + ' (' + e.soll + ') unter ' + qa('.hp-opt').map((b) => b.dataset.opt).join('/') + ' bei ' + n);
+        opt.click();
         q('.hp-verd.good').click();
         n++;
       }
@@ -641,31 +728,47 @@ async function ablauf(env, { boot }) {
     };
     const nachbarn = (l) => l.filter((e, i) => i > 0 && l[i - 1].k === e.k).map((e) => e.t);
     const sortiert = (l) => l.every((e, i) => i === 0 || A.BLOECKE.findIndex((x) => x.id === e.b) >= A.BLOECKE.findIndex((x) => x.id === l[i - 1].b));
+    // „Weiter hören“: zuerst BEIDE Durchgänge der ersten vier Stufen (B1 bis B5), dann erst die übrigen Blöcke
     q('.hp-go').click();
     await wait(30);
-    const f1 = await lauf(1000);
+    const fAlle = await lauf(1000);
     await wait(30);
+    const fS = fAlle.slice(0, 204), fR = fAlle.slice(204); // die ersten vier Stufen in beiden Durchgängen, danach der erste Durchgang aller übrigen Blöcke
+    o.nAlle = fAlle.length;
+    const h1 = fS.slice(0, fS.length / 2), h2 = fS.slice(fS.length / 2);
+    o.nStufen = fS.length;
+    o.stufenNurB = fS.every((e) => /^B[1-5]$/.test(e.b)) && fR.every((e) => !/^B[1-5]$/.test(e.b));
+    o.stufenHalbe = h1.length === 102 && new Set(h1.map((e) => e.t)).size === 102 && new Set(h2.map((e) => e.t)).size === 102 && h1.every((e) => h2.some((x) => x.t === e.t));
+    o.stufenSorted = sortiert(h1) && sortiert(h2);
+    o.stufenNachbarn = nachbarn(fS).slice(0, 5);
+    o.stufenAnders = h1.map((e) => e.t).join('|') !== h2.map((e) => e.t).join('|');
+    o.stufenProg = H.fortschritt();
+    const f1 = h1.concat(fR);
     o.nDurchgang1 = f1.length;
     o.distinct1 = new Set(f1.map((e) => e.t)).size;
     o.fertigText = q('[data-hp="fertig"]') && q('[data-hp="fertig"]').textContent;
+    o.nachbarnAlle = nachbarn(fAlle).slice(0, 5);
     o.sorted = sortiert(f1);
     o.nachbarn1 = nachbarn(f1).slice(0, 5);
     o.first12 = f1.slice(0, 12).map((e) => e.b).join('');
     o.notListOrder = f1.map((e) => e.t).join('|') !== A.HOERPROBE.map((e) => e.t).join('|');
     q('.hp-actions .p-btn').click();
     await wait(30);
+    o.stufenzeitNach = q('[data-hp="stufenzeit"]') && q('[data-hp="stufenzeit"]').textContent;
     o.mid = q('.hp-count').textContent;
     o.prog = H.fortschritt();
+    o.progBloecke = Object.keys(o.prog.blocks).map((k) => o.prog.blocks[k].offen === 0 ? k : '').filter(Boolean).join();
     o.zweiBtn = qa('.hp-actions .p-btn').map((b) => b.textContent);
     // Durchgang 2
     qa('.hp-actions .p-btn').filter((b) => /Zweiter Durchgang/.test(b.textContent))[0].click();
     await wait(30);
     const f2 = await lauf(1000);
     await wait(30);
-    o.nDurchgang2 = f2.length;
+    o.nDurchgang2 = f2.length + 102; // die ersten vier Stufen waren schon in „Weiter hören“ zweimal dran
+    o.nRest2 = f2.length;
     o.sorted2 = sortiert(f2);
     o.nachbarn2 = nachbarn(f2).slice(0, 5);
-    o.verschieden = f1.map((e) => e.t).join('|') !== f2.map((e) => e.t).join('|');
+    o.verschieden = fR.map((e) => e.t).join('|') !== f2.map((e) => e.t).join('|');
     o.end = H.fortschritt();
     o.statusSample = [LT.laut.status('Mmm'), LT.laut.status('Ma.'), LT.laut.status('Taaa'), LT.laut.status('Tooomate'), LT.laut.status('Fa')];
     o.bereit = [LT.laut.bereit('g:m', 'l'), LT.laut.bereit('s:ma', 'n'), LT.laut.bereit('s:fa', 'n')];
@@ -694,9 +797,11 @@ async function ablauf(env, { boot }) {
   });
   const E = r2.end, RS = r2.restored;
   add(`Durchgang 1 über alle Clips (${r2.nDurchgang1}), jeder genau einmal, Reihenfolge nach Blöcken, innerhalb gemischt (nicht Listenfolge), beginnt mit Stufe 1`, r2.nDurchgang1 >= 250 && r2.distinct1 === r2.nDurchgang1 && r2.sorted && /^B1/.test(r2.first12) && r2.notListOrder, r2.first12);
+  add(`„Weiter hören“ spielt zuerst beide Durchgänge der ersten vier Stufen (${r2.nStufen} Hörproben: 102 Clips zweimal, nur B1 bis B5, gemischt anders, nie gleiche Nachbarn), danach folgt der erste Durchgang aller übrigen Blöcke (${r2.nAlle - r2.nStufen}); die Übersicht nennt die Restzeit`,
+    r2.nStufen === 204 && r2.nAlle === 384 && r2.stufenNachbarn.length === 0 && r2.nachbarnAlle.length === 0 && r2.stufenNurB && r2.stufenHalbe && r2.stufenSorted && r2.stufenAnders && r2.stufenNachbarn.length === 0 && r2.stufenProg.stufen.offen === 0 && /fertig gehört/.test(r2.stufenzeitNach || ''), JSON.stringify([r2.nStufen, r2.stufenNurB, r2.stufenHalbe, r2.stufenSorted, r2.stufenAnders, r2.stufenNachbarn, r2.stufenProg.geprueft, r2.stufenzeitNach]));
   add('Durchgang 1: nie zwei Formen desselben Items hintereinander (auch nicht über Blockgrenzen)', r2.nachbarn1.length === 0, r2.nachbarn1.join(' '));
-  add('nach Durchgang 1 ist noch nichts „geprueft“ (jeder Clip braucht zwei Durchgänge), alle Clips sind offen, „Zweiter Durchgang“ wird angeboten, Fertig-Seite mit Hinweis zum Sichern', r2.prog.geprueft === 0 && r2.prog.offen === r2.prog.gesamt && r2.zweiBtn.some((t) => /Zweiter Durchgang/.test(t)) && /Ergebnis sichern/.test(r2.fertigText), JSON.stringify(r2.prog.offen) + r2.zweiBtn.join('|'));
-  add('Durchgang 2 spielt wieder alle Clips, gemischt anders als Durchgang 1 und ohne gleiche Nachbarn; danach ist alles geprüft (Fortschritt voll), nichts offen', r2.nDurchgang2 === r2.nDurchgang1 && r2.sorted2 && r2.nachbarn2.length === 0 && r2.verschieden && E.offen === 0 && E.geprueft === E.gesamt, JSON.stringify(E) + r2.nachbarn2.join(' '));
+  add('nach Durchgang 1 der übrigen Blöcke ist dort noch nichts „geprueft“ (jeder Clip braucht zwei Durchgänge), nur die ersten vier Stufen (B1 bis B5) sind fertig, „Zweiter Durchgang“ wird angeboten, Fertig-Seite mit Hinweis zum Sichern', r2.prog.geprueft === 102 && r2.prog.offen === r2.prog.gesamt - 102 && r2.progBloecke === 'B1,B2,B3,B4,B5' && r2.zweiBtn.some((t) => /Zweiter Durchgang/.test(t)) && /Ergebnis sichern/.test(r2.fertigText), JSON.stringify(r2.prog.offen) + r2.zweiBtn.join('|'));
+  add('Durchgang 2 spielt wieder alle übrigen Clips, gemischt anders als Durchgang 1 und ohne gleiche Nachbarn; danach ist alles geprüft (Fortschritt voll), nichts offen', r2.nDurchgang2 === r2.nDurchgang1 && r2.sorted2 && r2.nachbarn2.length === 0 && r2.verschieden && E.offen === 0 && E.geprueft === E.gesamt, JSON.stringify(E) + r2.nachbarn2.join(' '));
   add('LT.laut spielt nach der Hörprobe genau die geprüften Clips (bereit, status), auch f-Silben und gedehnte Wörter', r2.statusSample.every((s) => s === 'geprueft') && r2.bereit.every(Boolean), JSON.stringify(r2.statusSample) + JSON.stringify(r2.bereit));
   add('nach dem ganzen Durchlauf sind alle kritischen Clips „geprueft“', r2.kritFertig, '');
   add('Sichern, alles löschen, Wiederherstellen eines ganzen Durchlaufs: Stand gleich (geprueft == gesamt, nichts offen, jeder Clip zwei Durchgänge), kritische Clips wieder „geprueft“, Freigabe wieder da', r2.afterDelete === 0 && RS.geprueft === RS.gesamt && RS.offen === 0 && RS.geprueft === E.geprueft && r2.restoredCritical && r2.restoredRounds && r2.restoredBereit === true, JSON.stringify([r2.afterDelete, RS.geprueft, RS.gesamt, RS.offen, r2.restoredCritical, r2.restoredRounds]));

@@ -4,7 +4,7 @@
 
    Warum: Die Laute und Silben der Lese-Treppe sind erzeugte Aufnahmen, deren Klang niemand geprüft hat. Nur ein Mensch hört, ob
    „Mmm“ nach m klingt und nicht nach n. Die Seite spielt jeden Kandidaten-Clip (LT.lesenAudio.HOERPROBE, alle vorhandenen, knapp 300) block-
-   weise nach Wichtigkeit (zuerst Stufen 1 bis 4b, dann Laut-Roboter 1b, dann die späteren Stufen), innerhalb eines Blocks gemischt:
+   weise nach Wichtigkeit (zuerst die ersten vier Stufen, intern 1 bis 4b, beide Durchgänge, dann Laut-Roboter 1b, dann die späteren Stufen), innerhalb eines Blocks gemischt:
      1. Blindprobe: Der Clip läuft OHNE Text. Aus vier Antworten (eine richtig, drei Verwechslungen wie m/n, e/i, s/sch) wählen Sie, was Sie hören.
      2. Aufdecken: Sie sehen, was gemeint war, und beurteilen den Klang: richtig, unsauber, falsch, unsicher.
      3. Jeder Clip kommt in zwei Durchgängen (5.5). „Kritische“ Clips (alle Laute, rückwärts gesprochene Silben, Silben mit e i o u, m n r s sch)
@@ -32,8 +32,10 @@
   LT.hoerprobe = H;
 
   const KEY = 'lesenHoerprobe';
-  const SEK_JE_CLIP = 12; // grobe Schätzung für die Zeitanzeige
-  const STUFEN_BLOECKE = ['B1', 'B2', 'B3', 'B4', 'B5']; // Stufen 1 bis 4b (lesen-audio.js BLOECKE)
+  /* Realistische Zeit je Urteil (ein Durchgang eines Clips): Clip abspielen (1 bis 3 s), oft ein zweites Mal anhören, vier Antworten lesen und wählen,
+     aufdecken, vier Urteile lesen und tippen, dazu Pausen zum Nachdenken: im Mittel etwa 15 Sekunden. (Frühere Schätzung 12 s war die Zeit ohne Zögern.) */
+  const SEK_JE_CLIP = 15;
+  const STUFEN_BLOECKE = ['B1', 'B2', 'B3', 'B4', 'B5']; // die ersten vier Stufen (Stufe 4 mit beiden Teilen, intern 1 bis 4b; lesen-audio.js BLOECKE)
   const EXTRA = 2; // so viele zusätzliche Durchgänge sind bei „unsicher“ erlaubt
   const AUD = () => LT.lesenAudio;
 
@@ -114,6 +116,15 @@
       }
     });
     z.minuten = Math.ceil((z.durchgaengeOffen * SEK_JE_CLIP) / 60);
+    // die ersten vier Stufen (B1 bis B5): Clips, alle Durchgänge, noch offene Durchgänge, Minuten bis zur Freigabe
+    const sl = liste.filter((e) => STUFEN_BLOECKE.indexOf(e.b) >= 0);
+    z.stufen = { clips: sl.length, durchgaenge: 0, durchgaengeOffen: 0, offen: 0 };
+    sl.forEach((e) => {
+      z.stufen.durchgaenge += need(e);
+      if (H.braucht(e, d)) { z.stufen.offen++; z.stufen.durchgaengeOffen += Math.max(1, need(e) - gut(d.runden[e.t] || [])); }
+    });
+    z.stufen.minutenGesamt = Math.ceil((z.stufen.durchgaenge * SEK_JE_CLIP) / 60);
+    z.stufen.minuten = Math.ceil((z.stufen.durchgaengeOffen * SEK_JE_CLIP) / 60);
     return z;
   };
   /** Reihenfolge der Clips, die noch einen Durchgang brauchen: Block für Block nach Wichtigkeit, innerhalb eines Blocks gemischt
@@ -122,30 +133,45 @@
     const d = H.load();
     const liste = AUD().HOERPROBE;
     let q = liste.filter((e) => H.braucht(e, d));
-    if (modus === 'eins') q = q.filter((e) => !(d.runden[e.t] || []).length);
-    else if (modus === 'zwei') q = q.filter((e) => (d.runden[e.t] || []).length > 0);
-    else if (typeof modus === 'string' && modus.indexOf('block:') === 0) q = q.filter((e) => e.b === modus.slice(6));
-    else if (modus === 'stufen') {
-      // zuerst die Blöcke der Stufen 1 bis 4b: erst ihr erster, dann (nach erneutem Tippen) ihr zweiter Durchgang
-      q = q.filter((e) => STUFEN_BLOECKE.indexOf(e.b) >= 0);
-      const eins = q.filter((e) => !(d.runden[e.t] || []).length);
-      q = eins.length ? eins : q;
+    const keine = (e) => !(d.runden[e.t] || []).length;
+    const stufe = (e) => STUFEN_BLOECKE.indexOf(e.b) >= 0;
+    // Block für Block nach Wichtigkeit, innerhalb eines Blocks gemischt; plus verschiebt die Mischung (zweiter Durchgang), vorher0 = Item, das nicht zuerst kommen darf
+    const ordne = (g0, plus, vorher0) => {
+      const out = [];
+      let vorher = vorher0 || null;
+      AUD().BLOECKE.forEach((b) => {
+        const g = g0.filter((e) => e.b === b.id);
+        if (!g.length) return;
+        const seed = Math.min.apply(null, g.map((e) => (d.runden[e.t] || []).length)) + (plus || 0);
+        const m = AUD().helfer.mischen(g, seed, vorher);
+        m.forEach((e) => out.push(e));
+        vorher = m[m.length - 1].k;
+      });
+      return { out, vorher };
+    };
+    /* Die ersten vier Stufen (B1 bis B5) in BEIDEN Durchgängen hintereinander: erst der erste Durchgang der noch ungehörten Clips, dann der zweite aller, die dann
+       noch einen brauchen (Kopie mit `zweit`: wird übersprungen, wenn der Clip im ersten Durchgang schon entschieden wurde, siehe clipStart). */
+    const stufenBeide = () => {
+      const st = q.filter(stufe);
+      const eins = st.filter(keine);
+      if (!st.length) return { out: [], vorher: null };
+      const a = eins.length ? ordne(eins, 0, null) : { out: [], vorher: null };
+      const b = ordne(st, eins.length ? 1 : 0, a.vorher);
+      return { out: a.out.concat(eins.length ? b.out.map((e) => Object.assign({}, e, { zweit: true })) : b.out), vorher: b.vorher };
+    };
+    if (modus === 'eins') return ordne(q.filter(keine), 0).out;
+    if (modus === 'zwei') return ordne(q.filter((e) => !keine(e)), 0).out;
+    if (typeof modus === 'string' && modus.indexOf('block:') === 0) return ordne(q.filter((e) => e.b === modus.slice(6)), 0).out;
+    if (modus === 'stufen') return stufenBeide().out; // nur die ersten vier Stufen, beide Durchgänge
+    if (modus === 'weiter') {
+      // Hauptknopf: zuerst BEIDE Durchgänge der ersten vier Stufen, dann die übrigen Blöcke (deren erster Durchgang; ein weiteres Tippen spielt den zweiten)
+      const a = stufenBeide();
+      const rest = q.filter((e) => !stufe(e));
+      const rEins = rest.filter(keine);
+      const r = ordne(rEins.length ? rEins : rest, 0, a.vorher);
+      return a.out.concat(r.out);
     }
-    else if (modus === 'weiter') {
-      const eins = q.filter((e) => !(d.runden[e.t] || []).length);
-      q = eins.length ? eins : q;
-    }
-    const out = [];
-    let vorher = null;
-    AUD().BLOECKE.forEach((b) => {
-      const g = q.filter((e) => e.b === b.id);
-      if (!g.length) return;
-      const seed = Math.min.apply(null, g.map((e) => (d.runden[e.t] || []).length));
-      const m = AUD().helfer.mischen(g, seed, vorher);
-      m.forEach((e) => out.push(e));
-      vorher = m[m.length - 1].k;
-    });
-    return out;
+    return ordne(q, 0).out;
   };
 
   /* ---------------- Sichern (Export, Import) ---------------- */
@@ -202,11 +228,14 @@
   };
 
   /* ---------------- Oberfläche ---------------- */
-  /** Grobe Gesamtdauer als Text („etwa 2 Stunden“), aus allen Durchgängen. */
-  function zeitGesamt(z) {
-    const min = Math.ceil((z.durchgaengeGesamt * SEK_JE_CLIP) / 60);
-    return min >= 90 ? `${Math.round(min / 30) / 2} Stunden`.replace('.', ',') : `${Math.round(min / 5) * 5} Minuten`;
+  /** Dauer als Text: ab 90 Minuten in halben Stunden („2,5 Stunden“), sonst in Fünfer-Minuten („50 Minuten“). */
+  function dauerText(min) {
+    return min >= 90 ? `${Math.round(min / 30) / 2} Stunden`.replace('.', ',') : `${Math.max(5, Math.round(min / 5) * 5)} Minuten`;
   }
+  /** Gesamtdauer aller Clips in allen Durchgängen (derzeit 282 Clips × 2 × 15 s, also etwa 2,5 Stunden). */
+  function zeitGesamt(z) { return dauerText(Math.ceil((z.durchgaengeGesamt * SEK_JE_CLIP) / 60)); }
+  /** Dauer der ersten vier Stufen (102 Clips × 2 × 15 s, etwa 50 Minuten): ganz oder, was noch offen ist. */
+  const zeitStufen = (z, offen) => dauerText(offen ? z.stufen.minuten : z.stufen.minutenGesamt);
   const STATUS_TEXT = { geprueft: 'geprüft', unsauber: 'unsauber', falsch: 'falsch (gesperrt)', ungeprueft: 'noch offen', unentschieden: 'unentschieden (nicht freigegeben)' };
   const klein = (e) => (e.k.indexOf('w:') === 0 ? e.soll : e.soll.toLowerCase());
   const ART_TEXT = { l: 'einzelner Laut', n: 'Silbe normal', g: 'Silbe gedehnt', t: 'Teilverbindung' };
@@ -225,8 +254,25 @@
     let step = 'start';
     let pick = null;
     let runde = 0;
-    let ersetze = null; // nach „‹ Vorheriger“: Clip, dessen letzter Durchgang beim nächsten Urteil ersetzt wird
-    const geurteilt = new Set(); // Clips, die in DIESER Folge schon ein Urteil bekommen haben: nur deren letzter Durchgang darf ersetzt werden (nach „Überspringen“ bleibt ein älterer Durchgang erhalten)
+    let ersetze = null; // nach „‹ Vorheriger“: Position in der Folge, deren Durchgang beim nächsten Urteil ersetzt wird
+    // Positionen der Folge, die schon ein Urteil bekommen haben. Ein Clip kann zweimal in der Folge stehen (erster und zweiter Durchgang der ersten vier
+    // Stufen): ersetzt wird nur das Urteil GENAU dieser Position, und nur, wenn es der letzte Durchgang des Clips ist. Wurde die Position übersprungen,
+    // hängt das neue Urteil einen Durchgang an – ein älterer Durchgang (z. B. aus dem ersten Durchgang) bleibt erhalten.
+    const geurteilt = new Set();
+    const letztesUrteil = (p) => geurteilt.has(p) && ![...geurteilt].some((x) => x > p && queue[x] && queue[x].t === queue[p].t);
+    // „‹ Vorheriger“: rückwärts über Einträge, die clipStart übersprungen hat (zweiter Durchgang eines schon entschiedenen Clips), außer sie wurden hier beurteilt
+    const vorigePos = () => {
+      let p = pos - 1;
+      while (p >= 0 && queue[p].zweit && !geurteilt.has(p) && !H.braucht(queue[p])) p--;
+      return p;
+    };
+    const zurueckZu = () => {
+      const p = vorigePos();
+      if (p < 0) return;
+      pos = p;
+      ersetze = letztesUrteil(p) ? p : null;
+      clipStart(true);
+    };
 
     const stop = () => { token.n++; try { LT.laut.stop(); } catch (e) { /* egal */ } };
     const close = () => { stop(); if (opts.onClose) opts.onClose(); };
@@ -253,8 +299,8 @@
           el('li', 'Sie hören einen Clip ohne Text und wählen, was Sie hören (Blindprobe). Danach sehen Sie, was gemeint war, und beurteilen den Klang.'),
           el('li', `${z.gesamt} Clips, jeder in zwei Durchgängen: insgesamt etwa ${zeitGesamt(z)}. Es geht auch in Etappen: Jede Antwort wird sofort auf diesem Gerät gespeichert.`),
           el('li', 'Am besten in ruhiger Umgebung, Ton an und Stummschalter aus, gern mit Kopfhörern. Es spricht nie die Stimme des Geräts.'),
-          el('li', 'Die wichtigsten Clips kommen zuerst (Stufen 1 bis 4b). Innerhalb eines Blocks ist die Reihenfolge gemischt; der Block steht erst nach dem Aufdecken da. Bei den kritischen Clips (alle Laute, rückwärts gesprochene Silben, Silben mit e i o u, m n r s sch) stehen nur ähnlich klingende Antworten zur Wahl.'),
-          el('li', 'Tipp: Für den Start reichen die Stufen 1 bis 4b (102 Clips, zwei Durchgänge, etwa 40 Minuten): Wählen Sie „Zuerst Stufen 1 bis 4b“ und tippen Sie nach dem ersten Durchgang noch einmal darauf. „Weiter hören“ spielt dagegen zuerst den ersten Durchgang aller Clips. Wer „Dieser Block“ wählt, weiß vorher, welche Laute kommen.')
+          el('li', 'Die wichtigsten Clips kommen zuerst (die ersten vier Stufen). Innerhalb eines Blocks ist die Reihenfolge gemischt; der Block steht erst nach dem Aufdecken da. Bei den kritischen Clips (alle Laute, rückwärts gesprochene Silben, Silben mit e i o u, m n r s sch) stehen nur ähnlich klingende Antworten zur Wahl.'),
+          el('li', `Tipp: Für den Start reichen die ersten vier Stufen (${z.stufen.clips} Clips, zwei Durchgänge, etwa ${zeitStufen(z, false)}). „Weiter hören“ spielt zuerst genau diese beiden Durchgänge und danach die übrigen Blöcke; wer nur die ersten vier Stufen möchte, wählt „Nur die ersten vier Stufen“. Wer „Dieser Block“ wählt, weiß vorher, welche Laute kommen.`)
         )
       );
       host.appendChild(intro);
@@ -263,13 +309,14 @@
         el('h3', 'Fortschritt'),
         bar(z),
         el('p.hp-count', `${z.gehoert} von ${z.gesamt} Clips gehört · zweiter Durchgang ${z.zweiter} von ${z.gesamt} · ${zeitText(z)}`),
+        el('p.hp-stufenzeit', { data: { hp: 'stufenzeit' } }, z.stufen.offen ? `Bis die ersten vier Stufen freigegeben sind: noch etwa ${zeitStufen(z, true)} (${z.stufen.offen} Clips).` : 'Die ersten vier Stufen sind fertig gehört.'),
         el('p.p-muted', `geprüft ${z.geprueft} · unsauber ${z.unsauber} · falsch ${z.falsch} · noch offen ${z.ungeprueft}${z.unentschieden ? ' · unentschieden ' + z.unentschieden : ''}`)
       );
-      const e1 = H.warteschlange('eins').length, e2 = H.warteschlange('zwei').length, sOffen = H.warteschlange('stufen').length;
+      const e1 = H.warteschlange('eins').length, e2 = H.warteschlange('zwei').length, sOffen = z.stufen.offen;
       const go = (modus) => () => { queue = H.warteschlange(modus); pos = 0; geurteilt.clear(); ersetze = null; if (!queue.length) { LT.ui.toast('Hier ist nichts mehr offen'); return; } clipStart(); };
       prog.appendChild(el('div.hp-actions',
         el('button.p-btn.hp-go', { type: 'button', disabled: z.offen ? null : true, on: { click: go('weiter') } }, z.gehoert ? 'Weiter hören' : 'Hörprobe starten'),
-        sOffen ? el('button.p-btn.light.hp-stufen', { type: 'button', on: { click: go('stufen') } }, `Zuerst Stufen 1 bis 4b (${sOffen} Clips)`) : null,
+        sOffen ? el('button.p-btn.light.hp-stufen', { type: 'button', on: { click: go('stufen') } }, `Nur die ersten vier Stufen (${sOffen} Clips, etwa ${zeitStufen(z, true)})`) : null,
         e2 ? el('button.p-btn.light', { type: 'button', on: { click: go('zwei') } }, `Zweiter Durchgang (${e2})`) : null,
         e1 && e2 ? el('button.p-btn.light', { type: 'button', on: { click: go('eins') } }, `Nur erster Durchgang (${e1})`) : null
       ));
@@ -290,12 +337,14 @@
     }
 
     /* ---- Ein Clip ---- */
-    function clipStart() {
+    function clipStart(zurueck) {
+      // zweiter Durchgang derselben Folge: ein Clip, der im ersten schon entschieden wurde („falsch“, „unsauber“, zwei gute), kommt nicht noch einmal
+      while (!zurueck && pos < queue.length && queue[pos].zweit && !H.braucht(queue[pos])) pos++;
       if (pos >= queue.length) { renderFertig(); return; }
       const e = queue[pos];
       const d = H.load();
       runde = (d.runden[e.t] || []).length;
-      if (ersetze === e.t && runde > 0) runde--; else ersetze = null;
+      if (ersetze === pos && runde > 0) runde--; else ersetze = null;
       step = 'hoeren';
       pick = null;
       token.cur = ++token.n;
@@ -338,7 +387,7 @@
           urt('r', 'Klingt richtig', 'good'), urt('u', 'Unsauber', 'meh'), urt('f', 'Falsch', 'bad'), urt('?', 'Unsicher', 'unk')));
       }
       kopf.appendChild(el('div.hp-nav',
-        el('button.p-btn.light', { type: 'button', disabled: pos > 0 ? null : true, on: { click: () => { if (pos > 0) { pos--; ersetze = geurteilt.has(queue[pos].t) ? queue[pos].t : null; clipStart(); } } } }, '‹ Vorheriger'),
+        el('button.p-btn.light', { type: 'button', disabled: vorigePos() >= 0 ? null : true, on: { click: zurueckZu } }, '‹ Vorheriger'),
         el('button.p-btn.light', { type: 'button', on: { click: () => { pos++; ersetze = null; clipStart(); } } }, 'Überspringen ›'),
         el('button.p-btn.light', { type: 'button', on: { click: renderStart } }, 'Pause, zur Übersicht')
       ));
@@ -357,8 +406,8 @@
       const b = pick === null ? '?' : pick === e.soll ? 'o' : 'x';
       const r = { b, u };
       if (b === 'x') r.p = pick;
-      H.addRunde(e.t, r, ersetze === e.t && geurteilt.has(e.t));
-      geurteilt.add(e.t);
+      H.addRunde(e.t, r, ersetze === pos && letztesUrteil(pos));
+      geurteilt.add(pos);
       ersetze = null;
       pos++;
       clipStart();
@@ -443,7 +492,8 @@
     const z = H.fortschritt();
     const card = el('div.p-card.hp-entry', { data: { lesen: 'hoerprobe' } },
       el('h3', 'Hörprobe der Laut-Aufnahmen'),
-      el('p', `Bevor die Lese-Treppe Laute und Silben abspielt, sollte ein Mensch sie angehört haben: Klingt „Mmm“ nach m, „Ssss“ nach s? Das dauert etwa ${zeitGesamt(z)} und geht auch in Etappen.`),
+      el('p', `Bevor die Lese-Treppe Laute und Silben abspielt, sollte ein Mensch sie angehört haben: Klingt „Mmm“ nach m, „Ssss“ nach s? Für die ersten vier Stufen dauert das etwa ${zeitStufen(z, false)} (${z.stufen.clips} Clips in zwei Durchgängen), für alle Stufen zusammen etwa ${zeitGesamt(z)}. Es geht auch in Etappen.`),
+      el('p.hp-entry-rest', { data: { hp: 'karte-zeit' } }, z.stufen.offen ? `Bis die ersten vier Stufen freigegeben sind: noch etwa ${zeitStufen(z, true)}.` : 'Die ersten vier Stufen sind fertig gehört.'),
       el('p.p-muted', z.gehoert ? `Stand: ${z.gehoert} von ${z.gesamt} Clips gehört.` : 'Noch nicht begonnen.'),
       el('p.p-muted', 'Das Ergebnis gilt nur auf diesem Gerät. Schon auf einem anderen Gerät gehört? Dort „Ergebnis sichern“, hier „Aus Text wiederherstellen“.'),
       el('div.hp-actions', el('button.p-btn.hp-open', { type: 'button', on: { click: onOpen } }, z.gehoert ? 'Hörprobe fortsetzen' : 'Hörprobe öffnen'))

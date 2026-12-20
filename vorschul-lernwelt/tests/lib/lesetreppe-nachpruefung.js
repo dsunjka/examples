@@ -100,7 +100,7 @@ module.exports = function nachpruefung() {
   t('Nach dem Abgleich eines höheren Teilungszustands wertet dieselbe Tageszahl nicht aus zwei Teilmengen', !B2.ereignisse.some((e) => e.art === 'wertung') && B2.ereignisse.some((e) => e.art === 'keineWertungHeute'), JSON.stringify(B2.ereignisse.map((e) => e.art)));
 
   /* didaktik-2: neues Graphem erst nach sicheren */
-  t('neue Grapheme kommen nicht, solange die gesehenen noch nicht sicher sind', K.neueElemente('3', { 's:sa': { n: 1, b: 0 }, 's:si': { n: 1, b: 0 } }).neu.length === 0 && K.neueElemente('3', { 's:sa': { n: 1, b: 1 }, 's:si': { n: 2, b: 2 } }).neu.length > 0, '');
+  t('neue Grapheme kommen nicht, solange die gesehenen noch nicht sicher sind', K.neueElemente('3', { 's:sa': { n: 1, b: 0 }, 's:si': { n: 1, b: 0 } }).neu.length === 0 && K.neueElemente('3', { 's:sa': { n: 1, b: 1 }, 's:si': { n: 2, b: 2 }, 's:ma': { n: 1, b: 1 }, 's:mo': { n: 1, b: 1 }, 's:la': { n: 1, b: 1 }, 's:lo': { n: 1, b: 1 }, 's:so': { n: 1, b: 1 }, 's:mi': { n: 1, b: 1 }, 's:li': { n: 1, b: 1 } }).neu.length > 0, ''); /* Lehrreihe (4.5): s/i erst nach ma mo la lo, e/u erst nach sa so si mi li */
 
   /* didaktik-3: Ablenker und Karten nur mit eingeführten Graphemen */
   let bad3 = '';

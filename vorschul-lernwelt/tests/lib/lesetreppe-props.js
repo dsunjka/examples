@@ -287,7 +287,7 @@ function run(opts) {
     allItems.forEach((it) => { if (r() < 0.35) k[it.key] = { b: Math.floor(r() * 6), d: now - Math.floor(r() * 10) * DAY, n: 1 + Math.floor(r() * 5), w: 0, t: now - 5 * DAY, u: '2020-01-01' }; });
     return k;
   };
-  const badPlan = { dopp: [], pruef: [], lese: [], laenge: [], frueh: [], neu: [], gebaut: [], quatschJN: [], quote: [], ersteAufgabe: [], dauer: [], z: [], clip: [], neuAlle: [], aufw: [], klein: [] };
+  const badPlan = { modell2: [], dopp: [], pruef: [], lese: [], laenge: [], frueh: [], neu: [], gebaut: [], quatschJN: [], quote: [], ersteAufgabe: [], dauer: [], z: [], clip: [], neuAlle: [], aufw: [], klein: [] };
   const SWD = D.SCHWELLEN;
   const NPL = o.kurz ? 40 : 120;
   const geplant = {};
@@ -314,8 +314,30 @@ function run(opts) {
       if (E.length > 24 || E.length < 8) badPlan.laenge.push(`${s}#${i}: ${E.length} Aufgaben`);
       // alle Prüfaufgaben stehen vor jeder Ü3/Ü10 der Phase „Neues“
       const letztePruef = Math.max.apply(null, E.map((e, j) => (e.pruef ? j : -1)));
-      const ersteFuell = E.findIndex((e) => e.phase === 'neues' && (e.uebung === 'U3' || e.uebung === 'U10' || e.uebung === 'U8'));
+      // Konzept 4.9: Prüfaufgaben „vor zusätzliche Ü3- und Ü10-Aufgaben“. Erlaubt ist nur das bewusste Modell der Stufe 2 (Rolle modell, eingeflochten, siehe unten);
+      // JEDE andere Ü3/Ü10/Ü8 der Phase „Neues“ steht hinter der letzten Prüfaufgabe.
+      const ersteFuell = E.findIndex((e) => e.phase === 'neues' && !e.eingeflochten && (e.uebung === 'U3' || e.uebung === 'U10' || e.uebung === 'U8'));
       if (ersteFuell >= 0 && ersteFuell < letztePruef) badPlan.frueh.push(`${s}#${i}: Ü3/Ü10/Ü8 vor einer Prüfaufgabe`);
+      E.forEach((e, j) => { if (e.eingeflochten && (s !== '2' || e.uebung !== 'U3' || e.rolle !== 'modell')) badPlan.frueh.push(`${s}#${i}: eingeflochtenes ${e.uebung} außerhalb von Stufe 2`); });
+      // Ausklang und alle Prüfaufgaben liegen innerhalb der Grenze (4.9), der Ausklang nach der letzten Prüfaufgabe
+      E.forEach((e, j) => { if (e.phase === 'ausklang' && j < letztePruef) badPlan.frueh.push(`${s}#${i}: Ausklang vor einer Prüfaufgabe`); });
+      if (letztePruef >= 24) badPlan.frueh.push(`${s}#${i}: Prüfaufgabe hinter der Grenze`);
+      if (s === '2') {
+        // Stufe 2: ein führendes Modell (Ü3) vor der ersten Ü4-Prüfaufgabe, nie mehr als vier Prüfaufgaben ohne Modell dazwischen, kein einförmiger Block
+        const ersteP = E.findIndex((e) => e.pruef), ersteN = E.findIndex((e) => e.phase === 'neues');
+        if (!(ersteN >= 0 && ersteN < ersteP && E[ersteN].uebung === 'U3' && E[ersteN].rolle === 'modell' && E[ersteN].fuehrend)) badPlan.modell2.push(`#${i}: kein führendes Ü3-Modell vor der ersten Prüfaufgabe`);
+        // Teilmenge T1 (nur ma mo, die sich abwechseln): ein eingeflochtenes Modell glich immer einer Nachbar-Prüfaufgabe und läge außerhalb von T1 –
+        // dort bleibt nur das führende Modell (die Stufe ist bewusst schmal, 4.4/4.7). Ab T2 und ohne Teilung gilt der Wechsel.
+        let lauf = 0, maxLauf = 0;
+        E.slice(ersteP, letztePruef + 1).forEach((e) => { if (e.pruef) { lauf++; maxLauf = Math.max(maxLauf, lauf); } else if (e.uebung === 'U3') lauf = 0; });
+        if (z !== 1 && maxLauf > 4) badPlan.modell2.push(`#${i}: ${maxLauf} Prüfaufgaben ohne Modell dazwischen`);
+        const m = E.filter((e) => e.phase === 'neues' && e.uebung === 'U3').length, p4 = E.filter((e) => e.pruef).length;
+        if ((z !== 1 && m < 3) || p4 < 12) badPlan.modell2.push(`#${i}: ${m} Ü3-Modelle, ${p4} Prüfaufgaben`);
+        const zahl = E.filter((e) => e.phase === 'neues').length;
+        if (z !== 1 && p4 / zahl > 0.85) badPlan.modell2.push(`#${i}: ${p4} von ${zahl} Aufgaben in „Neues“ sind Ü4`);
+        // das Modell ist nie dasselbe Item wie die Prüfaufgabe direkt davor oder danach
+        E.forEach((e, j) => { if (e.eingeflochten && ((E[j - 1] && E[j - 1].aufgabe.ziel.key === e.aufgabe.ziel.key) || (E[j + 1] && E[j + 1].aufgabe.ziel.key === e.aufgabe.ziel.key))) badPlan.modell2.push(`#${i}: Modell gleich dem Nachbarn`); });
+      }
       // Prüfaufgaben gehören zur Stufe (Übung und Ziel), nie Ja/Nein-Quatschsätze
       P.forEach((e) => {
         const a = e.aufgabe;
@@ -327,6 +349,11 @@ function run(opts) {
           if (!T.has(a.ziel.key)) badPlan.z.push(`${s}#${i}: ${a.ziel.key} nicht in T${z}`);
         }
       });
+      // bei Stufenteilung stammen ALLE Ziele der Phase „Neues“ (auch eingeflochtene Modelle, Ü3/Ü10 danach) aus T1 bzw. T2 – die Stufe wird schmaler (4.4, 4.7)
+      if (z) {
+        const T = new Set(D.T1T2Keys[s]['T' + z]);
+        E.forEach((e) => { if (e.phase === 'neues' && !e.pruef && !T.has(e.aufgabe.ziel.key)) badPlan.z.push(`${s}#${i}: ${e.uebung} ${e.aufgabe.ziel.key} (${e.rolle}) in „Neues“ nicht in T${z}`); });
+      }
       // Aufgaben ohne Wertung dürfen nicht als Prüfaufgabe markiert sein (Aufwärmen, Ausklang)
       E.filter((e) => e.phase !== 'neues').forEach((e) => { if (e.pruef) badPlan.pruef.push(`${s}#${i}: ${e.phase} als Prüfaufgabe`); });
       // höchstens zwei neue Elemente (Grapheme) je Sitzung: Prüfaufgaben zeigen nur bekannte oder die ≤ 2 neuen Grapheme
@@ -372,9 +399,10 @@ function run(opts) {
   add('Sitzungsplan: mindestens 10 Prüfaufgaben der Stufe, keine Prüfaufgabe aus Ü3/Ü10/Ü11/Ü8/Ü1/Ü7, Aufwärmen und Ausklang zählen nicht', badPlan.pruef, ST.length * NPL + ' Pläne');
   add('Sitzungsplan: ab Stufe 3 mindestens 60 % Leseaufgaben unter den Prüfaufgaben', badPlan.lese);
   add('Sitzungsplan: 8 bis 24 Aufgaben, geschätzte Dauer ≤ 15 Minuten inklusive Reserve', badPlan.laenge.concat(badPlan.dauer));
-  add('Sitzungsplan: Prüfaufgaben stehen vor allen Ü3-, Ü10- und Ü8-Aufgaben der Phase „Neues“', badPlan.frueh);
+  add('Sitzungsplan: Prüfaufgaben stehen vor allen zusätzlichen Ü3-, Ü10- und Ü8-Aufgaben der Phase „Neues“ (Ausnahme: das bewusste Modell der Stufe 2); Ausklang und Prüfaufgaben innerhalb der Grenze', badPlan.frueh);
+  add('Stufe 2: führendes Ü3-Modell vor der ersten Ü4-Prüfaufgabe, höchstens vier Prüfaufgaben am Stück, mindestens drei Modelle bei zwölf Prüfaufgaben, Ü4 unter 85 % der Phase „Neues“', badPlan.modell2);
   add('Sitzungsplan: höchstens zwei neue Elemente (Grapheme) je Sitzung', badPlan.neu);
-  add('Sitzungsplan: bei Stufenteilung nur Ziele aus T1 bzw. T2', badPlan.z);
+  add('Sitzungsplan: bei Stufenteilung nur Ziele aus T1 bzw. T2 (Prüfaufgaben und alle Aufgaben der Phase „Neues“)', badPlan.z);
   add('Sitzungsplan: höchstens zwei neue Elemente je Sitzung für ALLE Einträge (auch Aufwärmen und Ausklang; Laut-Roboter ausgenommen)', badPlan.neuAlle);
   add('Aufnahme-Pflicht: jedes Ziel (außer Tandem) und jede Hör-Antwort jeder geplanten Aufgabe hat allein eine Aufnahme (Stufen bis ' + K.GEBAUT_BIS + ')', badPlan.clip);
   add('Aufwärmen: höchstens zwei Minuten (geschätzt, ohne die reservierten Kleinschrift-Aufgaben); solange klein fehlt, mindestens fünf Ü2 mit Kleinbuchstaben, nie dasselbe Graphem direkt hintereinander', badPlan.aufw.concat(badPlan.klein));
@@ -1101,7 +1129,9 @@ function run(opts) {
     }
     // Fibel (E5): bevorzugt Grapheme der Fibel innerhalb desselben Schritts, Stufenregeln bleiben
     {
-      const o0 = K.neueElemente('3', {}), o1 = K.neueElemente('3', {}, { fibel: ['u', 'e'] }), o2 = K.neueElemente('3', {}, { fibel: ['s'] });
+      // Lehrreihe Stufe 3: s i kommen erst, wenn ma mo la lo gesichert sind (hier: Karteikasten Fach 1); die Fibel ordnet nur innerhalb des Schritts um
+      const k4 = {}; ['ma', 'mo', 'la', 'lo'].forEach((t) => { k4['s:' + t] = { b: 1, d: 0, n: 1, w: 0, t: 0, u: '' }; });
+      const o0 = K.neueElemente('3', k4), o1 = K.neueElemente('3', k4, { fibel: ['u', 'e'] }), o2 = K.neueElemente('3', k4, { fibel: ['s'] });
       if (o0.neu.join() !== 's,i') bad.push('Standard-Reihenfolge Stufe 3: ' + o0.neu.join());
       if (o1.neu.join() !== 's,i') bad.push('Fibel mit e und u darf den Schritt s i nicht überspringen: ' + o1.neu.join());
       if (o2.neu.join() !== 's,i') bad.push('Fibel mit s: ' + o2.neu.join());
@@ -1115,6 +1145,211 @@ function run(opts) {
       if (pl.neueGrapheme.join() !== 'l,o') bad.push('Sitzungsplan nimmt die Fibel nicht: ' + pl.neueGrapheme.join());
     }
     add('Kleinigkeiten: Tandem-Prüfaufgabe nur mit Nachweis, Stufe 9 zählt verschiedene Wörter, Tandem Stufe 1 mit Schriftform, Quote über 95 % mischt Neues ein, Fibel-Anschluss', bad);
+  }
+
+  /* ============ A12: Lehrreihe Stufe 3 (4.4 „Material“) ============ */
+  {
+    const NOW = 1.75e12;
+    const kastenMit = (texte, b) => { const k = {}; texte.forEach((t) => { k['s:' + t] = { b: b === undefined ? 1 : b, d: 0, n: 1, w: 0, t: 0, u: '' }; }); return k; };
+    const G1 = ['ma', 'mo', 'la', 'lo'], G2 = ['sa', 'so', 'si', 'mi', 'li'];
+    const kSI2Vorab = () => Object.assign(kastenMit(G1), kastenMit(G2));
+    const lesen3 = () => { const l = K.leerLesen(); l.check = { maxStart: '3', start: '3', t: 1 }; return l; };
+    const plan3 = (kasten, seed, lesen, opt) => K.sitzungsplan({ lesen: lesen || lesen3(), kasten, now: NOW, tag: K.tagVon(NOW), schreiber: 'X' }, Object.assign({ rnd: K.rng(seed), gebautBis: '10' }, opt || {}));
+    const bad = [];
+    // Tor: s i erst nach ma mo la lo (Fach ab 1), e u erst nach sa so si mi li
+    const n0 = (k, opt) => K.neueElemente('3', k, opt).neu.join();
+    if (n0({}) !== '') bad.push('leerer Karteikasten: ' + n0({}));
+    if (n0(kastenMit(G1.slice(0, 3))) !== '') bad.push('nur drei der vier Silben gesichert: ' + n0(kastenMit(G1.slice(0, 3))));
+    if (n0(kastenMit(G1, 0)) !== '') bad.push('Fach 0 gilt nicht als gesichert');
+    if (n0(kastenMit(G1)) !== 's,i') bad.push('ma mo la lo gesichert: ' + n0(kastenMit(G1)));
+    const wt = lesen3(); wt.nachweis = { '3': { '2026-01-02': { X: { n: 12, ok: 12, nl: 12, w: 1 } } } };
+    if (n0({}, { lesen: wt }) !== 's,i') bad.push('ein Tag mit Wertung öffnet das Tor: ' + n0({}, { lesen: wt }));
+    if (n0(kastenMit(G1), { z: 1 }) !== '' || n0(kastenMit(G1), { z: 2 }) !== '') bad.push('bei Teilung T1/T2 kommen keine neuen Grapheme dazu');
+    // e u: erst wenn s und i gesehen sind UND sa so si mi li gesichert
+    const kSI = Object.assign(kastenMit(G1), kastenMit(G2.slice(0, 4)));
+    if (n0(kSI) !== '') bad.push('e u zu früh (si fehlt): ' + n0(kSI));
+    const kSI2 = Object.assign(kastenMit(G1), kastenMit(G2));
+    if (n0(kSI2) !== 'e,u') bad.push('sa so si mi li gesichert: ' + n0(kSI2));
+    if (n0(Object.assign(kastenMit(G1), kastenMit(G2.slice(0, 4)), kastenMit(['li'], 0))) !== '') bad.push('li in Fach 0: e u noch zu');
+    // nur eines von s und i gesehen (z. B. Sitzung abgebrochen): es kommt nur das fehlende, nie e oder u zugleich (4.3 Schritte, 4.4 Material)
+    [['sa'], ['sa', 'so'], ['si'], ['mi'], ['mi', 'li']].forEach((t) => {
+      const hatS = t.some((x) => x.indexOf('s') >= 0), hatI = t.some((x) => x.indexOf('i') >= 0);
+      const soll = hatS && hatI ? '' : hatS ? 'i' : 's'; // si allein: beide gesehen, e u bleiben zu, bis sa so si mi li gesichert sind
+      if (n0(Object.assign(kastenMit(G1), kastenMit(t))) !== soll) bad.push(`G1 + ${t.join(' ')}: ${n0(Object.assign(kastenMit(G1), kastenMit(t)))} statt ${soll}`);
+    });
+    // ein Tag mit Wertung öffnet nur s i (er lässt sich allein mit ma mo la lo erreichen), nie e u
+    if (n0(Object.assign(kastenMit(G1), kastenMit(['sa', 'si'])), { lesen: wt }) !== '') bad.push('Wertungstag + G1 + sa si öffnet e u: ' + n0(Object.assign(kastenMit(G1), kastenMit(['sa', 'si'])), { lesen: wt }));
+    if (n0(Object.assign(kastenMit(['sa']), kastenMit(['ma'])), { lesen: wt }) !== 'i') bad.push('Wertungstag + sa: ' + n0(Object.assign(kastenMit(['sa']), kastenMit(['ma'])), { lesen: wt }) + ' statt i');
+    if (n0(kSI2Vorab(), { lesen: wt }) !== 'e,u') bad.push('Wertungstag + alle Silben von Schritt 2 gesichert: ' + n0(kSI2Vorab(), { lesen: wt }));
+    // Sitzungen: erste Sitzung nur ma mo la lo (kein s i e u außer im Laut-Roboter), dann s i, nie s i e u zugleich
+    const ohne = (pl, g) => pl.eintraege.filter((e) => e.uebung !== 'U11' && e.rolle !== 'faellig').every((e) => graphemeVon(H.item(e.aufgabe.ziel.key)).concat((e.aufgabe.antworten || []).filter((x) => x.art !== 'ziel' && x.key).map((x) => graphemeVon(H.item(x.key) || {})).reduce((a, b) => a.concat(b), [])).every((x) => g.indexOf(x) < 0));
+    for (let sd = 1; sd <= (o.kurz ? 8 : 25); sd++) {
+      const p0 = plan3({}, sd);
+      if (p0.neueGrapheme.length) bad.push(`Seed ${sd}: erste Stufe-3-Sitzung führt ${p0.neueGrapheme.join('')} ein`);
+      if (!ohne(p0, ['s', 'i', 'e', 'u'])) bad.push(`Seed ${sd}: erste Stufe-3-Sitzung zeigt s, i, e oder u`);
+      const p1 = plan3(kastenMit(G1), sd);
+      if (p1.neueGrapheme.join() !== 's,i') bad.push(`Seed ${sd}: nach ma mo la lo kommen ${p1.neueGrapheme.join()}`);
+      if (!ohne(p1, ['e', 'u'])) bad.push(`Seed ${sd}: e oder u schon in der s-i-Sitzung`);
+      const p2 = plan3(kSI2, sd);
+      if (p2.neueGrapheme.join() !== 'e,u') bad.push(`Seed ${sd}: nach sa so si mi li kommen ${p2.neueGrapheme.join()}`);
+      // Teilung: T1 (ma mo): nur Ziele aus T1, nichts Neues
+      const lz = lesen3(); lz.teilung = { '3': { z: 1, tag: '1970-01-01' } };
+      const pz = plan3(kastenMit(G1), sd, lz);
+      if (pz.neueGrapheme.length) bad.push(`Seed ${sd}: Teilung T1 führt ${pz.neueGrapheme.join('')} ein`);
+      pz.eintraege.filter((e) => e.pruef).forEach((e) => { if (D.T1T2Keys['3'].T1.indexOf(e.aufgabe.ziel.key) < 0) bad.push(`Seed ${sd}: T1 verlassen: ${e.aufgabe.ziel.text}`); });
+    }
+    add('Stufe 3, Lehrreihe: s i erst nach gesicherten ma mo la lo (Fach ab 1 oder ein Wertungstag), e u erst nach gesicherten sa so si mi li (nur Karteikasten), nie s/i und e/u zugleich; T1/T2 bleibt schmal', bad);
+    // Reihenfolge der Prüfaufgaben: Block 1 fester Mitlaut, Block 2 fester Selbstlaut, Block 3 gemischt (bei Gruppe 1 und bei Gruppe 1 + 2)
+    const bad2 = [];
+    const kons = (it) => graphemeVon(it)[0], voka = (it) => graphemeVon(it)[1];
+    [['ma mo la lo', {}], ['s i', kastenMit(G1)], ['alle', kSI2]].forEach(([name, kasten]) => {
+      for (let sd = 1; sd <= (o.kurz ? 10 : 40); sd++) {
+        const P = plan3(kasten, sd).eintraege.filter((e) => e.pruef).map((e) => H.item(e.aufgabe.ziel.key));
+        if (P.length !== 12) { bad2.push(`${name} #${sd}: ${P.length} Prüfaufgaben`); continue; }
+        const b1 = P.slice(0, 4), b2 = P.slice(4, 8);
+        if (new Set(b1.map(kons)).size !== 1) bad2.push(`${name} #${sd}: Block 1 hat nicht denselben Mitlaut (${b1.map((x) => x.text).join(' ')})`);
+        if (new Set(b1.map(voka)).size < 2) bad2.push(`${name} #${sd}: Block 1 wechselt den Selbstlaut nicht`);
+        if (new Set(b2.map(voka)).size !== 1) bad2.push(`${name} #${sd}: Block 2 hat nicht denselben Selbstlaut (${b2.map((x) => x.text).join(' ')})`);
+        if (new Set(b2.map(kons)).size < 2) bad2.push(`${name} #${sd}: Block 2 wechselt den Mitlaut nicht`);
+      }
+    });
+    add('Stufe 3: Prüfaufgaben erst mit festem Mitlaut und wechselndem Selbstlaut (ma mo mi), dann fester Selbstlaut und wechselnder Mitlaut (ma la sa), dann gemischt; die Ablenker-Regel (ein anderer Selbstlaut, ein anderer Mitlaut) bleibt', bad2);
+    // Ablenker-Regel in Stufe 3 bleibt in jedem Block erfüllt
+    const bad3 = [];
+    for (let sd = 1; sd <= (o.kurz ? 6 : 20); sd++) plan3(kSI2, sd).eintraege.filter((e) => e.pruef && e.aufgabe.arten).forEach((e) => {
+      const arten = e.aufgabe.antworten.filter((x) => x.art !== 'ziel').map((x) => x.art).sort().join('');
+      if (e.aufgabe.uebung === 'U5' && arten !== 'KV') bad3.push(`${e.aufgabe.ziel.text}: Ablenker ${arten}`);
+    });
+    add('Stufe 3: jede Ü5 hat genau einen Ablenker mit anderem Selbstlaut (V) und einen mit anderem Mitlaut (K)', bad3);
+  }
+
+  /* ============ A13: Fehlerreaktion (4.6 Tabelle „Reaktion der App“, 4.9) ============ */
+  {
+    const NOW = 1.75e12, TAG = K.tagVon(NOW), GESTERN = K.tagVon(NOW - DAY);
+    const bad = [];
+    const alleSilben = {};
+    ['2', '3', '4a', '4b'].forEach((st) => D.STUFEN_INFO[st].items.silben.forEach((k) => { alleSilben[k] = { b: 2, d: NOW + 5 * DAY, n: 3, w: 0, t: NOW - DAY, u: '2020-01-01' }; }));
+    ['g:m', 'g:l', 'g:a', 'g:o', 'g:s', 'g:i', 'g:n', 'g:e', 'g:u'].forEach((k) => { alleSilben[k] = { b: 2, d: NOW + 5 * DAY, n: 3, w: 0, t: NOW - DAY, u: '2020-01-01' }; });
+    const mk = (stufe, reakt, tagReakt) => {
+      const l = K.leerLesen(); l.check = { maxStart: stufe, start: stufe, t: 1 }; l.klein = 1;
+      if (reakt) { l.reakt = { [tagReakt || TAG]: { X: reakt } }; l.tage = { [tagReakt || TAG]: { X: 1 } }; }
+      return l;
+    };
+    const plan = (stufe, reakt, seed, tagReakt, quote) => K.sitzungsplan({ lesen: mk(stufe, reakt, tagReakt), kasten: alleSilben, now: NOW, tag: TAG, schreiber: 'X' }, { rnd: K.rng(seed), gebautBis: '10', quote });
+    const reakEintr = (pl, art) => pl.eintraege.filter((e) => e.rolle === 'reaktion' && (!art || e.reaktion === art));
+    const sig = (pl) => JSON.stringify(pl.eintraege.filter((e) => e.pruef).map((e) => [e.uebung, e.aufgabe.ziel.key, e.aufgabe.antworten ? e.aufgabe.antworten.map((x) => x.text) : e.aufgabe.karten && e.aufgabe.karten.map((x) => x.text)]));
+    const sigAus = (pl) => JSON.stringify(pl.eintraege.filter((e) => e.phase === 'ausklang').map((e) => [e.uebung, e.aufgabe.ziel.key]));
+    for (let sd = 1; sd <= (o.kurz ? 6 : 20); sd++) {
+      // V: fester Mitlaut, wechselnder Selbstlaut
+      ['2', '3', '4a'].forEach((st) => {
+        const pl = plan(st, { 'V:a|o': 2 }, sd), V = reakEintr(pl, 'V');
+        if (V.length < 2) bad.push(`V ${st}#${sd}: nur ${V.length} Reaktionsaufgaben`);
+        const gr = V.map((e) => graphemeVon(H.item(e.aufgabe.ziel.key)));
+        if (new Set(gr.map((g) => g[0])).size > 1) bad.push(`V ${st}#${sd}: Mitlaut wechselt (${V.map((e) => e.aufgabe.ziel.text).join(' ')})`);
+        if (new Set(gr.map((g) => g[1])).size < 2) bad.push(`V ${st}#${sd}: Selbstlaut wechselt nicht`);
+        if (V.some((e) => e.uebung !== (st === '2' ? 'U4' : 'U5') || e.pruef)) bad.push(`V ${st}#${sd}: falsche Übung oder Prüfaufgabe`);
+      });
+      // K: Ü2 für das Paar, der Partner ist unter den Antworten
+      ['2', '3', '4a'].forEach((st) => {
+        const pl = plan(st, { 'K:l|m': 2 }, sd), Ke = reakEintr(pl, 'K');
+        if (Ke.length !== 2 || Ke.some((e) => e.uebung !== 'U2')) bad.push(`K ${st}#${sd}: ${Ke.map((e) => e.uebung).join()}`);
+        Ke.forEach((e) => { const partner = e.aufgabe.ziel.text === 'l' ? 'm' : 'l'; if (!e.aufgabe.antworten.some((x) => x.text === partner)) bad.push(`K ${st}#${sd}: Partner ${partner} fehlt bei ${e.aufgabe.ziel.text}`); });
+        if (Ke.map((e) => e.aufgabe.ziel.text).sort().join('') !== 'lm') bad.push(`K ${st}#${sd}: nicht beide Buchstaben des Paares`);
+      });
+      // D: nur ab 4b, Ü6 und Ü10 mit umgekehrten Silben
+      {
+        const p4b = plan('4b', { D: 2 }, sd), De = reakEintr(p4b, 'D');
+        if (De.length < 2 || De.some((e) => ['U6', 'U10'].indexOf(e.uebung) < 0) || De.some((e) => !/^[aeiou]/.test(e.aufgabe.ziel.text))) bad.push(`D 4b#${sd}: ${De.map((e) => e.uebung + ':' + e.aufgabe.ziel.text).join(' ')}`);
+        ['2', '3', '4a'].forEach((st) => { if (reakEintr(plan(st, { D: 5 }, sd), 'D').length) bad.push(`D ${st}#${sd}: Reaktion vor 4b`); });
+      }
+      // S: zurück zu Ü3/Ü4 und Ü11, Teilmenge T1, nur ab Stufe 3
+      {
+        const pl = plan('3', { S: 1 }, sd), Se = reakEintr(pl, 'S');
+        const u = Se.map((e) => e.uebung).sort().join();
+        if (u !== 'U11,U3,U3,U4') bad.push(`S 3#${sd}: ${u}`);
+        Se.filter((e) => e.uebung === 'U3' || e.uebung === 'U4').forEach((e) => { if (D.T1T2Keys['3'].T1.indexOf(e.aufgabe.ziel.key) < 0) bad.push(`S 3#${sd}: ${e.aufgabe.ziel.text} nicht aus T1`); });
+        if (reakEintr(plan('2', { S: 3 }, sd), 'S').length) bad.push(`S 2#${sd}: Reaktion in Stufe 2`);
+        const p4b = plan('4b', { S: 1 }, sd);
+        if (reakEintr(p4b, 'S').some((e) => e.uebung === 'U3' && /^[aeiou]/.test(e.aufgabe.ziel.text))) bad.push(`S 4b#${sd}: Ü3 mit VK-Silbe (kein Clip)`);
+      }
+      // Schwellen: ein einzelner V-Fehler und ein einzelner K-Fehler lösen noch nichts aus, ein S-Fehler schon
+      if (reakEintr(plan('3', { 'V:a|o': 1, 'K:l|m': 1 }, sd)).length) bad.push(`#${sd}: Reaktion unter der Schwelle`);
+      // Dialekt-Paare lösen keine Reaktion aus, auch wenn sie (von Hand) im Zähler stehen
+      if (reakEintr(plan('4a', { 'K:d|t': 9, 'K:b|p': 9, 'K:g|k': 9 }, sd)).length) bad.push(`#${sd}: Dialekt-Paar löst Reaktion aus`);
+      // Fenster: Fehler von gestern wirken, Fehler vor acht Tagen und Fehler vor einem fehlerfreien Sitzungstag nicht
+      if (!reakEintr(plan('3', { S: 2 }, sd, GESTERN)).length) bad.push(`#${sd}: gestrige Fehler wirken nicht`);
+      if (reakEintr(plan('3', { S: 2 }, sd, K.tagVon(NOW - 8 * DAY))).length) bad.push(`#${sd}: Fehler vor acht Tagen wirken noch`);
+      {
+        const l = mk('3', { S: 2 }, K.tagVon(NOW - 3 * DAY)); l.tage[GESTERN] = { X: 1 }; // gestern fehlerfrei gelaufen
+        const pl = K.sitzungsplan({ lesen: l, kasten: alleSilben, now: NOW, tag: TAG, schreiber: 'X' }, { rnd: K.rng(sd), gebautBis: '10' });
+        if (reakEintr(pl).length) bad.push(`#${sd}: Fehler vor einem fehlerfreien Sitzungstag wirken noch`);
+      }
+      // 4.9: die Reaktionen ändern nur, was um die Prüfaufgaben liegt – bei allen Fehlerarten zugleich
+      ['2', '3', '4a', '4b'].forEach((st) => {
+        const voll = { 'V:a|o': 4, 'K:l|m': 4, 'K:m|n': 3, D: 4, S: 3 };
+        const mit = plan(st, voll, sd), ohneR = plan(st, null, sd);
+        if (sig(mit) !== sig(ohneR)) bad.push(`${st}#${sd}: Reaktion ändert die Prüfaufgaben`);
+        if (sigAus(mit) !== sigAus(ohneR)) bad.push(`${st}#${sd}: Reaktion ändert den Ausklang`);
+        if (mit.eintraege.length > 24) bad.push(`${st}#${sd}: ${mit.eintraege.length} Aufgaben`);
+        const E = mit.eintraege, letzteP = Math.max.apply(null, E.map((e, j) => (e.pruef ? j : -1)));
+        const R = reakEintr(mit);
+        if (!R.length) bad.push(`${st}#${sd}: keine Reaktion`);
+        if (R.length > D.SCHWELLEN.reaktion.maxGesamt) bad.push(`${st}#${sd}: ${R.length} Reaktionsaufgaben`);
+        if (R.some((e) => e.pruef || E.indexOf(e) < letzteP)) bad.push(`${st}#${sd}: Reaktionsaufgabe zählt oder steht vor einer Prüfaufgabe`);
+        if (E.filter((e) => e.pruef).length !== ohneR.eintraege.filter((e) => e.pruef).length) bad.push(`${st}#${sd}: Zahl der Prüfaufgaben`);
+        E.forEach((e, j) => { if (e.phase === 'ausklang' && j < letzteP) bad.push(`${st}#${sd}: Ausklang vor Prüfaufgabe`); if (j && e.aufgabe.ziel.key === E[j - 1].aufgabe.ziel.key) bad.push(`${st}#${sd}: dasselbe Item direkt hintereinander`); });
+        if (st === '2' && E.filter((e) => e.eingeflochten).length < 3) bad.push(`2#${sd}: Modelle der Stufe 2 verdrängt`);
+        const kl = E.filter((e) => e.rolle === 'kleinProbe').length;
+        if (ohneR.eintraege.filter((e) => e.rolle === 'kleinProbe').length !== kl) bad.push(`${st}#${sd}: Kleinschrift-Aufgaben verdrängt`);
+      });
+    }
+    add('Fehlerreaktion (4.6): V → fester Mitlaut/wechselnder Selbstlaut, K → Ü2 für das Paar (beide Buchstaben, Partner als Antwort), D nur ab 4b (Ü6/Ü10 mit VK), S → Ü3/Ü4/Ü11 aus T1; Schwellen und Zeitfenster; Dialekt-Paare ohne Reaktion', bad);
+
+    // 4.9: Prüfaufgaben, Ausklang und die Grenze von 24 Aufgaben – auch wenn die Reaktion das Aufwärmen und die Füllaufgaben verdrängt, mit Quote und zufälligem Karteikasten
+    const bad2 = [];
+    ST.slice(0, 5).forEach((st) => {
+      for (let i = 0; i < (o.kurz ? 6 : 20); i++) {
+        const kasten = Object.assign({}, zufallsKasten(K.rng(i + 41), NOW));
+        const l = mk(st, { 'V:a|o': 3, 'K:l|m': 3, D: 3, S: 2 });
+        const a = K.sitzungsplan({ lesen: l, kasten, now: NOW, tag: TAG, schreiber: 'X' }, { rnd: K.rng(500 + i), gebautBis: '10', quote: [undefined, 0.5, 0.99][i % 3] });
+        const b = K.sitzungsplan({ lesen: mk(st, null), kasten, now: NOW, tag: TAG, schreiber: 'X' }, { rnd: K.rng(500 + i), gebautBis: '10', quote: [undefined, 0.5, 0.99][i % 3] });
+        if (sig(a) !== sig(b)) bad2.push(`${st}#${i}: Prüfaufgaben ändern sich`);
+        if (a.eintraege.length > 24) bad2.push(`${st}#${i}: ${a.eintraege.length} Aufgaben`);
+        const ausA = a.eintraege.filter((e) => e.phase === 'ausklang').length, ausB = b.eintraege.filter((e) => e.phase === 'ausklang').length;
+        if (ausA !== ausB) bad2.push(`${st}#${i}: Ausklang ${ausA} statt ${ausB}`);
+        if (a.eintraege.slice(24).length) bad2.push(`${st}#${i}: Einträge hinter der Grenze`);
+        if (a.eintraege.filter((e) => e.rolle === 'kleinProbe').length !== b.eintraege.filter((e) => e.rolle === 'kleinProbe').length) bad2.push(`${st}#${i}: Kleinschrift verdrängt`);
+      }
+    });
+    add('Fehlerreaktion ändert nie Prüfaufgaben, Ausklang oder die Grenze von 24 Aufgaben (Stufen 1 bis 4a, Quote unter 70 % und über 95 %, zufällige Karteikästen)', bad2);
+
+    // Buchung: V, K, D, S werden je Tag und Schreiber gezählt, Dialekt-Paare, Ratemuster und andere Arten nicht
+    const bad3 = [];
+    const fake = (zielText, gewText, art, stufe, uebung) => {
+      const a = { stufe, uebung, ziel: { key: 's:' + zielText, text: zielText, art: 's', stufe }, pruef: true, lese: true, auswahl: true, kasten: true, hoer: true, antworten: [{ text: zielText, art: 'ziel', position: 0 }, { text: gewText, art, position: 1 }], loesung: 0 };
+      return K.bewerte(a, K.hilfeAntwort(K.hilfeNeu(), false), { gewaehlt: 1, sek: 5 });
+    };
+    const buche = (erg, extra) => K.verbuche(mk('4b', null), Object.assign({ stufe: '4b', tag: TAG, now: NOW, schreiber: 'X', ergebnisse: erg, vollstaendig: true }, extra || {}), {}).lesen;
+    const l1 = buche([fake('ma', 'mo', 'V', '4b', 'U5'), fake('ma', 'mo', 'V', '4b', 'U5'), fake('mo', 'lo', 'K', '4b', 'U5'), fake('am', 'ma', 'D', '4b', 'U5')]);
+
+    
+    const r1 = (l1.reakt && l1.reakt[TAG] && l1.reakt[TAG].X) || {};
+    if (r1['V:a|o'] !== 2 || r1['K:l|m'] !== 1 || r1.D !== 1) bad3.push('V, K, D falsch gebucht: ' + JSON.stringify(r1));
+    const l2 = buche([fake('da', 'ta', 'K', '4b', 'U5'), fake('ba', 'pa', 'K', '4b', 'U5'), fake('ga', 'ka', 'K', '4b', 'U5')]);
+    if (l2.reakt && l2.reakt[TAG]) bad3.push('Dialekt-Paare werden als Reaktionsfehler gebucht: ' + JSON.stringify(l2.reakt));
+    if (!l2.paare['d|t'] || !l2.paare['b|p'] || !l2.paare['g|k']) bad3.push('Dialekt-Paare werden nicht mehr gezählt');
+    const l3 = buche([fake('ma', 'mo', 'V', '4b', 'U5')], { ratemuster: true });
+    if (l3.reakt && l3.reakt[TAG]) bad3.push('Ratemuster-Sitzung bucht Reaktionsfehler');
+    const l4 = buche([fake('ma', 'mo', 'V', '4b', 'U5'), fake('ma', 'mo', 'V', '4b', 'U5')]);
+    const l5 = K.verbuche(l4, { stufe: '4b', tag: TAG, now: NOW, schreiber: 'X', ergebnisse: [fake('ma', 'mo', 'V', '4b', 'U5')], vollstaendig: true }, {}).lesen;
+    if (((l5.reakt[TAG] || {}).X || {})['V:a|o'] !== 3) bad3.push('zweite Sitzung desselben Tages zählt nicht weiter');
+    // aus gebuchten Fehlern wird im nächsten Plan wirklich eine Reaktion
+    const spaeter = K.verbuche(mk('3', null), { stufe: '3', tag: TAG, now: NOW, schreiber: 'X', ergebnisse: [fake('ma', 'mo', 'V', '3', 'U5'), fake('la', 'lo', 'V', '3', 'U5'), fake('la', 'ma', 'K', '3', 'U5'), fake('lo', 'mo', 'K', '3', 'U5')], vollstaendig: true }, {}).lesen;
+    const pl = K.sitzungsplan({ lesen: spaeter, kasten: alleSilben, now: NOW + 3600000, tag: TAG, schreiber: 'Y' }, { rnd: K.rng(4), gebautBis: '10' });
+    const arten = new Set(pl.eintraege.filter((e) => e.rolle === 'reaktion').map((e) => e.reaktion));
+    if (!arten.has('V') || !arten.has('K')) bad3.push('gebuchte Fehler führen im nächsten Plan nicht zu V und K: ' + [...arten].join());
+    // Zusammenführen: reakt nimmt je Zahl das Maximum (merge.js wird in tests/suites/lesen-speichern.js geprüft)
+    add('Fehlerreaktion: Fehler V/K/D werden je Tag und Schreiber gebucht (Paar im Schlüssel), nie Dialekt-Paare oder Ratemuster-Sitzungen, mehrere Sitzungen addieren sich, im nächsten Plan wirken sie', bad3);
   }
   return out;
 }

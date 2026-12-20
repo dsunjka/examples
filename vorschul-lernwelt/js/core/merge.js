@@ -689,7 +689,7 @@
   function mergeLesen(a, b, o) {
     if (!isObj(a)) return isObj(b) ? clone(b) : undefined;
     if (!isObj(b)) return clone(a);
-    const KNOWN = ['v', 'check', 'nachweis', 'sicher', 'teilung', 'seit', 'klein', 'kleinVoll', 'kleinProbe', 'fehler', 'paare', 'schatz', 'tage'];
+    const KNOWN = ['v', 'check', 'nachweis', 'sicher', 'teilung', 'seit', 'klein', 'kleinVoll', 'kleinProbe', 'fehler', 'paare', 'schatz', 'tage', 'reakt'];
     const rest = (c) => { const r = {}; Object.keys(c).forEach((k) => { if (KNOWN.indexOf(k) < 0) put(r, k, c[k]); }); return r; };
     const out = deep(rest(a), rest(b)); // unbekannte Felder späterer Versionen: wie üblich (Zahlen Maximum, Listen Vereinigung …)
     const keep = (o && Number(o.lesenTage) > 0) ? Math.floor(Number(o.lesenTage)) : LESEN_TAGE;
@@ -713,6 +713,8 @@
     });
     out.teilung = tl;
     out.kleinProbe = mergeDays(a.kleinProbe, b.kleinProbe, keep);
+    // reakt (Fehlerreaktion, 4.6): { tag: { schreiber: { 'V:a|o': n, … } } }, je Zahl Maximum, die 14 jüngsten Tage (wie nachweis: Kürzen verträgt sich mit Vereinigen)
+    if (has(a, 'reakt') || has(b, 'reakt')) out.reakt = mergeDays(a.reakt, b.reakt, 14);
     out.fehler = mergeWriterCounts(a.fehler, b.fehler);
     out.paare = mergeWriterCounts(a.paare, b.paare);
     const tg = {};
