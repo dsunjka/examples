@@ -21,6 +21,10 @@
    Nachbesserung AP2 (Prüfbericht): Aufnahme-Pflicht (K.CLIP_PFLICHT_BIS, kein Ziel und keine Hör-Antwort ohne Clip außerhalb des Tandems), Ma → ma erst
    an einem späteren Tag, Kleinschrift-Aufgaben reserviert (fünf je Sitzung, auf zehn am Tag aufgefüllt), Aufwärmen nach Zeit begrenzt,
    Ausklang nur mit zugelassenen Graphemen, Wiederholungen früherer Stufen im Zähler an/aok (Auffrischen), Stufe 1 groß UND klein (Karteikasten sg/sk).
+
+   Schrift (Elternwunsch „nur Druckbuchstaben“, das Kind geht noch nicht zur Schule): Standard ist die Einstellung „gross“ (settings.lesenSchrift).
+   Dann zeigt JEDE Stufe nur GROSSBUCHSTABEN, Stufe 1 nur die Großform (Aufstieg verlangt nur sg), das Aufwärmen enthält keine Kleinschrift-Aufgaben,
+   und `klein`/`kleinVoll` werden weder verlangt noch gesetzt. „auto“ (später kleine Buchstaben) und „buch“ verhalten sich wie vor dieser Änderung.
    ========================================================================== */
 (function () {
   'use strict';
@@ -118,19 +122,43 @@
     return spaeter(stufe, '6') ? SW.antworten.abStufe6 : SW.antworten.bisStufe5;
   };
 
-  /* ---- Schrift (4.3): Automatik für die Stufen 2 bis 4b ---- */
-  /** 'beide' (Stufe 1), 'gross', 'Ma' (großer Anfang), 'buch' (wie im Buch). einst: 'auto' | 'buch' | 'gross' (Elternbereich, E4). */
+  /* ---- Schrift (4.3): Standard „nur Großbuchstaben“, Automatik für die Stufen 2 bis 4b nur auf Wunsch ---- */
+  /** Standard der Einstellung `settings.lesenSchrift` (fehlt sie oder ist sie unbekannt, gilt „gross“). */
+  K.SCHRIFT_STANDARD = 'gross';
+  /** Die Einstellung der Eltern bereinigen: 'gross' (nur Großbuchstaben, Standard) | 'auto' (später kleine Buchstaben) | 'buch' (wie im Buch). */
+  K.schriftEinst = function (einst) { return einst === 'auto' || einst === 'buch' || einst === 'gross' ? einst : K.SCHRIFT_STANDARD; };
+  /* ---- Lerntempo (4.7 „Lerntempo“): Standard „langsam“, „normal“ = die ursprünglichen Werte; alle Zahlen stehen in SCHWELLEN.tempo ---- */
+  /** Standard der Einstellung `settings.lesenTempo` (fehlt sie oder ist sie unbekannt, gilt der Standard aus SCHWELLEN.tempo, derzeit „langsam“). */
+  K.TEMPO_STANDARD = SW.tempo.standard;
+  /** Die Einstellung der Eltern bereinigen: 'langsam' | 'normal'; alles andere ergibt den Standard. */
+  K.tempoEinst = function (t) { return typeof t === 'string' && Object.prototype.hasOwnProperty.call(SW.tempo.werte, t) ? t : K.TEMPO_STANDARD; };
+  /** Alle tempoabhängigen Werte (SCHWELLEN.tempo.werte[name]); ein unbekannter oder fehlender Name ergibt den Standard. */
+  K.tempoWerte = function (name) { return SW.tempo.werte[K.tempoEinst(name)]; };
+  const jeStufe = (tabelle, stufe) => (Object.prototype.hasOwnProperty.call(tabelle, String(stufe)) ? tabelle[String(stufe)] : tabelle.standard);
+  /** Wertungstage bis zum Aufstieg dieser Stufe im Tempo `tempo`. */
+  K.tageFuerAufstieg = (stufe, tempo) => jeStufe(K.tempoWerte(tempo).tageFuerAufstieg, stufe);
+  /** Mindestzahl von Kalendertagen seit der ersten Sitzung der Stufe (Starttag = Tag 1) bis zum Aufstieg im Tempo `tempo` (0 = keine Mindestzeit). */
+  K.mindestKalendertage = (stufe, tempo) => jeStufe(K.tempoWerte(tempo).mindestKalendertage, stufe);
+
+  /**
+   * 'gross' (nur Großbuchstaben, alle Stufen), 'beide' (Stufe 1 zeigt Groß und Klein), 'Ma' (großer Anfang), 'buch' (wie im Buch).
+   * einst: 'gross' (Standard, auch ohne Angabe) | 'auto' | 'buch' (Elternbereich, E4). Nur mit 'gross' zeigt Stufe 1 keine Kleinbuchstaben und gilt die Großschrift ab 5a.
+   */
   K.schriftModus = function (stufe, lesen, einst) {
-    const e = einst || 'auto';
+    const e = K.schriftEinst(einst);
+    if (e === 'gross') return 'gross';
     if (String(stufe) === '1') return 'beide';
     if (spaeter(stufe, SW.schrift.buchAb)) return 'buch';
     if (e === 'buch') return 'buch';
-    if (e === 'gross') return 'gross';
     const l = lesen || {};
     if (!l.klein) return 'gross';
     return l.kleinVoll ? 'buch' : 'Ma';
   };
-  /** Text für die Anzeige. Silben und Quatschwörter stehen klein im Buch, Wörter mit großem Anfang (so liefern es die Daten). */
+  /**
+   * Text für die Anzeige. Silben und Quatschwörter stehen klein im Buch, Wörter mit großem Anfang (so liefern es die Daten).
+   * 'gross': alles in Großbuchstaben (ä → Ä …). Das ß gibt es in den gebauten Stufen 1 bis 4b nicht (Test); in späteren Stufen wird es zu „SS“
+   * (so schreibt man ß in Großschrift; das Zeichen ẞ lernt in der Schule niemand), UI.teile gibt „SS“ als eine Karte.
+   */
   K.zeige = function (text, modus) {
     const t = String(text);
     if (modus === 'gross') return t.toUpperCase();
@@ -498,6 +526,7 @@
     return {
       stufe, uebung, ziel: { key: ziel.key, text: ziel.text, art: ziel.art, stufe: ziel.stufe },
       pruef: false, lese: !!LESEAUF[uebung], hoer: uebung === 'U4' || uebung === 'U5' || uebung === 'U11', auswahl: !!AUSWAHL[uebung],
+      nurGross: K.schriftEinst(opts && opts.schriftEinst) === 'gross', // Einstellung der Eltern „nur Großbuchstaben“: die Oberfläche zeigt nie Kleinbuchstaben
       kasten: K.schreibtKasten(uebung, ziel.key),
       vorlesen: uebung !== 'U1' && uebung !== 'U5' && uebung !== 'U9' && uebung !== 'U10' && uebung !== 'SB',
       sekunden: K.SEKUNDEN[uebung],
@@ -515,6 +544,8 @@
    */
   K.aufgabe = function (stufe, uebung, rnd, opts) {
     const o = opts || {};
+    // Kleinschrift-Aufgaben gibt es nur, wenn die Eltern später kleine Buchstaben wollen („auto“ oder „buch“), nie bei „nur Großbuchstaben“
+    if (o.kleinProbe && K.schriftEinst(o.schriftEinst) === 'gross') return null;
     // Ziele und Ablenker nur aus den in dieser Sitzung eingeführten Graphemen (4.3, 4.9); gelingt das nicht, wie bisher aus der ganzen Stufe
     if (o.zugelassen && !o.kleinProbe) {
       zugAktiv = o.zugelassen;
@@ -590,7 +621,7 @@
         const abl = ablenker(zi, uebung, poolStufe, rnd, { nurMitClip: o.nurMitClip !== undefined ? !!o.nurMitClip : clipPflicht(K.niedrigere(stufe, poolStufe), uebung), bevorzugt: o.bevorzugt });
         if (!abl) return null;
         const extra = {};
-        if (uebung === 'U2') extra.schrift = o.schrift || (zi.stufe === '1' ? pick(rnd, ['gross', 'klein']) : 'klein');
+        if (uebung === 'U2') extra.schrift = a.nurGross ? 'gross' : o.schrift || (zi.stufe === '1' ? pick(rnd, ['gross', 'klein']) : 'klein');
         if (uebung === 'U5') extra.blasenNachLesen = true; // Blasen erscheinen erst nach „Fertig gelesen“ (4.5)
         if (uebung === 'U9') extra.bilderUnbenannt = true; // Bilder werden nicht vorab benannt (4.7 Anti-Raten Nr. 4)
         return fertigAuswahl(a, zi, abl, rnd, extra);
@@ -932,10 +963,16 @@
     return z;
   };
 
-  /** Tage der Stufe mit mindestens einer Wertung (ein Schreiber mit w = 1 genügt). */
+  /**
+   * Tage der Stufe mit mindestens einer Wertung (ein Schreiber mit w = 1 genügt): die Tage in nachweis und die Liste `wertTage[stufe]` (additives Feld: Tage, deren Zähler
+   * durch das Kürzen von nachweis schon weg sind; gebildet von kuerze und beim Zusammenführen).
+   */
   K.tageMitWertung = function (lesen, stufe) {
     const t = (lesen.nachweis && lesen.nachweis[stufe]) || {};
-    return Object.keys(t).filter((tag) => Object.keys(t[tag]).some((s) => t[tag][s].w === 1)).sort();
+    const tage = new Set(Object.keys(t).filter((tag) => Object.keys(t[tag]).some((s) => t[tag][s].w === 1)));
+    const wt = lesen.wertTage && lesen.wertTage[stufe];
+    if (Array.isArray(wt)) wt.forEach((tag) => { if (typeof tag === 'string' && tag) tage.add(tag); });
+    return Array.from(tage).sort();
   };
   /** Vollständige Sitzungen an Tagen ohne Wertung, summiert über alle Schreiber (4.7). */
   K.sitzungenOhneWertung = function (lesen, stufe) {
@@ -948,8 +985,27 @@
     return sum;
   };
 
-  /** Zusatzbedingung einer Stufe (4.4), soweit sie sich aus dem Karteikasten ableiten lässt. { ok, detail } */
-  K.zusatzBedingung = function (stufe, kasten) {
+  /**
+   * Zusatzbedingung einer Stufe (4.4), soweit sie sich aus dem Karteikasten ableiten lässt. { ok, detail }
+   * einst: Schrift-Einstellung der Eltern. Bei 'gross' (Standard) verlangt Stufe 1 jedes Graphem nur in der Großform (sg); 'auto' und 'buch' verlangen groß UND klein.
+   */
+  K.zusatzBedingung = function (stufe, kasten, einst, tempo) {
+    const r = zusatzKern(stufe, kasten, einst);
+    // Tempo „langsam“ (TW.neueGraphemeVorAufstieg): Eine Stufe gilt erst, wenn ihre neuen Grapheme auch eingeführt (im Karteikasten gesehen) sind. Sonst überspränge das Kind
+    // z. B. e und u der Stufe 3 (Fach-2-Tor der Lehrreihe ist langsamer als die Wertungstage), und die nächste Stufe brächte sie ohne Vorstellkarte. Nur Grapheme, zu denen
+    // es ein allein spielbares Item der Stufe gibt (Hörprobe): ein gesperrter Clip darf den Aufstieg nicht dauerhaft blockieren.
+    if (!r.ok || !K.tempoWerte(tempo).neueGraphemeVorAufstieg) return r;
+    const i = sIdx(stufe);
+    if (i < 0) return r;
+    const vorher = i > 0 ? erlaubt(STUFEN[i - 1]) : [];
+    const gesehen = gesehene(kasten);
+    const st0 = stoff(stufe, 0);
+    const st = K.freigabe ? { laute: (st0.laute || []).filter((l) => frei(l.key, 'l')), silben: (st0.silben || []).filter((x) => alleinSpielbar(x.key)), woerter: st0.woerter || [], quatsch: st0.quatsch || [] } : st0;
+    const items = [].concat(st.laute || [], st.silben || [], st.woerter || [], st.quatsch || []);
+    const fehl = erlaubt(stufe).filter((g) => vorher.indexOf(g) < 0 && !gesehen.has(g) && items.some((it) => flach(it).indexOf(g) >= 0));
+    return fehl.length ? { ok: false, detail: r.detail + '; noch nicht eingeführt: ' + fehl.join(' ') } : r;
+  };
+  function zusatzKern(stufe, kasten, einst) {
     const Z = SW.zusatz[stufe] || {};
     const F = SW.karteikasten.aufstiegAbFach;
     const st0 = stoff(stufe, 0);
@@ -958,7 +1014,12 @@
     const zaehle = (keys, f) => keys.filter((k) => fachAb(kasten, k, f)).length;
     switch (String(stufe)) {
       case '1': {
-        // jedes Graphem groß UND klein ohne Hilfe richtig (Feld sg bzw. sk im Karteikasten, aus Ü2 oder Tandem), zusätzlich mindestens Fach 1
+        // jedes Graphem groß UND klein ohne Hilfe richtig (Feld sg bzw. sk im Karteikasten, aus Ü2 oder Tandem), zusätzlich mindestens Fach 1;
+        // bei „nur Großbuchstaben“ genügt die Großform (die Felder sk und kleinVoll bleiben als Daten erhalten, werden aber nicht verlangt)
+        if (K.schriftEinst(einst) === 'gross') {
+          const ng = st.laute.filter((l) => fachAb(kasten, l.key, 1) && kasten[l.key].sg).length;
+          return { ok: ng === st.laute.length, detail: `Laute (Großbuchstaben) erkannt: ${ng}/${st.laute.length}` };
+        }
         const n = st.laute.filter((l) => fachAb(kasten, l.key, 1) && kasten[l.key].sg && kasten[l.key].sk).length;
         return { ok: n === st.laute.length, detail: `Laute groß und klein erkannt: ${n}/${st.laute.length}` };
       }
@@ -980,7 +1041,7 @@
       }
       default: return { ok: true, detail: 'keine Zusatzbedingung' };
     }
-  };
+  }
 
   const loeschAlt = (obj, behalten) => {
     const ks = Object.keys(obj).sort();
@@ -988,7 +1049,9 @@
   };
   /**
    * Bucht eine Sitzung (4.7, 6.4). Liefert { lesen (neu), ereignisse: [ { art, … } ] }.
-   *   sitz: { stufe, tag, now, schreiber, ergebnisse: [ bewerte()/bewerteTandem()-Datensätze ], vollstaendig, ratemuster (optional, sonst berechnet) }
+   *   sitz: { stufe, tag, now, schreiber, ergebnisse: [ bewerte()/bewerteTandem()-Datensätze ], vollstaendig, ratemuster (optional, sonst berechnet),
+   *           schriftEinst (Schrift-Einstellung der Eltern; ohne Angabe 'gross', P.lesenSitzungBuchen setzt sie aus settings.lesenSchrift),
+   *           tempo (Lerntempo der Eltern 'langsam' | 'normal'; ohne Angabe der Standard „langsam“, P.lesenSitzungBuchen setzt es aus settings.lesenTempo) }
    *   kasten: Karteikasten (key → Eintrag) NACH der Sitzung, für die Zusatzbedingungen
    * Eine Sitzung mit Ratemuster erhöht nur rs (und tage), ihre Aufgaben zählen nie. Die Wertung nutzt nur Zahlen EINES Schreibers an EINEM Tag.
    */
@@ -998,6 +1061,9 @@
     const kleinVorher = !!lesen.klein; // `kleinVoll` kann erst auf einen Stand folgen, der VOR diesem Aufruf schon `klein` hatte (4.3: erst „Ma“)
     const ev = [];
     const { stufe, tag, schreiber, now } = sitz;
+    const einstV = K.schriftEinst(sitz.schriftEinst);
+    const TW = K.tempoWerte(sitz.tempo);
+    const nurGross = einstV === 'gross'; // „nur Großbuchstaben“: `klein` und `kleinVoll` werden nicht verlangt und nicht gesetzt
     const nw = ((lesen.nachweis[stufe] = lesen.nachweis[stufe] || {})[tag] = lesen.nachweis[stufe][tag] || {});
     const z = (nw[schreiber] = Object.assign(NA(), nw[schreiber]));
     // tz: Teilungszustand, in dem die Zahlen dieses Schreibers an diesem Tag gesammelt wurden (4.7: nie Zahlen aus zwei Teilmengen mischen; das Zusammenführen
@@ -1005,7 +1071,9 @@
     const zJetzt = K.teilungsZustand(lesen, stufe);
     const gemischt = z.n > 0 && z.tz !== undefined && z.tz !== zJetzt;
     (lesen.tage[tag] = lesen.tage[tag] || {})[schreiber] = (lesen.tage[tag][schreiber] || 0) + 1;
-    if (!lesen.seit[stufe]) lesen.seit[stufe] = now;
+    // `seit` (erste Sitzung der Stufe) darf nie in der Zukunft liegen: ein Eintrag, den eine falsch gestellte Uhr gesetzt hat, würde die Mindestzeit sonst
+    // dauerhaft auf „fast ganz offen“ halten (das Zusammenführen behält das frühere seit, repariert also nichts). Beim Buchen mit richtiger Uhr rückt er auf heute.
+    if (!lesen.seit[stufe] || lesen.seit[stufe] > now) lesen.seit[stufe] = now;
     const rate = sitz.ratemuster !== undefined ? !!sitz.ratemuster : K.ratemuster(sitz.ergebnisse);
     if (rate) {
       z.rs++;
@@ -1049,32 +1117,73 @@
       z.w = 1; if (!be.allein && be.tandem) z.wt = 1;
       ev.push({ art: 'wertung', stufe, tag, tandem: !be.allein && be.tandem });
     }
-    /* Teilung auslösen: drei vollständige Sitzungen an Tagen ohne Wertung, höchstens einmal je Stufe */
+    /* Teilung auslösen: drei vollständige Sitzungen an Tagen ohne Wertung, höchstens einmal je Stufe. Nicht mehr, wenn die Wertungstage für den Aufstieg schon erreicht
+       sind und nur noch die Mindestzeit fehlt: die Stufe ist dann geschafft, eine Teilung würde nur das Material der Wartetage verarmen. */
+    const wertungstageErreicht = K.tageMitWertung(lesen, stufe).length >= K.tageFuerAufstieg(stufe, sitz.tempo);
     const tz2 = lesen.teilung[stufe] || { z: 0, tag: '' };
-    if (tz2.z === 0 && !lesen.teilung[stufe] && !lesen.sicher[stufe] && K.sitzungenOhneWertung(lesen, stufe) >= SW.teilung.nachSitzungenOhneWertung) {
+    if (tz2.z === 0 && !lesen.teilung[stufe] && !lesen.sicher[stufe] && !wertungstageErreicht && K.sitzungenOhneWertung(lesen, stufe) >= TW.teilung.nachSitzungenOhneWertung) {
       lesen.teilung[stufe] = { z: 1, tag };
       ev.push({ art: 'teilung', stufe, z: 1, tag });
     }
-    /* Aufstieg: zwei Tage mit Wertung und Zusatzbedingung (aus dem Karteikasten, deshalb als eigener Vermerk gespeichert) */
-    if (!lesen.sicher[stufe] && K.tageMitWertung(lesen, stufe).length >= SW.wertung.tageFuerAufstieg) {
-      const zb = K.zusatzBedingung(stufe, kasten);
+    /* Aufstieg: genug Tage mit Wertung (Tempo „normal“ zwei, „langsam“ fünf, Stufe 1 drei), die Zusatzbedingung (aus dem Karteikasten, deshalb als eigener Vermerk
+       gespeichert) und die Mindestzeit seit der ersten Sitzung der Stufe. Fehlt nur noch die Zeit, entsteht `zeitOffen`; der Aufstieg wird in einer späteren Sitzung
+       nachgeholt, ohne dass dieser Tag eine neue Wertung braucht (die Bedingungen werden bei jeder gebuchten Sitzung der Stufe neu geprüft). */
+    if (!lesen.sicher[stufe] && K.tageMitWertung(lesen, stufe).length >= K.tageFuerAufstieg(stufe, sitz.tempo)) {
+      const zb = K.zusatzBedingung(stufe, kasten, einstV, sitz.tempo);
       if (zb.ok) {
-        lesen.sicher[stufe] = now;
-        ev.push({ art: 'aufstieg', stufe, detail: zb.detail });
+        const rest = K.resttageMindestzeit(lesen, stufe, tag, sitz.tempo);
+        if (rest > 0) ev.push({ art: 'zeitOffen', stufe, resttage: rest, detail: zb.detail });
+        else if (TW.aufstiegBrauchtWertungHeute && K.tageMitWertung(lesen, stufe).indexOf(tag) < 0) ev.push({ art: 'koennenHeuteOffen', stufe, detail: zb.detail });
+        else {
+          lesen.sicher[stufe] = now;
+          ev.push({ art: 'aufstieg', stufe, detail: zb.detail });
+        }
       } else ev.push({ art: 'zusatzOffen', stufe, detail: zb.detail });
     }
-    /* Schrift: klein sicher (4.3) */
+    /* Schrift: klein sicher (4.3). Kriterium 2 (Stufe 1 sicher) gilt nur für den Aufstieg, der Kleinbuchstaben verlangt hat: ein Aufstieg bei „nur Großbuchstaben“
+       sagt nichts über Kleinbuchstaben, auch wenn die Eltern später auf „automatisch“ umstellen. Bei „nur Großbuchstaben“ wird `klein` nie gesetzt. */
     const kp = lesen.kleinProbe[tag] && lesen.kleinProbe[tag][schreiber];
     const KP = SW.schrift.klein.ueberpruefungKleinProbe;
-    if (!lesen.klein && ((kp && kp.n >= KP[1] && kp.ok >= KP[0] && kp.ok * 100 >= 90 * kp.n) || lesen.sicher['1'])) { lesen.klein = now; ev.push({ art: 'klein', now }); }
+    const stufe1Neu = ev.some((e) => e.art === 'aufstieg' && String(e.stufe) === '1');
+    if (!nurGross && !lesen.klein && ((kp && kp.n >= KP[1] && kp.ok >= KP[0] && kp.ok * 100 >= 90 * kp.n) || stufe1Neu)) { lesen.klein = now; ev.push({ art: 'klein', now }); }
     /* Ma → ma: erst nach einem Tag mit Wertung (oder einem Aufstieg) NACH dem Tag, an dem `klein` gesetzt wurde, nie im selben Aufruf (4.3) */
-    if (kleinVorher && lesen.klein && !lesen.kleinVoll && SW.schrift.stufenAutomatik.indexOf(String(stufe)) >= 0 && K.tagVon(lesen.klein) < tag && ev.some((e) => e.art === 'wertung' || e.art === 'aufstieg')) {
+    if (!nurGross && kleinVorher && lesen.klein && !lesen.kleinVoll && SW.schrift.stufenAutomatik.indexOf(String(stufe)) >= 0 && K.tagVon(lesen.klein) < tag && ev.some((e) => e.art === 'wertung' || e.art === 'aufstieg')) {
       lesen.kleinVoll = now; ev.push({ art: 'kleinVoll', now });
     }
     return { lesen: kuerze(lesen), ereignisse: ev };
   };
-  /** 6.4: nachweis und kleinProbe behalten je Stufe die 30 jüngsten Tage; teilung, sicher, seit sind davon unabhängig. */
+  /**
+   * Wie viele Kalendertage fehlen heute noch bis zur Mindestzeit der Stufe (4.7 „Lerntempo“)? 0 = die Zeit ist erreicht (oder das Tempo verlangt keine).
+   * Der Starttag ist der Kalendertag der ersten Sitzung der Stufe (lesen.seit[stufe]) und zählt als Tag 1; fehlt der Vermerk, gilt der älteste Tag in nachweis, sonst heute.
+   */
+  K.resttageMindestzeit = function (lesen, stufe, tag, tempo) {
+    const min = K.mindestKalendertage(stufe, tempo);
+    if (!(min > 0)) return 0;
+    const seit = lesen && lesen.seit && lesen.seit[stufe];
+    const nw = (lesen && lesen.nachweis && lesen.nachweis[stufe]) || {};
+    let start = seit ? K.tagVon(seit) : (Object.keys(nw).sort()[0] || tag);
+    // Die Stufe kann nicht vor dem Aufstieg der Stufe davor begonnen haben: ein früheres `seit` (Uhr zeitweise zu früh gestellt) verkürzt die Mindestzeit nicht
+    // (nur gelesen, nichts geändert: das Zusammenführen behält das frühere seit). Ein Aufstieg der Vorstufe in der Zukunft (falsche Uhr) bleibt außer Acht.
+    const vor = STUFEN[sIdx(stufe) - 1];
+    const sVor = vor && lesen && lesen.sicher && lesen.sicher[vor] ? K.tagVon(lesen.sicher[vor]) : '';
+    if (sVor && sVor <= tag && sVor > start) start = sVor;
+    // ein `seit` in der Zukunft (falsche Uhr) ergibt höchstens min − 1 Resttage und wird beim nächsten Buchen auf heute gesetzt (K.verbuche)
+    const vergangen = Math.max(0, tageZwischen(start, tag)) + 1; // Starttag = Tag 1
+    return Math.max(0, min - vergangen);
+  };
+
+  /**
+   * 6.4: nachweis und kleinProbe behalten je Stufe die 60 jüngsten Tage (SCHWELLEN.tage.hoechstensJeStufe); teilung, sicher, seit und wertTage sind davon unabhängig.
+   * Vor dem Kürzen werden die Tage mit Wertung der Stufe in `wertTage` vermerkt: ein Kind im Tempo „langsam“ braucht fünf davon und darf sie nicht durch das Kürzen verlieren
+   * (js/core/merge.js bildet dieselbe Liste als Vereinigung).
+   */
   function kuerze(lesen) {
+    lesen.wertTage = lesen.wertTage || {};
+    Object.keys(lesen.nachweis).forEach((s) => {
+      const tage = K.tageMitWertung(lesen, s);
+      if (tage.length) lesen.wertTage[s] = tage;
+    });
+    if (!Object.keys(lesen.wertTage).length) delete lesen.wertTage;
     Object.keys(lesen.nachweis).forEach((s) => loeschAlt(lesen.nachweis[s], SW.tage.hoechstensJeStufe));
     loeschAlt(lesen.kleinProbe, SW.tage.hoechstensJeStufe);
     if (lesen.reakt) loeschAlt(lesen.reakt, SW.reaktion.tageAufbewahren);
@@ -1124,14 +1233,25 @@
     return lesen;
   };
 
-  /** Hinweise für den Elternbereich (4.4 Stufe 0, 4.7): lauter Texte-Schlüssel, die Oberfläche (AP9) formuliert sie. */
-  K.hinweise = function (lesen, now, gebautBis) {
+  /**
+   * Hinweise für den Elternbereich (4.4 Stufe 0, 4.7): lauter Texte-Schlüssel, die Oberfläche (AP9) formuliert sie.
+   * einst: Schrift-Einstellung, tempo: Lerntempo (ohne Angabe die Standards „gross“ und „langsam“), kasten (optional): Karteikasten für die Zusatzbedingung.
+   * `tempoWartet` { stufe, resttage }: Wertungstage und Zusatzbedingung sind erfüllt, nur die Mindestzeit der Stufe fehlt noch (Hinweis nur für Eltern: das Kind merkt davon nichts).
+   */
+  K.hinweise = function (lesen, now, gebautBis, einst, tempo, kasten) {
     const out = [];
+    const TW = K.tempoWerte(tempo);
     const st = K.stufeAngezeigt(lesen, gebautBis);
     const s = st.angezeigt;
     const nOhne = K.sitzungenOhneWertung(lesen, s);
-    if (nOhne >= SW.teilung.elternhinweisNachSitzungen && !(lesen.sicher && lesen.sicher[s])) out.push({ art: 'eltern', stufe: s, sitzungen: nOhne });
-    const A = SW.abklaerung;
+    const wertungstageErreicht = K.tageMitWertung(lesen, s).length >= K.tageFuerAufstieg(s, tempo);
+    // „keine Wertung in vielen Sitzungen“ meldet sich nur, solange die Wertungstage fehlen: wartet die Stufe nur noch auf die Mindestzeit, ist alles in Ordnung
+    if (nOhne >= TW.teilung.elternhinweisNachSitzungen && !(lesen.sicher && lesen.sicher[s]) && !wertungstageErreicht) out.push({ art: 'eltern', stufe: s, sitzungen: nOhne });
+    if (!(lesen.sicher && lesen.sicher[s]) && lesen.seit && lesen.seit[s] && wertungstageErreicht) {
+      const rest = K.resttageMindestzeit(lesen, s, K.tagVon(now), tempo);
+      if (rest > 0 && (!kasten || K.zusatzBedingung(s, kasten, einst, tempo).ok)) out.push({ art: 'tempoWartet', stufe: s, resttage: rest });
+    }
+    const A = Object.assign({}, SW.abklaerung, TW.abklaerung);
     if (s === A.stufe && lesen.seit && lesen.seit[A.stufe] && !(lesen.sicher && lesen.sicher[A.stufe])) {
       const wochen = (now - lesen.seit[A.stufe]) / (7 * TAG_MS);
       let sitz = 0;
@@ -1140,7 +1260,7 @@
       if (wochen >= A.wochenVon && sitz >= A.mindestSitzungen) out.push({ art: 'abklaerung', stufe: A.stufe, wochen: Math.floor(wochen), sitzungen: sitz });
     }
     if (st.ueberGebaut) out.push({ art: 'checkUeberGebaut', berechnet: st.berechnet, angezeigt: st.angezeigt });
-    if (sIdx(s) >= sIdx(SW.schrift.buchAb) && !lesen.klein) out.push({ art: 'kleinFehlt', stufe: s });
+    if (K.schriftEinst(einst) !== 'gross' && sIdx(s) >= sIdx(SW.schrift.buchAb) && !lesen.klein) out.push({ art: 'kleinFehlt', stufe: s }); // bei „nur Großbuchstaben“ gibt es den Hinweis nicht
     if (sIdx(s) >= sIdx('5a')) {
       const t = (lesen.nachweis && lesen.nachweis[s]) || {};
       const tandem = Object.keys(t).some((tag) => Object.keys(t[tag]).some((w) => t[tag][w].tn > 0));
@@ -1163,15 +1283,19 @@
     const q = tage.map(quote).filter((x) => x !== null).slice(-SW.abstieg.wiederholungenInFolge);
     return q.length === SW.abstieg.wiederholungenInFolge && q.every((x) => x < SW.abstieg.auffrischNachWiederholungenUnter);
   };
-  /** Darf an diesem Tag noch eine Sitzung angeboten werden? Höchstens zwei je Gerät (4.9). */
-  K.darfSitzung = (lesen, tag, schreiber) => {
+  /** Wie viele Sitzungen sind an diesem Tag auf diesem Gerät schon gebucht? (lesen.tage[tag][schreiber]; alle Tabs desselben Geräts zählen zusammen.) */
+  K.sitzungenHeute = (lesen, tag, schreiber) => {
     const t = (lesen && lesen.tage && lesen.tage[tag]) || {};
     const s = String(schreiber);
     const pre = s.indexOf('.') >= 0 ? s.slice(0, s.lastIndexOf('.') + 1) : null; // „<Geräte-Id>.“: alle Tabs desselben Geräts zählen zusammen
     let n = t[s] || 0;
     if (pre) Object.keys(t).forEach((k) => { if (k !== s && k.indexOf(pre) === 0) n += t[k] || 0; });
-    return n < SW.sitzung.sitzungenProTagAngeboten;
+    return n;
   };
+  /** Ist die nächste Sitzung die erste dieses Kalendertags auf diesem Gerät? Nur sie darf im Tempo „langsam“ Neues einführen. */
+  K.ersteSitzungHeute = (lesen, tag, schreiber) => K.sitzungenHeute(lesen, tag, schreiber) === 0;
+  /** Darf an diesem Tag noch eine Sitzung angeboten werden? Höchstens zwei je Gerät (4.9). */
+  K.darfSitzung = (lesen, tag, schreiber) => K.sitzungenHeute(lesen, tag, schreiber) < SW.sitzung.sitzungenProTagAngeboten;
 
   /** Wahrscheinlichkeit, bei lauter Zufallsantworten (Wahrscheinlichkeit p je Aufgabe) mit n Prüfaufgaben die 90-%-Bedingung zu erfüllen: exakt (Binomial). */
   K.ratenWahrscheinlichkeit = function (n, p, quote) {
@@ -1228,6 +1352,9 @@
    * und die Liste der in dieser Sitzung neu eingeführten.
    * opts.fibel (E5, 6.4): Grapheme, die in der Schul-Fibel schon dran waren; sie werden innerhalb desselben Schritts bevorzugt. Die Regeln der
    * Stufen (nur Grapheme der Stufe, Schritte der Reihenfolge, höchstens zwei) bleiben unverändert.
+   * opts.tempo (4.7 „Lerntempo“): im Tempo „langsam“ höchstens EIN neues Element, nur in der ersten Sitzung des Kalendertags (opts.erste, ohne Angabe: ja), und die schon
+   * gesehenen Elemente müssen im Karteikasten mindestens in Fach 2 liegen (TW.torFach; in Stufe 1 stattdessen Wertungstage, siehe `wertungsTor`); im Tempo „normal“ höchstens zwei, jede Sitzung, Fach 1.
+   * opts.lesenWertung, opts.tag: lesen und heutiger Kalendertag für das Wertungs-Tor der Stufe 1 (ohne sie gilt das Fach-Tor).
    */
   K.neueElemente = function (stufe, kasten, opts) {
     const i = sIdx(stufe);
@@ -1237,19 +1364,29 @@
     const neuHier = jetzt.filter((g) => vorher.indexOf(g) < 0);
     const gesehen = gesehene(kasten);
     let ungesehen = FOLGE.filter((g) => neuHier.indexOf(g) >= 0 && !gesehen.has(g));
-    const maxNeu = SW.sitzung.maxNeueElemente;
+    const TW = K.tempoWerte(opts && opts.tempo);
+    const erste = !opts || opts.erste === undefined || !!opts.erste;
+    const maxNeu = TW.neueNurErsteSitzung && !erste ? 0 : TW.maxNeueElemente;
     if (fibel.length && ungesehen.length) {
       const schritt = SCHRITT[ungesehen[0]];
       const imSchritt = ungesehen.filter((g) => SCHRITT[g] === schritt);
       ungesehen = imSchritt.filter((g) => fibel.indexOf(g) >= 0).concat(imSchritt.filter((g) => fibel.indexOf(g) < 0), ungesehen.filter((g) => SCHRITT[g] !== schritt));
     }
-    // Ein neues Graphem kommt erst, wenn die schon gesehenen dieser Stufe sicher sind (4.3): mindestens ein Item mit ihm zuletzt richtig (Fach ab 1)
-    const sicherG = (g) => Object.keys(kasten || {}).some((k) => { const e = kasten[k], it = e && e.b >= 1 && H.item(k); return !!it && flach(it).indexOf(g) >= 0; });
-    const wacker = neuHier.filter((g) => gesehen.has(g)).every(sicherG);
+    // Ein neues Graphem kommt erst, wenn die schon gesehenen dieser Stufe sicher sind (4.3): mindestens ein Item mit ihm zuletzt richtig (Fach ab TW.torFach: im Tempo
+    // „normal“ Fach 1, im Tempo „langsam“ Fach 2, also an einem späteren Tag wiederholt richtig)
+    const sicherG = (g) => Object.keys(kasten || {}).some((k) => { const e = kasten[k], it = e && e.b >= TW.torFach && H.item(k); return !!it && flach(it).indexOf(g) >= 0; });
+    // Stufe 1 im Tempo „langsam“: Dort stehen anfangs ein bis drei Buchstaben für zwölf Prüfaufgaben je Sitzung zur Verfügung, und jeder Fehler wirft das Fach auf 0 zurück
+    // (kastenSchritt): ein Kind, das jede Aufgabe fast immer kann, käme mit dem Fach-Tor kaum voran. Stattdessen gilt: der nächste Buchstabe kommt erst, wenn es an
+    // mindestens so vielen früheren Tagen eine Wertung (mindestens 90 % richtig) gab, wie schon Buchstaben eingeführt sind. So bleibt es bei einem neuen Buchstaben je Tag und
+    // frühestens am Tag nach einem sicheren Tag; der Aufstieg verlangt ohnehin Wertungstage (K.tageMitWertung).
+    const wertungsTor = String(stufe) === '1' && TW.torFach > 1 && !!(opts && opts.lesenWertung && opts.tag);
+    const wacker = wertungsTor
+      ? neuHier.filter((g) => gesehen.has(g)).length <= K.tageMitWertung(opts.lesenWertung, '1').filter((d) => d < opts.tag).length
+      : neuHier.filter((g) => gesehen.has(g)).every(sicherG);
     // Lehrreihe Stufe 3 (4.4 „Material“): s i erst, wenn ma mo la lo gesichert sind, e u erst, wenn sa so si mi li gesichert sind (K.lehrreiheOffen,
     // für jedes Graphem einzeln); bei Stufenteilung (T1/T2) steht nur ma mo bzw. ma mo la lo im Material: dort kommt nichts Neues dazu
     const teilung3 = String(stufe) === '3' && !!(opts && (opts.z === 1 || opts.z === 2));
-    const lehrOffen = (g) => String(stufe) !== '3' || K.lehrreiheOffen(g, kasten, opts && opts.lesen);
+    const lehrOffen = (g) => String(stufe) !== '3' || K.lehrreiheOffen(g, kasten, opts && opts.lesen, opts && opts.tempo);
     // Schritte der Reihenfolge einhalten (4.3): nur aus dem Schritt des ersten ungesehenen Graphems, höchstens zwei. Ist von s und i erst eines
     // gesehen, kommt nur das fehlende – e und u (nächster Schritt) nie in derselben Sitzung.
     const schritt0 = ungesehen.length ? SCHRITT[ungesehen[0]] : null;
@@ -1260,24 +1397,30 @@
 
   /**
    * Lehrreihe der Stufe 3 (4.4 Material: „ma mo la lo, dann sa so si mi li, dann die Silben mit e und u“): Darf das Graphem g (s, i, e oder u) jetzt neu
-   * eingeführt werden? Ja, wenn alle Silben des vorigen Schritts der Lehrreihe (D.schritte['3']) gesichert sind: im Karteikasten Fach ab 1 (zuletzt ohne Hilfe
-   * richtig). Nur für den ersten Übergang (ma mo la lo → s i) reicht auch ein Tag mit Wertung in Stufe 3 (lesen): der lässt sich allein mit ma mo la lo
+   * eingeführt werden? Ja, wenn alle Silben des vorigen Schritts der Lehrreihe (D.schritte['3']) gesichert sind: im Karteikasten Fach ab TW.torFach (Tempo „normal“
+   * Fach 1: zuletzt ohne Hilfe richtig; Tempo „langsam“ Fach 2: an einem späteren Tag wiederholt richtig). Nur für den ersten Übergang (ma mo la lo → s i) reicht auch ein Tag mit Wertung in Stufe 3 (lesen): der lässt sich allein mit ma mo la lo
    * erreichen und sagt darum nichts über sa so si mi li – für e u zählt nur der Karteikasten. Silben ohne freigegebene Aufnahme („nur Tandem“)
    * blockieren nicht. Andere Grapheme: ja.
    */
-  K.lehrreiheOffen = function (g, kasten, lesen) {
+  K.lehrreiheOffen = function (g, kasten, lesen, tempo) {
     const schritte = D.schritte['3'];
     const j = schritte.findIndex((l) => l.some((t) => zerlege(t).indexOf(g) >= 0));
     if (j < 1) return true;
     if (j === 1 && lesen && K.tageMitWertung(lesen, '3').length) return true;
-    return schritte[j - 1].filter((t) => alleinSpielbar('s:' + t)).every((t) => fachAb(kasten || {}, 's:' + t, 1));
+    return schritte[j - 1].filter((t) => alleinSpielbar('s:' + t)).every((t) => fachAb(kasten || {}, 's:' + t, K.tempoWerte(tempo).torFach));
   };
 
-  /** Ziele auf zugelassene Grapheme beschränken (nie weniger als zwei Items; sonst unverändert). */
-  function beschraenke(liste, zugelassen) {
+  /**
+   * Ziele auf zugelassene Grapheme beschränken (nie weniger als zwei Items; sonst unverändert). In Stufe 1 genügt EIN Item (`mindest` = 1): dort ist ein Item ein
+   * Buchstabe, und im Tempo „langsam“ ist am ersten Tag nur M zugelassen. Ein Rückfall auf die ganze Liste würde A, L, O als Ziel zeigen, bevor sie eingeführt sind
+   * (das Tor „ein Neues je Tag, Fach 2“ bliebe wirkungslos). Ablenker dürfen noch nicht eingeführte Buchstaben sein, Ziele nie.
+   */
+  function beschraenke(liste, zugelassen, mindest) {
     const ok = liste.filter((it) => flach(it).every((g) => zugelassen.indexOf(g) >= 0));
-    return ok.length >= 2 ? ok : liste;
+    return ok.length >= (mindest || 2) ? ok : liste;
   }
+  /** Mindestzahl der Ziele nach `beschraenke`: Stufe 1 einer (ein Buchstabe), sonst zwei. */
+  const mindestZiele = (stufe) => (String(stufe) === '1' ? 1 : 2);
 
   /** Aufteilung der Prüfaufgaben einer Stufe auf die Übungen (ab Stufe 3 mindestens 60 % Leseaufgaben, 4.7). */
   K.pruefMix = function (stufe, anzahl, z, kasten) {
@@ -1382,7 +1525,7 @@
       const nimm = (uebung, items, extra) => { for (const it of items) { if (eintraege.length - vorher >= max) break; if (it && neu(f.art, uebung, it, extra)) { /* weiter */ } } };
       if (f.art === 'V') {
         const u = sIdx(stufe) >= sIdx('3') ? 'U5' : 'U4';
-        const liste = beschraenke(ziele(stufe, u, z, kasten), ne.zugelassen).filter(zwei);
+        const liste = beschraenke(ziele(stufe, u, z, kasten), ne.zugelassen, mindestZiele(stufe)).filter(zwei);
         const vok = {};
         Object.keys(f.paare || {}).forEach((p) => p.split('|').forEach((v) => { vok[v] = (vok[v] || 0) + f.paare[p]; }));
         const nachMit = {};
@@ -1403,8 +1546,8 @@
         if (!gr.every((g) => ne.zugelassen.indexOf(g) >= 0)) return;
         gr.forEach((g, i) => { const it = H.item('g:' + g); if (it) nimm('U2', [it], { bevorzugt: gr[1 - i], poolStufe: poolFuer(it), schrift: 'klein' }); });
       } else if (f.art === 'D') {
-        const l6 = beschraenke(ziele(stufe, 'U6', z, kasten), ne.zugelassen).filter(vk);
-        const l10 = beschraenke(ziele(stufe, 'U10', z, kasten), ne.zugelassen).filter(vk);
+        const l6 = beschraenke(ziele(stufe, 'U6', z, kasten), ne.zugelassen, mindestZiele(stufe)).filter(vk);
+        const l10 = beschraenke(ziele(stufe, 'U10', z, kasten), ne.zugelassen, mindestZiele(stufe)).filter(vk);
         const m6 = vorn(mische(rR, l6)), m10 = mische(rR, l10);
         nimm('U6', m6.slice(0, 2));
         nimm('U10', m10.filter((it) => !m6.slice(0, 2).some((x) => x.key === it.key)).slice(0, 1));
@@ -1412,7 +1555,7 @@
         const quelle = String(stufe) === '4b' ? '4a' : stufe; // VK-Silben haben bis AP10 keine gedehnte Verbindung: zurück zu den KV-Silben
         const alle = ziele(quelle, 'U3', 0, kasten);
         const t1 = D.T1T2Keys[quelle] && D.T1T2Keys[quelle].T1 ? new Set(D.T1T2Keys[quelle].T1) : null;
-        let l3 = beschraenke(alle, ne.zugelassen);
+        let l3 = beschraenke(alle, ne.zugelassen, mindestZiele(stufe));
         if (t1 && l3.some((it) => t1.has(it.key))) l3 = l3.filter((it) => t1.has(it.key)); // Teilmenge T1 vorziehen
         const m3 = vorn(mische(rR, l3));
         nimm('U3', m3.slice(0, 1));
@@ -1428,7 +1571,7 @@
 
   /**
    * Sitzungsplan (allein), 4.9.
-   *   zust: { lesen, kasten, now, tag, schreiber }   opts: { rnd, quote (Quote ohne Hilfe, optional), nurMitClip (Standard: an in den Stufen mit Aufnahme-Pflicht), gebautBis, schriftEinst, stufe (erzwingen), fibel (E5: Grapheme der Schul-Fibel) }
+   *   zust: { lesen, kasten, now, tag, schreiber }   opts: { rnd, quote (Quote ohne Hilfe, optional), nurMitClip (Standard: an in den Stufen mit Aufnahme-Pflicht), gebautBis, schriftEinst, tempo ('langsam' | 'normal'), ersteSitzung (erzwingt „erste Sitzung des Tages“), stufe (erzwingen), fibel (E5: Grapheme der Schul-Fibel) }
    * Ergebnis: { stufe, z, modus:'allein', eintraege: [ { phase, rolle, uebung, aufgabe, pruef, lese } ], pruefAnzahl, neueGrapheme, sekunden, … }
    * Prüfaufgaben der Stufe stehen früh in der Phase „Neues“. Die Quoten-Steuerung ändert nur, was um sie herum liegt.
    */
@@ -1444,8 +1587,11 @@
     const S = SW.sitzung;
     // getrennte Zufallsströme: die Prüfaufgaben hängen nicht davon ab, was um sie herum geplant wird (Quoten-Steuerung ändert sie nie)
     const rP = teilRng(rnd), rF = teilRng(rnd), rQ = teilRng(rnd), rR = teilRng(rnd); // rR: nur die Fehlerreaktion (4.6), eigener Strom wie rQ
-    const ne = K.neueElemente(stufe, kasten, { fibel: o.fibel || zust.fibel, lesen, z });
-    const einst = o.schriftEinst;
+    const tempo = K.tempoEinst(o.tempo);
+    // Neues führt im Tempo „langsam“ nur die erste Sitzung des Kalendertags auf diesem Gerät ein (o.ersteSitzung erzwingt den Wert, sonst aus lesen.tage)
+    const erste = o.ersteSitzung !== undefined ? !!o.ersteSitzung : (zust.tag && zust.schreiber !== undefined ? K.ersteSitzungHeute(lesen, zust.tag, zust.schreiber) : true);
+    const ne = K.neueElemente(stufe, kasten, { fibel: o.fibel || zust.fibel, lesen, z, tempo, erste, lesenWertung: lesen, tag: zust.tag || K.tagVon(now) });
+    const einst = K.schriftEinst(o.schriftEinst);
     const grund = { z, kasten, lesen, schriftEinst: einst, nurMitClip: o.nurMitClip, zugelassen: ne.zugelassen };
     let letzte = null;
     const benutzt = {};
@@ -1464,9 +1610,10 @@
       if (leseAn.length) reihe.push(leseAn.shift());
       if (bauAn.length) reihe.push(bauAn.shift());
     }
-    // Stufe 1: jedes Graphem groß und klein (Zusatzbedingung): zuerst ein fester Durchgang
+    // Stufe 1: jedes Graphem groß und klein (Zusatzbedingung): zuerst ein fester Durchgang; bei „nur Großbuchstaben“ nur die Großform
     const lauteDurchgang = [];
-    if (String(stufe) === '1') beschraenke(ziele('1', 'U2', z), ne.zugelassen).forEach((it) => ['gross', 'klein'].forEach((s) => lauteDurchgang.push({ it, s })));
+    const formen = einst === 'gross' ? ['gross'] : ['gross', 'klein'];
+    if (String(stufe) === '1') beschraenke(ziele('1', 'U2', z), ne.zugelassen, 1).forEach((it) => formen.forEach((s) => lauteDurchgang.push({ it, s })));
     let lauteReste = mische(rP, lauteDurchgang);
     const naechsterLaut = () => {
       let j = lauteReste.findIndex((e) => e.it.key !== letzte);
@@ -1498,7 +1645,7 @@
       for (let versuch = 0; versuch < 8 && !a; versuch++) {
         let liste = ziele(stufe, u, z, kasten);
         if (!liste.length) break;
-        liste = blockListe(beschraenke(liste, ne.zugelassen), idx);
+        liste = blockListe(beschraenke(liste, ne.zugelassen, mindestZiele(stufe)), idx);
         let zi, schr;
         if (u === 'U2' && lauteDurchgang.length) { const e = naechsterLaut(); zi = e.it; schr = e.s; }
         else zi = waehleZiel(rP, liste, letzte, benutzt);
@@ -1515,7 +1662,7 @@
     // zwölf Prüfaufgaben und der Ausklang liegen weiter vor der Grenze (die Modelle zählen beim Platz mit, siehe `block`). Ziel nie dasselbe wie das der Nachbarn.
     const eingeflochten = [];
     if (String(stufe) === '2' && D.STUFEN_INFO[stufe].uebungen.indexOf('U3') >= 0) {
-      const l3 = beschraenke(ziele(stufe, 'U3', z, kasten), ne.zugelassen);
+      const l3 = beschraenke(ziele(stufe, 'U3', z, kasten), ne.zugelassen, mindestZiele(stufe));
       const pe = eintraege.filter((e) => e.rolle === 'pruef');
       let vorigeM = null;
       S.modellStufe2.vor.forEach((vor) => {
@@ -1539,7 +1686,7 @@
     const fuellAnz = sIdx(stufe) >= sIdx('3') ? 4 : 2;
     for (let i = 0; i < fuellAnz && fuellU.length; i++) {
       const u = fuellU[(i + (modellImAufwaermen && fuellU.length > 1 ? 1 : 0)) % fuellU.length]; // Ü3 steht schon im Aufwärmen: Ü10 beginnt
-      const liste = beschraenke(ziele(stufe, u, z, kasten), ne.zugelassen);
+      const liste = beschraenke(ziele(stufe, u, z, kasten), ne.zugelassen, mindestZiele(stufe));
       if (!liste.length) continue;
       const zi = waehleZiel(rF, liste, letzte, benutzt);
       const a = K.aufgabe(stufe, u, rF, Object.assign({ ziel: zi, pruef: false }, grund));
@@ -1550,7 +1697,7 @@
 
     // Ü7 Silben-Teppich (ohne Wertung): eine Aufgabe in der Phase „Neues“, in den Stufen, deren Übungen sie führen (4a)
     if (D.STUFEN_INFO[stufe].uebungen.indexOf('U7') >= 0) {
-      const liste = beschraenke(ziele(stufe, 'U7', z, kasten), ne.zugelassen);
+      const liste = beschraenke(ziele(stufe, 'U7', z, kasten), ne.zugelassen, mindestZiele(stufe));
       const zi = liste.length ? waehleZiel(rF, liste, letzte, benutzt) : null;
       const a = zi && K.aufgabe(stufe, 'U7', rF, Object.assign({ ziel: zi, pruef: false }, grund));
       if (a) { letzte = a.ziel.key; benutzt[letzte] = (benutzt[letzte] || 0) + 1; eintraege.push({ phase: 'neues', rolle: 'teppich', uebung: 'U7', aufgabe: a, pruef: false, lese: false }); }
@@ -1569,7 +1716,7 @@
       if (!it) return;
       const art = key.charAt(0);
       const u = art === 'g' ? 'U2' : art === 'z' ? 'SB' : (art === 'w' && it.ue9 && spaeter(stufe, '5a')) ? 'U9' : 'U5';
-      const a = K.aufgabe(stufe, u, rF, { ziel: it, pruef: false, poolStufe: poolFuer(it), z: 0, lesen, kasten, nurMitClip: o.nurMitClip, zugelassen: ne.zugelassen }); // Ablenker nur aus eingeführten Graphemen (4.3)
+      const a = K.aufgabe(stufe, u, rF, { ziel: it, pruef: false, poolStufe: poolFuer(it), z: 0, lesen, kasten, nurMitClip: o.nurMitClip, zugelassen: ne.zugelassen, schriftEinst: einst }); // Ablenker nur aus eingeführten Graphemen (4.3)
       if (a) aufw.push({ phase: 'aufwaermen', rolle: 'faellig', uebung: u, aufgabe: a, pruef: false, lese: !!LESEAUF[u] });
     });
     // Auffrisch-Aufgaben einer geschwächten sicheren Stufe an den Anfang der nächsten Sitzungen (4.7); ihre Ergebnisse zählen wieder als Wiederholung
@@ -1577,20 +1724,20 @@
       const alle2 = stufenZiele(s2, 'U5');
       const liste = alle2.filter((it) => it.stufe === s2).length >= 2 ? alle2.filter((it) => it.stufe === s2) : alle2; // Karten, die zu dieser Stufe gehören
       mische(rF, liste).slice(0, 3).forEach((it) => {
-        const a = K.aufgabe(s2, 'U5', rF, { ziel: it, pruef: false, nurMitClip: o.nurMitClip });
+        const a = K.aufgabe(s2, 'U5', rF, { ziel: it, pruef: false, nurMitClip: o.nurMitClip, schriftEinst: einst });
         if (a) aufw.unshift({ phase: 'aufwaermen', rolle: 'auffrisch', uebung: 'U5', aufgabe: Object.assign(a, { stufe, poolStufe: s2 }), pruef: false, lese: true });
       });
     });
     // Kleinschrift (4.3 Kriterium 3): 9 von 10 Ü2 mit Kleinbuchstaben an einem Tag. Reserviert, damit die zehn an einem Tag mit zwei Sitzungen erreichbar bleiben:
-    // erste Sitzung des Tages fünf, die zweite füllt auf zehn auf (höchstens sechs).
-    if (!lesen.klein && sIdx(stufe) >= sIdx('2')) {
+    // erste Sitzung des Tages fünf, die zweite füllt auf zehn auf (höchstens sechs). Bei „nur Großbuchstaben“ gibt es keine Kleinschrift-Aufgaben.
+    if (!lesen.klein && sIdx(stufe) >= sIdx('2') && einst !== 'gross') {
       const KPn = SW.schrift.klein.ueberpruefungKleinProbe[1], AK = SW.schrift.klein.ueberpruefungAufwaermenAufgaben;
       const tagKP = (lesen.kleinProbe && lesen.kleinProbe[zust.tag || K.tagVon(now)] && lesen.kleinProbe[zust.tag || K.tagVon(now)][zust.schreiber]) || { n: 0 };
       const rest = KPn - tagKP.n;
       const anz = tagKP.n === 0 ? AK[0] : rest > 0 ? Math.min(rest, AK[1]) : Math.max(1, AK[0] - 2);
       let vor = null;
       for (let i = 0; i < anz; i++) {
-        const a = K.aufgabe(stufe, 'U2', rF, { kleinProbe: true, poolStufe: stufe, zugelassen: ne.zugelassen, vermeide: vor ? ['g:' + vor] : [] });
+        const a = K.aufgabe(stufe, 'U2', rF, { kleinProbe: true, poolStufe: stufe, zugelassen: ne.zugelassen, vermeide: vor ? ['g:' + vor] : [], schriftEinst: einst });
         if (!a) continue;
         vor = a.ziel.text;
         aufw.push({ phase: 'aufwaermen', rolle: 'kleinProbe', uebung: 'U2', aufgabe: a, pruef: false, lese: false, reserviert: true });
@@ -1598,7 +1745,7 @@
     }
     // Stufe 3 und höher: ein vorgemachtes Verbinden (Ü3) gehört ins Aufwärmen (4.4), nicht erst hinter die zwölf Prüfaufgaben, die bei langsamem Tempo nie ankommen
     if (sIdx(stufe) >= sIdx('3') && fuellU.indexOf('U3') >= 0) {
-      const l3 = beschraenke(ziele(stufe, 'U3', z, kasten), ne.zugelassen);
+      const l3 = beschraenke(ziele(stufe, 'U3', z, kasten), ne.zugelassen, mindestZiele(stufe));
       const a3 = l3.length && K.aufgabe(stufe, 'U3', rF, Object.assign({ ziel: pick(rF, l3), pruef: false }, grund));
       if (a3) aufw.push({ phase: 'aufwaermen', rolle: 'modell', uebung: 'U3', aufgabe: a3, pruef: false, lese: false });
     }
@@ -1606,7 +1753,7 @@
     const robo = mische(rF, D.bild1b.filter((b) => b.bild));
     for (let i = 0; i < k1; i++) {
       const zi = robo[i];
-      const a = K.aufgabe(stufe, 'U11', rF, { ziel: zi, pruef: false });
+      const a = K.aufgabe(stufe, 'U11', rF, { ziel: zi, pruef: false, schriftEinst: einst });
       if (a) aufw.push({ phase: 'aufwaermen', rolle: 'roboter', uebung: 'U11', aufgabe: a, pruef: false, lese: false });
     }
 
@@ -1626,7 +1773,7 @@
       if (liste.filter((x) => ausGenommen.indexOf(x.key) < 0).length) liste = liste.filter((x) => ausGenommen.indexOf(x.key) < 0);
       const zi = pick(rF, liste);
       ausGenommen.push(zi.key);
-      const a = K.aufgabe(stufe, ausU, rF, { ziel: zi, pruef: false, poolStufe: String(stufe) === '1' ? '1' : poolFuer(zi), lesen, nurMitClip: o.nurMitClip, zugelassen: ne.zugelassen });
+      const a = K.aufgabe(stufe, ausU, rF, { ziel: zi, pruef: false, poolStufe: String(stufe) === '1' ? '1' : poolFuer(zi), lesen, nurMitClip: o.nurMitClip, zugelassen: ne.zugelassen, schriftEinst: einst });
       if (a) aus.push({ phase: 'ausklang', rolle: 'sicher', uebung: ausU, aufgabe: a, pruef: false, lese: false });
     }
 
@@ -1638,13 +1785,13 @@
         for (let i = 0; i < 2; i++) {
           const key = sicherKeys[i];
           const it = key && H.item(key);
-          const a = it && K.aufgabe(stufe, 'U5', rF, { ziel: it, pruef: false, poolStufe: poolFuer(it), nurMitClip: o.nurMitClip });
+          const a = it && K.aufgabe(stufe, 'U5', rF, { ziel: it, pruef: false, poolStufe: poolFuer(it), nurMitClip: o.nurMitClip, schriftEinst: einst });
           if (a) aufw.push({ phase: 'aufwaermen', rolle: 'sicher', uebung: 'U5', aufgabe: a, pruef: false, lese: true });
         }
       } else if (o.quote > S.quoteMischtNeueKartenUeber) {
         // mehr Neues: zwei zusätzliche Aufgaben mit Material der Stufe, das im Karteikasten noch fehlt (ohne Wertung, nach den Prüfaufgaben)
         const u = fuellU.length ? fuellU[0] : D.STUFEN_INFO[stufe].pruef[0];
-        const alleZ = beschraenke(ziele(stufe, u, z, kasten), ne.zugelassen);
+        const alleZ = beschraenke(ziele(stufe, u, z, kasten), ne.zugelassen, mindestZiele(stufe));
         const unbekannt = alleZ.filter((it) => !kasten[it.key]);
         for (let i = 0; i < 2 && alleZ.length; i++) {
           const zi = waehleZiel(rQ, unbekannt.length ? unbekannt : alleZ, mehrNeu.length ? mehrNeu[mehrNeu.length - 1].aufgabe.ziel.key : letzte, benutzt);
@@ -1675,7 +1822,9 @@
     const alle = warm.concat(block, fuell, aus);
     // nie dasselbe Item zweimal direkt hintereinander (an den Nahtstellen der Phasen): die Aufgabe ohne Wertung entfällt, Reserviertes (Kleinschrift) zuletzt
     const schutz = (e) => (e.pruef ? 3 : e.phase === 'ausklang' ? 2 : e.reserviert || e.eingeflochten || e.rolle === 'reaktion' ? 1 : 0);
-    for (let changed = true; changed;) {
+    // (Ausnahme: Stufe 1 am ersten Tag im Tempo „langsam“ kennt nur ein Ziel, M; dort ist dasselbe Item hintereinander unvermeidlich und der Ausklang bleibt)
+    const einzigesZiel = String(stufe) === '1' && ne.zugelassen.length < 2;
+    for (let changed = !einzigesZiel; changed;) {
       changed = false;
       for (let i = 1; i < alle.length; i++) {
         if (alle[i].aufgabe.ziel.key !== alle[i - 1].aufgabe.ziel.key) continue;
@@ -1686,7 +1835,7 @@
     }
     alle.forEach((e, i) => { e.nr = i; });
     return {
-      stufe, z, modus: 'allein', angezeigt: st, eintraege: alle, neueGrapheme: ne.neu,
+      stufe, z, modus: 'allein', angezeigt: st, eintraege: alle, neueGrapheme: ne.neu, schriftEinst: einst, tempo, ersteSitzung: erste,
       reaktion: reakt.info,
       pruefAnzahl: pflicht.length, leseAnteil: pflicht.length ? pflicht.filter((e) => e.lese).length / pflicht.length : 0,
       sekunden: alle.reduce((s, e) => s + e.aufgabe.sekunden, 0), ersatzLese: pm.ersatz,
@@ -1717,7 +1866,7 @@
     if (!e || !it) return plan;
     // Je Item und Sitzung höchstens ein Zwilling (kein Zwilling eines Zwillings): sonst kehrt ein schwieriges Item bis zum Ende der Sitzung zurück
     if (e.rolle === 'zwilling' || plan.eintraege.some((x) => x.rolle === 'zwilling' && x.aufgabe.ziel.key === r.key)) return plan;
-    const a = K.aufgabe(e.aufgabe.stufe, e.uebung, rnd, { ziel: it, pruef: false, poolStufe: e.aufgabe.poolStufe });
+    const a = K.aufgabe(e.aufgabe.stufe, e.uebung, rnd, { ziel: it, pruef: false, poolStufe: e.aufgabe.poolStufe, schriftEinst: plan.schriftEinst });
     if (!a) return plan;
     const luecke = SW.hilfe.zwillingsaufgabeNachAufgaben;
     const pos = Math.min(plan.eintraege.length, idx + 1 + luecke[0] + Math.floor(rnd() * (luecke[1] - luecke[0] + 1)));
@@ -1740,39 +1889,46 @@
     const sicher = ziele(plan.stufe === '1' ? '1' : STUFEN[Math.min(sIdx(plan.stufe), 2)], plan.stufe === '1' ? 'U2' : 'U4', 0);
     const zi = pick(rnd, sicher);
     const u = plan.stufe === '1' ? 'U2' : 'U4';
-    return K.aufgabe(plan.stufe === '1' ? '1' : STUFEN[Math.min(sIdx(plan.stufe), 2)], u, rnd, { ziel: zi, pruef: false });
+    return K.aufgabe(plan.stufe === '1' ? '1' : STUFEN[Math.min(sIdx(plan.stufe), 2)], u, rnd, { ziel: zi, pruef: false, schriftEinst: plan.schriftEinst });
   };
 
   /**
    * Tandem-Sitzung (4.8): 15 Items, davon mindestens 12 der aktuellen Stufe, keine Auswahlaufgaben.
-   * Stufe 1: jedes Item mit Schriftform (`schrift`: 'gross' | 'klein'), alle Grapheme in beiden Formen, nie dasselbe Graphem zweimal direkt hintereinander.
+   * Stufe 1: jedes Item mit Schriftform (`schrift`: 'gross' | 'klein'), alle Grapheme in beiden Formen (bei „nur Großbuchstaben“, opts.schriftEinst, nur groß),
+   * nie dasselbe Graphem zweimal direkt hintereinander.
    * Stufe 9: Wörter, die an diesem Tag schon im Tandem dran waren, kommen nur vor, wenn sonst zu wenige bleiben (4.4: verschiedene Wörter).
    * opts.fibel: wie bei sitzungsplan (E5).
    */
   K.tandemPlan = function (zust, opts) {
     const o = opts || {};
     const rnd = o.rnd || K.rng(2);
+    const einst = K.schriftEinst(o.schriftEinst);
     const lesen = zust.lesen || K.leerLesen();
     const kasten = zust.kasten || {};
     const stufe = o.stufe || K.stufeAngezeigt(lesen, o.gebautBis).angezeigt;
     const z = K.teilungsZustand(lesen, stufe);
     const S = SW.sitzung;
     const aktuell = K.stufenItems(stufe, z, kasten);
-    const ne = K.neueElemente(stufe, kasten, { fibel: o.fibel || zust.fibel });
-    let pool = beschraenke(aktuell, ne.zugelassen);
+    const tempo = K.tempoEinst(o.tempo);
+    const erste = o.ersteSitzung !== undefined ? !!o.ersteSitzung : (zust.tag && zust.schreiber !== undefined ? K.ersteSitzungHeute(lesen, zust.tag, zust.schreiber) : true);
+    const ne = K.neueElemente(stufe, kasten, { fibel: o.fibel || zust.fibel, tempo, erste, lesenWertung: lesen, tag: zust.tag || K.tagVon(zust.now || 0) });
+    let pool = beschraenke(aktuell, ne.zugelassen, mindestZiele(stufe));
     const heute = K.tagVon(zust.now || 0);
     const heute9 = (it) => !!(kasten[it.key] && kasten[it.key].t && K.tagVon(kasten[it.key].t) === heute);
     if (String(stufe) === '9') {
       const frisch = pool.filter((it) => !heute9(it));
       if (frisch.length >= S.tandemItems) pool = frisch;
     }
-    const anzahl = S.tandemItems;
+    // Stufe 1 mit nur EINEM eingeführten Buchstaben (Tempo „langsam“, erster Tag): fünfzehn gleiche Karten wären nur Wiederholung; es genügen wenige (S.tandemItemsEinBuchstabe)
+    const einBuchstabe = String(stufe) === '1' && pool.length < 2;
+    const anzahl = einBuchstabe ? Math.min(S.tandemItems, S.tandemItemsEinBuchstabe) : S.tandemItems;
     const items = [];
     const benutzt = {};
     let letzte = null;
-    // Stufe 1: feste Folge aller Grapheme in beiden Schriftformen
+    // Stufe 1: feste Folge aller Grapheme in beiden Schriftformen (bei „nur Großbuchstaben“ nur groß)
     const lauteFolge = [];
-    if (String(stufe) === '1') pool.forEach((it) => ['gross', 'klein'].forEach((sf) => lauteFolge.push({ it, sf })));
+    const formenT = einst === 'gross' ? ['gross'] : ['gross', 'klein'];
+    if (String(stufe) === '1') pool.forEach((it) => formenT.forEach((sf) => lauteFolge.push({ it, sf })));
     let lauteReste = mische(rnd, lauteFolge);
     const naechsterLaut = () => {
       let j = lauteReste.findIndex((e) => e.it.key !== letzte);
@@ -1780,7 +1936,7 @@
       return lauteReste.splice(Math.max(0, j), 1)[0];
     };
     for (let i = 0; i < anzahl; i++) {
-      const lst = pool.length >= 2 ? pool : aktuell;
+      const lst = pool.length >= mindestZiele(stufe) ? pool : aktuell;
       let zi, sf = null;
       if (lauteFolge.length) { const e = naechsterLaut(); zi = e.it; sf = e.sf; }
       else if (i >= S.tandemAusAktuellerStufe) {
@@ -1794,7 +1950,7 @@
       items.push(e);
     }
     return {
-      stufe, z, modus: 'tandem', items, anzahl: items.length, ausAktuellerStufe: items.filter((x) => x.aktuelleStufe).length,
+      stufe, z, modus: 'tandem', items, anzahl: items.length, schriftEinst: einst, tempo, ersteSitzung: erste, ausAktuellerStufe: items.filter((x) => x.aktuelleStufe).length,
       knopfVerzoegerungMs: SW.tandem.knopfVerzoegerungMs, auswahlAufgaben: 0,
     };
   };

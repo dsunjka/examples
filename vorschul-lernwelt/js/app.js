@@ -2149,6 +2149,59 @@
      Texte: js/data/lesen-daten.js (LT.lesenDaten).
      ------------------------------------------------------------------ */
   const lesenUi = { i: 0, upper: true, sound: false, fit: null, hoer: false, stufe: '' }; // stufe: Kennung der Lese-Treppe (AP6); '' = noch nicht gewählt, dann die angezeigte Stufe des Kindes
+
+  /**
+   * Einstellungen der Lese-Treppe im Elternbereich (Karte „Flos Lese-Treppe für Ihr Kind“): eine Auswahlliste je Eintrag, gespeichert über die Profil-Einstellungen
+   * (P.setSetting, wandert mit dem Konto). Weitere Felder werden hier als weiterer Eintrag ergänzt (derzeit Schrift und Tempo).
+   * Eintrag: { key (Schlüssel in settings), label, aktuell() → gültiger Wert, optionen: [[wert, text]], hilfe (Satz darunter, Text oder Funktion → Text) }
+   */
+  const lesenEinstellungen = [
+    {
+      key: 'lesenSchrift',
+      label: 'Schrift',
+      aktuell: () => { const K = LT.leseTreppe && LT.leseTreppe.kern; const e = K ? K.schriftEinst((P.settings() || {}).lesenSchrift) : 'gross'; return e; },
+      optionen: [['gross', 'Nur Großbuchstaben (Standard)'], ['auto', 'Automatisch: später auch kleine Buchstaben']],
+      hilfe: 'Ihr Kind geht noch nicht zur Schule und kennt nur Großbuchstaben in Druckschrift. Standard ist deshalb: Alles, was es in der Lese-Treppe sieht, steht in GROSSBUCHSTABEN (MA, OMA, LAMA), in allen Stufen. „Automatisch“ ist für später vorbereitet: Dann kommen kleine Buchstaben wie in der Fibel dazu, zuerst „Ma“, dann „ma“.',
+    },
+    {
+      key: 'lesenTempo',
+      label: 'Tempo',
+      aktuell: () => { const K = LT.leseTreppe && LT.leseTreppe.kern; return K ? K.tempoEinst((P.settings() || {}).lesenTempo) : 'langsam'; },
+      optionen: [['langsam', 'Langsam (Standard)'], ['normal', 'Normal']],
+      hilfe: () => (LT.lesenDaten && LT.lesenDaten.treppe && LT.lesenDaten.treppe.tempoHilfe) || '',
+    },
+  ];
+  /** Elternhinweise der Lese-Treppe (Kern: K.hinweise), derzeit „Stufe wird noch gefestigt“ (tempoWartet). Das Kind sieht davon nichts. Leere Liste → kein Block. */
+  function lesenHinweisZeilen() {
+    const K = LT.leseTreppe && LT.leseTreppe.kern, D = LT.lesenDaten;
+    if (!K || !D || !D.treppe || !D.treppe.tempoWartet) return [];
+    const stufen = LT.leseTreppe.lesekarten && LT.leseTreppe.lesekarten.stufenName;
+    let hin = [];
+    const alt = K.freigabe;
+    try {
+      const st = P.settings() || {};
+      // mit derselben Freigabe wie im Spiel (Hörprobe): was dort „nur Tandem“ ist, blockiert den Aufstieg nicht und darf den Hinweis nicht verhindern
+      const UIk = LT.leseTreppe.ui;
+      if (UIk && UIk.spielbar) K.freigabe = (key, art) => UIk.spielbar(key, art);
+      hin = K.hinweise(P.lesen(), Date.now(), K.GEBAUT_BIS, st.lesenSchrift, st.lesenTempo, P.items('lesetreppe'));
+    } catch (e) { hin = []; } finally { K.freigabe = alt; }
+    return hin.filter((h) => h.art === 'tempoWartet').map((h) => {
+      const t = h.resttage === 1 ? D.treppe.tempoWartet.eins : D.treppe.tempoWartet.mehr;
+      return el('p.lesen-hinweis', { data: { lesen: 'tempo-wartet' } }, t.replace('{stufe}', stufen ? stufen(h.stufe) : 'Stufe ' + h.stufe).replace('{n}', String(h.resttage)));
+    });
+  }
+  /** Die Auswahllisten der Lese-Treppe als Zeilen (nach Änderung wird die Seite neu aufgebaut, damit die Lesekarten die Schrift übernehmen). */
+  function lesenEinstellungenZeilen() {
+    return lesenEinstellungen.map((e) => {
+      const sel = el('select', { 'aria-label': e.label, data: { lesenSetting: e.key } });
+      const akt = e.aktuell();
+      let opt = e.optionen;
+      if (!opt.some(([v]) => v === akt)) opt = opt.concat([[akt, akt]]); // ein unbekannter, von Hand gesetzter Wert bleibt sichtbar
+      opt.forEach(([v, l]) => sel.appendChild(el('option', { value: v, selected: v === akt }, l)));
+      sel.addEventListener('change', () => { P.setSetting(e.key, sel.value); P.save(true); LT.ui.toast('Gespeichert'); A.showParents('lesen'); });
+      return el('div.lesen-einst', row(e.label, sel), el('p.p-muted', typeof e.hilfe === 'function' ? e.hilfe() : e.hilfe));
+    });
+  }
   window.addEventListener('resize', () => { if (lesenUi.fit) lesenUi.fit(); });
 
   /** Darf die Karte jetzt die natürliche Stimme abspielen? (Gerätestimme gibt es hier in keinem Fall.) */
@@ -2200,7 +2253,9 @@
     if (D.treppe && LT.games && LT.games.lesetreppe) {
       body.appendChild(el('div.p-card.lesen-treppe-info', { data: { lesen: 'treppe' } },
         el('h3', D.treppe.title),
-        el('ul', D.treppe.items.map(([b, d]) => el('li', el('b', b), ' ' + d)))));
+        el('ul', D.treppe.items.map(([b, d]) => el('li', el('b', b), ' ' + d))),
+        ...lesenEinstellungenZeilen(),
+        ...lesenHinweisZeilen()));
     }
     if (LT.hoerprobe && LT.laut) body.appendChild(LT.hoerprobe.card(() => { lesenUi.hoer = true; A.showParents('lesen'); }));
 
@@ -2239,11 +2294,16 @@
     const cardsCard = el('div.p-card.lesen-cards', { data: { lesen: 'karten' } }, el('h3', 'Lesekarten zum gemeinsamen Lesen'));
     cardsCard.appendChild(el('p.p-muted', 'Das Kind liest laut, Sie hören zu. Eine Karte pro Bildschirm, ohne Wertung und zunächst ohne Ton. Mit „Ton: an“ spielt ein Tipp auf die Karte die vorhandene Aufnahme ab.'));
     const anyRecorded = (stufen.length ? [].concat.apply([], stufen.map(kartenFuer)) : grund).some((c) => lesenHoerbar(c));
+    // Schrift der Lese-Treppe (Einstellung oben): „nur Großbuchstaben“ (Standard) zeigt auch hier nie Kleinbuchstaben und blendet die Umschaltung aus
+    const nurGross = !LK || LK.schriftEinst((P.settings() || {}).lesenSchrift) === 'gross';
     const btnUpper = el('button.lesen-seg', { type: 'button', 'aria-pressed': 'true' }, 'GROSS');
     const btnBook = el('button.lesen-seg', { type: 'button', 'aria-pressed': 'false' }, 'wie im Buch');
     const btnSound = anyRecorded ? el('button.lesen-seg.lesen-sound', { type: 'button', 'aria-pressed': 'false' }, '🔈 Ton: aus') : null;
     const stufeBtns = stufen.length ? stufen.map((id) => [id, stufenName(id)]).map(([id, t]) => el('button.lesen-seg', { type: 'button', 'aria-pressed': String(lesenUi.stufe === id), data: { lesen: 'stufe', stufe: id } }, t)) : [];
-    cardsCard.appendChild(el('div.lesen-toolbar', el('div.lesen-segs', { role: 'group', 'aria-label': 'Schreibweise' }, btnUpper, btnBook), btnSound));
+    if (nurGross) {
+      cardsCard.appendChild(el('p.p-muted.lesen-nurgross', { data: { lesen: 'nur-gross' } }, 'Schrift: nur Großbuchstaben (Einstellung oben in der Karte „Flos Lese-Treppe für Ihr Kind“).'));
+      if (btnSound) cardsCard.appendChild(el('div.lesen-toolbar', btnSound));
+    } else cardsCard.appendChild(el('div.lesen-toolbar', el('div.lesen-segs', { role: 'group', 'aria-label': 'Schreibweise' }, btnUpper, btnBook), btnSound));
     if (stufeBtns.length) cardsCard.appendChild(el('div.lesen-toolbar', el('div.lesen-segs.lesen-stufen', { role: 'group', 'aria-label': 'Karten für diese Stufe der Lese-Treppe' }, stufeBtns)));
     const kind = el('div.lesen-kind');
     const text = el('div.lesen-text');
@@ -2257,7 +2317,7 @@
     body.appendChild(cardsCard);
 
     const cur = () => deck[Math.max(0, Math.min(deck.length - 1, lesenUi.i))];
-    const shown = (c) => (c.beide ? c.text.toUpperCase() + ' ' + c.text : lesenUi.upper ? c.text.toUpperCase() : c.text);
+    const shown = (c) => (c.beide && !nurGross ? c.text.toUpperCase() + ' ' + c.text : nurGross || lesenUi.upper ? c.text.toUpperCase() : c.text);
     function fit() {
       // Schrift so groß wie möglich, aber ohne Überlauf (Schrift Andika lädt manchmal erst nach dem ersten Bild)
       text.style.fontSize = '';

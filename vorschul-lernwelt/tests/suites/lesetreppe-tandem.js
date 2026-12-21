@@ -35,6 +35,16 @@ const STATE = () => {
   const k = [...w.classList].find((c) => /^lt-(start|pause|hinweis|feier|lesekarten)$/.test(c));
   return { id: w.__id, u: w.dataset.uebung || null, nr: w.dataset.nr || '', karte: k ? k.slice(3) : null, lt: (w.querySelector('[data-lt^=check-],[data-lt^=tandem-]') || { dataset: {} }).dataset.lt || null };
 };
+/**
+ * Läuft im Browser: alle Texte der Kinderansicht, die aus den Daten kommen (Buchstaben, Silben, Wörter, Sätze auf Karten, Blasen, Lesekarten) und die Beschriftungen
+ * „Buchstabe …“. Bei „nur Großbuchstaben“ steht darin kein Kleinbuchstabe. Ausgenommen sind feste Anweisungen („Lies laut!“), Hinweise für Erwachsene und Untertitel.
+ */
+const KLEIN_IM_DOM = () => {
+  const out = [];
+  document.querySelectorAll('.lt-wrap .lt-bst, .lt-wrap .lt-v-text, .lt-wrap .lt-wort, .lt-wrap .lt-satz-gross, .lt-wrap .lt-lk-text').forEach((n) => { const t = n.textContent; if (/[a-zäöüß]/.test(t)) out.push(n.className + ': ' + t); });
+  document.querySelectorAll('.lt-wrap [aria-label]').forEach((n) => { const l = n.getAttribute('aria-label'); if (/^Buchstabe(nkarte)? /.test(l) && /[a-zäöüß]/.test(l.replace(/^Buchstabe(nkarte)? /, ''))) out.push('aria-label: ' + l); });
+  return out;
+};
 /** Läuft im Browser: Beobachter für Satz, Gerätestimme und Laut-Clips. */
 const SPY = () => {
   window.__said = []; window.__play = 0; window.__dev = 0; window.__klang = 0;
@@ -55,7 +65,14 @@ module.exports = (part) => async function lesetreppeTandem(env) {
   const guard = async (n, fn) => { try { await fn(); } catch (e) { add('Abschnitt ' + n + ' abgebrochen', false, String((e && e.message) || e).split('\n').slice(0, 3).join(' | ')); } };
   const read = (p) => fs.readFileSync(path.join(ROOT, p), 'utf8');
   const profil = (extra) => kid(5, Object.assign({ name: 'Mia' }, extra || {}));
-  const oeffne = (viewport, extra) => open(env, { picked: true, local: { profile: profil(extra) }, viewport });
+  // schrift: 'auto' schaltet die Schrift-Einstellung der Eltern auf „automatisch“ (altes Verhalten); ohne Angabe gilt die Vorgabe „nur Großbuchstaben“
+  // tempo: 'normal' stellt das alte Lerntempo ein (zwei neue Buchstaben am ersten Tag, fünfzehn Karten in Stufe 1); ohne Angabe gilt der Standard „langsam“
+  const oeffne = async (viewport, extra, schrift, tempo) => {
+    const page = await open(env, { picked: true, local: { profile: profil(extra) }, viewport });
+    if (schrift === 'auto') await page.evaluate(() => LT.progress.setSetting('lesenSchrift', 'auto'));
+    if (tempo === 'normal') await page.evaluate(() => LT.progress.setSetting('lesenTempo', 'normal'));
+    return page;
+  };
   const START = (page, level, params) => page.evaluate(([l, p]) => { LT.ui.gateReset(); LT.app.screen = null; return LT.test.start('lesetreppe', l, p || undefined); }, [level, params || null]);
   const schnell = (page, ms) => page.evaluate((m) => { LT.leseTreppe.tandem.testVerzoegerungMs = m; }, ms === undefined ? 20 : ms);
   const warteAuf = (page, sel, ms) => page.waitForSelector(sel, { timeout: ms || 8000 });
@@ -111,6 +128,7 @@ module.exports = (part) => async function lesetreppeTandem(env) {
       maxMs: 120000,
       hook: async (st, seen) => {
         if (st.u) hilfe.push(await page.evaluate(() => !!document.querySelector('.lt-hilfe')));
+        if (st.u && c.kleinSammeln) c.kleinSammeln.push(...(await page.evaluate(KLEIN_IM_DOM)).map((x) => st.u + ' ' + x));
         if (st.lt === 'tandem-erklaerung') { await page.click('[data-lt=tandem-los]'); return; }
         if (st.u === 'T') { await urteil(page, c.tandem ? c.tandem(tn++) : 'gelesen'); return; }
         if (st.u === 'U5' && c.u5Falsch) {
@@ -429,24 +447,53 @@ module.exports = (part) => async function lesetreppeTandem(env) {
       await page.context().close();
     });
 
-    await guard('Stufe 1', async () => {
+    // Standardtempo „langsam“ (leeres Profil): am ersten Tag ist nur M eingeführt, das Tandem zeigt nur M (wenige Karten, nie ein anderer Buchstabe, nie ein Kleinbuchstabe)
+    await guard('Stufe 1 langsam', async () => {
       const page = await oeffne();
       await page.evaluate(() => { LT.progress.setSetting('lesenTandemErklaert', Date.now()); });
       await schnell(page);
       await START(page, 1, { modus: 'zweit' });
-      const zeigt = [];
+      const zeigt = [], klein = [];
       await lauf(page, {
         hook: async (st) => {
           if (st.u !== 'T') return;
           zeigt.push(await page.evaluate(() => document.querySelector('.lt-rutsche .lt-bst').textContent));
+          klein.push(...(await page.evaluate(KLEIN_IM_DOM)));
+          await urteil(page, 'gelesen');
+        },
+      });
+      const v = await verlauf(page);
+      const soll = await page.evaluate(() => LT.lesenDaten.SCHWELLEN.sitzung.tandemItemsEinBuchstabe);
+      add('Nur Großbuchstaben, Tempo langsam (Standard): am ersten Tag zeigt das Tandem nur M (' + soll + ' Karten statt fünfzehn gleicher), nie einen noch nicht eingeführten Buchstaben und nie einen Kleinbuchstaben', zeigt.length === soll && zeigt.every((t) => t === 'M') && klein.length === 0 && v.ergebnisse.length === soll, zeigt.join(' ') + ' ' + klein.slice(0, 2).join(' | '));
+      await page.context().close();
+    });
+
+    for (const schrift of ['gross', 'auto']) await guard('Stufe 1 ' + schrift, async () => {
+      const gross = schrift === 'gross';
+      const tag = (gross ? 'Nur Großbuchstaben, Tempo normal: ' : 'Schrift automatisch, Tempo normal: ');
+      const page = await oeffne(undefined, undefined, schrift, 'normal');
+      await page.evaluate(() => { LT.progress.setSetting('lesenTandemErklaert', Date.now()); });
+      await schnell(page);
+      await START(page, 1, { modus: 'zweit' });
+      const zeigt = [], klein = [];
+      await lauf(page, {
+        hook: async (st) => {
+          if (st.u !== 'T') return;
+          zeigt.push(await page.evaluate(() => document.querySelector('.lt-rutsche .lt-bst').textContent));
+          if (gross) klein.push(...(await page.evaluate(KLEIN_IM_DOM)));
           await urteil(page, 'gelesen');
         },
       });
       const gr = zeigt.map((t) => t.toLowerCase());
       const ohneDoppel = gr.every((t, i) => i === 0 || t !== gr[i - 1]);
       const v = await verlauf(page);
-      add('Stufe 1: 15 Karten, jedes Graphem der Sitzung (höchstens zwei neue, 4.3) groß und klein, nie dasselbe Graphem zweimal hintereinander', zeigt.length === 15 && new Set(gr).size >= 2 && [...new Set(gr)].every((g) => zeigt.indexOf(g) >= 0 && zeigt.indexOf(g.toUpperCase()) >= 0) && ohneDoppel, zeigt.join(' '));
-      add('Stufe 1: die Schriftform wandert in den Karteikasten (sg und sk), nur nach „gelesen“', await page.evaluate(() => { const it = LT.progress.items('lesetreppe'); return Object.keys(it).some((k) => it[k].sg) && Object.keys(it).some((k) => it[k].sk); }), JSON.stringify(v.ergebnisse.length));
+      if (gross) {
+        add(tag + 'Stufe 1: 15 Karten, jedes Graphem der Sitzung nur in der Großform (nie ein Kleinbuchstabe, auch nicht in den Beschriftungen), nie dasselbe Graphem zweimal hintereinander', zeigt.length === 15 && new Set(gr).size >= 2 && zeigt.every((t) => t === t.toUpperCase()) && klein.length === 0 && ohneDoppel, zeigt.join(' ') + ' ' + klein.slice(0, 2).join(' | '));
+        add(tag + 'Stufe 1: die Großform wandert in den Karteikasten (sg), sk bleibt leer, nur nach „gelesen“', await page.evaluate(() => { const it = LT.progress.items('lesetreppe'); return Object.keys(it).some((k) => it[k].sg) && !Object.keys(it).some((k) => it[k].sk); }), JSON.stringify(v.ergebnisse.length));
+      } else {
+        add(tag + 'Stufe 1: 15 Karten, jedes Graphem der Sitzung (höchstens zwei neue, 4.3) groß und klein, nie dasselbe Graphem zweimal hintereinander', zeigt.length === 15 && new Set(gr).size >= 2 && [...new Set(gr)].every((g) => zeigt.indexOf(g) >= 0 && zeigt.indexOf(g.toUpperCase()) >= 0) && ohneDoppel, zeigt.join(' '));
+        add(tag + 'Stufe 1: die Schriftform wandert in den Karteikasten (sg und sk), nur nach „gelesen“', await page.evaluate(() => { const it = LT.progress.items('lesetreppe'); return Object.keys(it).some((k) => it[k].sg) && Object.keys(it).some((k) => it[k].sk); }), JSON.stringify(v.ergebnisse.length));
+      }
       await page.context().close();
     });
 
@@ -525,24 +572,32 @@ module.exports = (part) => async function lesetreppeTandem(env) {
       await page.context().close();
     });
 
-    await guard('Check zu zweit, alles gelungen', async () => {
-      const page = await oeffne();
+    for (const schrift of ['gross', 'auto']) await guard('Check zu zweit, alles gelungen ' + schrift, async () => {
+      const gross = schrift === 'gross';
+      const tag = gross ? 'Nur Großbuchstaben: ' : 'Schrift automatisch: ';
+      const page = await oeffne(undefined, undefined, schrift);
       await page.evaluate(() => { LT.progress.setSetting('lesenTandemErklaert', Date.now()); });
       await page.evaluate(SPY);
       const s0 = await sterne(page);
-      const erg = await checkLauf(page, 'zweit');
+      const klein = [];
+      const erg = await checkLauf(page, 'zweit', gross ? { kleinSammeln: klein } : {});
       const v = await verlauf(page);
       const l = await lesen(page);
       const info = await page.evaluate(() => ({ st: LT.leseTreppe.kern.stufeAngezeigt(LT.progress.lesen(), LT.leseTreppe.kern.GEBAUT_BIS), zeile: LT.leseTreppe.check.zeile(LT.leseTreppe.verlauf.teile), start: LT.leseTreppe.check.startText(LT.progress.lesen()) }));
       const s1 = await sterne(page);
       const nT = erg.seen.filter((s) => s.u === 'T').length;
-      add('Zu zweit, alles gelungen: acht Buchstaben, drei Anlaute, drei Hör-Silben, drei Silben, drei Wörter, zwei Sätze', v.teile.a && v.teile.b && v.teile.c && v.teile.d && v.teile.e && v.teile.f && nT === 8 + 3 + 3 + 2, JSON.stringify([v.teile, nT]));
-      add('Startstufe 9 aus dem Check (Tabelle), check.start = maxStart = 9, check.t gesetzt', l.check && l.check.start === '9' && l.check.maxStart === '9' && l.check.t > 0, JSON.stringify(l.check));
-      add('Startstufe über dem Ausbau: berechnet 9, angezeigt (geübt) 4b, maxStart bleibt gespeichert', info.st.berechnet === '9' && info.st.angezeigt === '4b' && info.st.ueberGebaut === true, JSON.stringify(info.st));
-      add('Elterntext: „Lese-Check: Stufe 9 …“ mit Hinweis auf den nächsten Ausbau und „bis dahin übt Ihr Kind auf Stufe 4“', /Lese-Check: Stufe 9/.test(info.start) && /nächsten Ausbau/.test(info.start) && /Stufe 4/.test(info.start), info.start);
-      add('Kleinbuchstaben im Check alle richtig: `klein` ist gesetzt (4.3 Kriterium 1)', l.klein > 0 && v.teile.aKlein === true, String(l.klein));
-      add('Der Check bucht keine Wertung, keine Tageszähler, keinen Karteikasten und keine Sterne', !Object.keys(l.nachweis || {}).length && !Object.keys(l.tage || {}).length && !Object.keys(await page.evaluate(() => LT.progress.items('lesetreppe') || {})).length && s1.stars === s0.stars && s1.rounds === s0.rounds && !s1.rundenende, JSON.stringify([l.nachweis, l.tage, s0, s1]));
-      add('Keine Gerätestimme im Check', await page.evaluate(() => window.__dev === 0), '');
+      add(tag + 'Zu zweit, alles gelungen: acht Buchstaben, drei Anlaute, drei Hör-Silben, drei Silben, drei Wörter, zwei Sätze', v.teile.a && v.teile.b && v.teile.c && v.teile.d && v.teile.e && v.teile.f && nT === 8 + 3 + 3 + 2, JSON.stringify([v.teile, nT]));
+      add(tag + 'Startstufe 9 aus dem Check (Tabelle), check.start = maxStart = 9, check.t gesetzt', l.check && l.check.start === '9' && l.check.maxStart === '9' && l.check.t > 0, JSON.stringify(l.check));
+      add(tag + 'Startstufe über dem Ausbau: berechnet 9, angezeigt (geübt) 4b, maxStart bleibt gespeichert', info.st.berechnet === '9' && info.st.angezeigt === '4b' && info.st.ueberGebaut === true, JSON.stringify(info.st));
+      add(tag + 'Elterntext: „Lese-Check: Stufe 9 …“ mit Hinweis auf den nächsten Ausbau und „bis dahin übt Ihr Kind auf Stufe 4“', /Lese-Check: Stufe 9/.test(info.start) && /nächsten Ausbau/.test(info.start) && /Stufe 4/.test(info.start), info.start);
+      if (gross) {
+        add(tag + 'Check: Teil (a) sind acht GROSSBUCHSTABEN (S N I E M A L O), es gibt kein Kriterium „Kleinbuchstaben“; `klein` bleibt leer; in allen Teilen (Buchstaben, Anlaute, Silben, Wörter, Sätze) steht nie ein Kleinbuchstabe',
+          !l.klein && v.teile.aGross === true && v.teile.a === true && !('aKlein' in v.teile) && klein.length === 0, JSON.stringify([l.klein, v.teile, klein.slice(0, 3)]));
+        const buchst = erg.seen.filter((s) => s.u === 'T').length;
+        add(tag + 'Check: Ergebniszeile und Hinweise nennen keine Kleinbuchstaben', await page.evaluate(() => { const C = LT.leseTreppe.check, t = LT.leseTreppe.verlauf.teile; return !/Kleinbuchstaben/.test(C.zeile(t) + ' ' + C.hinweise(t, { modus: 'zweit' }).join(' ')); }) && buchst >= 8, String(buchst));
+      } else add(tag + 'Kleinbuchstaben im Check alle richtig: `klein` ist gesetzt (4.3 Kriterium 1)', l.klein > 0 && v.teile.aKlein === true, String(l.klein));
+      add(tag + 'Der Check bucht keine Wertung, keine Tageszähler, keinen Karteikasten und keine Sterne', !Object.keys(l.nachweis || {}).length && !Object.keys(l.tage || {}).length && !Object.keys(await page.evaluate(() => LT.progress.items('lesetreppe') || {})).length && s1.stars === s0.stars && s1.rounds === s0.rounds && !s1.rundenende, JSON.stringify([l.nachweis, l.tage, s0, s1]));
+      add(tag + 'Keine Gerätestimme im Check', await page.evaluate(() => window.__dev === 0), '');
       await page.context().close();
     });
 
@@ -570,16 +625,19 @@ module.exports = (part) => async function lesetreppeTandem(env) {
       add('„mit Hilfe“ gilt im Check nicht als fehlerfrei: (e) misslingt beim ersten Wort, Startstufe 3, kein (f)', v.teile.d === true && v.teile.e === false && v.teile.f === undefined && l.check.start === '3', JSON.stringify([v.teile, l.check]));
       await page.context().close();
 
-      // alles misslingt: Startstufe 1; (a) kleine und große Buchstaben getrennt vermerkt
-      page = await oeffne();
-      await page.evaluate(() => { LT.progress.setSetting('lesenTandemErklaert', Date.now()); });
-      erg = await checkLauf(page, 'zweit', { tandem: (i) => (i < 8 ? (i % 2 === 0 ? 'gelesen' : 'nochNicht') : 'nochNicht') });
-      v = await verlauf(page);
-      l = await lesen(page);
-      const hinw = await page.evaluate(() => LT.leseTreppe.check.hinweise(LT.leseTreppe.verlauf.teile, { modus: 'zweit' }));
-      add('Nur die Großbuchstaben gelungen: (a) nicht fehlerfrei, `klein` bleibt leer, Hinweis „Großbuchstaben sicher, Kleinbuchstaben noch nicht“', v.teile.a === false && v.teile.aGross === true && v.teile.aKlein === false && !l.klein && hinw.some((t) => /Großbuchstaben sind sicher/.test(t)), JSON.stringify([v.teile, hinw]));
-      add('Auch ohne gelungenes (a) und (d) gilt die Tabelle: (c) gelungen ergibt Startstufe 2', v.teile.c === true && v.teile.d === false && l.check.start === '2', JSON.stringify([v.teile, l.check]));
-      await page.context().close();
+      // alles misslingt: Startstufe 1. Schrift „automatisch“: (a) kleine und große Buchstaben getrennt vermerkt; „nur Großbuchstaben“: ein Fehler macht (a) nicht fehlerfrei, kein Kriterium „klein“
+      for (const schrift of ['auto', 'gross']) {
+        page = await oeffne(undefined, undefined, schrift);
+        await page.evaluate(() => { LT.progress.setSetting('lesenTandemErklaert', Date.now()); });
+        erg = await checkLauf(page, 'zweit', { tandem: (i) => (i < 8 ? (i % 2 === 0 ? 'gelesen' : 'nochNicht') : 'nochNicht') });
+        v = await verlauf(page);
+        l = await lesen(page);
+        const hinw = await page.evaluate(() => LT.leseTreppe.check.hinweise(LT.leseTreppe.verlauf.teile, { modus: 'zweit' }));
+        if (schrift === 'auto') add('Schrift automatisch: nur die Großbuchstaben gelungen: (a) nicht fehlerfrei, `klein` bleibt leer, Hinweis „Großbuchstaben sicher, Kleinbuchstaben noch nicht“', v.teile.a === false && v.teile.aGross === true && v.teile.aKlein === false && !l.klein && hinw.some((t) => /Großbuchstaben sind sicher/.test(t)), JSON.stringify([v.teile, hinw]));
+        else add('Nur Großbuchstaben: ein Fehler unter den acht Buchstaben: (a) nicht fehlerfrei, kein Kriterium „Kleinbuchstaben“, `klein` bleibt leer, kein Hinweis auf Kleinbuchstaben', v.teile.a === false && v.teile.aGross === false && !('aKlein' in v.teile) && !l.klein && !hinw.some((t) => /Kleinbuchstaben/.test(t)), JSON.stringify([v.teile, hinw]));
+        add((schrift === 'auto' ? 'Schrift automatisch: ' : 'Nur Großbuchstaben: ') + 'Auch ohne gelungenes (a) und (d) gilt die Tabelle: (c) gelungen ergibt Startstufe 2', v.teile.c === true && v.teile.d === false && l.check.start === '2', JSON.stringify([v.teile, l.check]));
+        await page.context().close();
+      }
     });
 
     await guard('nie Rückstufung', async () => {
@@ -706,8 +764,30 @@ module.exports = (part) => async function lesetreppeTandem(env) {
 
   /* ======================= Lesekarten ======================= */
   if (only('karten')) {
-    await guard('Lesekarten im Spiel', async () => {
+    await guard('Lesekarten im Spiel, nur Großbuchstaben', async () => {
       const page = await oeffne();
+      await START(page, 3, { karte: true });
+      await warteAuf(page, '.lt-start');
+      await page.click('[data-lt=karten]');
+      await warteAuf(page, '[data-lt=lesekarten]');
+      const g = () => page.evaluate(() => ({ n: document.querySelectorAll('[data-lt=lesekarte]').length, stufe: document.querySelector('[data-lt=lesekarten]').dataset.stufe, texte: [...document.querySelectorAll('.lt-lk-text')].map((t) => t.textContent), tasten: ['schrift-gross', 'schrift-buch'].map((x) => !!document.querySelector('[data-lt=' + x + ']')), vor: !document.querySelector('[data-lt=stufe-vor]').disabled, px: parseFloat(getComputedStyle(document.querySelector('.lt-lk-text')).fontSize) }));
+      const alle = [];
+      let k = await g();
+      alle.push(k);
+      add('Nur Großbuchstaben: Lesekarten Stufe 3 (angezeigt): zwölf Karten in Großbuchstaben, kein Schalter für die Schreibweise („GROSS“, „wie im Buch“), große Schrift', k.n === 12 && k.stufe === '3' && k.texte.every((t) => t === t.toUpperCase()) && !k.tasten[0] && !k.tasten[1] && k.px >= 44, JSON.stringify(k));
+      await page.click('[data-lt=stufe-vor]'); await warteAuf(page, '[data-lt=lesekarten][data-stufe="4a"]'); alle.push(await g());
+      await page.click('[data-lt=stufe-vor]'); await warteAuf(page, '[data-lt=lesekarten][data-stufe="4b"]'); k = await g(); alle.push(k);
+      add('Nur Großbuchstaben: Stufe 4b: die umgekehrten Silben stehen als AM, AN, IM …, wieder ohne Schalter', k.texte.indexOf('AM') >= 0 && k.texte.every((t) => t === t.toUpperCase()) && !k.tasten[0] && !k.tasten[1], JSON.stringify(k));
+      for (let i = 0; i < 4; i++) await page.click('[data-lt=stufe-rueck]');
+      await warteAuf(page, '[data-lt=lesekarten][data-stufe="1"]');
+      k = await g(); alle.push(k);
+      add('Nur Großbuchstaben: Stufe 1: vier Laute nur als Großbuchstabe (M, A, L, O), nie „M m“', k.n === 4 && k.texte.join('|') === 'M|A|L|O', JSON.stringify(k));
+      add('Nur Großbuchstaben: auf allen Lesekarten aller Stufen steht kein Kleinbuchstabe', (await page.evaluate(KLEIN_IM_DOM)).length === 0 && alle.every((x) => x.texte.every((t) => !/[a-zäöüß]/.test(t))), '');
+      await page.context().close();
+    });
+
+    await guard('Lesekarten im Spiel, Schrift automatisch', async () => {
+      const page = await oeffne(undefined, undefined, 'auto');
       await START(page, 3, { karte: true });
       await warteAuf(page, '.lt-start');
       const s0 = await sterne(page);
@@ -715,7 +795,7 @@ module.exports = (part) => async function lesetreppeTandem(env) {
       await warteAuf(page, '[data-lt=lesekarten]');
       const g = () => page.evaluate(() => ({ n: document.querySelectorAll('[data-lt=lesekarte]').length, stufe: document.querySelector('[data-lt=lesekarten]').dataset.stufe, texte: [...document.querySelectorAll('.lt-lk-text')].map((t) => t.textContent), titel: document.querySelector('[data-lt=lesekarten-titel]').textContent, vor: !document.querySelector('[data-lt=stufe-vor]').disabled, rueck: !document.querySelector('[data-lt=stufe-rueck]').disabled, px: parseFloat(getComputedStyle(document.querySelector('.lt-lk-text')).fontSize), text: document.querySelector('.lt-lesekarten').textContent }));
       let k = await g();
-      add('Lesekarten: Stufe 3 (höchste gebaute ist 4b, gestartet wird auf der angezeigten Stufe 3), zwölf Karten, große Schrift, Hinweis „ohne Wertung, ohne Punkte, ohne Ton“', k.n === 12 && k.stufe === '3' && k.px >= 44 && /ohne Wertung/i.test(k.text), JSON.stringify(k));
+      add('Schrift automatisch: Lesekarten: Stufe 3 (höchste gebaute ist 4b, gestartet wird auf der angezeigten Stufe 3), zwölf Karten, große Schrift, Hinweis „ohne Wertung, ohne Punkte, ohne Ton“', k.n === 12 && k.stufe === '3' && k.px >= 44 && /ohne Wertung/i.test(k.text), JSON.stringify(k));
       await page.click('[data-lt=stufe-vor]');
       await warteAuf(page, '[data-lt=lesekarten][data-stufe="4a"]');
       await page.click('[data-lt=stufe-vor]');
@@ -739,8 +819,10 @@ module.exports = (part) => async function lesetreppeTandem(env) {
       await page.context().close();
     });
 
-    await guard('Lesekarten im Elternbereich', async () => {
-      const page = await oeffne();
+    for (const schrift of ['gross', 'auto']) await guard('Lesekarten im Elternbereich ' + schrift, async () => {
+      const gross = schrift === 'gross';
+      const tag = gross ? 'Nur Großbuchstaben: ' : 'Schrift automatisch: ';
+      const page = await oeffne(undefined, undefined, schrift);
       await page.evaluate(() => { window.LT.app.screen = null; window.LT.app.showHome(); });
       await page.waitForSelector('button[aria-label="Elternbereich"]');
       await page.click('button[aria-label="Elternbereich"]');
@@ -752,13 +834,13 @@ module.exports = (part) => async function lesetreppeTandem(env) {
       await page.waitForSelector('[data-lesen="karten"]');
       const txt = () => page.evaluate(() => document.querySelector('[data-lesen=karte] .lesen-text, .lesen-text').textContent);
       const r0 = await page.evaluate(() => ({ seg: [...document.querySelectorAll('[data-lesen=stufe]')].map((b) => b.textContent.trim()), pressed: (document.querySelector('[data-lesen=stufe][aria-pressed=true]') || {}).textContent, erste: document.querySelector('.lesen-text').textContent, zahl: document.querySelector('.lesen-count').textContent }));
-      add('Elternbereich: die Lesekarten je Stufe ersetzen die Grundkarten: Stufenwahl mit den sichtbaren Stufen (Stufe 4 in zwei Teilen), zuerst die angezeigte Stufe (hier Stufe 1: „M m“, vier Karten), keine Grundkarten mehr', r0.seg.join('|') === 'Stufe 1|Stufe 2|Stufe 3|Stufe 4 (erster Teil)|Stufe 4 (zweiter Teil)' && r0.erste === 'M m' && /1 von 4/.test(r0.zahl) && r0.pressed === 'Stufe 1', JSON.stringify(r0));
+      add(tag + 'Elternbereich: die Lesekarten je Stufe ersetzen die Grundkarten: Stufenwahl mit den sichtbaren Stufen (Stufe 4 in zwei Teilen), zuerst die angezeigte Stufe (hier Stufe 1: ' + (gross ? '„M“' : '„M m“') + ', vier Karten), keine Grundkarten mehr', r0.seg.join('|') === 'Stufe 1|Stufe 2|Stufe 3|Stufe 4 (erster Teil)|Stufe 4 (zweiter Teil)' && r0.erste === (gross ? 'M' : 'M m') && /1 von 4/.test(r0.zahl) && r0.pressed === 'Stufe 1', JSON.stringify(r0));
       await page.click('[data-lesen=stufe][data-stufe="4b"]');
       const r1 = await page.evaluate(() => ({ erste: document.querySelector('.lesen-text').textContent, zahl: document.querySelector('.lesen-count').textContent, ton: !!document.querySelector('.lesen-sound') && document.querySelector('.lesen-face').classList.contains('hearable') }));
-      add('Stufe 4b: zwölf Karten, die erste ist „AM“, kein Ton (stumm), Zähler „1 von 12“', r1.erste === 'AM' && /1 von 12/.test(r1.zahl) && !r1.ton, JSON.stringify(r1));
+      add(tag + 'Stufe 4b: zwölf Karten, die erste ist „AM“, kein Ton (stumm), Zähler „1 von 12“', r1.erste === 'AM' && /1 von 12/.test(r1.zahl) && !r1.ton, JSON.stringify(r1));
       await page.click('[data-lesen=stufe][data-stufe="1"]');
       const r2 = await page.evaluate(() => ({ erste: document.querySelector('.lesen-text').textContent, zahl: document.querySelector('.lesen-count').textContent }));
-      add('Stufe 1: Laute groß und klein („M m“), vier Karten', r2.erste === 'M m' && /1 von 4/.test(r2.zahl), JSON.stringify(r2));
+      add(tag + (gross ? 'Stufe 1: Laute nur groß („M“), vier Karten' : 'Stufe 1: Laute groß und klein („M m“), vier Karten'), r2.erste === (gross ? 'M' : 'M m') && /1 von 4/.test(r2.zahl), JSON.stringify(r2));
       void txt;
       await page.context().close();
     });

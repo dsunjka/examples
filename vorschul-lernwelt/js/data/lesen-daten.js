@@ -30,6 +30,7 @@
         'Mit sechs Jahren Buchstaben zu kennen und noch nicht zu verbinden, ist häufig und meist eine Frage von Übung und Zeit. Das Verbinden ist ein eigener Schritt: Das Kind muss zwei Laute ohne Pause aneinanderhängen („mmmaaa“), bis eine Silbe entsteht.',
         'Was dabei hilft: kurz, ruhig und fast täglich üben, am besten mit dem Finger unter den Buchstaben und mit Ihrer Stimme als Vorbild. Wenn nur Zeit für eines ist: täglich fünf Minuten Silbenrutsche mit Karten (siehe Karte „Zehn Minuten am Tag“ und „Laute dehnen, Silbenrutsche“). Das lohnt mehr als zusätzliche Bildschirmzeit.',
         'Die Lesekarten weiter unten sind dafür gedacht: Das Kind liest laut, Sie hören zu. Ohne Wertung und ohne Punkte, zunächst ohne Ton.',
+        'Schreiben Sie selbst gemachte Karten in GROSSBUCHSTABEN (Druckschrift). Ihr Kind geht noch nicht zur Schule und kennt nur Großbuchstaben; die App zeigt deshalb ebenfalls nur Großbuchstaben.',
       ],
     },
     {
@@ -37,9 +38,9 @@
       title: 'Zehn Minuten am Tag',
       intro: 'Ein möglicher Ablauf. Lieber fünf gute Minuten als fünfzehn mit Streit.',
       rows: [
-        ['2 Min', 'Laute aufwärmen', 'Vier bis sechs Buchstabenkarten (selbst gemalt). Karte zeigen, das Kind summt den Laut. Schnell und fröhlich.'],
-        ['4 Min', 'Silbenrutsche', 'Zwei Karten nebeneinander. Der Finger gleitet darunter, „mmmaaa“. Erst Sie, dann zusammen, dann das Kind. Karten tauschen: ma, mo, mi, la, lo.'],
-        ['2 Min', 'Ein Wort bauen', 'Aus den Silbenkarten: Ma + ma, O + ma, Li + mo. Das Kind liest, Sie staunen.'],
+        ['2 Min', 'Laute aufwärmen', 'Vier bis sechs Buchstabenkarten (selbst gemalt, Großbuchstaben in Druckschrift). Karte zeigen, das Kind summt den Laut. Schnell und fröhlich.'],
+        ['4 Min', 'Silbenrutsche', 'Zwei Karten nebeneinander. Der Finger gleitet darunter, „mmmaaa“. Erst Sie, dann zusammen, dann das Kind. Karten tauschen: MA, MO, MI, LA, LO.'],
+        ['2 Min', 'Ein Wort bauen', 'Aus den Silbenkarten: MA + MA, O + MA, LI + MO. Das Kind liest, Sie staunen.'],
         ['2 Min', 'Robotersprache', 'Sie sprechen gedehnt, das Kind errät: „Gib mir die Nnn-aaa-sss-e.“ Dann tauschen.'],
       ],
       paras: [
@@ -69,8 +70,8 @@
       id: 'woerter',
       title: 'Wörter legen, Zettel, gemeinsames Lesen',
       steps: [
-        ['Wörter legen.', 'Sie sagen ein Wort („Oma“), das Kind legt es aus Buchstabenkarten und liest es danach vor. Wörter selbst zu bauen hilft auch beim Lesen.'],
-        ['Zettel im Alltag.', 'Kleine Zettel mit Wörtern, die das Kind schon kann: „Mama“, „Oma“, „Limo“ am Kühlschrank.'],
+        ['Wörter legen.', 'Sie sagen ein Wort („Oma“), das Kind legt es aus Buchstabenkarten (Großbuchstaben) und liest es danach vor. Wörter selbst zu bauen hilft auch beim Lesen.'],
+        ['Zettel im Alltag.', 'Kleine Zettel mit Wörtern, die das Kind schon kann, in Großbuchstaben: „MAMA“, „OMA“, „LIMO“ am Kühlschrank.'],
         ['Gemeinsames Lesen.', 'Sie lesen einen Satz, das Kind liest ein einzelnes Wort darin, das es schon schaffen kann. Später abwechselnd.'],
       ],
     },
@@ -132,14 +133,14 @@
       ['Es spricht mehrere Laute noch nicht richtig, bildet auffällig kurze oder fehlerhafte Sätze, wird von Fremden schwer verstanden.', 'Kinderarztpraxis, Logopädie'],
       ['Reimen, Silben klatschen und den Anfangslaut heraushören gelingen auch nach einigen Wochen Üben kaum.', 'Lehrkraft; Kinderarztpraxis'],
       ['Eltern oder Geschwister hatten selbst große Mühe mit Lesen und Schreiben.', 'Kein Grund zur Sorge, aber ein Grund, früh und regelmäßig zu üben und die Lehrkraft zu informieren.'],
-      ['Nach etwa sechs bis acht Wochen fast täglichen, ruhigen Übens gelingt das Verbinden von zwei Lauten immer noch nicht.', 'Lehrkraft (Förderangebote der Schule, Beratungslehrkraft, Schulpsychologie), Kinderarztpraxis'],
+      ['Nach etwa sechs bis acht Wochen fast täglichen, ruhigen Übens gelingt das Verbinden von zwei Lauten immer noch nicht. (Im langsamen Tempo der App: nach etwa neun bis zwölf Wochen.)', 'Lehrkraft (Förderangebote der Schule, Beratungslehrkraft, Schulpsychologie), Kinderarztpraxis'],
       ['Das Kind weint, verweigert oder klagt über Bauchweh, sobald es ums Lesen geht.', 'Tempo herausnehmen, Pause von mehreren Tagen, mit der Lehrkraft sprechen.'],
     ],
     outro: 'In der Schule ist die Klassenlehrkraft die erste Ansprechperson. Sie sieht das Kind im Vergleich und kennt die Förderwege. Fragen Sie auch, nach welcher Methode und in welcher Reihenfolge die Klasse lernt, damit zu Hause nichts dagegen arbeitet.',
   };
 
   /* Lesekarten: text = Schreibweise „wie im Buch“ (Silben klein, Wörter mit großem Anfang);
-     GROSS wird daraus berechnet. say = Text, der als Aufnahme vorliegt (tools/voice-check.js
+     GROSS wird daraus berechnet (Standard: die Seite zeigt nur Großbuchstaben, solange settings.lesenSchrift nicht „auto“ ist). say = Text, der als Aufnahme vorliegt (tools/voice-check.js
      „ganz aufgenommen“); die Seite prüft das zusätzlich zur Laufzeit und spielt sonst nichts ab. */
   const cards = {
     syllables: ['ma', 'mo', 'mi', 'la', 'lo', 'li', 'sa', 'so', 'si'].map((t) => ({ kind: 'Silbe', text: t, say: t.charAt(0).toUpperCase() + t.slice(1) + '.' })),
@@ -154,8 +155,16 @@
       ['Wo?', 'Im Buchstabenland, Kachel 🪜 „Flos Lese-Treppe“. Sie erscheint zusammen mit dem ABC-Entdecker (Flos Reise, Kapitel „Berge“) oder sofort mit Einstellungen → „Alles freischalten“.'],
       ['Zuerst die Hörprobe.', 'Allein mit Flo spielt die Lese-Treppe nur Laute und Silben, die Sie angehört und freigegeben haben (Karte „Hörprobe“ gleich darunter). Für die ersten vier Stufen genügen die ersten fünf Blöcke (102 Clips in zwei Durchgängen, etwa 50 Minuten; alle Stufen zusammen etwa 2,5 Stunden). „Weiter hören“ beginnt genau damit. Bis dahin sieht Ihr Kind einen Hinweis für Erwachsene.'],
       ['Wo beginnen?', 'Auf der Startkarte der Lese-Treppe stehen für Erwachsene der Lese-Check (drei bis fünf Minuten, am besten zu zweit) und die Lesekarten.'],
+      ['Nur Großbuchstaben.', 'Ihr Kind geht noch nicht zur Schule und kennt Buchstaben in Druckschrift. Deshalb zeigt die Lese-Treppe bewusst nur GROSSBUCHSTABEN (MA, OMA, LAMA), in allen Stufen, im Lese-Check und auf den Lesekarten. Die Einstellung „Schrift: automatisch“ (später kleine Buchstaben wie in der Fibel) ist vorbereitet; Sie finden sie gleich unten in dieser Karte.'],
       ['Zu zweit.', 'Mit „Zu zweit“ liest Ihr Kind laut vor und Sie urteilen. Das geht auch ohne Hörprobe.'],
+      ['Langsames Tempo.', 'Ihr Kind spielt täglich und geht noch nicht zur Schule. Deshalb steigt es langsam auf: Eine Stufe gilt erst nach mehreren Tagen mit sicherem Können UND nach einer Mindestzeit als geschafft (je nach Stufe ein bis zwei Wochen), neue Buchstaben kommen nur einer pro Tag dazu (und erst, wenn der vorige Buchstabe an einem späteren Tag wieder gekonnt wurde). Ihr Kind sieht davon nichts, es spielt einfach weiter. Bei täglichem Spielen dauern die ersten vier Stufen (bis zu den ersten kleinen Wörtern) im besten Fall etwa sechs bis sieben Wochen, mit mehr Wiederholungen etwa zwölf bis sechzehn Wochen. Wollen Sie schneller vorankommen, stellen Sie das Tempo gleich unten in dieser Karte auf „Normal“ (dann sind es im besten Fall ein bis zwei Wochen). Alle Zeitangaben sind grobe Richtwerte.'],
     ],
+    /* Auswahlfeld „Tempo“ im Elternbereich (js/app.js lesenEinstellungen) und Hinweis, wenn nur noch die Mindestzeit fehlt (K.hinweise, art „tempoWartet“) */
+    tempoHilfe: 'Langsam (Standard): Eine Stufe gilt erst nach fünf Tagen mit sicherem Können (in der ersten Stufe drei) und einer Mindestzeit von ein bis zwei Wochen als geschafft; neue Buchstaben kommen nur einer pro Tag dazu. So hat Ihr Kind Zeit zum Festigen, auch wenn es jeden Tag spielt. Normal: schneller, nach zwei Tagen mit sicherem Können, ohne Mindestzeit. Ihr Kind sieht von dieser Einstellung nichts. Bereits Erreichtes bleibt bei einem Wechsel erhalten.',
+    tempoWartet: {
+      eins: 'Ihr Kind hat für {stufe} schon genug Tage mit sicherem Können. Das langsame Tempo verlangt noch {n} Tag Zeit zum Festigen, dann steigt es auf, wenn es dann sicher spielt. Es spielt einfach weiter.',
+      mehr: 'Ihr Kind hat für {stufe} schon genug Tage mit sicherem Können. Das langsame Tempo verlangt noch {n} Tage Zeit zum Festigen, dann steigt es auf, wenn es dann sicher spielt. Es spielt einfach weiter.',
+    },
   };
 
   LT.lesenDaten = { guide, limits, ask, cards, treppe };
@@ -1393,15 +1402,47 @@
       quoteOhneHilfeStufe10: 0.8,     // Stufe 10: 80 %
       leseAnteilAb: '3',              // ab dieser Stufe mindestens leseAnteil Leseaufgaben (Ü5, Ü9, Satz-Bild)
       leseAnteil: 0.6,
-      tageFuerAufstieg: 2,            // an zwei verschiedenen Kalendertagen je eine Wertung
+      // tageFuerAufstieg (Wertungstage bis zum Aufstieg) steht je nach Lerntempo in SCHWELLEN.tempo
       tandemMinItems: 10, tandemQuote: 0.9,
+    },
+    /* Lerntempo (Einstellung der Eltern settings.lesenTempo, Konzept 4.7 „Lerntempo“): ALLE Werte, die bestimmen, wie schnell das Kind auf der Treppe aufsteigt, an EINER Stelle.
+       Ohne Einstellung gilt `standard`. Der Kern bekommt den Namen als Argument (sitz.tempo, opts.tempo) und liest die Zahlen über K.tempoWerte(name).
+       normal  = die ursprünglichen Werte (zwei Tage mit Wertung, zwei neue Elemente je Sitzung, Tor „Fach 1“, keine Mindestzeit).
+       langsam = Standard: Das Kind spielt jeden Tag (ein bis zwei Sitzungen); der Aufstieg dauert deutlich länger, damit es nicht vom Material überholt wird (Startwerte bis AP-P).
+       Ein Wechsel des Tempos ändert nie einen schon vermerkten Aufstieg (`sicher`), nur die Regeln für die Zukunft.
+       tageFuerAufstieg / mindestKalendertage: je Stufe (Schlüssel `standard` für alle anderen). mindestKalendertage zählt ab dem Kalendertag der ersten Sitzung der Stufe
+       (lesen.seit[stufe], der Starttag ist Tag 1). maxNeueElemente: neue Grapheme je Sitzung; neueNurErsteSitzung: nur die erste Sitzung eines Kalendertags (je Gerät) führt
+       Neues ein. torFach: Fach im Karteikasten, in dem schon gesehene Elemente liegen müssen, bevor ein neues kommt (Fach 2 = an einem späteren Tag wiederholt richtig).
+       aufstiegBrauchtWertungHeute: der Aufstieg (auch das Nachholen nach der Mindestzeit) geschieht nur an einem Tag, der selbst ein Tag mit Wertung ist: ein Kind, das an dem Tag
+       versagt, steigt nicht auf, nur weil die Wertungstage Wochen zurückliegen.
+       neueGraphemeVorAufstieg: die Zusatzbedingung verlangt zusätzlich, dass alle neuen Grapheme der Stufe eingeführt (im Karteikasten gesehen) sind. */
+    tempo: {
+      standard: 'langsam',
+      namen: { normal: 'Normal', langsam: 'Langsam' },
+      werte: {
+        normal: {
+          tageFuerAufstieg: { standard: 2 },
+          mindestKalendertage: { standard: 0 },
+          maxNeueElemente: 2, neueNurErsteSitzung: false, torFach: 1, aufstiegBrauchtWertungHeute: false, neueGraphemeVorAufstieg: false,
+          teilung: { nachSitzungenOhneWertung: 3, elternhinweisNachSitzungen: 9 },
+          abklaerung: { wochenVon: 6, wochenBis: 8, mindestSitzungen: 18 },
+        },
+        langsam: {
+          tageFuerAufstieg: { standard: 5, '1': 3 },
+          mindestKalendertage: { standard: 10, '1': 5, '2': 8, '3': 14, '4a': 10, '4b': 8 },
+          maxNeueElemente: 1, neueNurErsteSitzung: true, torFach: 2, aufstiegBrauchtWertungHeute: true, neueGraphemeVorAufstieg: true,
+          teilung: { nachSitzungenOhneWertung: 12, elternhinweisNachSitzungen: 20 },
+          abklaerung: { wochenVon: 9, wochenBis: 12, mindestSitzungen: 27 },
+        },
+      },
     },
     antworten: { bisStufe5: 3, abStufe6: 4, quatschsatzAntworten: 2 },
     ratemuster: { falscheInFolge: 3, sekundenJeAufgabe: 2, gleichePosition: true },
     sitzung: {
       minutenMin: 8, minutenMax: 10, maxAufgaben: 24, tandemItems: 15, tandemAusAktuellerStufe: 12,
+      tandemItemsEinBuchstabe: 5, // Tandem in Stufe 1, solange nur ein Buchstabe eingeführt ist (Tempo „langsam“, erster Tag): fünf statt fünfzehn gleiche Karten
       aufwaermenMinuten: 2, neuesMinuten: [4, 5], ausklangMinuten: 2,
-      maxFaelligeKarten: 6, maxNeueElemente: 2, lautRoboterAufgaben: [2, 3],
+      maxFaelligeKarten: 6, lautRoboterAufgaben: [2, 3], // neue Elemente je Sitzung: je nach Lerntempo in SCHWELLEN.tempo
       modellStufe2: { vor: [0, 4, 8] }, // Stufe 2: Ü3-Modell vor der 1., 5. und 9. Ü4-Prüfaufgabe (4.9: Wechsel aus Modell und Prüfaufgaben)
       sitzungenProTagAngeboten: 2, quoteZiel: [0.8, 0.9], quoteMischtSichereKartenUnter: 0.7, quoteMischtNeueKartenUeber: 0.95,
     },
@@ -1409,11 +1450,11 @@
        fensterTage: der heutige Tag und der letzte frühere Sitzungstag, wenn er höchstens so viele Kalendertage zurückliegt.
        schwelle: Fehler je Art im Fenster, ab der reagiert wird (V und K je Paar). anzahl: Zusatzaufgaben je Art. maxGesamt: Obergrenze je Sitzung. */
     reaktion: { fensterTage: 7, schwelle: { V: 2, K: 2, D: 2, S: 1 }, anzahl: { V: 3, K: 2, D: 3, S: 4 }, maxGesamt: 6, tageAufbewahren: 14 },
-    teilung: { nachSitzungenOhneWertung: 3, elternhinweisNachSitzungen: 9, maxZustand: 3, jeStufeHoechstensEinmal: true },
-    abklaerung: { stufe: '3', wochenVon: 6, wochenBis: 8, mindestSitzungen: 18, hinweisText: 'Siehe LT.lesenDaten.ask, Zeile „sechs bis acht Wochen“.' },
+    teilung: { maxZustand: 3, jeStufeHoechstensEinmal: true }, // nachSitzungenOhneWertung und elternhinweisNachSitzungen: je nach Lerntempo in SCHWELLEN.tempo
+    abklaerung: { stufe: '3', hinweisText: 'Siehe LT.lesenDaten.ask, Zeile „sechs bis acht Wochen“ (je nach Lerntempo: Wochen, Sitzungen in SCHWELLEN.tempo).' },
     karteikasten: { fachAbstandTage: [0, 1, 2, 4, 8, 16], faecher: 6, startFach: 1, hoechstensFaecherProTag: 1, itemMax: 400, aufstiegAbFach: 2 },
     abstieg: { gibtEs: false, auffrischNachWiederholungenUnter: 0.6, wiederholungenInFolge: 2, mindestensAufgabenJeTag: 4 }, // mindestens 4 Wiederholungen einer sicheren Stufe an einem Tag, damit der Tag zählt
-    tage: { hoechstensJeStufe: 30 },
+    tage: { hoechstensJeStufe: 60 }, // nachweis und kleinProbe behalten die 60 jüngsten Tage je Stufe (plus, solange eine Stufe nicht sicher ist, ihre Wertungstage); merge.js hält dieselbe Grenze
     zusatz: {
       '1': { tandemAlleGrapheme: true, ohneTandemUe2: [9, 10], jedesGraphemGrossUndKlein: true },
       '3': { kernsatzAbFach: 2 },
@@ -1439,7 +1480,8 @@
   /* 4.4 Stufe 0: Lese-Check. Material und Startstufen-Tabelle. */
   D.LESECHECK = {
     teile: ['a', 'b', 'c', 'd', 'e', 'f'],
-    a: { gross: ['S', 'N', 'I', 'E'], klein: ['m', 'a', 'l', 'o'], hinweis: 'Kleinbuchstaben m a l o: Kriterium 1 für `klein` (4.3)' },
+    // alleGross: Teil (a) bei „nur Großbuchstaben“ (Standard, Einstellung lesenSchrift): dieselben acht Buchstaben, alle in Großschrift, kein Kriterium `klein`
+    a: { gross: ['S', 'N', 'I', 'E'], klein: ['m', 'a', 'l', 'o'], alleGross: ['S', 'N', 'I', 'E', 'M', 'A', 'L', 'O'], hinweis: 'Kleinbuchstaben m a l o: Kriterium 1 für `klein` (4.3), nur bei der Schrift „automatisch“' },
     b: { aufgaben: [{ wort: 'Mond', laut: 'm' }, { wort: 'Lama', laut: 'l' }, { wort: 'Oma', laut: 'o' }], frage: 'Womit fängt … an?' },
     c: { aufgaben: [{ clip: 'Mmmaaa.', ziel: 'ma', ablenker: ['mo', 'la'] }, { clip: 'Lllooo.', ziel: 'lo', ablenker: ['la', 'mo'] }, { clip: 'Sssiii.', ziel: 'si', ablenker: ['so', 'mi'] }] },
     d: { silben: ['sa', 'li', 'lu'], art: 'U5' }, // nie dieselben Silben wie in (c) (ma, lo, si und ihre Ablenker): sonst läse das Kind (d) aus dem Gedächtnis

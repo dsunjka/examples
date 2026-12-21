@@ -171,17 +171,25 @@
      3  Bausteine: Schrift, Rutsche, Knöpfe
      ====================================================================== */
   const jetzt = () => Date.now();
-  /** Text in Schreibeinheiten (Grapheme) zerlegen und nach Schriftmodus darstellen: 'mo' → ['M','o'] bei „Ma“, ['M','O'] bei Großschrift. */
+  /**
+   * Text in Schreibeinheiten (Grapheme) zerlegen und nach Schriftmodus darstellen: 'mo' → ['M','o'] bei „Ma“, ['M','O'] bei Großschrift.
+   * Bei Großschrift wird jede Einheit für sich umgewandelt (ein Graphem bleibt EINE Karte, auch wenn die Großform länger ist: ß → „SS“).
+   */
   UI.teile = function (text, modus) {
     const gr = H.zerlege(String(text).toLowerCase());
+    if (modus === 'gross') return gr.map((g) => K.zeige(g, 'gross'));
     const gezeigt = K.zeige(String(text), modus);
     const out = [];
     let pos = 0;
     gr.forEach((g) => { out.push(gezeigt.slice(pos, pos + g.length)); pos += g.length; });
     return out;
   };
-  /** Ein Laut als Karte: Stufe 1 und Vorstellkarten zeigen groß und klein nebeneinander („M m“, 4.3), sonst die Schrift der Aufgabe. */
+  /**
+   * Ein Laut als Karte: Stufe 1 und Vorstellkarten zeigen groß und klein nebeneinander („M m“, 4.3), sonst die Schrift der Aufgabe.
+   * Bei der Einstellung „nur Großbuchstaben“ (a.nurGross, Standard) steht immer nur die Großform („M“).
+   */
   UI.lautText = function (a) {
+    if (a.nurGross) return K.zeige(a.ziel.text, 'gross');
     if (a.doppel || a.schriftModus === 'beide') return K.zeige(a.ziel.text, 'gross') + ' ' + K.zeige(a.ziel.text, 'buch');
     return K.zeige(a.ziel.text, a.schrift === 'klein' ? 'buch' : 'gross');
   };
@@ -482,7 +490,7 @@
   UI.u2 = async function (ctx, a, kontext) {
     const b = buehne(ctx, a, eigenschaften(a, kontext));
     const ref = {};
-    const modus = a.schrift === 'klein' ? 'buch' : 'gross';
+    const modus = a.schrift === 'klein' && !a.nurGross ? 'buch' : 'gross';
     const ton = knopf('lt-ton', '🔊', null, { 'aria-label': 'Laut noch einmal hören', data: { lt: 'nochmal' } });
     const wahl = el('div.lt-wahl', { role: 'group', 'aria-label': 'Buchstaben', data: { lt: 'wahl', n: String(a.antworten.length) } });
     const kn = a.antworten.map((x, i) => {
@@ -898,7 +906,7 @@
       if (i === a.loesung) {
         aktiv = false; testMarke(ctx, ref, null);
         c.classList.add('ist-richtig');
-        const wort = el('div.lt-wort', { data: { lt: 'wort' } }, el('span.lt-bst', a.ziel.text));
+        const wort = el('div.lt-wort', { data: { lt: 'wort' } }, el('span.lt-bst', a.nurGross ? K.zeige(a.ziel.text, 'gross') : a.ziel.text));
         b.mitte.appendChild(wort);
         await UI.klang(ctx, a.ziel.key, 'n');
         await lob(ctx, { stufe: 0, ersteAntwort: gewaehlt === i }, false);

@@ -5,7 +5,7 @@
        A  Node:    Zusammenführen von profile.lesen – die drei Gesetze (idempotent, vertauschbar, zusammensetzbar) mit 400 Zufallsständen
                    (einschließlich teilung, seit, klein, kleinVoll, kleinProbe, unbekannter Felder); Simulationen mit mehreren Geräten
                    (echte Buchungen des Kerns, Synchronisation in zufälliger Reihenfolge): keine erfundene Wertung, kein erfundener Aufstieg,
-                   Stufe sinkt nie, Konvergenz; Kürzen auf 30 Tage verträgt Merge; alte Stände; beschädigte Stände; M.covers; Gegenbeispiel M1
+                   Stufe sinkt nie, Konvergenz; Kürzen auf 60 Tage verträgt Merge; alte Stände; beschädigte Stände; M.covers; Gegenbeispiel M1
       B  Browser: P.itemResult ohne opts unverändert (gegen eine Kopie der alten Fassung, 600 Zufallsfolgen), mit opts gegen das Modell
                    des Kerns (K.kastenSchritt) und feste Fälle aus 4.7; itemMax 400; P.lesen…; Export/Import; zwei und drei Tabs (mit und
                    ohne Web-Locks); Beispiel M1 über zwei echte Tabs
@@ -36,11 +36,11 @@ function nodeTests(add) {
 
   /* ---- Konstanten stimmen mit den Daten überein */
   add('Stufenfolge in merge.js = LT.lesenDaten.STUFEN, Kürzung = SCHWELLEN.tage.hoechstensJeStufe, Stufenrechnung stimmt mit dem Kern überein',
-    eq(M.LESEN_STUFEN, ST) && D.SCHWELLEN.tage.hoechstensJeStufe === 30
+    eq(M.LESEN_STUFEN, ST) && D.SCHWELLEN.tage.hoechstensJeStufe === 60
       && (() => { for (let i = 0; i < 300; i++) { const l = genLesen(); if (M.lesenStufe(l) !== K.stufeBerechnet(l)) return false; } return true; })(),
     JSON.stringify([M.LESEN_STUFEN, D.STUFEN, D.SCHWELLEN.tage]));
 
-  /* ---- Zufallsstände (roh, nicht aus dem Kern: auch Unmögliches wie mehr als 30 Tage) */
+  /* ---- Zufallsstände (roh, nicht aus dem Kern: auch Unmögliches wie mehr als 60 Tage) */
   function day(i) { return '2026-' + String(1 + Math.floor(i / 28)).padStart(2, '0') + '-' + String(1 + (i % 28)).padStart(2, '0'); }
   function rec() {
     const n = ri(14), ok = ri(n + 1), tn = ri(8);
@@ -49,19 +49,20 @@ function nodeTests(add) {
   function days(maxDays, mk) {
     const o = {};
     const k = ri(maxDays + 1);
-    for (let i = 0; i < k; i++) { const t = day(ri(70)); o[t] = o[t] || {}; WR.filter(() => ri(2)).forEach((w) => { o[t][w] = mk(); }); }
+    for (let i = 0; i < k; i++) { const t = day(ri(130)); o[t] = o[t] || {}; WR.filter(() => ri(2)).forEach((w) => { o[t][w] = mk(); }); }
     return o;
   }
   function genLesen() {
     const l = { v: 1 };
     if (ri(3)) { const start = pick(ST); l.check = { t: ri(40), start, maxStart: rang(start) >= 0 && ri(2) ? pick(ST.slice(rang(start))) : start }; }
     l.nachweis = {};
-    ST.filter(() => ri(3) === 0).forEach((s) => { l.nachweis[s] = days(45, rec); });
+    ST.filter(() => ri(3) === 0).forEach((s) => { l.nachweis[s] = days(100, rec); });
     l.sicher = {}; l.seit = {}; l.teilung = {};
     ST.forEach((s) => { if (ri(4) === 0) l.sicher[s] = 1 + ri(50); if (ri(3) === 0) l.seit[s] = 1 + ri(50); if (ri(5) === 0) l.teilung[s] = { z: ri(4), tag: day(ri(70)) }; });
     if (ri(3) === 0) l.klein = 1 + ri(50);
     if (ri(4) === 0) l.kleinVoll = 1 + ri(50);
-    l.kleinProbe = days(45, () => { const n = ri(9); return { n, ok: ri(n + 1) }; });
+    l.kleinProbe = days(100, () => { const n = ri(9); return { n, ok: ri(n + 1) }; });
+    if (ri(3) === 0) { l.wertTage = {}; ST.filter(() => ri(4) === 0).forEach((s) => { l.wertTage[s] = Array.from({ length: 1 + ri(4) }, () => day(ri(130))).filter((t, i, a) => a.indexOf(t) === i).sort(); }); }
     l.fehler = {}; l.paare = {};
     ['V', 'K', 'D', 'E'].filter(() => ri(2)).forEach((a) => { l.fehler[a] = {}; WR.filter(() => ri(2)).forEach((w) => { l.fehler[a][w] = ri(9); }); });
     ['a|b', 'd|t'].filter(() => ri(2)).forEach((a) => { l.paare[a] = {}; WR.filter(() => ri(2)).forEach((w) => { l.paare[a][w] = ri(9); }); });
@@ -100,7 +101,7 @@ function nodeTests(add) {
     if (!eq(mm(ka, kb), ab)) bad.kuerz++;
     // die gekürzte Form ist selbst ein Fixpunkt
     if (!eq(K.kuerze(JSON.parse(JSON.stringify(ab))), ab)) bad.kuerz++;
-    if (Object.keys(ab.nachweis).some((s) => Object.keys(ab.nachweis[s]).length > 30) || Object.keys(ab.kleinProbe).length > 30 || Object.keys(ab.tage).length > 90) bad.kuerz++;
+    if (Object.keys(ab.nachweis).some((s) => Object.keys(ab.nachweis[s]).length > 60) || Object.keys(ab.kleinProbe).length > 60 || Object.keys(ab.tage).length > 90) bad.kuerz++;
     // Flags w/wt werden nie erfunden: ein Flag im Ergebnis steht schon bei diesem Schreiber an diesem Tag in einer der beiden Seiten
     ST.forEach((s) => Object.keys(ab.nachweis[s] || {}).forEach((t) => Object.keys(ab.nachweis[s][t]).forEach((w) => {
       const r = ab.nachweis[s][t][w], x = ((a.nachweis[s] || {})[t] || {})[w] || {}, y = ((b.nachweis[s] || {})[t] || {})[w] || {};
@@ -111,7 +112,7 @@ function nodeTests(add) {
   });
   /* ---- Rohe, nicht normalisierte Stände (auch mit mehr als 30 Tagen je Stufe): unabhängiges Orakel für Kürzen und Teilung.
      Die Gesetze oben laufen auf N(x) (schon durch das Zusammenführen gelaufen) und würden eine Kürzung der ÄLTESTEN statt der jüngsten Tage nicht bemerken. */
-  const rb = { idem: 0, comm: 0, assoc: 0, orakel: 0, juengster: 0, top: 0, teilung: 0 };
+  const rb = { idem: 0, comm: 0, assoc: 0, orakel: 0, juengster: 0, top: 0, teilung: 0, wert: 0 };
   const keyTop = (o, k) => Object.keys(o || {}).sort().slice(-k);
   const unionKeys = (x, y) => Array.from(new Set(Object.keys(x || {}).concat(Object.keys(y || {}))));
   const topUnion = (x, y, k) => unionKeys(x, y).sort().slice(-k);
@@ -123,16 +124,25 @@ function nodeTests(add) {
     // Orakel 1: ungekürzte Vereinigung (lesenTage riesig) mit dem Kern-Kürzen gekürzt = Ergebnis
     const voll = mm(a, b, { lesenTage: 1e6 });
     if (!eq(K.kuerze(JSON.parse(JSON.stringify(voll))), ab)) rb.orakel++;
-    // Orakel 2 (unabhängig vom Kern): die Tage je Stufe sind genau die 30 größten Schlüssel der Vereinigung (jüngste), tage: 90
+    // Orakel 2 (unabhängig vom Kern): die Tage je Stufe sind genau die 60 größten Schlüssel der Vereinigung (jüngste), tage: 90
     const stufen = unionKeys(a.nachweis, b.nachweis);
     stufen.forEach((s) => {
-      const want = topUnion((a.nachweis || {})[s], (b.nachweis || {})[s], 30);
+      const want = topUnion((a.nachweis || {})[s], (b.nachweis || {})[s], 60);
       if (Object.keys(ab.nachweis[s] || {}).sort().join() !== want.join()) rb.top++;
       // jüngster Tag jeder Eingabe steht im Ergebnis
       [a, b].forEach((x) => { const t = keyTop((x.nachweis || {})[s], 1)[0]; if (t && !ab.nachweis[s][t]) rb.juengster++; });
     });
-    if (Object.keys(ab.kleinProbe).sort().join() !== topUnion(a.kleinProbe, b.kleinProbe, 30).join()) rb.top++;
+    if (Object.keys(ab.kleinProbe).sort().join() !== topUnion(a.kleinProbe, b.kleinProbe, 60).join()) rb.top++;
     if (Object.keys(ab.tage).sort().join() !== topUnion(a.tage, b.tage, 90).join()) rb.top++;
+    // wertTage (neues, additives Feld): je Stufe genau die Vereinigung der Listen beider Seiten und aller Tage mit w = 1 in nachweis (VOR dem Kürzen), nie gekürzt
+    unionKeys(unionKeys(a.wertTage, b.wertTage).reduce((o, k) => { o[k] = 1; return o; }, {}), unionKeys(a.nachweis, b.nachweis).reduce((o, k) => { o[k] = 1; return o; }, {})).forEach((st) => {
+      const w1 = (x) => Object.keys((x.nachweis || {})[st] || {}).filter((t) => Object.keys(x.nachweis[st][t]).some((w) => x.nachweis[st][t][w].w === 1));
+      const want = Array.from(new Set(((a.wertTage || {})[st] || []).concat((b.wertTage || {})[st] || [], w1(a), w1(b)))).sort();
+      const got = ((ab.wertTage || {})[st]) || [];
+      if (want.join() !== got.join()) rb.wert++;
+      if (K.tageMitWertung(ab, st).join() !== want.join()) rb.wert++;
+    });
+    if (ab.wertTage && Object.keys(ab.wertTage).some((st) => !ab.wertTage[st].length)) rb.wert++;
     [a, b].forEach((x) => { const t = keyTop(x.kleinProbe, 1)[0]; if (t && !ab.kleinProbe[t]) rb.juengster++; });
     // Teilung: höherer Zustand gewinnt; bei gleichem Zustand der spätere Tag (6.4), sonst der Tag der Seite mit dem höheren Zustand
     unionKeys(a.teilung, b.teilung).forEach((s) => {
@@ -142,9 +152,10 @@ function nodeTests(add) {
       if (!ab.teilung[s] || ab.teilung[s].z !== zmax || ab.teilung[s].tag !== tagMax) rb.teilung++;
     });
   });
-  add('Rohe Stände (nicht normalisiert, mit mehr als 30 Tagen): idempotent, vertauschbar, zusammensetzbar (400 Fälle)', rb.idem === 0 && rb.comm === 0 && rb.assoc === 0, JSON.stringify(rb));
-  add('Kürzen gegen Orakel: Ergebnis = Kern-Kürzen der ungekürzten Vereinigung; je Stufe/kleinProbe genau die 30 JÜNGSTEN Tage der Vereinigung, tage 90; der jüngste Tag jeder Eingabe bleibt (400 rohe Fälle)', rb.orakel === 0 && rb.top === 0 && rb.juengster === 0, JSON.stringify(rb));
+  add('Rohe Stände (nicht normalisiert, mit mehr als 60 Tagen): idempotent, vertauschbar, zusammensetzbar (400 Fälle)', rb.idem === 0 && rb.comm === 0 && rb.assoc === 0, JSON.stringify(rb));
+  add('Kürzen gegen Orakel: Ergebnis = Kern-Kürzen der ungekürzten Vereinigung; je Stufe/kleinProbe genau die 60 JÜNGSTEN Tage der Vereinigung, tage 90; der jüngste Tag jeder Eingabe bleibt (400 rohe Fälle)', rb.orakel === 0 && rb.top === 0 && rb.juengster === 0, JSON.stringify(rb));
   add('Teilung: höherer Zustand gewinnt, bei gleichem Zustand der spätere Tag (400 rohe Fälle)', rb.teilung === 0, JSON.stringify(rb));
+  add('wertTage (Lerntempo „langsam“: fünf Wertungstage dürfen nie durch das Kürzen verloren gehen): je Stufe genau die Vereinigung beider Seiten und aller w = 1 aus nachweis vor dem Kürzen, Tage mit Wertung des Ergebnisses = diese Menge, nie gekürzt (400 rohe Fälle)', rb.wert === 0, JSON.stringify(rb));
   {
     const mkT = (z, tag) => ({ v: 1, teilung: { '3': { z, tag } } });
     const x = mkT(2, '2026-03-01'), y = mkT(2, '2026-03-05'), hoch = mkT(3, '2026-02-01');
@@ -161,7 +172,7 @@ function nodeTests(add) {
   add('Zusammenführen: Stufe nach dem Zusammenführen ≥ Stufe beider Seiten (400 Fälle, Stufenrechnung unabhängig vom Kern)', bad.stufe === 0, JSON.stringify(bad));
   add('Zusammenführen: sicher, Teilungszustand, Startstufe nie kleiner; sicher/seit nehmen den früheren Zeitpunkt', bad.mono === 0, JSON.stringify(bad));
   add('Zusammenführen: kein Flag w/wt wird erfunden, jede Zahl eines Schreibers = Maximum nur seiner eigenen Einträge (keine Mischung über Schreiber)', bad.wFlag === 0 && bad.ruest === 0, JSON.stringify(bad));
-  add('Kürzen auf 30 Tage (nachweis, kleinProbe; tage 90) verträgt Merge: merge(kürze(a), kürze(b)) = merge(a, b), das Ergebnis ist ein Fixpunkt des Kern-Kürzens, nie mehr als 30 Tage je Stufe', bad.kuerz === 0, JSON.stringify(bad));
+  add('Kürzen auf 60 Tage (nachweis, kleinProbe; tage 90) verträgt Merge: merge(kürze(a), kürze(b)) = merge(a, b), das Ergebnis ist ein Fixpunkt des Kern-Kürzens, nie mehr als 60 Tage je Stufe', bad.kuerz === 0, JSON.stringify(bad));
 
   /* ---- Gegenbeispiel M1 (Prüfbericht): 9 von 9 auf Gerät X, 3 von 10 auf Gerät Y */
   {
@@ -253,7 +264,7 @@ function nodeTests(add) {
       !fehler.length && gesamtSync > 500 && gesamtWertung > 0 && gesamtSicher > 0, fehler.slice(0, 4).join(' | ') + ' sync=' + gesamtSync + ' wertungMax=' + gesamtWertung + ' sicherMax=' + gesamtSicher);
   }
 
-  /* ---- Mehr als 30 Übungstage auf einer Stufe: die neuen Tage überleben jeden Abgleich (Kürzen behält die jüngsten) */
+  /* ---- Mehr als 60 Übungstage auf einer Stufe: die neuen Tage überleben jeden Abgleich (Kürzen behält die jüngsten) */
   {
     const fehler = [];
     const mk = (n, ok) => { const e = []; for (let i = 0; i < n; i++) e.push({ key: 's:ma', pruef: true, lese: true, ohneHilfe: i < ok, auswahl: true, erstRichtig: i < ok, sek: 8, position: i % 3, tandem: false, fehler: null, stufe: '2' }); return e; };
@@ -269,15 +280,15 @@ function nodeTests(add) {
       if (i % 3 === 0) { y = buche(y, 'dY.0', i); x = mm(x, y); y = mm(y, x); }
       const m = mm(x, y);
       if (!m.nachweis['2'][tag(i)]) fehler.push('neuer Tag ' + tag(i) + ' geht beim Abgleich verloren');
-      if (Object.keys(m.nachweis['2']).length > 30) fehler.push('mehr als 30 Tage');
+      if (Object.keys(m.nachweis['2']).length > 60) fehler.push('mehr als 60 Tage');
       // ein zurückgebliebenes Gerät mit alten Tagen darf die neuen nicht verdrängen
       const alt = buche(basis(), 'dZ.0', 3);
       if (!mm(x, alt).nachweis['2'][tag(i)]) fehler.push('alter Stand verdrängt den neuen Tag ' + tag(i));
       if (fehler.length > 3) break;
     }
     const k = Object.keys(mm(x, y).nachweis['2']).sort();
-    if (k[k.length - 1] !== tag(79) || k.length !== 30 || k[0] !== tag(50)) fehler.push('Endstand: ' + k[0] + ' … ' + k[k.length - 1] + ' (' + k.length + ')');
-    add('Simulation über 80 Kalendertage auf einer Stufe (mehr als 30 Übungstage, zwei Geräte, zurückgebliebener Stand): jeder neue Tag überlebt den Abgleich, es bleiben die 30 jüngsten', !fehler.length, fehler.slice(0, 4).join(' | '));
+    if (k[k.length - 1] !== tag(79) || k.length !== 60 || k[0] !== tag(20)) fehler.push('Endstand: ' + k[0] + ' … ' + k[k.length - 1] + ' (' + k.length + ')');
+    add('Simulation über 80 Kalendertage auf einer Stufe (mehr als 60 Übungstage, zwei Geräte, zurückgebliebener Stand): jeder neue Tag überlebt den Abgleich, es bleiben die 60 jüngsten', !fehler.length, fehler.slice(0, 4).join(' | '));
   }
 
   /* ---- Ein echter Aufstieg bleibt erhalten, Wertungen mehrerer Geräte zählen als verschiedene Tage */
@@ -295,10 +306,12 @@ function nodeTests(add) {
     if (!n2.sicher['2'] || K.stufeBerechnet(n2) !== '3') fehler.push('Aufstieg nach dem Zusammenführen kommt nicht zustande (Stufe ' + K.stufeBerechnet(n2) + ')');
     // Aufstieg bleibt, wenn die Tage gekürzt werden (die Wertungstage sind längst weg)
     let l = n2;
-    for (let i = 0; i < 40; i++) l = buche(l, 'dX.0', day(i % 28 + 28 * (i > 27 ? 1 : 0)).replace('2026-', '2027-'), 2, 2);
+    for (let i = 0; i < 70; i++) l = buche(l, 'dX.0', day(i).replace('2026-', '2027-'), 2, 2);
     const ml = mm(l, x);
     if (!ml.sicher['2'] || K.stufeBerechnet(ml) === '2' || K.stufeBerechnet(ml) === '1') fehler.push('Aufstieg geht durch das Kürzen verloren');
-    if (K.tageMitWertung(ml, '2').indexOf('2026-05-01') >= 0 && Object.keys(ml.nachweis['2']).length > 30) fehler.push('Kürzung greift nicht');
+    if (Object.keys(ml.nachweis['2']).length !== 60 || Object.keys(l.nachweis['2']).length !== 60) fehler.push('Kürzung auf 60 Tage greift nicht: ' + Object.keys(ml.nachweis['2']).length);
+    // die Wertungstage vom Anfang sind aus nachweis herausgekürzt, bleiben aber als Wertungstage erhalten (wertTage): sie zählen weiter, solange die Stufe nicht sicher ist
+    if (ml.nachweis['2']['2026-05-01'] || K.tageMitWertung(ml, '2').indexOf('2026-05-01') < 0 || K.tageMitWertung(ml, '2').indexOf('2026-05-02') < 0) fehler.push('Wertungstage gehen durch das Kürzen verloren');
     add('Aufstieg aus Wertungen zweier Geräte entsteht erst beim nächsten Buchen; ein vermerkter Aufstieg bleibt, auch wenn die Wertungstage gekürzt wurden', !fehler.length, fehler.join(' | '));
   }
 
@@ -326,7 +339,7 @@ function nodeTests(add) {
     const p0 = { version: 1, stars: 3, games: {}, items: {}, vocab: {}, settings: {}, daily: {}, stickers: [] };
     const alt = M.profile(p0, JSON.parse(JSON.stringify(p0)));
     if ('lesen' in alt) fehler.push('Profil ohne Lese-Treppe bekommt ein Feld lesen');
-    const l = genLesen();
+    const l = N(genLesen()); // ein schon zusammengeführter (gekürzter, mit wertTage ergänzter) Stand: ein einseitiges Zusammenführen gibt ihn unverändert zurück
     const mit = Object.assign({}, p0, { lesen: l });
     const a1 = M.profile(p0, mit), a2 = M.profile(mit, p0);
     if (!eq(a1.lesen, N(l)) || !eq(a1, a2)) fehler.push('alt + neu ≠ neu');

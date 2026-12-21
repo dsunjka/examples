@@ -147,7 +147,7 @@
     const tag = U.today(new Date(now));
     const lesen = P().lesen();
     const e = S.einstellungen();
-    const plan = K.tandemPlan({ lesen, kasten: P().items('lesetreppe'), now, tag, schreiber: P().tabId() }, { rnd, stufe, gebautBis: K.GEBAUT_BIS, fibel: e.fibel });
+    const plan = K.tandemPlan({ lesen, kasten: P().items('lesetreppe'), now, tag, schreiber: P().tabId() }, { rnd, stufe, gebautBis: K.GEBAUT_BIS, fibel: e.fibel, schriftEinst: e.schrift, tempo: e.tempo });
     const modus = K.schriftModus(stufe, lesen, e.schrift);
     const queue = plan.items.map((x) => ({ info: K.itemInfo(x.item), schrift: x.schrift || null, zwilling: false, aktuell: !!x.aktuelleStufe }));
     const ergebnisse = [];
@@ -219,12 +219,15 @@
     const gleich = D.STUFEN.filter((x) => D.STUFEN_INFO[x].sichtbar === info.sichtbar);
     return 'Stufe ' + info.sichtbar + (gleich.length > 1 ? (gleich.indexOf(id) === 0 ? ' (erster Teil)' : ' (zweiter Teil)') : '');
   };
-  /** Karten einer Stufe für die Anzeige: [ { kind, text (fertig gesetzt) } ]. gross: GROSSBUCHSTABEN oder wie im Buch; Stufe 1 zeigt Laute groß und klein. */
-  LK.karten = function (id, gross) {
+  /**
+   * Karten einer Stufe für die Anzeige: [ { kind, text (fertig gesetzt) } ]. gross: GROSSBUCHSTABEN oder wie im Buch; Stufe 1 zeigt Laute groß und klein.
+   * nurGross (Einstellung „nur Großbuchstaben“, Standard): immer nur Großbuchstaben, auch bei den Lauten der Stufe 1.
+   */
+  LK.karten = function (id, gross, nurGross) {
     const info = D.STUFEN_INFO[id];
-    return ((info && info.lesekartenListe) || []).map((c) => ({ kind: c.kind, text: c.beide ? K.zeige(c.text, 'gross') + ' ' + c.text : K.zeige(c.text, gross ? 'gross' : 'buch') }));
+    return ((info && info.lesekartenListe) || []).map((c) => ({ kind: c.kind, text: c.beide && !nurGross ? K.zeige(c.text, 'gross') + ' ' + c.text : K.zeige(c.text, gross || nurGross ? 'gross' : 'buch') }));
   };
-  function lesekartenSeite(ctx, id, gross) {
+  function lesekartenSeite(ctx, id, gross, nurGross) {
     const alle = gebaut();
     const i = alle.indexOf(id);
     const info = D.STUFEN_INFO[id];
@@ -233,8 +236,9 @@
     const rueck = el('button.lt-sekundaer.lt-stufe-rueck', { type: 'button', disabled: i <= 0, data: { lt: 'stufe-rueck' }, 'aria-label': 'vorige Stufe' }, el('span.lt-txt', '‹ Stufe'));
     const gr = el('button.lt-sekundaer.lt-seg', { type: 'button', 'aria-pressed': String(gross), data: { lt: 'schrift-gross' } }, el('span.lt-txt', 'GROSS'));
     const bu = el('button.lt-sekundaer.lt-seg', { type: 'button', 'aria-pressed': String(!gross), data: { lt: 'schrift-buch' } }, el('span.lt-txt', 'wie im Buch'));
-    const raster = el('div.lt-lk-raster', { role: 'list', data: { lt: 'lesekarten', stufe: id } }, LK.karten(id, gross).map((c) => el('div.lt-lk', { role: 'listitem', data: { lt: 'lesekarte' } }, el('span.lt-lk-text', c.text), el('span.lt-lk-art', c.kind))));
-    const kopfZeile = el('div.lt-wahlzeile.lt-lk-leiste', rueck, vor, id === '1' ? null : el('div.lt-segs', { role: 'group', 'aria-label': 'Schreibweise' }, gr, bu));
+    const raster = el('div.lt-lk-raster', { role: 'list', data: { lt: 'lesekarten', stufe: id } }, LK.karten(id, gross, nurGross).map((c) => el('div.lt-lk', { role: 'listitem', data: { lt: 'lesekarte' } }, el('span.lt-lk-text', c.text), el('span.lt-lk-art', c.kind))));
+    // bei „nur Großbuchstaben“ (Standard) gibt es keine Wahl: die Karten zeigen nie Kleinbuchstaben (das Kind geht noch nicht zur Schule)
+    const kopfZeile = el('div.lt-wahlzeile.lt-lk-leiste', rueck, vor, id === '1' || nurGross ? null : el('div.lt-segs', { role: 'group', 'aria-label': 'Schreibweise' }, gr, bu));
     S.karte(ctx, 'lt-lesekarten',
       el('h2.lt-titel', { data: { lt: 'lesekarten-titel' } }, 'Lesekarten: ' + LK.stufenName(id)),
       el('p.lt-lk-name', info ? info.name : ''),
@@ -251,9 +255,11 @@
     const o = opt || {};
     const alle = gebaut();
     let id = alle.indexOf(o.stufe) >= 0 ? o.stufe : alle[alle.length - 1];
-    let gross = K.schriftModus(id, P().lesen(), S.einstellungen().schrift) === 'gross';
+    const einst = S.einstellungen().schrift;
+    const nurGross = einst === 'gross';
+    let gross = K.schriftModus(id, P().lesen(), einst) === 'gross';
     for (;;) {
-      const ev = await lesekartenSeite(ctx, id, gross);
+      const ev = await lesekartenSeite(ctx, id, gross, nurGross);
       if (!ctx.active || ev.typ === 'zurueck') return 'zurueck';
       if (ev.typ === 'stufe') id = ev.id;
       else gross = ev.gross;

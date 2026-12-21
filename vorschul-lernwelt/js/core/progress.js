@@ -819,7 +819,7 @@
   };
 
   /* ---------------- Lese-Treppe: profile.lesen (Konzept 6.4, AP3) ----------------
-     Daten: profile.lesen = { v, check, nachweis, sicher, teilung, seit, klein, kleinVoll, kleinProbe, fehler, paare, schatz, tage, reakt? }.
+     Daten: profile.lesen = { v, check, nachweis, sicher, teilung, seit, klein, kleinVoll, kleinProbe, fehler, paare, schatz, tage, reakt?, wertTage? }.
      Alle Zähler stehen je Schreiber (P.tabId()), nie als Summe; Zusammenführen: LT.merge.lesen (nur monotone Regeln).
      Die Rechenregeln (Wertung, Aufstieg, Teilung, Stufe) liegen in LT.leseTreppe.kern (reine Funktionen, js/games/lesen/treppe-kern.js);
      hier steht nur das Speichern. Ohne geladenen Kern liefern die Schreibfunktionen null (nichts wird verändert).
@@ -848,14 +848,18 @@
   };
   /**
    * Eine Sitzung der Lese-Treppe buchen (Wertung je Tag und Schreiber = dieses Gerät bzw. dieser Tab).
-   *   sitz: { stufe, ergebnisse, vollstaendig, ratemuster?, now? }  (tag und schreiber setzt diese Funktion)
+   *   sitz: { stufe, ergebnisse, vollstaendig, ratemuster?, now?, schriftEinst?, tempo? }  (tag und schreiber setzt diese Funktion; schriftEinst kommt sonst aus
+   *   settings.lesenSchrift, ohne Einstellung gilt „gross“: Stufe 1 verlangt dann nur die Großform, `klein` wird nicht gesetzt; tempo kommt sonst aus
+   *   settings.lesenTempo, ohne Einstellung gilt „langsam“: fünf Wertungstage, Mindestzeit je Stufe, siehe SCHWELLEN.tempo)
    * Der Karteikasten (profile.items.lesetreppe) muss schon fortgeschrieben sein (P.lesenKarte). Liefert { lesen, ereignisse } oder null.
    */
   P.lesenSitzungBuchen = function (sitz) {
     const k = lesenKern();
     if (!k || !sitz) return null;
     const now = sitz.now || Date.now();
-    const r = k.verbuche(P.lesen(), Object.assign({}, sitz, { now, tag: sitz.tag || U.today(new Date(now)), schreiber: sitz.schreiber || P.tabId() }), P.items('lesetreppe'));
+    const einst = k.schriftEinst(sitz.schriftEinst !== undefined ? sitz.schriftEinst : (P.settings() || {}).lesenSchrift);
+    const tempo = k.tempoEinst(sitz.tempo !== undefined ? sitz.tempo : (P.settings() || {}).lesenTempo);
+    const r = k.verbuche(P.lesen(), Object.assign({}, sitz, { now, tag: sitz.tag || U.today(new Date(now)), schreiber: sitz.schreiber || P.tabId(), schriftEinst: einst, tempo }), P.items('lesetreppe'));
     P.lesenSetzen(r.lesen);
     return r;
   };
