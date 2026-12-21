@@ -178,13 +178,18 @@
     const st = P().lesenStufe(K.GEBAUT_BIS);
     return st && st.angezeigt ? st.angezeigt : '1';
   }
-  /** Einstellungen aus dem Elternbereich (AP9, E4/E5): bis dahin gelten die Standardwerte (automatische Schrift, feste Grapheme-Folge der App). */
+  /**
+   * Einstellungen aus dem Elternbereich (Karte „Flos Lese-Treppe für Ihr Kind“, E4/E5). Schrift: 'gross' (Standard: nur Großbuchstaben, das Kind geht noch nicht
+   * zur Schule), 'auto' (später auch kleine Buchstaben) oder 'buch'. Ohne Einstellung gilt 'gross'. Tempo: 'langsam' (Standard: das Kind spielt jeden Tag, der Aufstieg dauert
+   * länger) oder 'normal' (die ursprünglichen Werte). Dazu die feste Grapheme-Folge der App (fibel).
+   */
   function einstellungen() {
     let s = {};
     try { s = P().settings() || {}; } catch (e) { s = {}; }
-    const schrift = s.lesenSchrift === 'buch' || s.lesenSchrift === 'gross' ? s.lesenSchrift : 'auto';
+    const schrift = K.schriftEinst(s.lesenSchrift);
+    const tempo = K.tempoEinst(s.lesenTempo);
     const fibel = Array.isArray(s.lesenFibel) ? s.lesenFibel : undefined;
-    return { schrift, fibel };
+    return { schrift, tempo, fibel };
   }
   const quoteHeute = (lesen, stufe, tag, schreiber) => {
     const z = ((((lesen.nachweis || {})[stufe] || {})[tag]) || {})[schreiber];
@@ -205,7 +210,7 @@
     const lesen = P().lesen();
     const e = einstellungen();
     return mitFreigabe(() => K.sitzungsplan({ lesen, kasten: P().items('lesetreppe'), now, tag, schreiber },
-      { rnd, stufe, gebautBis: K.GEBAUT_BIS, schriftEinst: e.schrift, fibel: e.fibel, quote: quoteHeute(lesen, stufe, tag, schreiber) }));
+      { rnd, stufe, gebautBis: K.GEBAUT_BIS, schriftEinst: e.schrift, tempo: e.tempo, fibel: e.fibel, quote: quoteHeute(lesen, stufe, tag, schreiber) }));
   }
   /** Aufgaben, deren Clips fehlen oder nicht freigegeben sind, fallen weg (4.6, 5.4). */
   const spielbarePlan = (plan) => Object.assign({}, plan, { eintraege: plan.eintraege.filter((e) => UI.machbar(e.aufgabe)).map((e, i) => Object.assign({}, e, { nr: i })) });
@@ -239,10 +244,10 @@
     if (plan.neueGrapheme && plan.neueGrapheme.length) {
       for (const g of plan.neueGrapheme.slice(0, 4)) {
         const it = D.helfer.item('g:' + g);
-        const a = it && K.aufgabe(stufe, 'U1', rnd, { ziel: it, pruef: false });
+        const a = it && K.aufgabe(stufe, 'U1', rnd, { ziel: it, pruef: false, schriftEinst: plan.schriftEinst });
         if (!a || !UI.machbar(a)) continue;
         a.schrift = a.schrift || 'gross';
-        a.doppel = true;
+        a.doppel = !a.nurGross; // bei „nur Großbuchstaben“ nur die Großform, sonst groß und klein nebeneinander (UI.lautText)
         const erg = await UI.laufe(ctx, a, { nr: -1, anteil: 0 });
         if (!erg) return false;
       }
@@ -296,13 +301,13 @@
     nurAufnahme: true, // 🔊 und Flo sprechen die Anweisung nur als Aufnahme (engine.js, speech.js), nie mit der Gerätestimme
     parent: {
       skill: 'Lesen lernen: Laute zu Silben verbinden (Lautieren)',
-      goal: 'Ihr Kind lernt in kleinen Schritten, Buchstaben zu Silben zusammenzuschieben und zu lesen: Es hört die Laute, schiebt die Buchstabenkarten zusammen und prüft selbst, ob es richtig gelesen hat. Die Aufgaben wählen nur Laute und Silben, zu denen es eine freigegebene Aufnahme gibt. Raten wird nicht belohnt.',
+      goal: 'Ihr Kind lernt in kleinen Schritten, Buchstaben zu Silben zusammenzuschieben und zu lesen: Es hört die Laute, schiebt die Buchstabenkarten zusammen und prüft selbst, ob es richtig gelesen hat. Die Aufgaben wählen nur Laute und Silben, zu denen es eine freigegebene Aufnahme gibt. Raten wird nicht belohnt. Alles steht in Großbuchstaben (Druckschrift), weil Ihr Kind noch nicht zur Schule geht; „Schrift: automatisch“ (später kleine Buchstaben) stellen Sie im Elternbereich unter „Lesen lernen“ ein.',
       levels: [
-        'Stufe 1: Laute statt Buchstabennamen (m, a, l, o), Hören und Wiederfinden',
+        'Stufe 1: Laute statt Buchstabennamen (M, A, L, O), Hören und Wiederfinden',
         'Stufe 2: Hör-Rutsche mit Schrift: die gehörte Silbe unter drei gesprochenen Silben wählen',
         'Stufe 3: Silben-Rutsche: die geschriebene Silbe selbst verbinden',
         'Stufe 4, erster Teil: Zaubersilben mit weiteren Lauten',
-        'Stufe 4, zweiter Teil: umgekehrte Silben (zum Beispiel „am“, „im“)',
+        'Stufe 4, zweiter Teil: umgekehrte Silben (zum Beispiel „AM“, „IM“)',
       ],
       tip: 'Üben Sie nicht mit „Buchstabennamen“, sondern mit den Lauten (mmm, sss, lll statt „Em“, „Es“, „El“). Zwei kurze Sitzungen am Tag reichen. Fragen Sie danach: „Zeig mir, wie Flo die Buchstaben zusammenschiebt.“',
     },

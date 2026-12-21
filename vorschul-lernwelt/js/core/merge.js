@@ -28,7 +28,8 @@
                                      des Profils als Stempel (das Profil mit dem späteren savedAt gewinnt)
      Lese-Treppe (profile.lesen)     eigene Regel (mergeLesen, nur monotone Felder): Zähler je Schreiber (je Zahl Maximum, nie über Schreiber
                                      hinweg gemischt), sicher/seit/klein/kleinVoll/schatz der frühere Zeitpunkt, teilung (z, tag) das Maximum,
-                                     check.maxStart das Höhere; nachweis/kleinProbe behalten je Stufe die 30 jüngsten Tage (Konzept 6.4)
+                                     check.maxStart das Höhere; nachweis/kleinProbe behalten je Stufe die 60 jüngsten Tage (Konzept 6.4); wertTage (Tage mit Wertung je
+                                    Stufe, Lerntempo „langsam“ braucht fünf davon) werden vereinigt und nie gekürzt
      alles andere (unbekannte Felder) Zahlen Maximum, Wahrheitswerte ODER, Listen Vereinigung, Objekte rekursiv
 
    STERNE-MODELL (Entscheidung): Beitragsbuch je Gerät (profile.led.stars = { b, d: { <Geräte-Id>: Sterne } }).
@@ -622,12 +623,15 @@
      (nachweis[stufe][tag][schreiber]); je Zahl eines Schreibers gilt das Maximum, weil alle Zahlen eines Schreibers nur wachsen. Die Flags
      w/wt (Wertung) werden nie neu berechnet, sondern nur übernommen: Das Zusammenführen erzeugt so weder eine Wertung noch einen Aufstieg,
      den nicht ein einzelner Schreiber erreicht hat. Die Stufe wird aus check.maxStart und sicher berechnet (beide wachsen nur): sie sinkt nie.
-     Kürzen („die 30 jüngsten Tage je Stufe“) ist das Behalten der größten Schlüssel einer Vereinigung und verträgt sich daher mit
-     Vertauschen und Zusammensetzen (top-k einer Vereinigung); der Aufstieg steht in `sicher` und geht dadurch nicht verloren. */
+     Kürzen („die 60 jüngsten Tage je Stufe“) ist das Behalten der größten Schlüssel einer Vereinigung und verträgt sich daher mit
+     Vertauschen und Zusammensetzen (top-k einer Vereinigung); der Aufstieg steht in `sicher` und geht dadurch nicht verloren.
+     Damit Wertungstage nie durch das Kürzen verloren gehen (Lerntempo „langsam“: fünf Tage mit Wertung, die Stufe kann länger als 60 Tage dauern), führt jeder Stand die Liste
+     `wertTage` { stufe: ['JJJJ-MM-TT', …] }: Vereinigung der Listen beider Seiten und aller Tage mit Wertung (ein Schreiber mit w = 1), die in nachweis stehen, BEVOR gekürzt
+     wird. Eine reine Vereinigung (kommutativ, assoziativ, idempotent, wächst nur); sie hängt nie vom Inhalt eines gekürzten Zwischenstands ab. */
   /** Reihenfolge der Stufen (muss zu LT.lesenDaten.STUFEN passen: tests/suites/lesen-speichern.js prüft das). */
   const LESEN_STUFEN = ['1', '2', '3', '4a', '4b', '5a', '5b', '6', '7a', '7b', '8a', '8b', '9', '10'];
   M.LESEN_STUFEN = LESEN_STUFEN;
-  const LESEN_TAGE = 30, LESEN_TAGE_GESAMT = 90;
+  const LESEN_TAGE = 60, LESEN_TAGE_GESAMT = 90; // LESEN_TAGE = SCHWELLEN.tage.hoechstensJeStufe (tests/suites/lesen-speichern.js prüft die Gleichheit)
   const lesenRang = (s) => LESEN_STUFEN.indexOf(String(s));
   /** Die höhere von zwei Stufen-Kennungen (unbekannte stehen unten, bei Gleichstand der Text). */
   const lesenHoeher = (x, y) => (cmpNum(lesenRang(x), lesenRang(y)) || cmpStr(String(x), String(y))) >= 0 ? x : y;
@@ -648,6 +652,15 @@
     if (!isObj(y)) return clone(x);
     const out = {};
     union(x, y).forEach((k) => put(out, k, deep(x[k], y[k])));
+    return out;
+  }
+  /** Hat an diesem Tag (Einträge je Schreiber) ein Schreiber eine Wertung (w = 1)? */
+  const lesenTagMitWertung = (rec) => isObj(rec) && Object.keys(rec).some((s) => isObj(rec[s]) && rec[s].w === 1);
+  /** Tage mit Wertung einer Stufe eines Standes: die Liste wertTage[stufe] und alle Tage in nachweis[stufe] mit w = 1 (ungekürzt, wie der Stand sie gerade hat). */
+  function lesenWertTage(l, st) {
+    const out = [];
+    if (isObj(l) && isObj(l.wertTage) && Array.isArray(l.wertTage[st])) l.wertTage[st].forEach((t) => { if (typeof t === 'string' && t) out.push(t); });
+    if (isObj(l) && isObj(l.nachweis) && isObj(l.nachweis[st])) Object.keys(l.nachweis[st]).forEach((t) => { if (lesenTagMitWertung(l.nachweis[st][t])) out.push(t); });
     return out;
   }
   /** { tag: { schreiber: Eintrag } } mit den `keep` jüngsten Tagen (Schlüssel 'JJJJ-MM-TT' sortieren wie die Zeit). */
@@ -689,7 +702,7 @@
   function mergeLesen(a, b, o) {
     if (!isObj(a)) return isObj(b) ? clone(b) : undefined;
     if (!isObj(b)) return clone(a);
-    const KNOWN = ['v', 'check', 'nachweis', 'sicher', 'teilung', 'seit', 'klein', 'kleinVoll', 'kleinProbe', 'fehler', 'paare', 'schatz', 'tage', 'reakt'];
+    const KNOWN = ['v', 'check', 'nachweis', 'sicher', 'teilung', 'seit', 'klein', 'kleinVoll', 'kleinProbe', 'fehler', 'paare', 'schatz', 'tage', 'reakt', 'wertTage'];
     const rest = (c) => { const r = {}; Object.keys(c).forEach((k) => { if (KNOWN.indexOf(k) < 0) put(r, k, c[k]); }); return r; };
     const out = deep(rest(a), rest(b)); // unbekannte Felder späterer Versionen: wie üblich (Zahlen Maximum, Listen Vereinigung …)
     const keep = (o && Number(o.lesenTage) > 0) ? Math.floor(Number(o.lesenTage)) : LESEN_TAGE;
@@ -699,6 +712,13 @@
     const nw = {};
     union(a.nachweis, b.nachweis).forEach((st) => put(nw, st, mergeDays(isObj(a.nachweis) ? a.nachweis[st] : undefined, isObj(b.nachweis) ? b.nachweis[st] : undefined, keep)));
     out.nachweis = nw;
+    // wertTage: Vereinigung (vor dem Kürzen von nachweis gebildet), nie gekürzt; nur Stufen mit mindestens einem Tag
+    const wt = {};
+    Array.from(new Set(union(a.wertTage, b.wertTage).concat(union(a.nachweis, b.nachweis)))).sort().forEach((st) => {
+      const tage = Array.from(new Set(lesenWertTage(a, st).concat(lesenWertTage(b, st)))).sort();
+      if (tage.length) put(wt, st, tage);
+    });
+    if (Object.keys(wt).length) out.wertTage = wt;
     out.sicher = mergeEarliestMs(a.sicher, b.sicher);
     out.seit = mergeEarliestMs(a.seit, b.seit);
     out.schatz = mergeEarliestMs(a.schatz, b.schatz);

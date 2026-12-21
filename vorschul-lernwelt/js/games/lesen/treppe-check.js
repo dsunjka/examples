@@ -7,13 +7,14 @@
    Material und Tabelle: LT.lesenDaten.LESECHECK. Die Startstufe berechnet und speichert der Kern (K.startstufeAusCheck, P.lesenCheck → K.checkAnwenden).
 
    Teile
-   - (a) 8 Buchstaben, 4 groß (S N I E), 4 klein (m a l o), abwechselnd. Tandem: das Kind sagt den Laut, der Erwachsene urteilt. Allein: Ü2 (Laut hören, Buchstaben wählen).
+   - (a) 8 Buchstaben. Standard „nur Großbuchstaben“ (Einstellung lesenSchrift): alle acht groß (S N I E M A L O), ohne Kriterium `klein`. Bei „automatisch“:
+     4 groß (S N I E), 4 klein (m a l o), abwechselnd. Tandem: das Kind sagt den Laut, der Erwachsene urteilt. Allein: Ü2 (Laut hören, Buchstaben wählen).
    - (b) Anlaut hören: Flo fragt „Womit fängt Mond an?“, drei Sprechblasen mit je einem Laut (ohne Schrift, nichts zu lesen). Tandem und allein gleich.
    - (c) Hör-Rutsche: gedehnte Silbe hören, unter drei gesprochenen Silben wählen (Ü4). Tandem und allein gleich.
    - (d) drei Silben lesen: Tandem: laut vorlesen, Erwachsener urteilt. Allein: Lese-Probe Ü5.
    - (e) drei Wörter und (f) zwei Sätze: bis AP7 bzw. AP11 nur im Tandem (D.LESECHECK.allein); allein endet der Check nach (d).
    Abbruchregel: Misslingt ein Leseteil (d, e, f), endet der Check dort mit einer leichten Aufgabe. „mit Hilfe“ gilt im Check nicht als fehlerfrei.
-   Kein Bestehen, kein Durchfallen: der Check schreibt nur check.t/start/maxStart (und `klein`, wenn alle vier Kleinbuchstaben gelangen), nie Wertung,
+   Kein Bestehen, kein Durchfallen: der Check schreibt nur check.t/start/maxStart (und `klein`, wenn bei „automatisch“ alle vier Kleinbuchstaben gelangen), nie Wertung,
    Karteikasten oder Tageszähler. Ein wiederholter Check kann die Startstufe nur anheben, nie senken (Kern).
    Töne nur über LT.laut (UI.klang), Sätze nur mit Aufnahme (UI.sag).
    ========================================================================== */
@@ -98,8 +99,11 @@
   /* ======================================================================
      2  Aufgaben bauen
      ====================================================================== */
-  /** Buchstabe suchen (Ü2): Ziel plus zwei andere Buchstaben des Checks, Schrift groß oder klein. ablenker: vorgegebene Texte (leichte Aufgabe). */
-  function lautAufgabe(buchstabe, gross, rnd, ablenker) {
+  /**
+   * Buchstabe suchen (Ü2): Ziel plus zwei andere Buchstaben des Checks, Schrift groß oder klein. ablenker: vorgegebene Texte (leichte Aufgabe).
+   * nurGross (Einstellung „nur Großbuchstaben“): alle Antworten in Großschrift, nie ein Kleinbuchstabe.
+   */
+  function lautAufgabe(buchstabe, gross, rnd, ablenker, nurGross) {
     const t = buchstabe.toLowerCase();
     const pool = L.a.gross.concat(L.a.klein).map((x) => x.toLowerCase()).filter((x) => x !== t);
     const abl = (ablenker || mische(rnd, pool)).slice(0, 2);
@@ -107,7 +111,7 @@
     reihe.forEach((x, i) => { x.position = i; });
     return {
       stufe: '1', uebung: 'U2', ziel: { key: 'g:' + t, text: t, art: 'g', stufe: '1' }, antworten: reihe, loesung: reihe.findIndex((x) => x.art === 'ziel'),
-      schrift: gross ? 'gross' : 'klein', schriftModus: 'beide', pruef: false, lese: false, hoer: false, auswahl: true, anzahl: 3, arten: ['G', 'G'], kasten: false,
+      schrift: gross || nurGross ? 'gross' : 'klein', schriftModus: nurGross ? 'gross' : 'beide', nurGross: !!nurGross, pruef: false, lese: false, hoer: false, auswahl: true, anzahl: 3, arten: ['G', 'G'], kasten: false,
     };
   }
   /** Antworten einer Auswahlaufgabe durch die Vorgaben des Checks ersetzen (Ziel und zwei Ablenker, Reihenfolge gemischt). */
@@ -121,9 +125,9 @@
     return a;
   }
   /** (c) und (d): Hör-Rutsche (Ü4) und Lese-Probe (Ü5) mit dem Material des Checks. */
-  function silbenAufgabe(uebung, stufe, silbe, ablenker, rnd) {
+  function silbenAufgabe(uebung, stufe, silbe, ablenker, rnd, einst) {
     const it = H.item('s:' + silbe);
-    const a = it && K.aufgabe(stufe, uebung, rnd, { ziel: it, pruef: false });
+    const a = it && K.aufgabe(stufe, uebung, rnd, { ziel: it, pruef: false, schriftEinst: einst });
     if (!a) return null;
     return ablenker ? mitAblenkern(a, silbe, ablenker, rnd) : a;
   }
@@ -233,6 +237,7 @@
     }
     const rnd = K.rng(seedNeu());
     const einst = S.einstellungen();
+    const nurGross = einst.schrift === 'gross'; // Standard: nur Großbuchstaben (Teil (a) mit acht Großbuchstaben, kein Kriterium `klein`)
     const modusSchrift = K.schriftModus('3', P().lesen(), einst.schrift);
     const teile = {};
     const gesamt = (zweit ? 22 : 17) - (ton ? 0 : 6);
@@ -249,9 +254,10 @@
       return u === 'gelesen' ? true : u ? false : null;
     };
 
-    /* (a) acht Buchstaben, abwechselnd groß und klein */
+    /* (a) acht Buchstaben: „nur Großbuchstaben“ alle groß, sonst abwechselnd groß und klein */
     const folge = [];
-    for (let i = 0; i < 4; i++) { folge.push({ t: L.a.gross[i], gross: true }); folge.push({ t: L.a.klein[i], gross: false }); }
+    if (nurGross) L.a.alleGross.forEach((t) => folge.push({ t, gross: true }));
+    else for (let i = 0; i < 4; i++) { folge.push({ t: L.a.gross[i], gross: true }); folge.push({ t: L.a.klein[i], gross: false }); }
     // Teile, die sich ohne freigegebenen Clip nicht prüfen lassen, stehen in `offen` (nie als Fehler des Kindes gewertet, Hinweis für die Eltern)
     const offen = [];
     const geprueft = { gross: 0, klein: 0 };
@@ -260,7 +266,7 @@
       let ok;
       if (zweit) ok = await tandemUrteil({ teile: [f.t], coaching: coachLaute, anweisung: UI.TEXTE.echo });
       else {
-        const a = lautAufgabe(f.t, f.gross, rnd);
+        const a = lautAufgabe(f.t, f.gross, rnd, null, nurGross);
         if (!UI.machbar(a)) { if (offen.indexOf('a') < 0) offen.push('a'); continue; }
         const erg = await UI.laufe(ctx, a, kon());
         ok = erg ? ohneHilfeOk(erg) : null;
@@ -270,9 +276,15 @@
       if (!ok) { if (f.gross) aGross = false; else aKlein = false; }
     }
     // „gelungen“ gilt nur, wenn alle vier Buchstaben der Schriftform geprüft wurden und gelangen; „misslungen“ schon bei einem Fehler; sonst offen (undefined)
-    const formErgebnis = (ok, n) => (!ok ? false : n === 4 ? true : undefined);
-    teile.aGross = formErgebnis(aGross, geprueft.gross); teile.aKlein = formErgebnis(aKlein, geprueft.klein);
-    teile.a = teile.aGross === false || teile.aKlein === false ? false : teile.aGross && teile.aKlein ? true : undefined;
+    const formErgebnis = (ok, n, soll) => (!ok ? false : n === soll ? true : undefined);
+    if (nurGross) {
+      // alle acht Buchstaben groß: es gibt kein Ergebnis zu Kleinbuchstaben (kein `aKlein`, kein Kriterium `klein`, kein Hinweis „Kleinbuchstaben noch Übung“)
+      teile.aGross = formErgebnis(aGross, geprueft.gross, L.a.alleGross.length);
+      teile.a = teile.aGross;
+    } else {
+      teile.aGross = formErgebnis(aGross, geprueft.gross, 4); teile.aKlein = formErgebnis(aKlein, geprueft.klein, 4);
+      teile.a = teile.aGross === false || teile.aKlein === false ? false : teile.aGross && teile.aKlein ? true : undefined;
+    }
 
     /* (b) Anlaut hören, (c) Hör-Rutsche: das Kind wählt, auch im Tandem */
     if (ton) {
@@ -289,7 +301,7 @@
       let c = true, nC = 0;
       for (const f of L.c.aufgaben) {
         const zielSilbe = f.ziel;
-        const a = silbenAufgabe('U4', '2', zielSilbe, f.ablenker, rnd);
+        const a = silbenAufgabe('U4', '2', zielSilbe, f.ablenker, rnd, einst.schrift);
         if (!a || !UI.machbar(a)) continue; // Clip fehlt oder ist nicht freigegeben: die Aufgabe entfällt, sie zählt nicht als Fehler
         nC++;
         const erg = await UI.laufe(ctx, a, kon());
@@ -303,7 +315,7 @@
     /* (d) bis (f): Leseteile, einer baut auf dem anderen auf; der erste Fehler beendet den Check mit einer leichten Aufgabe */
     const leichteAufgabe = async () => {
       if (!UI.spielbar('g:m', 'l') || !ctx.active) return;
-      await UI.laufe(ctx, lautAufgabe('m', false, rnd, ['a', 'o']), { nr: nr++, anteil: 0.98 });
+      await UI.laufe(ctx, lautAufgabe('m', false, rnd, ['a', 'o'], nurGross), { nr: nr++, anteil: 0.98 });
     };
     let weiter = true;
     // Schrift der Leseteile: Hat das Kind in (a) die Kleinbuchstaben gelesen, zeigt (d) „Ma“ (4.3); Wörter und Sätze (e, f, ab Stufe 5a) stehen immer „wie im Buch“, nur eine ausdrückliche Einstellung „nur groß“ bleibt
@@ -315,7 +327,7 @@
       let ok;
       if (zweit) ok = await tandemUrteil({ teile: UI.teile(silbe, dSchrift), coaching: coachWarten });
       else {
-        const a = silbenAufgabe('U5', '3', silbe, null, rnd);
+        const a = silbenAufgabe('U5', '3', silbe, null, rnd, einst.schrift);
         if (!a || !UI.machbar(a)) continue; // Clip fehlt oder ist nicht freigegeben: die Silbe entfällt, sie zählt nicht als Fehler
         a.schriftModus = dSchrift; // allein dieselbe Schrift wie zu zweit („Ma“ nach Teil (a) mit Kleinbuchstaben)
         const erg = await UI.laufe(ctx, a, kon());
@@ -343,7 +355,7 @@
       if (weiter) {
         let f = true;
         for (const s of L.f.saetze) {
-          const ok = await tandemUrteil({ satz: buchSchrift === 'gross' ? s.toUpperCase() : s, coaching: coachSatz, anweisung: UI.TEXTE.liesVor });
+          const ok = await tandemUrteil({ satz: K.zeige(s, buchSchrift), coaching: coachSatz, anweisung: UI.TEXTE.liesVor });
           if (ok === null) return 'zurueck';
           if (!ok) { f = false; break; }
         }
