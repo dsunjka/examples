@@ -90,6 +90,8 @@
 .lt-rutsche.is-zusammen .lt-karte { transform: translate(calc(var(--i) * (var(--abstand) - 3px) * -1), calc((var(--n) - 1 - var(--i)) * var(--stufe-y))); border-radius: calc(var(--fs) * 0.16); }
 .lt-rutsche.is-zusammen .lt-reihe { transform: translateX(calc((var(--n) - 1) * (var(--abstand) - 3px) / 2)); }
 .lt-rutsche.ist-richtig .lt-karte { border-color: var(--ok); background: var(--ok-soft); }
+/* Ü5 als Prüfaufgabe nach „Fertig gelesen“: die Karte ist zugedeckt (Streifen), ohne Schrift */
+.lt-karte.ist-verdeckt { background: repeating-linear-gradient(45deg, var(--lt-akzent-weich) 0 10px, var(--card, #fff) 10px 20px); }
 .lt-rutsche.ist-einzeln .lt-karte { min-width: calc(var(--fs) * 1.5); }
 .lt-rutsche.ist-einzeln { --stufe-y: 0px; }
 .lt-rutsche.ist-einzeln .lt-bst { white-space: pre; }
@@ -107,6 +109,8 @@
 
 /* ---------- Auswahl: Sprechblasen, Buchstaben, Bilder ---------- */
 .lt-blasen, .lt-wahl { display: flex; flex-wrap: wrap; justify-content: center; gap: clamp(10px, 2.4vmin, 24px); max-width: 100%; }
+/* Vier Antworten stehen als 2×2-Raster (MA MO / LA LO): keine Antwort fällt durch ihre Lage auf */
+.lt-blasen[data-n="4"], .lt-wahl[data-n="4"] { display: grid; grid-template-columns: repeat(2, auto); justify-content: center; }
 .lt-blase {
   position: relative; width: 84px; height: 78px; padding: 0; border: 4px solid var(--lt-akzent); background: var(--card, #fff);
   border-radius: 46% 46% 46% 12%; display: inline-flex; align-items: center; justify-content: center; box-shadow: var(--shadow-press);
@@ -243,13 +247,20 @@
 .lt-lk-text { font-size: clamp(44px, 10vmin, 84px); font-weight: 700; line-height: 1.1; overflow-wrap: anywhere; white-space: pre; }
 .lt-lk-art { font-size: 12px; color: var(--ink-soft, #5c6080); }
 
-/* Ü4/Ü5: Schrift etwas kleiner als bei den anderen Übungen, damit Karte, drei Blasen und Haken auch auf Tablets ohne Scrollen ins Bild passen */
-.lt-wrap[data-uebung="U4"], .lt-wrap[data-uebung="U5"] { --fs: clamp(56px, 12vmin, 112px); }
+/* Ü4/Ü5/HS (und Ü2 mit vier Karten): Schrift etwas kleiner als bei den anderen Übungen, damit Karte, Antworten und Haken auch auf Tablets ohne Scrollen ins Bild passen */
+.lt-wrap[data-uebung="U2"], .lt-wrap[data-uebung="HS"], .lt-wrap[data-uebung="U4"], .lt-wrap[data-uebung="U5"] { --fs: clamp(56px, 12vmin, 112px); }
+/* Ü7 mit bis zu neun Silben: flachere Felder (Schrift unverändert), damit alle drei Reihen auch auf Tablets (z. B. 1024 x 768) ohne Wischen ins Bild passen */
+@media (min-height: 521px) {
+  .lt-wrap[data-uebung="U7"] .lt-teppich { gap: clamp(8px, 1.3vmin, 14px); }
+  .lt-wrap[data-uebung="U7"] .lt-zelle { min-height: max(var(--lt-ziel), calc(var(--fs) * 1.02)); }
+}
 /* Ü4/Ü5 auf kleinen Handys (z. B. 375 x 667): weniger Luft unten und zwischen den Reihen, damit Blasen und Haken ohne Scrollen sichtbar sind */
 @media (max-height: 860px) {
   .lt-wrap[data-uebung="U4"], .lt-wrap[data-uebung="U5"] { padding-bottom: 6px; gap: 6px; }
   .lt-wrap[data-uebung="U4"] .lt-mitte, .lt-wrap[data-uebung="U5"] .lt-mitte { gap: 6px; }
   .lt-wrap[data-uebung="U4"] .lt-unten, .lt-wrap[data-uebung="U5"] .lt-unten { gap: 8px; padding-bottom: 0; }
+  .lt-wrap[data-uebung="U5"] .lt-lies.ist-still { display: none; }
+  .lt-blasen[data-n="4"] { gap: 8px 16px; }
 }
 @media (max-height: 520px) {
   .lt-wrap { --fs: clamp(56px, 15vmin, 96px); gap: 6px; padding-bottom: 6px; }
@@ -257,6 +268,8 @@
   .lt-bahn { height: 40px; }
   .lt-karte { height: calc(var(--fs) * 1.15); }
   .lt-blase { width: 72px; height: 64px; }
+  /* flaches Handy quer: vier Antworten nebeneinander, sonst passten sie nicht ohne Wischen ins Bild */
+  .lt-blasen[data-n="4"], .lt-wahl[data-n="4"] { grid-template-columns: repeat(4, auto); gap: 8px; }
   .lt-gross, .lt-fertig, .lt-ok, .lt-flo, .lt-ja, .lt-anders, .lt-weiter { min-height: var(--lt-ziel); padding-top: 6px; padding-bottom: 6px; }
   .lt-unten { gap: 6px; }
   /* Ü4/Ü5: Sprechblasen und Haken nebeneinander, damit „Tipp auf den Haken“ ohne Wischen sichtbar ist */

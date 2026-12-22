@@ -819,9 +819,11 @@
   };
 
   /* ---------------- Lese-Treppe: profile.lesen (Konzept 6.4, AP3) ----------------
-     Daten: profile.lesen = { v, check, nachweis, sicher, teilung, seit, klein, kleinVoll, kleinProbe, fehler, paare, schatz, tage, reakt?, wertTage? }.
+     Daten: profile.lesen = { v, check, nachweis, sicher, teilung, seit, klein, kleinVoll, kleinProbe, fehler, paare, schatz, tage, gezeigt?, reakt?, wertTage? }.
+     Belege (erste Antworten auf Prüfaufgaben): nachweis[stufe][tag][schreiber].b[sitzung] = { n, ok, g: { graphem: { n, ok } } }.
      Alle Zähler stehen je Schreiber (P.tabId()), nie als Summe; Zusammenführen: LT.merge.lesen (nur monotone Regeln).
-     Die Rechenregeln (Wertung, Aufstieg, Teilung, Stufe) liegen in LT.leseTreppe.kern (reine Funktionen, js/games/lesen/treppe-kern.js);
+     `teilung`, `wertTage` und die Felder w/wt in nachweis stammen aus früheren Fassungen und bleiben als Daten erhalten.
+     Die Rechenregeln (Belege, Aufstieg, Stufe) liegen in LT.leseTreppe.kern (reine Funktionen, js/games/lesen/treppe-kern.js);
      hier steht nur das Speichern. Ohne geladenen Kern liefern die Schreibfunktionen null (nichts wird verändert).
      Schreiber-Schlüssel: P.tabId() = <Geräte-Id>.<Platz 0–f> bzw. <Geräte-Id>.r<Zufall>. Er hat die nötige Eigenschaft (ein Schreiber erhöht nur
      seine eigenen Zähler): ein Platz gehört per Web-Lock genau einem offenen Tab, ohne Lock gilt ein Zufallsschlüssel (tests/suites/speichern.js:
@@ -846,20 +848,53 @@
     const k = lesenKern();
     return k ? k.stufeAngezeigt(P.lesen(), gebautBis) : null;
   };
+  const schriftEinstVon = (k, sitz) => k.schriftEinst(sitz.schriftEinst !== undefined ? sitz.schriftEinst : (P.settings() || {}).lesenSchrift);
+  /** Nur spielbare Buchstaben verlangen: Hat niemand eine Freigabe gesetzt, gilt für diesen Aufruf die der Oberfläche (Stimme an, Aufnahme da). */
+  const mitFreigabe = (k, fn) => {
+    const ui = LT.leseTreppe && LT.leseTreppe.ui;
+    if (k.freigabe || !ui || !ui.spielbar) return fn();
+    k.freigabe = (key, art) => ui.spielbar(key, art);
+    try { return fn(); } finally { k.freigabe = null; }
+  };
   /**
-   * Eine Sitzung der Lese-Treppe buchen (Wertung je Tag und Schreiber = dieses Gerät bzw. dieser Tab).
-   *   sitz: { stufe, ergebnisse, vollstaendig, ratemuster?, now?, schriftEinst?, tempo? }  (tag und schreiber setzt diese Funktion; schriftEinst kommt sonst aus
-   *   settings.lesenSchrift, ohne Einstellung gilt „gross“: Stufe 1 verlangt dann nur die Großform, `klein` wird nicht gesetzt; tempo kommt sonst aus
-   *   settings.lesenTempo, ohne Einstellung gilt „langsam“: fünf Wertungstage, Mindestzeit je Stufe, siehe SCHWELLEN.tempo)
+   * Die ersten Antworten einer laufenden Sitzung sofort sichern (nach jeder Antwort aufrufen; Abbruch oder Schließen der App verlieren so keinen Fehler).
+   *   sitz: { stufe, sitzung (Beginn der Sitzung in ms, Pflicht), ergebnisse (alle bisherigen der Sitzung) }. Mehrfaches Aufrufen zählt nichts doppelt.
+   * Stuft nie auf. Liefert { lesen } oder null.
+   */
+  P.lesenBeleg = function (sitz) {
+    const k = lesenKern();
+    if (!k || !sitz || !sitz.sitzung) return null;
+    const r = k.beleg(P.lesen(), Object.assign({}, sitz, { tag: sitz.tag || U.today(new Date(sitz.sitzung)), schreiber: sitz.schreiber || P.tabId() }));
+    P.lesenSetzen(r.lesen);
+    return r;
+  };
+  /**
+   * Aufstieg prüfen, ohne eine Sitzung zu buchen (vor dem Planen: die App wurde vor dem Ende geschlossen, oder zwei Geräte haben ihre Belege
+   * zusammengeführt). Speichert nur, wenn etwas geschieht. Liefert { lesen, ereignisse } oder null.
+   */
+  P.lesenAufstiegPruefen = function (opts) {
+    const k = lesenKern();
+    if (!k) return null;
+    const o = opts || {};
+    const r = mitFreigabe(k, () => k.nachholen(P.lesen(), { now: o.now || Date.now(), gebautBis: o.gebautBis, schriftEinst: schriftEinstVon(k, o) }));
+    if (r.ereignisse.length) P.lesenSetzen(r.lesen);
+    return r;
+  };
+  /**
+   * Eine Sitzung der Lese-Treppe buchen (je Tag und Schreiber = dieses Gerät bzw. dieser Tab) und den Aufstieg prüfen.
+   *   sitz: { stufe, ergebnisse, vollstaendig, ratemuster?, now?, sitzung?, schriftEinst? }  (tag und schreiber setzt diese Funktion; schriftEinst kommt
+   *   sonst aus settings.lesenSchrift, ohne Einstellung gilt „gross“). `sitzung` ist dieselbe Zahl wie bei P.lesenBeleg, sonst zählten die Belege doppelt.
+   *   Ein früher gespeichertes settings.lesenTempo wird nicht mehr gelesen.
    * Der Karteikasten (profile.items.lesetreppe) muss schon fortgeschrieben sein (P.lesenKarte). Liefert { lesen, ereignisse } oder null.
    */
   P.lesenSitzungBuchen = function (sitz) {
     const k = lesenKern();
     if (!k || !sitz) return null;
     const now = sitz.now || Date.now();
-    const einst = k.schriftEinst(sitz.schriftEinst !== undefined ? sitz.schriftEinst : (P.settings() || {}).lesenSchrift);
-    const tempo = k.tempoEinst(sitz.tempo !== undefined ? sitz.tempo : (P.settings() || {}).lesenTempo);
-    const r = k.verbuche(P.lesen(), Object.assign({}, sitz, { now, tag: sitz.tag || U.today(new Date(now)), schreiber: sitz.schreiber || P.tabId(), schriftEinst: einst, tempo }), P.items('lesetreppe'));
+    const sitzung = sitz.sitzung || now;
+    const r = mitFreigabe(k, () => k.verbuche(P.lesen(), Object.assign({}, sitz, {
+      now, sitzung, tag: sitz.tag || U.today(new Date(sitzung)), schreiber: sitz.schreiber || P.tabId(), schriftEinst: schriftEinstVon(k, sitz),
+    }), P.items('lesetreppe')));
     P.lesenSetzen(r.lesen);
     return r;
   };

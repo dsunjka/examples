@@ -6,12 +6,13 @@
    Namensraum: LT.leseTreppe.tandem (start, sitzung, erklaert, itemSeite, ERKLAERUNG) und LT.leseTreppe.lesekarten (start).
    Aufgerufen von lesetreppe.js (Startkarte: „Zu zweit“, „Lesekarten“) und vom Lese-Check (treppe-check.js, Teile im Tandem).
    Rechenregeln kommen aus dem Kern: K.tandemPlan (15 Items, 12 aus der Stufe, keine Auswahlaufgaben), K.bewerteTandem (gelesen = ohne Hilfe, mit Hilfe = H2,
-   noch nicht = H4), K.coaching, P.lesenKarte (Karteikasten) und P.lesenSitzungBuchen (Wertung je Tag und Schreiber, tn/tok, 6.4).
+   noch nicht = H4), K.coaching, P.lesenKarte (Karteikasten), P.lesenBeleg (jedes Urteil sofort) und P.lesenSitzungBuchen (6.4).
+   „Zu zweit“ liegt hinter der Elternschranke (S.schranke): Die Urteile zählen als Belege für die nächste Stufe.
 
    Ablauf einer Aufgabe (4.8): Das Item erscheint groß, ohne Ton. Flo sagt kurz „Lies vor!“ (nur mit Aufnahme). Das Kind liest laut, der Erwachsene wartet.
    Unten drei Knöpfe „gelesen“, „mit Hilfe“, „noch nicht“, die erst eine Sekunde nach Erscheinen reagieren; darüber ein Coaching-Satz in kleiner Schrift.
    „noch nicht“: Flo spielt H3 (gedehnt, wenn es den Clip gibt) und H4 (normal, „Sag es auch!“), das Kind spricht nach, das Item kommt nach ein bis zwei
-   anderen Aufgaben noch einmal (Zwilling: zählt nicht für die Wertung, schreibt aber den Karteikasten).
+   anderen Aufgaben noch einmal (Zwilling: kein Beleg, schreibt aber den Karteikasten).
    Regeln: Laute, Silben, Wörter klingen nur über LT.laut (UI.klang); gesprochene Sätze nur mit Aufnahme (UI.sag). Das Tandem braucht keine freigegebenen
    Aufnahmen: Es zeigt Schrift und der Erwachsene urteilt.
    ========================================================================== */
@@ -39,7 +40,7 @@
     titel: 'So lesen Sie zu zweit',
     punkte: [
       ['Das Kind liest laut.', 'Auf dem Bildschirm erscheint eine Karte, ohne Ton. Ihr Kind liest sie laut vor (bei einzelnen Buchstaben: sagt den Laut). Sie hören zu und warten, am besten drei Sekunden. Bitte nicht vorsagen.'],
-      ['Dann tippen Sie.', '„gelesen“: Ihr Kind hat es am Ende allein richtig gesagt. Langsam oder gedehnt zählt auch. „mit Hilfe“: Es gelang nach einem Tipp von Ihnen. „noch nicht“: Es klappt noch nicht. Flo zeigt dann, wie es klingt, und Ihr Kind spricht nach.'],
+      ['Dann tippen Sie.', '„gelesen“: Ihr Kind hat es am Ende allein richtig gesagt. Langsam oder gedehnt zählt auch. „mit Hilfe“: Es gelang nach einem Tipp von Ihnen. „noch nicht“: Es klappt noch nicht. Flo zeigt dann, wie es klingt, und Ihr Kind spricht nach. Bei Karten der aktuellen Stufe zählt Ihr Urteil für die nächste Stufe; nur „gelesen“ zählt als richtig.'],
       ['Eine Sekunde Pause.', 'Die drei Knöpfe reagieren erst eine Sekunde nach dem Erscheinen der Karte. So zählt kein Fingertipp aus Versehen.'],
       ['Kurz und ruhig.', 'Eine Runde hat 15 Karten. Über den Knöpfen steht ein Tipp für Sie. Bei Frust: aufhören und morgen weitermachen. Das ist in Ordnung.'],
     ],
@@ -94,7 +95,7 @@
 
   /**
    * Eine Karte für Kind und Erwachsenen. o: { stufe, teile | satz, coaching, anweisung (Satz mit Aufnahme, Standard „Lies vor!“), hilfe: { key, art } | null,
-   * nr, anteil }. Liefert 'gelesen' | 'mitHilfe' | 'nochNicht' oder null (Abbruch).
+   * nr, anteil, aufUrteil(u) (sofort beim Tippen, vor der Hilfe durch Flo) }. Liefert 'gelesen' | 'mitHilfe' | 'nochNicht' oder null (Abbruch).
    */
   T.itemSeite = async function (ctx, o) {
     const b = B.buehne(ctx, { uebung: 'T', stufe: o.stufe }, { nr: o.nr, anteil: o.anteil, ohneHilfe: true });
@@ -125,6 +126,7 @@
         B.testMarke(ctx, ref, null);
         const u = k.dataset.urteil;
         T.letzteWartezeitMs = Date.now() - t0;
+        if (o.aufUrteil) o.aufUrteil(u);
         if (u === 'nochNicht' && o.hilfe) await helfen(ctx, r, o.hilfe);
         resolve(ctx.active ? u : null);
       }));
@@ -147,16 +149,17 @@
     const tag = U.today(new Date(now));
     const lesen = P().lesen();
     const e = S.einstellungen();
-    const plan = K.tandemPlan({ lesen, kasten: P().items('lesetreppe'), now, tag, schreiber: P().tabId() }, { rnd, stufe, gebautBis: K.GEBAUT_BIS, fibel: e.fibel, schriftEinst: e.schrift, tempo: e.tempo });
+    const plan = K.tandemPlan({ lesen, kasten: P().items('lesetreppe'), now, tag, schreiber: P().tabId() }, { rnd, stufe, gebautBis: K.GEBAUT_BIS, fibel: e.fibel, schriftEinst: e.schrift });
     const modus = K.schriftModus(stufe, lesen, e.schrift);
-    const queue = plan.items.map((x) => ({ info: K.itemInfo(x.item), schrift: x.schrift || null, zwilling: false, aktuell: !!x.aktuelleStufe }));
+    const queue = plan.items.map((x) => ({ info: K.itemInfo(x.item), schrift: x.schrift || null, zwilling: false }));
     const ergebnisse = [];
+    const sid = Date.now(); // Kennung der Sitzung (Belege je Sitzung)
     LT.leseTreppe.verlauf = { stufe, ergebnisse, plan, modus: 'tandem' }; // für die Tests
     let gebucht = false, ereignisse = [];
     const buchen = (vollstaendig) => {
       if (gebucht || !ergebnisse.length) return;
       gebucht = true;
-      const r = P().lesenSitzungBuchen({ stufe, ergebnisse, vollstaendig: K.vollstaendig(vollstaendig, false) });
+      const r = P().lesenSitzungBuchen({ stufe, sitzung: sid, ergebnisse, vollstaendig: K.vollstaendig(vollstaendig, false) });
       ereignisse = (r && r.ereignisse) || [];
     };
     ctx.onCleanup(() => { if (!gebucht && ergebnisse.length >= MIN_ERGEBNISSE_BEI_ABBRUCH) buchen(false); });
@@ -165,22 +168,22 @@
       if (!ctx.active) return false;
       const q = queue[i];
       const it = q.info;
+      // Beleg = Item aus dem Material der Stufe, nie der Zwilling; gesichert wird er sofort beim Tippen
+      const bewerte = (u) => K.bewerteTandem(it, u, { stufe, schrift: q.schrift, pruef: K.gehoertZurStufe(stufe, it.key) && !q.zwilling });
       const urteil = await T.itemSeite(ctx, {
         stufe, teile: teileFuer(it, q.schrift, modus), coaching: K.coaching(stufe, it, rnd),
         hilfe: { key: it.key, art: it.art }, nr: i, anteil: i / queue.length,
         anweisung: it.art === 'g' ? UI.TEXTE.echo : undefined, // einzelne Buchstaben: „Sag den Laut!“, nicht „Lies vor!“ (sonst nennt das Kind den Buchstabennamen)
+        aufUrteil: (u) => { P().lesenBeleg({ stufe, sitzung: sid, ergebnisse: ergebnisse.concat(bewerte(u)) }); },
       });
       if (!urteil || !ctx.active) return false;
-      // Prüfaufgabe = Item aus dem Material der Stufe (4.8: mindestens 12 von 15, Wertung ab 10 Items). Nach der Heimatstufe des Items allein (K.bewerteTandem ohne
-      // pruef) zählten in den Stufen 3 und 4a, deren Material Silben früherer Stufen enthält, nur 1 bis 10 von 15 Items, und 4a könnte nie 10 erreichen.
-      const extra = { stufe, schrift: q.schrift, pruef: q.aktuell && !q.zwilling };
-      const r = K.bewerteTandem(it, urteil, extra);
+      const r = bewerte(urteil);
       ergebnisse.push(r);
       P().lesenKarte(r.key, r.kasten, Date.now(), r.art === 'g' ? q.schrift : undefined);
       if (urteil === 'nochNicht' && !q.zwilling) {
-        // das Item kommt nach ein bis zwei anderen Aufgaben noch einmal (4.6), ohne Wertung
+        // das Item kommt nach ein bis zwei anderen Aufgaben noch einmal (4.6), ohne Beleg
         const pos = Math.min(queue.length, i + 1 + luecke[0] + Math.floor(rnd() * (luecke[1] - luecke[0] + 1)));
-        queue.splice(pos, 0, { info: it, schrift: q.schrift, zwilling: true, aktuell: q.aktuell });
+        queue.splice(pos, 0, { info: it, schrift: q.schrift, zwilling: true });
       }
     }
     buchen(true);
@@ -190,11 +193,12 @@
   };
 
   /**
-   * Einstieg von „Zu zweit“ (lesetreppe.js). Erklärseite (einmalig), Tagesgrenze, Sitzung.
+   * Einstieg von „Zu zweit“ (lesetreppe.js). Elternschranke, Erklärseite (einmalig), Tagesgrenze, Sitzung.
    * Liefert true (Sitzung lief und hat gefeiert), 'zurueck' (zur Startkarte) oder false (Tagesgrenze, Abbruch).
    */
   T.start = async function (ctx, opt) {
     const o = opt || {};
+    if (!(await S.schranke(ctx))) return ctx.active ? 'zurueck' : false;
     if (!T.erklaert()) {
       const w = await T.erklaerSeite(ctx);
       if (!ctx.active) return false;

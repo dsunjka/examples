@@ -6,8 +6,8 @@
 
    - logik:   Quelltext (kein Hover, nichts Endloses, keine Gerätestimme, EIN Sprechweg), Reihenfolge in index.html, Texte mit Aufnahme, Startstufen-Tabelle
               gegen eine unabhängige Fassung (alle 64 Kombinationen), Coaching-Sätze aus den Daten, Lesekarten je Stufe
-   - tandem:  Erklärseite einmalig, drei Knöpfe mit echter Sperre von einer Sekunde, kein Ton vor dem Urteil, Wertung (gelesen / mit Hilfe / noch nicht),
-              H3 und H4 und Zwilling nach „noch nicht“, 15 Items (12 aus der Stufe), Buchung (tn, tok, s, w, wt), Karteikasten, Sterne, Abbruch, Tagesgrenze,
+   - tandem:  Elternschranke, Erklärseite einmalig, drei Knöpfe mit echter Sperre von einer Sekunde, kein Ton vor dem Urteil, Wertung (gelesen / mit Hilfe / noch nicht),
+              H3 und H4 und Zwilling nach „noch nicht“, 15 Items (12 aus der Stufe), Buchung (tn, tok, s) und Belege (sofort je Urteil, Aufstieg im selben Fenster), Karteikasten, Sterne, Abbruch, Tagesgrenze,
               Stufe 1 mit allen Graphemen groß und klein, Lauf ohne freigegebene Aufnahmen
    - check:   Lese-Check zu zweit und allein (Teile a bis f, Abbruchregel, Startstufe, nie Rückstufung, allein endet nach (d), Startstufe über dem Ausbau),
               Ergebniszeile und Hinweise, Hinweis ohne Ton, Karten (Wahl, Zurück)
@@ -66,14 +66,25 @@ module.exports = (part) => async function lesetreppeTandem(env) {
   const read = (p) => fs.readFileSync(path.join(ROOT, p), 'utf8');
   const profil = (extra) => kid(5, Object.assign({ name: 'Mia' }, extra || {}));
   // schrift: 'auto' schaltet die Schrift-Einstellung der Eltern auf „automatisch“ (altes Verhalten); ohne Angabe gilt die Vorgabe „nur Großbuchstaben“
-  // tempo: 'normal' stellt das alte Lerntempo ein (zwei neue Buchstaben am ersten Tag, fünfzehn Karten in Stufe 1); ohne Angabe gilt der Standard „langsam“
-  const oeffne = async (viewport, extra, schrift, tempo) => {
+  const oeffne = async (viewport, extra, schrift) => {
     const page = await open(env, { picked: true, local: { profile: profil(extra) }, viewport });
     if (schrift === 'auto') await page.evaluate(() => LT.progress.setSetting('lesenSchrift', 'auto'));
-    if (tempo === 'normal') await page.evaluate(() => LT.progress.setSetting('lesenTempo', 'normal'));
     return page;
   };
-  const START = (page, level, params) => page.evaluate(([l, p]) => { LT.ui.gateReset(); LT.app.screen = null; return LT.test.start('lesetreppe', l, p || undefined); }, [level, params || null]);
+  /** Elternschranke (LT.ui.askPassword) wie ein Erwachsener bedienen: Passwort eintippen, Enter. */
+  const eltern = async (page) => {
+    await page.waitForSelector('.overlay.gate .gate-input', { timeout: 8000 });
+    await page.fill('.overlay.gate .gate-input', await page.evaluate(() => document.querySelector('.overlay.gate').dataset.answer));
+    await page.press('.overlay.gate .gate-input', 'Enter');
+    await page.waitForFunction(() => !document.querySelector('.overlay.gate'));
+  };
+  /** Startet das Spiel; bei „zu zweit“ (Tandem) und beim Lese-Check (beide Wege) geht erst der Erwachsene durch die Elternschranke. */
+  const START = async (page, level, params) => {
+    await page.evaluate(([l, p]) => { LT.ui.gateReset(); LT.app.screen = null; LT.test.start('lesetreppe', l, p || undefined); }, [level, params || null]);
+    if (params && (params.modus === 'zweit' || params.checkModus)) await eltern(page);
+  };
+  /** Gespeicherte Belege einer Stufe: [ [n, ok], … ] je Sitzung. */
+  const belege = (page, stufe) => page.evaluate((s) => LT.leseTreppe.kern.belege(LT.progress.lesen(), s).map((b) => [b.n, b.ok]), stufe);
   const schnell = (page, ms) => page.evaluate((m) => { LT.leseTreppe.tandem.testVerzoegerungMs = m; }, ms === undefined ? 20 : ms);
   const warteAuf = (page, sel, ms) => page.waitForSelector(sel, { timeout: ms || 8000 });
   const warteEnde = (page, ms) => page.waitForFunction(() => !!document.querySelector('[data-test="round-end"]') || !LT.engine.current, null, { timeout: ms || 8000 });
@@ -130,7 +141,7 @@ module.exports = (part) => async function lesetreppeTandem(env) {
         if (st.u) hilfe.push(await page.evaluate(() => !!document.querySelector('.lt-hilfe')));
         if (st.u && c.kleinSammeln) c.kleinSammeln.push(...(await page.evaluate(KLEIN_IM_DOM)).map((x) => st.u + ' ' + x));
         if (st.lt === 'tandem-erklaerung') { await page.click('[data-lt=tandem-los]'); return; }
-        if (st.u === 'T') { await urteil(page, c.tandem ? c.tandem(tn++) : 'gelesen'); return; }
+        if (st.u === 'T') { if (c.zeigt) c.zeigt.push(await page.evaluate(() => document.querySelector('.lt-wrap').querySelector('.lt-bst, .lt-satz-gross').textContent)); await urteil(page, c.tandem ? c.tandem(tn++) : 'gelesen'); return; }
         if (st.u === 'U5' && c.u5Falsch) {
           await page.waitForSelector('.lt-fertig', { timeout: 8000 });
           await page.click('.lt-fertig');
@@ -225,6 +236,7 @@ module.exports = (part) => async function lesetreppeTandem(env) {
       await warteAuf(page, '.lt-start');
       const s0 = await sterne(page);
       await page.click('[data-lt=zweit]');
+      await eltern(page);
       await warteAuf(page, '[data-lt=tandem-erklaerung]');
       const k = await page.evaluate(() => ({ text: document.querySelector('[data-lt=tandem-erklaerung]').textContent, los: document.querySelector('[data-lt=tandem-los]').offsetHeight, flag: !!(LT.progress.settings() || {}).lesenTandemErklaert }));
       add('„Zu zweit“ zeigt beim ersten Mal die Erklärseite für Erwachsene (drei Knöpfe, Sperre, Hilfe, Frust), noch nichts gemerkt', /gelesen/.test(k.text) && /mit Hilfe/.test(k.text) && /noch nicht/.test(k.text) && /Sekunde/.test(k.text) && /aufhören/.test(k.text) && k.los >= 60 && !k.flag, JSON.stringify(k));
@@ -232,6 +244,7 @@ module.exports = (part) => async function lesetreppeTandem(env) {
       await warteAuf(page, '.lt-start');
       const f1 = await page.evaluate(() => !!(LT.progress.settings() || {}).lesenTandemErklaert);
       await page.click('[data-lt=zweit]');
+      await eltern(page);
       await warteAuf(page, '[data-lt=tandem-erklaerung]');
       add('„Zurück“ auf der Erklärseite führt zur Startkarte und merkt nichts: sie erscheint wieder', f1 === false, String(f1));
       await schnell(page);
@@ -248,7 +261,7 @@ module.exports = (part) => async function lesetreppeTandem(env) {
       await page.click('[data-lt=tandem-los]');
       await warteAuf(page, '.lt-wrap[data-uebung=T]');
       await page.evaluate(() => LT.engine.stop());
-      await page.evaluate(() => { LT.ui.gateReset(); LT.app.screen = null; return LT.test.start('lesetreppe', 3, { modus: 'zweit' }); });
+      await START(page, 3, { modus: 'zweit' });
       await warteAuf(page, '.lt-wrap[data-uebung=T]');
       add('Beim zweiten Mal gibt es keine Erklärseite mehr, die erste Karte erscheint gleich', true, '');
       const s1 = await sterne(page);
@@ -306,21 +319,33 @@ module.exports = (part) => async function lesetreppeTandem(env) {
       add('„noch nicht“: das Item kommt nach ein bis zwei anderen Karten wieder (Zwilling, zählt nicht zur Wertung)', !!zw && zw.pruef === false && R.indexOf(zw) - 1 <= 3, JSON.stringify(R.slice(0, 6).map((r) => [r.key, r.hilfe, !!r.zwilling])));
       const tnSoll = pr.length, tokSoll = pr.filter((r) => r.ohneHilfe).length;
       add('Buchung in profile.lesen: tn und tok der Stufe entsprechen den Urteilen (nur Prüfaufgaben, ohne Zwilling), s = 1 vollständige Sitzung', z.tn === tnSoll && z.tok === tokSoll && tnSoll >= 10 && z.s === 1 && z.n === 0, JSON.stringify([z, tnSoll, tokSoll]));
-      add('Wertung nach 4.7: w = 1 nur bei tn ≥ 10 und tok ≥ 90 %; hier mit Hilfe und „noch nicht“ unter den Prüfaufgaben', (z.w === 1) === (z.tn >= 10 && z.tok >= 0.9 * z.tn), JSON.stringify(z));
+      const b = Object.values(z.b || {});
+      add('Belege: die Urteile der Prüfkarten stehen als eine Sitzung im Fenster (n = tn, ok = tok, mit Buchstaben), „mit Hilfe“ und „noch nicht“ sind Fehler, der Zwilling zählt nicht', b.length === 1 && b[0].n === tnSoll && b[0].ok === tokSoll && tokSoll === tnSoll - 2 && Object.keys(b[0].g).length >= 4 && !z.w, JSON.stringify(b));
       add('Karteikasten: jedes Item der Sitzung steht im Kasten (auch nach „mit Hilfe“ und „noch nicht“), mit Zeitstempel', R.every((r) => items[r.key] && typeof items[r.key].b === 'number' && items[r.key].t > 0), JSON.stringify(R.slice(0, 2).map((r) => items[r.key])));
       add('Eine echte Tandem-Sitzung zählt als eine Runde (ein Stern) und feiert selbst: kein zweites Rundenende', s1.rounds === s0.rounds + 1 && s1.stars === s0.stars + 1 && !s1.rundenende, JSON.stringify([s0, s1]));
       add('Nur der Schreiber dieses Geräts wird gebucht (Zähler je Schreiber, 6.4)', Object.keys(((l.nachweis['3'] || {})[tag]) || {}).join() === schr, JSON.stringify(Object.keys(((l.nachweis['3'] || {})[tag]) || {})));
       await page.context().close();
 
-      // alle „gelesen“: Wertung mit Tandem-Kennzeichen
+      // alle „gelesen“
       const p2 = await oeffne();
       await tandemLauf(p2, 3, 'gelesen');
       const l2 = await lesen(p2);
       const t2 = await tab(p2);
       const z2 = (((l2.nachweis['3'] || {})[t2.tag]) || {})[t2.tab] || {};
       const e2 = await p2.evaluate(() => LT.leseTreppe.verlauf.ergebnisse.length);
-      add('Alle „gelesen“: 15 Items, tn = tok ≥ 12, Wertung w = 1 mit wt = 1 (aus dem Tandem), kein Zwilling', e2 === 15 && z2.tn === z2.tok && z2.tn >= 12 && z2.w === 1 && z2.wt === 1, JSON.stringify([e2, z2]));
+      const b2 = Object.values(z2.b || {});
+      add('Alle „gelesen“: 15 Items, tn = tok ≥ 12, ebenso viele Belege ohne Fehler, kein Zwilling', e2 === 15 && z2.tn === z2.tok && z2.tn >= 12 && b2.length === 1 && b2[0].n === z2.tn && b2[0].ok === z2.tn, JSON.stringify([e2, z2]));
       await p2.context().close();
+
+      // zwei Sitzungen „zu zweit“ am selben Tag: dieselbe Aufstiegsregel wie allein
+      const p3 = await oeffne();
+      await p3.evaluate(() => { const l = LT.progress.lesen(); l.check = { t: 1, start: '2', maxStart: '2' }; LT.progress.lesenSetzen(l); LT.progress.setSetting('lesenTandemErklaert', Date.now()); });
+      await tandemLauf(p3, 2, 'gelesen');
+      const nach1 = !!(await lesen(p3)).sicher['2'];
+      await tandemLauf(p3, 2, 'gelesen');
+      const nach2 = !!(await lesen(p3)).sicher['2'];
+      add('Die Urteile zählen im selben Fenster wie beim Üben allein: nach einer Sitzung noch nicht, nach zwei Sitzungen „alles gelesen“ ist die Stufe geschafft', !nach1 && nach2, JSON.stringify([nach1, nach2, await belege(p3, '2')]));
+      await p3.context().close();
     });
 
     await guard('Wertung mit fälligen Karten früherer Stufen', async () => {
@@ -447,32 +472,12 @@ module.exports = (part) => async function lesetreppeTandem(env) {
       await page.context().close();
     });
 
-    // Standardtempo „langsam“ (leeres Profil): am ersten Tag ist nur M eingeführt, das Tandem zeigt nur M (wenige Karten, nie ein anderer Buchstabe, nie ein Kleinbuchstabe)
-    await guard('Stufe 1 langsam', async () => {
-      const page = await oeffne();
-      await page.evaluate(() => { LT.progress.setSetting('lesenTandemErklaert', Date.now()); });
-      await schnell(page);
-      await START(page, 1, { modus: 'zweit' });
-      const zeigt = [], klein = [];
-      await lauf(page, {
-        hook: async (st) => {
-          if (st.u !== 'T') return;
-          zeigt.push(await page.evaluate(() => document.querySelector('.lt-rutsche .lt-bst').textContent));
-          klein.push(...(await page.evaluate(KLEIN_IM_DOM)));
-          await urteil(page, 'gelesen');
-        },
-      });
-      const v = await verlauf(page);
-      const soll = await page.evaluate(() => LT.lesenDaten.SCHWELLEN.sitzung.tandemItemsEinBuchstabe);
-      add('Nur Großbuchstaben, Tempo langsam (Standard): am ersten Tag zeigt das Tandem nur M (' + soll + ' Karten statt fünfzehn gleicher), nie einen noch nicht eingeführten Buchstaben und nie einen Kleinbuchstaben', zeigt.length === soll && zeigt.every((t) => t === 'M') && klein.length === 0 && v.ergebnisse.length === soll, zeigt.join(' ') + ' ' + klein.slice(0, 2).join(' | '));
-      await page.context().close();
-    });
-
     for (const schrift of ['gross', 'auto']) await guard('Stufe 1 ' + schrift, async () => {
       const gross = schrift === 'gross';
-      const tag = (gross ? 'Nur Großbuchstaben, Tempo normal: ' : 'Schrift automatisch, Tempo normal: ');
-      const page = await oeffne(undefined, undefined, schrift, 'normal');
-      await page.evaluate(() => { LT.progress.setSetting('lesenTandemErklaert', Date.now()); });
+      const tag = (gross ? 'Nur Großbuchstaben: ' : 'Schrift automatisch: ');
+      const page = await oeffne(undefined, undefined, schrift);
+      // ein früher gespeichertes Lerntempo wird nicht mehr beachtet: M und A von Anfang an
+      await page.evaluate(() => { LT.progress.setSetting('lesenTandemErklaert', Date.now()); LT.progress.setSetting('lesenTempo', 'langsam'); });
       await schnell(page);
       await START(page, 1, { modus: 'zweit' });
       const zeigt = [], klein = [];
@@ -488,7 +493,7 @@ module.exports = (part) => async function lesetreppeTandem(env) {
       const ohneDoppel = gr.every((t, i) => i === 0 || t !== gr[i - 1]);
       const v = await verlauf(page);
       if (gross) {
-        add(tag + 'Stufe 1: 15 Karten, jedes Graphem der Sitzung nur in der Großform (nie ein Kleinbuchstabe, auch nicht in den Beschriftungen), nie dasselbe Graphem zweimal hintereinander', zeigt.length === 15 && new Set(gr).size >= 2 && zeigt.every((t) => t === t.toUpperCase()) && klein.length === 0 && ohneDoppel, zeigt.join(' ') + ' ' + klein.slice(0, 2).join(' | '));
+        add(tag + 'Stufe 1: 15 Karten, jedes Graphem der Sitzung nur in der Großform (nie ein Kleinbuchstabe, auch nicht in den Beschriftungen), nie dasselbe Graphem zweimal hintereinander', zeigt.length === 15 && [...new Set(gr)].sort().join() === 'a,m' && zeigt.every((t) => t === t.toUpperCase()) && klein.length === 0 && ohneDoppel, zeigt.join(' ') + ' ' + klein.slice(0, 2).join(' | '));
         add(tag + 'Stufe 1: die Großform wandert in den Karteikasten (sg), sk bleibt leer, nur nach „gelesen“', await page.evaluate(() => { const it = LT.progress.items('lesetreppe'); return Object.keys(it).some((k) => it[k].sg) && !Object.keys(it).some((k) => it[k].sk); }), JSON.stringify(v.ergebnisse.length));
       } else {
         add(tag + 'Stufe 1: 15 Karten, jedes Graphem der Sitzung (höchstens zwei neue, 4.3) groß und klein, nie dasselbe Graphem zweimal hintereinander', zeigt.length === 15 && new Set(gr).size >= 2 && [...new Set(gr)].every((g) => zeigt.indexOf(g) >= 0 && zeigt.indexOf(g.toUpperCase()) >= 0) && ohneDoppel, zeigt.join(' '));
@@ -508,7 +513,9 @@ module.exports = (part) => async function lesetreppeTandem(env) {
       await page.waitForTimeout(200);
       let l = await lesen(page);
       const t = await tab(page);
-      add('Abbruch nach drei Karten bucht nichts (und verbraucht keine Tagessitzung)', !(l.nachweis['3'] && l.nachweis['3'][t.tag]) && !((l.tage || {})[t.tag]), JSON.stringify(l.nachweis));
+      const z3 = (((l.nachweis['3'] || {})[t.tag]) || {})[t.tab] || {};
+      const b3 = await belege(page, '3');
+      add('Abbruch nach drei Karten: keine Sitzung gebucht (keine Tagessitzung verbraucht), die drei Urteile bleiben als Belege erhalten', !z3.tn && !z3.s && !((l.tage || {})[t.tag]) && b3.length === 1 && b3[0][0] === 3 && b3[0][1] === 3, JSON.stringify([l.nachweis, b3]));
       await page.context().close();
       page = await oeffne();
       await page.evaluate(() => { LT.progress.setSetting('lesenTandemErklaert', Date.now()); });
@@ -521,7 +528,19 @@ module.exports = (part) => async function lesetreppeTandem(env) {
       l = await lesen(page);
       const t2 = await tab(page);
       const z = (((l.nachweis['3'] || {})[t2.tag]) || {})[t2.tab] || {};
-      add('Abbruch nach acht Karten bucht die Urteile, aber nie als vollständige Sitzung (s = 0)', z.tn >= 6 && z.s === 0, JSON.stringify(z));
+      const b8 = await belege(page, '3');
+      add('Abbruch nach acht Karten bucht die Urteile, aber nie als vollständige Sitzung (s = 0), ohne sie doppelt zu zählen', z.tn >= 6 && z.s === 0 && b8.length === 1 && b8[0][0] === z.tn, JSON.stringify([z, b8]));
+      await page.context().close();
+      // „noch nicht“ und sofort geschlossen (noch während Flo vorspricht): der Fehler ist schon gespeichert
+      page = await oeffne();
+      await page.evaluate(() => { LT.progress.setSetting('lesenTandemErklaert', Date.now()); });
+      await schnell(page);
+      await START(page, 3, { modus: 'zweit' });
+      await warteAuf(page, '.lt-wrap[data-uebung=T]');
+      await urteil(page, 'nochNicht');
+      await page.evaluate(() => LT.engine.stop());
+      const bf = await belege(page, '3');
+      add('„noch nicht“ steht sofort im Speicher, auch wenn die App gleich danach geschlossen wird', bf.length === 1 && bf[0][0] === 1 && bf[0][1] === 0, JSON.stringify(bf));
       await page.context().close();
       page = await oeffne();
       await page.evaluate(() => { LT.progress.setSetting('lesenTandemErklaert', Date.now()); const l = LT.progress.lesen(); const tag = LT.util.today(); l.tage[tag] = {}; l.tage[tag][LT.progress.tabId()] = 2; LT.progress.lesenSetzen(l); });
@@ -565,6 +584,21 @@ module.exports = (part) => async function lesetreppeTandem(env) {
       add('„Lese-Check“ fragt die Erwachsenen: zu zweit (empfohlen), allein, zurück; Text ohne Wertung und mit „nie senken“', w.n.every(Boolean) && /kein Bestehen/.test(w.text) && /nie senken/.test(w.text), JSON.stringify(w));
       await page.click('[data-lt=zurueck]');
       await warteAuf(page, '.lt-start');
+      // „zu zweit“ fragt nach dem Elternpasswort; Abbrechen führt zur Startkarte zurück
+      await page.click('[data-lt=check]');
+      await page.click('[data-lt=check-zweit]');
+      await warteAuf(page, '.overlay.gate .gate-input');
+      const zu = await page.evaluate(() => !!document.querySelector('.lt-wrap[data-uebung], [data-lt=tandem-erklaerung]'));
+      await page.click('.overlay.gate .gate-close');
+      await warteAuf(page, '.lt-start');
+      add('Lese-Check „zu zweit“ liegt hinter der Elternschranke; ohne Passwort gibt es keine Karte und kein Urteil', !zu, String(zu));
+      // auch „allein“ hebt die Startstufe an: ohne Passwort keine Aufgabe (ohne Aufnahmen kommt stattdessen der Ton-Hinweis, ebenfalls ohne Aufgabe)
+      await page.click('[data-lt=check]');
+      await page.click('[data-lt=check-allein]');
+      await page.waitForSelector('.overlay.gate .gate-input, .lt-wrap[data-uebung], [data-lt=ton-hinweis]', { timeout: 8000 });
+      const al = await page.evaluate(() => ({ schranke: !!document.querySelector('.overlay.gate .gate-input'), aufgabe: !!document.querySelector('.lt-wrap[data-uebung]'), ton: !!document.querySelector('[data-lt=ton-hinweis]') }));
+      if (al.schranke) { await page.click('.overlay.gate .gate-close'); await warteAuf(page, '.lt-start'); }
+      add('Lese-Check „allein“ liegt hinter der Elternschranke (er hebt die Startstufe an)', al.schranke && !al.aufgabe, JSON.stringify(al));
       const l = await lesen(page);
       await page.evaluate(() => LT.engine.stop());
       const s1 = await sterne(page);
@@ -579,8 +613,8 @@ module.exports = (part) => async function lesetreppeTandem(env) {
       await page.evaluate(() => { LT.progress.setSetting('lesenTandemErklaert', Date.now()); });
       await page.evaluate(SPY);
       const s0 = await sterne(page);
-      const klein = [];
-      const erg = await checkLauf(page, 'zweit', gross ? { kleinSammeln: klein } : {});
+      const klein = [], zeigt = [];
+      const erg = await checkLauf(page, 'zweit', gross ? { kleinSammeln: klein, zeigt } : { zeigt });
       const v = await verlauf(page);
       const l = await lesen(page);
       const info = await page.evaluate(() => ({ st: LT.leseTreppe.kern.stufeAngezeigt(LT.progress.lesen(), LT.leseTreppe.kern.GEBAUT_BIS), zeile: LT.leseTreppe.check.zeile(LT.leseTreppe.verlauf.teile), start: LT.leseTreppe.check.startText(LT.progress.lesen()) }));
@@ -596,7 +630,11 @@ module.exports = (part) => async function lesetreppeTandem(env) {
         const buchst = erg.seen.filter((s) => s.u === 'T').length;
         add(tag + 'Check: Ergebniszeile und Hinweise nennen keine Kleinbuchstaben', await page.evaluate(() => { const C = LT.leseTreppe.check, t = LT.leseTreppe.verlauf.teile; return !/Kleinbuchstaben/.test(C.zeile(t) + ' ' + C.hinweise(t, { modus: 'zweit' }).join(' ')); }) && buchst >= 8, String(buchst));
       } else add(tag + 'Kleinbuchstaben im Check alle richtig: `klein` ist gesetzt (4.3 Kriterium 1)', l.klein > 0 && v.teile.aKlein === true, String(l.klein));
-      add(tag + 'Der Check bucht keine Wertung, keine Tageszähler, keinen Karteikasten und keine Sterne', !Object.keys(l.nachweis || {}).length && !Object.keys(l.tage || {}).length && !Object.keys(await page.evaluate(() => LT.progress.items('lesetreppe') || {})).length && s1.stars === s0.stars && s1.rounds === s0.rounds && !s1.rundenende, JSON.stringify([l.nachweis, l.tage, s0, s1]));
+      // Belege: nur die Urteile zu Karten der Stufe, auf der das Kind vor dem Check stand (hier Stufe 1: M A L O unter den acht Buchstaben)
+      const sollB = zeigt.slice(0, 8).filter((t) => 'malo'.indexOf(t.trim().toLowerCase()) >= 0).length;
+      const bc = await belege(page, '1');
+      add(tag + 'Die Urteile zu Karten der aktuellen Stufe sind Belege (eine Sitzung, mit Buchstaben), die übrigen nicht', Object.keys(l.nachweis || {}).join() === '1' && sollB >= 2 && bc.length === 1 && bc[0][0] === sollB && bc[0][1] === sollB, JSON.stringify([zeigt.slice(0, 8), bc, Object.keys(l.nachweis || {})]));
+      add(tag + 'Der Check bucht keine Sitzung, keine Tageszähler, keinen Karteikasten und keine Sterne', !Object.keys(l.tage || {}).length && !Object.keys(await page.evaluate(() => LT.progress.items('lesetreppe') || {})).length && s1.stars === s0.stars && s1.rounds === s0.rounds && !s1.rundenende, JSON.stringify([l.nachweis, l.tage, s0, s1]));
       add(tag + 'Keine Gerätestimme im Check', await page.evaluate(() => window.__dev === 0), '');
       await page.context().close();
     });
@@ -706,7 +744,8 @@ module.exports = (part) => async function lesetreppeTandem(env) {
       // allein ohne freigegebene Aufnahmen: Hinweis, nichts gespeichert
       page = await oeffne();
       await page.evaluate(() => { LT.leseTreppe.ui.strictAudio = true; });
-      await START(page, 3, { modus: 'check', checkModus: 'allein' });
+      // der Ton-Hinweis kommt vor der Elternschranke (START würde auf die Schranke warten)
+      await page.evaluate(() => { LT.ui.gateReset(); LT.app.screen = null; LT.test.start('lesetreppe', 3, { modus: 'check', checkModus: 'allein' }); });
       await warteAuf(page, '[data-lt=ton-hinweis]');
       await page.click('[data-lt=zurueck]');
       await warteAuf(page, '.lt-wrap');
@@ -757,7 +796,8 @@ module.exports = (part) => async function lesetreppeTandem(env) {
       await page.evaluate(() => LT.engine.stop());
       await page.waitForTimeout(200);
       const l = await lesen(page);
-      add('Abbruch mitten im Check: nichts gespeichert (kein check, kein klein)', !l.check && !l.klein, JSON.stringify([l.check, l.klein]));
+      const b = await belege(page, '1');
+      add('Abbruch mitten im Check: kein check, kein klein, keine Sitzung; die schon gefällten Urteile zur aktuellen Stufe bleiben als Belege', !l.check && !l.klein && !Object.keys(l.tage || {}).length && b.length === 1 && b[0][0] >= 1 && b[0][0] <= 4, JSON.stringify([l.check, l.klein, b]));
       await page.context().close();
     });
   }
@@ -920,6 +960,7 @@ module.exports = (part) => async function lesetreppeTandem(env) {
       await warteAuf(page, '.lt-start');
       await checkNow('Start');
       await page.click('[data-lt=zweit]');
+      await eltern(page);
       await warteAuf(page, '[data-lt=tandem-erklaerung]');
       await checkNow('Erklärseite');
       await page.click('[data-lt=tandem-los]');

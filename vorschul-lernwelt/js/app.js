@@ -2144,7 +2144,7 @@
 
   /* ------------------------------------------------------------------
      Tab „Lesen lernen“ (Sofortpaket AP-S, docs/LESEN-LERNEN-KONZEPT.md 6.3 und Abschnitt 8)
-     Zum LESEN für Erwachsene, nichts wird vorgelesen. Kein Lernstand, kein Speicherfeld:
+     Zum LESEN für Erwachsene, nichts wird vorgelesen. Die Seite zeigt den Stand der Lese-Treppe, speichert selbst aber nichts außer den Einstellungen:
      der Zustand der Lesekarten (Karte, GROSS/wie im Buch, Ton) lebt nur in dieser Sitzung.
      Texte: js/data/lesen-daten.js (LT.lesenDaten).
      ------------------------------------------------------------------ */
@@ -2152,7 +2152,7 @@
 
   /**
    * Einstellungen der Lese-Treppe im Elternbereich (Karte „Flos Lese-Treppe für Ihr Kind“): eine Auswahlliste je Eintrag, gespeichert über die Profil-Einstellungen
-   * (P.setSetting, wandert mit dem Konto). Weitere Felder werden hier als weiterer Eintrag ergänzt (derzeit Schrift und Tempo).
+   * (P.setSetting, wandert mit dem Konto). Weitere Felder werden hier als weiterer Eintrag ergänzt (derzeit nur Schrift).
    * Eintrag: { key (Schlüssel in settings), label, aktuell() → gültiger Wert, optionen: [[wert, text]], hilfe (Satz darunter, Text oder Funktion → Text) }
    */
   const lesenEinstellungen = [
@@ -2163,32 +2163,31 @@
       optionen: [['gross', 'Nur Großbuchstaben (Standard)'], ['auto', 'Automatisch: später auch kleine Buchstaben']],
       hilfe: 'Ihr Kind geht noch nicht zur Schule und kennt nur Großbuchstaben in Druckschrift. Standard ist deshalb: Alles, was es in der Lese-Treppe sieht, steht in GROSSBUCHSTABEN (MA, OMA, LAMA), in allen Stufen. „Automatisch“ ist für später vorbereitet: Dann kommen kleine Buchstaben wie in der Fibel dazu, zuerst „Ma“, dann „ma“.',
     },
-    {
-      key: 'lesenTempo',
-      label: 'Tempo',
-      aktuell: () => { const K = LT.leseTreppe && LT.leseTreppe.kern; return K ? K.tempoEinst((P.settings() || {}).lesenTempo) : 'langsam'; },
-      optionen: [['langsam', 'Langsam (Standard)'], ['normal', 'Normal']],
-      hilfe: () => (LT.lesenDaten && LT.lesenDaten.treppe && LT.lesenDaten.treppe.tempoHilfe) || '',
-    },
   ];
-  /** Elternhinweise der Lese-Treppe (Kern: K.hinweise), derzeit „Stufe wird noch gefestigt“ (tempoWartet). Das Kind sieht davon nichts. Leere Liste → kein Block. */
-  function lesenHinweisZeilen() {
-    const K = LT.leseTreppe && LT.leseTreppe.kern, D = LT.lesenDaten;
-    if (!K || !D || !D.treppe || !D.treppe.tempoWartet) return [];
+  /**
+   * Stand zur nächsten Stufe in einfacher Sprache (Kern: K.elternStand, K.elternText): was in den letzten ersten Antworten richtig war, was noch fehlt und
+   * nach vielen Sitzungen ohne Aufstieg der Rat, selbst zuzuhören. Nur lesen, nichts speichern. Ohne Kern kein Block.
+   */
+  function lesenStandZeilen() {
+    const K = LT.leseTreppe && LT.leseTreppe.kern;
+    if (!K || !K.elternStand) return [];
     const stufen = LT.leseTreppe.lesekarten && LT.leseTreppe.lesekarten.stufenName;
-    let hin = [];
+    let x = null;
     const alt = K.freigabe;
     try {
-      const st = P.settings() || {};
-      // mit derselben Freigabe wie im Spiel (Hörprobe): was dort „nur Tandem“ ist, blockiert den Aufstieg nicht und darf den Hinweis nicht verhindern
+      // mit derselben Freigabe wie im Spiel (Hörprobe): verlangt werden nur Buchstaben, die allein spielbar sind
       const UIk = LT.leseTreppe.ui;
       if (UIk && UIk.spielbar) K.freigabe = (key, art) => UIk.spielbar(key, art);
-      hin = K.hinweise(P.lesen(), Date.now(), K.GEBAUT_BIS, st.lesenSchrift, st.lesenTempo, P.items('lesetreppe'));
-    } catch (e) { hin = []; } finally { K.freigabe = alt; }
-    return hin.filter((h) => h.art === 'tempoWartet').map((h) => {
-      const t = h.resttage === 1 ? D.treppe.tempoWartet.eins : D.treppe.tempoWartet.mehr;
-      return el('p.lesen-hinweis', { data: { lesen: 'tempo-wartet' } }, t.replace('{stufe}', stufen ? stufen(h.stufe) : 'Stufe ' + h.stufe).replace('{n}', String(h.resttage)));
-    });
+      x = K.elternStand(P.lesen(), Date.now(), K.GEBAUT_BIS, (P.settings() || {}).lesenSchrift);
+    } catch (e) { x = null; } finally { K.freigabe = alt; }
+    if (!x) return [];
+    // fehlende Aufnahmen und ausgeschaltete Stimme sehen für den Kern gleich aus: die Eltern brauchen den richtigen Grund
+    const UIt = LT.leseTreppe.ui;
+    x.stimmeAus = !!(UIt && UIt.tonGrund && UIt.tonGrund() === 'aus');
+    const t = K.elternText(x);
+    return [el('div.lesen-stand', { data: { lesen: 'stand' } },
+      el('p', el('b', 'Stand auf ' + (stufen ? stufen(x.stufe) : 'Stufe ' + x.stufe) + ': '), t.zeilen.join(' ')),
+      t.rat ? el('p.lesen-hinweis', { data: { lesen: 'rat' } }, t.rat) : null)];
   }
   /** Die Auswahllisten der Lese-Treppe als Zeilen (nach Änderung wird die Seite neu aufgebaut, damit die Lesekarten die Schrift übernehmen). */
   function lesenEinstellungenZeilen() {
@@ -2246,7 +2245,7 @@
     // Einleitung
     const intro = el('div.p-card.lesen-intro',
       el('h3', 'Lesen lernen'),
-      el('p', 'Hilfen für Erwachsene, wenn ein Kind Buchstaben kennt und das Lesen beginnt. Alles auf dieser Seite wird gelesen, nicht vorgelesen. Es gibt keinen Lernstand und keine Wertung.')
+      el('p', 'Hilfen für Erwachsene, wenn ein Kind Buchstaben kennt und das Lesen beginnt. Alles auf dieser Seite wird gelesen, nicht vorgelesen.')
     );
     body.appendChild(intro);
     // Wo steht das Spiel, warum zuerst die Hörprobe (Meilenstein 1): ohne diese Karte fanden Eltern die Lese-Treppe nur über das Buchstabenland
@@ -2254,8 +2253,8 @@
       body.appendChild(el('div.p-card.lesen-treppe-info', { data: { lesen: 'treppe' } },
         el('h3', D.treppe.title),
         el('ul', D.treppe.items.map(([b, d]) => el('li', el('b', b), ' ' + d))),
-        ...lesenEinstellungenZeilen(),
-        ...lesenHinweisZeilen()));
+        ...lesenStandZeilen(),
+        ...lesenEinstellungenZeilen()));
     }
     if (LT.hoerprobe && LT.laut) body.appendChild(LT.hoerprobe.card(() => { lesenUi.hoer = true; A.showParents('lesen'); }));
 

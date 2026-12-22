@@ -35,7 +35,7 @@ Wie belastbar eine Aussage ist, steht jeweils dabei:
 
 **Was sich ändert.**
 1. **Sofortpaket (ein bis zwei Arbeitstage):** Eltern-Leitfaden und Lesekarten in der App, zwei kleine Korrekturen an vorhandenen Spielen. Damit hat das Kind sofort etwas, nicht erst in Wochen.
-2. Neues Kernspiel **„Flos Lese-Treppe"**: zehn sichtbare Stufen vom Laut bis zum Mini-Satz, mit Zwischenpodesten. Weiter geht es erst, wenn eine Stufe an mehreren Tagen sitzt (Vorgabe „langsam“: fünf Tage mit Wertung und eine Mindestzeit; wählbar „normal“: zwei Tage, 4.7 „Lerntempo“).
+2. Neues Kernspiel **„Flos Lese-Treppe"**: zehn sichtbare Stufen vom Laut bis zum Mini-Satz, mit Zwischenpodesten. Weiter geht es, sobald die ersten Antworten in mindestens zwei Sitzungen zeigen, dass die Stufe sitzt (4.7, ohne Wartezeit).
 3. **Lese-Rutsche:** Buchstaben rutschen sichtbar zusammen, dazu der gedehnte, verbundene Klang. Das Kind liest **laut**.
 4. **Lese-Tandem:** Ein Erwachsener sitzt daneben und tippt „gelesen", „mit Hilfe" oder „noch nicht". Nur so ist sicher, dass wirklich gelesen wurde.
 5. Aufgaben, bei denen Raten nicht hilft. Die Reise bleibt trotzdem angstfrei und blockiert nie.
@@ -248,7 +248,7 @@ Die Schwächen sind kein Zufall. Sie folgen aus zwei Rahmenbedingungen: Die Stim
 | Ohne Hilfe | erste Antwort richtig, keine Hilfe-Stufe genutzt |
 | Tandem | Erwachsener bestätigt das laute Lesen |
 | Stufe, Podest | Das Kind sieht zehn Stufen. Intern sind vier davon in je zwei Podeste geteilt. Feste Reihenfolge der internen Kennungen: `1, 2, 3, 4a, 4b, 5a, 5b, 6, 7a, 7b, 8a, 8b, 9, 10` (Konstante `STUFEN`). „Stufe 5 erreicht" heißt: steht auf `5a` oder höher. |
-| Wertung | ein Kalendertag, an dem ein Schreiber (Gerät bzw. Tab, 6.4) mit den Sitzungen dieses Tages die Aufstiegsbedingung einer Stufe erfüllt hat (4.7) |
+| Beleg | die erste Antwort auf eine Prüfaufgabe der aktuellen Stufe; Hilfe davor zählt als Fehler (4.7) |
 | Vollständige Sitzung | eine Sitzung, die regulär bis zum Ausklang lief (Zeit- oder Aufgabengrenze erreicht, nicht vorher vom Kind beendet oder durch Schließen abgebrochen) und kein Ratemuster `R` hatte; im Tandem: alle 15 Items bearbeitet. Zählt für die Stufenteilung (4.7) |
 | Leseaufgabe | Prüfaufgabe, bei der das Kind Geschriebenes erliest: Ü5, Ü9, Satz-Bild-Aufgabe (Stufe 10). Nicht: Ü2, Ü4, Ü6 |
 | Gebaut bis | höchste Stufe, deren Oberfläche schon umgesetzt ist (Konstante `GEBAUT_BIS` in `treppe-kern.js`: nach AP6 `4b`, nach AP7 `7b`, nach AP11 `10`) |
@@ -274,12 +274,12 @@ Die Folge ist auf das Verbinden ausgelegt. Sie wurde gegenüber der ersten Fassu
 > Die Lese-Treppen-Minute nach einer Buchstaben-Station (6.2) nutzt nur Grapheme, die in der Lese-Treppe schon eingeführt **und** in der Reise schon dran waren.
 
 Regeln:
-- Ein neues Graphem kommt erst, wenn die vorhandenen in ihrer Stufe sicher sind. Höchstens **zwei neue Elemente je Sitzung** (Tempo „normal“; Vorgabe „langsam“: höchstens **ein** neues Element, nur in der ersten Sitzung des Kalendertags je Gerät, und ein Element gilt erst als „sicher“, wenn es im Karteikasten ab Fach 2 liegt; in Stufe 1 stattdessen: der nächste Buchstabe kommt erst, wenn es an mindestens so vielen früheren Tagen mit Wertung gab, wie schon Buchstaben eingeführt sind, 4.7). Ziele der Aufgaben sind immer schon eingeführte Buchstaben (Ablenker dürfen noch nicht eingeführte zeigen).
+- Ein neues Graphem kommt, sobald die schon eingeführten in ihren jüngsten ersten Antworten sitzen (4.7, „Neue Buchstaben“). Höchstens **zwei neue Elemente je Sitzung**.
 - Jedes neue Graphem wird zuerst als Laut eingeführt (Ü1 und Ü2; bei „Schrift: automatisch“ groß und klein nebeneinander `S s`, in der Vorgabe „nur Großbuchstaben“ nur `S`), bevor es in Silben erscheint.
 - **Schrift (groß/klein).** **Vorgabe (Elternwunsch, Anhang A): nur Großbuchstaben.** Das Kind geht noch nicht zur Schule und kennt Buchstaben in Druckschrift. Die Einstellung `settings.lesenSchrift` hat deshalb drei Werte: `gross` (Vorgabe, auch wenn nichts gespeichert ist), `auto` (die unten beschriebene Automatik) und `buch` (immer Kleinschrift wie im Buch). In `gross` zeigt jede Stufe und jeder Teil (Aufgaben, Antworten, Ablenker, Tandem-Karten, Lese-Check, Lesekarten) nur Großbuchstaben (`K.schriftModus` liefert `gross`, jede Aufgabe trägt `nurGross`); Stufe 1 zeigt nur die Großform und kennt keine Zuordnung groß/klein; der Aufstieg aus Stufe 1 verlangt nur die Großform (`sg`); das Aufwärmen enthält keine Kleinschrift-Probe; `klein` und `kleinVoll` werden weder verlangt noch gesetzt; der Hinweis „Kleinbuchstaben noch Übung“ entfällt. Die folgenden Regeln dieses Punkts (Kriterien für `klein`, Anzeige `Ma`, Schritt `ma`) gelten für `auto` und `buch`. Ziel ist dort die Schrift, wie sie im Buch steht (Silben klein: `ma`; Namenwörter mit großem Anfang: `Mama`). Die App hat bisher vor allem Großbuchstaben gelehrt (K13). Damit nicht zwei neue Dinge gleichzeitig kommen, gilt die Einstellung „Schrift: automatisch" (E4). Sie gilt für die **Stufen 2 bis 4b** (Stufe 1 zeigt bei `auto` groß und klein nebeneinander, ab `5a` gilt bei `auto` immer „wie im Buch"; in der Vorgabe `gross` bleibt auch dort alles groß):
   - **Kleinbuchstaben sicher** (Feld `klein`, 6.4) heißt: eines von drei Kriterien ist erfüllt: (1) im Lese-Check Teil (a) alle vier Kleinbuchstaben richtig; (2) Aufstieg aus Stufe 1 in derselben Buchung, und zwar nur bei `auto` und `buch` (nur dort verlangt dieser Aufstieg groß und klein; ereignisbasiert, nicht über den dauerhaften Vermerk `sicher['1']`); (3) Ü2 mit den Kleinbuchstaben der aktuellen Grapheme an einem Tag 9 von 10 richtig ohne Hilfe (Zahlen eines Schreibers, 6.4 Feld `kleinProbe`). Für Kriterium 3 enthält das Aufwärmen der Stufen 2 bis 4b, solange `klein` fehlt, je Sitzung drei bis vier solche Ü2-Aufgaben (umgesetzt in AP2 mit **fünf je Sitzung, höchstens sechs beim Auffüllen auf zehn am Tag**: Bei drei bis vier je Sitzung ergäben zwei Sitzungen höchstens acht Aufgaben, das Kriterium verlangt aber zehn an einem Tag. `LT.lesenDaten.SCHWELLEN.schrift.klein.ueberpruefungAufwaermenAufgaben = [5, 6]`; Startwert bis AP-P). Sie zählen nicht für die Wertung der Stufe. Damit erreicht auch ein Kind, das per Lese-Check auf Stufe 2 oder 3 einsteigt und Stufe 1 nie durchläuft, die Kleinschrift.
   - **Anzeige:** Solange `klein` fehlt, zeigen die Stufen 2 bis 4b Großbuchstaben (`M`, `A`, `MA`). Ist `klein` gesetzt, wechselt die Anzeige zu `Ma` (großer Anfang, Rest klein).
-  - **Schritt `Ma` → `ma`:** sobald nach dem Wechsel zu `Ma` ein Tag mit Wertung in der laufenden Stufe erreicht ist, spätestens beim nächsten Stufenaufstieg. Der Zeitpunkt steht im Feld `kleinVoll` (6.4).
+  - **Schritt `Ma` → `ma`:** sobald nach dem Wechsel zu `Ma` in einer späteren Sitzung fast alles richtig war (mindestens 8 Prüfaufgaben, 90 %), spätestens beim nächsten Stufenaufstieg. Der Zeitpunkt steht im Feld `kleinVoll` (6.4).
   - Erreicht ein Kind `5a`, ohne dass `klein` gesetzt ist, gilt trotzdem „wie im Buch"; das Aufwärmen schiebt weiter Ü2-Aufgaben mit Kleinbuchstaben ein, und der Elternbereich zeigt einen Hinweis.
   Die Eltern wählen im Elternbereich (Karte „Flos Lese-Treppe für Ihr Kind“, Auswahlfeld „Schrift“) zwischen „Nur Großbuchstaben (Standard)“ und „Automatisch: später auch kleine Buchstaben“; `buch` (fest „wie im Buch“) ist im Code vorbereitet. Die Beispiele in 4.4 zeigen die Schrift wie im Buch; mit der Vorgabe steht überall dasselbe in Großbuchstaben (`MA`, `MAMA`, `OMA`).
 - Optionaler Schalter „Reihenfolge wie in der Schul-Fibel" (Entscheidung E5): Die Eltern haken an, welche Buchstaben in der Schule schon dran waren. Die Lese-Treppe nimmt neue Grapheme dann bevorzugt aus dieser Menge. Die Regeln der Stufen bleiben.
@@ -290,7 +290,7 @@ Anmerkung zu langen und kurzen Selbstlauten: In offenen betonten Silben (Stufen 
 
 ### 4.4 Die Lese-Treppe: zehn Stufen mit Zwischenpodesten
 
-Jede Stufe nennt Ziel, Übungen, Beispiele, Kriterium für den Aufstieg und typische Fehler. Die Übungsformen (Ü1 bis Ü11) sind in 4.5 beschrieben. „9 von 10" steht kurz für die Wertung nach 4.7 (an einem Tag mindestens 10 Prüfaufgaben der Stufe, mindestens 90 % ohne Hilfe, ab Stufe 3 mindestens 60 % Leseaufgaben). **„An zwei Tagen“ in den Kriterien dieses Abschnitts ist der Wert des Tempos „normal“.** In der Vorgabe „langsam“ (Elternwunsch, Anhang A) verlangt jede Stufe **fünf** Tage mit Wertung (Stufe 1: drei) und zusätzlich eine Mindestzeit (4.7, „Lerntempo“); die Zusatzbedingungen der Stufen bleiben unverändert.
+Jede Stufe nennt Ziel, Übungen, Beispiele, Kriterium für den Aufstieg und typische Fehler. Die Übungsformen (Ü1 bis Ü11) sind in 4.5 beschrieben. **„An zwei Tagen“ und „9 von 10“ in den Kriterien dieses Abschnitts sind der ursprüngliche Entwurf und gelten nicht mehr:** Die App stuft nach Können auf (4.7, „Aufstieg nach Können“); die Zusatzbedingungen zu einzelnen Buchstaben stehen dort.
 
 Überblick:
 
@@ -313,6 +313,7 @@ Für das Kind bleiben es zehn Stufen. Ein Podest erscheint als Absatz in der Mit
 #### Stufe 0 – Lese-Check (Standort, einmalig und auf Wunsch wiederholbar)
 
 - Ziel: herausfinden, wo das Kind beginnt. Dauer 3 bis 5 Minuten, am besten im Tandem.
+- Beide Wege (zu zweit und allein mit Flo) fragen vorher nach dem Elternpasswort, denn der Check kann die Startstufe anheben.
 - Inhalt:
   - (a) 8 Buchstaben zeigen, davon 4 als Kleinbuchstaben (bei der Vorgabe „nur Großbuchstaben“: acht Großbuchstaben `S N I E M A L O`, ohne Kriterium „Kleinbuchstaben“; die Startstufen-Tabelle bleibt gleich). Das Kind sagt den Laut (Tandem) oder wählt zum gehörten Laut den Buchstaben (allein).
   - (b) Anlaut hören: „Womit fängt Mond an?"
@@ -334,7 +335,7 @@ Für das Kind bleiben es zehn Stufen. Ein Podest erscheint als Absatz in der Mit
   | (e) | `5a` |
   | (f) | `9` |
 
-  Die Startstufe ist absichtlich vorsichtig: Das Kind beginnt auf der Stufe, deren Können es im Check gezeigt hat, und bestätigt sie an so vielen Tagen, wie das Tempo verlangt (4.7, „Lerntempo“; „normal“: zwei). Gelang (a) nur bei den Großbuchstaben, wird das für die Schrift-Automatik gemerkt (4.3; bei der Vorgabe „nur Großbuchstaben“ gibt es diese Unterscheidung nicht).
+  Die Startstufe ist absichtlich vorsichtig: Das Kind beginnt auf der Stufe, deren Können es im Check gezeigt hat, und bestätigt sie mit ersten Antworten nach 4.7. Gelang (a) nur bei den Großbuchstaben, wird das für die Schrift-Automatik gemerkt (4.3; bei der Vorgabe „nur Großbuchstaben“ gibt es diese Unterscheidung nicht).
 - Ergebnis zusätzlich: eine Zeile für die Eltern („Laute sicher, Verbinden noch nicht"). Misslingt (b), erscheint der Hinweis auf die Hör-Vorübungen (Reime, Anlaute).
 - Ein wiederholter Check kann die Startstufe nur anheben, nie senken (6.4, `maxStart`).
 - **Startstufe über dem Ausbaustand.** Schon zu Meilenstein 1 und während AP-P kann der Check (im Tandem) `5a` oder `9` ergeben, obwohl erst die Stufen bis `4b` gebaut sind. `maxStart` wird trotzdem so gespeichert (es sinkt nie). Solange die berechnete Stufe über `GEBAUT_BIS` (4.2) liegt, zeigt und übt die Oberfläche die höchste gebaute Stufe (z. B. `4b`); Wertungen und Aufstiege werden für diese Stufe vermerkt. Sobald weitere Stufen gebaut sind, gilt wieder die berechnete Stufe (6.4). Der Elternbereich nennt beides („Lese-Check: Stufe 5. Die Stufen ab 5 kommen mit dem nächsten Ausbau; bis dahin übt Ihr Kind auf Stufe 4").
@@ -345,9 +346,9 @@ Für das Kind bleiben es zehn Stufen. Ein Podest erscheint als Absatz in der Mit
 - Ziel: Zu `M A L O` und zu `m a l o` sofort den gedehnten Laut sagen, ohne angehängtes „e".
 - Übungen: Ü1 Laut-Echo, Ü2 Laut-Suche (bei „Schrift: automatisch“ mit Groß- und mit Kleinbuchstaben, in der Vorgabe nur mit Großbuchstaben), Ü10 mit Einzelbuchstaben.
 - Beispiel: Karte `m` leuchtet. Flo: „Sag den Laut!" Das Kind sagt „mmm", tippt die Karte und hört zur Kontrolle „mmm". Dann: „Welcher Buchstabe macht mmm?"
-- Aufstieg: im Tandem alle vier Grapheme „gelesen" an zwei Tagen (Tempo „normal“; „langsam“: drei Tage; bei der Vorgabe „nur Großbuchstaben“ genügt die Großform, bei `auto` und `buch` werden jedes Graphem groß und klein verlangt; das Tandem ist bevorzugt, weil nur hier die Richtung Buchstabe → Laut geprüft wird). Oder allein: Ü2 mit 9 von 10 an zwei (langsam: drei) Tagen, darin jedes Graphem in der verlangten Form mindestens einmal. Stammt der Aufstieg nur aus Ü2, bittet die App die Eltern einmal um eine kurze Tandem-Runde.
+- Aufstieg: nach 4.7 (bei „Schrift: automatisch“ jedes Graphem auch klein mindestens einmal richtig; bei „nur Großbuchstaben“ genügt die Großform).
 - Typische Fehler: Name statt Laut; „me" statt „mmm". Hilfe: Flo dehnt vor, Elterntipp „Lippen zu, summen".
-- Dauer: Tempo „normal“ meist nur ein bis zwei Sitzungen, wenn die Buchstaben bekannt sind. In der Vorgabe „langsam“ kommt je Tag ein neuer Buchstabe (M, A, L, O an den Tagen 1 bis 4), drei Wertungstage und mindestens fünf Kalendertage: ein sicheres Kind steigt am fünften Tag auf.
+- Dauer: Bei bekannten Buchstaben zwei bis drei Sitzungen (M und A zuerst, dann L und O).
 
 #### Stufe 1b – Laut-Roboter (Hör-Podest, ohne Wertung)
 
@@ -362,7 +363,7 @@ Für das Kind bleiben es zehn Stufen. Ein Podest erscheint als Absatz in der Mit
 - Ziel: Aus zwei gedehnten Lauten die Silbe heraushören und mitsprechen. Die Schrift ist dabei sichtbar.
 - Übungen: Ü3 Rutsche zum Mitsprechen, Ü4 Rutsche hören.
 - Beispiel (Schrift wie im Buch; mit Schrift-Automatik ohne `klein` stehen hier `M` und `A`, 4.3): `m` sitzt oben auf der Rutsche, `a` unten. `m` rutscht, es klingt „mmmaaa", die Karten verschmelzen zu `ma`. Das Kind spricht mit. Dann wählt es unter drei gesprochenen Silben die gehörte.
-- Aufstieg: 9 von 10 an zwei Tagen.
+- Aufstieg: nach 4.7.
 - Typische Fehler: Das Kind nennt nur den letzten Laut („a"). Hilfe: Anfangslaut länger halten; Karte `m` pulsiert.
 - Hinweis: Das entspricht weitgehend der heutigen Stufe 6 des ABC-Entdeckers (dort sind die Buchstaben schon sichtbar), ergänzt um das Mitsprechen und die verschmelzende Karte. Sie ist nur der Einstieg, nicht das Ziel.
 
@@ -373,9 +374,9 @@ Für das Kind bleiben es zehn Stufen. Ein Podest erscheint als Absatz in der Mit
 - Material: `ma mo la lo`, dann `sa so si mi li`, dann die Silben mit e und u. Zuerst mit festem Mitlaut und wechselndem Selbstlaut (`ma mo mi`), dann fester Selbstlaut mit wechselndem Mitlaut (`ma la sa`), dann gemischt.
 - Beispiel Ü5: Auf dem Bildschirm steht `mo`. Flo: „Lies laut! Fahr mit dem Finger die Rutsche entlang." Das Kind liest laut und tippt dann den Knopf „Fertig gelesen". Erst jetzt erscheinen **drei** Sprechblasen, jede spielt beim Antippen eine Silbe: „ma", „mo", „lo". Das Kind tippt die Blase, die zu seiner Silbe passt.
 - Ablenker in dieser Stufe: eine Silbe mit anderem Selbstlaut, eine mit anderem Mitlaut. Gedrehte Silben (`om`) kommen erst in 4b.
-- Aufstieg: 9 von 10 an zwei verschiedenen Tagen **und** jede Silbe des Kernsatzes (`ma mo la lo sa so si mi li`) im Karteikasten ab Fach 2. Im Tandem: 9 von 10 „gelesen".
+- Aufstieg: nach 4.7 (jeder neue Buchstabe `s i e u` höchstens 20 % Fehler). Im Tandem zählen die Urteile als Belege.
 - Typische Fehler und Hilfen: siehe Hilfe-Leiter in 4.6.
-- Wenn die Stufe nach drei vollständigen Sitzungen ohne Wertung nicht gelingt: Die Stufe wird schmaler (Teilmenge T1 `ma mo`, dann T2 `ma mo la lo`, dann wieder die volle Stufe; Regeln und Speicherung in 4.7 und 6.4), und die App schlägt den Eltern das Tandem und die Übungen ohne Bildschirm vor.
+- Wenn es länger dauert, bleibt die Stufe wie sie ist; der Elternbereich rät nach 10 Sitzungen, selbst zuzuhören (4.7).
 
 #### Stufe 4 – Silben-Teppich (zwei Podeste)
 
@@ -502,7 +503,7 @@ Regeln:
 | `E` | Ende fehlt oder falsch | `Mu` statt `Mus` | schrittweises Anhängen | „Auf das Wortende achten" |
 | `A` | nur Anfang gelesen | Bild mit gleichem Anfang gewählt | Ablenker mit gleichem Anfang häufiger, Tandem empfehlen | „rät nach dem ersten Buchstaben" |
 | `T` | Team zerlegt | `e-i` | Team-Karte | „ei ist ein Team" |
-| `R` | Ratemuster (je Sitzung) | drei falsche Antworten in Folge in unter 2 Sekunden je Aufgabe oder immer dieselbe Position | Pause, eine leichte Aufgabe, dann weiter; **diese Sitzung** zählt nicht zur Wertung des Tages (4.7) | „heute eher geraten, lieber gemeinsam üben" |
+| `R` | Ratemuster (je Sitzung) | drei falsche Antworten in Folge in unter 2 Sekunden je Aufgabe oder immer dieselbe Position | Pause, eine leichte Aufgabe, dann weiter; die ersten Antworten zählen trotzdem als Belege (4.7) | „heute eher geraten, lieber gemeinsam üben" |
 | `S` | Synthese gelingt nicht | Laute einzeln richtig (Ü2 sicher), aber Ü5 nach H2 weiter falsch | zurück zu Ü3/Ü4 und Ü11, Stufe schmaler | „kennt die Laute, verbindet noch nicht: Abschnitt Rutsche im Leitfaden" |
 
 Verwechslungspaare werden als Zähler je Paar gespeichert (`m|n`, `a|o`, `b|d`, `ei|ie`).
@@ -514,65 +515,31 @@ Verwechslungspaare werden als Zähler je Paar gespeichert (`m|n`, `a|o`, `b|d`, 
 
 ### 4.7 Aufstieg, Wiederholung, Anti-Raten
 
-**Wertung.** Gewertet wird **je Kalendertag und Schreiber** (6.4), nicht je Sitzung. Ein Tag ergibt für die aktuelle Stufe (bzw. das aktuelle Podest) eine Wertung, wenn die Prüfaufgaben aus allen Sitzungen dieses Schreibers an diesem Tag **ohne Ratemuster** zusammen
+**Grundsatz.** Keine künstlichen Pausen: Die App stellt fest, wie hoch die Fehlerrate ist, und lässt das Kind weitergehen, sobald es die Stufe kann – nicht früher und nicht später. Wer alles auf Anhieb richtig löst, wird nicht tagelang mit denselben Sachen beschäftigt; wer nur scheinbar redet oder erst durch Wiederholen richtig liegt, bleibt, weil nur erste Antworten zählen und die Aufgaben wechseln.
 
-1. mindestens 10 Prüfaufgaben **der aktuellen Stufe** sind (Aufwärm- und Auffrischkarten aus anderen Stufen zählen nicht mit), und
-2. mindestens 90 % davon ohne Hilfe richtig waren (Stufe 10: 80 %), und
-3. ab Stufe 3 mindestens 60 % davon Leseaufgaben sind (Ü5, Ü9, Satz-Bild-Aufgabe; 4.2). Bau-Aufgaben (Ü6) machen also höchstens 40 % aus. In den Stufen 1 und 2 gibt es noch keine Leseaufgaben; dort gelten Ü2 bzw. Ü4.
+**Beleg.** Jede **erste** Antwort auf eine Prüfaufgabe der aktuellen Stufe ist ein Beleg. Hilfe vor der Antwort zählt als Fehler. Übungsaufgaben, Zwillingsaufgaben und zweite Versuche zählen nie. Belege werden sofort bei der Antwort gespeichert; Abbruch, Schließen der App oder ein Ratemuster löschen keinen Fehler. Die Urteile der Eltern im Tandem und im Lese-Check „zu zweit“ sind Belege im selben Fenster (nur „gelesen“ ist richtig; Buchstaben werden mitgezählt).
 
-Sitzungen mit Ratemuster `R` fallen für diese Rechnung ganz heraus. Geprüft wird am Ende jeder Sitzung mit dem Stand des Tages; ist die Bedingung einmal erfüllt, bleibt die Wertung des Tages bestehen, auch wenn eine spätere Sitzung schwächer ist. Je Gerät gibt es also höchstens zwei Auswertungen am Tag (4.9).
+**Prüfaufgaben prüfen Lesen oder Kennen**, nicht bloßes Hören oder Nachahmen: Stufe 1 Ü2; Stufe 2 „Silbe hören, **geschriebene** Silbe wählen“ und Ü6 (der reine Hör-Vergleich Ü4 ist höchstens Übung); ab Stufe 3 die Lese-Probe Ü5 (nach „Fertig gelesen“ verschwindet die Schrift aus Bild, Text und aria; wieder einblenden kann sie nur die Hilfe, das zählt als Hilfe) und Ü6. Beim Bauen sprechen die Karten vor der Antwort nicht. Vier Antworten als 2×2-Raster (z. B. `MA MO / LA LO`), so dass die richtige nicht an der Ähnlichkeit zu erkennen ist; fehlen Clips oder sind sie gesperrt, sind es drei.
 
-Begründung [M]: Die Sitzung endet nach 8 bis 10 Minuten. Eine Ü5-Aufgabe (laut lesen, „Fertig gelesen", Blasen anhören, wählen) dauert leicht 30 Sekunden oder mehr, ein langsames Kind schafft deshalb in einer Sitzung oft keine 10 Prüfaufgaben. Die Sitzung wird trotzdem nicht verlängert (Leitlinie „Kurz"). Zahlen desselben Schreibers vom selben Tag zusammenzuzählen ist zulässig, denn es sind echte Zahlen eines Kindes an einem Gerät; anders als ein Maximum über verschiedene Schreiber erfindet das keine Wertepaare (6.4).
+**Aufstieg.** Eine Stufe ist geschafft, sobald alle Bedingungen gelten (Zahlen an einer Stelle, `SCHWELLEN.aufstieg`):
 
-Im Tandem gilt dasselbe mit den Urteilen des Erwachsenen: an diesem Tag mindestens 10 Items der aktuellen Stufe, mindestens 90 % „gelesen". Allein- und Tandem-Aufgaben werden getrennt gerechnet; eine der beiden Rechnungen genügt für die Wertung des Tages.
+1. Belege aus mindestens 2 Sitzungen (sie dürfen am selben Tag sein);
+2. die jüngsten 24 Belege haben höchstens 1 Fehler (Schnellweg) **oder** die jüngsten 56 Belege höchstens 9 % Fehler (ganze Sitzungen);
+3. jeder neue, spielbare Buchstabe der Stufe hat in seinen jüngsten Belegen (mindestens 4) höchstens 20 % Fehler;
+4. die letzte Sitzung war zu mindestens 75 % richtig.
 
-**Aufstieg (Mastery).** Eine Stufe gilt als sicher, wenn
+Kein Kalendertag, keine Mindestzeit, keine Wertungstage, kein Fach-Tor und keine Tempo-Einstellung; ein früher gespeichertes `settings.lesenTempo` wird nicht gelesen. Tage in der Zukunft (falsch gestellte Uhr) zählen beim Auswerten nicht. Alte Fehler fallen aus dem Fenster: Wer sich verbessert, bleibt nie dauerhaft hängen. Die erreichte Stufe steht dauerhaft in `sicher` (6.4). **Die Angaben „an zwei Tagen“ und „9 von 10“ in 4.4 sind durch diese Regel ersetzt.**
 
-1. an **mehreren verschiedenen Kalendertagen** je eine Wertung erreicht wurde (Tempo „normal“: zwei; Tempo „langsam“, Vorgabe: fünf, Stufe 1: drei), und
-2. die Zusatzbedingung der Stufe erfüllt ist (siehe 4.4), und
-3. die Mindestzeit der Stufe um ist (nur Tempo „langsam“, siehe „Lerntempo“ unten), und
-4. im Tempo „langsam“: der Aufstieg an einem Tag geschieht, der selbst eine Wertung hat (ein schwacher Tag holt den Aufstieg nicht nach, auch wenn die Wertungstage Wochen zurückliegen), und alle neuen Grapheme der Stufe eingeführt sind (Stufe 3: s i e u).
+**Simulation mit dem echten Kern** (Eigenschaftstest in `tests/lib/lesetreppe-props.js`): 100 % richtig steigt nach 2 Sitzungen auf (Stufe 1 höchstens 3), 90 % im Median nach höchstens 6 Sitzungen, dauerhaft 80 % innerhalb von 30 Sitzungen nur selten (unter etwa 25 %), reines Raten nie, ein Kind, das von 50 auf 97 % lernt, immer.
 
-In dem Moment wird die Stufe dauerhaft als sicher vermerkt (6.4, Feld `sicher`). Eine Ratesitzung entwertet nur sich selbst, nicht andere Sitzungen desselben Tages.
+**Neue Buchstaben.** Sobald jeder schon eingeführte neue Buchstabe der Stufe in seinen jüngsten 4 Belegen zu 75 % richtig ist, kommen die nächsten dazu, höchstens zwei je Sitzung (`SCHWELLEN.einfuehrung`). Stufe 1 beginnt mit M und A (nie nur ein Buchstabe als einzig mögliche Lösung, auch bei einem älteren Stand, der erst M kennt), Stufe 3 führt erst `s i`, dann `e u` ein. Eingeführt und verlangt wird ein neuer Buchstabe nur, wenn es ein freigegebenes Prüf-Item gibt, dessen Buchstaben alle aus früheren Stufen oder aus Schritten bis einschließlich seinem eigenen stammen; sonst blockiert er auch spätere Schritte nicht. Sind weniger als zwei Prüfziele einer Stufe freigegeben, gibt es allein mit Flo keine Prüfaufgaben (Hinweis für Erwachsene, Zusatzbedingungen nach der Datenlage).
 
-Der Elternbereich zeigt, woher die Wertungen stammen: „sicher (von Ihnen bestätigt)" oder „sicher (in den Aufgaben gezeigt)". Bleibt eine Stufe ab 5a ohne jede Tandem-Bestätigung, bittet die App die Eltern einmal freundlich um ein Tandem.
-
-Aufgaben mit Hilfe ab H1 gehen als „nicht ohne Hilfe" in die Quote ein. Ü3, Ü7 (allein), Ü8, Ü10, Ü11 und die Ja/Nein-Quatschsätze der Stufe 10 zählen nicht (Übungen ohne Wertung).
+**Abwechslung.** In einer Sitzung kommt, soweit der Vorrat reicht, nie zweimal dieselbe Aufgabe (Übung, Ziel, Antwortmenge); über Sitzungen hinweg kommen die am längsten nicht gezeigten Ziele zuerst (`gezeigt`, 6.4); Ablenker, Positionen und Reihenfolge wechseln. In den Stufen 1 und 2 ist der Vorrat zu klein: Stufe 1 hat höchstens vier verschiedene Prüfaufgaben (M A L O unter vier Buchstaben), Stufe 2 höchstens acht (vier Silben je einmal als Hör-Wahl und als Bauaufgabe, immer mit denselben Antworten bzw. Karten). Bei 16 Prüfaufgaben je Sitzung kommen dort dieselben Aufgaben zwangsläufig mehrmals vor; eine andere Verteilung zwischen beiden Übungen ändert daran nichts. Ein Zeitstempel aus der Zukunft in `gezeigt` sperrt kein Item.
 
 **Abstieg gibt es nicht.** Zeigt eine sichere Stufe später Schwächen (zwei Wiederholungen in Folge unter 60 %; ein Tag zählt für diese Beurteilung erst ab **mindestens vier** Wiederholungen von Items sicherer Stufen, `SCHWELLEN.abstieg.mindestensAufgabenJeTag = 4`, Startwert bis AP-P; die Wiederholungen werden je Tag und Schreiber in `an` und `aok` gezählt, 6.4), schiebt die App Auffrisch-Aufgaben dieser Stufe an den Anfang der nächsten Sitzungen. Die erreichte Stufe bleibt stehen.
 
-**Wenn es nicht weitergeht.** Gezählt werden vollständige Sitzungen (4.2) der Stufe an Tagen ohne Wertung, summiert über alle Schreiber (6.4, Feld `s`).
+**Wenn es nicht weitergeht.** Die Stufe wird nicht mehr geteilt. Der Elternbereich zeigt den Stand in einfacher Sprache („Von den letzten … ersten Antworten waren … richtig. Für die nächste Stufe dürfen von den letzten 56 höchstens 5 falsch sein oder von den letzten 24 höchstens 1.“; reicht ein Weg schon, nennt der Satz dessen Zahlen; dazu was noch fehlt). Nach 10 Sitzungen ohne Aufstieg steht dort der Rat, einmal selbst zuzuhören („Zu zweit“). **Abklärung:** Nach etwa sechs bis acht Wochen regelmäßigen Übens (mindestens 18 vollständige Sitzungen) ohne Aufstieg aus Stufe 3 erscheint der Hinweis, mit der Lehrkraft oder Kinderarztpraxis zu sprechen (Text in 8.3). Das Kind sieht von alledem nichts.
 
-- **Teilung.** Nach drei solchen Sitzungen (Tempo „langsam“: zwölf, siehe „Lerntempo“) wird die Stufe geteilt (weniger Elemente), solange die Wertungstage für den Aufstieg noch fehlen: Sind sie erreicht und wartet die Stufe nur noch auf die Mindestzeit, wird nie geteilt. AP1 legt je Stufe zwei Teilmengen fest: T1 (eng) und T2 (größer); Stufe 3: T1 `ma mo`, T2 `ma mo la lo`. Der Teilungszustand steht im Feld `teilung` (6.4) und kann nur steigen: 0 = ungeteilt, 1 = Teilmenge T1, 2 = Teilmenge T2, 3 = wieder volle Stufe. Ein Tag, der die Bedingungen der Wertung auf der Teilmenge erfüllt, hebt den Zustand um eins. Er zählt **nicht** als Wertung der Stufe. Erst ab Zustand 3 zählen Tage wieder für den Aufstieg; Wertungen der vollen Stufe aus der Zeit vor der Teilung bleiben gültig. Wechselt der Zustand, wird an diesem Tag nichts mehr gewertet (sonst würden Zahlen aus zwei Teilmengen vermischt). Geteilt wird je Stufe höchstens einmal.
-- **Hinweis an die Eltern.** Nach sechs weiteren solchen Sitzungen (insgesamt neun; Tempo „langsam“: insgesamt zwanzig) ohne Aufstieg erscheint im Elternbereich ein ruhiger Hinweis mit den Übungen aus Abschnitt 8 (ebenfalls nur, solange Wertungstage fehlen).
-- **Abklärung.** Nach etwa sechs bis acht Wochen (Tempo „langsam“: neun bis zwölf Wochen) regelmäßigen Übens ohne Aufstieg aus Stufe 3 erscheint der Hinweis, mit der Lehrkraft oder Kinderarztpraxis zu sprechen (Text in 8.3). Gemessen ab dem ersten Übungstag auf der Stufe (Feld `seit`, 6.4); „regelmäßig" heißt mindestens 18 vollständige Sitzungen (Tempo „langsam“: 27) auf Stufe 3 in dieser Zeit (im Mittel drei je Woche).
-
-Die Zählung nutzt die gespeicherten Tage (höchstens 60 je Stufe, 6.4; bei Tempo „langsam“ braucht allein der Aufstieg schon fünf Wertungstage, und die Tage mit Wertung stehen zusätzlich in `wertTage`). Die Schwellen liegen darunter; der Teilungszustand selbst steht in einem eigenen Feld und geht durch das Kürzen nicht verloren. Das Kind sieht von alledem nichts.
-
-**Lerntempo (Einstellung `settings.lesenTempo`: `langsam` = Vorgabe, `normal` = die ursprünglichen Werte).** Anlass: Das Kind spielt jeden Tag und geht noch nicht zur Schule. Es soll länger dauern, bis es fortgeschritten ist; Üben über mehr Tage mit mehr Wiederholungen festigt (verteiltes Üben, 2.10), und die Fibel kommt erst mit dem Schulalter. Alle Werte, die das Tempo bestimmen, stehen an **einer** Stelle (`SCHWELLEN.tempo.werte`); der Kern kennt nur den Namen:
-
-| Wert | normal | langsam (Vorgabe) |
-|---|---|---|
-| Tage mit Wertung bis zum Aufstieg | 2 | 5 (Stufe 1: 3) |
-| Mindestzeit seit dem ersten Übungstag der Stufe (Tag 1 = dieser Tag) | keine | Stufe 1: 5 Tage; Stufe 2: 8; Stufe 3: 14; Stufe 4a und alle weiteren: 10; Stufe 4b: 8 |
-| neue Elemente je Sitzung | höchstens 2 | höchstens 1, nur in der ersten Sitzung des Kalendertags je Gerät |
-| Tor für neue Elemente („das Gesehene ist sicher“) | Fach 1 | Fach 2; in Stufe 1: ein früherer Tag mit Wertung je schon eingeführtem Buchstaben |
-| Aufstieg nur an einem Tag mit eigener Wertung | nein | ja |
-| Zusatzbedingung: alle neuen Grapheme der Stufe eingeführt | nein | ja |
-| Teilung nach / Elternhinweis nach (Sitzungen an Tagen ohne Wertung) | 3 / 9 | 12 / 20 |
-| Abklärung (Stufe 3) | 6 bis 8 Wochen, 18 Sitzungen | 9 bis 12 Wochen, 27 Sitzungen |
-
-Fehlt bei erfüllter Wertung und Zusatzbedingung nur noch die Mindestzeit, geschieht **kein** Aufstieg, der Kern meldet `zeitOffen` mit der Zahl der Resttage, das Kind sieht keine „Stufe geschafft“-Feier und spielt wie bisher weiter. Der Aufstieg wird später nachgeholt, sobald die Zeit um ist, aber nur an einem Tag, an dem das Kind selbst eine Wertung schafft (Ereignis `koennenHeuteOffen`, wenn die Sitzung des Tages schwächer war; die nächste gute Sitzung holt ihn nach). Eine falsch gestellte Uhr führt nie zum Stillstand: ein `seit` in der Zukunft wird beim Buchen auf heute gesetzt, ein zu frühes `seit` verkürzt die Mindestzeit nicht (Start frühestens am Tag des Aufstiegs der Vorstufe). Die Eltern sehen im Elternbereich (Karte der Lese-Treppe) den ruhigen Hinweis „noch n Tage Zeit zum Festigen“ (`K.hinweise`, Art `tempoWartet`). Das Treppenbild und die Anzeige für das Kind sind unverändert. Das Tor „Fach 2“ gilt auch für die Lehrreihe in Stufe 3 (`K.lehrreiheOffen`); der Notausgang „die Stufe hat schon einen Wertungstag“ bleibt, aber nur für den ersten Übergang (`s`, `i`). Ein Tempowechsel ändert nichts an schon vermerkten Aufstiegen.
-
-**Zeiten aus der Simulation** (Sitzungspläne und Buchung des echten Kerns, 15 Läufe je Zeile, täglich gespielt, Stufen 1 bis 4b, Median in Wochen, auf ganze Wochen gerundet; Simulationsmodell: „sicher“ = immer richtig, „schwankend“ = 93 % richtig an 70 % der Tage, sonst 80 %, „braucht Zeit“ = 85 % richtig):
-
-| Kind | normal, 2 Sitzungen/Tag | langsam, 2 Sitzungen/Tag | normal, 1 Sitzung/Tag | langsam, 1 Sitzung/Tag |
-|---|---|---|---|---|
-| sicher | 1 Woche | 6 Wochen | 2 Wochen | 6 Wochen |
-| schwankend | 3 Wochen | 9 Wochen | 4 Wochen | 9 Wochen |
-| braucht Zeit | 8 Wochen | 16 Wochen | 8 Wochen | 13 Wochen |
-
-Bei „langsam“ bestimmen für ein Kind mit mehr Fehlern in Stufe 3 die Zusatzbedingung „Kernsilben ab Fach 2“ und die Einführung von e und u (Tor Fach 2) die Dauer (Stufe 3 beim Kind „braucht Zeit“: Median 53 Tage bei zwei Sitzungen, Spanne 21 bis 188), nicht das Tempo. In der Wartezeit (Wertungstage erreicht, Mindestzeit offen) wiederholt das Kind dasselbe Material; deshalb sind die Mindestzeiten der Stufen mit wenig Material (2 und 4b) auf 8 Tage begrenzt.
 
 **Wiederholung (Lernkartei).** Der vorhandene Karteikasten wird benutzt (`LT.progress`, Fächer 0 bis 5 mit 0/1/2/4/8/16 Tagen Abstand). Schlüssel:
 
@@ -591,7 +558,7 @@ Bei „langsam“ bestimmen für ein Kind mit mehr Fehlern in Stufe 3 die Zusatz
 | `s:`, `w:` (Silbe, Wort) | nur Ü5, Ü9 und Tandem-Urteile (einschließlich Ü7 im Tandem) | Ü3, Ü4 (Hören, Stufe 2), Ü6 (Bauen), Ü7 allein, Ü8, Ü10 (Selbsturteil), Ü11 |
 | `z:` (Satz) | Satz-Bild-Aufgabe, Satz-Tandem | Ja/Nein-Quatschsätze |
 
-Ü4 und Ü6 bleiben Prüfaufgaben ihrer Stufe (4.5) und gehen in die Wertung ein, aber nicht in den Karteikasten der Lese-Items; ab Stufe 3 begrenzt die 60-%-Regel ihren Anteil an der Wertung.
+„Silbe hören, geschriebene Silbe wählen“ (Stufe 2) und Ü6 sind Prüfaufgaben (ihre ersten Antworten sind Belege), schreiben aber den Karteikasten der Lese-Items nicht als Erlesen fort.
 
 Regeln der Lese-Treppe:
 - Maßgeblich ist die **erste Antwort** auf eine Aufgabe.
@@ -600,7 +567,7 @@ Regeln der Lese-Treppe:
 - Tippt das Kind **vor** seiner Antwort den Hilfe-Knopf und antwortet nach H1 oder H2 richtig → Fach bleibt (`keep`). Ein neuer Inhalt startet in diesem Fall in Fach 0.
 - Mit H3/H4 (auch nach dem Hilfe-Knopf) → Fach 0.
 - Tandem: „gelesen" wie richtig ohne Hilfe, „mit Hilfe" wie H1/H2 nach dem Hilfe-Knopf (Fach bleibt), „noch nicht" → Fach 0.
-- Damit bedeutet „ab Fach 2": an mindestens zwei verschiedenen Tagen ohne Hilfe richtig erlesen. Diese Bedeutung benutzen die Zusatzbedingungen der Stufen 3 und 4a. Beispiel: falsch, dann in der Zwillingsaufgabe richtig am selben Tag → Fach 0, dann Fach 1 (der Aufstieg von 0 nach 1 ist der erste des Tages); am nächsten Tag richtig → Fach 2.
+- Damit bedeutet „ab Fach 2": an mindestens zwei verschiedenen Tagen ohne Hilfe richtig erlesen. Der Aufstieg hängt nicht am Karteikasten (4.7); er steuert Wiederholung und Lese-Schatz. Beispiel: falsch, dann in der Zwillingsaufgabe richtig am selben Tag → Fach 0, dann Fach 1 (der Aufstieg von 0 nach 1 ist der erste des Tages); am nächsten Tag richtig → Fach 2.
 - Jede Sitzung beginnt mit fälligen Karten (höchstens 6).
 
 Das verlangt eine kleine Erweiterung in `js/core/progress.js`: Heute kennt `P.itemResult(id, key, ok, now)` nur richtig oder falsch, ein neuer, richtig gelöster Inhalt springt sofort in Fach 2, und der Eintrag `{ b, d, n, w, t }` kennt nur den Zeitpunkt „zuletzt gesehen" (`t`) (`progress.js:740–774`). Mit `t` allein ließe sich „ein Fach je Tag" nicht prüfen: Nach „falsch, dann richtig" am selben Tag stünde `t` schon auf heute, und der Inhalt bliebe in Fach 0. Neu:
@@ -611,13 +578,13 @@ Ohne `opts` verhält sich die Funktion wie bisher; bestehende Spiele ändern sic
 
 **Anti-Rate-Mechanismen.**
 
-1. Prüfaufgaben mit Auswahl haben **drei Antworten in den Stufen 1 bis 5 und vier ab Stufe 6**. Mehr Antworten wären für ein Kind am Anfang vor allem Gedächtnislast. Rechnung für drei Antworten: 9 von 10 zu erraten gelingt mit etwa 0,036 % je Wertung; für zwei nötige Tage sind das rund 1 zu 8 Millionen. Mit vier Antworten: etwa 0,003 % je Wertung. Die Rechnung gilt je Auswertung (mindestens 10 Prüfaufgaben; mehr Aufgaben bei 90 % machen Raten noch unwahrscheinlicher). Übungen mit nur zwei Antworten (Ja/Nein-Quatschsätze) sind deshalb nie Prüfaufgaben.
+1. Prüfaufgaben mit Auswahl haben **vier Antworten** (2×2-Raster; Rückfall auf drei, wenn Aufnahmen fehlen). Raten führt nie zum Aufstieg: Bei vier Antworten läge die Fehlerrate bei etwa 75 %, verlangt sind höchstens etwa 9 %. Übungen mit nur zwei Antworten (Ja/Nein-Quatschsätze) sind nie Prüfaufgaben.
 2. Ü5 lässt sich nicht durch Hinsehen lösen: Die Antworten sind nur hörbar, die Aufgabe nur sichtbar.
 3. Ablenker sind systematisch: einer mit anderem Selbstlaut, einer mit anderem Mitlaut; ab 4b zusätzlich oder stattdessen die gedrehte Silbe. Bei Wörtern: gleicher Anfang, anderes Ende.
 4. Bilder werden in der Lese-Treppe nicht vorab benannt und erscheinen bei Ü8 erst nach dem Lesen.
 5. Quatschsilben und Quatschwörter ab Stufe 4a.
 6. Ü6 verlangt Bauen statt Auswählen.
-7. Zwei Tage als Bedingung, Ratemuster-Erkennung `R`, kein Zeitdruck.
+7. Mindestens zwei Sitzungen, nur erste Antworten, Ratemuster-Erkennung `R`, kein Zeitdruck.
 8. Die Position der richtigen Antwort ist gleichverteilt und wird im Test geprüft.
 9. Der Goldstandard bleibt das Tandem. Auch ohne Raten belegen Ü5 und Ü9 nur die Zuordnung von Schrift und Klang. Ein Kind kann sie lösen, indem es Laut für Laut vergleicht, ohne zu verbinden. Deshalb die Bitte um Tandem-Bestätigung und die Fehlerart `S`.
 
@@ -658,7 +625,7 @@ Variante ohne Wertung: Der Erwachsene kann jede Stufe als „Lesekarten" anzeige
 | Phase | Dauer | Inhalt |
 |---|---|---|
 | Aufwärmen | 2 Min | fällige Karten aus dem Karteikasten, lauter Leichtes; in den Stufen 1 bis 3 dazu zwei bis drei Aufgaben Laut-Roboter (Ü11) |
-| Neues | 4 bis 5 Min | aktuelle Stufe, höchstens zwei neue Elemente (langsam: eines, nur in der ersten Sitzung des Tages), Wechsel aus Modell (Ü3), Selbstkontrolle (Ü10) und Prüfaufgaben |
+| Neues | 4 bis 5 Min | aktuelle Stufe, höchstens zwei neue Elemente, Wechsel aus Modell (Ü3), Selbstkontrolle (Ü10) und Prüfaufgaben |
 | Ausklang | 2 Min | Lese-Schatz ansehen oder zwei sichere Aufgaben; Ende mit Erfolg |
 
 Der Sitzungsplan legt mindestens 10 Prüfaufgaben der aktuellen Stufe an, ab Stufe 3 zu mindestens 60 % Leseaufgaben, und stellt sie früh in die Phase „Neues" (vor zusätzliche Ü3- und Ü10-Aufgaben), damit möglichst viele vor der Zeitgrenze drankommen. Die Zeitgrenze bleibt. Reicht die Zeit nicht für alle 10, zählen die erledigten trotzdem: Gewertet wird je Tag über alle Sitzungen ohne Ratemuster (4.7). Ein langsames Kind kommt so mit der zweiten Sitzung des Tages auf 10 und mehr.
@@ -907,15 +874,17 @@ profile.lesen = {
         nl: <davon Leseaufgaben (Ü5, Ü9, Satz-Bild)>,
         tn: <Tandem-Items>, tok: <davon „gelesen">,
         s: <vollständige Sitzungen (4.2)>,
-        w: <1, wenn an diesem Tag eine Wertung entstand, sonst 0>, wt: <1, wenn sie aus dem Tandem stammt>,
+        w: <1, wenn an diesem Tag eine Wertung entstand, sonst 0>, wt: <1, wenn sie aus dem Tandem stammt>,          // w/wt: nur noch Daten früherer Fassungen
+        b: { "<Beginn der Sitzung in ms>": { n, ok, g: { "<graphem>": { n, ok } } } },  // Belege (4.7); je Zahl wächst sie nur
         rs: <Sitzungen mit Ratemuster>,
         an: <Wiederholungen von Items dieser (sicheren) Stufe in Sitzungen einer höheren Stufe>, aok: <davon ohne Hilfe>   // Auffrischen (4.7), nie Teil der Wertung
     } } }
   },
   sicher:  { "<stufe>": <ms erster Zeitpunkt> },               // Stufe dauerhaft als sicher vermerkt
-  teilung: { "<stufe>": { z: <0|1|2|3>, tag: "<JJJJ-MM-TT>" } }, // Teilungszustand (4.7) und Tag des letzten Wechsels
-  seit:    { "<stufe>": <ms erster Übungstag auf der Stufe> },  // für den Hinweis „Abklärung“ (4.7) und die Mindestzeit des Tempos „langsam“
-  wertTage: { "<stufe>": ["<JJJJ-MM-TT>", …] },              // Tage mit Wertung je Stufe, nur wachsende Vereinigung, vom Kürzen von `nachweis` unberührt (Tempo „langsam“ braucht fünf)
+  teilung: { "<stufe>": { z: <0|1|2|3>, tag: "<JJJJ-MM-TT>" } }, // früher: Teilungszustand; bleibt als Daten erhalten, wirkt nicht mehr
+  gezeigt: { "<Item>": <ms Beginn der letzten Sitzung, in der es dran war> },  // Abwechslung (4.7)
+  seit:    { "<stufe>": <ms erster Übungstag auf der Stufe> },  // für den Hinweis „Abklärung“ (4.7)
+  wertTage: { "<stufe>": ["<JJJJ-MM-TT>", …] },              // Daten früherer Fassungen, Vereinigung beim Zusammenführen
   klein:  <ms>,                                                // seit wann Kleinbuchstaben sicher sind (fehlt = noch nicht), Kriterien in 4.3
   kleinVoll: <ms>,                                             // seit wann die Anzeige `ma` statt `Ma` zeigt (4.3)
   kleinProbe: { "<JJJJ-MM-TT>": { "<schreiber>": { n: <Ü2 mit Kleinbuchstaben>, ok: <davon ohne Hilfe> } } },
@@ -945,13 +914,7 @@ Zusammenführen je Feld:
 | `fehler`, `paare`, `tage` | je Schreiber das Maximum. Anzeige = Summe über Schreiber. |
 | `schatz` | Vereinigung, je Wort der frühere Zeitpunkt |
 
-**Wie eine Wertung entsteht.** Am Ende einer Sitzung schreibt das Gerät deren Zahlen in seinen Eintrag des Tages (`n`, `ok`, `nl`, `tn`, `tok`; bei einer vollständigen Sitzung `s` um eins höher). Eine Sitzung mit Ratemuster erhöht nur `rs` und zählt ihre Aufgaben nicht zu `n`, `ok`, `nl`, `tn`, `tok` und `s`. Dann prüft das Gerät die Bedingungen aus 4.7 an den Tageszahlen **dieses einen Schreibers** (`n ≥ 10`, `ok ≥ 0,9 · n`, ab Stufe 3 `nl ≥ 0,6 · n`; oder `tn ≥ 10`, `tok ≥ 0,9 · tn`). Ist eine erfüllt, setzt es `w = 1` (aus dem Tandem auch `wt = 1`). `w` wird nie zurückgesetzt. Ein Tag hat eine Wertung, wenn **ein** Schreiber an diesem Tag `w = 1` hat. Zahlen verschiedener Schreiber werden für die Wertung nie zusammengezählt; für die Zählung der Sitzungen (Teilung, Hinweise, 4.7) wird `s` über die Schreiber summiert, das ist eine Summe echter Zahlen.
-
-Während einer Teilung (Zustand 1 oder 2) gelten dieselben Bedingungen für die Teilmenge; statt `w` zu setzen, hebt das Gerät `teilung[stufe].z` um eins und setzt `tag` auf heute. Ist `teilung[stufe].tag` heute, wird nichts mehr gewertet (4.7).
-
-**Stufenteilung und Hinweise** werden aus dem zusammengeführten Stand berechnet: Teilung, wenn `teilung[stufe].z = 0` und die Summe von `s` über alle Tage ohne Wertung ≥ 3 ist; Elternhinweis bei ≥ 9; `seit[stufe]` wird beim ersten Übungstag auf der Stufe gesetzt.
-
-**Wie der Aufstieg entsteht.** Sind für eine Stufe so viele Tage mit Wertung vorhanden, wie das Tempo verlangt (aus dem zusammengeführten Stand, `K.tageMitWertung` = Tage in `nachweis` mit Wertung vereinigt mit `wertTage`), ist die Mindestzeit des Tempos um und ist die Zusatzbedingung auf diesem Gerät erfüllt, setzt das Gerät `sicher[stufe]`. Die Zusatzbedingungen hängen zum Teil am Karteikasten, der beim Zusammenführen den jüngeren Stand nimmt und deshalb auch zurückfallen kann. Darum wird der Aufstieg als eigener Vermerk gespeichert und nicht jedes Mal neu berechnet.
+**Wie Belege und Aufstieg entstehen.** Nach jeder Antwort schreibt das Gerät die Zahlen der laufenden Sitzung unter deren Beginn (`b[sitzung]`, je Zahl das Maximum, daher beliebig oft wiederholbar). Zusammenführen: je Zahl das Maximum, Objekte rekursiv (kommutativ, assoziativ, idempotent). Der Aufstieg wird am Ende jeder Sitzung und vor dem nächsten Planen aus dem zusammengeführten Stand geprüft (4.7) und als `sicher[stufe]` vermerkt.
 
 **Die Stufe wird berechnet:** die erste Kennung in `STUFEN` ab `check.maxStart` (ohne Check: ab `1`), die nicht in `sicher` steht. Weil `maxStart` und `sicher` nur wachsen, kann die Stufe durch Zusammenführen oder durch einen wiederholten Check nie sinken. **Angezeigt und geübt** wird die berechnete Stufe, höchstens aber `GEBAUT_BIS` (4.2); liegt sie darüber, übt das Kind auf `GEBAUT_BIS`, und Wertungen und `sicher` werden für diese Stufe vermerkt (Stufe 0 in 4.4). Das gespeicherte `maxStart` bleibt unverändert. Spätere Änderungen der Schwellen (nach AP-P) ändern keine schon vermerkten Wertungen und Aufstiege.
 
@@ -959,7 +922,7 @@ Der **Karteikasten** nutzt das vorhandene `profile.items['lesetreppe']` mit der 
 
 **Einstellungen** (Lese-Schwerpunkt, Silbenfarben, Schrift, Fibel-Buchstaben, Lese-Weiche) liegen in den vorhandenen Einstellungen mit Zeitstempel je Schlüssel.
 
-Weitere Pflichten: `profile.lesen` in Export, Import und Konto-Abgleich aufnehmen. Alte Stände ohne das Feld müssen fehlerfrei laufen. Begrenzung der Größe: `nachweis` behält je Stufe die 60 jüngsten Tage (zuerst 30; mit dem Tempo „langsam“ braucht der Aufstieg fünf Wertungstage und die Stufe dauert 10 bis 14 Tage und länger). „Die 60 jüngsten Schlüssel einer Vereinigung" verträgt sich mit dem Zusammenführen, und weil der Aufstieg in `sicher` steht, geht durch das Kürzen kein Aufstieg verloren. Damit auch die **Wertungstage** nicht vor dem Aufstieg durch das Kürzen verloren gehen, werden sie im neuen Feld `wertTage` gesammelt: Vor dem Kürzen werden die Tage mit Wertung (`w` = 1) der beiden Seiten und beide `wertTage`-Listen **vereinigt**. Das ist eine reine Vereinigungsmenge (kommutativ, assoziativ, idempotent); ein Schutz im Kürzen selbst („Tage mit Wertung nicht abschneiden“) hinge vom Inhalt ab und bräche die Assoziativität. Das Feld ist additiv: Alte Stände ohne `wertTage` bleiben gültig, ein leeres Feld wird nicht gespeichert, und `K.kuerze` schreibt es vor dem Kürzen. Das Kürzen wird als Eigenschaftstest geprüft, auf rohen Ständen mit mehr als 60 Tagen und gegen ein unabhängiges Orakel (die 60 größten Tagesschlüssel der Vereinigung; der jüngste Tag jeder Seite bleibt; `wertTage` = Vereinigung).
+Weitere Pflichten: `profile.lesen` in Export, Import und Konto-Abgleich aufnehmen. Alte Stände ohne das Feld müssen fehlerfrei laufen. Begrenzung der Größe: `nachweis` behält je Stufe die 60 jüngsten Tage (zuerst 30; die frühere Wartezeit-Regel brauchte mehr Tage; die Grenze bleibt). „Die 60 jüngsten Schlüssel einer Vereinigung" verträgt sich mit dem Zusammenführen, und weil der Aufstieg in `sicher` steht, geht durch das Kürzen kein Aufstieg verloren. Damit auch die **Wertungstage** nicht vor dem Aufstieg durch das Kürzen verloren gehen, werden sie im neuen Feld `wertTage` gesammelt: Vor dem Kürzen werden die Tage mit Wertung (`w` = 1) der beiden Seiten und beide `wertTage`-Listen **vereinigt**. Das ist eine reine Vereinigungsmenge (kommutativ, assoziativ, idempotent); ein Schutz im Kürzen selbst („Tage mit Wertung nicht abschneiden“) hinge vom Inhalt ab und bräche die Assoziativität. Das Feld ist additiv: Alte Stände ohne `wertTage` bleiben gültig, ein leeres Feld wird nicht gespeichert, und `K.kuerze` schreibt es vor dem Kürzen. Das Kürzen wird als Eigenschaftstest geprüft, auf rohen Ständen mit mehr als 60 Tagen und gegen ein unabhängiges Orakel (die 60 größten Tagesschlüssel der Vereinigung; der jüngste Tag jeder Seite bleibt; `wertTage` = Vereinigung).
 
 **Entscheidung zum Kerndokument (AP3).** `M.coreBuild` (die schnelle Spur „was nie verloren gehen darf") bekommt **keine** Felder der Lese-Treppe. Gründe: Das Kerndokument hat ein festes, kompaktes Format (Hash-Kürzel, keine Zähler je Schreiber); die Lese-Treppe braucht Zähler je Schreiber und eine eigene Zusammenführung, und diese in ein zweites Format zu pressen würde eine zweite Regel mit eigenen Fehlern erzeugen. `profile.lesen` bleibt klein (je Stufe höchstens 60 Tage, `tage` höchstens 90) und reist mit jedem vollen Abgleich im Profil. Das Kerndokument führt auch den Karteikasten (`items`) nicht. Der Startschutz bleibt wirksam: `isFresh` zählt `nachweis`, `sicher` und `check` als Inhalt, ein Gerät mit nur einem Lese-Stand gilt also nicht als leer und überschreibt nie das Konto. Geprüft in `tests/suites/lesen-speichern.js`. Wieder aufzugreifen, wenn die volle Sicherung in Teile zerlegt wird oder AP12 zeigt, dass Aufstiege bei Konto-Störungen verloren gehen.
 
@@ -969,9 +932,8 @@ Weitere Pflichten: `profile.lesen` in Export, Import und Konto-Abgleich aufnehme
 |---|---|---|
 | Lint Wortlisten | alle Regeln aus 4.10 als unabhängige zweite Umsetzung (Prüfer kennt die Erzeuger-Logik nicht): Grapheme je Stufe, Lauttreue-Verbote, Silbenstruktur, Länge, Bekanntheit, Sperrliste, Mindestmengen, Ablenker bildbar | `tests/lint-lesetreppe.js`, `tests/lib/lesetreppe-regeln.js` |
 | Eigenschaftstests Kern | 10 000 zufällige Aufgaben je Stufe: nur erlaubte Grapheme; genau eine richtige Antwort; Zahl der Antworten nach Stufe (drei bis Stufe 5, vier ab Stufe 6); keine zwei gleich klingenden Antworten; keine Hör-Antworten, die sich nur in d/t, b/p, g/k unterscheiden; Ablenker-Arten wie gefordert; Position der Lösung gleichverteilt; nie dasselbe Item zweimal direkt hintereinander; höchstens zwei neue Elemente je Sitzung; der Sitzungsplan enthält mindestens 10 Prüfaufgaben der Stufe, ab Stufe 3 zu mindestens 60 % Leseaufgaben; Ja/Nein-Quatschsätze sind nie Prüfaufgaben; Sitzungslänge in den Grenzen; die Oberfläche zeigt nie eine Stufe über `GEBAUT_BIS`; Schrift-Automatik: `klein` wird nach jedem der drei Kriterien aus 4.3 gesetzt, auch bei Einstieg per Lese-Check auf Stufe 2 oder 3, und `Ma` → `ma` folgt nach dem ersten Tag mit Wertung; die Steuerung der Quote tauscht keine Prüfaufgaben aus | `tests/lib/lesetreppe-props.js` |
-| Eigenschaftstests Aufstieg | Die Wahrscheinlichkeit, eine Wertung durch Zufallsantworten zu erreichen, wird je Auswertung aus der Regel exakt berechnet und muss unter 0,05 % liegen. Simulationen mit festen Startwerten: ein Kind mit 95 % steigt in endlich vielen Tagen auf; eines mit 60 % in 60 Tagen nicht; ein langsames Kind (40 Sekunden je Prüfaufgabe, zwei Sitzungen am Tag) erreicht bei 95 % eine Wertung; ein Tag allein genügt nie; eine Ratesitzung entwertet keine andere Sitzung und geht nicht in die Tageszahlen ein; die Wertung nutzt nur Zahlen eines Schreibers und eines Tages; ab Stufe 3 entsteht keine Wertung mit weniger als 60 % Leseaufgaben; Ü4, Ü6 und Ü10 verändern den Karteikasten der Schlüssel `s:` und `w:` nie; Teilung genau nach drei vollständigen Sitzungen an Tagen ohne Wertung, Teilungszustand sinkt nie, Tage auf einer Teilmenge zählen nicht als Wertung; Stufe sinkt nie, auch nicht nach wiederholtem Check | dort |
+| Eigenschaftstests Aufstieg | `tests/lib/lesetreppe-props.js` (`aufstiegEigenschaften`): Belege (nur erste Antworten, sofort gesichert, nie doppelt), Aufstiegsregel gegen eine unabhängige Nachrechnung, Simulation mit dem echten Kern (Zielwerte in 4.7), neue Buchstaben, Prüfaufgaben, Abwechslung, Stand für Eltern | Node |
 | Zusammenführen | die drei Gesetze für `profile.lesen` mit 300 Zufallszuständen (einschließlich `teilung`, `seit`, `wertTage`, `kleinVoll`, `kleinProbe`); Stufe nach Zusammenführen ≥ Stufe beider Seiten; **Zusammenführen erzeugt keine Wertung und keinen Aufstieg, den kein einzelner Schreiber erreicht hat** (Gegenbeispiel aus dem Prüfbericht als fester Testfall: 9 von 9 auf Gerät X, 3 von 10 auf Gerät Y); Kürzen verträglich; alte Stände; Export und Import | Erweiterung `tests/suites/speichern.js` |
-| Lerntempo | vierzehn Abschnitte in `tests/lib/lesetreppe-props.js` (`tempoEigenschaften`): Werte nur in `SCHWELLEN.tempo`; kein Aufstieg vor Mindestzeit und vor 5 (Stufe 1: 3) Wertungstagen, `zeitOffen` mit Resttagen; Nachholen des Aufstiegs nur an einem Tag mit Wertung; neue Elemente höchstens eines und nur in der ersten Sitzung des Tages (Geräte-Präfix, Tandem-Plan); Tor Fach 2 und Lehrreihe, Notausgang nur für den ersten Übergang; Teilung 12, Elternhinweis 20, Abklärung; `wertTage` beim Kürzen; Tempowechsel ändert keinen Aufstieg; Hinweis `tempoWartet`; Spiellauf; falsch gestellte Uhr (`seit`); keine Teilung in der Wartezeit; neue Grapheme (e, u) vor dem Aufstieg aus Stufe 3; Stufe 1: ein Buchstabe je Tag, nur eingeführte Ziele. Gegenprobe: der alte Kern, sieben Mutanten und neun Mutanten der Nachbesserung fallen durch. Browser: Auswahlfeld „Tempo“, Durchreichen über die Oberfläche | `tests/lib/lesetreppe-props.js`, `tests/suites/lesetreppe.js`, `lesen.js`, `lesen-speichern.js` |
 | Karteikasten | `P.itemResult` ohne `opts` unverändert (bestehende Tests); mit `keep`, `startBox`, `maxPerDay` wie in 4.7; feste Fälle: neuer Inhalt mit `keep` → Fach 0; falsch, dann richtig am selben Tag → Fach 0, dann Fach 1; zweimal richtig am selben Tag → nur ein Fach (Feld `u`); Einträge ohne `u` laufen fehlerfrei | dort |
 | Audio | jeder Clip, den die Stufen 1 bis 4b allein brauchen, ist im Index und als geprüft markiert; die Zuordnungstabelle nennt nur Texte, die im Index stehen; Laut-Abspieler fällt nie auf die Gerätestimme zurück und setzt nie aus Teilen zusammen; neue Sätze stehen in `tests/voice-required.json` | `tests/suites/ton.js` erweitern |
 | Spielen | jede Übungsform im Browser durchspielen (richtig, falsch, Hilfe-Leiter H1 bis H4, Abbruch mitten in der Aufgabe, Ton aus); bei Ü5 erscheinen die Blasen erst nach „Fertig gelesen" | `tests/suites/lesetreppe.js` |
@@ -1239,7 +1201,7 @@ Es lohnt sich trotzdem, ein paar Dinge im Blick zu haben. Jedes einzelne ist har
 | Es spricht mehrere Laute noch nicht richtig, bildet auffällig kurze oder fehlerhafte Sätze, wird von Fremden schwer verstanden | Kinderarztpraxis, Logopädie |
 | Reimen, Silben klatschen und den Anfangslaut heraushören gelingen auch nach einigen Wochen Üben kaum | Lehrkraft; Kinderarztpraxis |
 | Eltern oder Geschwister hatten selbst große Mühe mit Lesen und Schreiben | kein Grund zur Sorge, aber ein Grund, früh und regelmäßig zu üben und die Lehrkraft zu informieren |
-| Nach etwa sechs bis acht Wochen fast täglichen, ruhigen Übens gelingt das Verbinden von zwei Lauten immer noch nicht (im langsamen Tempo der App: nach etwa neun bis zwölf Wochen) | Lehrkraft (Förderangebote der Schule, Beratungslehrkraft, Schulpsychologie), Kinderarztpraxis |
+| Nach etwa sechs bis acht Wochen fast täglichen, ruhigen Übens gelingt das Verbinden von zwei Lauten immer noch nicht | Lehrkraft (Förderangebote der Schule, Beratungslehrkraft, Schulpsychologie), Kinderarztpraxis |
 | Das Kind weint, verweigert oder klagt über Bauchweh, sobald es ums Lesen geht | Tempo herausnehmen, Pause von mehreren Tagen, mit der Lehrkraft sprechen |
 
 In der Schule ist die Klassenlehrkraft die erste Ansprechperson. Sie sieht das Kind im Vergleich und kennt die Förderwege. Wichtig ist außerdem, die Lehrkraft zu fragen, nach welcher Methode und in welcher Reihenfolge die Klasse lernt, damit zu Hause nichts dagegen arbeitet.
@@ -1445,6 +1407,8 @@ Anlass: Das Kind geht noch nicht zur Schule und kennt Buchstaben in Druckschrift
 
 ### Nachbesserung: langsameres Tempo (Elternwunsch, Vorgabe der App)
 
+**Überholt:** Das Lerntempo mit allen Wartebedingungen wurde wieder entfernt (siehe „Aufstieg nach Können“ am Ende). Der Abschnitt bleibt als Verlauf stehen.
+
 Anlass: Das Kind spielt jeden Tag und geht noch nicht zur Schule. Es soll länger dauern, bis es fortgeschritten ist. Der Aufstieg nach zwei Tagen war bei täglichem Spielen in einer bis zwei Wochen für alle ersten vier Stufen erreichbar (Simulation: rund eine Woche bei sicherem Können). Bisherige Aussagen „an zwei Tagen“, „höchstens zwei neue Elemente je Sitzung“, „Teilung nach drei Sitzungen“, „Hinweis nach sechs bis acht Wochen“ und „30 Tage je Stufe“ gelten jetzt nur noch für das Tempo `normal`; die Vorgabe ist `langsam` (4.7, „Lerntempo“).
 
 | Entscheidung | Wert | Begründung |
@@ -1466,6 +1430,8 @@ Anlass: Das Kind spielt jeden Tag und geht noch nicht zur Schule. Es soll länge
 
 ### Nachbesserung: Befunde der Prüfung des langsamen Tempos
 
+**Überholt:** Das Lerntempo mit allen Wartebedingungen wurde wieder entfernt (siehe „Aufstieg nach Können“ am Ende). Der Abschnitt bleibt als Verlauf stehen.
+
 Zwei unabhängige Prüfer haben den Stand mit Simulationen geprüft. Jeder Befund wurde nachgestellt; echte Fehler sind behoben, jeweils mit einer Eigenschaft in `tempoEigenschaften` (Abschnitte L11 bis L14, L3) und einer Gegenprobe (Mutante des Kerns fällt durch).
 
 | Befund | Entscheidung | Begründung |
@@ -1482,3 +1448,16 @@ Zwei unabhängige Prüfer haben den Stand mit Simulationen geprüft. Jeder Befun
 | Elterntexte: „Stufe Stufe 3“; „kann schon sicher“ auch bei schwachem Tag; „neue Buchstaben und Silben ein Stück pro Tag“ gilt nur für Buchstaben; „nach fünf Tagen“ gilt für Stufe 1 nicht | Vorlage „Ihr Kind hat für {stufe} schon genug Tage mit sicherem Können …“; „neue Buchstaben kommen nur einer pro Tag dazu“; „fünf Tagen (in der ersten Stufe drei)“ | Der Name der Stufe enthält schon das Wort „Stufe“; neue Silben werden nicht gebremst (nur Grapheme). |
 | Elternbereich rechnete `tempoWartet` ohne die Hörprobe-Freigabe, das Spiel mit | `lesenHinweisZeilen` setzt dieselbe Freigabe (`UI.spielbar`) | Sonst fehlte der Hinweis genau bei Kindern mit gesperrten Clips. |
 | Test „Ü5 Anti-Raten“ lastempfindlich (Wartezeit 30 s) | Wartezeit auf die Bedingung 90 s | Es wird auf `.lt-vergleich` gewartet, nicht Zeit geschätzt; unter Last dauert die Sprechblasen-Phase länger. |
+
+### Nachbesserung: Aufstieg nach Können (Elternwunsch, ersetzt das Lerntempo)
+
+Anlass (Eltern): „Ich möchte keine künstlichen Pausen, sondern die App soll einfach feststellen, wie hoch die Fehlerrate ist, auch wenn das Kind einfach nur scheinbar redet oder erst durch wiederholtes Lösen halt die Sachen richtig macht. Jedes Mal sollen ein bisschen andere Rätsel präsentiert werden.“
+
+| Entscheidung | Inhalt | Begründung |
+|---|---|---|
+| Keine Wartebedingungen | Tempo-Einstellung, Mindesttage, Wertungstage, Fach-Tor, „Neues nur in der ersten Sitzung“, Tageszählung der Lehrreihe und neue Teilungen entfallen; alte Datenfelder bleiben | Elternwunsch; gemessen wird Können, nicht Zeit |
+| Zwei Sitzungen je Tag | bleibt | Bildschirmzeit, keine Lernbedingung |
+| Beleg | nur die erste Antwort auf Prüfaufgaben | Wiederholtes Lösen oder Nachsprechen nach Hilfe zählt nicht |
+| Fenster 56 / 9 % | statt 40 / 10 % | Simulation: dauerhaft 80 % steigt so selten auf, 90 % rasch |
+| Elternschranke vor „Zu zweit“ und Lese-Check | Tandem und Lese-Check (zu zweit und allein) verlangen das Elternpasswort | Die Urteile zählen für den Aufstieg; der Check hebt die Startstufe an, allein in Teil (c) sogar durch bloßes Hören |
+| Grenzen | Die App hört nicht zu; ob laut richtig gelesen wurde, zeigen nur die Urteile „zu zweit“. Auch „Silbe hören, geschriebene wählen“ und die Lese-Probe belegen die Zuordnung von Schrift und Klang, nicht das flüssige Verbinden | 4.11 |

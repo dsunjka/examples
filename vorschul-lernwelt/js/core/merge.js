@@ -28,8 +28,8 @@
                                      des Profils als Stempel (das Profil mit dem späteren savedAt gewinnt)
      Lese-Treppe (profile.lesen)     eigene Regel (mergeLesen, nur monotone Felder): Zähler je Schreiber (je Zahl Maximum, nie über Schreiber
                                      hinweg gemischt), sicher/seit/klein/kleinVoll/schatz der frühere Zeitpunkt, teilung (z, tag) das Maximum,
-                                     check.maxStart das Höhere; nachweis/kleinProbe behalten je Stufe die 60 jüngsten Tage (Konzept 6.4); wertTage (Tage mit Wertung je
-                                    Stufe, Lerntempo „langsam“ braucht fünf davon) werden vereinigt und nie gekürzt
+                                     check.maxStart das Höhere; nachweis/kleinProbe behalten je Stufe die 60 jüngsten Tage (Konzept 6.4); wertTage (Feld früherer
+                                    Fassungen) wird vereinigt und nie gekürzt; Belege (nachweis…b) und gezeigt: je Zahl Maximum
      alles andere (unbekannte Felder) Zahlen Maximum, Wahrheitswerte ODER, Listen Vereinigung, Objekte rekursiv
 
    STERNE-MODELL (Entscheidung): Beitragsbuch je Gerät (profile.led.stars = { b, d: { <Geräte-Id>: Sterne } }).
@@ -625,7 +625,8 @@
      den nicht ein einzelner Schreiber erreicht hat. Die Stufe wird aus check.maxStart und sicher berechnet (beide wachsen nur): sie sinkt nie.
      Kürzen („die 60 jüngsten Tage je Stufe“) ist das Behalten der größten Schlüssel einer Vereinigung und verträgt sich daher mit
      Vertauschen und Zusammensetzen (top-k einer Vereinigung); der Aufstieg steht in `sicher` und geht dadurch nicht verloren.
-     Damit Wertungstage nie durch das Kürzen verloren gehen (Lerntempo „langsam“: fünf Tage mit Wertung, die Stufe kann länger als 60 Tage dauern), führt jeder Stand die Liste
+     Belege (nachweis[stufe][tag][schreiber].b[sitzung]) und `gezeigt` { key: ms } folgen der allgemeinen Regel (Zahlen Maximum, Objekte rekursiv).
+     Daten früherer Fassungen (Tage mit Wertung) gehen auch durch das Kürzen nicht verloren: jeder Stand führt die Liste
      `wertTage` { stufe: ['JJJJ-MM-TT', …] }: Vereinigung der Listen beider Seiten und aller Tage mit Wertung (ein Schreiber mit w = 1), die in nachweis stehen, BEVOR gekürzt
      wird. Eine reine Vereinigung (kommutativ, assoziativ, idempotent, wächst nur); sie hängt nie vom Inhalt eines gekürzten Zwischenstands ab. */
   /** Reihenfolge der Stufen (muss zu LT.lesenDaten.STUFEN passen: tests/suites/lesen-speichern.js prüft das). */

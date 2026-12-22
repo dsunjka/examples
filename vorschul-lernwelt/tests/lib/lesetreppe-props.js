@@ -14,13 +14,9 @@ const R = require('./lesetreppe-regeln');
 
 const ROOT = path.join(__dirname, '..', '..');
 /**
- * Der Kern mit Vorgaben für die Einstellungen der Eltern. Seit dem Elternwunsch „nur Druckbuchstaben“ ist die Vorgabe des Kerns die Schrift „gross“ (nur Großbuchstaben),
- * seit dem Wunsch „langsamer vom Fortschritt“ das Tempo „langsam“ (fünf Wertungstage, Mindestzeit je Stufe, ein neues Element je Tag, Tor Fach 2). Eigenschaften, die das
- * ALTE Verhalten prüfen, rufen den Kern deshalb ausdrücklich mit den alten Einstellungen auf, hier an EINER Stelle: Wer schriftEinst oder tempo angibt, behält seinen Wert.
- *   K  = Schrift „auto“ und Tempo „normal“ (Schrift-Automatik: Stufe 1 groß UND klein, Ma → ma, Aufstieg aus Stufe 1 setzt `klein`; altes Tempo: zwei Wertungstage, zwei neue
- *        Elemente je Sitzung, Tor Fach 1, Teilung nach drei Sitzungen)
- *   KG = nur Tempo „normal“ (Schrift: Vorgabe des Kerns „gross“; Abschnitt „Nur Großbuchstaben“ in run())
- *   KR = der Kern selbst, mit beiden neuen Standards (Abschnitt „Lerntempo“ in run())
+ * Der Kern mit der Vorgabe Schrift „auto“. Seit dem Elternwunsch „nur Druckbuchstaben“ ist die Vorgabe des Kerns die Schrift „gross“ (nur Großbuchstaben).
+ * Eigenschaften, die die Schrift-Automatik prüfen (Stufe 1 groß UND klein, Ma → ma, Aufstieg aus Stufe 1 setzt `klein`), rufen den Kern deshalb hier an EINER
+ * Stelle mit „auto“ auf; wer schriftEinst angibt, behält seinen Wert.  K = Schrift „auto“ · KG = der Kern selbst
  */
 function kernMit(KR, v) {
   const mitOpts = (fn, i) => function () {
@@ -32,25 +28,21 @@ function kernMit(KR, v) {
     aufgabe: mitOpts(KR.aufgabe, 3),
     sitzungsplan: mitOpts(KR.sitzungsplan, 1),
     tandemPlan: mitOpts(KR.tandemPlan, 1),
-    neueElemente: mitOpts(KR.neueElemente, 2),
-    lehrreiheOffen: function (g, kasten, lesen, t) { return KR.lehrreiheOffen(g, kasten, lesen, t === undefined ? v.tempo : t); },
     verbuche: function (lesen, sitz, kasten) { return KR.verbuche(lesen, Object.assign({}, v, sitz), kasten); },
-    zusatzBedingung: function (st, k, e, t) { return KR.zusatzBedingung(st, k, e === undefined ? v.schriftEinst : e, t === undefined ? v.tempo : t); },
-    hinweise: function (l, n, g, e, t, k) { return KR.hinweise(l, n, g, e === undefined ? v.schriftEinst : e, t === undefined ? v.tempo : t, k); },
+    hinweise: function (l, n, g, e) { return KR.hinweise(l, n, g, e === undefined ? v.schriftEinst : e); },
     schriftModus: function (st, l, e) { return KR.schriftModus(st, l, e === undefined ? v.schriftEinst : e); },
   };
   return new Proxy(KR, { get: (t, p) => (Object.prototype.hasOwnProperty.call(W, p) ? W[p] : t[p]), set: (t, p, val) => { t[p] = val; return true; } });
 }
-const kernAlt = (KR) => kernMit(KR, { schriftEinst: 'auto', tempo: 'normal' });
 
-/** kernPfad: optional eine andere Fassung des Kerns (Mutationsproben). Liefert K (alte Einstellungen, siehe kernMit), KG (Tempo „normal“, Schrift „gross“) und KR (der Kern selbst). */
+/** kernPfad: optional eine andere Fassung des Kerns (Mutationsproben). Liefert K (Schrift „auto“, siehe kernMit) und KG (der Kern selbst). */
 function laden(kernPfad) {
   const win = { LT: {} };
   win.window = win;
   const ctx = vm.createContext({ window: win, LT: win.LT, console, Math, JSON, Date });
   vm.runInContext(fs.readFileSync(path.join(ROOT, 'js/data/lesen-daten.js'), 'utf8'), ctx, { filename: 'js/data/lesen-daten.js' });
   vm.runInContext(fs.readFileSync(kernPfad || path.join(ROOT, 'js/games/lesen/treppe-kern.js'), 'utf8'), ctx, { filename: kernPfad || 'js/games/lesen/treppe-kern.js' });
-  return { D: win.LT.lesenDaten, K: kernAlt(win.LT.leseTreppe.kern), KG: kernMit(win.LT.leseTreppe.kern, { tempo: 'normal' }), KR: win.LT.leseTreppe.kern };
+  return { D: win.LT.lesenDaten, K: kernMit(win.LT.leseTreppe.kern, { schriftEinst: 'auto' }), KG: win.LT.leseTreppe.kern };
 }
 
 const ST = ['1', '2', '3', '4a', '4b', '5a', '5b', '6', '7a', '7b', '8a', '8b', '9', '10'];
@@ -108,8 +100,8 @@ function spieleSitzung(K, D, plan, kind, rnd, ctx) {
   return { erg, kasten, elapsed, regulaer, plan: pl };
 }
 
-/** Mehrere Tage mit je zwei Sitzungen. opts: { kind, tage, seed, schreiber, lesen, kasten, versatz, rateErkennung, stopp (Funktion(lesen, ereignisse, plan) → true), sitzungenProTag, stufe, quote, tempo }
- *  Ergebnis: plaene (alle Pläne) und ort (parallel dazu [Tag, Sitzung des Tages]). tempo wird nur weitergegeben, wenn es angegeben ist (sonst gilt die Vorgabe des Kerns bzw. des Wrappers). */
+/** Mehrere Tage mit je zwei Sitzungen. opts: { kind, tage, seed, schreiber, lesen, kasten, versatz, rateErkennung, stopp (Funktion(lesen, ereignisse, plan) → true), sitzungenProTag, stufe, quote }
+ *  Ergebnis: plaene (alle Pläne) und ort (parallel dazu [Tag, Sitzung des Tages]). */
 function simuliere(K, D, o) {
   const rnd = K.rng(o.seed);
   let lesen = o.lesen || K.leerLesen();
@@ -119,20 +111,19 @@ function simuliere(K, D, o) {
   const sch = o.schreiber || 'X';
   const proTag = o.sitzungenProTag || 2;
   let quote = null, sitzungen = 0, ratesitz = 0, plaene = [], ort = [];
-  const tempoOpt = o.tempo !== undefined ? { tempo: o.tempo } : {};
   for (let day = 0; day < o.tage; day++) {
     for (let s = 0; s < proTag; s++) {
       const now = WARM(base, day, s);
       const tag = K.tagVon(now);
       if (!K.darfSitzung(lesen, tag, sch)) continue;
-      const plan = K.sitzungsplan({ lesen, kasten, now, tag, schreiber: sch }, Object.assign({ rnd, quote, stufe: o.stufe, gebautBis: o.gebautBis }, tempoOpt));
+      const plan = K.sitzungsplan({ lesen, kasten, now, tag, schreiber: sch }, Object.assign({ rnd, quote, stufe: o.stufe, gebautBis: o.gebautBis }));
       plaene.push(plan); ort.push([day, s]);
       const gesp = spieleSitzung(K, D, plan, o.kind, rnd, { kasten, now });
       const rate = K.ratemuster(gesp.erg);
-      const v = K.verbuche(lesen, Object.assign({
-        stufe: plan.stufe, tag, now, schreiber: sch, ergebnisse: gesp.erg,
+      const v = K.verbuche(lesen, {
+        stufe: plan.stufe, tag, now, sitzung: now, schreiber: sch, ergebnisse: gesp.erg,
         vollstaendig: K.vollstaendig(gesp.regulaer, rate), ratemuster: o.rateErkennung === false ? false : rate,
-      }, tempoOpt), gesp.kasten);
+      }, gesp.kasten);
       lesen = v.lesen; kasten = gesp.kasten; sitzungen++;
       if (rate) ratesitz++;
       const pr = gesp.erg.filter((r) => r.pruef && !r.tandem);
@@ -332,42 +323,27 @@ function grossEigenschaften(K, D, o, add) {
     add('Nur Großbuchstaben: Stufe 1 (Laut-Echo, Laut-Suche, Tandem) zeigt nur Großformen, keine Paare und keine Zuordnung Groß/Klein, mehrere Laute kommen vor; „auto“ zeigt weiter beide Formen', bad);
   }
 
-  /* G5: Aufstieg aus Stufe 1 ohne Kleinform, die alte Bedingung bleibt in auto/buch */
+  /* G5: Aufstieg aus Stufe 1 ohne Kleinform, „auto“/„buch“ verlangen weiter jedes Graphem auch klein */
   {
     const bad = [];
-    const laute = H.material('1').laute;
-    const mkK = (f) => Object.fromEntries(laute.map((l) => [l.key, f(l)]));
-    const nurGross = mkK(() => ({ n: 3, b: 2, sg: 1 }));
-    const beide = mkK(() => ({ n: 3, b: 2, sg: 1, sk: 1 }));
-    const nurKlein = mkK(() => ({ n: 3, b: 2, sk: 1 }));
-    if (!K.zusatzBedingung('1', nurGross).ok) bad.push('gross: nur Großformen reichen nicht');
-    if (!K.zusatzBedingung('1', nurGross, 'gross').ok) bad.push('gross (ausdrücklich): nur Großformen reichen nicht');
-    if (K.zusatzBedingung('1', nurGross, 'auto').ok || K.zusatzBedingung('1', nurGross, 'buch').ok) bad.push('auto/buch: nur Großformen reichen');
-    if (!K.zusatzBedingung('1', beide, 'auto').ok || !K.zusatzBedingung('1', beide).ok) bad.push('groß und klein reicht nicht');
-    if (K.zusatzBedingung('1', nurKlein).ok) bad.push('gross: nur klein reicht');
-    const fehlt = mkK((l) => (l.key === 'g:o' ? { n: 3, b: 2 } : { n: 3, b: 2, sg: 1 }));
-    if (K.zusatzBedingung('1', fehlt).ok) bad.push('gross: ein Laut ohne Nachweis reicht');
-    const fach0 = mkK((l) => (l.key === 'g:l' ? { n: 3, b: 0, sg: 1 } : { n: 3, b: 2, sg: 1 }));
-    if (K.zusatzBedingung('1', fach0).ok) bad.push('gross: Fach 0 reicht');
-    // Buchung: zwei Tage Wertung + Großformen → Aufstieg, `klein` bleibt leer, später auf „auto“ umgestellt: es wird nicht nachträglich gesetzt
-    const mk = (n, ok) => Array.from({ length: n }, (_, i) => ({ key: 'g:m', pruef: true, lese: false, ohneHilfe: i < ok, auswahl: true, erstRichtig: i < ok, sek: 8, position: i % 3, tandem: false, fehler: null }));
-    let l = K.leerLesen();
-    const tage = ['2026-06-01', '2026-06-02'];
-    let ev = [];
-    tage.forEach((t) => { const v = K.verbuche(l, { stufe: '1', tag: t, now: Date.parse(t + 'T12:00:00'), schreiber: 'X', ergebnisse: mk(12, 12), vollstaendig: true }, nurGross); l = v.lesen; ev = ev.concat(v.ereignisse); });
-    if (!ev.some((e) => e.art === 'aufstieg' && e.stufe === '1')) bad.push('gross: kein Aufstieg aus Stufe 1 mit Großformen');
-    if (l.klein || ev.some((e) => e.art === 'klein' || e.art === 'kleinVoll') || l.kleinVoll) bad.push('gross: klein wird gesetzt');
-    const v2 = K.verbuche(l, { stufe: '2', tag: '2026-06-03', now: Date.parse('2026-06-03T12:00:00'), schreiber: 'X', ergebnisse: mk(12, 12), vollstaendig: true, schriftEinst: 'auto' }, {});
+    const mk = (n, schrift) => Array.from({ length: n }, (_, i) => ({ key: ['g:m', 'g:a', 'g:l', 'g:o'][i % 4], pruef: true, lese: false, ohneHilfe: true, auswahl: true, erstRichtig: true, sek: 8, position: i % 3, tandem: false, fehler: null, schrift: schrift ? schrift(i) : 'gross' }));
+    const lauf = (einst, schrift, l0) => {
+      let l = l0 || K.leerLesen(), ev = [];
+      [1, 2].forEach((t) => { const tag = '2026-06-0' + t, now = Date.parse(tag + 'T12:00:00'); const v = K.verbuche(l, { stufe: '1', tag, now, sitzung: now, schreiber: 'X', ergebnisse: mk(16, schrift), vollstaendig: true, schriftEinst: einst }, {}); l = v.lesen; ev = ev.concat(v.ereignisse); });
+      return { l, ev };
+    };
+    const g = lauf(undefined);
+    if (!g.l.sicher['1'] || !g.ev.some((e) => e.art === 'aufstieg' && e.stufe === '1')) bad.push('gross: kein Aufstieg aus Stufe 1 mit Großformen');
+    if (g.l.klein || g.l.kleinVoll || g.ev.some((e) => e.art === 'klein' || e.art === 'kleinVoll')) bad.push('gross: klein wird gesetzt');
+    const v2 = K.verbuche(g.l, { stufe: '2', tag: '2026-06-03', now: Date.parse('2026-06-03T12:00:00'), schreiber: 'X', ergebnisse: mk(12), vollstaendig: true, schriftEinst: 'auto' }, {});
     if (v2.lesen.klein) bad.push('Umstellung auf auto: klein wird aus dem Aufstieg bei „nur groß“ gesetzt');
-    // ohne Großform-Nachweise kein Aufstieg
-    let l3 = K.leerLesen();
-    tage.forEach((t) => { l3 = K.verbuche(l3, { stufe: '1', tag: t, now: Date.parse(t + 'T12:00:00'), schreiber: 'X', ergebnisse: mk(12, 12), vollstaendig: true }, fehlt).lesen; });
-    if (l3.sicher['1']) bad.push('gross: Aufstieg trotz fehlendem Laut');
-    // auto: der Aufstieg setzt klein (Kriterium 2), nicht aber „nur groß“
-    let l4 = K.leerLesen(), ev4 = [];
-    tage.forEach((t) => { const v = K.verbuche(l4, { stufe: '1', tag: t, now: Date.parse(t + 'T12:00:00'), schreiber: 'X', ergebnisse: mk(12, 12), vollstaendig: true, schriftEinst: 'auto' }, beide); l4 = v.lesen; ev4 = ev4.concat(v.ereignisse); });
-    if (!l4.sicher['1'] || !l4.klein || !ev4.some((e) => e.art === 'klein')) bad.push('auto: Aufstieg aus Stufe 1 setzt klein nicht mehr');
-    add('Nur Großbuchstaben: der Aufstieg aus Stufe 1 verlangt nur die Großform (sg); `klein` und `kleinVoll` werden nicht gesetzt, auch nicht nachträglich nach einer Umstellung auf „auto“; „auto“ und „buch“ verlangen weiter groß UND klein', bad);
+    ['auto', 'buch'].forEach((e) => {
+      if (lauf(e).l.sicher['1']) bad.push(e + ': nur Großformen reichen');
+      if (lauf(e, () => 'klein').l.sicher['1'] !== undefined && !lauf(e, () => 'klein').l.sicher['1']) bad.push(e + ': nur klein');
+      const beide = lauf(e, (i) => (Math.floor(i / 4) % 2 ? 'klein' : 'gross'));
+      if (!beide.l.sicher['1'] || !beide.l.klein || !beide.ev.some((x) => x.art === 'klein')) bad.push(e + ': Aufstieg aus Stufe 1 (groß und klein) setzt klein nicht');
+    });
+    add('Nur Großbuchstaben: der Aufstieg aus Stufe 1 verlangt nur die Großform; `klein` und `kleinVoll` werden nicht gesetzt, auch nicht nachträglich nach einer Umstellung auf „auto“; „auto“ und „buch“ verlangen jedes Graphem auch klein', bad);
   }
 
   /* G6: Simulation: ehrliches Kind in „gross“ steigt aus Stufe 1 auf, keine Kleinschrift, kein klein/kleinProbe auf allen gebauten Stufen */
@@ -438,495 +414,357 @@ function grossEigenschaften(K, D, o, add) {
   }
 }
 
-/* ------------------------------------------------------------------ Lerntempo */
+/* ------------------------------------------------------------------ Aufstieg nach Können (ohne Wartezeit) */
 /**
- * Lerntempo (Einstellung der Eltern settings.lesenTempo, Konzept 4.7 „Lerntempo“): Das Kind spielt jeden Tag; im Standard „langsam“ dauert der Aufstieg deutlich länger.
- * K ist der Kern OHNE Tempo-Vorgabe (Standard „langsam“); „normal“ wird überall ausdrücklich angegeben. o.nurTempo: nur diese Eigenschaften (Gegenproben mit alten Kernen).
+ * Elternwunsch „keine künstlichen Pausen, die Fehlerrate zählt, jedes Mal ein bisschen andere Rätsel“: Belege (erste Antworten auf Prüfaufgaben),
+ * Aufstieg sofort, neue Buchstaben nach Belegen, Prüfaufgaben, die Lesen bzw. Kennen prüfen, Abwechslung. K ist der Kern selbst (Schrift „gross“).
+ * o.nurAufstieg: nur diese Eigenschaften (Gegenproben mit veränderten Kernen).
  */
-function tempoEigenschaften(K, D, o, add) {
-  const SW = D.SCHWELLEN;
+function aufstiegEigenschaften(K, D, o, add) {
   const H = D.helfer;
+  const A = D.SCHWELLEN.aufstieg;
+  const M = require('../../js/core/merge.js');
   const GEB = ['1', '2', '3', '4a', '4b'];
-  const jetztMs = (i) => new Date(2026, 2, 1 + i, 12).getTime(); // Tag i nach dem 1. März 2026, 12 Uhr Ortszeit
-  const mk = (n, ok, stufe) => Array.from({ length: n }, (_, i) => ({ key: 's:ma', pruef: true, lese: true, ohneHilfe: i < ok, auswahl: true, erstRichtig: i < ok, sek: 8, position: i % 3, tandem: false, fehler: null, stufe }));
-  const buche = (l, stufe, i, n, ok, kasten, extra) => K.verbuche(l, Object.assign({ stufe, tag: K.tagVon(jetztMs(i)), now: jetztMs(i), schreiber: 'X', ergebnisse: mk(n, ok, stufe), vollstaendig: true, ratemuster: false }, extra || {}), kasten || {});
-  /** Ein Karteikasten, der die Zusatzbedingung der Stufe erfüllt (geprüft) */
-  const kastenOk = (stufe) => {
-    const m = H.material(stufe), k = {};
-    (m.laute || []).forEach((l) => { k[l.key] = { n: 3, b: 2, sg: 1 }; });
-    (m.silben || []).forEach((x) => { k[x.key] = { n: 3, b: 2 }; });
-    (m.woerter || []).forEach((x) => { k[x.key] = { n: 3, b: 2 }; });
-    if (stufe === '3') D.STUFEN_INFO['3'].kernsatz.forEach((t) => { k['s:' + t] = { n: 3, b: 2 }; });
-    return k;
+  const T0 = new Date(2026, 2, 1, 12).getTime();
+  const kopie = (x) => JSON.parse(JSON.stringify(x));
+  const lesenAuf = (s) => { const l = K.leerLesen(); l.check = { maxStart: s, start: s, t: 1 }; return l; };
+  const gr = (key) => { const it = H.item(key); return it.graphem ? [it.graphem] : [].concat.apply([], Array.isArray(it.grapheme[0]) ? it.grapheme : [it.grapheme]); };
+  const mkR = (key, ok, extra) => Object.assign({ key, gr: gr(key), pruef: true, lese: true, ohneHilfe: ok, auswahl: true, erstRichtig: ok, sek: 8, position: 0, tandem: false, fehler: null }, extra);
+  /** n Ergebnisse, die reihum die Items `keys` nehmen; `falsch`: Nummern (oder Anzahl vom Anfang) der falschen */
+  const erg = (n, falsch, keys) => Array.from({ length: n }, (_, i) => mkR(keys[i % keys.length], Array.isArray(falsch) ? falsch.indexOf(i) < 0 : i >= (falsch || 0), { position: i % 3 }));
+  const MIX = { '1': ['g:m', 'g:a', 'g:l', 'g:o'], '2': ['s:ma', 's:mo', 's:la', 's:lo'], '3': ['s:sa', 's:si', 's:me', 's:mu', 's:la', 's:mo'] };
+  const buche = (lesen, stufe, ergebnisse, nr, extra) => {
+    const now = T0 + nr * 3600000; // eine Stunde je Sitzung: alle am selben Tag (bei nr < 10)
+    return K.verbuche(lesen, Object.assign({ stufe, tag: K.tagVon(now), now, sitzung: now, schreiber: 'X', ergebnisse, vollstaendig: true }, extra), {});
   };
-  const art = (ev, a) => ev.filter((e) => e.art === a);
-  /** Leerer Stand, der auf der Stufe s beginnt (Lese-Check): die angezeigte Stufe ist s */
-  const ab = (s) => Object.assign(K.leerLesen(), { check: { t: 1, start: s, maxStart: s } });
+  const folge = (stufe, sitzungen, keys) => { let l = lesenAuf(stufe), ev = []; sitzungen.forEach(([n, f], i) => { const v = buche(l, stufe, erg(n, f, keys || MIX[stufe]), i); l = v.lesen; ev = ev.concat(v.ereignisse); }); return l; };
 
-  /* L1: Einstellung, Standard, Werte */
-  try {
+  /* W1: keine Wartebedingung */
+  {
     const bad = [];
-    [undefined, null, '', 'x', 'schnell', 5, {}].forEach((t) => { if (K.tempoEinst(t) !== 'langsam') bad.push('tempoEinst(' + JSON.stringify(t) + ') ist nicht langsam'); });
-    if (K.tempoEinst('normal') !== 'normal' || K.tempoEinst('langsam') !== 'langsam') bad.push('normal/langsam gehen verloren');
-    if (SW.tempo.standard !== 'langsam') bad.push('SCHWELLEN.tempo.standard ist nicht langsam');
-    if (K.tempoWerte() !== K.tempoWerte('langsam') || K.tempoWerte('x') !== K.tempoWerte('langsam') || K.tempoWerte('normal') === K.tempoWerte('langsam')) bad.push('tempoWerte: Standard falsch');
-    const N = K.tempoWerte('normal'), L = K.tempoWerte('langsam');
-    // „normal“ = exakt die ursprünglichen Werte
-    if (N.maxNeueElemente !== 2 || N.neueNurErsteSitzung !== false || N.torFach !== 1) bad.push('normal: Elemente/Tor verändert');
-    if (N.teilung.nachSitzungenOhneWertung !== 3 || N.teilung.elternhinweisNachSitzungen !== 9) bad.push('normal: Teilung verändert');
-    if (N.abklaerung.wochenVon !== 6 || N.abklaerung.wochenBis !== 8 || N.abklaerung.mindestSitzungen !== 18) bad.push('normal: Abklärung verändert');
-    D.STUFEN.forEach((s) => { if (K.tageFuerAufstieg(s, 'normal') !== 2 || K.mindestKalendertage(s, 'normal') !== 0) bad.push('normal: Stufe ' + s + ' Aufstieg verändert'); });
-    // „langsam“: die Wünsche der Eltern (fünf Wertungstage, Stufe 1 drei, Mindestzeit je Stufe, ein neues Element nur in der ersten Sitzung, Tor Fach 2) und in JEDER Hinsicht langsamer als „normal“
-    D.STUFEN.forEach((s) => { if (K.tageFuerAufstieg(s, 'langsam') !== (s === '1' ? 3 : 5)) bad.push('langsam: Wertungstage Stufe ' + s); if (K.mindestKalendertage(s, 'langsam') < 5) bad.push('langsam: Mindestzeit Stufe ' + s); });
-    if (K.mindestKalendertage('2', 'langsam') !== 8 || K.mindestKalendertage('3', 'langsam') !== 14) bad.push('langsam: Mindestzeit Stufe 2 nicht 8 oder Stufe 3 nicht 14');
-    if (K.mindestKalendertage('1', 'langsam') !== 5 || K.mindestKalendertage('4a', 'langsam') !== 10 || K.mindestKalendertage('4b', 'langsam') !== 8) bad.push('langsam: Mindestzeit Stufe 1/4a/4b');
-    if (L.aufstiegBrauchtWertungHeute !== true || N.aufstiegBrauchtWertungHeute !== false) bad.push('aufstiegBrauchtWertungHeute: langsam ja, normal nein');
-    if (L.neueGraphemeVorAufstieg !== true || N.neueGraphemeVorAufstieg !== false) bad.push('neueGraphemeVorAufstieg: langsam ja, normal nein');
-    if (L.maxNeueElemente !== 1 || L.neueNurErsteSitzung !== true || L.torFach !== 2) bad.push('langsam: Elemente/Tor');
-    if (!(L.teilung.nachSitzungenOhneWertung > N.teilung.nachSitzungenOhneWertung && L.teilung.elternhinweisNachSitzungen > N.teilung.elternhinweisNachSitzungen)) bad.push('langsam: Teilung nicht später');
-    if (!(L.abklaerung.wochenVon > N.abklaerung.wochenVon && L.abklaerung.wochenBis > N.abklaerung.wochenBis && L.abklaerung.mindestSitzungen > N.abklaerung.mindestSitzungen)) bad.push('langsam: Abklärung nicht später');
-    if (SW.tage.hoechstensJeStufe !== 60) bad.push('tage.hoechstensJeStufe ist nicht 60');
-    // jede tempoabhängige Zahl steht NUR in SCHWELLEN.tempo (nicht mehr an der alten Stelle)
-    if ('tageFuerAufstieg' in SW.wertung || 'maxNeueElemente' in SW.sitzung || 'nachSitzungenOhneWertung' in SW.teilung || 'wochenVon' in SW.abklaerung) bad.push('tempoabhängige Werte stehen noch an der alten Stelle');
-    add('Lerntempo: Standard „langsam“ (fehlende/unbekannte Einstellung), „normal“ = exakt die alten Werte (zwei Wertungstage, zwei neue Elemente, Tor Fach 1, Teilung 3/9, Abklärung 6–8 Wochen/18), „langsam“ = Wunsch der Eltern (5 bzw. 3 Wertungstage, Mindestzeit 5/8/14/10/8, ein Element, Tor Fach 2, Aufstieg nur an einem Tag mit Wertung, neue Grapheme vor dem Aufstieg), alles an EINER Stelle', bad);
-  } catch (e) { add('Lerntempo (Abschnitt L1): die Prüfung läuft durch (Fehler: ' + e.message + ')', [e.message]); }
+    if (K.tempoEinst || K.tempoWerte || K.tageFuerAufstieg || K.mindestKalendertage || D.SCHWELLEN.tempo || D.SCHWELLEN.zusatz || D.SCHWELLEN.teilung) bad.push('Reste der Wartebedingungen im Kern oder in den Schwellen');
+    o.seeds.forEach((seed) => GEB.forEach((s) => {
+      const sim = simuliere(K, D, { kind: { p: 1, sek: 6 }, tage: 3, seed, lesen: lesenAuf(s), stufe: s, gebautBis: '4b', stopp: (l) => !!l.sicher[s] });
+      const soll = s === '1' ? 3 : 2;
+      if (!sim.lesen.sicher[s]) bad.push(`${s}/${seed}: fehlerfreies Kind steigt nicht auf`);
+      else if (sim.sitzungen > soll) bad.push(`${s}/${seed}: ${sim.sitzungen} Sitzungen statt höchstens ${soll}`);
+    }));
+    // ein früher gespeichertes Tempo wird ignoriert
+    const p = (extra) => JSON.stringify(K.sitzungsplan({ lesen: lesenAuf('3'), kasten: {}, now: T0, tag: K.tagVon(T0), schreiber: 'X' }, Object.assign({ rnd: K.rng(5) }, extra)).eintraege);
+    if (p({ tempo: 'langsam' }) !== p({})) bad.push('der Sitzungsplan hängt noch am Tempo');
+    const vb = (extra) => JSON.stringify(folge2(extra));
+    function folge2(extra) { let l = lesenAuf('2'); [0, 1].forEach((i) => { l = buche(l, '2', erg(14, 0, MIX['2']), i, extra).lesen; }); return l; }
+    if (vb({ tempo: 'langsam' }) !== vb({}) || !folge2({ tempo: 'langsam' }).sicher['2']) bad.push('die Buchung hängt noch am Tempo');
+    add('Aufstieg ohne Wartezeit: ein fehlerfreies Kind steigt nach zwei Sitzungen (Stufe 1 höchstens drei) am selben Tag auf, in allen gebauten Stufen; ein früheres Lerntempo wird ignoriert', bad);
+  }
 
-  /* L2: Aufstieg nicht vor der Mindestzeit und nicht vor fünf (Stufe 1: drei) Wertungstagen; Ereignis zeitOffen, nie ein vorzeitiges „aufstieg“ */
-  try {
+  /* W2: Belege */
+  {
     const bad = [];
-    GEB.forEach((s) => {
-      const min = K.mindestKalendertage(s, 'langsam'), wt = K.tageFuerAufstieg(s, 'langsam');
-      const kasten = kastenOk(s);
-      if (!K.zusatzBedingung(s, kasten, 'gross').ok) bad.push('Testkasten Stufe ' + s + ' erfüllt die Zusatzbedingung nicht');
-      // (a) jeden Tag eine Wertung: Aufstieg frühestens am Tag min (Index min − 1), nie früher
-      let l = K.leerLesen(), erster = -1;
-      for (let i = 0; i < min + 4; i++) {
-        const v = buche(l, s, i, 12, 12, kasten); l = v.lesen;
-        if (art(v.ereignisse, 'aufstieg').length && erster < 0) erster = i;
-        if (i + 1 < wt && (l.sicher[s])) bad.push(`${s}: Aufstieg schon nach ${i + 1} Wertungstagen`);
-        if (i + 1 < min && l.sicher[s]) bad.push(`${s}: Aufstieg nach ${i + 1} Kalendertagen (Mindestzeit ${min})`);
-        // zeitOffen ab dem Tag, an dem Wertungstage und Zusatz erfüllt sind, mit den Resttagen
-        if (i + 1 >= wt && i + 1 < min) {
-          const z = art(v.ereignisse, 'zeitOffen');
-          if (z.length !== 1 || z[0].resttage !== min - (i + 1) || art(v.ereignisse, 'aufstieg').length) bad.push(`${s} Tag ${i + 1}: zeitOffen/Resttage falsch ${JSON.stringify(z)}`);
+    const e = erg(10, 3, MIX['2']).concat(erg(5, 5, MIX['2']).map((r) => Object.assign(r, { pruef: false })), [mkR('g:m', false, { pruef: false, kleinProbe: true })]);
+    const z = K.belegZahlen(e);
+    if (z.n !== 10 || z.ok !== 7) bad.push('nur Prüfaufgaben zählen: ' + JSON.stringify([z.n, z.ok]));
+    // Hilfe vor der Antwort = Fehler
+    const a = K.aufgabe('3', 'U5', K.rng(2), { pruef: true });
+    const hilfe = K.hilfeSchritt(K.hilfeNeu(), H.item(a.ziel.key), 'knopf').stand;
+    const r = K.bewerte(a, K.hilfeAntwort(hilfe, true), { gewaehlt: a.loesung, sek: 8 });
+    if (!r.pruef || r.ohneHilfe || K.belegZahlen([r]).ok !== 0) bad.push('richtig nach Hilfe zählt als richtig');
+    // Zwillinge zählen nie
+    const plan = K.sitzungsplan({ lesen: lesenAuf('3'), kasten: {}, now: T0, tag: K.tagVon(T0), schreiber: 'X' }, { rnd: K.rng(3) });
+    const i = plan.eintraege.findIndex((x) => x.pruef);
+    const pz = K.zwillingEinfuegen(plan, i, { key: plan.eintraege[i].aufgabe.ziel.key }, K.rng(4));
+    const zw = pz.eintraege.filter((x) => x.rolle === 'zwilling');
+    if (!zw.length || zw.some((x) => x.pruef || x.aufgabe.pruef)) bad.push('Zwilling zählt als Beleg');
+    // sofort sichern: beleg() nach jeder Antwort und am Ende verbuche() zählen nichts doppelt
+    const alle = erg(12, 4, MIX['2']);
+    let l1 = lesenAuf('2');
+    for (let n = 1; n <= alle.length; n++) l1 = K.beleg(l1, { stufe: '2', schreiber: 'X', sitzung: T0, ergebnisse: alle.slice(0, n) }).lesen;
+    l1 = K.beleg(l1, { stufe: '2', schreiber: 'X', sitzung: T0, ergebnisse: alle }).lesen;
+    const nurBeleg = kopie(l1);
+    l1 = buche(l1, '2', alle, 0).lesen;
+    const l2 = buche(lesenAuf('2'), '2', alle, 0).lesen;
+    const b = (l) => JSON.stringify(K.belege(l, '2'));
+    if (b(l1) !== b(l2) || b(nurBeleg) !== b(l2)) bad.push('beleg und verbuche ergeben verschiedene Belege');
+    const s = K.stand(nurBeleg, '2', { now: T0 });
+    if (s.fenster.n !== 12 || s.fenster.ok !== 8) bad.push('abgebrochene Sitzung: Fehler verloren (' + JSON.stringify(s.fenster) + ')');
+    if (nurBeleg.sicher['2']) bad.push('beleg stuft auf');
+    // Ratemuster: die ersten Antworten zählen trotzdem
+    const rv = buche(lesenAuf('2'), '2', erg(9, 9, MIX['2']), 0, { ratemuster: true }).lesen;
+    const rec = rv.nachweis['2'][K.tagVon(T0)].X;
+    if (K.stand(rv, '2', { now: T0 }).fenster.n !== 9 || rec.rs !== 1 || rec.n !== 0) bad.push('Ratemuster-Sitzung verliert die Belege');
+    add('Belege: nur die erste Antwort auf Prüfaufgaben (Hilfe davor = Fehler, Zwillinge und Übungen nie), sofort gesichert, nie doppelt, nie verloren (Abbruch, Ratemuster)', bad);
+  }
+
+  /* W3: Aufstiegsregel an festen Fällen */
+  {
+    const bad = [];
+    if (A.schnell.belege < 24 || A.schnell.fehlerMax > 1 || A.sitzungenMin < 2 || A.fenster < 40 || A.fehlerMax > 0.1 || A.letzteSitzung.quote < 0.75 || A.buchstabe.fehlerMax > 0.2) bad.push('Schwellen lockerer als vorgegeben: ' + JSON.stringify(A));
+    const soll = (name, stufe, sitz, erwartet, keys) => { const l = folge(stufe, sitz, keys); if (!!l.sicher[stufe] !== erwartet) bad.push(`${name}: ${erwartet ? 'kein' : 'ein'} Aufstieg`); };
+    soll('eine Sitzung, 40 richtig', '2', [[40, 0]], false);
+    soll('12 + 12 ohne Fehler', '2', [[12, 0], [12, 0]], true);
+    soll('12 + 12 mit einem Fehler', '2', [[12, [3]], [12, 0]], true);
+    soll('12 + 12 mit zwei Fehlern', '2', [[12, [3, 7]], [12, 0]], false);
+    soll('4 × 16 mit 5 Fehlern', '2', [[16, [1, 9]], [16, [2]], [16, [3]], [16, [4]]], true);
+    soll('4 × 16 mit 6 Fehlern', '2', [[16, [1, 9]], [16, [2, 10]], [16, [3]], [16, [4]]], false);
+    // letzte Sitzung schwach, obwohl das Fenster reicht
+    soll('letzte Sitzung 62 %', '2', [[64, 0], [8, [0, 1, 2]]], false);
+    soll('letzte Sitzung 87 %', '2', [[64, 0], [8, [0]]], true);
+    // alte Fehler fallen aus dem Fenster
+    soll('erst 50 %, dann fehlerfrei', '2', [[16, 8], [16, 8], [16, 0], [16, 0]], true);
+    // jeder neue Buchstabe: s immer falsch (höchstens 2 von 24 Belegen), Rest richtig
+    {
+      const keys = ['s:sa', 's:si', 's:me', 's:mu', 's:la', 's:mo'];
+      let l = lesenAuf('3');
+      l = buche(l, '3', erg(32, 0, ['s:me', 's:mu', 's:la', 's:mo', 's:mi', 's:li', 's:le', 's:lu']), 0).lesen;
+      l = buche(l, '3', erg(32, 0, ['s:me', 's:mu', 's:la', 's:mo', 's:mi', 's:li', 's:le', 's:lu']), 1).lesen;
+      const ohne = K.stand(l, '3', { now: T0 });
+      if (l.sicher['3'] || ohne.fehlendeBuchstaben.indexOf('s') < 0) bad.push('Aufstieg ohne einen einzigen Beleg für S');
+      let l3 = lesenAuf('3');
+      [0, 1].forEach((i) => { l3 = buche(l3, '3', erg(30, [0], keys), i).lesen; });
+      const st = K.stand(l3, '3', { now: T0 });
+      if (!l3.sicher['3'] || st.fehlendeBuchstaben.length) bad.push('alle Buchstaben sicher: kein Aufstieg ' + st.fehlendeBuchstaben.join());
+      // S in 2 von 5 Belegen falsch (40 %), insgesamt nur 4 Fehler auf 64
+      let l4 = lesenAuf('3');
+      const e4 = (falschS) => erg(27, 0, ['s:me', 's:mu', 's:la', 's:mo', 's:mi', 's:li', 's:le', 's:lu']).concat(erg(5, falschS, ['s:sa']));
+      [0, 1].forEach((i) => { l4 = buche(l4, '3', e4(2), i).lesen; });
+      if (l4.sicher['3'] || K.stand(l4, '3', { now: T0 }).fehlendeBuchstaben.join() !== 's') bad.push('Buchstabe mit 40 % Fehlern: ' + K.stand(l4, '3', { now: T0 }).fehlendeBuchstaben.join());
+    }
+    // Tage in der Zukunft (falsch gestellte Uhr) zählen beim Auswerten nicht
+    {
+      const l = lesenAuf('2');
+      const morgen = T0 + 40 * DAY;
+      const v = K.beleg(l, { stufe: '2', schreiber: 'X', sitzung: morgen, ergebnisse: erg(16, 16, MIX['2']) }).lesen;
+      const v1 = buche(v, '2', erg(16, 0, MIX['2']), 0).lesen, v2 = buche(v1, '2', erg(16, 0, MIX['2']), 1).lesen;
+      if (!v2.sicher['2']) bad.push('Belege aus der Zukunft verhindern den Aufstieg');
+      const w = K.beleg(K.beleg(l, { stufe: '2', schreiber: 'X', sitzung: morgen, ergebnisse: erg(16, 0, MIX['2']) }).lesen, { stufe: '2', schreiber: 'X', sitzung: morgen + 1, ergebnisse: erg(16, 0, MIX['2']) }).lesen;
+      if (K.nachholen(w, { now: T0 }).lesen.sicher['2']) bad.push('Aufstieg nur mit Belegen aus der Zukunft');
+    }
+    // sicher bleibt; zwei Geräte mit je einer Sitzung: nach dem Zusammenführen holt nachholen den Aufstieg nach
+    {
+      let l = folge('2', [[16, 0], [16, 0]]);
+      const t = l.sicher['2'];
+      l = buche(l, '2', erg(16, 16, MIX['2']), 2).lesen;
+      if (l.sicher['2'] !== t) bad.push('sicher verändert');
+      const x = K.beleg(lesenAuf('2'), { stufe: '2', schreiber: 'A', sitzung: T0, ergebnisse: erg(14, 0, MIX['2']) }).lesen;
+      const y = K.beleg(lesenAuf('2'), { stufe: '2', schreiber: 'B', sitzung: T0 + 5000, ergebnisse: erg(14, 0, MIX['2']) }).lesen;
+      if (K.nachholen(x, { now: T0 + 9000 }).ereignisse.length) bad.push('Aufstieg mit einer Sitzung');
+      const n = K.nachholen(M.lesen(x, y), { now: T0 + 9000 });
+      if (!n.lesen.sicher['2'] || !n.ereignisse.some((e) => e.art === 'aufstieg')) bad.push('kein Nachholen nach dem Zusammenführen');
+    }
+    add('Aufstiegsregel: zwei Sitzungen, Schnellweg 24 Belege mit höchstens einem Fehler, sonst höchstens 9 % Fehler im Fenster, jeder neue Buchstabe höchstens 20 % Fehler, letzte Sitzung mindestens 75 %, Zukunftstage zählen nicht, sicher bleibt', bad);
+  }
+
+  /* W4: unabhängige Nachrechnung an zufälligen Verläufen */
+  {
+    const bad = [];
+    const r = K.rng(o.seeds[1] + 3);
+    let auf = 0, faelle = 0;
+    const keys = ['s:sa', 's:si', 's:me', 's:mu', 's:su', 's:se', 's:la', 's:mo', 's:li'];
+    for (let lauf = 0; lauf < (o.kurz ? 150 : 600); lauf++) {
+      let l = lesenAuf('3');
+      const S = []; // jüngste zuerst
+      const fp = r() * 0.2;
+      for (let s = 0; s < 8 && !l.sicher['3']; s++) {
+        const n = 1 + Math.floor(r() * 18);
+        const e = Array.from({ length: n }, () => mkR(keys[Math.floor(r() * keys.length)], r() >= fp));
+        S.unshift(e);
+        l = buche(l, '3', e, s).lesen;
+        const bis = (m, filter) => { let z = 0, f = 0; for (const x of S) { if (z >= m) break; const y = filter ? x.filter(filter) : x; z += y.length; f += y.filter((q) => !q.ohneHilfe).length; } return { n: z, f }; };
+        const schnell = bis(24), fenster = bis(56), letzte = bis(6);
+        const buchst = ['s', 'i', 'e', 'u'].every((g) => { const x = bis(10, (q) => q.gr.indexOf(g) >= 0); return x.n >= 4 && x.f <= Math.floor(x.n * 0.2 + 1e-9); });
+        const soll = S.length >= 2 && ((schnell.n >= 24 && schnell.f <= 1) || (fenster.n >= 56 && fenster.f <= Math.floor(fenster.n * 0.09 + 1e-9))) && (letzte.n - letzte.f) / letzte.n >= 0.75 - 1e-9 && buchst;
+        faelle++;
+        if (soll) auf++;
+        if (soll !== !!l.sicher['3']) { bad.push(`Lauf ${lauf}, Sitzung ${s + 1}: Kern ${!!l.sicher['3']}, Nachrechnung ${soll}`); break; }
+      }
+    }
+    if (auf < 20) bad.push('Probe ohne Wirkung: nur ' + auf + ' Aufstiege');
+    add('Aufstieg wie eine unabhängige Nachrechnung (zufällige Verläufe der Stufe 3)', bad, `${faelle} Stände, ${auf} Aufstiege`);
+  }
+
+  /* W5: Simulation mit dem echten Kern (Zielwerte) */
+  {
+    const bad = [], info = [];
+    const N = o.kurz ? 60 : 100;
+    const MAX = 30;
+    const lauf = (stufe, kind, seed) => {
+      let nr = 0;
+      const k = kind.lern ? { get p() { return Math.min(0.97, 0.5 + 0.047 * nr); }, sek: 7 } : kind;
+      const sim = simuliere(K, D, { kind: k, tage: MAX / 2, seed, lesen: lesenAuf(stufe), stufe, gebautBis: '4b', stopp: (l) => { nr++; return !!l.sicher[stufe]; } });
+      return sim.lesen.sicher[stufe] ? sim.sitzungen : Infinity;
+    };
+    const median = (x) => x.slice().sort((a, b) => a - b)[Math.floor(x.length / 2)];
+    let auf80 = 0, n80 = 0;
+    GEB.forEach((s, si0) => {
+      const L = (kind, n) => Array.from({ length: n || N }, (_, i) => lauf(s, kind, o.seeds[0] * 17 + si0 * 1000 + i * 7919));
+      // 90 %: der wahre Median liegt bei 5 bis 6 Sitzungen, deshalb eine größere Stichprobe (diese Läufe sind kurz)
+      const k100 = L({ p: 1, sek: 7 }), k90 = L({ p: 0.9, sek: 7 }, 200), k80 = L({ p: 0.8, sek: 7 }), ler = L({ lern: true });
+      const rat = Array.from({ length: Math.ceil(N / 4) }, (_, i) => lauf(s, { guess: true, sek: 6, sekGuess: 6, p: 0 }, 31 + i + si0 * 100));
+      if (k100.some((x) => x > (s === '1' ? 3 : 2))) bad.push(`${s}: 100 % braucht ${Math.max.apply(null, k100)} Sitzungen`);
+      if (!(median(k90) <= 6)) bad.push(`${s}: 90 % im Median ${median(k90)} Sitzungen`);
+      if (ler.some((x) => x > MAX)) bad.push(`${s}: ein lernendes Kind bleibt hängen`);
+      if (rat.some((x) => x <= MAX)) bad.push(`${s}: Raten führt zum Aufstieg`);
+      auf80 += k80.filter((x) => x <= MAX).length; n80 += k80.length;
+      info.push(`${s}: 90 % Median ${median(k90)}, 80 % ${k80.filter((x) => x <= MAX).length}/${N}`);
+    });
+    if (auf80 > 0.28 * n80) bad.push(`80 % richtig steigt in ${(100 * auf80 / n80).toFixed(0)} % der Fälle binnen ${MAX} Sitzungen auf`);
+    add('Simulation: 100 % nach zwei Sitzungen (Stufe 1 höchstens drei), 90 % im Median höchstens sechs, 80 % selten (unter etwa 25 %), Raten nie, ein lernendes Kind (50 bis 97 %) immer', bad, info.join('; ') + `; 80 % gesamt ${(100 * auf80 / n80).toFixed(0)} %`);
+  }
+
+  /* W6: neue Buchstaben nach Belegen */
+  {
+    const bad = [];
+    const ne = (s, l) => K.neueElemente(s, {}, { lesen: l, heute: K.tagVon(T0) });
+    if (ne('1', lesenAuf('1')).neu.join() !== 'm,a') bad.push('Stufe 1 beginnt nicht mit M und A: ' + ne('1', lesenAuf('1')).neu.join());
+    const nach = (s, keys, n, falsch) => K.beleg(lesenAuf(s), { stufe: s, schreiber: 'X', sitzung: T0, ergebnisse: erg(n, falsch, keys) }).lesen;
+    if (ne('1', nach('1', ['g:m', 'g:a'], 8, 0)).neu.join() !== 'l,o') bad.push('nach 4 Belegen je Buchstabe kommen L und O nicht');
+    if (ne('1', nach('1', ['g:m', 'g:a'], 8, [0, 2])).neu.length) bad.push('M nur 2 von 4: trotzdem neue Buchstaben');
+    if (ne('1', nach('1', ['g:m', 'g:a'], 6, 0)).neu.length) bad.push('nur 3 Belege: trotzdem neue Buchstaben');
+    if (ne('1', nach('1', ['g:m', 'g:a'], 8, [0])).neu.join() !== 'l,o') bad.push('3 von 4 (75 %) reicht nicht');
+    // Lehrreihe Stufe 3: s i zuerst, e u erst nach sicheren s und i
+    if (ne('3', lesenAuf('3')).neu.join() !== 's,i') bad.push('Stufe 3 beginnt mit ' + ne('3', lesenAuf('3')).neu.join());
+    if (ne('3', nach('3', ['s:sa', 's:si', 's:so', 's:mi'], 16, 8)).neu.length) bad.push('s und i mit 50 %: trotzdem e u');
+    if (ne('3', nach('3', ['s:sa', 's:si', 's:so', 's:mi'], 16, 0)).neu.join() !== 'e,u') bad.push('nach s i kommen ' + ne('3', nach('3', ['s:sa', 's:si', 's:so', 's:mi'], 16, 0)).neu.join());
+    // über Sitzungen: höchstens zwei neue je Sitzung; in Stufe 1 nie nur ein Buchstabe als einzige Lösung
+    o.seeds.forEach((seed) => GEB.forEach((s) => {
+      const sim = simuliere(K, D, { kind: { p: 0.9, sek: 7 }, tage: 4, seed, lesen: lesenAuf(s), stufe: s, gebautBis: '4b' });
+      sim.plaene.forEach((p, i) => {
+        if (p.neueGrapheme.length > 2) bad.push(`${s}#${i}: ${p.neueGrapheme.length} neue Buchstaben`);
+        if (new Set(p.eintraege.filter((e) => e.pruef).map((e) => e.aufgabe.ziel.key)).size < 2) bad.push(`${s}#${i}: nur ein Ziel`);
+      });
+    }));
+    add('Neue Buchstaben nach Belegen (jeder eingeführte zuletzt mindestens 3 von 4), höchstens zwei je Sitzung, Stufe 1 mit M und A, Lehrreihe Stufe 3 erst s i, dann e u', bad);
+  }
+
+  /* W7: Prüfaufgaben prüfen Lesen und Kennen */
+  {
+    const bad = [];
+    let anz = 0, vier = 0;
+    const vok = (g) => 'aeiou'.indexOf(g) >= 0;
+    const pruefe = (s, a, wo) => {
+      anz++;
+      if (s === '2' && ['HS', 'U6'].indexOf(a.uebung) < 0) bad.push(`${wo}: Stufe 2 belegt mit ${a.uebung}`);
+      if (a.uebung === 'U4') bad.push(`${wo}: reiner Hörvergleich (Ü4) als Beleg`);
+      if (a.uebung === 'HS' && !a.geschrieben) bad.push(`${wo}: HS ohne geschriebene Antworten`);
+      if (a.uebung === 'U5' && !a.verdecken) bad.push(`${wo}: Lese-Probe verdeckt die Schrift nicht`);
+      if (a.uebung === 'U6' && a.tonProKarte !== false) bad.push(`${wo}: Baukarten sprechen vor der Antwort`);
+      if (['U2', 'HS', 'U5'].indexOf(a.uebung) >= 0) {
+        if (a.anzahlSoll !== a.antworten.length || (a.antworten.length !== 4 && !a.rueckfall) || a.antworten.length < 3) bad.push(`${wo}: ${a.antworten.length} Antworten (${a.uebung})`);
+        if (a.antworten.length === 4) {
+          vier++;
+          if (a.uebung !== 'U2' && s !== '4b') {
+            const g = a.antworten.map((x) => H.zerlege(x.text.toLowerCase()));
+            if (g.every((x) => x.length === 2 && !vok(x[0]) && vok(x[1])) && (new Set(g.map((x) => x[0])).size !== 2 || new Set(g.map((x) => x[1])).size !== 2)) bad.push(`${wo}: kein 2×2-Raster ${a.antworten.map((x) => x.text).join(' ')}`);
+          }
         }
       }
-      if (erster !== min - 1) bad.push(`${s}: erster Aufstieg am Tag ${erster + 1}, erwartet ${min}`);
-      // (b) zu wenige Wertungstage: lange spielen, nur wt − 1 Tage mit Wertung: nie ein Aufstieg; der wt-te Wertungstag löst ihn sofort aus (Zeit ist längst vorbei)
-      // (die schwachen Tage sind wenige und liegen früh: nach 12 Sitzungen ohne Wertung würde die Stufe geteilt, und ein guter Tag zählte dann als Teilungsschritt)
-      let l2 = K.leerLesen();
-      for (let i = 0; i < 5; i++) { const v = buche(l2, s, i, 10, i < wt - 1 ? 10 : 5, kasten); l2 = v.lesen; if (art(v.ereignisse, 'aufstieg').length || l2.sicher[s]) bad.push(`${s}: Aufstieg mit nur ${K.tageMitWertung(l2, s).length} Wertungstagen`); }
-      if (K.tageMitWertung(l2, s).length !== Math.min(wt - 1, 5)) bad.push(`${s}: Testaufbau, Wertungstage ${K.tageMitWertung(l2, s).length}`);
-      const v2 = buche(l2, s, 40, 12, 12, kasten);
-      if (!art(v2.ereignisse, 'aufstieg').length || K.tageMitWertung(v2.lesen, s).length !== wt) bad.push(`${s}: der ${wt}. Wertungstag nach langer Zeit löst keinen Aufstieg aus`);
-    });
-    add('Lerntempo „langsam“: kein Aufstieg vor der Mindestzeit (Kalendertage seit der ersten Sitzung der Stufe, Starttag = Tag 1) und nicht vor fünf (Stufe 1: drei) Wertungstagen; dazwischen nur das Ereignis zeitOffen mit den Resttagen; der Aufstieg kommt am ersten möglichen Tag (Stufen 1, 2, 3, 4a, 4b)', bad);
-  } catch (e) { add('Lerntempo (Abschnitt L2): die Prüfung läuft durch (Fehler: ' + e.message + ')', [e.message]); }
-
-  /* L3: Nachholen: nach der Mindestzeit steigt das Kind auf, aber nur an einem Tag, an dem es selbst eine Wertung gibt; vorhandene Wertungstage zählen */
-  try {
-    const bad = [];
-    const kasten = kastenOk('2');
-    const M = K.mindestKalendertage('2', 'langsam');
-    let l = K.leerLesen();
-    for (let i = 0; i < 5; i++) l = buche(l, '2', i, 12, 12, kasten).lesen; // fünf Wertungstage, Mindestzeit fehlt
-    if (l.sicher['2']) bad.push('Aufstieg nach fünf Tagen');
-    // am Tag M (Index M − 1): eine gute Sitzung mit Wertung holt den Aufstieg nach, eine schwache ohne Wertung NICHT (Aufstieg nur mit Können, auch wenn die Wertungstage Wochen zurückliegen)
-    const gut = buche(l, '2', M - 1, 12, 12, kasten);
-    if (!art(gut.ereignisse, 'aufstieg').length || !gut.lesen.sicher['2']) bad.push('gute Sitzung am Tag ' + M + ' holt den Aufstieg nicht nach');
-    const schwach = buche(l, '2', M - 1, 10, 3, kasten);
-    if (schwach.lesen.sicher['2'] || art(schwach.ereignisse, 'aufstieg').length) bad.push('schwache Sitzung ohne Wertung am Tag ' + M + ' führt zum Aufstieg');
-    if (!art(schwach.ereignisse, 'koennenHeuteOffen').length) bad.push('schwache Sitzung: kein Ereignis koennenHeuteOffen');
-    if (K.tageMitWertung(schwach.lesen, '2').length !== 5) bad.push('Tag ' + M + ' hat eine Wertung bekommen (' + K.tageMitWertung(schwach.lesen, '2').length + ')');
-    // am Tag danach genügt eine gute Sitzung: der Aufstieg wartet, bis das Kind wieder zeigt, dass es die Stufe kann (kein Stillstand)
-    const nach = buche(schwach.lesen, '2', M, 12, 12, kasten);
-    if (!nach.lesen.sicher['2'] || !art(nach.ereignisse, 'aufstieg').length) bad.push('schwache Sitzung, am nächsten Tag eine gute: kein Aufstieg');
-    // ein Tag früher noch nicht (Mindestzeit)
-    const f = buche(l, '2', M - 2, 12, 12, kasten);
-    if (f.lesen.sicher['2'] || !art(f.ereignisse, 'zeitOffen').length) bad.push('am Tag ' + (M - 1) + ' schon Aufstieg oder kein zeitOffen');
-    // eine kurze Sitzung (ein Ergebnis) hat keine Wertung und holt nichts nach
-    const k = buche(l, '2', 20, 1, 0, kasten);
-    if (k.lesen.sicher['2']) bad.push('eine Sitzung mit einer Aufgabe holt den Aufstieg nach');
-    // schon vorhandene Wertungstage und ein alter Beginn der Stufe: die gute Sitzung heute genügt, eine schwache nicht
-    const alt = K.leerLesen();
-    alt.seit = { '2': jetztMs(-30) };
-    alt.nachweis = { '2': {} };
-    for (let i = -30; i < -24; i++) alt.nachweis['2'][K.tagVon(jetztMs(i))] = { X: { n: 12, ok: 12, nl: 12, tn: 0, tok: 0, s: 1, w: 1, wt: 0, rs: 0, an: 0, aok: 0 } };
-    const a = buche(alt, '2', 0, 10, 2, kasten);
-    if (a.lesen.sicher['2']) bad.push('sechs alte Wertungstage: eine schwache Sitzung heute löst den Aufstieg aus');
-    const a2 = buche(alt, '2', 0, 12, 12, kasten);
-    if (!a2.lesen.sicher['2'] || !art(a2.ereignisse, 'aufstieg').length) bad.push('sechs vorhandene Wertungstage und 30 Tage Zeit: eine gute Sitzung löst keinen Aufstieg aus');
-    // „normal“ bleibt beim alten Verhalten: der Aufstieg hängt nicht an einer Wertung heute (Nachholen nach offener Zusatzbedingung)
-    const alt2 = JSON.parse(JSON.stringify(alt));
-    const nz = buche(alt2, '2', 0, 10, 2, kasten, { tempo: 'normal' });
-    if (!nz.lesen.sicher['2']) bad.push('normal: sechs Wertungstage, schwache Sitzung: kein Aufstieg (altes Verhalten)');
-    // Ratemuster-Sitzung bucht nie einen Aufstieg (auch nicht nachgeholt)
-    const r = K.verbuche(l, { stufe: '2', tag: K.tagVon(jetztMs(M)), now: jetztMs(M), schreiber: 'X', ergebnisse: mk(10, 0, '2'), vollstaendig: true, ratemuster: true }, kasten);
-    if (r.lesen.sicher['2']) bad.push('Ratemuster-Sitzung löst einen Aufstieg aus');
-    add('Lerntempo „langsam“: nach der Mindestzeit kommt der Aufstieg nur an einem Tag mit eigener Wertung (eine schwache Sitzung oder eine Sitzung mit einer Aufgabe holt ihn nicht nach, die nächste gute schon); schon vorhandene Wertungstage zählen; „normal“ bleibt beim alten Verhalten; eine Ratemuster-Sitzung löst nichts aus', bad);
-  } catch (e) { add('Lerntempo (Abschnitt L3): die Prüfung läuft durch (Fehler: ' + e.message + ')', [e.message]); }
-
-  /* L4: neue Elemente nur in der ersten Sitzung des Tages (je Gerät) und höchstens eines; „normal“ unverändert */
-  try {
-    const bad = [];
-    const NOW = jetztMs(3), TAG = K.tagVon(NOW);
-    let max1 = 0, max2normal = 0;
-    ['1', '3', '4a', '5a', '7a', '7b'].forEach((s) => {
-      for (let seed = 1; seed <= 12; seed++) {
-        const l = K.leerLesen(); l.check = { t: 1, start: s, maxStart: s };
-        const einf = (lesen, schreiber, tempo, rn) => K.sitzungsplan({ lesen, kasten: {}, now: NOW, tag: TAG, schreiber }, { rnd: K.rng(seed + rn), stufe: s, gebautBis: '10', tempo });
-        const p1 = einf(l, 'dev.0', undefined, 0), p1l = einf(l, 'dev.0', 'langsam', 0);
-        if (p1.tempo !== 'langsam' || p1l.tempo !== 'langsam') bad.push(`${s}: Plan ohne Tempo-Angabe ist nicht langsam`);
-        if (!p1.ersteSitzung || p1.neueGrapheme.length > 1) bad.push(`${s}#${seed}: erste Sitzung bringt ${p1.neueGrapheme.length} neue Elemente`);
-        max1 = Math.max(max1, p1.neueGrapheme.length);
-        // dieselbe Stelle, aber am selben Tag schon eine Sitzung (anderer Tab desselben Geräts zählt mit): nichts Neues
-        const l2 = JSON.parse(JSON.stringify(l)); l2.tage = { [TAG]: { 'dev.0': 1 } };
-        ['dev.0', 'dev.1'].forEach((sch) => {
-          const p2 = einf(l2, sch, 'langsam', 0);
-          if (p2.ersteSitzung || p2.neueGrapheme.length) bad.push(`${s}#${seed} ${sch}: zweite Sitzung des Tages führt Neues ein (${p2.neueGrapheme})`);
-        });
-        // anderes Gerät: eigene erste Sitzung
-        const p3 = einf(l2, 'fremd.0', 'langsam', 0);
-        if (!p3.ersteSitzung) bad.push(`${s}: anderes Gerät gilt nicht als erste Sitzung`);
-        // gestern gespielt, heute noch nicht: erste Sitzung
-        const l4 = JSON.parse(JSON.stringify(l)); l4.tage = { [K.tagVon(jetztMs(2))]: { 'dev.0': 2 } };
-        if (!einf(l4, 'dev.0', 'langsam', 0).ersteSitzung) bad.push(`${s}: nach einem Spieltag gestern ist heute nicht die erste Sitzung`);
-        // „normal“: höchstens zwei, auch in der zweiten Sitzung des Tages, nie ersteSitzung nötig
-        const n1 = einf(l, 'dev.0', 'normal', 0), n2 = einf(l2, 'dev.0', 'normal', 0);
-        if (n1.neueGrapheme.length > 2 || n2.neueGrapheme.length > 2) bad.push(`${s}: normal mehr als zwei`);
-        max2normal = Math.max(max2normal, n1.neueGrapheme.length, n2.neueGrapheme.length);
-        if (n2.neueGrapheme.length !== n1.neueGrapheme.length) bad.push(`${s}: normal macht die zweite Sitzung anders als die erste`);
-        // auch der Tandem-Plan folgt der Regel
-        const t2 = K.tandemPlan({ lesen: l2, kasten: {}, now: NOW, tag: TAG, schreiber: 'dev.0' }, { rnd: K.rng(seed), stufe: s, gebautBis: '10' });
-        if (t2.ersteSitzung !== false || t2.tempo !== 'langsam') bad.push(`${s}: Tandem-Plan kennt Tempo/erste Sitzung nicht`);
+      const l = K.pruefeAufgabe(a);
+      if (l.length) bad.push(`${wo}: ${l[0]}`);
+    };
+    GEB.forEach((s) => {
+      for (let i = 0; i < (o.kurz ? 10 : 40); i++) {
+        const p = K.sitzungsplan({ lesen: lesenAuf(s), kasten: {}, now: T0 + i * DAY, tag: K.tagVon(T0 + i * DAY), schreiber: 'X' }, { rnd: K.rng(i + 7), stufe: s });
+        p.eintraege.filter((e) => e.pruef).forEach((e) => pruefe(s, e.aufgabe, `${s}#${i} ${e.aufgabe.ziel.text}`));
       }
     });
-    if (max1 !== 1) bad.push('langsam führt in der ersten Sitzung nie ein neues Element ein (max ' + max1 + ')');
-    if (max2normal !== 2) bad.push('normal führt nie zwei neue Elemente ein (max ' + max2normal + ')');
-    add('Lerntempo „langsam“: neue Elemente (Grapheme) nur in der ersten Sitzung eines Kalendertags (je Gerät, alle Tabs zählen zusammen) und höchstens eines; weitere Sitzungen festigen nur; „normal“ bleibt bei höchstens zwei in jeder Sitzung; auch der Tandem-Plan folgt der Regel', bad);
-  } catch (e) { add('Lerntempo (Abschnitt L4): die Prüfung läuft durch (Fehler: ' + e.message + ')', [e.message]); }
-
-  /* L5: Tor „gesehene Elemente müssen sicher sein“ und Lehrreihe Stufe 3: Fach 2 im Tempo „langsam“, Fach 1 im Tempo „normal“ */
-  try {
-    const bad = [];
-    const si = (keys, b) => Object.fromEntries(keys.map((k) => [k, { n: 3, b, d: 0, t: 1 }]));
-    const eins = ['ma', 'mo', 'la', 'lo'].map((t) => 's:' + t), zwei = ['sa', 'so', 'si', 'mi', 'li'].map((t) => 's:' + t);
-    // s i: ma mo la lo müssen in Fach 2 (langsam) bzw. Fach 1 (normal) liegen
-    [[1, 'normal', true], [1, 'langsam', false], [2, 'langsam', true], [2, 'normal', true], [0, 'normal', false], [0, 'langsam', false]].forEach(([b, t, soll]) => {
-      const o1 = K.lehrreiheOffen('s', si(eins, b), undefined, t);
-      if (o1 !== soll) bad.push(`Lehrreihe s: ma mo la lo in Fach ${b}, ${t}: ${o1}`);
-      const o2 = K.lehrreiheOffen('e', Object.assign(si(eins, 2), si(zwei, b)), undefined, t);
-      if (o2 !== soll) bad.push(`Lehrreihe e: sa so si mi li in Fach ${b}, ${t}: ${o2}`);
-    });
-    // Vorgabe des Aufrufs ohne Tempo ist langsam
-    if (K.lehrreiheOffen('s', si(eins, 1)) !== false) bad.push('lehrreiheOffen ohne Tempo ist nicht langsam');
-    // Notausgang: ein Tag mit Wertung in Stufe 3 öffnet den ERSTEN Übergang (s i), nie den zweiten (e u), in beiden Tempi
-    const mitW = Object.assign(K.leerLesen(), { nachweis: { '3': { '2026-01-01': { X: { n: 12, ok: 12, nl: 12, s: 1, w: 1 } } } } });
-    ['normal', 'langsam'].forEach((t) => {
-      if (!K.lehrreiheOffen('s', {}, mitW, t)) bad.push('Notausgang für s fehlt (' + t + ')');
-      if (K.lehrreiheOffen('e', {}, mitW, t)) bad.push('Notausgang öffnet e (' + t + ')');
-    });
-    // allgemeines Tor in K.neueElemente (Stufe 3, s gesehen, i noch nicht): s in Fach 1 reicht nur im Tempo normal
-    const grund = si(eins, 2);
-    [[1, 'normal', 'i'], [1, 'langsam', ''], [2, 'langsam', 'i'], [0, 'normal', '']].forEach(([b, t, soll]) => {
-      const k = Object.assign({}, grund, { 's:sa': { n: 1, b, d: 0, t: 1 } });
-      const neu = K.neueElemente('3', k, { tempo: t, erste: true }).neu.join();
-      if (neu !== soll) bad.push(`Tor: s in Fach ${b}, ${t}: neu=[${neu}] erwartet [${soll}]`);
-    });
-    // Stufe 4a ist nach dem Tor unberührt (n ist neu, nichts gesehen): kommt in beiden Tempi
-    if (K.neueElemente('4a', {}, { tempo: 'langsam', erste: true }).neu.join() !== 'n') bad.push('4a: n kommt nicht');
-    add('Lerntempo: das Tor „gesehene Elemente sind sicher“ und die Lehrreihe der Stufe 3 (s i erst nach ma mo la lo, e u erst nach sa so si mi li) verlangen im Tempo „langsam“ mindestens Fach 2, im Tempo „normal“ Fach 1; der Notausgang „Stufe 3 hat einen Wertungstag“ gilt nur für den ersten Übergang', bad);
-  } catch (e) { add('Lerntempo (Abschnitt L5): die Prüfung läuft durch (Fehler: ' + e.message + ')', [e.message]); }
-
-  /* L6: keine vorzeitige Teilung, später Elternhinweis */
-  try {
-    const bad = [];
-    const teilungBei = (tempo) => {
-      let l = K.leerLesen(), erster = 0;
-      for (let i = 0; i < 30 && !erster; i++) { const v = buche(l, '3', i, 10, 5, {}, { tempo }); l = v.lesen; if (art(v.ereignisse, 'teilung').length) erster = i + 1; }
-      return erster;
-    };
-    if (teilungBei('normal') !== 3) bad.push('normal: Teilung nicht nach der 3. Sitzung: ' + teilungBei('normal'));
-    if (teilungBei('langsam') !== 12 || teilungBei(undefined) !== 12) bad.push('langsam: Teilung nicht nach der 12. Sitzung ohne Wertung: ' + teilungBei('langsam'));
-    // Elternhinweis: derselbe Stand, andere Schwelle (9 bzw. 20 vollständige Sitzungen an Tagen ohne Wertung)
-    const hinweis = (n, tempo) => { let l = ab('3'); for (let i = 0; i < n; i++) l = buche(l, '3', i, 10, 5, {}, { tempo: 'langsam' }).lesen; return K.hinweise(l, jetztMs(n), '4b', 'gross', tempo).some((h) => h.art === 'eltern'); };
-    [[8, 'normal', false], [9, 'normal', true], [19, 'langsam', false], [20, 'langsam', true], [10, undefined, false]].forEach(([n, t, soll]) => { if (hinweis(n, t) !== soll) bad.push(`Elternhinweis nach ${n} Sitzungen (${t}): ${!soll}`); });
-    // Abklärung Stufe 3: normal ab 6 Wochen und 18 Sitzungen, langsam ab 9 Wochen und 27 Sitzungen
-    const abk = (wochen, sitz, tempo) => {
-      const l = Object.assign(K.leerLesen(), { seit: { '3': jetztMs(0) }, check: { t: 1, start: '3', maxStart: '3' } });
-      l.nachweis = { '3': { '2026-03-01': { X: { n: 0, ok: 0, nl: 0, tn: 0, tok: 0, s: sitz, w: 0, wt: 0, rs: 0, an: 0, aok: 0 } } } };
-      return K.hinweise(l, jetztMs(0) + wochen * 7 * 86400000 + 3600000, '4b', 'gross', tempo).some((h) => h.art === 'abklaerung');
-    };
-    [[6, 18, 'normal', true], [5, 18, 'normal', false], [6, 17, 'normal', false], [6, 18, 'langsam', false], [8, 30, 'langsam', false], [9, 26, 'langsam', false], [9, 27, 'langsam', true]].forEach(([w, n, t, soll]) => { if (abk(w, n, t) !== soll) bad.push(`Abklärung ${w} Wochen/${n} Sitzungen (${t}): ${!soll}`); });
-    add('Lerntempo „langsam“: keine vorzeitige Stufenteilung (erst nach 12 statt 3 vollständigen Sitzungen an Tagen ohne Wertung), Elternhinweis „ohne Aufstieg“ erst nach 20 statt 9, Abklärung der Stufe 3 erst ab 9 Wochen und 27 Sitzungen', bad);
-  } catch (e) { add('Lerntempo (Abschnitt L6): die Prüfung läuft durch (Fehler: ' + e.message + ')', [e.message]); }
-
-  /* L7: Wertungstage gehen durch das Kürzen nie verloren (60 Tage je Stufe, wertTage) */
-  try {
-    const bad = [];
-    const kasten = kastenOk('3');
-    let l = K.leerLesen();
-    for (let i = 0; i < 5; i++) l = buche(l, '3', i, 12, 12, {}).lesen; // fünf Wertungstage, aber die Zusatzbedingung fehlt ({}): kein Aufstieg
-    for (let i = 5; i < 100; i++) l = buche(l, '3', i, 10, 5, {}).lesen; // 95 weitere Tage ohne Wertung: nachweis wird gekürzt
-    if (Object.keys(l.nachweis['3']).length !== 60) bad.push('nachweis nicht auf 60 Tage gekürzt: ' + Object.keys(l.nachweis['3']).length);
-    if (K.tageMitWertung(l, '3').length !== 5) bad.push('Wertungstage verloren: ' + K.tageMitWertung(l, '3').length);
-    if (l.sicher['3']) bad.push('Aufstieg ohne Zusatzbedingung');
-    const v = buche(l, '3', 100, 12, 12, kasten); // ein guter Tag (der Aufstieg verlangt eine Wertung heute) und die fünf alten Wertungstage
-    if (!v.lesen.sicher['3'] || !art(v.ereignisse, 'aufstieg').length) bad.push('nach 100 Tagen und erfüllter Zusatzbedingung kommt der Aufstieg nicht (die fünf Wertungstage sind verloren)');
-    // der Aufstieg gilt auch nach dem Zusammenführen mit einem anderen Stand
-    const x = JSON.parse(JSON.stringify(l));
-    if (K.tageMitWertung(x, '3').join() !== K.tageMitWertung(l, '3').join()) bad.push('Kopie verliert Wertungstage');
-    add('Lerntempo „langsam“: die fünf Wertungstage gehen durch das Kürzen der Tage (60 je Stufe) nicht verloren, auch wenn die Stufe sehr lange dauert; der Aufstieg kommt, sobald die Zusatzbedingung erfüllt ist', bad);
-  } catch (e) { add('Lerntempo (Abschnitt L7): die Prüfung läuft durch (Fehler: ' + e.message + ')', [e.message]); }
-
-  /* L8: Wechsel des Tempos ändert nie einen schon vermerkten Aufstieg */
-  try {
-    const bad = [];
-    const kasten = kastenOk('2');
-    // langsam bis zum Aufstieg (Tag 14), dann Tempo normal und zurück
-    let l = ab('2'), tag = -1;
-    for (let i = 0; i < 20 && tag < 0; i++) { const v = buche(l, '2', i, 12, 12, kasten, { tempo: 'langsam' }); l = v.lesen; if (art(v.ereignisse, 'aufstieg').length) tag = i; }
-    const M2 = K.mindestKalendertage('2', 'langsam');
-    if (tag !== M2 - 1) bad.push('Aufstieg nicht am ' + M2 + '. Tag: ' + tag);
-    const sicher0 = l.sicher['2'], seit0 = l.seit['2'];
-    ['normal', 'langsam', 'normal'].forEach((t, j) => {
-      const v = buche(l, '3', M2 + j, 12, 12, kastenOk('3'), { tempo: t }); l = v.lesen;
-      if (l.sicher['2'] !== sicher0 || l.seit['2'] !== seit0) bad.push('Stufe 2: sicher/seit geändert durch ' + t);
-      if (art(v.ereignisse, 'aufstieg').some((e) => e.stufe === '2')) bad.push('Aufstieg von Stufe 2 noch einmal gemeldet');
-    });
-    if (K.stufeIndex(K.stufeBerechnet(l)) < K.stufeIndex('3')) bad.push('Stufe nach dem Wechsel: ' + K.stufeBerechnet(l)); // unter „normal“ sind zwei Wertungstage schon genug: Stufe 3 kann dabei aufsteigen
-    // „normal“ vermerkt einen Aufstieg nach zwei Tagen; ein späterer Wechsel auf langsam nimmt ihn nie zurück
-    let n = K.leerLesen();
-    for (let i = 0; i < 2; i++) n = buche(n, '2', i, 12, 12, kasten, { tempo: 'normal' }).lesen;
-    if (!n.sicher['2']) bad.push('normal: kein Aufstieg nach zwei Tagen');
-    const s0 = n.sicher['2'];
-    for (let i = 2; i < 6; i++) { n = buche(n, '3', i, 12, 12, kastenOk('3'), { tempo: 'langsam' }).lesen; if (n.sicher['2'] !== s0) bad.push('langsam nimmt einen Aufstieg zurück'); }
-    // mitten in einer Stufe umgestellt: die Regeln der Zukunft gelten (zwei Wertungstage unter normal, danach langsam: es zählt die Mindestzeit)
-    let m = K.leerLesen();
-    for (let i = 0; i < 2; i++) m = buche(m, '2', i, 12, 12, kasten, { tempo: 'langsam' }).lesen;
-    if (m.sicher['2']) bad.push('langsam: Aufstieg nach zwei Tagen');
-    const w = buche(m, '2', 2, 12, 12, kasten, { tempo: 'normal' });
-    if (!w.lesen.sicher['2']) bad.push('Umstellung auf normal: zwei Wertungstage genügen nicht');
-    add('Lerntempo: ein Wechsel zwischen „langsam“ und „normal“ ändert nie einen schon vermerkten Aufstieg (sicher, seit bleiben, kein zweites Aufstiegs-Ereignis); die neue Einstellung gilt nur für die Zukunft', bad);
-  } catch (e) { add('Lerntempo (Abschnitt L8): die Prüfung läuft durch (Fehler: ' + e.message + ')', [e.message]); }
-
-  /* L9: Elternhinweis „tempoWartet“ (nur für Eltern) */
-  try {
-    const bad = [];
-    const kasten = kastenOk('2');
-    let l = ab('2');
-    const M = K.mindestKalendertage('2', 'langsam');
-    for (let i = 0; i < 6; i++) l = buche(l, '2', i, 12, 12, kasten).lesen; // sechs Wertungstage, Mindestzeit M (8)
-    const h = (lesen, i, t, ks) => K.hinweise(lesen, jetztMs(i), '4b', 'gross', t, ks).filter((x) => x.art === 'tempoWartet');
-    const a = h(l, 5, undefined, kasten);
-    if (a.length !== 1 || a[0].stufe !== '2' || a[0].resttage !== M - 6) bad.push('Hinweis nach sechs Tagen: ' + JSON.stringify(a));
-    if (h(l, 5, 'normal', kasten).length) bad.push('normal: Hinweis tempoWartet');
-    if (h(l, M - 2, 'langsam', kasten)[0].resttage !== 1) bad.push('Resttage am Tag ' + (M - 1) + ': ' + JSON.stringify(h(l, M - 2, 'langsam', kasten)));
-    if (h(l, M - 1, 'langsam', kasten).length) bad.push('am Tag ' + M + ' kein Hinweis mehr nötig (der Aufstieg kommt)');
-    if (h(buche(l, '2', M - 1, 12, 12, kasten).lesen, M - 1, 'langsam', kasten).length) bad.push('nach dem Aufstieg noch ein Hinweis');
-    // zu wenige Wertungstage: kein Hinweis
-    let w = ab('2'); for (let i = 0; i < 3; i++) w = buche(w, '2', i, 12, 12, kasten).lesen;
-    if (h(w, 3, 'langsam', kasten).length) bad.push('Hinweis mit nur drei Wertungstagen');
-    // Zusatzbedingung nicht erfüllt: kein Hinweis (der Grund ist dann nicht die Zeit), ohne Kasten (alter Aufruf) schon
-    let z = ab('3'); for (let i = 0; i < 6; i++) z = buche(z, '3', i, 12, 12, {}).lesen;
-    if (K.hinweise(z, jetztMs(5), '4b', 'gross', 'langsam', {}).some((x) => x.art === 'tempoWartet')) bad.push('Hinweis trotz offener Zusatzbedingung');
-    if (!K.hinweise(z, jetztMs(5), '4b', 'gross', 'langsam', kastenOk('3')).some((x) => x.art === 'tempoWartet')) bad.push('kein Hinweis bei erfüllter Zusatzbedingung');
-    // das Kind sieht nichts davon: der Plan enthält keine Zusatzfelder, die Ereignisse nur zeitOffen (die Kinderansicht kennt nur „aufstieg“)
-    const p = K.sitzungsplan({ lesen: l, kasten, now: jetztMs(6), tag: K.tagVon(jetztMs(6)), schreiber: 'X' }, { rnd: K.rng(1), stufe: '2', gebautBis: '4b' });
-    if (p.pruefAnzahl < 10) bad.push('Plan mit wartender Stufe hat nur ' + p.pruefAnzahl + ' Prüfaufgaben');
-    add('Lerntempo „langsam“: Elternhinweis tempoWartet (nur wenn Wertungstage und Zusatzbedingung erfüllt sind und nur die Mindestzeit fehlt, mit den Resttagen), nie im Tempo „normal“, nie nach dem Aufstieg; der Plan für das Kind bleibt unverändert', bad);
-  } catch (e) { add('Lerntempo (Abschnitt L9): die Prüfung läuft durch (Fehler: ' + e.message + ')', [e.message]); }
-
-  /* L10: Spiel-Durchlauf im neuen Standardtempo (mehrere simulierte Tage mit echtem Sitzungsplan, Spielen, Karteikasten, Buchen) auf Stufe 2 und 3 */
-  try {
-    const bad = [];
-    const seeds = o.kurz ? [1] : [1, 2];
-    ['2', '3'].forEach((s) => {
-      seeds.forEach((seed) => {
-        const l = K.leerLesen(); l.check = { t: 1, start: s, maxStart: s };
-        if (s === '3') l.sicher = { '1': 1, '2': 1 };
-        const sim = simuliere(K, D, { kind: { p: 1, sek: 6 }, tage: 40, seed, lesen: l, gebautBis: '4b', stopp: (lesen) => !!lesen.sicher[s] });
-        const min = K.mindestKalendertage(s, 'langsam');
-        if (!sim.lesen.sicher[s]) { bad.push(`${s}#${seed}: kein Aufstieg in 40 Tagen`); return; }
-        if (sim.tage < min) bad.push(`${s}#${seed}: Aufstieg nach ${sim.tage} Tagen (Mindestzeit ${min})`);
-        if (sim.tage > min + 3) bad.push(`${s}#${seed}: perfektes Kind braucht ${sim.tage} statt ${min} Tage`);
-        if (K.tageMitWertung(sim.lesen, s).length < 5) bad.push(`${s}#${seed}: Aufstieg mit ${K.tageMitWertung(sim.lesen, s).length} Wertungstagen`);
-        // neue Elemente: höchstens eines je Tag, nur in der ersten Sitzung des Tages
-        sim.plaene.forEach((p, i) => {
-          const [tag, sess] = sim.ort[i];
-          if (p.tempo !== 'langsam') bad.push(`${s}#${seed}: Plan ohne Tempo langsam`);
-          if (p.neueGrapheme.length > 1) bad.push(`${s}#${seed} Tag ${tag}: ${p.neueGrapheme.length} neue Elemente`);
-          if (sess > 0 && p.neueGrapheme.length) bad.push(`${s}#${seed} Tag ${tag} Sitzung ${sess}: neues Element in der zweiten Sitzung`);
-        });
-        const neuTage = new Set(sim.plaene.filter((p) => p.neueGrapheme.length).map((p, i) => i)).size;
-        if (s === '3' && neuTage < 2) bad.push(`3#${seed}: in der Stufe 3 kam kaum Neues (${neuTage})`);
-        // genau ein Aufstieg dieser Stufe
-        if (art(sim.ereignisse, 'aufstieg').filter((e) => e.stufe === s).length !== 1) bad.push(`${s}#${seed}: Aufstiegs-Ereignisse ${art(sim.ereignisse, 'aufstieg').length}`);
-        // vor dem Aufstieg meldet die Simulation zeitOffen, nie ein „stufe geschafft“
-        if (!art(sim.ereignisse, 'zeitOffen').length) bad.push(`${s}#${seed}: kein zeitOffen vor der Mindestzeit`);
-      });
-    });
-    // Vergleich: im Tempo „normal“ steht dieselbe Stufe nach zwei Tagen
-    ['2', '3'].forEach((s) => {
-      const l = K.leerLesen(); l.check = { t: 1, start: s, maxStart: s };
-      if (s === '3') l.sicher = { '1': 1, '2': 1 };
-      const sim = simuliere(K, D, { kind: { p: 1, sek: 6 }, tage: 40, seed: 1, lesen: l, gebautBis: '4b', tempo: 'normal', stopp: (lesen) => !!lesen.sicher[s] });
-      if (!sim.lesen.sicher[s] || sim.tage > 8) bad.push(`normal ${s}: Aufstieg erst nach ${sim.tage} Tagen`);
-    });
-    add('Lerntempo, Spiel-Durchlauf im Standard „langsam“ (Sitzungsplan, Spielen, Karteikasten, Buchen, zwei Sitzungen je Tag): ein perfektes Kind steigt auf Stufe 2 und 3 frühestens nach der Mindestzeit (8 bzw. 14 Tage) und mit fünf Wertungstagen auf, höchstens ein neues Element je Tag und nur in der ersten Sitzung, vorher nur zeitOffen; im Tempo „normal“ geht es nach wenigen Tagen', bad);
-  } catch (e) { add('Lerntempo (Abschnitt L10): die Prüfung läuft durch (Fehler: ' + e.message + ')', [e.message]); }
-
-  /* L11: Uhr falsch gestellt: ein `seit` in der Zukunft hält die Mindestzeit nie dauerhaft offen (kein Stillstand), ein zu frühes `seit` verkürzt sie nicht */
-  try {
-    const bad = [];
-    const kasten = kastenOk('2');
-    const M = K.mindestKalendertage('2', 'langsam');
-    // (a) erste Sitzung der Stufe 2 mit einer Uhr, die weit vorausgeht (seit liegt in der Zukunft); danach läuft die Uhr richtig und das Kind spielt täglich perfekt
-    let l = Object.assign(K.leerLesen(), { sicher: { '1': jetztMs(-1) }, seit: { '2': jetztMs(400) } });
-    let erster = -1;
-    for (let i = 0; i < M + 30 && erster < 0; i++) { const v = buche(l, '2', i, 12, 12, kasten); l = v.lesen; if (art(v.ereignisse, 'aufstieg').length) erster = i; if (i === 0 && l.seit['2'] !== jetztMs(0)) bad.push('seit in der Zukunft wird beim Buchen nicht auf heute gesetzt'); }
-    if (erster < 0) bad.push('Stillstand: seit in der Zukunft, nach ' + (M + 30) + ' perfekten Tagen kein Aufstieg');
-    else if (erster !== M - 1) bad.push('seit in der Zukunft: Aufstieg am Tag ' + (erster + 1) + ' statt ' + M);
-    // (b) ohne zu buchen (Elternbereich): auch ein zukünftiges seit liefert nie mehr als min − 1 Resttage
-    const z = Object.assign(K.leerLesen(), { seit: { '2': jetztMs(400) } });
-    for (let i = 0; i < 40; i += 7) { const r = K.resttageMindestzeit(z, '2', K.tagVon(jetztMs(i)), 'langsam'); if (r > M - 1) bad.push('Resttage ' + r + ' bei zukünftigem seit'); }
-    // (c) ein zu frühes `seit` (Uhr war zeitweise zu früh gestellt, das Zusammenführen behält das frühere seit) verkürzt die Mindestzeit nicht: gerechnet wird ab dem Aufstieg der Vorstufe
-    const frueh = Object.assign(K.leerLesen(), { sicher: { '1': jetztMs(0) }, seit: { '2': jetztMs(-3000) } });
-    [[1, M - 2], [3, M - 4], [M - 1, 0], [M + 5, 0]].forEach(([i, soll]) => { const r = K.resttageMindestzeit(frueh, '2', K.tagVon(jetztMs(i)), 'langsam'); if (r !== soll) bad.push(`zu frühes seit, Tag ${i + 1}: Resttage ${r} statt ${soll}`); });
-    // ein Aufstieg der Vorstufe in der Zukunft (falsche Uhr) wird nicht herangezogen (sonst Stillstand)
-    const spaet = Object.assign(K.leerLesen(), { sicher: { '1': jetztMs(500) }, seit: { '2': jetztMs(0) } });
-    if (K.resttageMindestzeit(spaet, '2', K.tagVon(jetztMs(M + 2)), 'langsam') !== 0) bad.push('Aufstieg der Vorstufe in der Zukunft hält die Mindestzeit offen');
-    add('Lerntempo „langsam“: ein `seit` in der Zukunft (falsch gestellte Uhr) führt nie zum Stillstand (beim Buchen wird es auf heute gesetzt, im Elternbereich zählt es höchstens min − 1 Resttage), ein zu frühes `seit` verkürzt die Mindestzeit nicht (Start frühestens am Aufstieg der Vorstufe)', bad);
-  } catch (e) { add('Lerntempo (Abschnitt L11): die Prüfung läuft durch (Fehler: ' + e.message + ')', [e.message]); }
-
-  /* L12: Teilung und Hinweis „ohne Aufstieg“ nur, solange Wertungstage fehlen, nicht in der reinen Wartezeit */
-  try {
-    const bad = [];
-    const kasten = kastenOk('3');
-    const M = K.mindestKalendertage('3', 'langsam');
-    let l = ab('3');
-    for (let i = 0; i < 5; i++) l = buche(l, '3', i, 12, 12, kasten).lesen; // fünf Wertungstage
-    let teil = 0, hinweisEltern = 0, wartet = 0;
-    for (let i = 5; i < M - 1; i++) {
-      for (let j = 0; j < 3; j++) { // drei Sitzungen je Tag mit 5 von 10 (keine Wertung): in der Wartezeit insgesamt weit über 20 Sitzungen ohne Wertung
-        const v = buche(l, '3', i, 10, 5, kasten, { now: jetztMs(i) + j * 3600000 }); l = v.lesen;
-        teil += art(v.ereignisse, 'teilung').length + art(v.ereignisse, 'teilungSchritt').length;
-      }
-      const h = K.hinweise(l, jetztMs(i), '4b', 'gross', 'langsam', kasten);
-      hinweisEltern += h.filter((x) => x.art === 'eltern').length; wartet += h.filter((x) => x.art === 'tempoWartet').length;
-    }
-    if (K.sitzungenOhneWertung(l, '3') < 20) bad.push('Testaufbau: nur ' + K.sitzungenOhneWertung(l, '3') + ' Sitzungen ohne Wertung');
-    if (teil || (l.teilung && l.teilung['3'])) bad.push('Stufenteilung in der Wartezeit (' + teil + ')');
-    if (hinweisEltern) bad.push('Elternhinweis „ohne Aufstieg“ in der Wartezeit');
-    if (!wartet) bad.push('stattdessen kein Hinweis tempoWartet');
-    // Gegenseite: fehlen die Wertungstage, löst dieselbe Lage die Teilung weiterhin aus
-    let m = ab('3'), t2 = 0;
-    for (let i = 0; i < 3; i++) m = buche(m, '3', i, 12, 12, kasten).lesen; // nur drei Wertungstage
-    for (let i = 3; i < 10; i++) for (let j = 0; j < 3; j++) { const v = buche(m, '3', i, 10, 5, kasten, { now: jetztMs(i) + j * 3600000 }); m = v.lesen; t2 += art(v.ereignisse, 'teilung').length; }
-    if (t2 !== 1) bad.push('ohne Wertungstage keine Teilung (' + t2 + ')');
-    if (!K.hinweise(m, jetztMs(11), '4b', 'gross', 'langsam', kasten).some((x) => x.art === 'eltern')) bad.push('ohne Wertungstage kein Elternhinweis nach 20 Sitzungen');
-    add('Lerntempo „langsam“: Stufenteilung und Elternhinweis „ohne Aufstieg“ kommen nur, solange Wertungstage fehlen; wartet die Stufe nur noch auf die Mindestzeit (auch bei vielen schwachen Sitzungen), bleibt das Material unverändert und es gibt nur den Hinweis tempoWartet', bad);
-  } catch (e) { add('Lerntempo (Abschnitt L12): die Prüfung läuft durch (Fehler: ' + e.message + ')', [e.message]); }
-
-  /* L13: Zusatzbedingung im Tempo „langsam“: alle neuen Grapheme der Stufe sind eingeführt (gesehen); Hörprobe-Sperren blockieren nicht dauerhaft */
-  try {
-    const bad = [];
-    const voll = kastenOk('3');
-    const nurKern = {};
-    D.STUFEN_INFO['3'].kernsatz.forEach((t) => { nurKern['s:' + t] = { n: 3, b: 2 }; });
-    const r1 = K.zusatzBedingung('3', nurKern, 'gross', 'langsam');
-    if (r1.ok || !/e u|u e|e|u/.test(r1.detail)) bad.push('langsam: Kernsatz allein (ohne e, u eingeführt) erfüllt Stufe 3: ' + JSON.stringify(r1));
-    if (!K.zusatzBedingung('3', nurKern, 'gross', 'normal').ok) bad.push('normal: Kernsatz allein reicht nicht mehr (altes Verhalten)');
-    if (!K.zusatzBedingung('3', voll, 'gross', 'langsam').ok) bad.push('langsam: vollständiger Kasten erfüllt Stufe 3 nicht');
-    // nur u fehlt: ebenfalls nicht erfüllt, mit u gesehen (irgendein Item mit u) erfüllt
-    const ohneU = Object.assign({}, voll); Object.keys(ohneU).filter((k) => /u/.test(k.slice(2))).forEach((k) => { delete ohneU[k]; });
-    if (K.zusatzBedingung('3', ohneU, 'gross', 'langsam').ok) bad.push('langsam: u fehlt, Stufe 3 trotzdem erfüllt');
-    if (!K.zusatzBedingung('3', Object.assign({}, ohneU, { 's:mu': { n: 1, b: 0 } }), 'gross', 'langsam').ok) bad.push('langsam: u einmal gesehen genügt nicht');
-    // Hörprobe: gibt es keine freigegebene Aufnahme für Silben mit e/u, blockiert das den Aufstieg nicht (sonst Stillstand)
+    if (vier < 0.95 * anz * 0.5) bad.push(`nur ${vier} von ${anz} Prüfaufgaben mit vier Antworten`);
+    add('Prüfaufgaben: Stufe 2 „Silbe hören, geschriebene Silbe wählen“ und stumme Baukarten, Lese-Probe verdeckt die Schrift, vier Antworten als 2×2-Raster', bad, `${anz} Aufgaben, ${vier} mit vier Antworten`);
+    // Rückfall: fehlen oder sind Aufnahmen gesperrt, bleiben drei Antworten und nie hängt der Plan
+    const bad2 = [];
     const alt = K.freigabe;
-    try {
-      K.freigabe = (key) => !/[eu]/.test(String(key).slice(2));
-      if (!K.zusatzBedingung('3', nurKern, 'gross', 'langsam').ok) bad.push('gesperrte e/u-Clips blockieren den Aufstieg dauerhaft');
-    } finally { K.freigabe = alt; }
-    // Stufe 1 und 2: unverändert (die Buchstaben der Stufe 1 verlangt die Stufe selbst)
-    if (!K.zusatzBedingung('2', {}, 'gross', 'langsam').ok) bad.push('Stufe 2 hat keine neuen Grapheme und keine Zusatzbedingung');
-    // Aufstieg über K.verbuche: 5 Wertungstage und Zeit, aber e, u nie gesehen: kein Aufstieg, nur zusatzOffen
-    let l = K.leerLesen(), kein = true;
-    for (let i = 0; i < 16; i++) { const v = buche(l, '3', i, 12, 12, nurKern); l = v.lesen; if (art(v.ereignisse, 'aufstieg').length) kein = false; }
-    if (!kein || l.sicher['3']) bad.push('Aufstieg aus Stufe 3 ohne eingeführte Grapheme e und u');
-    const v = buche(l, '3', 16, 12, 12, voll);
-    if (!art(v.ereignisse, 'aufstieg').length) bad.push('mit eingeführten e und u kommt der Aufstieg nicht');
-    // Elternhinweis tempoWartet: dieselbe Lage (nur Kernsatz) meldet nicht „nur noch Zeit“
-    let w = K.leerLesen(); for (let i = 0; i < 6; i++) w = buche(w, '3', i, 12, 12, nurKern).lesen;
-    if (K.hinweise(w, jetztMs(6), '4b', 'gross', 'langsam', nurKern).some((x) => x.art === 'tempoWartet')) bad.push('tempoWartet trotz fehlender e, u');
-    add('Lerntempo „langsam“: die Zusatzbedingung verlangt auch, dass alle neuen Grapheme der Stufe eingeführt sind (Stufe 3: s i e u, sonst kommen e und u in Stufe 4a ohne Vorstellung); „normal“ bleibt beim Kernsatz; gesperrte Clips blockieren nicht', bad);
-  } catch (e) { add('Lerntempo (Abschnitt L13): die Prüfung läuft durch (Fehler: ' + e.message + ')', [e.message]); }
-
-  /* L14: Stufe 1 im Tempo „langsam“: ein neuer Buchstabe je Tag; Ziele nur eingeführte Buchstaben (Ablenker dürfen andere sein), auch im Tandem */
-  try {
-    const bad = [];
-    const g1 = (plan) => plan.eintraege.filter((e) => e.rolle !== 'roboter').map((e) => e.aufgabe.ziel.key);
-    // erster Tag, leeres Profil: nur M, alle Ziele (Prüfaufgaben, Füllaufgaben, Ausklang), Ablenker dürfen o, l, a sein
-    for (let seed = 1; seed <= 12; seed++) {
-      const NOW = jetztMs(0), TAG = K.tagVon(NOW);
-      const p = K.sitzungsplan({ lesen: K.leerLesen(), kasten: {}, now: NOW, tag: TAG, schreiber: 'X' }, { rnd: K.rng(seed), stufe: '1', gebautBis: '4b' });
-      if (p.neueGrapheme.join() !== 'm') bad.push('Tag 1: neu = [' + p.neueGrapheme + ']');
-      const fremd = g1(p).filter((k) => k !== 'g:m');
-      if (fremd.length) bad.push('Tag 1: Ziele außer M: ' + [...new Set(fremd)].join(' '));
-      if (p.pruefAnzahl < 10) bad.push('Tag 1: nur ' + p.pruefAnzahl + ' Prüfaufgaben');
-      const t = K.tandemPlan({ lesen: K.leerLesen(), kasten: {}, now: NOW, tag: TAG, schreiber: 'X' }, { rnd: K.rng(seed), stufe: '1', gebautBis: '4b' });
-      const tf = t.items.filter((x) => x.item.key !== 'g:m');
-      if (tf.length) bad.push('Tandem Tag 1: Ziele außer M: ' + [...new Set(tf.map((x) => x.item.key))].join(' '));
-      if (t.items.length !== D.SCHWELLEN.sitzung.tandemItemsEinBuchstabe || t.anzahl !== t.items.length) bad.push('Tandem Tag 1: ' + t.items.length + ' Karten statt ' + D.SCHWELLEN.sitzung.tandemItemsEinBuchstabe);
-      const tn = K.tandemPlan({ lesen: K.leerLesen(), kasten: {}, now: NOW, tag: TAG, schreiber: 'X' }, { rnd: K.rng(seed), stufe: '1', gebautBis: '4b', tempo: 'normal' });
-      if (tn.items.length !== 15) bad.push('Tandem normal: ' + tn.items.length + ' Karten statt 15');
-    }
-    // Verlauf: perfektes Kind, 1 und 2 Sitzungen je Tag: höchstens ein neuer Buchstabe je Tag, Ziele immer eingeführt, vier Buchstaben in vier Tagen, Aufstieg nach Mindestzeit
-    [1, 2].forEach((proTag) => {
-      const sim = simuliere(K, D, { kind: { p: 1, sek: 6 }, tage: 12, seed: 3, gebautBis: '4b', sitzungenProTag: proTag, stopp: (lesen) => !!lesen.sicher['1'] });
-      const eingefuehrt = new Set(); const neuProTag = {};
-      sim.plaene.forEach((p, i) => {
-        if (p.stufe !== '1') return;
-        const [tag] = sim.ort[i];
-        p.neueGrapheme.forEach((g) => { eingefuehrt.add('g:' + g); neuProTag[tag] = (neuProTag[tag] || 0) + 1; });
-        const fremd = g1(p).filter((k) => !eingefuehrt.has(k));
-        if (fremd.length) bad.push(`${proTag} Sitzung(en): Tag ${tag + 1}: Ziel noch nicht eingeführt: ${[...new Set(fremd)].join(' ')}`);
-      });
-      Object.keys(neuProTag).forEach((d) => { if (neuProTag[d] > 1) bad.push(`${proTag} Sitzung(en): Tag ${+d + 1}: ${neuProTag[d]} neue Buchstaben`); });
-      if (eingefuehrt.size !== 4) bad.push(`${proTag} Sitzung(en): ${eingefuehrt.size} Buchstaben eingeführt`);
-      const tageNeu = Object.keys(neuProTag).map(Number).sort((a, b) => a - b);
-      if (tageNeu.join() !== '0,1,2,3') bad.push(`${proTag} Sitzung(en): neue Buchstaben an den Tagen ${tageNeu.map((x) => x + 1).join(',')} (erwartet 1,2,3,4)`);
-      if (!sim.lesen.sicher['1'] || sim.tage < K.mindestKalendertage('1', 'langsam')) bad.push(`${proTag} Sitzung(en): Stufe 1 nach ${sim.tage} Tagen (Mindestzeit ${K.mindestKalendertage('1', 'langsam')})`);
+    ['s:lo', 's:mo', 's:am', 'g:o', 's:si'].forEach((weg) => {
+      K.freigabe = (key) => key !== weg;
+      try {
+        GEB.forEach((s) => {
+          const p = K.sitzungsplan({ lesen: lesenAuf(s), kasten: {}, now: T0, tag: K.tagVon(T0), schreiber: 'X' }, { rnd: K.rng(11), stufe: s });
+          p.eintraege.forEach((e) => {
+            if (e.pruef && e.aufgabe.antworten && e.aufgabe.antworten.length < 3) bad2.push(`${weg}/${s}: ${e.aufgabe.antworten.length} Antworten`);
+            if (K.clipBedarf(e.aufgabe).some(([k]) => k === weg)) bad2.push(`${weg}/${s}: gesperrter Clip im Plan (${e.uebung} ${e.aufgabe.ziel.text})`);
+          });
+        });
+      } finally { K.freigabe = alt; }
     });
-    // Tor: ohne Wertung am Vortag kommt kein neuer Buchstabe (das Kind kann M noch nicht sicher)
-    let l = K.leerLesen();
-    l = buche(l, '1', 0, 10, 4, {}).lesen; // M gesehen, schwacher Tag
-    const k1 = { 'g:m': { n: 4, b: 1, d: 0, t: 1 } };
-    const pn = K.sitzungsplan({ lesen: l, kasten: k1, now: jetztMs(1), tag: K.tagVon(jetztMs(1)), schreiber: 'X' }, { rnd: K.rng(5), stufe: '1', gebautBis: '4b' });
-    if (pn.neueGrapheme.length) bad.push('neuer Buchstabe nach einem Tag ohne Wertung: ' + pn.neueGrapheme);
-    const lw = buche(K.leerLesen(), '1', 0, 12, 12, {}).lesen; // Wertungstag
-    const pw = K.sitzungsplan({ lesen: lw, kasten: k1, now: jetztMs(1), tag: K.tagVon(jetztMs(1)), schreiber: 'X' }, { rnd: K.rng(5), stufe: '1', gebautBis: '4b' });
-    if (pw.neueGrapheme.join() !== 'a') bad.push('nach einem Wertungstag kommt nicht A: ' + pw.neueGrapheme);
-    // „normal“ bleibt beim Alten: zwei Buchstaben am ersten Tag
-    const pnorm = K.sitzungsplan({ lesen: K.leerLesen(), kasten: {}, now: jetztMs(0), tag: K.tagVon(jetztMs(0)), schreiber: 'X' }, { rnd: K.rng(5), stufe: '1', gebautBis: '4b', tempo: 'normal' });
-    if (pnorm.neueGrapheme.length !== 2) bad.push('normal: nicht zwei neue Buchstaben am ersten Tag');
-    add('Lerntempo „langsam“, Stufe 1: ein neuer Buchstabe je Tag (M, A, L, O an den Tagen 1 bis 4), nach einem Tag mit Wertung; alle Ziele eines Plans (Prüfaufgaben, Füllaufgaben, Ausklang, Tandem) sind schon eingeführte Buchstaben, am ersten Tag nur M; „normal“ führt weiter zwei ein', bad);
-  } catch (e) { add('Lerntempo (Abschnitt L14): die Prüfung läuft durch (Fehler: ' + e.message + ')', [e.message]); }
+    add('Prüfaufgaben bei gesperrten Aufnahmen: Rückfall auf drei Antworten, nie ein gesperrter Clip', bad2);
+  }
+
+  /* W8: Abwechslung */
+  {
+    const bad = [];
+    let dopp = 0, alle = 0;
+    const mengen = {};
+    GEB.forEach((s) => o.seeds.forEach((seed) => {
+      const sim = simuliere(K, D, { kind: { p: 0.7, sek: 7 }, tage: 5, seed, lesen: lesenAuf(s), stufe: s, gebautBis: '4b' });
+      sim.plaene.forEach((p) => {
+        const P = p.eintraege.filter((e) => e.pruef);
+        const sig = P.map((e) => K.signatur(e.aufgabe));
+        const d = sig.length - new Set(sig).size;
+        if (s === '1' || s === '2') {
+          // Vorrat klein (Stufe 1: vier Buchstaben, Stufe 2: vier Silben): Wiederholungen sind nötig, aber gleichmäßig verteilt
+          const n = {}; P.forEach((e) => { const k = e.uebung + '|' + e.aufgabe.ziel.key; n[k] = (n[k] || 0) + 1; });
+          const z = {}; P.forEach((e) => { z[e.aufgabe.ziel.key] = (z[e.aufgabe.ziel.key] || 0) + 1; });
+          const werte = Object.values(z);
+          // Stufe 1: ein noch nicht sicherer Buchstabe darf öfter vorkommen (bis fünfmal), alle vier eingeführten kommen vor; Stufe 2 gleichmäßig
+          if (s === '2' && Math.max(...werte) - Math.min(...werte) > 2) bad.push(`Stufe 2: Ziele ungleich verteilt ${JSON.stringify(z)}`);
+          if (s === '1' && P.length >= 16 && (werte.length < 2 || Math.max(...werte) > 8)) bad.push(`Stufe 1: Ziele ungleich verteilt ${JSON.stringify(z)}`);
+          if (s === '2') P.forEach((e, i) => { if (i && e.aufgabe.ziel.key === P[i - 1].aufgabe.ziel.key) bad.push(`Stufe 2: dasselbe Ziel direkt hintereinander`); });
+        } else { dopp += d; alle += sig.length; }
+        P.forEach((e) => { if (e.aufgabe.antworten) { const k = `${s}/${seed}/${e.uebung}/${e.aufgabe.ziel.key}`; (mengen[k] = mengen[k] || []).push(e.aufgabe.antworten.map((x) => x.text).join(' ')); } });
+      });
+    }));
+    if (dopp) bad.push(`${dopp} von ${alle} Prüfaufgaben doppelt in einer Sitzung (Stufen 3 bis 4b)`);
+    const oft = Object.keys(mengen).filter((k) => mengen[k].length >= 6);
+    const starr = oft.filter((k) => new Set(mengen[k]).size < 3);
+    if (!oft.length || starr.length) bad.push(`Antworten wechseln nicht: ${starr.slice(0, 2).join(', ')}`);
+    // am längsten nicht gezeigte Ziele zuerst
+    ['4a', '4b'].forEach((s) => {
+      let lesen = lesenAuf(s);
+      const gesehen = new Set();
+      const alleZ = new Set();
+      for (let i = 0; i < 3; i++) {
+        const now = T0 + i * 3600000;
+        const p = K.sitzungsplan({ lesen, kasten: {}, now, tag: K.tagVon(now), schreiber: 'X' }, { rnd: K.rng(i + 1), stufe: s });
+        const e = p.eintraege.filter((x) => x.pruef);
+        e.forEach((x) => gesehen.add(x.aufgabe.ziel.key));
+        lesen = buche(lesen, s, e.map((x) => Object.assign(mkR(x.aufgabe.ziel.key, false), { pruef: true })), i).lesen;
+      }
+      D.STUFEN_INFO[s].items.silben.forEach((k) => alleZ.add(k));
+      const fehlt = [...alleZ].filter((k) => !gesehen.has(k));
+      if (s === '4a' && fehlt.length > alleZ.size * 0.2) bad.push(`${s}: nach drei Sitzungen fehlen ${fehlt.length} von ${alleZ.size} Silben`);
+    });
+    add('Abwechslung: nie zweimal dieselbe Aufgabe in einer Sitzung (Übung, Ziel, Antworten), Antwortmengen wechseln, lange nicht gezeigte Ziele zuerst', bad, `${alle} Prüfaufgaben der Stufen 3 bis 4b`);
+  }
+
+  /* W9: Stand für den Elternbereich */
+  {
+    const bad = [];
+    const t = (l, s) => K.elternText(K.elternStand(l, T0 + 40 * 3600000, '4b'));
+    const leer = t(lesenAuf('2'));
+    if (leer.zeilen.join(' ') !== D.treppe.stand.keine || leer.rat) bad.push('leer: ' + JSON.stringify(leer));
+    const l = folge('2', [[16, [1, 2, 3]], [16, [4]]]);
+    const x = t(l).zeilen[0];
+    // 4 Fehler in 32: keiner der beiden Wege reicht, der Satz nennt beide (Schnellwegfenster: ganze Sitzungen, hier 32)
+    if (x !== D.treppe.stand.stand.replace('{n}', '32').replace('{k}', '28').replace('{f}', '56').replace('{e}', '5').replace('{s}', '32').replace('{se}', '1')) bad.push('Standzeile: ' + x);
+    const lang = folge('2', Array.from({ length: A.ratNachSitzungen }, () => [8, 3]));
+    if (!t(lang).rat) bad.push('nach zehn Sitzungen ohne Aufstieg fehlt der Rat');
+    if (t(folge('2', Array.from({ length: A.ratNachSitzungen - 1 }, () => [8, 3]))).rat) bad.push('Rat zu früh');
+    if (!K.hinweise(lang, T0 + 40 * 3600000, '4b').some((h) => h.art === 'eltern')) bad.push('Hinweis „eltern“ fehlt');
+    if (/\{|\}/.test(JSON.stringify([t(lang), t(l), t(folge('3', [[20, 0]]))].map((y) => [y.zeilen, y.rat])).replace(/^\[|\]$/g, '').replace(/"zeilen"|"rat"/g, ''))) bad.push('unersetzte Platzhalter');
+    add('Stand für Eltern: Zahl der ersten Antworten, richtige, erlaubte Fehler; Rat zum Selbst-Zuhören erst nach zehn Sitzungen ohne Aufstieg', bad);
+  }
 }
 
 /* ------------------------------------------------------------------ Eigenschaften */
 function run(opts) {
   const o = Object.assign({ n: 10000, seeds: [101, 2027, 777777], kurz: false }, opts || {});
-  const { D, K, KG, KR } = laden(o.kern);
+  const { D, K, KG } = laden(o.kern);
   const H = D.helfer;
   const out = [];
   const add = (name, bad, extra) => out.push({ name: 'Lese-Treppe Kern: ' + name + (extra ? ' (' + extra + ')' : ''), ok: !bad.length, reason: bad.slice(0, 4).join(' | ') + (bad.length > 4 ? ` … (${bad.length})` : '') });
   // Neue Vorgabe „nur Großbuchstaben“: diese Eigenschaften laufen mit dem Kern ohne Schrift-Vorgabe (KG); o.nurGross: nur sie (Gegenproben mit veränderten Kernen)
-  if (!o.nurTempo) { try { grossEigenschaften(KG, D, o, add); } catch (e) { add('Nur Großbuchstaben: die Eigenschaften laufen durch (Fehler: ' + e.message + ')', [e.message]); } }
+  if (!o.nurAufstieg) { try { grossEigenschaften(KG, D, o, add); } catch (e) { add('Nur Großbuchstaben: die Eigenschaften laufen durch (Fehler: ' + e.message + ')', [e.message]); } }
   if (o.nurGross) return out;
-  // Lerntempo: diese Eigenschaften laufen mit dem Kern ohne Tempo-Vorgabe (KR, Standard „langsam“); o.nurTempo: nur sie (Gegenproben mit alten oder veränderten Kernen)
-  try { tempoEigenschaften(KR, D, o, add); } catch (e) { add('Lerntempo: die Eigenschaften laufen durch (Fehler: ' + e.message + ')', [e.message]); }
-  if (o.nurTempo) return out;
+  try { aufstiegEigenschaften(KG, D, o, add); } catch (e) { add('Aufstieg nach Können: die Eigenschaften laufen durch (Fehler: ' + e.message + ')', [e.stack]); }
+  if (o.nurAufstieg) return out;
   const UE = {};
   ST.forEach((s) => {
     const info = D.STUFEN_INFO[s];
@@ -1062,7 +900,7 @@ function run(opts) {
     allItems.forEach((it) => { if (r() < 0.35) k[it.key] = { b: Math.floor(r() * 6), d: now - Math.floor(r() * 10) * DAY, n: 1 + Math.floor(r() * 5), w: 0, t: now - 5 * DAY, u: '2020-01-01' }; });
     return k;
   };
-  const badPlan = { modell2: [], dopp: [], pruef: [], lese: [], laenge: [], frueh: [], neu: [], gebaut: [], quatschJN: [], quote: [], ersteAufgabe: [], dauer: [], z: [], clip: [], neuAlle: [], aufw: [], klein: [] };
+  const badPlan = { modell2: [], dopp: [], pruef: [], lese: [], laenge: [], frueh: [], neu: [], gebaut: [], quatschJN: [], quote: [], ersteAufgabe: [], dauer: [], clip: [], neuAlle: [], aufw: [], klein: [] };
   const SWD = D.SCHWELLEN;
   const NPL = o.kurz ? 40 : 120;
   const geplant = {};
@@ -1075,8 +913,6 @@ function run(opts) {
       const leer = i % 3 === 0;
       const kasten = leer ? {} : zufallsKasten(rS, now);
       const gb = '10';
-      const z = i % 5 === 4 ? 1 + (i % 2) : 0;
-      if (z) lesen.teilung = { [s]: { z, tag: '1970-01-01' } };
       const plan = K.sitzungsplan({ lesen, kasten, now, tag: K.tagVon(now), schreiber: 'X' }, { rnd: rS, gebautBis: gb });
       (geplant[s] = geplant[s] || []).push(plan);
       const E = plan.eintraege;
@@ -1101,15 +937,13 @@ function run(opts) {
         // Stufe 2: ein führendes Modell (Ü3) vor der ersten Ü4-Prüfaufgabe, nie mehr als vier Prüfaufgaben ohne Modell dazwischen, kein einförmiger Block
         const ersteP = E.findIndex((e) => e.pruef), ersteN = E.findIndex((e) => e.phase === 'neues');
         if (!(ersteN >= 0 && ersteN < ersteP && E[ersteN].uebung === 'U3' && E[ersteN].rolle === 'modell' && E[ersteN].fuehrend)) badPlan.modell2.push(`#${i}: kein führendes Ü3-Modell vor der ersten Prüfaufgabe`);
-        // Teilmenge T1 (nur ma mo, die sich abwechseln): ein eingeflochtenes Modell glich immer einer Nachbar-Prüfaufgabe und läge außerhalb von T1 –
-        // dort bleibt nur das führende Modell (die Stufe ist bewusst schmal, 4.4/4.7). Ab T2 und ohne Teilung gilt der Wechsel.
         let lauf = 0, maxLauf = 0;
         E.slice(ersteP, letztePruef + 1).forEach((e) => { if (e.pruef) { lauf++; maxLauf = Math.max(maxLauf, lauf); } else if (e.uebung === 'U3') lauf = 0; });
-        if (z !== 1 && maxLauf > 4) badPlan.modell2.push(`#${i}: ${maxLauf} Prüfaufgaben ohne Modell dazwischen`);
+        if (maxLauf > 4) badPlan.modell2.push(`#${i}: ${maxLauf} Prüfaufgaben ohne Modell dazwischen`);
         const m = E.filter((e) => e.phase === 'neues' && e.uebung === 'U3').length, p4 = E.filter((e) => e.pruef).length;
-        if ((z !== 1 && m < 3) || p4 < 12) badPlan.modell2.push(`#${i}: ${m} Ü3-Modelle, ${p4} Prüfaufgaben`);
+        if (m < 3 || p4 < 12) badPlan.modell2.push(`#${i}: ${m} Ü3-Modelle, ${p4} Prüfaufgaben`);
         const zahl = E.filter((e) => e.phase === 'neues').length;
-        if (z !== 1 && p4 / zahl > 0.85) badPlan.modell2.push(`#${i}: ${p4} von ${zahl} Aufgaben in „Neues“ sind Ü4`);
+        if (p4 / zahl > 0.85) badPlan.modell2.push(`#${i}: ${p4} von ${zahl} Aufgaben in „Neues“ sind Ü4`);
         // das Modell ist nie dasselbe Item wie die Prüfaufgabe direkt davor oder danach
         E.forEach((e, j) => { if (e.eingeflochten && ((E[j - 1] && E[j - 1].aufgabe.ziel.key === e.aufgabe.ziel.key) || (E[j + 1] && E[j + 1].aufgabe.ziel.key === e.aufgabe.ziel.key))) badPlan.modell2.push(`#${i}: Modell gleich dem Nachbarn`); });
       }
@@ -1119,16 +953,7 @@ function run(opts) {
         if (D.STUFEN_INFO[s].pruef.indexOf(a.uebung) < 0 && !a.ersatzLese) badPlan.pruef.push(`${s}#${i}: ${a.uebung} ist keine Prüfaufgabe der Stufe`);
         if (['U3', 'U10', 'U11', 'U8', 'U1', 'U7'].indexOf(a.uebung) >= 0) badPlan.pruef.push(`${s}#${i}: ${a.uebung} darf nie Prüfaufgabe sein`);
         if (D.quatschsaetze.some((q) => q.text === a.ziel.text)) badPlan.quatschJN.push(`${s}#${i}: ${a.ziel.text}`);
-        if (z) {
-          const T = new Set(D.T1T2Keys[s]['T' + z]);
-          if (!T.has(a.ziel.key)) badPlan.z.push(`${s}#${i}: ${a.ziel.key} nicht in T${z}`);
-        }
       });
-      // bei Stufenteilung stammen ALLE Ziele der Phase „Neues“ (auch eingeflochtene Modelle, Ü3/Ü10 danach) aus T1 bzw. T2 – die Stufe wird schmaler (4.4, 4.7)
-      if (z) {
-        const T = new Set(D.T1T2Keys[s]['T' + z]);
-        E.forEach((e) => { if (e.phase === 'neues' && !e.pruef && !T.has(e.aufgabe.ziel.key)) badPlan.z.push(`${s}#${i}: ${e.uebung} ${e.aufgabe.ziel.key} (${e.rolle}) in „Neues“ nicht in T${z}`); });
-      }
       // Aufgaben ohne Wertung dürfen nicht als Prüfaufgabe markiert sein (Aufwärmen, Ausklang)
       E.filter((e) => e.phase !== 'neues').forEach((e) => { if (e.pruef) badPlan.pruef.push(`${s}#${i}: ${e.phase} als Prüfaufgabe`); });
       // höchstens zwei neue Elemente (Grapheme) je Sitzung: Prüfaufgaben zeigen nur bekannte oder die ≤ 2 neuen Grapheme
@@ -1142,12 +967,12 @@ function run(opts) {
         const g = graphemeVon(it);
         g.forEach((x) => { if (vor.indexOf(x) < 0 && !gesehen.has(x)) gen.add(x); });
       });
-      if (gen.size > 2 && !z) badPlan.neu.push(`${s}#${i}: Prüfaufgaben mit ${gen.size} ungesehenen Graphemen (${[...gen].join('')})`);
+      if (gen.size > 2) badPlan.neu.push(`${s}#${i}: Prüfaufgaben mit ${gen.size} ungesehenen Graphemen (${[...gen].join('')})`);
       // höchstens zwei neue Elemente je Sitzung gilt für ALLE Einträge des Plans (Aufwärmen, Neues, Ausklang), der Laut-Roboter (Ü11) ist ausgenommen
       {
         const genAlle = new Set();
         E.filter((e) => e.uebung !== 'U11').forEach((e) => graphemeVon(H.item(e.aufgabe.ziel.key)).forEach((x) => { if (vor.indexOf(x) < 0 && !gesehen.has(x)) genAlle.add(x); }));
-        if (genAlle.size > 2 && !z) badPlan.neuAlle.push(`${s}#${i}: Plan mit ${genAlle.size} ungesehenen Graphemen (${[...genAlle].join(' ')}), ${E.filter((e) => e.phase === 'ausklang').map((e) => e.aufgabe.ziel.text).join('/')} im Ausklang`);
+        if (genAlle.size > 2) badPlan.neuAlle.push(`${s}#${i}: Plan mit ${genAlle.size} ungesehenen Graphemen (${[...genAlle].join(' ')}), ${E.filter((e) => e.phase === 'ausklang').map((e) => e.aufgabe.ziel.text).join('/')} im Ausklang`);
       }
       // Aufnahme-Pflicht (nur Stufen bis K.CLIP_PFLICHT_BIS): außer im Tandem hat jedes Ziel und jede Hör-Antwort eine Aufnahme
       if (si(s) <= si(K.GEBAUT_BIS)) {
@@ -1177,7 +1002,6 @@ function run(opts) {
   add('Sitzungsplan: Prüfaufgaben stehen vor allen zusätzlichen Ü3-, Ü10- und Ü8-Aufgaben der Phase „Neues“ (Ausnahme: das bewusste Modell der Stufe 2); Ausklang und Prüfaufgaben innerhalb der Grenze', badPlan.frueh);
   add('Stufe 2: führendes Ü3-Modell vor der ersten Ü4-Prüfaufgabe, höchstens vier Prüfaufgaben am Stück, mindestens drei Modelle bei zwölf Prüfaufgaben, Ü4 unter 85 % der Phase „Neues“', badPlan.modell2);
   add('Sitzungsplan: höchstens zwei neue Elemente (Grapheme) je Sitzung', badPlan.neu);
-  add('Sitzungsplan: bei Stufenteilung nur Ziele aus T1 bzw. T2 (Prüfaufgaben und alle Aufgaben der Phase „Neues“)', badPlan.z);
   add('Sitzungsplan: höchstens zwei neue Elemente je Sitzung für ALLE Einträge (auch Aufwärmen und Ausklang; Laut-Roboter ausgenommen)', badPlan.neuAlle);
   add('Aufnahme-Pflicht: jedes Ziel (außer Tandem) und jede Hör-Antwort jeder geplanten Aufgabe hat allein eine Aufnahme (Stufen bis ' + K.GEBAUT_BIS + ')', badPlan.clip);
   add('Aufwärmen: höchstens zwei Minuten (geschätzt, ohne die reservierten Kleinschrift-Aufgaben); solange klein fehlt, mindestens fünf Ü2 mit Kleinbuchstaben, nie dasselbe Graphem direkt hintereinander', badPlan.aufw.concat(badPlan.klein));
@@ -1233,19 +1057,23 @@ function run(opts) {
       }
     });
     add('Tandem-Sitzung: 15 Items, mindestens 12 aus der aktuellen Stufe, keine Auswahlaufgaben, nichts doppelt hintereinander', bad);
-    // Tandem-Wertung: 15 Items, 14 „gelesen“, eines „mit Hilfe“ → Wertung aus dem Tandem; „noch nicht“ gibt eine Zwillingsaufgabe
+    // Tandem-Belege: 15 Items, 14 „gelesen“, eines „mit Hilfe“ → 15 Belege, 14 richtig (mit Buchstaben); „noch nicht“ gibt eine Zwillingsaufgabe
     const bad2 = [];
     const lesen = K.leerLesen(); lesen.check = { maxStart: '4a', start: '4a', t: 1 };
     const t = K.tandemPlan({ lesen, kasten: {}, now: 1.75e12 }, { rnd: K.rng(3) });
     const erg = t.items.map((x, i) => K.bewerteTandem(x.item, i === 3 ? 'mitHilfe' : 'gelesen', { pruef: x.aktuelleStufe }));
-    const v = K.verbuche(lesen, { stufe: '4a', tag: '2026-09-01', now: Date.parse('2026-09-01T12:00:00'), schreiber: 'X', ergebnisse: erg, vollstaendig: true }, {});
-    const z = v.lesen.nachweis['4a']['2026-09-01'].X;
-    if (z.tn !== 15 || z.tok !== 14 || z.w !== 1 || z.wt !== 1 || z.n !== 0) bad2.push('Tandem-Zahlen oder -Wertung: ' + JSON.stringify(z));
+    const aktuell = t.items.filter((x) => x.aktuelleStufe).length;
+    const buche = (e) => K.verbuche(lesen, { stufe: '4a', tag: '2026-09-01', now: Date.parse('2026-09-01T12:00:00'), schreiber: 'X', ergebnisse: e, vollstaendig: true }, {}).lesen;
+    const v = buche(erg);
+    const z = v.nachweis['4a']['2026-09-01'].X;
+    const b = K.belege(v, '4a')[0] || { n: 0, ok: 0, g: {} };
+    const richtig = erg.filter((r) => r.pruef && r.ohneHilfe).length;
+    if (z.tn !== aktuell || z.tok !== richtig || z.n !== 0 || b.n !== aktuell || b.ok !== richtig || !Object.keys(b.g).length) bad2.push('Tandem-Zahlen oder -Belege: ' + JSON.stringify([z.tn, z.tok, b.n, b.ok]));
     const erg2 = t.items.map((x, i) => K.bewerteTandem(x.item, i < 4 ? 'nochNicht' : 'gelesen', { pruef: x.aktuelleStufe }));
-    const v2 = K.verbuche(lesen, { stufe: '4a', tag: '2026-09-01', now: Date.parse('2026-09-01T12:00:00'), schreiber: 'X', ergebnisse: erg2, vollstaendig: true }, {});
-    if (v2.lesen.nachweis['4a']['2026-09-01'].X.w) bad2.push('Tandem mit 4 × „noch nicht“ ergibt eine Wertung');
+    const b2 = K.belege(buche(erg2), '4a')[0];
+    if (b2.n - b2.ok !== erg2.slice(0, 4).filter((r) => r.pruef).length) bad2.push('„noch nicht“ zählt nicht als Fehler');
     if (!erg2[0].zwilling || erg2[0].kasten !== 'falsch') bad2.push('„noch nicht“: Zwilling und Fach 0 fehlen');
-    add('Tandem: 15 Urteile → tn/tok, Wertung aus dem Tandem (wt), „noch nicht“ gibt Zwillingsaufgabe und Fach 0', bad2);
+    add('Tandem: die Urteile über Items der Stufe sind Belege (mit Buchstaben, tn/tok), „noch nicht“ ist ein Fehler und gibt Zwillingsaufgabe und Fach 0', bad2);
     // Aufwärm- und Auffrischkarten anderer Stufen zählen nicht als Prüfaufgaben (4.7): bei fälligen Karten früherer Stufen im Karteikasten hat nur ein Item aus dem
     // Material der Stufe (D.STUFEN_INFO[stufe].items, unabhängig vom Kern gelesen) das Kennzeichen `aktuelleStufe`
     {
@@ -1318,9 +1146,9 @@ function run(opts) {
     [3, 4].forEach((a) => { for (let n = 10; n <= 60; n++) { const p = K.ratenWahrscheinlichkeit(n, 1 / a); if (p > maxP && a === 3) maxP = p; if (p >= 0.0005) bad.push(`${a} Antworten, n=${n}: ${(p * 100).toFixed(4)} %`); } });
     // unabhängige Kontrolle der Rechnung für n = 10: 9 oder 10 von 10 bei 1/3
     const ref = (n, p, q) => { let s = 0; const c = (nn, k) => { let r = 1; for (let i = 1; i <= k; i++) r = (r * (nn - k + i)) / i; return r; }; for (let k = Math.ceil(q * n - 1e-9); k <= n; k++) s += c(n, k) * Math.pow(p, k) * Math.pow(1 - p, n - k); return s; };
-    if (Math.abs(K.ratenWahrscheinlichkeit(10, 1 / 3) - ref(10, 1 / 3, 0.9)) > 1e-12) bad.push('Rechnung weicht von der Kontrolle ab');
-    if (Math.abs(K.ratenWahrscheinlichkeit(10, 1 / 3) - 21 / 59049) > 1e-12) bad.push('9 von 10 bei drei Antworten muss 21/3^10 sein');
-    if (Math.abs(K.ratenWahrscheinlichkeit(10, 1 / 4) - 31 / 1048576) > 1e-12) bad.push('9 von 10 bei vier Antworten muss 31/4^10 sein');
+    if (Math.abs(K.ratenWahrscheinlichkeit(10, 1 / 3) - ref(10, 1 / 3, 1 - D.SCHWELLEN.aufstieg.fehlerMax)) > 1e-12) bad.push('Rechnung weicht von der Kontrolle ab');
+    if (Math.abs(K.ratenWahrscheinlichkeit(10, 1 / 3, 0.9) - 21 / 59049) > 1e-12) bad.push('9 von 10 bei drei Antworten muss 21/3^10 sein');
+    if (Math.abs(K.ratenWahrscheinlichkeit(10, 1 / 4, 0.9) - 31 / 1048576) > 1e-12) bad.push('9 von 10 bei vier Antworten muss 31/4^10 sein');
     add('Raten: Wahrscheinlichkeit einer Wertung je Auswertung exakt berechnet und unter 0,05 % (3 und 4 Antworten, n = 10 bis 60)', bad, `drei Antworten höchstens ${(maxP * 100).toFixed(4)} %, für zwei Tage ${(maxP * maxP).toExponential(1)}`);
   }
   /* A2: Zufallskind steigt nie auf */
@@ -1334,11 +1162,11 @@ function run(opts) {
           // ohne Ratemuster-Erkennung: reine Wahrscheinlichkeitsrechnung (langsames Raten, 6 s je Antwort)
           const sim = simuliere(K, D, { kind: { guess: true, sekGuess: 6, sek: 6, p: 0 }, tage, seed: seed + k * 13, lesen: l, stufe: s, rateErkennung: false });
           if (sim.ereignisse.some((e) => e.art === 'aufstieg')) bad.push(`${s}/${seed}: Aufstieg durch Raten`);
-          info.push(sim.ereignisse.filter((e) => e.art === 'wertung').length);
+          info.push(sim.sitzungen);
         }
       });
     });
-    add('Raten führt nie zum Aufstieg: Zufallskinder (kein Ratemuster-Schutz, 6 s je Antwort) steigen in keiner der Stufen 1 bis 4b auf', bad, `${info.length} Simulationen, ${info.reduce((a, b) => a + b, 0)} Wertungen durch Zufall`);
+    add('Raten führt nie zum Aufstieg: Zufallskinder (kein Ratemuster-Schutz, 6 s je Antwort) steigen in keiner der Stufen 1 bis 4b auf', bad, `${info.length} Simulationen, ${info.reduce((a, b) => a + b, 0)} Sitzungen`);
   }
   /* A3: Ratemuster R: schnelle Zufallsantworten werden erkannt und zählen nie */
   {
@@ -1347,8 +1175,8 @@ function run(opts) {
       const l = K.leerLesen(); l.check = { maxStart: s, start: s, t: 1 };
       const sim = simuliere(K, D, { kind: { guess: true, sekGuess: 1, sek: 1, p: 0 }, tage: 12, seed: 5, lesen: l, stufe: s });
       if (sim.ratesitz < sim.sitzungen * 0.9) bad.push(`${s}: nur ${sim.ratesitz} von ${sim.sitzungen} Ratesitzungen erkannt`);
-      const nw = (sim.lesen.nachweis[s] || {});
-      Object.keys(nw).forEach((tag) => Object.keys(nw[tag]).forEach((w) => { const z = nw[tag][w]; if (z.w) bad.push(`${s} ${tag}: Wertung durch Ratesitzung`); }));
+      // die ersten Antworten zählen auch in Ratesitzungen (Fehler gehen nie verloren)
+      if (sim.ratesitz && !K.belege(sim.lesen, s).length) bad.push(`${s}: Belege der Ratesitzungen verloren`);
       if (sim.ereignisse.some((e) => e.art === 'aufstieg')) bad.push(`${s}: Aufstieg durch Ratesitzungen`);
     });
     // ehrliche Kinder (95 %, 4 bis 40 s) lösen nie Ratemuster aus
@@ -1357,7 +1185,7 @@ function run(opts) {
       const sim = simuliere(K, D, { kind: { p: 0.95, sek: 5 }, tage: o.kurz ? 6 : 20, seed: 6, lesen: l, stufe: s, rateErkennung: true });
       if (sim.ratesitz) fp.push(`${s}: ${sim.ratesitz} von ${sim.sitzungen}`);
     });
-    add('Ratemuster R: drei falsche Antworten unter 2 s je Aufgabe werden erkannt, die Sitzung zählt nie; ehrliche Kinder lösen kein R aus', bad.concat(fp));
+    add('Ratemuster R: drei falsche Antworten unter 2 s je Aufgabe werden erkannt, die Belege zählen trotzdem und führen nie zum Aufstieg; ehrliche Kinder lösen kein R aus', bad.concat(fp));
     // feste Fälle der Erkennung
     const mk = (richtig, sek, pos) => ({ auswahl: true, tandem: false, erstRichtig: richtig, sek, position: pos });
     const feste = [];
@@ -1388,130 +1216,30 @@ function run(opts) {
       if (sim.ereignisse.some((e) => e.art === 'aufstieg')) bad2.push(`${seed}/${s}: 60-%-Kind steigt auf`);
     }));
     add('Ein Kind mit 60 % richtig steigt in 60 Tagen nicht auf (Stufen 3 bis 4b)', bad2);
-    // langsames Kind: 40 s je Prüfaufgabe, zwei Sitzungen am Tag, 98 %: an jedem Tag kommen mit den Sitzungen mindestens 10 Prüfaufgaben zusammen
-    // (die Zeitgrenze von 10 Minuten verhindert die Wertung nicht) und binnen 8 Tagen gibt es mindestens eine Wertung
+    // langsames Kind: 40 s je Prüfaufgabe, 98 %: die Zeitgrenze verhindert den Aufstieg nicht (jede erste Antwort zählt, auch in gekürzten Sitzungen)
     const bad3 = [];
     ['2', '3', '4a', '4b'].forEach((s) => o.seeds.forEach((seed) => {
       const l = K.leerLesen(); l.check = { maxStart: s, start: s, t: 1 };
-      const sim = simuliere(K, D, { kind: { p: 0.98, sek: 40, sekLeicht: 20 }, tage: 8, seed, lesen: l, stufe: s });
-      const nw = sim.lesen.nachweis[s] || {};
-      const tage = Object.keys(nw).sort();
-      const zuWenig = tage.filter((t) => nw[t].X.n < 10);
-      if (zuWenig.length > 1) bad3.push(`${s}/${seed}: an ${zuWenig.length} Tagen weniger als 10 Prüfaufgaben`);
-      if (!tage.some((t) => nw[t].X.w) && !sim.ereignisse.some((e) => e.art === 'aufstieg')) bad3.push(`${s}/${seed}: in 8 Tagen keine Wertung`);
+      const sim = simuliere(K, D, { kind: { p: 0.98, sek: 40, sekLeicht: 20 }, tage: 8, seed, lesen: l, stufe: s, stopp: (lesen) => !!lesen.sicher[s] });
+      if (!sim.lesen.sicher[s]) bad3.push(`${s}/${seed}: in 8 Tagen kein Aufstieg`);
+      const liste = K.belege(sim.lesen, s);
+      if (liste.filter((x) => x.n < 8).length > 1) bad3.push(`${s}/${seed}: Sitzungen mit weniger als 8 Belegen`);
     }));
-    add('Langsames Kind (40 s je Prüfaufgabe, zwei Sitzungen am Tag, 98 %) erreicht je Tag mindestens 10 Prüfaufgaben und binnen 8 Tagen eine Wertung', bad3);
+    add('Langsames Kind (40 s je Prüfaufgabe, 98 %) bekommt je Sitzung mindestens 8 Belege und steigt binnen 8 Tagen auf', bad3);
   }
-  /* A5: Ein Tag allein genügt nie; Wertung je Tag und Schreiber; 60 % Leseaufgaben; Ratesitzung */
+  /* A6: keine Stufenteilung mehr; ein gespeicherter Zustand früherer Fassungen verengt nichts */
   {
     const bad = [];
-    ['1', '2', '3', '4a'].forEach((s) => {
+    ['3', '4a'].forEach((s) => o.seeds.forEach((seed) => {
       const l = K.leerLesen(); l.check = { maxStart: s, start: s, t: 1 };
-      const sim = simuliere(K, D, { kind: { p: 1, sek: 5 }, tage: 1, seed: 3, lesen: l, stufe: s });
-      if (sim.lesen.sicher[s]) bad.push(`${s}: Aufstieg nach einem Tag`);
-      if (K.tageMitWertung(sim.lesen, s).length > 1) bad.push(`${s}: mehr als ein Tag mit Wertung an einem Tag`);
-    });
-    add('Ein Tag allein genügt nie für den Aufstieg (auch bei 100 % und zwei Sitzungen)', bad);
-    // feste Fälle der Wertung
-    const W = K.wertungErreicht;
-    const f = [];
-    const z = (n, ok, nl, tn, tok) => ({ n, ok, nl, tn: tn || 0, tok: tok || 0 });
-    if (!W('3', z(10, 9, 6)).allein) f.push('9 von 10 mit 6 Leseaufgaben muss gelten');
-    if (W('3', z(10, 8, 10)).allein) f.push('8 von 10 darf nicht gelten');
-    if (W('3', z(9, 9, 9)).allein) f.push('9 von 9 (weniger als 10 Prüfaufgaben) darf nicht gelten');
-    if (W('3', z(10, 10, 5)).allein) f.push('ab Stufe 3 keine Wertung mit weniger als 60 % Leseaufgaben');
-    if (!W('2', z(10, 9, 0)).allein) f.push('Stufe 2 braucht keine Leseaufgaben');
-    if (W('3', z(100, 89, 100)).allein || !W('3', z(100, 90, 100)).allein) f.push('Schwelle 90 % bei 100');
-    if (!W('10', z(10, 8, 10)).allein) f.push('Stufe 10: 80 %');
-    if (!W('3', z(0, 0, 0, 10, 9)).tandem || W('3', z(0, 0, 0, 10, 8)).tandem || W('3', z(0, 0, 0, 9, 9)).tandem) f.push('Tandem: mindestens 10 Items, 90 % gelesen');
-    if (W('9', z(0, 0, 0, 15, 15)).tandem || !W('9', z(0, 0, 0, 20, 18)).tandem) f.push('Stufe 9 im Tandem: mindestens 20 Wörter');
-    add('Wertungsbedingung nach 4.7 an festen Fällen (10 Prüfaufgaben, 90 %, 60 % Leseaufgaben, Stufe 10 mit 80 %, Tandem)', f);
-    // je Tag und Schreiber, keine Mischung: X 5/5, Y 5/5 am selben Tag → keine Wertung; X 9 von 9 und Y 3 von 10 → keine
-    const kasten = {};
-    const mkErg = (n, ok, lese) => { const e = []; for (let i = 0; i < n; i++) e.push({ key: 's:ma', pruef: true, lese: !!lese, ohneHilfe: i < ok, auswahl: true, erstRichtig: i < ok, sek: 8, position: i % 3, tandem: false, fehler: null }); return e; };
-    let lesen = K.leerLesen();
-    const buche = (sch, tag, n, ok, volle) => { const v = K.verbuche(lesen, { stufe: '3', tag, now: Date.parse(tag + 'T12:00:00'), schreiber: sch, ergebnisse: mkErg(n, ok, true), vollstaendig: volle === true }, kasten); lesen = v.lesen; return v.ereignisse; };
-    const f2 = [];
-    buche('X', '2026-03-01', 5, 5); buche('Y', '2026-03-01', 5, 5);
-    if (K.tageMitWertung(lesen, '3').length) f2.push('Zahlen zweier Schreiber wurden zusammengezählt');
-    buche('X', '2026-03-02', 9, 9); buche('Y', '2026-03-02', 10, 3);
-    if (K.tageMitWertung(lesen, '3').length) f2.push('9 von 9 auf X und 3 von 10 auf Y ergibt eine Wertung');
-    buche('X', '2026-03-03', 10, 9);
-    if (K.tageMitWertung(lesen, '3').join() !== '2026-03-03') f2.push('10 mit 9 richtig eines Schreibers ergibt keine Wertung');
-    buche('X', '2026-03-03', 2, 0);
-    if (K.tageMitWertung(lesen, '3').join() !== '2026-03-03') f2.push('eine spätere schwache Sitzung nimmt die Wertung des Tages zurück');
-    // Zusammenzählen der Sitzungen eines Schreibers an einem Tag: 6 + 5 = 11 Prüfaufgaben
-    buche('X', '2026-03-04', 6, 6); const ev = buche('X', '2026-03-04', 5, 5);
-    if (!ev.some((e) => e.art === 'wertung')) f2.push('zwei Sitzungen eines Tages (6 + 5 Prüfaufgaben) ergeben keine Wertung');
-    // Ratesitzung entwertet keine andere und geht nicht in die Tageszahlen ein
-    const vor = JSON.stringify(lesen.nachweis['3']['2026-03-03']);
-    const rate = K.verbuche(lesen, { stufe: '3', tag: '2026-03-03', now: 1, schreiber: 'X', ergebnisse: mkErg(10, 0, true), vollstaendig: true, ratemuster: true }, kasten);
-    const nz = rate.lesen.nachweis['3']['2026-03-03'].X;
-    const alt = JSON.parse(vor).X;
-    if (nz.n !== alt.n || nz.ok !== alt.ok || nz.s !== alt.s || nz.rs !== alt.rs + 1 || nz.w !== 1) f2.push('Ratesitzung verändert die Tageszahlen oder nimmt die Wertung zurück');
-    add('Wertung je Tag und Schreiber: keine Mischung verschiedener Schreiber, Sitzungen desselben Schreibers zählen zusammen, Wertung bleibt bestehen, Ratesitzung erhöht nur rs', f2);
-  }
-  /* A6: Teilung */
-  {
-    const bad = [];
-    ['3', '4a', '5a', '6', '7a'].forEach((s) => o.seeds.forEach((seed) => {
-      const l = K.leerLesen(); l.check = { maxStart: s, start: s, t: 1 };
-      const zust = [];
-      const sim = simuliere(K, D, {
-        kind: { p: 0.55, sek: 8 }, tage: 50, seed, lesen: l, stufe: s, gebautBis: '10',
-        stopp: (lesen, ev, plan) => { zust.push({ z: K.teilungsZustand(lesen, s), ev, plan, lesen: JSON.parse(JSON.stringify(lesen)) }); return false; },
-      });
-      let zMax = 0, sitzOhne = 0, teilungSeen = false;
-      zust.forEach((st, i) => {
-        if (st.z < zMax) bad.push(`${s}/${seed}: Teilungszustand sinkt`);
-        zMax = Math.max(zMax, st.z);
-        const t = st.ev.find((e) => e.art === 'teilung');
-        if (t) {
-          teilungSeen = true;
-          const n = K.sitzungenOhneWertung(st.lesen, s);
-          const vorher = i > 0 ? K.sitzungenOhneWertung(zust[i - 1].lesen, s) : 0;
-          if (n < 3 || vorher >= 3) bad.push(`${s}/${seed}: Teilung bei ${n} Sitzungen (vorher ${vorher}) statt genau nach der dritten`);
-        }
-        if (st.z === 1 || st.z === 2) {
-          // der Plan, der in diesem Zustand gespielt wurde, kam aus T1/T2 (der Plan dieser Sitzung wurde mit dem Zustand DAVOR gebaut)
-        }
-      });
-      if (!teilungSeen) bad.push(`${s}/${seed}: keine Teilung in 50 Tagen mit 55 %`);
-      // Teilung höchstens einmal; Tage auf einer Teilmenge zählen nicht als Wertung
-      const tl = zust.filter((x) => x.ev.some((e) => e.art === 'teilung')).length;
-      if (tl > 1) bad.push(`${s}/${seed}: ${tl} Teilungen`);
-      const nw = sim.lesen.nachweis[s] || {};
-      const zTag = sim.lesen.teilung[s];
-      void nw; void zTag;
+      const sim = simuliere(K, D, { kind: { p: 0.55, sek: 8 }, tage: 20, seed, lesen: l, stufe: s });
+      if (sim.ereignisse.some((e) => e.art === 'teilung') || Object.keys(sim.lesen.teilung).length || sim.lesen.sicher[s]) bad.push(`${s}/${seed}: Teilung oder Aufstieg bei 55 %`);
+      const alt = K.leerLesen(); alt.check = l.check; alt.teilung = { [s]: { z: 1, tag: '1970-01-01' } };
+      const p = (x) => JSON.stringify(K.sitzungsplan({ lesen: x, kasten: {}, now: 1.75e12, tag: '2026-01-01', schreiber: 'X' }, { rnd: K.rng(seed) }).eintraege);
+      if (p(alt) !== p(l) || K.teilungsZustand(alt, s) !== 0) bad.push(`${s}/${seed}: gespeicherte Teilung wirkt noch`);
+      if (K.verbuche(alt, { stufe: s, tag: '2026-01-01', now: 1, schreiber: 'X', ergebnisse: [], vollstaendig: true }, {}).lesen.teilung[s].z !== 1) bad.push(`${s}/${seed}: alter Teilungszustand verloren`);
     }));
-    // Szenario: drei vollständige Sitzungen ohne Wertung → Zustand 1; dann zählen Tage auf der Teilmenge nicht als Wertung
-    let lesen = K.leerLesen();
-    const ke = {};
-    const mkErg = (n) => { const e = []; for (let i = 0; i < n; i++) e.push({ key: 's:ma', pruef: true, lese: true, ohneHilfe: true, auswahl: true, erstRichtig: true, sek: 8, position: i % 3, tandem: false, fehler: null }); return e; };
-    const buche = (t, n, uhr) => { const v = K.verbuche(lesen, { stufe: '3', tag: t, now: Date.parse(t + 'T' + (uhr || '12:00:00')), schreiber: 'X', ergebnisse: mkErg(n), vollstaendig: true }, ke); lesen = v.lesen; return v.ereignisse; };
-    buche('2026-04-01', 2); buche('2026-04-02', 2);
-    if (K.teilungsZustand(lesen, '3') !== 0) bad.push('Teilung schon nach zwei Sitzungen');
-    buche('2026-04-03', 2);
-    if (K.teilungsZustand(lesen, '3') !== 1) bad.push('nach drei vollständigen Sitzungen ohne Wertung nicht in Zustand 1');
-    buche('2026-04-04', 10);
-    if (K.teilungsZustand(lesen, '3') !== 2 || K.tageMitWertung(lesen, '3').length) bad.push('Tag auf T1: Zustand soll 2 werden, ohne Wertung');
-    buche('2026-04-05', 10);
-    if (K.teilungsZustand(lesen, '3') !== 3 || K.tageMitWertung(lesen, '3').length) bad.push('Tag auf T2: Zustand soll 3 werden, ohne Wertung');
-    buche('2026-04-05', 10, '15:00:00');
-    if (K.tageMitWertung(lesen, '3').length) bad.push('am Tag des Wechsels wurde noch gewertet');
-    buche('2026-04-06', 10);
-    if (K.tageMitWertung(lesen, '3').join() !== '2026-04-06') bad.push('ab Zustand 3 zählt der Tag nicht wieder: ' + K.tageMitWertung(lesen, '3').join());
-    buche('2026-04-07', 1);
-    if (K.teilungsZustand(lesen, '3') !== 3) bad.push('Zustand nach Teilung nicht 3');
-    // Wertungen der vollen Stufe aus der Zeit VOR der Teilung bleiben gültig
-    {
-      let l2 = K.leerLesen();
-      const b2 = (t, n, v) => { l2 = K.verbuche(l2, { stufe: '3', tag: t, now: Date.parse(t + 'T12:00:00'), schreiber: 'X', ergebnisse: mkErg(n), vollstaendig: v === true }, ke).lesen; };
-      b2('2026-05-01', 10); b2('2026-05-02', 2, true); b2('2026-05-03', 2, true); b2('2026-05-04', 2, true);
-      if (K.tageMitWertung(l2, '3').join() !== '2026-05-01') bad.push('frühere Wertung verloren');
-      if (K.sitzungenOhneWertung(l2, '3') !== 3) bad.push('Sitzungen ohne Wertung falsch gezählt: ' + K.sitzungenOhneWertung(l2, '3'));
-    }
-    add('Stufenteilung: genau nach drei vollständigen Sitzungen an Tagen ohne Wertung, Zustand sinkt nie, Teilmengen-Tage zählen nicht als Wertung, höchstens einmal je Stufe', bad);
+    add('Keine Stufenteilung: auch bei 55 % bleibt die Stufe ganz; gespeicherte Zustände früherer Fassungen bleiben erhalten, wirken aber nicht', bad);
   }
   /* A7: Karteikasten */
   {
@@ -1625,15 +1353,14 @@ function run(opts) {
       let v = K.verbuche(K.leerLesen(), { stufe: '3', tag: '2026-06-01', now: 5, schreiber: 'X', ergebnisse: Array.from({ length: 10 }, (_, i) => ({ key: 'g:m', pruef: false, kleinProbe: true, ohneHilfe: i < 8, tandem: false, fehler: null })), vollstaendig: true }, {});
       if (v.lesen.klein) bad.push('8 von 10 setzt klein');
     }
-    // Ma → ma: nach klein, am nächsten Tag mit Wertung
+    // Ma → ma: in einer SPÄTEREN Sitzung als klein, die fast fehlerfrei war (kein Kalendertag nötig)
     {
       let lesen = K.leerLesen(); lesen.klein = Date.parse('2026-06-01T10:00:00');
-      const ergebnis = (n) => Array.from({ length: n }, (_, i) => ({ key: 's:ma', pruef: true, lese: true, ohneHilfe: true, auswahl: true, erstRichtig: true, sek: 8, position: i % 3, tandem: false, fehler: null }));
-      const b = (tag) => K.verbuche(lesen, { stufe: '3', tag, now: Date.parse(tag + 'T12:00:00'), schreiber: 'X', ergebnisse: ergebnis(10), vollstaendig: true }, {});
-      let v = b('2026-06-01'); lesen = v.lesen;
-      if (lesen.kleinVoll) bad.push('Ma → ma schon am Tag der Kleinschrift');
-      v = b('2026-06-02'); lesen = v.lesen;
-      if (!lesen.kleinVoll) bad.push('Ma → ma folgt nicht nach dem ersten Tag mit Wertung');
+      const ergebnis = (n, ok) => Array.from({ length: n }, (_, i) => ({ key: 's:ma', pruef: true, lese: true, ohneHilfe: i < ok, auswahl: true, erstRichtig: i < ok, sek: 8, position: i % 3, tandem: false, fehler: null }));
+      const b = (uhr, ok) => K.verbuche(lesen, { stufe: '3', tag: '2026-06-01', now: Date.parse('2026-06-01T' + uhr + ':00:00'), schreiber: 'X', ergebnisse: ergebnis(10, ok), vollstaendig: true }, {});
+      if (b('09', 10).lesen.kleinVoll) bad.push('Ma → ma in einer Sitzung, die vor klein begann');
+      if (b('12', 8).lesen.kleinVoll) bad.push('Ma → ma nach 8 von 10');
+      if (!b('12', 10).lesen.kleinVoll) bad.push('Ma → ma folgt nicht nach der nächsten fehlerfreien Sitzung');
     }
     // Aufwärmen enthält Ü2 mit Kleinbuchstaben, solange klein fehlt
     {
@@ -1645,7 +1372,7 @@ function run(opts) {
       const p2 = K.sitzungsplan({ lesen, kasten: {}, now: 1.75e12, tag: '2026-06-01', schreiber: 'X' }, { rnd: K.rng(4) });
       if (p2.eintraege.some((e) => e.rolle === 'kleinProbe')) bad.push('Kleinbuchstaben-Aufgaben trotz klein');
     }
-    add('Schrift-Automatik: klein nach allen drei Kriterien (auch bei Einstieg per Lese-Check auf Stufe 2 oder 3), Ma → ma nach dem ersten Tag mit Wertung, Eltern-Einstellung', bad);
+    add('Schrift-Automatik: klein nach allen drei Kriterien (auch bei Einstieg per Lese-Check auf Stufe 2 oder 3), Ma → ma nach der nächsten fast fehlerfreien Sitzung, Eltern-Einstellung', bad);
   }
   /* A10: Teilmengen, Zusatz, Hinweise, Reinheit */
   {
@@ -1661,23 +1388,7 @@ function run(opts) {
     // deterministisch bei gleichem Startwert
     const p = () => JSON.stringify(K.sitzungsplan({ lesen: l, kasten, now: 1.75e12, tag: '2026-01-01', schreiber: 'X' }, { rnd: K.rng(77) }).eintraege.map((e) => [e.uebung, e.aufgabe.ziel.key, e.aufgabe.antworten && e.aufgabe.antworten.map((x) => x.text)]));
     if (p() !== p()) bad.push('nicht deterministisch');
-    // Zusatzbedingung Stufe 3: Kernsatz ab Fach 2
-    const ks = {};
-    D.STUFEN_INFO['3'].kernsatz.forEach((t) => { ks['s:' + t] = { b: 2 }; });
-    if (!K.zusatzBedingung('3', ks).ok) bad.push('Kernsatz ab Fach 2 reicht nicht');
-    ks['s:li'] = { b: 1 };
-    if (K.zusatzBedingung('3', ks).ok) bad.push('Kernsatz mit Fach 1 reicht');
-    const k4 = {}; D.STUFEN_INFO['4a'].items.silben.slice(0, 16).forEach((k) => { k4[k] = { b: 2 }; });
-    if (!K.zusatzBedingung('4a', k4).ok) bad.push('16 von 20 reichen nicht');
-    delete k4[Object.keys(k4)[0]];
-    if (K.zusatzBedingung('4a', k4).ok) bad.push('15 von 20 reichen');
-    // Aufstieg nur mit Zusatz: zwei Wertungstage ohne Kernsatz → kein sicher
-    let lesen = K.leerLesen();
     const mkE = (n) => Array.from({ length: n }, (_, i) => ({ key: 's:ma', pruef: true, lese: true, ohneHilfe: true, auswahl: true, erstRichtig: true, sek: 8, position: i % 3, tandem: false, fehler: null }));
-    ['2026-07-01', '2026-07-02'].forEach((t) => { lesen = K.verbuche(lesen, { stufe: '3', tag: t, now: Date.parse(t + 'T12:00:00'), schreiber: 'X', ergebnisse: mkE(10), vollstaendig: true }, {}).lesen; });
-    if (lesen.sicher['3']) bad.push('Aufstieg ohne Zusatzbedingung (Kernsatz)');
-    const v = K.verbuche(lesen, { stufe: '3', tag: '2026-07-02', now: Date.parse('2026-07-02T15:00:00'), schreiber: 'X', ergebnisse: mkE(1), vollstaendig: true }, (() => { const q = {}; D.STUFEN_INFO['3'].kernsatz.forEach((t) => { q['s:' + t] = { b: 2 }; }); return q; })());
-    if (!v.lesen.sicher['3'] || !v.ereignisse.some((e) => e.art === 'aufstieg')) bad.push('Aufstieg bleibt trotz erfüllter Bedingungen aus');
     // Kürzen: 60 jüngste Tage (SCHWELLEN.tage.hoechstensJeStufe)
     let lk = K.leerLesen();
     for (let i = 0; i < 75; i++) { const t = '2026-08-' + String(1 + (i % 28)).padStart(2, '0') + (i >= 28 ? 'x' + i : ''); lk = K.verbuche(lk, { stufe: '3', tag: t, now: i + 1, schreiber: 'X', ergebnisse: mkE(1), vollstaendig: true }, {}).lesen; }
@@ -1685,7 +1396,7 @@ function run(opts) {
     // Hinweise
     const h = K.hinweise(Object.assign(K.leerLesen(), { check: { maxStart: '9' } }), 1.75e12, '4b');
     if (!h.some((x) => x.art === 'checkUeberGebaut')) bad.push('Hinweis Lese-Check über GEBAUT_BIS fehlt');
-    add('Reinheit (Eingaben unverändert), Determinismus, Zusatzbedingungen aus dem Karteikasten, Aufstieg nur mit Zusatz, Kürzen auf 60 Tage, Hinweise', bad);
+    add('Reinheit (Eingaben unverändert), Determinismus, Kürzen auf 60 Tage, Hinweise', bad);
     // Teilmengen enthalten ihre Items
     const bad2 = [];
     ST.forEach((s) => { [1, 2].forEach((z) => { const t = K.stoff(s, z); const n = Object.keys(t).reduce((a, k) => a + t[k].length, 0); if (n < 2) bad2.push(`${s} T${z}: ${n} Items`); }); });
@@ -1701,7 +1412,7 @@ function run(opts) {
   }
 
   /* ============ A11: Nachbesserung AP2 (Prüfbericht): Ma → ma, Kleinschrift erreichbar, Auffrischen im Ablauf, Zusatzbedingungen, Kleinigkeiten ============ */
-  /* A11a: Ma → ma erst nach einem Tag mit Wertung (oder einem Aufstieg) NACH dem Tag von `klein`, nie im selben Aufruf */
+  /* A11a: Ma → ma erst in einer Sitzung NACH `klein` (fast fehlerfrei oder mit Aufstieg), nie im selben Aufruf */
   {
     const bad = [];
     // Normalfall: Kind beginnt auf Stufe 1; Aufstieg aus Stufe 1 setzt klein (Kriterium 2), aber noch nicht kleinVoll → Stufe 2 zeigt „Ma“
@@ -1713,28 +1424,21 @@ function run(opts) {
       if (!erster.ev.some((e) => e.art === 'klein')) bad.push(`${seed}: Aufstieg aus Stufe 1 setzt klein nicht`);
       if (erster.ev.some((e) => e.art === 'kleinVoll') || erster.lesen.kleinVoll) bad.push(`${seed}: kleinVoll schon im Aufruf des Aufstiegs aus Stufe 1`);
       if (K.schriftModus('2', erster.lesen) !== 'Ma') bad.push(`${seed}: Stufe 2 zeigt ${K.schriftModus('2', erster.lesen)} statt Ma`);
-      // weiter: kleinVoll kommt später, an einem Tag NACH dem Tag von klein
+      // weiter: kleinVoll kommt in einer späteren Sitzung
       const l2 = erster.lesen;
       const sim2 = simuliere(K, D, { kind: { p: 1, sek: 6 }, tage: 40, seed: seed + 1, lesen: l2, kasten: sim.kasten, versatz: sim.tage, gebautBis: '4b', stopp: (lesen) => !!lesen.kleinVoll });
-      const kv = sim2.ereignisse.find((e) => e.art === 'kleinVoll');
-      if (!kv) bad.push(`${seed}: kleinVoll kommt nie`);
-      else if (kv.tag <= K.tagVon(l2.klein)) bad.push(`${seed}: kleinVoll am Tag von klein`);
+      if (!sim2.ereignisse.some((e) => e.art === 'kleinVoll') || !(sim2.lesen.kleinVoll > l2.klein)) bad.push(`${seed}: kleinVoll kommt nie oder nicht nach klein`);
     });
-    // fester Fall: Kriterium 3 und Aufstieg im selben Aufruf → klein ja, kleinVoll nein; am nächsten Tag mit Wertung → kleinVoll
-    const kern = {}; D.STUFEN_INFO['3'].kernsatz.forEach((t) => { kern['s:' + t] = { b: 2 }; });
-    const mkP = (n) => Array.from({ length: n }, (_, i) => ({ key: 's:ma', pruef: true, lese: true, ohneHilfe: true, auswahl: true, erstRichtig: true, sek: 8, position: i % 3, tandem: false, fehler: null }));
+    // fester Fall: klein und Aufstieg im selben Aufruf → kleinVoll nein; in der nächsten Sitzung → kleinVoll
+    const mkP = (n) => Array.from({ length: n }, (_, i) => ({ key: ['s:sa', 's:si', 's:me', 's:mu'][i % 4], gr: [['s', 'a'], ['s', 'i'], ['m', 'e'], ['m', 'u']][i % 4], pruef: true, lese: true, ohneHilfe: true, auswahl: true, erstRichtig: true, sek: 8, position: i % 3, tandem: false, fehler: null }));
     const mkKP = (n) => Array.from({ length: n }, () => ({ key: 'g:m', pruef: false, kleinProbe: true, ohneHilfe: true, tandem: false, fehler: null }));
-    let lesen = K.leerLesen();
-    lesen = K.verbuche(lesen, { stufe: '3', tag: '2026-07-01', now: Date.parse('2026-07-01T12:00:00'), schreiber: 'X', ergebnisse: mkP(10), vollstaendig: true }, kern).lesen;
-    const v = K.verbuche(lesen, { stufe: '3', tag: '2026-07-02', now: Date.parse('2026-07-02T12:00:00'), schreiber: 'X', ergebnisse: mkP(10).concat(mkKP(10)), vollstaendig: true }, kern);
+    const b = (lesen, stufe, uhr, e) => K.verbuche(lesen, { stufe, tag: '2026-07-01', now: Date.parse('2026-07-01T' + uhr + ':00:00'), schreiber: 'X', ergebnisse: e, vollstaendig: true }, {});
+    const lesen = b(K.leerLesen(), '3', '09', mkP(16)).lesen;
+    const v = b(lesen, '3', '10', mkP(16).concat(mkKP(10)));
     if (!v.ereignisse.some((e) => e.art === 'aufstieg') || !v.ereignisse.some((e) => e.art === 'klein')) bad.push('fester Fall: Aufstieg und klein im selben Aufruf erwartet');
     if (v.lesen.kleinVoll || v.ereignisse.some((e) => e.art === 'kleinVoll')) bad.push('fester Fall: kleinVoll im selben Aufruf wie klein');
-    const v2 = K.verbuche(v.lesen, { stufe: '4a', tag: '2026-07-03', now: Date.parse('2026-07-03T12:00:00'), schreiber: 'X', ergebnisse: mkP(10), vollstaendig: true }, kern);
-    if (!v2.lesen.kleinVoll) bad.push('fester Fall: am nächsten Tag mit Wertung folgt kleinVoll nicht');
-    // am selben Tag wie klein: auch eine zweite Sitzung mit Wertung ändert nichts
-    const v3 = K.verbuche(v.lesen, { stufe: '4a', tag: '2026-07-02', now: Date.parse('2026-07-02T18:00:00'), schreiber: 'X', ergebnisse: mkP(10), vollstaendig: true }, kern);
-    if (v3.lesen.kleinVoll) bad.push('fester Fall: kleinVoll noch am Tag von klein');
-    add('Ma → ma: Aufstieg aus Stufe 1 setzt klein, aber nicht kleinVoll (Stufe 2 zeigt „Ma“); kleinVoll nie im selben Aufruf wie klein, erst an einem späteren Tag mit Wertung oder Aufstieg', bad);
+    if (!b(v.lesen, '4a', '11', mkP(16)).lesen.kleinVoll) bad.push('fester Fall: in der nächsten Sitzung folgt kleinVoll nicht');
+    add('Ma → ma: Aufstieg aus Stufe 1 setzt klein, aber nicht kleinVoll (Stufe 2 zeigt „Ma“); kleinVoll nie im selben Aufruf wie klein, erst in einer späteren fast fehlerfreien Sitzung oder mit einem Aufstieg', bad);
   }
   /* A11b: ein ehrliches Kind erreicht klein nach Kriterium 3 (ohne Stufe 1, ohne Lese-Check Teil a) in endlich vielen Tagen */
   {
@@ -1775,7 +1479,7 @@ function run(opts) {
       const W = schwach(sim.lesen); // die Stufe, die als geschwächt gilt (3, oder 2, wenn dort Karten ebenfalls fällig waren)
       if (!W) { bad.push(`${seed}: Auffrischen löst in 14 Tagen mit 30 % nicht aus`); return; }
       // Wiederholungen gehen nie in die Wertung der Stufe 3 ein
-      Object.keys(sim.lesen.nachweis[W] || {}).forEach((t) => Object.keys(sim.lesen.nachweis[W][t]).forEach((w) => { const z = sim.lesen.nachweis[W][t][w]; if (z.n || z.w || z.tn) bad.push(`${seed}: Wiederholungen der Stufe ${W} in der Wertung (${JSON.stringify(z)})`); }));
+      Object.keys(sim.lesen.nachweis[W] || {}).forEach((t) => Object.keys(sim.lesen.nachweis[W][t]).forEach((w) => { const z = sim.lesen.nachweis[W][t][w]; if (z.n || z.b || z.tn) bad.push(`${seed}: Wiederholungen der Stufe ${W} als Beleg (${JSON.stringify(z)})`); }));
       // der nächste Plan enthält Auffrisch-Aufgaben dieser Stufe an erster Stelle des Aufwärmens
       const now = 1.75e12 + sim.tage * DAY + 12 * 3600000;
       const plan = K.sitzungsplan({ lesen: sim.lesen, kasten: sim.kasten, now, tag: K.tagVon(now), schreiber: 'X' }, { rnd: K.rng(seed), gebautBis: '4b', stufe: '4a' });
@@ -1788,64 +1492,7 @@ function run(opts) {
       if (schwach(sim2.lesen)) bad.push(`${seed}: Auffrischen endet nicht, obwohl das Kind wieder alles richtig hat`);
       if (['1', '2', '3'].some((x) => sim2.lesen.sicher[x] !== zeug.lesen.sicher[x])) bad.push('sicher verändert (kein Abstieg)');
     });
-    add('Auffrischen im echten Ablauf: Wiederholungen einer sicheren Stufe (30 % richtig) lösen es aus, Auffrisch-Aufgaben stehen vorn im Plan, zählen nie für die Wertung, enden bei guten Ergebnissen, kein Abstieg', bad);
-  }
-  /* A11d: Zusatzbedingungen der Stufen genau an der Schwelle und eins darunter (4.4) */
-  {
-    const bad = [];
-    const gut = (b) => ({ b: b === undefined ? 1 : b, d: 1, n: 3, w: 0, t: 1, u: '2020-01-01' });
-    const Z = D.SCHWELLEN.zusatz;
-    const check = (s, kasten, soll, was) => { const r = K.zusatzBedingung(s, kasten).ok; if (r !== soll) bad.push(`${s}: ${was} → ${r} statt ${soll}`); };
-    const keysVon = (s, art) => D.STUFEN_INFO[s].items[art].slice();
-    // Stufe 1: jedes Graphem groß UND klein ohne Hilfe richtig (sg, sk), Fach ≥ 1
-    {
-      const laute = D.laute.filter((l) => D.STUFEN_INFO['1'].gruppen.indexOf(l.gruppe) >= 0 && l.stufe === '1').map((l) => l.key);
-      const voll = {}; laute.forEach((k) => { voll[k] = Object.assign(gut(1), { sg: 1, sk: 1 }); });
-      check('1', voll, true, 'alle groß und klein');
-      const ohneKlein = JSON.parse(JSON.stringify(voll)); delete ohneKlein[laute[0]].sk;
-      check('1', ohneKlein, false, 'ein Graphem nur groß');
-      const ohneGross = JSON.parse(JSON.stringify(voll)); delete ohneGross[laute[3]].sg;
-      check('1', ohneGross, false, 'ein Graphem nur klein');
-      const fach0 = JSON.parse(JSON.stringify(voll)); fach0[laute[1]].b = 0;
-      check('1', fach0, false, 'ein Graphem in Fach 0');
-      const fehlt = JSON.parse(JSON.stringify(voll)); delete fehlt[laute[2]];
-      check('1', fehlt, false, 'ein Graphem fehlt');
-      // über kastenNach: Ü2 groß und klein richtig setzt sg/sk; mit Hilfe (keep) setzt nichts
-      let k = {};
-      const r = (key, schrift, aktion) => ({ key, kasten: aktion, schrift });
-      laute.forEach((key) => { k = K.kastenNach(k, r(key, 'gross', 'richtig'), 1.75e12); });
-      check('1', k, false, 'nur groß erkannt');
-      laute.forEach((key) => { k = K.kastenNach(k, r(key, 'klein', 'keep'), 1.75e12 + DAY); });
-      check('1', k, false, 'klein nur mit Hilfe');
-      laute.forEach((key) => { k = K.kastenNach(k, r(key, 'klein', 'richtig'), 1.75e12 + 2 * DAY); });
-      check('1', k, true, 'groß und klein richtig');
-    }
-    // Stufe 3 (Kernsatz), 4a (16 von 20) siehe oben; 4b: mindestens 5 VK-Silben erlesen
-    { const ks = keysVon('4b', 'silben'); const k = {}; ks.slice(0, Z['4b'].mindestensVkSilben).forEach((x) => { k[x] = gut(1); }); check('4b', k, true, 'fünf VK-Silben'); delete k[Object.keys(k)[0]]; check('4b', k, false, 'vier VK-Silben'); const k0 = {}; ks.slice(0, 9).forEach((x) => { k0[x] = gut(0); }); check('4b', k0, false, 'neun VK-Silben in Fach 0'); }
-    // 5a: 12 verschiedene Wörter, 5b: 6, 6: 4 Quatschwörter
-    [['5a', 'woerter', Z['5a'].verschiedeneWoerter], ['5b', 'woerter', Z['5b'].verschiedeneWoerter], ['6', 'quatsch', Z['6'].mindestensQuatschwoerter]].forEach(([s, art, n]) => {
-      const ks = keysVon(s, art); const k = {}; ks.slice(0, n).forEach((x) => { k[x] = gut(1); }); check(s, k, true, `${n} Items`); delete k[Object.keys(k)[0]]; check(s, k, false, `${n - 1} Items`);
-      const k0 = {}; ks.forEach((x) => { k0[x] = gut(0); }); check(s, k0, false, 'alle in Fach 0');
-    });
-    // 7a, 7b, 8a: je neuem Graphem (Team) genug richtige Items
-    ['7a', '7b', '8a'].forEach((s) => {
-      const info = D.STUFEN_INFO[s];
-      const neu = s === '8a' ? ['ei', 'au', 'sch', 'ie', 'ch', 'eu'] : info.neu.grapheme;
-      const min = s === '8a' ? Z['8a'].jeTeam[0] : Z[s].jeNeuemGraphemMindestensRichtig;
-      const items = ['silben', 'woerter', 'quatsch'].filter((a) => info.items[a]).reduce((l, a) => l.concat(info.items[a]), []).filter((k) => H.item(k));
-      const voll = {}; neu.forEach((g) => items.filter((k) => graphemeVon(H.item(k)).indexOf(g) >= 0).slice(0, min).forEach((k) => { voll[k] = gut(1); }));
-      check(s, voll, true, `je ${neu.length === 1 ? 'Graphem' : 'neuem Graphem/Team'} ${min} Items`);
-      neu.forEach((g) => {
-        const k = JSON.parse(JSON.stringify(voll));
-        // eins darunter: bei g alle Items mit g (die in voll stehen) auf Fach 0 bis nur min - 1 übrig bleiben
-        const mitG = Object.keys(k).filter((x) => graphemeVon(H.item(x)).indexOf(g) >= 0);
-        let ueber = mitG.length - (min - 1); const gesamtMitG = (x) => Object.keys(k).filter((q) => k[q].b >= 1 && graphemeVon(H.item(q)).indexOf(g) >= 0).length;
-        mitG.forEach((x) => { if (gesamtMitG() > min - 1) k[x].b = 0; });
-        if (gesamtMitG() !== min - 1) { void ueber; return; } // Durchmischung (ein Item mit zwei neuen Graphemen): nicht eindeutig prüfbar
-        check(s, k, false, `${g} nur ${min - 1} Items`);
-      });
-    });
-    add('Zusatzbedingungen aller gebauten und folgenden Stufen (1, 3, 4a, 4b, 5a, 5b, 6, 7a, 7b, 8a) genau an der Schwelle und eins darunter; Stufe 1 verlangt jedes Graphem groß UND klein (Ü2 und Tandem)', bad);
+    add('Auffrischen im echten Ablauf: Wiederholungen einer sicheren Stufe (30 % richtig) lösen es aus, Auffrisch-Aufgaben stehen vorn im Plan, sind nie Beleg, enden bei guten Ergebnissen, kein Abstieg', bad);
   }
   /* A11e: Kleinigkeiten: Tandem-Kennzeichnung, Stufe 9 verschiedene Wörter, Quote über 95 % mischt Neues, Fibel */
   {
@@ -1856,15 +1503,8 @@ function run(opts) {
     if (!K.bewerteTandem(ma, 'gelesen', { stufe: ma.stufe }).pruef) bad.push('Item der aktuellen Stufe ist Prüfaufgabe');
     if (K.bewerteTandem(ma, 'gelesen', { stufe: '4a' }).pruef) bad.push('fälliges Item einer anderen Stufe ist keine Prüfaufgabe');
     if (!K.bewerteTandem(nase, 'gelesen', { stufe: '9', pruef: true }).pruef || K.bewerteTandem(ma, 'gelesen', { stufe: ma.stufe, pruef: false }).pruef) bad.push('extra.pruef gilt ausdrücklich');
-    // Stufe 9: 15 mal dasselbe Wort ergibt nur ein verschiedenes Wort
+    // Tandem-Plan der Stufe 9: verschiedene Wörter
     {
-      const erg = Array.from({ length: 20 }, () => K.bewerteTandem(nase, 'gelesen', { stufe: '9', pruef: true }));
-      const z = K.zahlen(erg);
-      if (z.tn !== 1 || z.tok !== 1) bad.push(`Stufe 9: 20 mal dasselbe Wort zählt ${z.tn}`);
-      const verschieden = D.woerter.slice(0, 20).map((w) => K.bewerteTandem(w, 'gelesen', { stufe: '9', pruef: true }));
-      if (K.zahlen(verschieden).tn !== 20 || !K.wertungErreicht('9', K.zahlen(verschieden)).tandem) bad.push('Stufe 9: 20 verschiedene Wörter ergeben keine Tandem-Wertung');
-      const e4 = Array.from({ length: 12 }, () => K.bewerteTandem(ma, 'gelesen', { stufe: '4a', pruef: true }));
-      if (K.zahlen(e4).tn !== 12) bad.push('andere Stufen zählen Items, nicht Wörter');
       // Tandem-Plan der Stufe 9: Wörter von heute kommen nicht wieder, solange genug andere da sind
       const lesen = K.leerLesen(); lesen.check = { maxStart: '9', start: '9', t: 1 };
       const now = 1.75e12;
@@ -1904,12 +1544,13 @@ function run(opts) {
     }
     // Fibel (E5): bevorzugt Grapheme der Fibel innerhalb desselben Schritts, Stufenregeln bleiben
     {
-      // Lehrreihe Stufe 3: s i kommen erst, wenn ma mo la lo gesichert sind (hier: Karteikasten Fach 1); die Fibel ordnet nur innerhalb des Schritts um
-      const k4 = {}; ['ma', 'mo', 'la', 'lo'].forEach((t) => { k4['s:' + t] = { b: 1, d: 0, n: 1, w: 0, t: 0, u: '' }; });
-      const o0 = K.neueElemente('3', k4), o1 = K.neueElemente('3', k4, { fibel: ['u', 'e'] }), o2 = K.neueElemente('3', k4, { fibel: ['s'] });
-      if (o0.neu.join() !== 's,i') bad.push('Standard-Reihenfolge Stufe 3: ' + o0.neu.join());
-      if (o1.neu.join() !== 's,i') bad.push('Fibel mit e und u darf den Schritt s i nicht überspringen: ' + o1.neu.join());
-      if (o2.neu.join() !== 's,i') bad.push('Fibel mit s: ' + o2.neu.join());
+      // Lehrreihe Stufe 3: s i kommen erst, wenn ma mo la lo belegt sind; die Fibel ordnet nur innerhalb des Schritts um
+      const e4 = Array.from({ length: 16 }, (_, i) => ({ key: ['s:ma', 's:mo', 's:la', 's:lo'][i % 4], pruef: true, ohneHilfe: true }));
+      const lz = K.beleg(K.leerLesen(), { stufe: '3', schreiber: 'X', sitzung: 1.75e12, ergebnisse: e4 }).lesen;
+      const n3 = (fibel) => K.neueElemente('3', {}, { lesen: lz, fibel }).neu.join();
+      if (n3() !== 's,i') bad.push('Standard-Reihenfolge Stufe 3: ' + n3());
+      if (n3(['u', 'e']) !== 's,i') bad.push('Fibel mit e und u darf den Schritt s i nicht überspringen: ' + n3(['u', 'e']));
+      if (n3(['s']) !== 's,i') bad.push('Fibel mit s: ' + n3(['s']));
       const g1 = K.neueElemente('1', {}), g1f = K.neueElemente('1', {}, { fibel: ['l', 'o'] });
       if (g1.neu.join() !== 'm,a' || g1f.neu.join() !== 'l,o') bad.push(`Stufe 1: Standard ${g1.neu.join()}, Fibel l o ergibt ${g1f.neu.join()}`);
       if (g1f.neu.length > 2 || g1f.zugelassen.some((g) => D.STUFEN_INFO['1'].erlaubt.indexOf(g) < 0)) bad.push('Fibel verletzt die Stufenregeln');
@@ -1919,83 +1560,57 @@ function run(opts) {
       const pl = K.sitzungsplan({ lesen, kasten: {}, now: 1.75e12, tag: '2026-01-01', schreiber: 'X' }, { rnd: K.rng(3), fibel: ['l', 'o'] });
       if (pl.neueGrapheme.join() !== 'l,o') bad.push('Sitzungsplan nimmt die Fibel nicht: ' + pl.neueGrapheme.join());
     }
-    add('Kleinigkeiten: Tandem-Prüfaufgabe nur mit Nachweis, Stufe 9 zählt verschiedene Wörter, Tandem Stufe 1 mit Schriftform, Quote über 95 % mischt Neues ein, Fibel-Anschluss', bad);
+    add('Kleinigkeiten: Tandem-Prüfaufgabe nur mit Nachweis, Stufe 9 im Tandem mit verschiedenen Wörtern, Tandem Stufe 1 mit Schriftform, Quote über 95 % mischt Neues ein, Fibel-Anschluss', bad);
   }
 
   /* ============ A12: Lehrreihe Stufe 3 (4.4 „Material“) ============ */
   {
     const NOW = 1.75e12;
-    const kastenMit = (texte, b) => { const k = {}; texte.forEach((t) => { k['s:' + t] = { b: b === undefined ? 1 : b, d: 0, n: 1, w: 0, t: 0, u: '' }; }); return k; };
     const G1 = ['ma', 'mo', 'la', 'lo'], G2 = ['sa', 'so', 'si', 'mi', 'li'];
-    const kSI2Vorab = () => Object.assign(kastenMit(G1), kastenMit(G2));
     const lesen3 = () => { const l = K.leerLesen(); l.check = { maxStart: '3', start: '3', t: 1 }; return l; };
-    const plan3 = (kasten, seed, lesen, opt) => K.sitzungsplan({ lesen: lesen || lesen3(), kasten, now: NOW, tag: K.tagVon(NOW), schreiber: 'X' }, Object.assign({ rnd: K.rng(seed), gebautBis: '10' }, opt || {}));
+    /** Stufe 3 mit je vier richtigen Belegen für die genannten Silben */
+    const mit = (silben, falsch) => K.beleg(lesen3(), { stufe: '3', schreiber: 'X', sitzung: NOW - DAY, ergebnisse: [].concat(...silben.map((t) => Array.from({ length: 4 }, (_, i) => ({ key: 's:' + t, pruef: true, ohneHilfe: !(falsch && i < 2) })))) }).lesen;
+    const plan3 = (lesen, seed) => K.sitzungsplan({ lesen, kasten: {}, now: NOW, tag: K.tagVon(NOW), schreiber: 'X' }, { rnd: K.rng(seed), gebautBis: '10', schriftEinst: 'gross' });
+    const n0 = (l) => K.neueElemente('3', {}, { lesen: l, heute: K.tagVon(NOW) }).neu.join();
     const bad = [];
-    // Tor: s i erst nach ma mo la lo (Fach ab 1), e u erst nach sa so si mi li
-    const n0 = (k, opt) => K.neueElemente('3', k, opt).neu.join();
-    if (n0({}) !== '') bad.push('leerer Karteikasten: ' + n0({}));
-    if (n0(kastenMit(G1.slice(0, 3))) !== '') bad.push('nur drei der vier Silben gesichert: ' + n0(kastenMit(G1.slice(0, 3))));
-    if (n0(kastenMit(G1, 0)) !== '') bad.push('Fach 0 gilt nicht als gesichert');
-    if (n0(kastenMit(G1)) !== 's,i') bad.push('ma mo la lo gesichert: ' + n0(kastenMit(G1)));
-    const wt = lesen3(); wt.nachweis = { '3': { '2026-01-02': { X: { n: 12, ok: 12, nl: 12, w: 1 } } } };
-    if (n0({}, { lesen: wt }) !== 's,i') bad.push('ein Tag mit Wertung öffnet das Tor: ' + n0({}, { lesen: wt }));
-    if (n0(kastenMit(G1), { z: 1 }) !== '' || n0(kastenMit(G1), { z: 2 }) !== '') bad.push('bei Teilung T1/T2 kommen keine neuen Grapheme dazu');
-    // e u: erst wenn s und i gesehen sind UND sa so si mi li gesichert
-    const kSI = Object.assign(kastenMit(G1), kastenMit(G2.slice(0, 4)));
-    if (n0(kSI) !== '') bad.push('e u zu früh (si fehlt): ' + n0(kSI));
-    const kSI2 = Object.assign(kastenMit(G1), kastenMit(G2));
-    if (n0(kSI2) !== 'e,u') bad.push('sa so si mi li gesichert: ' + n0(kSI2));
-    if (n0(Object.assign(kastenMit(G1), kastenMit(G2.slice(0, 4)), kastenMit(['li'], 0))) !== '') bad.push('li in Fach 0: e u noch zu');
-    // nur eines von s und i gesehen (z. B. Sitzung abgebrochen): es kommt nur das fehlende, nie e oder u zugleich (4.3 Schritte, 4.4 Material)
-    [['sa'], ['sa', 'so'], ['si'], ['mi'], ['mi', 'li']].forEach((t) => {
-      const hatS = t.some((x) => x.indexOf('s') >= 0), hatI = t.some((x) => x.indexOf('i') >= 0);
-      const soll = hatS && hatI ? '' : hatS ? 'i' : 's'; // si allein: beide gesehen, e u bleiben zu, bis sa so si mi li gesichert sind
-      if (n0(Object.assign(kastenMit(G1), kastenMit(t))) !== soll) bad.push(`G1 + ${t.join(' ')}: ${n0(Object.assign(kastenMit(G1), kastenMit(t)))} statt ${soll}`);
-    });
-    // ein Tag mit Wertung öffnet nur s i (er lässt sich allein mit ma mo la lo erreichen), nie e u
-    if (n0(Object.assign(kastenMit(G1), kastenMit(['sa', 'si'])), { lesen: wt }) !== '') bad.push('Wertungstag + G1 + sa si öffnet e u: ' + n0(Object.assign(kastenMit(G1), kastenMit(['sa', 'si'])), { lesen: wt }));
-    if (n0(Object.assign(kastenMit(['sa']), kastenMit(['ma'])), { lesen: wt }) !== 'i') bad.push('Wertungstag + sa: ' + n0(Object.assign(kastenMit(['sa']), kastenMit(['ma'])), { lesen: wt }) + ' statt i');
-    if (n0(kSI2Vorab(), { lesen: wt }) !== 'e,u') bad.push('Wertungstag + alle Silben von Schritt 2 gesichert: ' + n0(kSI2Vorab(), { lesen: wt }));
-    // Sitzungen: erste Sitzung nur ma mo la lo (kein s i e u außer im Laut-Roboter), dann s i, nie s i e u zugleich
-    const ohne = (pl, g) => pl.eintraege.filter((e) => e.uebung !== 'U11' && e.rolle !== 'faellig').every((e) => graphemeVon(H.item(e.aufgabe.ziel.key)).concat((e.aufgabe.antworten || []).filter((x) => x.art !== 'ziel' && x.key).map((x) => graphemeVon(H.item(x.key) || {})).reduce((a, b) => a.concat(b), [])).every((x) => g.indexOf(x) < 0));
+    if (n0(lesen3()) !== 's,i') bad.push('Beginn der Stufe 3: ' + n0(lesen3()));
+    if (n0(mit(['sa'], true)) !== '') bad.push('S mit 50 %: noch kein I: ' + n0(mit(['sa'], true)));
+    if (n0(mit(['sa', 'so', 'si', 'mi'], true)) !== '') bad.push('s und i mit 50 %: e u noch nicht');
+    if (n0(mit(['sa', 'so'])) !== 'i') bad.push('S sicher, I noch nicht gesehen: ' + n0(mit(['sa', 'so'])));
+    if (n0(mit(G2)) !== 'e,u') bad.push('s und i sicher: ' + n0(mit(G2)));
     for (let sd = 1; sd <= (o.kurz ? 8 : 25); sd++) {
-      const p0 = plan3({}, sd);
-      if (p0.neueGrapheme.length) bad.push(`Seed ${sd}: erste Stufe-3-Sitzung führt ${p0.neueGrapheme.join('')} ein`);
-      if (!ohne(p0, ['s', 'i', 'e', 'u'])) bad.push(`Seed ${sd}: erste Stufe-3-Sitzung zeigt s, i, e oder u`);
-      const p1 = plan3(kastenMit(G1), sd);
-      if (p1.neueGrapheme.join() !== 's,i') bad.push(`Seed ${sd}: nach ma mo la lo kommen ${p1.neueGrapheme.join()}`);
+      const ohne = (pl, g) => pl.eintraege.filter((e) => e.uebung !== 'U11' && e.rolle !== 'faellig').every((e) => graphemeVon(H.item(e.aufgabe.ziel.key)).concat((e.aufgabe.antworten || []).filter((x) => x.art !== 'ziel' && x.key).map((x) => graphemeVon(H.item(x.key) || {})).reduce((a, b) => a.concat(b), [])).every((x) => g.indexOf(x) < 0));
+      const p1 = plan3(lesen3(), sd);
+      if (p1.neueGrapheme.join() !== 's,i') bad.push(`Seed ${sd}: die erste Stufe-3-Sitzung führt ${p1.neueGrapheme.join()} ein`);
       if (!ohne(p1, ['e', 'u'])) bad.push(`Seed ${sd}: e oder u schon in der s-i-Sitzung`);
-      const p2 = plan3(kSI2, sd);
+      const p2 = plan3(mit(G2), sd);
       if (p2.neueGrapheme.join() !== 'e,u') bad.push(`Seed ${sd}: nach sa so si mi li kommen ${p2.neueGrapheme.join()}`);
-      // Teilung: T1 (ma mo): nur Ziele aus T1, nichts Neues
-      const lz = lesen3(); lz.teilung = { '3': { z: 1, tag: '1970-01-01' } };
-      const pz = plan3(kastenMit(G1), sd, lz);
-      if (pz.neueGrapheme.length) bad.push(`Seed ${sd}: Teilung T1 führt ${pz.neueGrapheme.join('')} ein`);
-      pz.eintraege.filter((e) => e.pruef).forEach((e) => { if (D.T1T2Keys['3'].T1.indexOf(e.aufgabe.ziel.key) < 0) bad.push(`Seed ${sd}: T1 verlassen: ${e.aufgabe.ziel.text}`); });
     }
-    add('Stufe 3, Lehrreihe: s i erst nach gesicherten ma mo la lo (Fach ab 1 oder ein Wertungstag), e u erst nach gesicherten sa so si mi li (nur Karteikasten), nie s/i und e/u zugleich; T1/T2 bleibt schmal', bad);
+    add('Stufe 3, Lehrreihe nach Belegen: erst s i, e u erst nach sicheren s und i, nie s/i und e/u zugleich', bad);
     // Reihenfolge der Prüfaufgaben: Block 1 fester Mitlaut, Block 2 fester Selbstlaut, Block 3 gemischt (bei Gruppe 1 und bei Gruppe 1 + 2)
     const bad2 = [];
     const kons = (it) => graphemeVon(it)[0], voka = (it) => graphemeVon(it)[1];
-    [['ma mo la lo', {}], ['s i', kastenMit(G1)], ['alle', kSI2]].forEach(([name, kasten]) => {
+    [['s i', lesen3()], ['alle', mit(G2)]].forEach(([name, lesen]) => {
       for (let sd = 1; sd <= (o.kurz ? 10 : 40); sd++) {
-        const P = plan3(kasten, sd).eintraege.filter((e) => e.pruef).map((e) => H.item(e.aufgabe.ziel.key));
-        if (P.length !== 12) { bad2.push(`${name} #${sd}: ${P.length} Prüfaufgaben`); continue; }
-        const b1 = P.slice(0, 4), b2 = P.slice(4, 8);
+        const P = plan3(lesen, sd).eintraege.filter((e) => e.pruef).map((e) => H.item(e.aufgabe.ziel.key));
+        if (P.length !== D.SCHWELLEN.sitzung.belege) { bad2.push(`${name} #${sd}: ${P.length} Prüfaufgaben`); continue; }
+        const drittel = Math.floor(P.length / 3);
+        const b1 = P.slice(0, drittel), b2 = P.slice(Math.ceil(P.length / 3), Math.floor(2 * P.length / 3));
+        // ein neuer Buchstabe mit zu wenigen Silben für einen Block darf ihn aufweiten; sonst gilt die feste Stelle
         if (new Set(b1.map(kons)).size !== 1) bad2.push(`${name} #${sd}: Block 1 hat nicht denselben Mitlaut (${b1.map((x) => x.text).join(' ')})`);
         if (new Set(b1.map(voka)).size < 2) bad2.push(`${name} #${sd}: Block 1 wechselt den Selbstlaut nicht`);
         if (new Set(b2.map(voka)).size !== 1) bad2.push(`${name} #${sd}: Block 2 hat nicht denselben Selbstlaut (${b2.map((x) => x.text).join(' ')})`);
         if (new Set(b2.map(kons)).size < 2) bad2.push(`${name} #${sd}: Block 2 wechselt den Mitlaut nicht`);
       }
     });
-    add('Stufe 3: Prüfaufgaben erst mit festem Mitlaut und wechselndem Selbstlaut (ma mo mi), dann fester Selbstlaut und wechselnder Mitlaut (ma la sa), dann gemischt; die Ablenker-Regel (ein anderer Selbstlaut, ein anderer Mitlaut) bleibt', bad2);
-    // Ablenker-Regel in Stufe 3 bleibt in jedem Block erfüllt
+    add('Stufe 3: Prüfaufgaben erst mit festem Mitlaut und wechselndem Selbstlaut (ma mo mi), dann fester Selbstlaut und wechselnder Mitlaut (ma la sa), dann gemischt', bad2);
+    // Ablenker: vier Antworten als 2×2-Raster (ein anderer Selbstlaut, ein anderer Mitlaut, beides anders)
     const bad3 = [];
-    for (let sd = 1; sd <= (o.kurz ? 6 : 20); sd++) plan3(kSI2, sd).eintraege.filter((e) => e.pruef && e.aufgabe.arten).forEach((e) => {
+    for (let sd = 1; sd <= (o.kurz ? 6 : 20); sd++) plan3(mit(G2), sd).eintraege.filter((e) => e.pruef && e.aufgabe.uebung === 'U5').forEach((e) => {
       const arten = e.aufgabe.antworten.filter((x) => x.art !== 'ziel').map((x) => x.art).sort().join('');
-      if (e.aufgabe.uebung === 'U5' && arten !== 'KV') bad3.push(`${e.aufgabe.ziel.text}: Ablenker ${arten}`);
+      if (arten !== 'KVX' && !e.aufgabe.rueckfall) bad3.push(`${e.aufgabe.ziel.text}: Ablenker ${arten}`);
     });
-    add('Stufe 3: jede Ü5 hat genau einen Ablenker mit anderem Selbstlaut (V) und einen mit anderem Mitlaut (K)', bad3);
+    add('Stufe 3: jede Lese-Probe hat einen Ablenker mit anderem Selbstlaut (V), einen mit anderem Mitlaut (K) und einen mit beidem (X)', bad3);
   }
 
   /* ============ A13: Fehlerreaktion (4.6 Tabelle „Reaktion der App“, 4.9) ============ */

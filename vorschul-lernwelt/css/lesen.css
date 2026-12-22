@@ -7,6 +7,10 @@
 .parents .lesen-guide h3, .parents .lesen-cards h3, .parents .lesen-limits h3, .parents .lesen-ask h3, .parents .lesen-intro h3, .parents .lesen-treppe-info h3 { margin-top: 0; overflow-wrap: anywhere; }
 .parents .lesen-guide ul, .parents .lesen-guide ol, .parents .lesen-limits ul, .parents .lesen-treppe-info ul { padding-left: 22px; margin: 8px 0; }
 .parents .lesen-guide li, .parents .lesen-limits li, .parents .lesen-treppe-info li { margin: 6px 0; }
+/* Stand der Lese-Treppe (nächste Stufe) und Rat zum Zuhören */
+.parents .lesen-stand { margin: 12px 0; padding: 4px 12px; border-left: 4px solid var(--c-sprache, #8e6cef); background: var(--c-sprache-soft, #e8e0ff); border-radius: 10px; overflow-wrap: anywhere; }
+.parents .lesen-stand p { margin: 8px 0; line-height: 1.45; }
+.parents .lesen-hinweis { font-weight: 700; }
 .parents .lesen-steps { display: grid; gap: 8px; margin: 10px 0; }
 .parents .lesen-step { display: flex; flex-direction: column; gap: 2px; padding: 10px 12px; border-radius: 12px; background: #f3f5fb; }
 .parents .lesen-step b { font-size: 15px; }

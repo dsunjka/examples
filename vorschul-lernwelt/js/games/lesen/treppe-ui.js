@@ -7,8 +7,8 @@
    Die Rechenregeln (Aufgaben, Ablenker, Hilfe-Leiter, Bewertung) kommen unverändert aus dem Kern (js/games/lesen/treppe-kern.js).
 
    Jede Übungsfunktion liefert ein Versprechen mit { a, stand, gewaehlt, sek } (für K.bewerte) oder null (übersprungen / abgebrochen):
-     U1 Laut-Echo · U2 Laut-Suche · U3 Rutsche zum Mitsprechen · U4 Rutsche hören · U5 Lese-Probe · U6 Silben bauen · U7 Silben-Teppich ·
-     U10 Lies – dann hör nach · U11 Laut-Roboter.   U8, U9, Satz-Bild kommen mit AP7 und AP11 (die Stufen 5 bis 10 sind noch nicht gebaut).
+     U1 Laut-Echo · U2 Laut-Suche · U3 Rutsche zum Mitsprechen · U4 Rutsche hören · HS Silbe hören, geschriebene Silbe wählen · U5 Lese-Probe ·
+     U6 Silben bauen · U7 Silben-Teppich · U10 Lies – dann hör nach · U11 Laut-Roboter.   U8, U9, Satz-Bild kommen mit AP7 und AP11 (die Stufen 5 bis 10 sind noch nicht gebaut).
 
    Regeln, an die sich dieses Modul hält
    - Laute, Silben, Wörter klingen nur über LT.laut (nie LT.speech, nie die Gerätestimme). Fehlt der Clip (oder ist er nicht freigegeben), wird die
@@ -16,7 +16,11 @@
    - Gesprochene Sätze (Anweisungen, Lob) nur, wenn es dafür schon Aufnahmen gibt (UI.hatAufnahme: ganzer Satz oder aus aufgenommenen Satzteilen,
      wie js/core/voice.js sie zusammensetzt). Sonst bleibt es stumm, der Satz steht als Text da, und UI.fehlend merkt ihn für AP10.
    - Ü5: Vor „Fertig gelesen“ ist nichts zu hören und es gibt keine Antworten im Dokument; die Sprechblasen tragen weder Text noch Schlüssel
-     (nur „Sprechblase 1“): nicht durch Hinsehen lösbar, auch nicht über aria-Texte oder die Reihenfolge im Dokument.
+     (nur „Sprechblase 1“): nicht durch Hinsehen lösbar, auch nicht über aria-Texte oder die Reihenfolge im Dokument. Als Prüfaufgabe (a.verdecken) ist
+     nach „Fertig gelesen“ die Schrift weg (Text und aria); wieder zu sehen ist sie nur über die Hilfe (zählt als Hilfe) oder nach der Antwort.
+   - HS und Ü6 als Prüfaufgabe: Die Antworten (Karten) klingen vor der Wahl nie.
+   - kontext.aufErste({ stand, gewaehlt, sek }) wird gerufen, sobald der Beleg feststeht: bei der ersten Antwort oder schon bei der ersten Hilfe davor.
+     So geht ein Fehler auch dann nicht verloren, wenn die App vor dem Ende der Aufgabe geschlossen wird.
    - Kein Fehlerton, kein rotes Feld: eine falsche Wahl wird nur abgeblendet. Kein „leise lesen“.
    ========================================================================== */
 (function () {
@@ -56,6 +60,7 @@
     // nur aus aufgenommenen Satzteilen zusammengesetzt (tools/voice-check.js: „nur aus Teilen zusammensetzbar“), Stand dieser Fassung
     tippFlo: 'Tipp auf Flo.',
     tippHaken: 'Tipp auf den Haken.',
+    nurEltern: 'Das ist nur für Mama oder Papa. Tipp auf das Kreuz, dann spielen wir weiter.',
     hastDuSo: 'Hast du es auch so gesagt?',
     pause: 'Flo macht eine kleine Pause.',
     // Tandem und Lese-Check (AP6), ebenfalls aus aufgenommenen Satzteilen zusammensetzbar (tools/voice-check.js)
@@ -331,7 +336,7 @@
      ====================================================================== */
   /**
    * cfg: { buehne, hilfeKnopf, item (für die Hilfe-Leiter), aktiv(an), richtig(i), falsch(i), effekt(h) → Promise, moeglich(h) → boolean, bereit() }
-   * Liefert { a, stand, gewaehlt, sek }.
+   * Liefert { a, stand, gewaehlt, sek }. cfg.aufErste: siehe Dateikopf.
    */
   async function auswahlLauf(ctx, a, cfg) {
     let stand = cfg.stand0 || K.hilfeNeu();
@@ -355,6 +360,7 @@
       if (!r.hilfe) { if (cfg.hilfeKnopf) cfg.hilfeKnopf.classList.add('ist-leer'); return; }
       if (cfg.hilfeKnopf && K.verfuegbareHilfen(hilfeItem()).every((h) => stand.genutzt.indexOf(h) >= 0)) cfg.hilfeKnopf.classList.add('ist-leer');
       UI.hilfeLog.push(r.hilfe);
+      if (gewaehlt === null && cfg.aufErste) cfg.aufErste({ stand, gewaehlt: null, sek: null });
       await cfg.effekt(r.hilfe);
     }
     if (cfg.bereit) await cfg.bereit();
@@ -374,8 +380,10 @@
         continue;
       }
       const richtig = ev.i === a.loesung;
-      if (gewaehlt === null) { gewaehlt = ev.i; sek = (jetzt() - t0) / 1000; }
+      const erste = gewaehlt === null;
+      if (erste) { gewaehlt = ev.i; sek = (jetzt() - t0) / 1000; }
       stand = K.hilfeAntwort(stand, richtig);
+      if (erste && cfg.aufErste) cfg.aufErste({ stand, gewaehlt, sek });
       if (richtig) { await cfg.richtig(ev.i, stand); break; }
       await cfg.falsch(ev.i, stand);
       if (!hier(ctx)) return null;
@@ -486,7 +494,7 @@
     return hier(ctx) ? { a, stand: K.hilfeNeu(), gewaehlt: null, sek: null, ohneWertung: true } : null;
   };
 
-  /** Ü2 Laut-Suche: Flo dehnt einen Laut, das Kind tippt den passenden unter drei Buchstaben (groß oder klein). */
+  /** Ü2 Laut-Suche: Flo dehnt einen Laut, das Kind tippt den passenden unter drei (als Prüfaufgabe vier, 2×2) Buchstaben (groß oder klein). */
   UI.u2 = async function (ctx, a, kontext) {
     const b = buehne(ctx, a, eigenschaften(a, kontext));
     const ref = {};
@@ -505,6 +513,7 @@
     let driver = null;
     const cfg = {
       hilfeKnopf: b.hilfe,
+      aufErste: kontext && kontext.aufErste,
       moeglich: () => true,
       bereit: async () => {
         await UI.klang(ctx, a.ziel.key, 'l');
@@ -594,6 +603,7 @@
     ton.addEventListener('click', async () => { if (!driver.busy) { driver.busy = true; await vorspielen(); driver.busy = false; } });
     const cfg = {
       hilfeKnopf: b.hilfe,
+      aufErste: kontext && kontext.aufErste,
       moeglich: () => true,
       bereit: async () => {
         await UI.sag(ctx, UI.TEXTE.hoer);
@@ -617,8 +627,54 @@
   };
 
   /**
-   * Ü5 Lese-Probe: Eine GESCHRIEBENE Silbe, kein Ton vorab. „Lies laut!“ – Kind liest, tippt „Fertig gelesen“. Dann erscheinen drei (ab Stufe 6 vier)
-   * Sprechblasen, die je eine Silbe spielen; das Kind wählt die passende.
+   * HS Silbe hören, geschriebene Silbe wählen: Flo sagt eine Silbe, das Kind tippt unter vier (Rückfall drei) GESCHRIEBENEN Silben die gehörte. Keine
+   * Zielsilbe in Schrift, keine Antwort klingt vor der Wahl: Hören allein genügt nicht, die Silbe muss gelesen (wiedererkannt) werden.
+   */
+  UI.hs = async function (ctx, a, kontext) {
+    const b = buehne(ctx, a, eigenschaften(a, kontext));
+    const ref = {};
+    const modus = a.schriftModus;
+    const ton = knopf('lt-ton', '🔊', null, { 'aria-label': 'Silbe noch einmal hören', data: { lt: 'nochmal' } });
+    const wahl = el('div.lt-wahl.ist-silben', { role: 'group', 'aria-label': 'Silben', data: { lt: 'wahl', n: String(a.antworten.length) } });
+    const kn = a.antworten.map((x, i) => {
+      const c = el('button.lt-wahlkarte', { type: 'button', disabled: true, 'aria-label': 'Silbe ' + K.zeige(x.text, modus), data: { lt: 'wahlkarte', pos: String(i) } }, el('span.lt-bst', K.zeige(x.text, modus)));
+      wahl.appendChild(c);
+      return c;
+    });
+    b.mitte.appendChild(ton);
+    b.unten.appendChild(wahl);
+    UI.merke(ctx, UI.TEXTE.silbeGehoert);
+    const spiele = (gedehnt) => UI.klang(ctx, a.ziel.key, gedehnt && UI.spielbar(a.ziel.key, 'g') ? 'g' : 'n');
+    ton.addEventListener('click', () => spiele(false));
+    const cfg = {
+      hilfeKnopf: b.hilfe,
+      aufErste: kontext && kontext.aufErste,
+      moeglich: () => true,
+      bereit: async () => {
+        await UI.sag(ctx, UI.TEXTE.hoer);
+        await spiele(false);
+        await UI.sag(ctx, UI.TEXTE.silbeGehoert);
+      },
+      aktiv: (an) => { kn.forEach((c) => { c.disabled = !an || c.classList.contains('ist-aus'); }); if (an) testMarke(ctx, ref, kn[a.loesung]); },
+      richtig: async (i, stand) => { kn[i].classList.add('ist-richtig'); await lob(ctx, stand, true); },
+      falsch: async (i) => { kn[i].classList.add('ist-aus'); kn[i].disabled = true; await vergleich(ctx, b, a, i); },
+      effekt: async (h) => {
+        if (h === 'H1') await spiele(true);
+        else if (h === 'H2') {
+          const falsche = kn.filter((c, i) => i !== a.loesung && !c.classList.contains('ist-aus'));
+          if (falsche.length > 1) { falsche[0].classList.add('ist-aus'); falsche[0].disabled = true; }
+          await spiele(false);
+        } else if (h === 'H3') { glimmen(kn[a.loesung]); await spiele(true); }
+        else { kn[a.loesung].classList.add('ist-loesung'); glimmen(kn[a.loesung]); await spiele(false); await UI.sag(ctx, UI.TEXTE.sagAuch); }
+      },
+    };
+    kn.forEach((c, i) => c.addEventListener('click', () => { if (!c.disabled && cfg.waehle) cfg.waehle(i); }));
+    return auswahlLauf(ctx, a, cfg);
+  };
+
+  /**
+   * Ü5 Lese-Probe: Eine GESCHRIEBENE Silbe, kein Ton vorab. „Lies laut!“ – Kind liest, tippt „Fertig gelesen“. Dann erscheinen drei (als Prüfaufgabe und
+   * ab Stufe 6 vier) Sprechblasen, die je eine Silbe spielen; das Kind wählt die passende. Als Prüfaufgabe (a.verdecken) verschwindet dabei die Schrift.
    */
   UI.u5 = async function (ctx, a, kontext) {
     const b = buehne(ctx, a, eigenschaften(a, kontext));
@@ -632,6 +688,19 @@
     UI.merke(ctx, UI.TEXTE.lies);
     const driver = { gewaehlt: null, gesperrt: true };
     let bl = null;
+    // Schrift verdecken (Prüfaufgabe): Text und Beschriftung aus dem Dokument, die Karte behält ihre Breite
+    const schrift = r.karten.map((k) => ({ k, text: k.firstChild.textContent, label: k.getAttribute('aria-label') }));
+    let verdeckt = false;
+    const verdecken = (an) => {
+      if (verdeckt === an) return;
+      verdeckt = an;
+      schrift.forEach((x) => {
+        x.k.style.width = an ? x.k.offsetWidth + 'px' : '';
+        x.k.firstChild.textContent = an ? '' : x.text;
+        x.k.setAttribute('aria-label', an ? 'Karte verdeckt' : x.label);
+        x.k.classList.toggle('ist-verdeckt', an);
+      });
+    };
     const gelesen = new Promise((res) => { fertig.addEventListener('click', () => res(true), { once: true }); });
     // Hilfe-Knopf schon beim Lesen: H1 und H2 (stumm bzw. nur einzelne Laute), später auch H3/H4; zählt als „Knopf vor der Antwort“
     let stand = K.hilfeNeu();
@@ -657,6 +726,7 @@
       if (!rr.hilfe) return;
       hilfeLaeuft = true;
       UI.hilfeLog.push(rr.hilfe);
+      if (kontext && kontext.aufErste) kontext.aufErste({ stand, gewaehlt: null, sek: null });
       fertig.disabled = true;
       try { await effekt(rr.hilfe); } finally { hilfeLaeuft = false; }
       fertig.disabled = false;
@@ -671,6 +741,7 @@
     testMarke(ctx, ref, null);
     fertig.remove();
     lies.classList.add('ist-still');
+    if (a.verdecken) verdecken(true);
     /* Phase 2: Sprechblasen (erst jetzt im Dokument) */
     bl = blasen(ctx, a, b, ref, driver);
     UI.merke(ctx, UI.TEXTE.silbeWar);
@@ -678,9 +749,10 @@
       hilfeKnopf: b.hilfe,
       moeglich,
       aktiv: (an) => bl.aktiv(an),
-      richtig: async (i, st) => { bl.knoepfe[i].classList.add('ist-richtig'); r.root.classList.add('ist-richtig'); await r.zusammen(true); await lob(ctx, st, true); },
+      aufErste: kontext && kontext.aufErste,
+      richtig: async (i, st) => { verdecken(false); bl.knoepfe[i].classList.add('ist-richtig'); r.root.classList.add('ist-richtig'); await r.zusammen(true); await lob(ctx, st, true); },
       falsch: async (i) => { bl.aus(i); await vergleich(ctx, b, a, i); },
-      effekt,
+      effekt: async (h) => { verdecken(false); await effekt(h); }, // jede Hilfe zeigt die Schrift wieder (vor der Antwort zählt das als Fehler)
       bereit: async () => { await UI.sag(ctx, UI.TEXTE.silbeWar); },
     };
     cfg.stand0 = stand;
@@ -739,8 +811,10 @@
     async function pruefen() {
       sperre = true;
       const richtig = K.pruefeBau(a, belegt.slice());
-      if (erstRichtig === null) { erstRichtig = richtig; sek = (jetzt() - t0) / 1000; }
+      const erste = erstRichtig === null;
+      if (erste) { erstRichtig = richtig; sek = (jetzt() - t0) / 1000; }
       stand = K.hilfeAntwort(stand, richtig);
+      if (erste && kontext && kontext.aufErste) kontext.aufErste({ stand, gewaehlt: null, sek });
       if (richtig) {
         testMarke(ctx, ref, null);
         felder.classList.add('ist-richtig');
@@ -765,6 +839,7 @@
       sperre = true;
       const h = rr.hilfe;
       UI.hilfeLog.push(h);
+      if (erstRichtig === null && kontext && kontext.aufErste) kontext.aufErste({ stand, gewaehlt: null, sek: null });
       // Ü6 hat keine Schrift zum Mitfahren: H1 spielt die Silbe noch einmal vor (gedehnt, wenn es den Clip gibt), H2 zeigt nur die erste Karte (H4 löst erst)
       if (h === 'H1') { felder.classList.add('lt-glimm'); await UI.klang(ctx, a.ziel.key, UI.spielbar(a.ziel.key, 'g') ? 'g' : normalArt(a.ziel.key)); await ctx.sleep(500); felder.classList.remove('lt-glimm'); }
       else if (h === 'H2') {
@@ -923,7 +998,7 @@
 
   /** Eine Aufgabe nach ihrer Übungsform spielen. Liefert { a, stand, gewaehlt, sek, … } oder null. */
   UI.laufe = function (ctx, a, kontext) {
-    const f = { U1: UI.u1, U2: UI.u2, U3: UI.u3, U4: UI.u4, U5: UI.u5, U6: UI.u6, U7: UI.u7, U10: UI.u10, U11: UI.u11 }[a.uebung];
+    const f = { U1: UI.u1, U2: UI.u2, U3: UI.u3, U4: UI.u4, HS: UI.hs, U5: UI.u5, U6: UI.u6, U7: UI.u7, U10: UI.u10, U11: UI.u11 }[a.uebung];
     if (!f) return Promise.resolve(null);
     UI.aktuell = a;
     return f(ctx, a, kontext);
@@ -931,5 +1006,5 @@
   /** Bausteine für die Module des Tandems und des Lese-Checks (AP6): treppe-tandem.js, treppe-check.js */
   UI.bau = { buehne, knopf, testMarke, glimmen, lob, blasen, auswahlLauf, vergleich, rauschen };
   /** Zeitlose Zustandshilfen für Tests */
-  UI.gebaut = ['U1', 'U2', 'U3', 'U4', 'U5', 'U6', 'U7', 'U10', 'U11'];
+  UI.gebaut = ['U1', 'U2', 'U3', 'U4', 'HS', 'U5', 'U6', 'U7', 'U10', 'U11'];
 })();
