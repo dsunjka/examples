@@ -2684,6 +2684,7 @@ module.exports = {
       ['voice', { name: 'voice', run: voice }],
       ['3d', { name: '3d', run: threeD }],
       ['3d', { name: 'code3d', run: (env) => require('./code3d')(env, { boot }) }],
+      ['3d', { name: 'reise3d', run: (env) => require('./reise3d')(env) }],
       ['unit', { name: 'nichtleser', run: nichtleser }],
       ['unit', { name: 'sw', run: swUpdate }],
       ['layout', { name: 'ui-nichtleser', run: uiNichtleser }],

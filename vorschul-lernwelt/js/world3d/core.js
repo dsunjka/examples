@@ -33,6 +33,9 @@
      W.register('flo',    (W) => api)             3D-Flo (Maskottchen) → W.flo
      W.register('fx',     (W) => api)             Effekte (Konfetti, Sterne …) → W.fx
      W.register('ready',  (W) => void)            nach dem Aufbau (z. B. Flo auf die Heimatinsel stellen)
+     W.register('reiseThema', kapitelId, fn)      3D-Kapitel der Reise (Vertrag: reise/engine.js) → W.themen
+   W.buehne (reise/engine.js): solange buehne.aktiv, zeichnet die Bühne mit
+   W.renderer ihre eigene Szene – die Inselwelt ruht.
 
    Werkzeuge des Kerns:
      W.THREE, W.renderer, W.scene, W.camera, W.lights {hemi, sun, amb}
@@ -125,8 +128,11 @@
      Registrierung (Module laden vor three.js)
      ------------------------------------------------------------------ */
   const REG = { env: [], kit: null, island: {}, flo: null, fx: null, ready: [] };
+  W.themen = {}; // Kapitel-Id → Bau-Funktion der 3D-Reise
+  W.buehne = null; // eigene Szene anstelle der Inselwelt (reise/engine.js)
   W.register = function (kind, a, b) {
     if (kind === 'island') REG.island[a] = b;
+    else if (kind === 'reiseThema') W.themen[a] = b;
     else if (kind === 'env' || kind === 'ready') REG[kind].push(a);
     else REG[kind] = a;
   };
@@ -790,6 +796,7 @@
     endPeek(true);
     if (celeb.cur) celeb.cur.finish(false); // Bildschirmwechsel: Feier sofort im Endzustand
     W.place = place;
+    if (W.buehne && place !== 'reise') W.buehne.verlassen(place);
     callHook(W.flo, place, opts);
     callHook(W.fx, place, opts);
     rig.pending = { place, opts };
@@ -1717,14 +1724,15 @@
     vis.culled = culled;
   }
   function renderNow() {
-    if (!W.started || W.lost) return;
+    if (!W.started || W.lost || (W.buehne && W.buehne.aktiv)) return;
     W.renderer.render(W.scene, W.camera);
   }
   function loop(now) {
     raf = 0;
     if (document.hidden || sleeping || W.lost) return;
+    const buehne = W.buehne && W.buehne.aktiv; // 3D-Reise: eigene Szene, volle Bildrate
     // ruhige Orte (Spiel, Himmel): höchstens rig.fpsCap Bilder pro Sekunde
-    if (rig.fpsCap && !rig.flight && !rig.pending && now - lastRender < 1000 / rig.fpsCap - 4) {
+    if (!buehne && rig.fpsCap && !rig.flight && !rig.pending && now - lastRender < 1000 / rig.fpsCap - 4) {
       raf = requestAnimationFrame(loop);
       return;
     }
@@ -1734,8 +1742,16 @@
     W.time += dt;
     const t = W.time;
     if (rig.pending) applyPending();
-    else if (rig.live && !rig.flight && W.stats.frames % 15 === 0) checkFrame();
+    else if (!buehne && rig.live && !rig.flight && W.stats.frames % 15 === 0) checkFrame();
     stepTweens(dt);
+    if (buehne) {
+      W.buehne.bild(dt, t);
+      W.stats.frames++;
+      if (W.stats.frames === 2) document.body.classList.add('w3d-live');
+      measure(dt);
+      raf = requestAnimationFrame(loop);
+      return;
+    }
     updateCamera(dt, t);
     updateIslands(dt, t);
     updateVeils(t);

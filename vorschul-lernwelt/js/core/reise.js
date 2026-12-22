@@ -793,19 +793,44 @@
     });
 
     // Schatzkiste am Kapitelende
+    const chest = chestNode(ch);
+    chest.style.left = '50%';
+    chest.style.top = `calc(var(--row) * ${n + 0.5})`;
+    path.appendChild(chest);
+    sec.appendChild(path);
+    return sec;
+  }
+
+  function chestNode(ch) {
     const chestState = ch.opened ? 'opened' : ch.complete ? 'ready' : 'locked';
     const chest = el('button.reise-chest.' + chestState, {
       type: 'button',
       'aria-label': 'Schatzkiste',
       title: 'Schatzkiste',
-      style: { left: '50%', top: `calc(var(--row) * ${n + 0.5})` },
       on: { click: () => onChest(ch, chestState) },
     }, U.emoji(ch.opened ? '🎉' : '🎁'));
     if (chestState === 'ready' && LT.config.test) chest.setAttribute('data-test-station', '1');
-    path.appendChild(chest);
-    sec.appendChild(path);
-    return sec;
+    return chest;
   }
+
+  /* ------------------------------------------------------------------
+     3D-Reise (js/world3d/reise): ein Kapitel als Wanderung durch eine
+     Landschaft. Nur wenn die 3D-Welt an ist UND das Kapitel ein Thema hat;
+     sonst (und bei jedem Fehler) die flache Reise.
+     ------------------------------------------------------------------ */
+  const buehne3d = () => {
+    const W = LT.w3d;
+    return W && W.reise && W.reise.moeglich() ? W.reise : null;
+  };
+  /** Kapitel, das in 3D gezeigt wird (gewünscht, sonst aktuell) – oder null */
+  function kapitel3d(sit, opts) {
+    const R3 = buehne3d();
+    if (!R3 || opts.flat) return null;
+    const open = sit.chapters.filter((c) => c.unlocked);
+    const ch = open.find((c) => c.id === opts.chapter) || (sit.current && sit.current.chapter) || open[open.length - 1];
+    return ch && R3.hat(ch.id) ? ch : null;
+  }
+  let zurueckZu = null; // beim Wiederholen aus der 3D-Reise: dorthin zurückkehren
 
   function veiledNode(ch) {
     return el('section.reise-chapter.is-veiled', {
@@ -998,7 +1023,8 @@
 
   /**
    * Reise-Bildschirm zeigen.
-   * opts: { onBack (Standard: Weltkarte), journey: 'reise' | 'schule' (Standard: zuletzt gezeigter bzw. aktueller Teil) }
+   * opts: { onBack (Standard: Weltkarte), journey: 'reise' | 'schule' (Standard: zuletzt gezeigter bzw. aktueller Teil),
+   *         chapter: Kapitel zeigen (Standard: das aktuelle), flat: true = flache Ansicht auch mit 3D }
    */
   R.show = function (opts = {}) {
     const A = LT.app;
@@ -1010,6 +1036,7 @@
     viewing = jid;
     const back = () => (opts.onBack || A.showHome)();
     const sit = situation(jid);
+    if (LT.w3d && LT.w3d.reise) LT.w3d.reise.pause();
     const replay = LT.ui.speakButton(() => hint, { cls: 'reise-replay' });
     const { screen } = LT.ui.screen({
       className: 'reise-screen' + (jr.className ? ' ' + jr.className : ''),
@@ -1027,109 +1054,256 @@
 
     const content = el('div.content.reise-content');
     screen.appendChild(content);
-
-    const parts = partsNode(jid, opts);
-    if (parts) content.appendChild(parts);
-
-    // Fortschritt (nur Anzeige)
-    const pct = sit.total ? Math.round((sit.done / sit.total) * 100) : 0;
-    content.appendChild(
-      el('div.reise-progress', { 'aria-label': `${sit.done} von ${sit.total} Stationen geschafft` },
-        U.emoji('🦊'),
-        el('div.reise-meter', el('i', { style: { width: pct + '%' } })),
-        U.emoji(jr.goal),
-        el('span.reise-progress-num', `${sit.done}/${sit.total}`)
-      )
-    );
-
-    // Flos Tipp: persönliche Extra-Stationen (freiwillig)
-    const tipList = tips(sit);
-    if (tipList.length) content.appendChild(tipsNode(tipList));
-
-    const map = el('div.reise-map');
-    content.appendChild(map);
-    if (!sit.chapters.length) {
-      map.appendChild(el('div.reise-empty', U.emoji('🚧', 'reise-empty-icon'), el('p', 'Hier wird noch gebaut. Bald geht es los!')));
-    }
-    const later = [];
-    sit.chapters.forEach((ch) => {
-      if (ch.unlocked) map.appendChild(chapterNode(ch));
-      else if (!map.querySelector('.is-veiled')) map.appendChild(veiledNode(ch));
-      else later.push(ch);
-    });
-    if (later.length) {
-      map.appendChild(el('div.reise-later', later.map((ch) => el('button.reise-later-cloud', {
-        type: 'button',
-        'aria-label': 'Verborgener Ort',
-        on: { click: (e) => { LT.sfx.play('pop'); LT.ui.animate(e.currentTarget, 'shake'); LT.speech.say(SAY.veiled); } },
-      }, U.emoji('☁️'), el('span', String(ch.index + 1))))));
-    }
-    if (sit.chapters.length) map.appendChild(finishNode(jid));
-
-    // Flo, die Reisefigur
-    const flo = el('div.reise-flo', { html: LT.ui.floSVG(), role: 'button', 'aria-label': 'Flo', on: { click: () => { LT.sfx.play('pop'); LT.ui.animate(flo, 'reise-flo-joy'); LT.speech.say(hint); } } });
-    if (sit.chapters.length) map.appendChild(flo);
-
-    const targetNode = () => {
-      if (!sit.current) return map.querySelector('.reise-chapter:last-of-type .reise-chest') || map.querySelector('.reise-goal');
-      if (sit.current.station === 'chest') return map.querySelector(`[data-chapter="${sit.current.chapter.id}"] .reise-chest`);
-      return map.querySelector(`[data-key="${sit.current.station.key}"]`);
-    };
-    const fromNode = justDone ? map.querySelector(`[data-key="${justDone}"]`) : null;
-    const hopped = justDone;
+    const hopped = justDone; // eben geschaffte Station (Flo zieht weiter)
     justDone = null;
+    const view = kapitel3d(sit, opts);
 
-    const place = (node, animate) => {
-      if (!node || !flo.isConnected) return;
-      const m = map.getBoundingClientRect();
-      const r = node.getBoundingClientRect();
-      const fw = flo.offsetWidth;
-      const fh = flo.offsetHeight;
-      // Flo steht neben der Station – auf der Seite mit mehr Platz
-      const cx = r.left - m.left + r.width / 2;
-      const right = cx < m.width / 2;
-      const x = right ? cx + r.width * 0.42 : cx - r.width * 0.42 - fw;
-      const y = r.top - m.top + r.height / 2 - fh * 0.78;
-      flo.classList.toggle('look-left', !right);
-      const prev = flo._pos;
-      flo._pos = { x, y };
-      if (animate && prev && flo.animate) {
-        const midX = (prev.x + x) / 2;
-        const midY = Math.min(prev.y, y) - Math.max(60, Math.abs(prev.y - y) * 0.35);
-        flo.animate(
-          [
-            { transform: `translate(${prev.x}px, ${prev.y}px)` },
-            { transform: `translate(${midX}px, ${midY}px)`, offset: 0.5 },
-            { transform: `translate(${x}px, ${y}px)` },
-          ],
-          { duration: LT.config.test ? 30 : 900, easing: 'ease-in-out' }
-        );
+    /* ---------- flache Ansicht: Kapitel-Orte untereinander ---------- */
+    const zeigeFlach = () => {
+      const parts = partsNode(jid, opts);
+      if (parts) content.appendChild(parts);
+
+      // Fortschritt (nur Anzeige)
+      const pct = sit.total ? Math.round((sit.done / sit.total) * 100) : 0;
+      content.appendChild(
+        el('div.reise-progress', { 'aria-label': `${sit.done} von ${sit.total} Stationen geschafft` },
+          U.emoji('🦊'),
+          el('div.reise-meter', el('i', { style: { width: pct + '%' } })),
+          U.emoji(jr.goal),
+          el('span.reise-progress-num', `${sit.done}/${sit.total}`)
+        )
+      );
+
+      // Flos Tipp: persönliche Extra-Stationen (freiwillig)
+      if (tipList.length) content.appendChild(tipsNode(tipList));
+
+      const map = el('div.reise-map');
+      content.appendChild(map);
+      if (!sit.chapters.length) {
+        map.appendChild(el('div.reise-empty', U.emoji('🚧', 'reise-empty-icon'), el('p', 'Hier wird noch gebaut. Bald geht es los!')));
       }
-      flo.style.transform = `translate(${x}px, ${y}px)`;
+      const later = [];
+      sit.chapters.forEach((ch) => {
+        if (ch.unlocked) {
+          const sec = map.appendChild(chapterNode(ch));
+          const R3 = buehne3d();
+          if (R3 && !opts.flat && R3.hat(ch.id)) {
+            sec.querySelector('.reise-ch-head').appendChild(el('button.reise-ch-3d', {
+              type: 'button', 'aria-label': ch.title + ' in 3D ansehen', title: 'In 3D ansehen',
+              on: { click: () => { LT.sfx.play('whoosh'); R.show(Object.assign({}, opts, { journey: jid, chapter: ch.id, partSay: null })); } },
+            }, U.emoji('🏞️')));
+          }
+        }
+        else if (!map.querySelector('.is-veiled')) map.appendChild(veiledNode(ch));
+        else later.push(ch);
+      });
+      if (later.length) {
+        map.appendChild(el('div.reise-later', later.map((ch) => el('button.reise-later-cloud', {
+          type: 'button',
+          'aria-label': 'Verborgener Ort',
+          on: { click: (e) => { LT.sfx.play('pop'); LT.ui.animate(e.currentTarget, 'shake'); LT.speech.say(SAY.veiled); } },
+        }, U.emoji('☁️'), el('span', String(ch.index + 1))))));
+      }
+      if (sit.chapters.length) map.appendChild(finishNode(jid));
+
+      // Flo, die Reisefigur
+      const flo = el('div.reise-flo', { html: LT.ui.floSVG(), role: 'button', 'aria-label': 'Flo', on: { click: () => { LT.sfx.play('pop'); LT.ui.animate(flo, 'reise-flo-joy'); LT.speech.say(hint); } } });
+      if (sit.chapters.length) map.appendChild(flo);
+
+      const targetNode = () => {
+        if (!sit.current) return map.querySelector('.reise-chapter:last-of-type .reise-chest') || map.querySelector('.reise-goal');
+        if (sit.current.station === 'chest') return map.querySelector(`[data-chapter="${sit.current.chapter.id}"] .reise-chest`);
+        return map.querySelector(`[data-key="${sit.current.station.key}"]`);
+      };
+      const fromNode = hopped ? map.querySelector(`[data-key="${hopped}"]`) : null;
+
+      const place = (node, animate) => {
+        if (!node || !flo.isConnected) return;
+        const m = map.getBoundingClientRect();
+        const r = node.getBoundingClientRect();
+        const fw = flo.offsetWidth;
+        const fh = flo.offsetHeight;
+        // Flo steht neben der Station – auf der Seite mit mehr Platz
+        const cx = r.left - m.left + r.width / 2;
+        const right = cx < m.width / 2;
+        const x = right ? cx + r.width * 0.42 : cx - r.width * 0.42 - fw;
+        const y = r.top - m.top + r.height / 2 - fh * 0.78;
+        flo.classList.toggle('look-left', !right);
+        const prev = flo._pos;
+        flo._pos = { x, y };
+        if (animate && prev && flo.animate) {
+          const midX = (prev.x + x) / 2;
+          const midY = Math.min(prev.y, y) - Math.max(60, Math.abs(prev.y - y) * 0.35);
+          flo.animate(
+            [
+              { transform: `translate(${prev.x}px, ${prev.y}px)` },
+              { transform: `translate(${midX}px, ${midY}px)`, offset: 0.5 },
+              { transform: `translate(${x}px, ${y}px)` },
+            ],
+            { duration: LT.config.test ? 30 : 900, easing: 'ease-in-out' }
+          );
+        }
+        flo.style.transform = `translate(${x}px, ${y}px)`;
+      };
+
+      // gewünschtes anderes Kapitel (z. B. vom Tor der 3D-Reise): dorthin blättern
+      const wunsch = opts.chapter && !(sit.current && sit.current.chapter.id === opts.chapter)
+        ? map.querySelector(`.reise-chapter[data-chapter="${opts.chapter}"] .reise-ch-head`) : null;
+      const target = targetNode();
+      requestAnimationFrame(() => {
+        if (!flo.isConnected) return;
+        if (fromNode && target && fromNode !== target) {
+          place(fromNode, false);
+          scrollTo(content, fromNode, false);
+          setTimeout(() => {
+            if (!flo.isConnected) return;
+            LT.sfx.play('star');
+            place(target, true);
+            scrollTo(content, target, true);
+          }, LT.config.test ? 20 : 650);
+        } else {
+          place(target, false);
+          scrollTo(content, wunsch || target, false);
+        }
+      });
+      const onResize = () => { if (!flo.isConnected) { window.removeEventListener('resize', onResize); if (R._onResize === onResize) R._onResize = null; return; } place(targetNode(), false); };
+      // Nur EIN Listener: den der vorigen Anzeige zuerst entfernen (sonst Speicherleck)
+      if (R._onResize) window.removeEventListener('resize', R._onResize);
+      R._onResize = onResize;
+      window.addEventListener('resize', onResize);
     };
 
-    const target = targetNode();
-    requestAnimationFrame(() => {
-      if (!flo.isConnected) return;
-      if (fromNode && target && fromNode !== target) {
-        place(fromNode, false);
-        scrollTo(content, fromNode, false);
-        setTimeout(() => {
-          if (!flo.isConnected) return;
-          LT.sfx.play('star');
-          place(target, true);
-          scrollTo(content, target, true);
-        }, LT.config.test ? 20 : 650);
-      } else {
-        place(target, false);
-        scrollTo(content, target, false);
+    /* ---------- 3D: Landschaft mit Schildern über den Orten ---------- */
+    const zeige3d = () => {
+      const W3 = LT.w3d.reise;
+      const ch = view;
+      screen.classList.add('reise3d', 'reise3d-warten');
+      const flaeche = el('div.reise3d-feld', { 'aria-hidden': 'true' });
+      const laden = el('div.reise3d-laden', { 'aria-hidden': 'true' }, U.emoji(ch.icon, 'reise3d-laden-icon'), el('span.reise3d-punkte', el('i'), el('i'), el('i')));
+      const kopf = el('div.reise3d-kopf');
+      content.appendChild(kopf);
+      const parts = partsNode(jid, opts);
+      if (parts) {
+        parts.querySelectorAll('.reise-part').forEach((b) => b.setAttribute('aria-label', J(b.dataset.journey).tab));
+        kopf.appendChild(parts);
       }
-    });
-    const onResize = () => { if (!flo.isConnected) { window.removeEventListener('resize', onResize); if (R._onResize === onResize) R._onResize = null; return; } place(targetNode(), false); };
-    // Nur EIN Listener: den der vorigen Anzeige zuerst entfernen (sonst Speicherleck)
-    if (R._onResize) window.removeEventListener('resize', R._onResize);
-    R._onResize = onResize;
-    window.addEventListener('resize', onResize);
+      const zeigeKapitel = (id) => R.show(Object.assign({}, opts, { journey: jid, chapter: id, partSay: null }));
+      const verborgen = (e) => { LT.sfx.play('pop'); LT.ui.animate(e.currentTarget, 'shake'); LT.speech.say(SAY.veiled); };
+
+      // Kapitel-Kopf; dahinter (ab zwei offenen Orten) die Leiste aller offenen Kapitel
+      kopf.style.setProperty('--ch', ch.color);
+      const titel = el('div.reise3d-titel', { style: { '--ch': ch.color, '--ch-soft': ch.soft } },
+        el('header.reise-ch-head',
+          el('span.reise-ch-num', String(ch.index + 1)),
+          U.emoji(ch.icon, 'reise-ch-icon'),
+          el('h2', { role: 'button', tabindex: '0', on: { click: () => LT.speech.say(chapterSay(ch)) } }, ch.title),
+          el('span.reise-ch-count', { 'aria-label': `${ch.doneCount} von ${ch.stations.length} Stationen` }, U.emoji(ch.opened ? '🏆' : '👣'), ` ${ch.doneCount}/${ch.stations.length}`)
+        )
+      );
+      kopf.appendChild(titel);
+      // Orte (alle offenen Kapitel) und Gesamt-Fortschritt liegen in einer Schublade unter der Kopfzeile
+      const lade = el('div.reise3d-lade');
+      const offen = sit.chapters.filter((c) => c.unlocked);
+      const mehr = el('button.reise3d-knopf.reise3d-mehr', { type: 'button', 'aria-label': 'Orte der Reise', title: 'Orte der Reise', 'aria-expanded': 'false' }, U.emoji('🧭'));
+      const tipps = tipList.length ? tipsNode(tipList) : null;
+      const schublade = (auf) => {
+        kopf.classList.toggle('offen', auf);
+        mehr.setAttribute('aria-expanded', auf ? 'true' : 'false');
+        if (auf && tipps) tipps.classList.remove('offen');
+      };
+      mehr.addEventListener('click', () => { LT.sfx.play('click'); schublade(!kopf.classList.contains('offen')); });
+      if (offen.length > 1) {
+        const leiste = el('nav.reise3d-orte', { 'aria-label': 'Orte der Reise' }, offen.map((c) => el('button.reise3d-ort' + (c.id === ch.id ? '.active' : ''), {
+          type: 'button', 'aria-label': c.title, title: c.title, 'aria-current': c.id === ch.id ? 'true' : null,
+          data: { ort: c.id },
+          style: { '--ch': c.color },
+          on: { click: () => { LT.sfx.play('click'); if (c.id === ch.id) LT.speech.say(chapterSay(c)); else zeigeKapitel(c.id); } },
+        }, U.emoji(c.icon))));
+        const zu = sit.chapters.find((c) => !c.unlocked);
+        if (zu) leiste.appendChild(el('button.reise3d-ort.verborgen', { type: 'button', 'aria-label': 'Verborgener Ort', on: { click: verborgen } }, U.emoji('☁️')));
+        kopf.appendChild(mehr);
+        lade.appendChild(leiste);
+      }
+
+      // Fortschritt und Flos Tipps
+      const pct = sit.total ? Math.round((sit.done / sit.total) * 100) : 0;
+      lade.appendChild(
+        el('div.reise-progress', { 'aria-label': `${sit.done} von ${sit.total} Stationen geschafft` },
+          U.emoji('🦊'),
+          el('div.reise-meter', el('i', { style: { width: pct + '%' } })),
+          U.emoji(jr.goal),
+          el('span.reise-progress-num', `${sit.done}/${sit.total}`)
+        )
+      );
+      if (tipps) {
+        tipps.querySelector('.reise-tips-flo').addEventListener('click', () => { if (tipps.classList.toggle('offen')) schublade(false); });
+        kopf.appendChild(tipps);
+      }
+      kopf.appendChild(lade);
+      flaeche.addEventListener('pointerdown', () => { schublade(false); if (tipps) tipps.classList.remove('offen'); });
+
+      // Schilder: dieselben Knöpfe wie auf der flachen Reise
+      const ort = el('div.reise3d-schilder', { data: { chapter: ch.id } });
+      const schilder = ch.stations.map((s) => {
+        const b = stationNode(s, ch);
+        b.classList.add('reise3d-schild');
+        b.addEventListener('click', () => { zurueckZu = s.state === 'done' ? ch.id : null; }, true);
+        return ort.appendChild(b);
+      });
+      const truhe = ort.appendChild(chestNode(ch));
+      truhe.classList.add('reise3d-schild');
+      // Tor hinter der Schatzkiste: weiter zum nächsten Ort
+      const naechstes = sit.chapters.find((c) => c.index === ch.index + 1);
+      let tor = null;
+      if (naechstes) {
+        tor = ort.appendChild(el('button.reise3d-schild.reise3d-tor' + (naechstes.unlocked ? '.offen' : '.zu'), {
+          type: 'button',
+          'aria-label': naechstes.unlocked ? 'Weiter: ' + naechstes.title : 'Verborgener Ort',
+          title: naechstes.unlocked ? naechstes.title : 'Verborgener Ort',
+          style: { '--ch': naechstes.color },
+          on: { click: (e) => { if (!naechstes.unlocked) { verborgen(e); return; } LT.sfx.play('whoosh'); zeigeKapitel(naechstes.id); } },
+        }, U.emoji(naechstes.unlocked ? naechstes.icon : '☁️'), el('span.reise3d-tor-zeichen.emoji', { 'aria-hidden': 'true' }, naechstes.unlocked ? '➡️' : '🔒')));
+      }
+      const zurueck = el('button.reise3d-zurueck', { type: 'button', 'aria-label': 'Zurück zu Flo', title: 'Zurück zu Flo', hidden: true },
+        el('span.reise3d-gesicht', { html: LT.ui.floSVG() }), el('span.reise3d-pfeil', { 'aria-hidden': 'true' }, '↩'));
+      screen.append(flaeche, ort, laden, zurueck);
+
+      // jede Ansicht dieses Bildschirms wieder abbauen und flach zeigen
+      const rueckfall = () => {
+        if (!screen.isConnected) return;
+        W3.pause();
+        screen.classList.remove('reise3d', 'reise3d-warten');
+        [flaeche, ort, laden, zurueck].forEach((n) => n.remove());
+        content.textContent = '';
+        zeigeFlach();
+      };
+
+      const cur = sit.current;
+      const hier = cur && cur.chapter.id === ch.id;
+      const von = hopped ? ch.stations.findIndex((s) => s.key === hopped) : -1;
+      // Besuch eines anderen Ortes: Flo steht an der eben wiederholten Station bzw. bei der Kiste
+      const ziel = hier ? (cur.station === 'chest' ? 'truhe' : ch.stations.findIndex((s) => s.key === cur.station.key)) : von >= 0 ? von : 'truhe';
+      W3.oeffne({
+        kapitel: ch,
+        schilder, truhe, tor, flaeche, zurueck,
+        ziel,
+        von: von >= 0 && von !== ziel ? von : null,
+        torOffen: !!(naechstes && naechstes.unlocked),
+        hud: () => kopf.getBoundingClientRect().bottom,
+        sperr: () => (zurueck.hidden ? [] : [zurueck.getBoundingClientRect()]),
+        tippStation: (i) => schilder[i].click(),
+        tippTruhe: () => truhe.click(),
+        tippTor: () => { if (tor) tor.click(); },
+        tippFlo: () => LT.speech.say(hint),
+        angekommen: () => LT.sfx.play('pop'),
+        erstesBild: () => screen.classList.remove('reise3d-warten'),
+        fehler: rueckfall,
+      }).then((ok) => { if (!ok) rueckfall(); });
+    };
+
+    const tipList = tips(sit);
+    if (view) zeige3d();
+    else zeigeFlach();
 
     // Sprechen / Einleitung
     const cur = sit.current;
@@ -1150,9 +1324,13 @@
       st.intros[cur.chapter.id] = true;
       save(jid);
     }
-    if (cur && !st.intros[cur.chapter.id]) {
+    // anderes Kapitel angesehen (3D: Kapitel-Leiste, Tor): dessen Namen nennen, keine Einleitung
+    const besuch = opts.chapter && cur && cur.chapter.id !== opts.chapter && sit.chapters.find((c) => c.id === opts.chapter && c.unlocked);
+    if (besuch) {
+      LT.speech.say(chapterSay(besuch));
+    } else if (cur && !st.intros[cur.chapter.id]) {
       // Als gesehen gilt die Einleitung erst, wenn sie wirklich erscheint (siehe showIntro)
-      setTimeout(() => { if (flo.isConnected) showIntro(cur.chapter, cur.chapter.index > 0); }, hopped ? 900 : 250);
+      setTimeout(() => { if (screen.isConnected) showIntro(cur.chapter, cur.chapter.index > 0); }, hopped ? 900 : 250);
     } else if (opts.partSay) {
       LT.speech.say(opts.partSay);
     } else if (fromTip) {
@@ -1315,7 +1493,9 @@
   R.onGameExit = function () {
     const jid = run && run.journey;
     run = null;
-    R.show(jid ? { journey: jid } : {});
+    const chapter = zurueckZu; // Wiederholung aus der 3D-Reise: wieder an denselben Ort
+    zurueckZu = null;
+    R.show(Object.assign(jid ? { journey: jid } : {}, chapter ? { chapter } : null));
   };
 
   function onChest(ch, chestState) {
@@ -1329,10 +1509,28 @@
       LT.speech.say(SAY.chestOpened);
       return;
     }
-    openChest(ch);
+    feiere(ch);
   }
 
-  function openChest(ch) {
+  /** In der 3D-Reise öffnet sich die Kiste erst in der Landschaft, dann kommt die Karte (unten). */
+  function feiere(ch) {
+    const screen = document.querySelector('#app .reise-screen.reise3d:not(.reise3d-warten)');
+    const R3 = buehne3d();
+    if (!screen || !R3 || !R3.oeffneTruhe) { openChest(ch); return; }
+    if (screen.classList.contains('reise3d-feier')) return;
+    screen.classList.add('reise3d-feier');
+    // während der Feier nichts antippbar (kein zweites Öffnen, kein Verlassen mitten im Funkenregen)
+    const sperre = el('div.reise3d-sperre', { 'aria-hidden': 'true' });
+    screen.appendChild(sperre);
+    LT.sfx.play('levelup');
+    R3.oeffneTruhe().then((gefeiert) => {
+      sperre.remove();
+      screen.classList.remove('reise3d-feier');
+      if (screen.isConnected) openChest(ch, gefeiert);
+    });
+  }
+
+  function openChest(ch, unten) {
     const jid = ch.journey || 'reise';
     const st = S(jid);
     st.chests[ch.id] = true;
@@ -1363,7 +1561,7 @@
       el('p.reise-story', story),
       reward,
       el('div.actions', btn),
-    ], { className: 'reise-chest-overlay' });
+    ], { className: 'reise-chest-overlay' + (unten ? '.reise-unten' : '') });
     ov.style.setProperty('--ch', ch.color);
     ov.style.setProperty('--ch-soft', ch.soft);
     if (LT.config.test) ov.dataset.test = 'reise-chest';
@@ -1409,7 +1607,7 @@
       deco,
       el('p.reise-story', ch.intro),
       el('div.actions', btn),
-    ], { className: 'reise-intro' + (jid === 'schule' ? '.is-schule' : '') });
+    ], { className: 'reise-intro' + (jid === 'schule' ? '.is-schule' : '') + (document.querySelector('#app .reise-screen.reise3d') ? '.reise-unten' : '') });
     ov.style.setProperty('--area', ch.color);
     ov.style.setProperty('--ch', ch.color);
     ov.style.setProperty('--ch-soft', ch.soft);

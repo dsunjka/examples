@@ -47,6 +47,17 @@ Der große orange Knopf auf der Weltkarte öffnet einen geschwungenen Pfad durch
 🌳 Zauberwald → 🚜 Bauernhof → 🏖️ Meeresküste → ⛰️ Berge → 🏜️ Wüste → ❄️ Eiswelt →
 🚀 Weltraum → 🏰 Schloss des Wissens. Jeder Ort hat 9 Stationen (insgesamt 72).
 
+- **Echte 3D-Reise in allen 16 Kapiteln (Teil 1 und Teil 2):** Statt der Karte wandert Flo durch
+  eine 3D-Landschaft mit eigenem Himmel, Gelände, Wegfarbe, Wahrzeichen am Horizont und Tieren.
+  Jede Station ist ein eigener Ort mit dem Gegenstand zu ihrem Zeichen; nach einer geschafften
+  Station läuft Flo sichtbar weiter (Antippen überspringt), am Ende öffnet sich die Schatzkiste in
+  3D und das Tor zum nächsten Ort. Wischen blickt den Weg entlang, der Kompass-Knopf klappt alle
+  Orte auf. Ohne 3D (Einstellung aus, kein WebGL, Lade- oder Baufehler) bleibt die flache Karte.
+  Aufbau in `js/world3d/reise/`: `engine.js` (Kamera, Weg, Schilder, Laufen, Feier; dort steht der
+  Themen-Vertrag), `welt.js` (Baukasten: Pflanzen, Häuser, Wasser, Tore), `figuren.js` (Tiere und
+  Leute), `sinnbilder.js` (Gegenstände der Stationen), `themen/<kapitel>.js` (ein Kapitel, eine
+  Datei). Budget je Bild in hoher Qualität: höchstens 250 Zeichenaufrufe und 350 000 Dreiecke
+  (Job `reise3d` in der Suite `3d`).
 - **Eine Station = ein Spiel auf einer festen Stufe** (optional mit Parametern, z. B. einem
   Buchstaben-Paket). Die leuchtende Station ist die nächste, gesperrte Stationen sind sichtbar,
   aber mit Schloss verschlossen. Flo steht auf dem Pfad und hüpft zur nächsten Station, sobald
