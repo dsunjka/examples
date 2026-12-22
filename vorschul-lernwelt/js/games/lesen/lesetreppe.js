@@ -5,7 +5,8 @@
    Aufbau
    - Übungsformen, Rutsche, Hilfe-Leiter: js/games/lesen/treppe-ui.js (LT.leseTreppe.ui)
    - Regeln (Sitzungsplan, Bewertung, Karteikasten-Aktion, Ratemuster): js/games/lesen/treppe-kern.js (LT.leseTreppe.kern)
-   - Speichern: nur über LT.progress (P.lesenKarte je Aufgabe, P.lesenSitzungBuchen am Ende) in profile.lesen und profile.items.lesetreppe
+   - Speichern: nur über LT.progress (P.lesenBeleg sofort bei jeder ersten Antwort, P.lesenKarte je Aufgabe, P.lesenSitzungBuchen am Ende,
+     P.lesenAufstiegPruefen vor dem Planen) in profile.lesen und profile.items.lesetreppe
    - Töne: nur über LT.laut (siehe treppe-ui.js); Sätze nur mit vorhandener Aufnahme
 
    Ablauf einer Sitzung (4.9): Startkarte („Allein mit Flo“, „Zu zweit“ = Lese-Tandem, für Erwachsene „Lese-Check“ und „Lesekarten“; treppe-tandem.js und
@@ -59,8 +60,8 @@
       svg += '<rect class="' + cls + '" x="' + x + '" y="' + top + '" width="' + (bw - 2) + '" height="' + h + '" rx="5"/>';
       // Podest: ein Absatz auf halber Höhe der Stufe (breiter als die Stufe, ragt nach vorn heraus)
       if (podest) svg += '<rect class="lt-podest" x="' + (x - 13) + '" y="' + (top + Math.round(h / 2) - 3) + '" width="' + (bw + 11) + '" height="7" rx="3"/>';
-      // Geländer: grau, die ganze Treppe entlang; der gefüllte Teil wächst innerhalb der Stufe mit dem Teilungszustand (0 bis 3) der Teilstufen
-      const anteil = ids.length ? ids.reduce((sum, id) => sum + (sicher[id] || unter ? 1 : Math.min(3, K.teilungsZustand(l, id)) / 3), 0) / ids.length : 0;
+      // Geländer: grau, die ganze Treppe entlang; gefüllt ist der Anteil der geschafften Teilstufen
+      const anteil = ids.length ? ids.filter((id) => sicher[id] || unter).length / ids.length : 0;
       const gy = top - 11, gx0 = x + 3, gx1 = x + bw - 5;
       svg += '<g class="lt-gelaender" data-anteil="' + anteil.toFixed(2) + '"><line class="lt-gl-grau" x1="' + gx0 + '" y1="' + gy + '" x2="' + gx1 + '" y2="' + gy + '"/><line class="lt-gl-pfosten" x1="' + gx0 + '" y1="' + gy + '" x2="' + gx0 + '" y2="' + (top + 1) + '"/>';
       if (anteil > 0) svg += '<line class="lt-gl-voll" x1="' + gx0 + '" y1="' + gy + '" x2="' + (gx0 + (gx1 - gx0) * anteil).toFixed(1) + '" y2="' + gy + '"/>';
@@ -164,8 +165,23 @@
     await warte(ctx, ok);
   }
 
-  /** Bausteine für treppe-tandem.js und treppe-check.js (AP6): Karten, Pause, Feier, Hinweis ohne Ton. */
-  UI.seite = { karte, symKnopf, warte, pauseKarte, feier, toninfo, einstellungen };
+  /**
+   * Elternschranke vor „Zu zweit“ (die Urteile zählen für die nächste Stufe) und vor dem Lese-Check (er hebt die Startstufe an): nur mit dem Elternpasswort.
+   * Flo sagt dem Kind, was zu tun ist (Kreuz antippen). dialog: { title, text } (ohne Angabe die Texte für „Zu zweit“). Liefert true bei richtigem Passwort.
+   */
+  async function schranke(ctx, dialog) {
+    try { LT.ui.hideBubble(); } catch (e) { /* ohne Blase weiter */ }
+    let offen = true;
+    ctx.onCleanup(() => { const x = offen && document.querySelector('.overlay.gate .gate-close'); if (x) x.click(); }); // Spiel verlassen: Dialog schließen
+    const p = LT.ui.askPassword(dialog || { title: 'Zu zweit: für Erwachsene', text: 'Ihr Urteil zählt für die nächste Stufe. Bitte das Elternpasswort eingeben.' });
+    UI.sag(ctx, UI.TEXTE.nurEltern);
+    const ok = await p;
+    offen = false;
+    return ok && ctx.active;
+  }
+
+  /** Bausteine für treppe-tandem.js und treppe-check.js (AP6): Karten, Pause, Feier, Hinweis ohne Ton, Elternschranke. */
+  UI.seite = { karte, symKnopf, warte, pauseKarte, feier, toninfo, einstellungen, schranke };
 
   /* ======================================================================
      3  Stufe, Einstellungen, Plan
@@ -175,21 +191,21 @@
     const ok = (s) => K.STUFEN.indexOf(s) >= 0 && K.stufeIndex(s) <= K.stufeIndex(K.GEBAUT_BIS);
     if (p.stufe && ok(String(p.stufe))) return String(p.stufe);
     if (LT.config.test && !UI.echteStufe) return K.STUFEN[U.clamp(ctx.level || 1, 1, GEBAUT) - 1]; // UI.echteStufe: Testschalter, nimmt den echten Pfad P.lesenStufe
+    // Reichen die gesicherten Belege schon (App vor dem Ende geschlossen, zweites Gerät), steigt das Kind jetzt auf
+    P().lesenAufstiegPruefen({ gebautBis: K.GEBAUT_BIS, schriftEinst: einstellungen().schrift });
     const st = P().lesenStufe(K.GEBAUT_BIS);
     return st && st.angezeigt ? st.angezeigt : '1';
   }
   /**
    * Einstellungen aus dem Elternbereich (Karte „Flos Lese-Treppe für Ihr Kind“, E4/E5). Schrift: 'gross' (Standard: nur Großbuchstaben, das Kind geht noch nicht
-   * zur Schule), 'auto' (später auch kleine Buchstaben) oder 'buch'. Ohne Einstellung gilt 'gross'. Tempo: 'langsam' (Standard: das Kind spielt jeden Tag, der Aufstieg dauert
-   * länger) oder 'normal' (die ursprünglichen Werte). Dazu die feste Grapheme-Folge der App (fibel).
+   * zur Schule), 'auto' (später auch kleine Buchstaben) oder 'buch'. Ohne Einstellung gilt 'gross'. Dazu die feste Grapheme-Folge der App (fibel).
    */
   function einstellungen() {
     let s = {};
     try { s = P().settings() || {}; } catch (e) { s = {}; }
     const schrift = K.schriftEinst(s.lesenSchrift);
-    const tempo = K.tempoEinst(s.lesenTempo);
     const fibel = Array.isArray(s.lesenFibel) ? s.lesenFibel : undefined;
-    return { schrift, tempo, fibel };
+    return { schrift, fibel };
   }
   const quoteHeute = (lesen, stufe, tag, schreiber) => {
     const z = ((((lesen.nachweis || {})[stufe] || {})[tag]) || {})[schreiber];
@@ -210,7 +226,7 @@
     const lesen = P().lesen();
     const e = einstellungen();
     return mitFreigabe(() => K.sitzungsplan({ lesen, kasten: P().items('lesetreppe'), now, tag, schreiber },
-      { rnd, stufe, gebautBis: K.GEBAUT_BIS, schriftEinst: e.schrift, tempo: e.tempo, fibel: e.fibel, quote: quoteHeute(lesen, stufe, tag, schreiber) }));
+      { rnd, stufe, gebautBis: K.GEBAUT_BIS, schriftEinst: e.schrift, fibel: e.fibel, quote: quoteHeute(lesen, stufe, tag, schreiber) }));
   }
   /** Aufgaben, deren Clips fehlen oder nicht freigegeben sind, fallen weg (4.6, 5.4). */
   const spielbarePlan = (plan) => Object.assign({}, plan, { eintraege: plan.eintraege.filter((e) => UI.machbar(e.aufgabe)).map((e, i) => Object.assign({}, e, { nr: i })) });
@@ -222,16 +238,19 @@
   async function sitzung(ctx, stufe) {
     const rnd = K.rng(seedNeu());
     let plan = spielbarePlan(planBauen(stufe, rnd));
-    // zu wenige machbare Prüfaufgaben (kein Ton, gesperrte Clips der Hörprobe): Hinweis für Erwachsene statt einer Stufe, die nie eine Wertung erreicht
+    // zu wenige machbare Prüfaufgaben (kein Ton, gesperrte Clips der Hörprobe): Hinweis für Erwachsene statt einer Stufe ohne Belege
     if (plan.eintraege.filter((e) => e.pruef).length < MIN_PRUEF_ALLEIN) { await toninfo(ctx); return 'kein-ton'; }
 
     const ergebnisse = [];
+    const sid = Date.now(); // Kennung der Sitzung: Belege werden je Sitzung geführt (mehrfaches Sichern zählt nichts doppelt)
     LT.leseTreppe.verlauf = { stufe, ergebnisse, plan }; // für die Tests
+    const sichern = (liste) => mitFreigabe(() => P().lesenBeleg({ stufe, sitzung: sid, ergebnisse: liste }));
+    const bewerte = (a, x) => K.bewerte(a, x.stand, { gewaehlt: x.gewaehlt == null ? undefined : x.gewaehlt, sek: x.sek == null ? undefined : x.sek, kasten: P().items('lesetreppe') });
     let gebucht = false, ratemuster = false, regulaer = false, ereignisse = [];
     const buchen = (vollstaendig) => {
       if (gebucht || !ergebnisse.length) return;
       gebucht = true;
-      const r = mitFreigabe(() => P().lesenSitzungBuchen({ stufe, ergebnisse, vollstaendig: K.vollstaendig(vollstaendig, ratemuster), ratemuster: ratemuster ? true : undefined }));
+      const r = mitFreigabe(() => P().lesenSitzungBuchen({ stufe, sitzung: sid, ergebnisse, vollstaendig: K.vollstaendig(vollstaendig, ratemuster), ratemuster: ratemuster ? true : undefined }));
       ereignisse = (r && r.ereignisse) || [];
     };
     // Abbruch (Zurück-Knopf, Seite verlassen): nur eine längere Sitzung wird gebucht, und nie als vollständig
@@ -259,12 +278,15 @@
       idx = st.idx;
       const e = plan.eintraege[idx];
       const a = e.aufgabe;
-      const erg = await UI.laufe(ctx, a, { nr: idx, anteil: idx / gesamt() });
+      // der Beleg wird sofort bei der ersten Antwort (oder der ersten Hilfe davor) gesichert, nicht erst am Ende der Aufgabe
+      const aufErste = a.pruef ? (x) => sichern(ergebnisse.concat(bewerte(a, x))) : undefined;
+      const erg = await UI.laufe(ctx, a, { nr: idx, anteil: idx / gesamt(), aufErste });
       if (!erg || !ctx.active) return false;
       geuebt++;
       if (!erg.ohneWertung) {
-        const r = K.bewerte(a, erg.stand, { gewaehlt: erg.gewaehlt == null ? undefined : erg.gewaehlt, sek: erg.sek == null ? undefined : erg.sek, kasten: P().items('lesetreppe') });
+        const r = bewerte(a, erg);
         ergebnisse.push(r);
+        sichern(ergebnisse);
         if (r.kasten && !ratemuster) P().lesenKarte(r.key, r.kasten, Date.now(), a.schrift);
         if (!ratemuster && K.ratemuster(ergebnisse)) {
           ratemuster = true;
@@ -301,10 +323,10 @@
     nurAufnahme: true, // 🔊 und Flo sprechen die Anweisung nur als Aufnahme (engine.js, speech.js), nie mit der Gerätestimme
     parent: {
       skill: 'Lesen lernen: Laute zu Silben verbinden (Lautieren)',
-      goal: 'Ihr Kind lernt in kleinen Schritten, Buchstaben zu Silben zusammenzuschieben und zu lesen: Es hört die Laute, schiebt die Buchstabenkarten zusammen und prüft selbst, ob es richtig gelesen hat. Die Aufgaben wählen nur Laute und Silben, zu denen es eine freigegebene Aufnahme gibt. Raten wird nicht belohnt. Alles steht in Großbuchstaben (Druckschrift), weil Ihr Kind noch nicht zur Schule geht; „Schrift: automatisch“ (später kleine Buchstaben) stellen Sie im Elternbereich unter „Lesen lernen“ ein.',
+      goal: 'Ihr Kind lernt in kleinen Schritten, Buchstaben zu Silben zusammenzuschieben und zu lesen: Es hört die Laute, schiebt die Buchstabenkarten zusammen und prüft selbst, ob es richtig gelesen hat. Die Aufgaben wählen nur Laute und Silben, zu denen es eine freigegebene Aufnahme gibt. Raten wird nicht belohnt. Die nächste Stufe kommt ohne Wartezeit, sobald die ersten Antworten fast alle stimmen; den Stand sehen Sie im Elternbereich unter „Lesen lernen“. Alles steht in Großbuchstaben (Druckschrift), weil Ihr Kind noch nicht zur Schule geht; „Schrift: automatisch“ (später kleine Buchstaben) stellen Sie im Elternbereich unter „Lesen lernen“ ein.',
       levels: [
         'Stufe 1: Laute statt Buchstabennamen (M, A, L, O), Hören und Wiederfinden',
-        'Stufe 2: Hör-Rutsche mit Schrift: die gehörte Silbe unter drei gesprochenen Silben wählen',
+        'Stufe 2: Hör-Rutsche mit Schrift: die gehörte Silbe mitsprechen, unter geschriebenen Silben wiederfinden und aus Karten bauen',
         'Stufe 3: Silben-Rutsche: die geschriebene Silbe selbst verbinden',
         'Stufe 4, erster Teil: Zaubersilben mit weiteren Lauten',
         'Stufe 4, zweiter Teil: umgekehrte Silben (zum Beispiel „AM“, „IM“)',

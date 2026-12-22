@@ -32,12 +32,18 @@ module.exports = function nachpruefung() {
   K.freigabe = (key) => key !== 's:la';
   const pa = plan('2', 1).eintraege.filter((e) => e.pruef).length;
   t('Stufe 2 ohne la: der Plan benutzt la nie; mit weniger als 5 Prüfaufgaben (hier ' + pa + ') zeigt die Oberfläche den Hinweis für Erwachsene', plan('2', 1).eintraege.every((e) => K.clipBedarf(e.aufgabe).every(([k]) => k !== 's:la')), pa);
-  K.freigabe = (key, art) => !(key === 'g:o');
-  const zb = K.zusatzBedingung('1', Object.fromEntries(['m', 'a', 'l'].map((g) => ['g:' + g, { n: 3, b: 2, sg: 1, sk: 1 }])));
-  t('Stufe 1: ist o in der Hörprobe gesperrt, verlangt die Zusatzbedingung nur m a l (Aufstieg nicht blockiert)', zb.ok, JSON.stringify(zb));
+  // Aufstieg verlangt nur allein spielbare Buchstaben: ist o in der Hörprobe gesperrt, reichen m a l
+  const nurMAL = () => {
+    let l = K.leerLesen();
+    [0, 1].forEach((i) => { l = K.verbuche(l, { stufe: '1', tag, now: base + i * 3600000, sitzung: base + i * 3600000, schreiber: 'A.0', ergebnisse: Array.from({ length: 15 }, (_, j) => ({ key: ['g:m', 'g:a', 'g:l'][j % 3], pruef: true, ohneHilfe: true, schrift: j % 2 ? 'klein' : 'gross', fehler: null })), vollstaendig: true }, {}).lesen; });
+    return l;
+  };
+  K.freigabe = (key) => key !== 'g:o';
+  const zb = nurMAL();
+  t('Stufe 1: ist o in der Hörprobe gesperrt, verlangt der Aufstieg nur m a l (nicht blockiert)', zb.sicher['1'] && !K.spielbareGrapheme('1').has('o'), JSON.stringify(K.stand(zb, '1', { now: base }).fehlendeBuchstaben));
   K.freigabe = null;
-  const zb2 = K.zusatzBedingung('1', Object.fromEntries(['m', 'a', 'l'].map((g) => ['g:' + g, { n: 3, b: 2, sg: 1, sk: 1 }])));
-  t('Stufe 1 ohne Hook: alle vier Laute nötig', !zb2.ok, JSON.stringify(zb2));
+  const zb2 = nurMAL();
+  t('Stufe 1 ohne Hook: alle vier Laute nötig', !zb2.sicher['1'] && K.stand(zb2, '1', { now: base }).fehlendeBuchstaben.join() === 'o', JSON.stringify(K.stand(zb2, '1', { now: base }).fehlendeBuchstaben));
 
   /* kern-2: sichere Stufe wird nicht geteilt, kein Elternhinweis */
   let l = K.leerLesen();
@@ -48,7 +54,7 @@ module.exports = function nachpruefung() {
     const r = K.verbuche(l, { stufe: '4b', tag: K.tagVon(base + d * 86400000), now: base + d * 86400000, schreiber: 'A.0', ergebnisse: mk(10, 7), vollstaendig: true }, {});
     l = r.lesen; ev = ev.concat(r.ereignisse);
   }
-  t('auf einer schon sicheren Stufe löst drei Tage ohne Wertung keine Teilung aus', !ev.some((e) => e.art === 'teilung') && !l.teilung['4b'], JSON.stringify(ev.map((e) => e.art)));
+  t('auf einer schon sicheren Stufe mit drei schwachen Tagen: keine Teilung', !ev.some((e) => e.art === 'teilung') && !l.teilung['4b'], JSON.stringify(ev.map((e) => e.art)));
   t('kein Elternhinweis „ohne Aufstieg“ für eine sichere Stufe', !K.hinweise(l, base + 4 * 86400000).some((h) => h.art === 'eltern'), '');
 
   /* kern-3: lauteSicher aus dem Karteikasten, Fehlerart S */
@@ -90,17 +96,18 @@ module.exports = function nachpruefung() {
   l8.tage[tag] = { 'dev.0': 1, 'dev.1': 1, 'fremd.0': 0 };
   t('darfSitzung zählt alle Tabs desselben Geräts zusammen', !K.darfSitzung(l8, tag, 'dev.1') && !K.darfSitzung(l8, tag, 'dev.0') && K.darfSitzung(l8, tag, 'fremd.0') && K.darfSitzung(l8, tag, 'dev2.0'), '');
 
-  /* speichern-1: Zahlen aus zwei Teilungszuständen werden nie gemischt gewertet */
+  /* speichern-1: Belege zweier Geräte werden beim Zusammenführen nie doppelt gezählt und nie vermischt */
   const M = require('../../js/core/merge.js');
-  let basis = K.leerLesen(); basis.teilung['3'] = { z: 2, tag: '2026-03-01' };
-  const buche = (lz, w, tg, h, n, ok) => K.verbuche(lz, { stufe: '3', tag: tg, now: Date.parse(tg + 'T' + h + ':00:00'), schreiber: w, ergebnisse: mk(n, ok, { lese: true }), vollstaendig: true, ratemuster: false }, {});
-  const A = buche(JSON.parse(JSON.stringify(basis)), 'dA.0', '2026-03-02', '10', 10, 10);
-  const B = buche(JSON.parse(JSON.stringify(basis)), 'dB.0', '2026-03-03', '09', 6, 6);
-  const B2 = buche(M.lesen(B.lesen, A.lesen), 'dB.0', '2026-03-03', '16', 5, 5);
-  t('Nach dem Abgleich eines höheren Teilungszustands wertet dieselbe Tageszahl nicht aus zwei Teilmengen', !B2.ereignisse.some((e) => e.art === 'wertung') && B2.ereignisse.some((e) => e.art === 'keineWertungHeute'), JSON.stringify(B2.ereignisse.map((e) => e.art)));
+  const buche = (lz, w, sid, n, ok) => K.beleg(lz, { stufe: '3', schreiber: w, sitzung: sid, ergebnisse: mk(n, ok, { gr: ['m', 'a'] }) }).lesen;
+  const A = buche(K.leerLesen(), 'dA.0', base, 10, 10);
+  const B = buche(K.leerLesen(), 'dB.0', base + 1000, 6, 3);
+  const AB = M.lesen(M.lesen(A, B), M.lesen(B, A));
+  const sAB = K.stand(AB, '3', { now: base }).fenster;
+  t('nach dem Abgleich (auch mehrfach) zählt jede Sitzung genau einmal', sAB.n === 16 && sAB.ok === 13 && K.belege(AB, '3').length === 2 && JSON.stringify(K.belege(M.lesen(AB, A), '3')) === JSON.stringify(K.belege(AB, '3')), JSON.stringify(sAB));
 
-  /* didaktik-2: neues Graphem erst nach sicheren */
-  t('neue Grapheme kommen nicht, solange die gesehenen noch nicht sicher sind', K.neueElemente('3', { 's:sa': { n: 1, b: 0 }, 's:si': { n: 1, b: 0 } }).neu.length === 0 && K.neueElemente('3', { 's:sa': { n: 1, b: 1 }, 's:si': { n: 2, b: 2 }, 's:ma': { n: 1, b: 1 }, 's:mo': { n: 1, b: 1 }, 's:la': { n: 1, b: 1 }, 's:lo': { n: 1, b: 1 }, 's:so': { n: 1, b: 1 }, 's:mi': { n: 1, b: 1 }, 's:li': { n: 1, b: 1 } }).neu.length > 0, ''); /* Lehrreihe (4.5): s/i erst nach ma mo la lo, e/u erst nach sa so si mi li */
+  /* didaktik-2: neuer Buchstabe erst, wenn die eingeführten sicher sind */
+  const mitS = (ok) => K.beleg(K.leerLesen(), { stufe: '3', schreiber: 'A.0', sitzung: base, ergebnisse: Array.from({ length: 8 }, (_, i) => ({ key: i % 2 ? 's:sa' : 's:si', pruef: true, ohneHilfe: i < ok })) }).lesen;
+  t('neue Grapheme kommen nicht, solange die eingeführten noch nicht sicher sind', K.neueElemente('3', {}, { lesen: mitS(4), heute: tag }).neu.length === 0 && K.neueElemente('3', {}, { lesen: mitS(8), heute: tag }).neu.join() === 'e,u', K.neueElemente('3', {}, { lesen: mitS(4), heute: tag }).neu.join() + ' / ' + K.neueElemente('3', {}, { lesen: mitS(8), heute: tag }).neu.join());
 
   /* didaktik-3: Ablenker und Karten nur mit eingeführten Graphemen */
   let bad3 = '';
@@ -140,5 +147,69 @@ module.exports = function nachpruefung() {
   /* didaktik-13: Lesekarten der Stufe 3 in der Reihenfolge der Lehrreihe */
   const lk = D.STUFEN_INFO['3'].lesekartenListe.filter((c) => c.kind === 'Silbe').map((c) => c.text);
   t('Lesekarten Stufe 3: zuerst ma mo la lo sa so si mi li', lk.slice(0, 9).join(' ') === 'ma mo la lo sa so si mi li', lk.join(' '));
+
+  /* Nachprüfung „Aufstieg nach Können“ */
+  // fehlerfreies Kind, das allein spielt: n Sitzungen mit dem echten Kern; liefert die Nummer der Aufstiegssitzung (sonst 0)
+  const fehlerfrei = (stufe, n) => {
+    let lesen = K.leerLesen(); const kasten = {};
+    lesen.check = { t: 1, start: stufe, maxStart: stufe };
+    ['m', 'a', 'l', 'o'].forEach((g) => { kasten['g:' + g] = { b: 1, d: 1, n: 1, w: 0, t: 1 }; });
+    for (let s = 1; s <= n; s++) {
+      const now = base + s * 3600000;
+      const p = K.sitzungsplan({ lesen, kasten, now, tag, schreiber: 'A.0' }, { rnd: K.rng(s), stufe });
+      const ergebnisse = p.eintraege.filter((e) => e.pruef).map((e) => ({ key: e.aufgabe.ziel.key, pruef: true, ohneHilfe: true, fehler: null }));
+      const v = K.verbuche(lesen, { stufe, tag, now, sitzung: now, schreiber: 'A.0', ergebnisse, vollstaendig: true }, kasten);
+      lesen = v.lesen;
+      if (v.ereignisse.some((e) => e.art === 'aufstieg')) return s;
+    }
+    return 0;
+  };
+  K.freigabe = (key) => ['s:sa', 's:so', 's:si'].indexOf(key) < 0;
+  const a1 = fehlerfrei('3', 6);
+  t('Stufe 3 ohne SA SO SI (S nur in SE, SU, deren Vokale später kommen): S wird weder verlangt noch eingeführt, fehlerfrei steigt auf',
+    a1 > 0 && !K.spielbareGrapheme('3').has('s') && K.spielbareGrapheme('3').has('e') && K.neueElemente('3', {}).neu.indexOf('s') < 0, `Aufstieg nach ${a1}, ${Array.from(K.spielbareGrapheme('3')).join('')}`);
+  K.freigabe = null;
+
+  const nurM = { 'g:m': { b: 1, d: 1, n: 1, w: 0, t: 1 } };
+  const p1 = plan('1', 3, {}, nurM).eintraege.filter((e) => e.pruef);
+  t('älterer Stand, der erst M kennt: die erste Sitzung fragt M und A, nicht 16-mal M', K.neueElemente('1', nurM).neu.join() === 'a' && new Set(p1.map((e) => e.aufgabe.ziel.key)).size === 2, JSON.stringify([K.neueElemente('1', nurM).neu, p1.map((e) => e.aufgabe.ziel.text).join('')]));
+
+  // nur ein Prüfziel freigegeben: keine Aufgabe, deren Lösung immer dieselbe ist, zählt; der Elternbereich nennt den Grund
+  K.freigabe = (key) => ['g:a', 'g:l', 'g:o'].indexOf(key) < 0;
+  const p5 = plan('1', 1);
+  const einsAllein = fehlerfrei('1', 6);
+  const tx5 = K.elternText(K.elternStand(K.leerLesen(), base, '4b')).zeilen.join(' ');
+  const tan = K.tandemPlan({ lesen: K.leerLesen(), kasten: {}, now: base }, { rnd: K.rng(1), stufe: '1' });
+  t('Stufe 1, nur M freigegeben: keine Prüfaufgaben, kein Aufstieg, alle vier Buchstaben bleiben verlangt, Hinweis für Eltern, „Zu zweit“ zeigt M und A',
+    !p5.eintraege.some((e) => e.pruef) && !einsAllein && K.spielbareGrapheme('1').size === 4 && /zu wenige Aufnahmen/.test(tx5) && new Set(tan.items.map((x) => x.item.key)).size === 2,
+    JSON.stringify([p5.eintraege.filter((e) => e.pruef).length, einsAllein, tx5]));
+  K.freigabe = null;
+
+  // Zeitstempel aus einer falsch gestellten Uhr sperrt kein Item aus den Prüfaufgaben
+  const zukunft = ['s:ma', 's:mi', 's:lo'];
+  const lz = K.leerLesen();
+  lz.check = { t: base, start: '4a', maxStart: '4a' };
+  K.ziele('4a', 'U5', 0).forEach((it) => { lz.gezeigt = lz.gezeigt || {}; lz.gezeigt[it.key] = zukunft.indexOf(it.key) >= 0 ? base + 400 * 86400000 : base - 86400000; });
+  const vorher = JSON.stringify(lz);
+  const gesehen4 = {};
+  for (let seed = 1; seed <= 60; seed++) plan('4a', seed, {}, {}, lz).eintraege.filter((e) => e.pruef).forEach((e) => { gesehen4[e.aufgabe.ziel.key] = (gesehen4[e.aufgabe.ziel.key] || 0) + 1; });
+  t('lesen.gezeigt in der Zukunft: diese Silben kommen weiter als Prüfaufgabe, die Daten bleiben unverändert', zukunft.every((k) => gesehen4[k] > 0) && JSON.stringify(lz) === vorher, JSON.stringify(zukunft.map((k) => gesehen4[k] || 0)));
+
+  // Elternsatz passt zum Kriterium, das gilt
+  const stufe1 = (sitzungen) => {
+    let lesen = K.leerLesen();
+    sitzungen.forEach(([n, ok], i) => { lesen = K.beleg(lesen, { stufe: '1', tag, schreiber: 'A.0', sitzung: base + i * 3600000, ergebnisse: Array.from({ length: n }, (_, j) => ({ key: ['g:m', 'g:a', 'g:l', 'g:o'][j % 4], pruef: true, ohneHilfe: j < ok })) }).lesen; });
+    return lesen;
+  };
+  const satz = (l) => { const x = K.elternStand(l, base + 86400000, '4b'); return { x, text: K.elternText(x).zeilen.join(' ') }; };
+  const sa = satz(stufe1([[16, 8], [16, 8], [16, 8], [16, 8], [16, 16], [16, 16]]));
+  t('Elternsatz bei Aufstieg über den Schnellweg: Zahlen des Schnellwegs (32 von 32, höchstens 1), nicht 16 Fehler bei „höchstens 5“',
+    sa.x.bereit && /letzten 32 ersten Antworten waren 32 richtig/.test(sa.text) && /höchstens 1\)/.test(sa.text) && !/64|höchstens 5/.test(sa.text), sa.text);
+  const lb = [[16, 6], [16, 8], [8, 6]];
+  const sb = satz(stufe1(lb));
+  const nach = (m) => K.stand(stufe1(lb.concat([[m, m]])), '1', { now: base + 86400000 });
+  t('Elternsatz ohne erfüllten Weg: nennt beide Wege, und die genannte Zahl fehlender richtiger Antworten reicht wirklich (eine weniger nicht)',
+    /von den letzten 56 höchstens 5 falsch sein oder von den letzten 24 höchstens 1/.test(sb.text) && sb.text.indexOf('noch mindestens ' + sb.x.fehlendeBelege + ' richtige') >= 0
+    && (nach(sb.x.fehlendeBelege).schnell || nach(sb.x.fehlendeBelege).imFenster) && !nach(sb.x.fehlendeBelege - 1).schnell && !nach(sb.x.fehlendeBelege - 1).imFenster, sb.text + ' / ' + sb.x.fehlendeBelege);
   return out;
 };

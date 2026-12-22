@@ -133,7 +133,7 @@
       ['Es spricht mehrere Laute noch nicht richtig, bildet auffällig kurze oder fehlerhafte Sätze, wird von Fremden schwer verstanden.', 'Kinderarztpraxis, Logopädie'],
       ['Reimen, Silben klatschen und den Anfangslaut heraushören gelingen auch nach einigen Wochen Üben kaum.', 'Lehrkraft; Kinderarztpraxis'],
       ['Eltern oder Geschwister hatten selbst große Mühe mit Lesen und Schreiben.', 'Kein Grund zur Sorge, aber ein Grund, früh und regelmäßig zu üben und die Lehrkraft zu informieren.'],
-      ['Nach etwa sechs bis acht Wochen fast täglichen, ruhigen Übens gelingt das Verbinden von zwei Lauten immer noch nicht. (Im langsamen Tempo der App: nach etwa neun bis zwölf Wochen.)', 'Lehrkraft (Förderangebote der Schule, Beratungslehrkraft, Schulpsychologie), Kinderarztpraxis'],
+      ['Nach etwa sechs bis acht Wochen fast täglichen, ruhigen Übens gelingt das Verbinden von zwei Lauten immer noch nicht.', 'Lehrkraft (Förderangebote der Schule, Beratungslehrkraft, Schulpsychologie), Kinderarztpraxis'],
       ['Das Kind weint, verweigert oder klagt über Bauchweh, sobald es ums Lesen geht.', 'Tempo herausnehmen, Pause von mehreren Tagen, mit der Lehrkraft sprechen.'],
     ],
     outro: 'In der Schule ist die Klassenlehrkraft die erste Ansprechperson. Sie sieht das Kind im Vergleich und kennt die Förderwege. Fragen Sie auch, nach welcher Methode und in welcher Reihenfolge die Klasse lernt, damit zu Hause nichts dagegen arbeitet.',
@@ -156,14 +156,25 @@
       ['Zuerst die Hörprobe.', 'Allein mit Flo spielt die Lese-Treppe nur Laute und Silben, die Sie angehört und freigegeben haben (Karte „Hörprobe“ gleich darunter). Für die ersten vier Stufen genügen die ersten fünf Blöcke (102 Clips in zwei Durchgängen, etwa 50 Minuten; alle Stufen zusammen etwa 2,5 Stunden). „Weiter hören“ beginnt genau damit. Bis dahin sieht Ihr Kind einen Hinweis für Erwachsene.'],
       ['Wo beginnen?', 'Auf der Startkarte der Lese-Treppe stehen für Erwachsene der Lese-Check (drei bis fünf Minuten, am besten zu zweit) und die Lesekarten.'],
       ['Nur Großbuchstaben.', 'Ihr Kind geht noch nicht zur Schule und kennt Buchstaben in Druckschrift. Deshalb zeigt die Lese-Treppe bewusst nur GROSSBUCHSTABEN (MA, OMA, LAMA), in allen Stufen, im Lese-Check und auf den Lesekarten. Die Einstellung „Schrift: automatisch“ (später kleine Buchstaben wie in der Fibel) ist vorbereitet; Sie finden sie gleich unten in dieser Karte.'],
-      ['Zu zweit.', 'Mit „Zu zweit“ liest Ihr Kind laut vor und Sie urteilen. Das geht auch ohne Hörprobe.'],
-      ['Langsames Tempo.', 'Ihr Kind spielt täglich und geht noch nicht zur Schule. Deshalb steigt es langsam auf: Eine Stufe gilt erst nach mehreren Tagen mit sicherem Können UND nach einer Mindestzeit als geschafft (je nach Stufe ein bis zwei Wochen), neue Buchstaben kommen nur einer pro Tag dazu (und erst, wenn der vorige Buchstabe an einem späteren Tag wieder gekonnt wurde). Ihr Kind sieht davon nichts, es spielt einfach weiter. Bei täglichem Spielen dauern die ersten vier Stufen (bis zu den ersten kleinen Wörtern) im besten Fall etwa sechs bis sieben Wochen, mit mehr Wiederholungen etwa zwölf bis sechzehn Wochen. Wollen Sie schneller vorankommen, stellen Sie das Tempo gleich unten in dieser Karte auf „Normal“ (dann sind es im besten Fall ein bis zwei Wochen). Alle Zeitangaben sind grobe Richtwerte.'],
+      ['Zu zweit.', 'Mit „Zu zweit“ liest Ihr Kind laut vor und Sie urteilen. Das geht auch ohne Hörprobe. Die App fragt vorher nach dem Elternpasswort, denn Ihre Urteile zählen für die nächste Stufe. Die App selbst hört nicht zu.'],
+      ['Aufstieg nach Können, ohne Wartezeit.', 'Gezählt wird bei den Prüfaufgaben die erste Antwort, ohne Hilfe. Stimmt fast alles, geht es nach zwei Sitzungen eine Stufe weiter, auch am selben Tag. Sonst übt Ihr Kind auf der Stufe weiter, mit neu gemischten Aufgaben. Am Anfang gibt es erst vier Buchstaben und vier Silben, deshalb kommen dieselben Aufgaben dort mehrmals vor. Höchstens zwei Sitzungen am Tag werden angeboten. Darunter in dieser Karte sehen Sie, was für die nächste Stufe noch fehlt.'],
     ],
-    /* Auswahlfeld „Tempo“ im Elternbereich (js/app.js lesenEinstellungen) und Hinweis, wenn nur noch die Mindestzeit fehlt (K.hinweise, art „tempoWartet“) */
-    tempoHilfe: 'Langsam (Standard): Eine Stufe gilt erst nach fünf Tagen mit sicherem Können (in der ersten Stufe drei) und einer Mindestzeit von ein bis zwei Wochen als geschafft; neue Buchstaben kommen nur einer pro Tag dazu. So hat Ihr Kind Zeit zum Festigen, auch wenn es jeden Tag spielt. Normal: schneller, nach zwei Tagen mit sicherem Können, ohne Mindestzeit. Ihr Kind sieht von dieser Einstellung nichts. Bereits Erreichtes bleibt bei einem Wechsel erhalten.',
-    tempoWartet: {
-      eins: 'Ihr Kind hat für {stufe} schon genug Tage mit sicherem Können. Das langsame Tempo verlangt noch {n} Tag Zeit zum Festigen, dann steigt es auf, wenn es dann sicher spielt. Es spielt einfach weiter.',
-      mehr: 'Ihr Kind hat für {stufe} schon genug Tage mit sicherem Können. Das langsame Tempo verlangt noch {n} Tage Zeit zum Festigen, dann steigt es auf, wenn es dann sicher spielt. Es spielt einfach weiter.',
+    /* Standzeile im Elternbereich (K.elternStand, K.elternText): Platzhalter {n} {k} {e} {f} {se} {richtig} {m} {b} {s} */
+    stand: {
+      keine: 'Auf dieser Stufe gibt es noch keine ersten Antworten.',
+      stand: 'Von den letzten {n} ersten Antworten waren {k} richtig. Für die nächste Stufe dürfen von den letzten {f} höchstens {e} falsch sein oder von den letzten {s} höchstens {se}.',
+      standEins: 'Die bisher einzige erste Antwort war {richtig}. Für die nächste Stufe dürfen von den letzten {f} höchstens {e} falsch sein oder von den letzten {s} höchstens {se}.',
+      erfuellt: 'Von den letzten {n} ersten Antworten waren {k} richtig. So wenige Fehler reichen für die nächste Stufe (erlaubt: höchstens {e}).',
+      mehr: 'Dafür braucht es noch mindestens {m} richtige erste Antworten.',
+      mehrEins: 'Dafür braucht es noch mindestens eine richtige erste Antwort.',
+      gesperrt: 'Für diese Stufe sind zu wenige Aufnahmen freigegeben (Karte „Hörprobe“). Allein mit Flo zählt deshalb noch nichts für die nächste Stufe; „Zu zweit“ geht auch ohne Aufnahmen.',
+      stimmeAus: 'Die natürliche Stimme ist ausgeschaltet. Allein mit Flo zählt deshalb noch nichts für die nächste Stufe; bitte unter „Stimme & Ton“ bei „Vorlesestimme“ wieder Flo wählen. „Zu zweit“ geht auch so.',
+      sitzung: 'Dafür braucht es noch eine zweite Sitzung.',
+      buchstaben: 'Bei diesen Buchstaben braucht es noch mehr sichere Antworten: {b}.',
+      zuletzt: 'In der letzten Sitzung waren weniger als drei von vier Antworten richtig.',
+      bereit: 'Alles ist erfüllt: Beim nächsten Spielen geht es eine Stufe weiter.',
+      geschafft: 'Diese Stufe ist geschafft. Weitere Stufen sind in Vorbereitung.',
+      rat: 'Seit {s} Sitzungen ist die Stufe noch nicht geschafft. Hören Sie Ihrem Kind am besten einmal selbst zu: auf der Startkarte der Lese-Treppe unter „Zu zweit“.',
     },
   };
 
@@ -295,7 +306,7 @@
             uebungen: ['U1', 'U2', 'U10'], pruef: ['U2'], lese: [], schrift: 'beide', materialArt: 'laute',
             ziel: 'Zu M A L O und m a l o sofort den gedehnten Laut sagen, ohne angehängtes „e“.' },
     '2':  { sichtbar: 2, name: 'Hör-Rutsche mit Schrift', podest: false, gruppen: ['G1'], struktur: ['KV'], antworten: 3, maxBuchstaben: 2,
-            uebungen: ['U3', 'U4'], pruef: ['U4'], lese: [], schrift: 'auto', materialArt: 'silben',
+            uebungen: ['U3', 'U4', 'HS', 'U6'], pruef: ['HS', 'U6'], lese: ['HS'], schrift: 'auto', materialArt: 'silben',
             ziel: 'Aus zwei gedehnten Lauten die Silbe heraushören und mitsprechen; die Schrift ist sichtbar.' },
     '3':  { sichtbar: 3, name: 'Silben-Rutsche: selbst verbinden', podest: false, gruppen: ['G1', 'G2'], struktur: ['KV'], antworten: 3, maxBuchstaben: 2,
             uebungen: ['U11', 'U3', 'U10', 'U5', 'U6', 'T'], pruef: ['U5', 'U6'], lese: ['U5'], schrift: 'auto', materialArt: 'silben',
@@ -1303,13 +1314,14 @@
       G: { name: 'anderes Graphem', hinweis: 'Ü2 in Stufe 1: ähnliche Buchstaben bevorzugt (siehe aehnlich)' },
       T: { name: 'Team zerlegt', beispiel: ['ei', 'e i'], hinweis: 'Stufe 8a: Silbe/Wort mit dem einzelnen Buchstabenpaar statt des Teams' },
     },
-    /* Antworten je Prüfaufgabe: drei bis Stufe 5, vier ab Stufe 6 (Raten darf sich nie lohnen). */
+    /* Antworten: drei bis Stufe 5, vier ab Stufe 6. Prüfaufgaben Ü2, HS und Ü5 haben vier (Silben als 2×2-Raster, z. B. MA MO LA LO): jede Antwort ist der
+       richtigen gleich ähnlich, die richtige ist nicht an der Ähnlichkeit zu erkennen. Rückfall auf drei, wenn sich kein Raster bilden lässt (SCHWELLEN.antworten). */
     antwortenBisStufe5: 3,
     antwortenAbStufe6: 4,
     /* je Stufe und Übung: welche Ablenker-Arten (Anzahl = Antworten − 1). Reihenfolge = Bevorzugung. */
     stufen: {
       '1':  { U2: { arten: ['G', 'G'], aus: 'laute der Stufe' } },
-      '2':  { U4: { arten: ['V', 'K'] } },
+      '2':  { U4: { arten: ['V', 'K'] }, HS: { arten: ['V', 'K'] }, U6: { karten: [4, 6], arten: ['V', 'K'] } },
       '3':  { U5: { arten: ['V', 'K'] }, U6: { karten: [4, 6], arten: ['V', 'K'] } },
       '4a': { U5: { arten: ['V', 'K'] }, U6: { karten: [4, 6], arten: ['V', 'K'] } },
       '4b': { U5: { arten: ['D', 'V'] , alternativ: ['D', 'K'] }, U6: { karten: [4, 6], arten: ['D', 'V'] } },
@@ -1357,7 +1369,7 @@
          hinweis: 'Heute wurde eher nach dem ersten Buchstaben geraten als das ganze Wort gelesen.', tipp: 'Gemeinsam lesen und das Wort zu Ende lesen lassen, bevor das Bild gesucht wird.', meldung: true },
     T: { name: 'Team zerlegt', beispiel: 'e-i statt ei', ab: '8a', reaktion: 'Team-Karte pulsiert, Flo sagt den Team-Laut',
          hinweis: 'Buchstabenpaare wie ei werden noch Buchstabe für Buchstabe gelesen.', tipp: 'Das Paar mit einem Rahmen oder Bogen markieren und gemeinsam als einen Laut sprechen: ei wie in Eis.', meldung: true },
-    R: { name: 'Ratemuster', beispiel: 'drei falsche Antworten in Folge in unter 2 Sekunden oder immer dieselbe Position', ab: '1', reaktion: 'Pause, eine leichte Aufgabe, dann weiter; diese Sitzung zählt nicht zur Wertung des Tages',
+    R: { name: 'Ratemuster', beispiel: 'drei falsche Antworten in Folge in unter 2 Sekunden oder immer dieselbe Position', ab: '1', reaktion: 'Pause, eine leichte Aufgabe, dann weiter; die ersten Antworten zählen trotzdem',
          hinweis: 'Heute wurde eher geraten. Besser eine Pause machen oder gemeinsam üben.', tipp: 'Kurz aufhören, morgen weitermachen. Im Tandem lesen lassen und zuhören.', meldung: true },
     S: { name: 'Verbinden gelingt noch nicht', beispiel: 'Laute einzeln richtig (Ü2 sicher), Ü5 nach H2 weiter falsch', ab: '3', reaktion: 'zurück zu Ü3/Ü4 und Ü11, Stufe schmaler',
          hinweis: 'Die Laute sind bekannt, das Verbinden zu Silben fällt noch schwer. Das ist ein häufiger Zwischenschritt.', tipp: 'Siehe im Leitfaden: „Laute dehnen, Silbenrutsche“ und „Zehn Minuten am Tag“.', meldung: true },
@@ -1395,81 +1407,45 @@
 
   /* 4.1 Nr. 10: Alle Schwellen an EINER Stelle, Startwerte [C/M]; nach der Erprobung (AP-P) anpassen. */
   D.SCHWELLEN = {
-    hinweis: 'Startwerte, keine Gewissheiten (Konzept 4.1 Nr. 10). Änderungen ändern keine schon vermerkten Wertungen und Aufstiege.',
-    wertung: {
-      minPruefaufgaben: 10,           // je Tag und Schreiber, nur Aufgaben der aktuellen Stufe
-      quoteOhneHilfe: 0.9,            // ab 90 % ohne Hilfe
-      quoteOhneHilfeStufe10: 0.8,     // Stufe 10: 80 %
-      leseAnteilAb: '3',              // ab dieser Stufe mindestens leseAnteil Leseaufgaben (Ü5, Ü9, Satz-Bild)
-      leseAnteil: 0.6,
-      // tageFuerAufstieg (Wertungstage bis zum Aufstieg) steht je nach Lerntempo in SCHWELLEN.tempo
-      tandemMinItems: 10, tandemQuote: 0.9,
+    hinweis: 'Startwerte, keine Gewissheiten (Konzept 4.1 Nr. 10). Änderungen ändern keinen schon vermerkten Aufstieg.',
+    /* Aufstieg (4.7): ALLE Zahlen, die über die nächste Stufe entscheiden, an EINER Stelle. Ein Beleg ist die erste Antwort auf eine Prüfaufgabe der Stufe
+       (Hilfe vor der Antwort = Fehler). Keine Wartezeiten, keine Kalendertage. „Die jüngsten X Belege“ heißt: ganze Sitzungen, die jüngsten zuerst, bis mindestens X
+       zusammen sind. Aufstieg, sobald: Belege aus mindestens sitzungenMin Sitzungen; UND (Schnellweg: unter den jüngsten schnell.belege höchstens schnell.fehlerMax
+       Fehler ODER unter den jüngsten fenster Belegen höchstens fehlerMax Anteil Fehler); UND jeder neue (spielbare) Buchstabe der Stufe in seinen jüngsten
+       buchstabe.fenster Belegen (mindestens buchstabe.min) höchstens buchstabe.fehlerMax Fehler; UND die letzte Sitzung (hat sie weniger als letzteSitzung.belege,
+       zusammen mit der davor) mindestens letzteSitzung.quote richtig. */
+    aufstieg: {
+      fenster: 56, fehlerMax: 0.09, // vier Sitzungen (64 Belege): höchstens 5 Fehler (per Simulation gewählt: 80 % richtig steigt selten auf, 90 % rasch)
+      schnell: { belege: 24, fehlerMax: 1 },
+      sitzungenMin: 2,
+      letzteSitzung: { belege: 6, quote: 0.75 },
+      buchstabe: { fenster: 10, min: 4, fehlerMax: 0.20 },
+      ratNachSitzungen: 10, // so viele Sitzungen ohne Aufstieg: Rat an die Eltern, einmal selbst zuzuhören („Zu zweit“)
     },
-    /* Lerntempo (Einstellung der Eltern settings.lesenTempo, Konzept 4.7 „Lerntempo“): ALLE Werte, die bestimmen, wie schnell das Kind auf der Treppe aufsteigt, an EINER Stelle.
-       Ohne Einstellung gilt `standard`. Der Kern bekommt den Namen als Argument (sitz.tempo, opts.tempo) und liest die Zahlen über K.tempoWerte(name).
-       normal  = die ursprünglichen Werte (zwei Tage mit Wertung, zwei neue Elemente je Sitzung, Tor „Fach 1“, keine Mindestzeit).
-       langsam = Standard: Das Kind spielt jeden Tag (ein bis zwei Sitzungen); der Aufstieg dauert deutlich länger, damit es nicht vom Material überholt wird (Startwerte bis AP-P).
-       Ein Wechsel des Tempos ändert nie einen schon vermerkten Aufstieg (`sicher`), nur die Regeln für die Zukunft.
-       tageFuerAufstieg / mindestKalendertage: je Stufe (Schlüssel `standard` für alle anderen). mindestKalendertage zählt ab dem Kalendertag der ersten Sitzung der Stufe
-       (lesen.seit[stufe], der Starttag ist Tag 1). maxNeueElemente: neue Grapheme je Sitzung; neueNurErsteSitzung: nur die erste Sitzung eines Kalendertags (je Gerät) führt
-       Neues ein. torFach: Fach im Karteikasten, in dem schon gesehene Elemente liegen müssen, bevor ein neues kommt (Fach 2 = an einem späteren Tag wiederholt richtig).
-       aufstiegBrauchtWertungHeute: der Aufstieg (auch das Nachholen nach der Mindestzeit) geschieht nur an einem Tag, der selbst ein Tag mit Wertung ist: ein Kind, das an dem Tag
-       versagt, steigt nicht auf, nur weil die Wertungstage Wochen zurückliegen.
-       neueGraphemeVorAufstieg: die Zusatzbedingung verlangt zusätzlich, dass alle neuen Grapheme der Stufe eingeführt (im Karteikasten gesehen) sind. */
-    tempo: {
-      standard: 'langsam',
-      namen: { normal: 'Normal', langsam: 'Langsam' },
-      werte: {
-        normal: {
-          tageFuerAufstieg: { standard: 2 },
-          mindestKalendertage: { standard: 0 },
-          maxNeueElemente: 2, neueNurErsteSitzung: false, torFach: 1, aufstiegBrauchtWertungHeute: false, neueGraphemeVorAufstieg: false,
-          teilung: { nachSitzungenOhneWertung: 3, elternhinweisNachSitzungen: 9 },
-          abklaerung: { wochenVon: 6, wochenBis: 8, mindestSitzungen: 18 },
-        },
-        langsam: {
-          tageFuerAufstieg: { standard: 5, '1': 3 },
-          mindestKalendertage: { standard: 10, '1': 5, '2': 8, '3': 14, '4a': 10, '4b': 8 },
-          maxNeueElemente: 1, neueNurErsteSitzung: true, torFach: 2, aufstiegBrauchtWertungHeute: true, neueGraphemeVorAufstieg: true,
-          teilung: { nachSitzungenOhneWertung: 12, elternhinweisNachSitzungen: 20 },
-          abklaerung: { wochenVon: 9, wochenBis: 12, mindestSitzungen: 27 },
-        },
-      },
-    },
-    antworten: { bisStufe5: 3, abStufe6: 4, quatschsatzAntworten: 2 },
+    /* Neue Buchstaben (4.3): sobald jeder schon eingeführte neue Buchstabe der Stufe in seinen jüngsten `belege` Belegen zu `quote` richtig ist; höchstens maxNeu je Sitzung. */
+    einfuehrung: { belege: 4, quote: 0.75, maxNeu: 2 },
+    /* beleg: Antworten einer Prüfaufgabe (Ü2, HS, Ü5), bei Silben als 2×2-Raster; rueckfall: wenn sich kein Raster bilden lässt (Clips fehlen oder sind gesperrt). */
+    antworten: { bisStufe5: 3, abStufe6: 4, beleg: 4, rueckfall: 3, quatschsatzAntworten: 2 },
     ratemuster: { falscheInFolge: 3, sekundenJeAufgabe: 2, gleichePosition: true },
     sitzung: {
       minutenMin: 8, minutenMax: 10, maxAufgaben: 24, tandemItems: 15, tandemAusAktuellerStufe: 12,
-      tandemItemsEinBuchstabe: 5, // Tandem in Stufe 1, solange nur ein Buchstabe eingeführt ist (Tempo „langsam“, erster Tag): fünf statt fünfzehn gleiche Karten
+      belege: 16, // Prüfaufgaben (Belege) je Sitzung
+      zwillingPlaetze: 2, // so viele Übungsaufgaben stehen hinter den Prüfaufgaben und weichen Zwillingsaufgaben (4.6)
+      bauAnteil: { standard: 0.4, '2': 0.25 }, // Anteil der Bauaufgaben (Ü6) an den Prüfaufgaben, der Rest sind Lese- bzw. Hör-Wahl-Aufgaben (Ü5, HS)
       aufwaermenMinuten: 2, neuesMinuten: [4, 5], ausklangMinuten: 2,
-      maxFaelligeKarten: 6, lautRoboterAufgaben: [2, 3], // neue Elemente je Sitzung: je nach Lerntempo in SCHWELLEN.tempo
-      modellStufe2: { vor: [0, 4, 8] }, // Stufe 2: Ü3-Modell vor der 1., 5. und 9. Ü4-Prüfaufgabe (4.9: Wechsel aus Modell und Prüfaufgaben)
+      maxFaelligeKarten: 6, lautRoboterAufgaben: [2, 3],
+      modellStufe2: { vor: [0, 4, 8, 12] }, // Stufe 2: Ü3-Modell vor der 1., 5., 9. und 13. Prüfaufgabe (4.9: Wechsel aus Modell und Prüfaufgaben)
       sitzungenProTagAngeboten: 2, quoteZiel: [0.8, 0.9], quoteMischtSichereKartenUnter: 0.7, quoteMischtNeueKartenUeber: 0.95,
     },
     /* 4.6 „Reaktion der App“ (Konzept 4.6 Tabelle, 4.9): Fehler der letzten Sitzungstage lösen Zusatzaufgaben UM die Prüfaufgaben herum aus.
        fensterTage: der heutige Tag und der letzte frühere Sitzungstag, wenn er höchstens so viele Kalendertage zurückliegt.
        schwelle: Fehler je Art im Fenster, ab der reagiert wird (V und K je Paar). anzahl: Zusatzaufgaben je Art. maxGesamt: Obergrenze je Sitzung. */
     reaktion: { fensterTage: 7, schwelle: { V: 2, K: 2, D: 2, S: 1 }, anzahl: { V: 3, K: 2, D: 3, S: 4 }, maxGesamt: 6, tageAufbewahren: 14 },
-    teilung: { maxZustand: 3, jeStufeHoechstensEinmal: true }, // nachSitzungenOhneWertung und elternhinweisNachSitzungen: je nach Lerntempo in SCHWELLEN.tempo
-    abklaerung: { stufe: '3', hinweisText: 'Siehe LT.lesenDaten.ask, Zeile „sechs bis acht Wochen“ (je nach Lerntempo: Wochen, Sitzungen in SCHWELLEN.tempo).' },
+    /* Hinweis für Eltern (4.4, nur Text, ändert nichts am Aufstieg) */
+    abklaerung: { stufe: '3', wochenVon: 6, wochenBis: 8, mindestSitzungen: 18, hinweisText: 'Siehe LT.lesenDaten.ask, Zeile „sechs bis acht Wochen“.' },
     karteikasten: { fachAbstandTage: [0, 1, 2, 4, 8, 16], faecher: 6, startFach: 1, hoechstensFaecherProTag: 1, itemMax: 400, aufstiegAbFach: 2 },
     abstieg: { gibtEs: false, auffrischNachWiederholungenUnter: 0.6, wiederholungenInFolge: 2, mindestensAufgabenJeTag: 4 }, // mindestens 4 Wiederholungen einer sicheren Stufe an einem Tag, damit der Tag zählt
     tage: { hoechstensJeStufe: 60 }, // nachweis und kleinProbe behalten die 60 jüngsten Tage je Stufe (plus, solange eine Stufe nicht sicher ist, ihre Wertungstage); merge.js hält dieselbe Grenze
-    zusatz: {
-      '1': { tandemAlleGrapheme: true, ohneTandemUe2: [9, 10], jedesGraphemGrossUndKlein: true },
-      '3': { kernsatzAbFach: 2 },
-      '4a': { kvImKastenAbFach2: 16, von: 20 },
-      '4b': { mindestensVkSilben: 5 },
-      '5a': { verschiedeneWoerter: 12 },
-      '5b': { verschiedeneWoerter: 6 },
-      '6': { mindestensQuatschwoerter: 4 },
-      '7a': { jeNeuemGraphemMindestensRichtig: 3 },
-      '7b': { jeNeuemGraphemMindestensRichtig: 3 },
-      '8a': { jeTeam: [4, 5], gesamt: [9, 10], hoechstensNeueTeamsJeSitzung: 2 },
-      '8b': {},
-      '9': { tandemVerschiedeneWoerter: 20, tandemMaxSitzungen: 2, tandemQuote: 0.9 },
-      '10': { saetze: [8, 10] },
-    },
     tandem: { knopfVerzoegerungMs: 1000, knoepfe: ['gelesen', 'mit Hilfe', 'noch nicht'], wertung: { gelesen: 'H0', mitHilfe: 'H2', nochNicht: 'H4' } },
     schrift: { klein: { ueberpruefungKleinProbe: [9, 10], ueberpruefungAufwaermenAufgaben: [5, 6] /* 5 je Sitzung, höchstens 6 beim Auffüllen auf 10 am Tag; das Konzept nennt „drei bis vier“, das ergäbe bei zwei Sitzungen höchstens 8 von nötigen 10 */ }, stufenAutomatik: ['2', '3', '4a', '4b'], buchAb: '5a' },
     hilfe: { stufen: ['H0', 'H1', 'H2', 'H3', 'H4'], zaehltAlsOhneHilfe: 'H0', zwillingsaufgabeNachAufgaben: [1, 2], uebersprungenWennClipFehlt: true },

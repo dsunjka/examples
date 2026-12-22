@@ -1,7 +1,7 @@
 /* ==========================================================================
    Flos Lese-Treppe – Kernlogik OHNE Oberfläche (AP2)
    Quelle: docs/LESEN-LERNEN-KONZEPT.md, Abschnitt 7 „AP2“ sowie 4.2 (Begriffe), 4.4 (Stufen), 4.6 (Hilfe-Leiter, Fehlerdiagnose),
-   4.7 (Wertung, Aufstieg, Teilung, Karteikasten, Anti-Raten), 4.9 (Sitzung), 6.4 (Datenmodell, nur soweit die Logik es braucht).
+   4.7 (Aufstieg, Karteikasten, Anti-Raten), 4.9 (Sitzung), 6.4 (Datenmodell, nur soweit die Logik es braucht).
 
    Namensraum: LT.leseTreppe.kern  (Daten: LT.lesenDaten aus js/data/lesen-daten.js, muss vorher geladen sein).
    REINE FUNKTIONEN: kein DOM, kein Speichern, kein Date.now()/Math.random() im Inneren. Zufall kommt als Generator `rnd()` (0 <= x < 1, z. B.
@@ -12,11 +12,11 @@
      1  Grundlagen          rng, STUFEN, GEBAUT_BIS, SCHWELLEN, Stufen-Rechnung, Klangschrift, Dialekt-Regel
      2  Material            ziele(stufe, uebung, z), stoff, Schrift (Groß/klein, Ma → ma)
      3  Ablenker            ablenker(...) mit den Arten V K D E A T G B S und den Anti-Rate-Regeln (4.7)
-     4  Aufgaben            aufgabe(stufe, uebung, rnd, opts) für Ü1 bis Ü11, Satz-Bild (SB) und Tandem (T), pruefeAufgabe(a)
+     4  Aufgaben            aufgabe(stufe, uebung, rnd, opts) für Ü1 bis Ü11, Hör-Silbe (HS), Satz-Bild (SB) und Tandem (T), pruefeAufgabe(a)
      5  Hilfe, Diagnose     Hilfe-Leiter H0 bis H4, bewerte(), diagnose() (V K D E A T S), ratemuster()
      6  Karteikasten        kastenSchritt(), faelligeKarten(), schreibtKasten() (Regeln aus 4.7, Erweiterung von P.itemResult nur als Modell)
-     7  Wertung, Aufstieg   verbuche() je Tag und Schreiber, Teilung T1/T2, sicher, Stufe aus Belegen (sinkt nie), Lese-Check, Hinweise
-     8  Sitzung             sitzungsplan(), tandemPlan(), naechsterSchritt() (8 bis 10 Min / 24 Aufgaben, Prüfaufgaben früh), Quoten-Steuerung
+     7  Belege, Aufstieg    beleg() und verbuche() je Sitzung, stand(), sicher (sinkt nie), Stand für Eltern, Lese-Check, Hinweise
+     8  Sitzung             neueElemente(), sitzungsplan(), tandemPlan(), naechsterSchritt() (8 bis 10 Min / 24 Aufgaben, Prüfaufgaben früh), Quoten-Steuerung
 
    Nachbesserung AP2 (Prüfbericht): Aufnahme-Pflicht (K.CLIP_PFLICHT_BIS, kein Ziel und keine Hör-Antwort ohne Clip außerhalb des Tandems), Ma → ma erst
    an einem späteren Tag, Kleinschrift-Aufgaben reserviert (fünf je Sitzung, auf zehn am Tag aufgefüllt), Aufwärmen nach Zeit begrenzt,
@@ -25,6 +25,8 @@
    Schrift (Elternwunsch „nur Druckbuchstaben“, das Kind geht noch nicht zur Schule): Standard ist die Einstellung „gross“ (settings.lesenSchrift).
    Dann zeigt JEDE Stufe nur GROSSBUCHSTABEN, Stufe 1 nur die Großform (Aufstieg verlangt nur sg), das Aufwärmen enthält keine Kleinschrift-Aufgaben,
    und `klein`/`kleinVoll` werden weder verlangt noch gesetzt. „auto“ (später kleine Buchstaben) und „buch“ verhalten sich wie vor dieser Änderung.
+
+   Aufstieg allein nach Können (keine Wartezeiten, Elternwunsch): siehe Abschnitt 7 und D.SCHWELLEN.aufstieg.
    ========================================================================== */
 (function () {
   'use strict';
@@ -52,7 +54,7 @@
   K.CLIP_PFLICHT_BIS = GEBAUT_BIS;
   /** Alle Schwellen stehen an EINER Stelle: D.SCHWELLEN (4.1 Nr. 10, Startwerte, nach AP-P anzupassen). */
   K.SCHWELLEN = SW;
-  K.UEBUNGEN = ['U1', 'U2', 'U3', 'U4', 'U5', 'U6', 'U7', 'U8', 'U9', 'U10', 'U11', 'SB', 'T'];
+  K.UEBUNGEN = ['U1', 'U2', 'U3', 'U4', 'HS', 'U5', 'U6', 'U7', 'U8', 'U9', 'U10', 'U11', 'SB', 'T'];
 
   const sIdx = (s) => STUFEN.indexOf(String(s));
   K.stufeIndex = sIdx;
@@ -115,10 +117,13 @@
   };
   K.gleichKlang = (a, b) => klangschrift(a) === klangschrift(b);
 
-  /* ---- Anzahl Antworten (4.7 Anti-Raten Nr. 1): drei bis Stufe 5, vier ab Stufe 6 ---- */
-  K.anzahlAntworten = function (stufe, uebung) {
+  /* ---- Anzahl Antworten (4.7 Anti-Raten Nr. 1): drei bis Stufe 5, vier ab Stufe 6; Prüfaufgaben mit Wahl (Ü2, HS, Ü5) immer vier ---- */
+  const BELEG_WAHL = { U2: 1, HS: 1, U5: 1 };
+  /** beleg: die Aufgabe ist eine Prüfaufgabe (oder soll genauso aussehen). */
+  K.anzahlAntworten = function (stufe, uebung, beleg) {
     if (uebung === 'SB') return 4;
     if (uebung === 'U11') return 3;
+    if (beleg && BELEG_WAHL[uebung]) return SW.antworten.beleg;
     return spaeter(stufe, '6') ? SW.antworten.abStufe6 : SW.antworten.bisStufe5;
   };
 
@@ -127,19 +132,6 @@
   K.SCHRIFT_STANDARD = 'gross';
   /** Die Einstellung der Eltern bereinigen: 'gross' (nur Großbuchstaben, Standard) | 'auto' (später kleine Buchstaben) | 'buch' (wie im Buch). */
   K.schriftEinst = function (einst) { return einst === 'auto' || einst === 'buch' || einst === 'gross' ? einst : K.SCHRIFT_STANDARD; };
-  /* ---- Lerntempo (4.7 „Lerntempo“): Standard „langsam“, „normal“ = die ursprünglichen Werte; alle Zahlen stehen in SCHWELLEN.tempo ---- */
-  /** Standard der Einstellung `settings.lesenTempo` (fehlt sie oder ist sie unbekannt, gilt der Standard aus SCHWELLEN.tempo, derzeit „langsam“). */
-  K.TEMPO_STANDARD = SW.tempo.standard;
-  /** Die Einstellung der Eltern bereinigen: 'langsam' | 'normal'; alles andere ergibt den Standard. */
-  K.tempoEinst = function (t) { return typeof t === 'string' && Object.prototype.hasOwnProperty.call(SW.tempo.werte, t) ? t : K.TEMPO_STANDARD; };
-  /** Alle tempoabhängigen Werte (SCHWELLEN.tempo.werte[name]); ein unbekannter oder fehlender Name ergibt den Standard. */
-  K.tempoWerte = function (name) { return SW.tempo.werte[K.tempoEinst(name)]; };
-  const jeStufe = (tabelle, stufe) => (Object.prototype.hasOwnProperty.call(tabelle, String(stufe)) ? tabelle[String(stufe)] : tabelle.standard);
-  /** Wertungstage bis zum Aufstieg dieser Stufe im Tempo `tempo`. */
-  K.tageFuerAufstieg = (stufe, tempo) => jeStufe(K.tempoWerte(tempo).tageFuerAufstieg, stufe);
-  /** Mindestzahl von Kalendertagen seit der ersten Sitzung der Stufe (Starttag = Tag 1) bis zum Aufstieg im Tempo `tempo` (0 = keine Mindestzeit). */
-  K.mindestKalendertage = (stufe, tempo) => jeStufe(K.tempoWerte(tempo).mindestKalendertage, stufe);
-
   /**
    * 'gross' (nur Großbuchstaben, alle Stufen), 'beide' (Stufe 1 zeigt Groß und Klein), 'Ma' (großer Anfang), 'buch' (wie im Buch).
    * einst: 'gross' (Standard, auch ohne Angabe) | 'auto' | 'buch' (Elternbereich, E4). Nur mit 'gross' zeigt Stufe 1 keine Kleinbuchstaben und gilt die Großschrift ab 5a.
@@ -224,6 +216,7 @@
       case 'U1': case 'U2': L.push([k, 'l']); break;
       case 'U3': L.push([k, 'g']); break;
       case 'U4': L.push([k, 'g']); (a.antworten || []).forEach((x) => L.push([x.key, 'n'])); break;
+      case 'HS': L.push([k, 'n']); break; // die geschriebenen Antworten klingen vor der Wahl nicht
       case 'U5': (a.antworten || []).forEach((x) => L.push([x.key, 'n'])); break;
       case 'U6': if (a.vorlesen) L.push([k, normalArt(k)]); break;
       case 'U7': case 'U10': L.push([k, normalArt(k)]); break;
@@ -248,7 +241,7 @@
     switch (uebung) {
       case 'U1': return st.laute;
       case 'U2': return st.laute;
-      case 'U3': case 'U4': case 'U7': return st.silben;
+      case 'U3': case 'U4': case 'HS': case 'U7': return st.silben;
       case 'U5': return st.silben.concat(st.quatsch, ab5 ? st.woerter : [], String(stufe) === '9' ? st.blitz : []);
       case 'U6': return ab5 ? st.woerter.concat(st.quatsch) : st.silben;
       case 'U8': return st.woerter.concat(st.quatsch);
@@ -267,7 +260,7 @@
     }
   }
   K.ziele = ziele;
-  /** Items, die als „Items der aktuellen Stufe“ für die Wertung zählen (Prüfaufgaben). */
+  /** Items, die als „Items der aktuellen Stufe“ zählen (Prüfaufgaben). */
   K.stufenItems = function (stufe, z, kasten) {
     const out = [];
     const seen = new Set();
@@ -444,8 +437,8 @@
    */
   function ablenker(ziel, uebung, poolStufe, rnd, opts) {
     const o = opts || {};
-    const n = (o.anzahl || K.anzahlAntworten(poolStufe, uebung));
-    const hoer = o.hoer !== undefined ? o.hoer : uebung === 'U4' || uebung === 'U5' || uebung === 'U11';
+    const n = (o.anzahl || K.anzahlAntworten(poolStufe, uebung, o.beleg));
+    const hoer = o.hoer !== undefined ? o.hoer : uebung === 'U4' || uebung === 'HS' || uebung === 'U5' || uebung === 'U11';
     const arten = o.arten || artenFuer(poolStufe, uebung, n, rnd);
     const gewaehlt = [];
     const texte = [ziel.text];
@@ -470,9 +463,10 @@
     }
     if (ziel.art === 'g') {
       // Ü2: Buchstaben, ähnliche zuerst (4.4 Stufe 1)
-      const alle = erlaubtZug(poolStufe, ziel).filter((g) => !istV(g) || true).filter((g) => g !== ziel.text && g.length <= 3);
+      const alle = erlaubtZug(poolStufe, ziel).filter((g) => g !== ziel.text && g.length <= 3);
       // o.bevorzugt (Fehlerreaktion K, 4.6): das verwechselte Partner-Graphem ist immer unter den Antworten, wenn es zugelassen ist
-      const ok = mische(rnd, alle).sort((a, b) => (b === o.bevorzugt ? 1 : 0) - (a === o.bevorzugt ? 1 : 0) || (aehnlichZu(ziel.text, a) ? 0 : 1) - (aehnlichZu(ziel.text, b) ? 0 : 1));
+      // in Prüfaufgaben ohne Vorzug für ähnliche Buchstaben: sonst wäre die Antwortmenge jedes Mal dieselbe
+      const ok = mische(rnd, alle).sort((a, b) => (b === o.bevorzugt ? 1 : 0) - (a === o.bevorzugt ? 1 : 0) || (o.beleg ? 0 : (aehnlichZu(ziel.text, a) ? 0 : 1) - (aehnlichZu(ziel.text, b) ? 0 : 1)));
       ok.slice(0, n - 1).forEach((g) => gewaehlt.push({ text: g, art: 'G', key: 'g:' + g }));
       return gewaehlt.length === n - 1 ? { arten: arten.slice(), antworten: gewaehlt } : null;
     }
@@ -506,14 +500,50 @@
   }
   K.ablenker = ablenker;
 
+  /**
+   * 2×2-Raster für Silben (Prüfaufgaben Ü5 und HS), z. B. MA MO LA LO: jede Antwort teilt mit genau zwei anderen je eine Eigenschaft, die richtige ist
+   * also nicht an der Ähnlichkeit zu erkennen. Ab 4b auch über die Leserichtung (am ma im mi). Arten: V, K, D, X (zwei Unterschiede).
+   * o: { nurClip (jede Antwort braucht eine freigegebene Aufnahme: Ü5) }. Liefert { antworten, arten } oder null (dann drei Antworten).
+   */
+  function raster(ziel, poolStufe, rnd, o) {
+    const gr = ziel.gr;
+    if (ziel.art === 'g' || gr.length !== 2 || istV(gr[0]) === istV(gr[1])) return null;
+    const cv = !istV(gr[0]);
+    const C = cv ? gr[0] : gr[1], V = cv ? gr[1] : gr[0];
+    const pool = erlaubtZug(poolStufe, ziel).filter((g) => g.length === 1);
+    const vok = pool.filter((g) => istV(g) && g !== V), kon = pool.filter((g) => !istV(g) && g !== C);
+    const silbe = (c, v, vorn) => (vorn ? [c, v] : [v, c]);
+    const gruppen = [[]];
+    kon.forEach((c2) => vok.forEach((v2) => gruppen[0].push([[silbe(C, v2, cv), 'V'], [silbe(c2, V, cv), 'K'], [silbe(c2, v2, cv), 'X']])));
+    if (String(poolStufe) === '4b') {
+      gruppen.push(vok.map((v2) => [[silbe(C, V, !cv), 'D'], [silbe(C, v2, cv), 'V'], [silbe(C, v2, !cv), 'X']]));
+      gruppen.push(kon.map((c2) => [[silbe(C, V, !cv), 'D'], [silbe(c2, V, cv), 'K'], [silbe(c2, V, !cv), 'X']]));
+    }
+    for (const gruppe of mische(rnd, gruppen)) {
+      for (const variante of mische(rnd, gruppe)) {
+        const texte = [ziel.text];
+        const antworten = [];
+        for (const [g2, art] of variante) {
+          const t = sauber(g2, ziel.text);
+          if (!t || !vertraeglich(t, texte, true) || (o && o.nurClip && !clipDa(t))) break;
+          const low = t.toLowerCase();
+          texte.push(t);
+          antworten.push({ text: t, art, key: (H.item('s:' + low) || H.item('w:' + low) || H.item('q:' + low) || {}).key || null });
+        }
+        if (antworten.length === 3) return { antworten, arten: antworten.map((x) => x.art) };
+      }
+    }
+    return null;
+  }
+
   /* ======================================================================
      4  Aufgaben
      ====================================================================== */
   /** Geschätzte Sekunden je Übung (für den Sitzungsplan, Konzept 4.7: eine Ü5 dauert leicht 30 Sekunden und mehr). */
-  K.SEKUNDEN = { U1: 10, U2: 12, U3: 15, U4: 15, U5: 30, U6: 30, U7: 20, U8: 25, U9: 30, U10: 25, U11: 15, SB: 35, T: 30 };
+  K.SEKUNDEN = { U1: 10, U2: 12, U3: 15, U4: 15, HS: 15, U5: 30, U6: 30, U7: 20, U8: 25, U9: 30, U10: 25, U11: 15, SB: 35, T: 30 };
   /** Welche Übungen sind Auswahlaufgaben (hier gilt Anti-Raten), welche Leseaufgaben (4.2), welche zählen als Prüfaufgabe der Stufe (4.5). */
-  const AUSWAHL = { U2: 1, U4: 1, U5: 1, U9: 1, U11: 1, SB: 1 };
-  const LESEAUF = { U5: 1, U9: 1, SB: 1 };
+  const AUSWAHL = { U2: 1, U4: 1, HS: 1, U5: 1, U9: 1, U11: 1, SB: 1 };
+  const LESEAUF = { HS: 1, U5: 1, U9: 1, SB: 1 };
   K.istAuswahl = (u) => !!AUSWAHL[u];
   K.istLeseaufgabe = (u) => !!LESEAUF[u];
   /** Prüfaufgaben der Stufe (D.STUFEN_INFO[stufe].pruef). Ü11, Ü3, Ü10, Ü8, Ü7 (allein), Ü1 allein zählen nie. */
@@ -525,7 +555,7 @@
   function aufgabeGrund(stufe, uebung, ziel, opts) {
     return {
       stufe, uebung, ziel: { key: ziel.key, text: ziel.text, art: ziel.art, stufe: ziel.stufe },
-      pruef: false, lese: !!LESEAUF[uebung], hoer: uebung === 'U4' || uebung === 'U5' || uebung === 'U11', auswahl: !!AUSWAHL[uebung],
+      pruef: false, lese: !!LESEAUF[uebung], hoer: uebung === 'U4' || uebung === 'HS' || uebung === 'U5' || uebung === 'U11', auswahl: !!AUSWAHL[uebung],
       nurGross: K.schriftEinst(opts && opts.schriftEinst) === 'gross', // Einstellung der Eltern „nur Großbuchstaben“: die Oberfläche zeigt nie Kleinbuchstaben
       kasten: K.schreibtKasten(uebung, ziel.key),
       vorlesen: uebung !== 'U1' && uebung !== 'U5' && uebung !== 'U9' && uebung !== 'U10' && uebung !== 'SB',
@@ -539,7 +569,11 @@
    *   uebung  'U1' … 'U11' | 'SB' | 'T'
    *   rnd     Zufallsgenerator
    *   opts    { ziel (Item der Daten), z (Teilungszustand), kasten, schrift ('gross'|'klein' für Ü2), nurMitClip, pruef, poolStufe,
-   *             vermeide (Schlüssel, die jetzt nicht Ziel sein dürfen: „nie dasselbe Item zweimal direkt hintereinander“), kleinProbe }
+   *             vermeide (Schlüssel, die jetzt nicht Ziel sein dürfen: „nie dasselbe Item zweimal direkt hintereinander“), kleinProbe,
+   *             belegForm (Übungsaufgabe, die wie eine Prüfaufgabe aussieht: Zwilling) }
+   * Prüfaufgaben (pruef oder belegForm): Ü2, HS, Ü5 haben vier Antworten (anzahlSoll; Silben als 2×2-Raster, sonst drei, dann rueckfall: true). HS: die Antworten
+   * sind geschrieben (geschrieben: true) und klingen vor der Wahl nie. Ü6: tonProKarte false (Karten stumm vor der Antwort). Ü5 als Prüfaufgabe: verdecken: true
+   * (nach „Fertig gelesen“ verschwindet die Schrift; wieder zeigen nur über die Hilfe-Leiter, das zählt als Hilfe).
    * Ergebnis (Auswahlaufgabe): { stufe, uebung, ziel, antworten: [ { text, art, … } ], loesung (Index), arten, anzahl, pruef, lese, hoer, … } oder null.
    */
   K.aufgabe = function (stufe, uebung, rnd, opts) {
@@ -616,11 +650,21 @@
     a.poolStufe = poolStufe;
     a.schriftModus = K.schriftModus(poolStufe, o.lesen, o.schriftEinst);
     switch (uebung) {
-      case 'U2': case 'U4': case 'U5': case 'U9': case 'U11': case 'SB': {
-        // Hör-Antworten brauchen eine Aufnahme: Standard „an“ in den Stufen mit Aufnahme-Pflicht (o.nurMitClip === false schaltet es aus)
-        const abl = ablenker(zi, uebung, poolStufe, rnd, { nurMitClip: o.nurMitClip !== undefined ? !!o.nurMitClip : clipPflicht(K.niedrigere(stufe, poolStufe), uebung), bevorzugt: o.bevorzugt });
-        if (!abl) return null;
+      case 'U2': case 'U4': case 'HS': case 'U5': case 'U9': case 'U11': case 'SB': {
+        // Hör-Antworten brauchen eine Aufnahme: Standard „an“ in den Stufen mit Aufnahme-Pflicht (o.nurMitClip === false schaltet es aus); HS-Antworten sind geschrieben
+        const nurClip = uebung !== 'HS' && (o.nurMitClip !== undefined ? !!o.nurMitClip : clipPflicht(K.niedrigere(stufe, poolStufe), uebung));
+        const beleg = !!(a.pruef || o.belegForm) && !!BELEG_WAHL[uebung];
+        const opt = { nurMitClip: nurClip, bevorzugt: o.bevorzugt };
+        let abl = !beleg ? ablenker(zi, uebung, poolStufe, rnd, opt)
+          : uebung === 'U2' ? ablenker(zi, uebung, poolStufe, rnd, Object.assign({ beleg: true }, opt)) : raster(zi, poolStufe, rnd, { nurClip });
         const extra = {};
+        if (beleg) {
+          if (!abl) { abl = ablenker(zi, uebung, poolStufe, rnd, Object.assign({ anzahl: SW.antworten.rueckfall }, opt)); extra.rueckfall = true; }
+          if (abl) extra.anzahlSoll = abl.antworten.length + 1;
+        }
+        if (!abl) return null;
+        if (uebung === 'HS') extra.geschrieben = true;
+        if (uebung === 'U5' && a.pruef) extra.verdecken = true;
         if (uebung === 'U2') extra.schrift = a.nurGross ? 'gross' : o.schrift || (zi.stufe === '1' ? pick(rnd, ['gross', 'klein']) : 'klein');
         if (uebung === 'U5') extra.blasenNachLesen = true; // Blasen erscheinen erst nach „Fertig gelesen“ (4.5)
         if (uebung === 'U9') extra.bilderUnbenannt = true; // Bilder werden nicht vorab benannt (4.7 Anti-Raten Nr. 4)
@@ -640,11 +684,12 @@
           teile = zi.gr.slice();
           extrasPool = erlaubtZug(poolStufe, zi).filter((g) => g.length <= 3);
         }
+        const beleg = !!(a.pruef || o.belegForm);
         const gesamt = BAUKARTEN[0] + Math.floor(rnd() * (BAUKARTEN[1] - BAUKARTEN[0] + 1));
         const anzahl = Math.max(teile.length + 1, Math.min(gesamt, teile.length + 3));
         const extra = [];
         const kandEx = mische(rnd, uniq(extrasPool.filter((g) => teile.indexOf(g) < 0 || wort)));
-        kandEx.sort((x, y) => (teile.some((t) => aehnlichZu(t, x)) ? 0 : 1) - (teile.some((t) => aehnlichZu(t, y)) ? 0 : 1));
+        if (!beleg) kandEx.sort((x, y) => (teile.some((t) => aehnlichZu(t, x)) ? 0 : 1) - (teile.some((t) => aehnlichZu(t, y)) ? 0 : 1));
         for (const g of kandEx) { if (teile.length + extra.length >= anzahl) break; if (teile.indexOf(g) < 0 || wort) extra.push(g); }
         const karten = mische(rnd, teile.concat(extra.filter((g, i, ar) => ar.indexOf(g) === i && teile.indexOf(g) < 0).slice(0, anzahl - teile.length)));
         if (karten.length < teile.length + 1) return null;
@@ -652,7 +697,7 @@
         a.bauWort = wort;
         a.bauSoll = teile.slice();
         a.pruefText = zi.text.toLowerCase();
-        a.tonProKarte = !wort; // Buchstabenkarten klingen als Laut (nur Laute mit Clip)
+        a.tonProKarte = !wort && !beleg; // Buchstabenkarten klingen als Laut (nur Laute mit Clip); in Prüfaufgaben nie vor der Antwort
         a.anzahl = karten.length;
         return a;
       }
@@ -704,7 +749,7 @@
     const bad = [];
     if (!a) return ['keine Aufgabe'];
     if (a.auswahl) {
-      const n = K.anzahlAntworten(a.poolStufe || a.stufe, a.uebung);
+      const n = a.anzahlSoll || K.anzahlAntworten(a.poolStufe || a.stufe, a.uebung);
       if (a.antworten.length !== n) bad.push(`Antwortzahl ${a.antworten.length} statt ${n}`);
       if (a.antworten.filter((x) => x.art === 'ziel').length !== 1) bad.push('nicht genau eine richtige Antwort');
       if (!a.antworten[a.loesung] || a.antworten[a.loesung].art !== 'ziel') bad.push('loesung zeigt nicht auf die richtige Antwort');
@@ -772,7 +817,7 @@
    *   a      die Aufgabe (K.aufgabe)
    *   stand  Hilfe-Stand (hilfeNeu + Schritte + hilfeAntwort), nach der ersten Antwort und eventueller Hilfe
    *   x      { gewaehlt (Index der ERSTEN Antwort, bei Auswahl), sek (Antwortzeit der ersten Antwort), lauteSicher: Ü2 sicher? | kasten: Karteikasten, daraus K.lauteSicher }
-   * Ergebnis: Datensatz für die Wertung (siehe K.zahlen).
+   * Ergebnis: Datensatz für Belege und Zähler (siehe K.belegZahlen, K.zahlen).
    */
   /** Laute sicher (4.6, Fehlerart S): alle Grapheme des Ziels als g:-Karte mindestens in Fach 2 (Ü2 sicher). */
   K.lauteSicher = function (ziel, kasten) {
@@ -786,7 +831,7 @@
     const ohneHilfe = erstRichtig && hilfe === 0;
     const r = {
       key: a.ziel.key, art: a.ziel.art, uebung: a.uebung, stufe: a.stufe, itemStufe: a.ziel.stufe, schrift: a.schrift || null,
-      pruef: !!a.pruef, lese: !!a.lese, auswahl: !!a.auswahl,
+      pruef: !!a.pruef, lese: !!a.lese, auswahl: !!a.auswahl, gr: H.item(a.ziel.key) ? flach(H.item(a.ziel.key)) : (a.ziel.text ? zerlege(a.ziel.text) : []),
       erstRichtig, hilfe, knopfVorher: !!stand.knopfVorher, ohneHilfe,
       kasten: a.kasten ? K.kastenAktion(stand) : null,
       zwilling: hilfe >= 3,
@@ -803,7 +848,7 @@
     // Prüfaufgabe nur, wenn das Item zur aktuellen Stufe gehört (4.7): ausdrücklich e.pruef, sonst aus item.stufe === e.stufe, ohne Angabe nie
     const pruef = e.pruef !== undefined ? !!e.pruef : !!(e.stufe && i.stufe === e.stufe);
     const r = {
-      key: i.key, art: i.art, uebung: 'T', stufe: e.stufe || i.stufe, itemStufe: i.stufe, schrift: e.schrift || null, pruef, lese: true, auswahl: false,
+      key: i.key, art: i.art, uebung: 'T', stufe: e.stufe || i.stufe, itemStufe: i.stufe, schrift: e.schrift || null, pruef, lese: true, auswahl: false, gr: i.gr.slice(),
       erstRichtig: urteil === 'gelesen', hilfe: urteil === 'gelesen' ? 0 : urteil === 'mitHilfe' ? 2 : 4, knopfVorher: urteil === 'mitHilfe',
       ohneHilfe: urteil === 'gelesen', kasten: urteil === 'gelesen' ? 'richtig' : urteil === 'mitHilfe' ? 'keep' : 'falsch',
       zwilling: urteil === 'nochNicht', sek: null, position: null, kleinProbe: false, fehler: null, tandem: true, urteil,
@@ -913,33 +958,24 @@
   };
 
   /* ======================================================================
-     7  Wertung je Tag und Schreiber, Aufstieg, Teilung, Stufe, Lese-Check (4.4 Stufe 0, 4.7, 6.4)
+     7  Belege, Aufstieg, Stufe, Stand für Eltern, Lese-Check (4.4 Stufe 0, 4.7, 6.4)
+     Aufstieg allein nach Können: Gezählt wird jede ERSTE Antwort auf eine Prüfaufgabe der Stufe (ein „Beleg“, Hilfe davor = Fehler); Übungsaufgaben,
+     Zwillinge und zweite Versuche zählen nie. Keine Wartezeiten, keine Kalendertage. Die Zahlen stehen in SCHWELLEN.aufstieg.
+     Gespeichert wird je Sitzung: nachweis[stufe][tag][schreiber].b[sitzung] = { n, ok, g: { graphem: { n, ok } } } (sitzung = Beginn in ms).
+     Jede Zahl wächst nur (Zusammenführen: Maximum), dieselbe Sitzung darf beliebig oft gebucht werden (nach jeder Antwort und am Ende).
      ====================================================================== */
-  /** Leerer Stand profile.lesen (6.4). */
+  /** Leerer Stand profile.lesen (6.4). Dazu kommt `gezeigt` { Item-Schlüssel: Beginn der letzten Sitzung, in der es dran war }. */
   K.leerLesen = () => ({ v: 1, nachweis: {}, sicher: {}, teilung: {}, seit: {}, fehler: {}, paare: {}, schatz: {}, tage: {}, kleinProbe: {} });
-  /** an/aok: Wiederholungen (Aufwärmen, Auffrischen) von Items dieser SICHEREN Stufe in einer Sitzung einer höheren Stufe. Sie gehen nie in die Wertung ein (4.7). */
-  const NA = () => ({ n: 0, ok: 0, nl: 0, tn: 0, tok: 0, s: 0, w: 0, wt: 0, rs: 0, an: 0, aok: 0 });
-  const pct = (v) => Math.round(v * 100);
-
-  /** Erfüllen die Tageszahlen eines Schreibers die Bedingung einer Wertung? { allein, tandem } (4.7). */
-  K.wertungErreicht = function (stufe, z) {
-    const W = SW.wertung;
-    const q = pct(String(stufe) === '10' ? W.quoteOhneHilfeStufe10 : W.quoteOhneHilfe);
-    const lese = sIdx(stufe) >= sIdx(W.leseAnteilAb);
-    const tMin = String(stufe) === '9' ? SW.zusatz['9'].tandemVerschiedeneWoerter : W.tandemMinItems;
-    const allein = z && z.n >= W.minPruefaufgaben && z.ok * 100 >= q * z.n && (!lese || z.nl * 100 >= pct(W.leseAnteil) * z.n);
-    const tandem = z && z.tn >= tMin && z.tok * 100 >= pct(W.tandemQuote) * z.tn;
-    return { allein: !!allein, tandem: !!tandem };
-  };
+  /** an/aok: Wiederholungen (Aufwärmen, Auffrischen) von Items dieser SICHEREN Stufe in einer Sitzung einer höheren Stufe. Sie sind nie Belege (4.7). */
+  const NA = () => ({ n: 0, ok: 0, nl: 0, tn: 0, tok: 0, s: 0, rs: 0, an: 0, aok: 0 });
 
   const REAKT_ARTEN = ['V', 'K', 'D', 'S'];
-  /** Fasst Ergebnisse einer Sitzung zu den Zählern zusammen (nur Prüfaufgaben der laufenden Stufe zählen für die Wertung). */
+  /** Fasst Ergebnisse einer Sitzung zu den Zählern zusammen (Fehlerarten, Kleinschrift, Wiederholungen; n/ok/nl/tn/tok: Prüfaufgaben, für die Quoten-Steuerung). */
   K.zahlen = function (erg) {
-    const z = { n: 0, ok: 0, nl: 0, tn: 0, tok: 0, fehler: {}, paare: {}, reakt: {}, kleinN: 0, kleinOk: 0, schatz: [], wh: {} };
-    const tw = new Set();
+    const z = { n: 0, ok: 0, nl: 0, tn: 0, tok: 0, fehler: {}, paare: {}, reakt: {}, kleinN: 0, kleinOk: 0, wh: {} };
     erg.forEach((r) => {
       if (r.kleinProbe) { z.kleinN++; if (r.ohneHilfe) z.kleinOk++; return; }
-      // Wiederholung einer früheren Stufe (Karteikarte, Auffrischen): eigener Zähler je Stufe des Items, nie Teil der Wertung
+      // Wiederholung einer früheren Stufe (Karteikarte, Auffrischen): eigener Zähler je Stufe des Items
       if (!r.pruef && r.kasten && r.itemStufe && sIdx(r.itemStufe) >= 0 && sIdx(r.itemStufe) < sIdx(r.stufe)) {
         const w = (z.wh[r.itemStufe] = z.wh[r.itemStufe] || { n: 0, ok: 0 });
         w.n++; if (r.ohneHilfe) w.ok++;
@@ -954,106 +990,195 @@
         }
       }
       if (!r.pruef) return;
-      if (r.tandem) {
-        // Stufe 9 verlangt verschiedene Wörter (4.4): ein Wort zählt je Sitzung nur einmal (das erste Urteil)
-        if (String(r.stufe) === '9') { if (tw.has(r.key)) return; tw.add(r.key); }
-        z.tn++; if (r.ohneHilfe) z.tok++;
-      } else { z.n++; if (r.ohneHilfe) z.ok++; if (r.lese) z.nl++; }
+      if (r.tandem) { z.tn++; if (r.ohneHilfe) z.tok++; } else { z.n++; if (r.ohneHilfe) z.ok++; if (r.lese) z.nl++; }
     });
     return z;
   };
 
+  /* ---- Belege ---- */
+  const grapheVon = (r) => (r.gr && r.gr.length ? r.gr : H.item(r.key) ? flach(H.item(r.key)) : []);
   /**
-   * Tage der Stufe mit mindestens einer Wertung (ein Schreiber mit w = 1 genügt): die Tage in nachweis und die Liste `wertTage[stufe]` (additives Feld: Tage, deren Zähler
-   * durch das Kürzen von nachweis schon weg sind; gebildet von kuerze und beim Zusammenführen).
+   * Die Belege einer Ergebnisliste: { n, ok, g: { graphem: { n, ok } } }. Nur Prüfaufgaben (r.pruef); richtig = erste Antwort richtig und ohne Hilfe davor.
+   * Bei Kleinbuchstaben (Stufe 1, Schrift „auto“/„buch“) zählt das Graphem zusätzlich unter 'k.<graphem>'.
    */
-  K.tageMitWertung = function (lesen, stufe) {
-    const t = (lesen.nachweis && lesen.nachweis[stufe]) || {};
-    const tage = new Set(Object.keys(t).filter((tag) => Object.keys(t[tag]).some((s) => t[tag][s].w === 1)));
-    const wt = lesen.wertTage && lesen.wertTage[stufe];
-    if (Array.isArray(wt)) wt.forEach((tag) => { if (typeof tag === 'string' && tag) tage.add(tag); });
-    return Array.from(tage).sort();
-  };
-  /** Vollständige Sitzungen an Tagen ohne Wertung, summiert über alle Schreiber (4.7). */
-  K.sitzungenOhneWertung = function (lesen, stufe) {
-    const t = (lesen.nachweis && lesen.nachweis[stufe]) || {};
-    let sum = 0;
-    Object.keys(t).forEach((tag) => {
-      const sch = Object.keys(t[tag]);
-      if (!sch.some((s) => t[tag][s].w === 1)) sch.forEach((s) => { sum += t[tag][s].s || 0; });
+  K.belegZahlen = function (erg) {
+    const z = { n: 0, ok: 0, g: {} };
+    (erg || []).forEach((r) => {
+      if (!r || !r.pruef || r.kleinProbe) return;
+      const gut = r.ohneHilfe ? 1 : 0;
+      z.n++; z.ok += gut;
+      uniq(grapheVon(r)).forEach((g) => (r.schrift === 'klein' ? [g, 'k.' + g] : [g]).forEach((k) => {
+        const e = z.g[k] || (z.g[k] = { n: 0, ok: 0 });
+        e.n++; e.ok += gut;
+      }));
     });
-    return sum;
+    return z;
   };
+  const maxZahl = (a, b) => Math.max(Number(a) || 0, Number(b) || 0);
+  /** Schreibt Belege und „zuletzt gezeigt“ einer Sitzung in `lesen` (verändert lesen). Idempotent: je Zahl das Maximum. */
+  function bucheBelege(lesen, stufe, tag, schreiber, sid, erg) {
+    const zeit = Number(sid) || 0;
+    (erg || []).forEach((r) => {
+      if (!r || !r.key) return;
+      lesen.gezeigt = lesen.gezeigt || {};
+      lesen.gezeigt[r.key] = maxZahl(lesen.gezeigt[r.key], zeit);
+    });
+    const c = K.belegZahlen(erg);
+    if (!c.n) return;
+    lesen.nachweis = lesen.nachweis || {};
+    const jeTag = (lesen.nachweis[stufe] = lesen.nachweis[stufe] || {});
+    const jeSch = (jeTag[tag] = jeTag[tag] || {});
+    const rec = jeSch[schreiber] || (jeSch[schreiber] = NA());
+    rec.b = rec.b || {};
+    const s = (rec.b[sid] = rec.b[sid] || { n: 0, ok: 0, g: {} });
+    s.g = s.g || {};
+    s.n = maxZahl(s.n, c.n); s.ok = maxZahl(s.ok, c.ok);
+    Object.keys(c.g).forEach((k) => { const e = s.g[k] || { n: 0, ok: 0 }; s.g[k] = { n: maxZahl(e.n, c.g[k].n), ok: maxZahl(e.ok, c.g[k].ok) }; });
+  }
+  /**
+   * Belege sofort sichern (nach jeder Antwort; Abbruch, Schließen der App oder Ratemuster verlieren so keinen Fehler).
+   *   sitz: { stufe, schreiber, sitzung (Beginn der Sitzung in ms), tag (Kalendertag des Beginns; ohne Angabe daraus), ergebnisse (ALLE bisherigen der Sitzung) }
+   * Liefert { lesen (neu) }. Stuft nie auf (das tun verbuche und nachholen).
+   */
+  K.beleg = function (lesen0, sitz) {
+    const lesen = kopie(lesen0 || K.leerLesen());
+    const sid = String(sitz.sitzung || sitz.now);
+    bucheBelege(lesen, sitz.stufe, sitz.tag || K.tagVon(Number(sid)), sitz.schreiber, sid, sitz.ergebnisse);
+    return { lesen: kuerze(lesen) };
+  };
+  /**
+   * Alle Sitzungen mit Belegen einer Stufe, die jüngste zuerst: [ { tag, schreiber, sitzung, n, ok, g } ]. Tage nach `heute` (falsch gestellte Uhr) zählen nicht.
+   */
+  K.belege = function (lesen, stufe, heute) {
+    const t = (lesen && lesen.nachweis && lesen.nachweis[stufe]) || {};
+    const out = [];
+    Object.keys(t).forEach((tag) => {
+      if (heute && tag > heute) return;
+      Object.keys(t[tag]).forEach((w) => {
+        const b = t[tag][w].b || {};
+        Object.keys(b).forEach((sid) => {
+          const x = b[sid];
+          if (x && x.n > 0) out.push({ tag, schreiber: w, sitzung: sid, n: x.n, ok: Math.min(x.ok || 0, x.n), g: x.g || {} });
+        });
+      });
+    });
+    return out.sort((a, b) => (a.tag !== b.tag ? (a.tag < b.tag ? 1 : -1) : (Number(b.sitzung) - Number(a.sitzung)) || (a.schreiber < b.schreiber ? -1 : a.schreiber > b.schreiber ? 1 : 0)));
+  };
+  /** „Die jüngsten `mindestens` Belege“: ganze Sitzungen, die jüngsten zuerst. von(sitzung) → { n, ok } (z. B. eines Graphems). Liefert { n, ok, fehler }. */
+  function juengste(liste, mindestens, von) {
+    let n = 0, ok = 0;
+    for (let i = 0; i < liste.length && n < mindestens; i++) {
+      const x = von ? von(liste[i]) : liste[i];
+      if (!x || !x.n) continue;
+      n += x.n; ok += Math.min(x.ok || 0, x.n);
+    }
+    return { n, ok, fehler: n - ok };
+  }
+  const hoechstensFehler = (n, anteil) => Math.floor(n * anteil + 1e-9);
+  /** Die Grapheme, die in dieser Stufe neu dazukommen. */
+  const neuInStufe = (stufe) => { const i = sIdx(stufe); const vorher = i > 0 ? erlaubt(STUFEN[i - 1]) : []; return erlaubt(stufe).filter((g) => vorher.indexOf(g) < 0); };
+  /** Die Prüfziele der Stufe (verschiedene Items aller Prüfübungen), die jetzt gespielt werden dürfen (Aufnahme vorhanden und freigegeben, K.freigabe). */
+  function pruefZiele(stufe) {
+    const m = new Map();
+    K.pruefUebungen(stufe).forEach((u) => ziele(stufe, u, 0).forEach((it) => m.set(it.key, it)));
+    return Array.from(m.values());
+  }
+  /** Weniger als zwei Prüfziele freigegeben: Eine Aufgabe mit immer derselben Lösung prüft nichts, allein mit Flo gibt es dann keine Belege. */
+  const zuWenigFrei = (stufe) => !!K.freigabe && pruefZiele(stufe).length < 2;
+  /**
+   * Grapheme der Stufe, die eingeführt und verlangt werden: die früheren und jeder neue, für den es ein freigegebenes Prüf-Item gibt, dessen Grapheme alle aus
+   * früheren Stufen oder aus Schritten der Reihenfolge bis einschließlich seinem eigenen stammen (ein „S“, das es nur in SE und SU gibt, käme sonst nie dran und
+   * hielte die Stufe für immer auf). Sind weniger als zwei Prüfziele freigegeben (Stimme aus, gesperrte Aufnahmen), gilt die Datenlage: „Zu zweit“ braucht
+   * keine Aufnahmen, und ein einzelner freigegebener Buchstabe darf nicht für die ganze Stufe stehen.
+   */
+  function spielbareGrapheme(stufe) {
+    let liste = pruefZiele(stufe);
+    if (K.freigabe && liste.length < 2) { const f = K.freigabe; K.freigabe = null; try { liste = pruefZiele(stufe); } finally { K.freigabe = f; } }
+    const neu = neuInStufe(stufe);
+    const da = new Set(erlaubt(stufe).filter((g) => neu.indexOf(g) < 0));
+    uniq(FOLGE.filter((g) => neu.indexOf(g) >= 0).map((g) => SCHRITT[g])).forEach((schritt) => {
+      const bisHier = new Set(Array.from(da).concat(neu.filter((g) => SCHRITT[g] === schritt)));
+      liste.map(flach).filter((gr) => gr.every((g) => bisHier.has(g))).forEach((gr) => gr.forEach((g) => da.add(g)));
+    });
+    return da;
+  }
+  K.spielbareGrapheme = spielbareGrapheme;
 
   /**
-   * Zusatzbedingung einer Stufe (4.4), soweit sie sich aus dem Karteikasten ableiten lässt. { ok, detail }
-   * einst: Schrift-Einstellung der Eltern. Bei 'gross' (Standard) verlangt Stufe 1 jedes Graphem nur in der Großform (sg); 'auto' und 'buch' verlangen groß UND klein.
+   * Stand einer Stufe nach den Belegen. opts: { now | heute, schriftEinst }.
+   * { stufe, geschafft, sitzungen, fenster: { n, ok, fehler } (die jüngsten SCHWELLEN.aufstieg.fenster Belege), erlaubtFehler, schnell, imFenster,
+   *   wenige: { n, ok, fehler } (Schnellweg), zuletzt: { n, ok, fehler }, zuletztGut, buchstaben: { g: { n, ok, fehler, erfuellt } }, fehlendeBuchstaben: [g],
+   *   fehlendeBelege (so viele richtige erste Antworten sind mindestens noch nötig), bereit, gesperrt (zu wenige Aufnahmen freigegeben) }
    */
-  K.zusatzBedingung = function (stufe, kasten, einst, tempo) {
-    const r = zusatzKern(stufe, kasten, einst);
-    // Tempo „langsam“ (TW.neueGraphemeVorAufstieg): Eine Stufe gilt erst, wenn ihre neuen Grapheme auch eingeführt (im Karteikasten gesehen) sind. Sonst überspränge das Kind
-    // z. B. e und u der Stufe 3 (Fach-2-Tor der Lehrreihe ist langsamer als die Wertungstage), und die nächste Stufe brächte sie ohne Vorstellkarte. Nur Grapheme, zu denen
-    // es ein allein spielbares Item der Stufe gibt (Hörprobe): ein gesperrter Clip darf den Aufstieg nicht dauerhaft blockieren.
-    if (!r.ok || !K.tempoWerte(tempo).neueGraphemeVorAufstieg) return r;
-    const i = sIdx(stufe);
-    if (i < 0) return r;
-    const vorher = i > 0 ? erlaubt(STUFEN[i - 1]) : [];
-    const gesehen = gesehene(kasten);
-    const st0 = stoff(stufe, 0);
-    const st = K.freigabe ? { laute: (st0.laute || []).filter((l) => frei(l.key, 'l')), silben: (st0.silben || []).filter((x) => alleinSpielbar(x.key)), woerter: st0.woerter || [], quatsch: st0.quatsch || [] } : st0;
-    const items = [].concat(st.laute || [], st.silben || [], st.woerter || [], st.quatsch || []);
-    const fehl = erlaubt(stufe).filter((g) => vorher.indexOf(g) < 0 && !gesehen.has(g) && items.some((it) => flach(it).indexOf(g) >= 0));
-    return fehl.length ? { ok: false, detail: r.detail + '; noch nicht eingeführt: ' + fehl.join(' ') } : r;
-  };
-  function zusatzKern(stufe, kasten, einst) {
-    const Z = SW.zusatz[stufe] || {};
-    const F = SW.karteikasten.aufstiegAbFach;
-    const st0 = stoff(stufe, 0);
-    // nur Items, die allein spielbar sind (Hörprobe): der Rest ist „nur Tandem“ und darf den Aufstieg nicht blockieren
-    const st = K.freigabe ? Object.assign({}, st0, { laute: (st0.laute || []).filter((l) => frei(l.key, 'l')), silben: (st0.silben || []).filter((x) => alleinSpielbar(x.key)) }) : st0;
-    const zaehle = (keys, f) => keys.filter((k) => fachAb(kasten, k, f)).length;
-    switch (String(stufe)) {
-      case '1': {
-        // jedes Graphem groß UND klein ohne Hilfe richtig (Feld sg bzw. sk im Karteikasten, aus Ü2 oder Tandem), zusätzlich mindestens Fach 1;
-        // bei „nur Großbuchstaben“ genügt die Großform (die Felder sk und kleinVoll bleiben als Daten erhalten, werden aber nicht verlangt)
-        if (K.schriftEinst(einst) === 'gross') {
-          const ng = st.laute.filter((l) => fachAb(kasten, l.key, 1) && kasten[l.key].sg).length;
-          return { ok: ng === st.laute.length, detail: `Laute (Großbuchstaben) erkannt: ${ng}/${st.laute.length}` };
-        }
-        const n = st.laute.filter((l) => fachAb(kasten, l.key, 1) && kasten[l.key].sg && kasten[l.key].sk).length;
-        return { ok: n === st.laute.length, detail: `Laute groß und klein erkannt: ${n}/${st.laute.length}` };
-      }
-      case '3': { const ks = D.STUFEN_INFO['3'].kernsatz.filter((t) => alleinSpielbar('s:' + t)); const n = zaehle(ks.map((t) => 's:' + t), F); return { ok: n === ks.length, detail: `Kernsatz ab Fach ${F}: ${n}/${ks.length}` }; }
-      case '4a': { const n = zaehle(st.silben.map((s) => s.key), F); return { ok: n >= Z.kvImKastenAbFach2, detail: `KV-Silben ab Fach ${F}: ${n}/${Z.von}` }; }
-      case '4b': { const n = zaehle(st.silben.map((s) => s.key), 1); return { ok: n >= Z.mindestensVkSilben, detail: `VK-Silben erlesen: ${n}` }; }
-      case '5a': case '5b': { const n = zaehle(st.woerter.map((w) => w.key), 1); return { ok: n >= Z.verschiedeneWoerter, detail: `verschiedene Wörter erlesen: ${n}/${Z.verschiedeneWoerter}` }; }
-      case '6': { const n = zaehle(st.quatsch.map((w) => w.key), 1); return { ok: n >= Z.mindestensQuatschwoerter, detail: `Quatschwörter erlesen: ${n}` }; }
-      case '7a': case '7b': {
-        const neu = D.STUFEN_INFO[stufe].neu.grapheme;
-        const items = st.silben.concat(st.woerter, st.quatsch);
-        const fehl = neu.filter((g) => items.filter((it) => flach(it).indexOf(g) >= 0 && fachAb(kasten, it.key, 1)).length < Z.jeNeuemGraphemMindestensRichtig);
-        return { ok: !fehl.length, detail: fehl.length ? 'zu wenige richtige Items für: ' + fehl.join(' ') : 'je neuem Graphem genug' };
-      }
-      case '8a': {
-        const items = st.woerter.concat(st.quatsch);
-        const fehl = ['ei', 'au', 'sch', 'ie', 'ch', 'eu'].filter((g) => items.filter((it) => flach(it).indexOf(g) >= 0 && fachAb(kasten, it.key, 1)).length < Z.jeTeam[0]);
-        return { ok: !fehl.length, detail: fehl.length ? 'zu wenige richtige Items für: ' + fehl.join(' ') : 'je Team genug' };
-      }
-      default: return { ok: true, detail: 'keine Zusatzbedingung' };
+  K.stand = function (lesen, stufe, opts) {
+    const o = opts || {};
+    const A = SW.aufstieg;
+    const heute = o.heute || (o.now ? K.tagVon(o.now) : null);
+    const liste = K.belege(lesen, stufe, heute);
+    const fenster = juengste(liste, A.fenster);
+    const wenige = juengste(liste, A.schnell.belege);
+    const reichtSchnell = (x) => x.n >= A.schnell.belege && x.fehler <= A.schnell.fehlerMax;
+    const reichtFenster = (x) => x.n >= A.fenster && x.fehler <= hoechstensFehler(x.n, A.fehlerMax);
+    const schnell = reichtSchnell(wenige);
+    const imFenster = reichtFenster(fenster);
+    const zuletzt = juengste(liste, A.letzteSitzung.belege);
+    const zuletztGut = zuletzt.n > 0 && zuletzt.ok + 1e-9 >= A.letzteSitzung.quote * zuletzt.n;
+    const spiel = spielbareGrapheme(stufe);
+    const klein = String(stufe) === '1' && K.schriftEinst(o.schriftEinst) !== 'gross';
+    const buchstaben = {};
+    neuInStufe(stufe).filter((g) => spiel.has(g)).forEach((g) => {
+      const x = juengste(liste, A.buchstabe.fenster, (s) => s.g[g]);
+      // Stufe 1 mit kleinen Buchstaben: jedes Graphem auch klein mindestens einmal richtig (4.4)
+      const kleinDa = !klein || liste.some((s) => s.g['k.' + g] && s.g['k.' + g].ok > 0);
+      x.erfuellt = x.n >= A.buchstabe.min && x.fehler <= hoechstensFehler(x.n, A.buchstabe.fehlerMax) && kleinDa;
+      buchstaben[g] = x;
+    });
+    const fehlendeBuchstaben = Object.keys(buchstaben).filter((g) => !buchstaben[g].erfuellt);
+    const sitzungen = liste.length;
+    const geschafft = !!(lesen && lesen.sicher && lesen.sicher[stufe]);
+    const bereit = !geschafft && sitzungen >= A.sitzungenMin && (schnell || imFenster) && zuletztGut && !fehlendeBuchstaben.length;
+    // so viele weitere, alle richtige erste Antworten braucht es mindestens, bis einer der beiden Wege reicht (nachgerechnet, höchstens A.schnell.belege)
+    let fehlendeBelege = 0;
+    if (!schnell && !imFenster) {
+      const mit = (m, mindestens) => juengste([{ n: m, ok: m }].concat(liste), mindestens);
+      for (fehlendeBelege = 1; fehlendeBelege < A.schnell.belege && !reichtSchnell(mit(fehlendeBelege, A.schnell.belege)) && !reichtFenster(mit(fehlendeBelege, A.fenster));) fehlendeBelege++;
     }
+    return {
+      stufe, geschafft, sitzungen, fenster, erlaubtFehler: hoechstensFehler(Math.max(fenster.n, A.fenster), A.fehlerMax), schnell, imFenster, wenige, zuletzt, zuletztGut,
+      buchstaben, fehlendeBuchstaben, fehlendeBelege, bereit, gesperrt: zuWenigFrei(stufe),
+    };
+  };
+  /** Stuft auf, wenn die Belege reichen (verändert lesen). `sicher` wird nie zurückgenommen. */
+  function aufsteigen(lesen, stufe, now, heute, einst, ev) {
+    const st = K.stand(lesen, stufe, { heute, schriftEinst: einst });
+    if (!st.bereit) return;
+    lesen.sicher = lesen.sicher || {};
+    lesen.sicher[stufe] = now;
+    ev.push({ art: 'aufstieg', stufe, detail: `${st.fenster.ok} von ${st.fenster.n} richtig, ${st.sitzungen} Sitzungen` });
+    if (String(stufe) === '1' && K.schriftEinst(einst) !== 'gross' && !lesen.klein) { lesen.klein = now; ev.push({ art: 'klein', now }); }
   }
+  /**
+   * Aufstieg nachholen, ohne dass eine Sitzung gebucht wird (App wurde vor dem Ende geschlossen; zwei Geräte haben ihre Belege erst zusammengeführt).
+   * opts: { now, gebautBis, schriftEinst }. Liefert { lesen, ereignisse }.
+   */
+  K.nachholen = function (lesen0, opts) {
+    const o = opts || {};
+    const lesen = kopie(lesen0 || K.leerLesen());
+    const ev = [];
+    aufsteigen(lesen, K.stufeAngezeigt(lesen, o.gebautBis).angezeigt, o.now, K.tagVon(o.now), o.schriftEinst, ev);
+    return { lesen, ereignisse: ev };
+  };
 
   const loeschAlt = (obj, behalten) => {
     const ks = Object.keys(obj).sort();
     ks.slice(0, Math.max(0, ks.length - behalten)).forEach((k) => { delete obj[k]; });
   };
   /**
-   * Bucht eine Sitzung (4.7, 6.4). Liefert { lesen (neu), ereignisse: [ { art, … } ] }.
-   *   sitz: { stufe, tag, now, schreiber, ergebnisse: [ bewerte()/bewerteTandem()-Datensätze ], vollstaendig, ratemuster (optional, sonst berechnet),
-   *           schriftEinst (Schrift-Einstellung der Eltern; ohne Angabe 'gross', P.lesenSitzungBuchen setzt sie aus settings.lesenSchrift),
-   *           tempo (Lerntempo der Eltern 'langsam' | 'normal'; ohne Angabe der Standard „langsam“, P.lesenSitzungBuchen setzt es aus settings.lesenTempo) }
-   *   kasten: Karteikasten (key → Eintrag) NACH der Sitzung, für die Zusatzbedingungen
-   * Eine Sitzung mit Ratemuster erhöht nur rs (und tage), ihre Aufgaben zählen nie. Die Wertung nutzt nur Zahlen EINES Schreibers an EINEM Tag.
+   * Bucht eine Sitzung (4.7, 6.4). Liefert { lesen (neu), ereignisse: [ { art: 'ratemuster' | 'aufstieg' | 'klein' | 'kleinVoll', … } ] }.
+   *   sitz: { stufe, tag, now, schreiber, sitzung (Beginn der Sitzung in ms, ohne Angabe now), ergebnisse: [ bewerte()/bewerteTandem()-Datensätze ],
+   *           vollstaendig, ratemuster (optional, sonst berechnet), schriftEinst (ohne Angabe 'gross') }
+   *   kasten: Karteikasten (key → Eintrag) NACH der Sitzung, für den Lese-Schatz
+   * Die ersten Antworten auf Prüfaufgaben zählen IMMER, auch bei Abbruch und Ratemuster. Eine Sitzung mit Ratemuster bucht sonst nur rs.
    */
   K.verbuche = function (lesen0, sitz, kasten) {
     const lesen = kopie(lesen0 || K.leerLesen());
@@ -1061,133 +1186,81 @@
     const kleinVorher = !!lesen.klein; // `kleinVoll` kann erst auf einen Stand folgen, der VOR diesem Aufruf schon `klein` hatte (4.3: erst „Ma“)
     const ev = [];
     const { stufe, tag, schreiber, now } = sitz;
+    const sid = String(sitz.sitzung || now);
     const einstV = K.schriftEinst(sitz.schriftEinst);
-    const TW = K.tempoWerte(sitz.tempo);
     const nurGross = einstV === 'gross'; // „nur Großbuchstaben“: `klein` und `kleinVoll` werden nicht verlangt und nicht gesetzt
     const nw = ((lesen.nachweis[stufe] = lesen.nachweis[stufe] || {})[tag] = lesen.nachweis[stufe][tag] || {});
     const z = (nw[schreiber] = Object.assign(NA(), nw[schreiber]));
-    // tz: Teilungszustand, in dem die Zahlen dieses Schreibers an diesem Tag gesammelt wurden (4.7: nie Zahlen aus zwei Teilmengen mischen; das Zusammenführen
-    // kann den Zustand an einem früheren Tag anheben, dann gilt `teilung.tag === heute` allein nicht)
-    const zJetzt = K.teilungsZustand(lesen, stufe);
-    const gemischt = z.n > 0 && z.tz !== undefined && z.tz !== zJetzt;
     (lesen.tage[tag] = lesen.tage[tag] || {})[schreiber] = (lesen.tage[tag][schreiber] || 0) + 1;
-    // `seit` (erste Sitzung der Stufe) darf nie in der Zukunft liegen: ein Eintrag, den eine falsch gestellte Uhr gesetzt hat, würde die Mindestzeit sonst
-    // dauerhaft auf „fast ganz offen“ halten (das Zusammenführen behält das frühere seit, repariert also nichts). Beim Buchen mit richtiger Uhr rückt er auf heute.
+    // `seit` (erste Sitzung der Stufe, nur für den Elternhinweis) darf nie in der Zukunft liegen (falsch gestellte Uhr)
     if (!lesen.seit[stufe] || lesen.seit[stufe] > now) lesen.seit[stufe] = now;
+    bucheBelege(lesen, stufe, tag, schreiber, sid, sitz.ergebnisse);
     const rate = sitz.ratemuster !== undefined ? !!sitz.ratemuster : K.ratemuster(sitz.ergebnisse);
+    const c = K.zahlen(sitz.ergebnisse);
     if (rate) {
       z.rs++;
       ev.push({ art: 'ratemuster', stufe, tag });
-      return { lesen: kuerze(lesen), ereignisse: ev };
+    } else {
+      z.n += c.n; z.ok += c.ok; z.nl += c.nl; z.tn += c.tn; z.tok += c.tok;
+      if (sitz.vollstaendig) z.s++;
+      Object.keys(c.fehler).forEach((a) => { lesen.fehler[a] = lesen.fehler[a] || {}; lesen.fehler[a][schreiber] = (lesen.fehler[a][schreiber] || 0) + c.fehler[a]; });
+      Object.keys(c.paare).forEach((p) => { lesen.paare[p] = lesen.paare[p] || {}; lesen.paare[p][schreiber] = (lesen.paare[p][schreiber] || 0) + c.paare[p]; });
+      // Fehlerreaktion: Fehler dieser Sitzung je Tag und Schreiber (Schlüssel 'V:a|o', 'K:l|m', 'D', 'S'); sie steuern nur den nächsten Sitzungsplan (K.reaktionStand)
+      if (Object.keys(c.reakt).length) {
+        const rk = ((lesen.reakt[tag] = lesen.reakt[tag] || {})[schreiber] = lesen.reakt[tag][schreiber] || {});
+        Object.keys(c.reakt).forEach((k) => { rk[k] = (rk[k] || 0) + c.reakt[k]; });
+      }
+      if (c.kleinN) {
+        const kp = ((lesen.kleinProbe[tag] = lesen.kleinProbe[tag] || {})[schreiber] = lesen.kleinProbe[tag][schreiber] || { n: 0, ok: 0 });
+        kp.n += c.kleinN; kp.ok += c.kleinOk;
+      }
+      // Wiederholungen früherer, sicherer Stufen: eigener Zähler (an/aok) in nachweis[Stufe des Items], nie Beleg
+      Object.keys(c.wh).forEach((st) => {
+        if (!lesen.sicher[st] || st === stufe) return;
+        const t = ((lesen.nachweis[st] = lesen.nachweis[st] || {})[tag] = lesen.nachweis[st][tag] || {});
+        const w = (t[schreiber] = Object.assign(NA(), t[schreiber]));
+        w.an += c.wh[st].n; w.aok += c.wh[st].ok;
+      });
     }
-    const c = K.zahlen(sitz.ergebnisse);
-    if (z.tz === undefined && c.n > 0) z.tz = zJetzt;
-    z.n += c.n; z.ok += c.ok; z.nl += c.nl; z.tn += c.tn; z.tok += c.tok;
-    if (sitz.vollstaendig) z.s++;
-    Object.keys(c.fehler).forEach((a) => { lesen.fehler[a] = lesen.fehler[a] || {}; lesen.fehler[a][schreiber] = (lesen.fehler[a][schreiber] || 0) + c.fehler[a]; });
-    Object.keys(c.paare).forEach((p) => { lesen.paare[p] = lesen.paare[p] || {}; lesen.paare[p][schreiber] = (lesen.paare[p][schreiber] || 0) + c.paare[p]; });
-    // Fehlerreaktion: Fehler dieser Sitzung je Tag und Schreiber (Schlüssel 'V:a|o', 'K:l|m', 'D', 'S'); sie steuern nur den nächsten Sitzungsplan (K.reaktionStand)
-    if (Object.keys(c.reakt).length) {
-      const rk = ((lesen.reakt[tag] = lesen.reakt[tag] || {})[schreiber] = lesen.reakt[tag][schreiber] || {});
-      Object.keys(c.reakt).forEach((k) => { rk[k] = (rk[k] || 0) + c.reakt[k]; });
-    }
-    if (c.kleinN) {
-      const kp = ((lesen.kleinProbe[tag] = lesen.kleinProbe[tag] || {})[schreiber] = lesen.kleinProbe[tag][schreiber] || { n: 0, ok: 0 });
-      kp.n += c.kleinN; kp.ok += c.kleinOk;
-    }
-    // Wiederholungen früherer, sicherer Stufen: eigener Zähler (an/aok) in nachweis[Stufe des Items], nie Wertung
-    Object.keys(c.wh).forEach((st) => {
-      if (!lesen.sicher[st] || st === stufe) return;
-      const t = ((lesen.nachweis[st] = lesen.nachweis[st] || {})[tag] = lesen.nachweis[st][tag] || {});
-      const w = (t[schreiber] = Object.assign(NA(), t[schreiber]));
-      w.an += c.wh[st].n; w.aok += c.wh[st].ok;
-    });
     // Lese-Schatz: Wörter mit Karteikasten ab Fach 2
     K.schatz(kasten).forEach((k) => { const w = k.slice(2); if (!lesen.schatz[w]) lesen.schatz[w] = now; });
 
-    /* Wertung bzw. Zustandswechsel der Teilung */
-    const tz = lesen.teilung[stufe] || { z: 0, tag: '' };
-    const be = K.wertungErreicht(stufe, z);
-    const erfuellt = be.allein || be.tandem;
-    if (tz.tag === tag || gemischt) ev.push({ art: 'keineWertungHeute', stufe, tag });
-    else if (erfuellt && (tz.z === 1 || tz.z === 2)) {
-      lesen.teilung[stufe] = { z: tz.z + 1, tag };
-      ev.push({ art: 'teilungSchritt', stufe, z: tz.z + 1, tag });
-    } else if (erfuellt && z.w !== 1) {
-      z.w = 1; if (!be.allein && be.tandem) z.wt = 1;
-      ev.push({ art: 'wertung', stufe, tag, tandem: !be.allein && be.tandem });
-    }
-    /* Teilung auslösen: drei vollständige Sitzungen an Tagen ohne Wertung, höchstens einmal je Stufe. Nicht mehr, wenn die Wertungstage für den Aufstieg schon erreicht
-       sind und nur noch die Mindestzeit fehlt: die Stufe ist dann geschafft, eine Teilung würde nur das Material der Wartetage verarmen. */
-    const wertungstageErreicht = K.tageMitWertung(lesen, stufe).length >= K.tageFuerAufstieg(stufe, sitz.tempo);
-    const tz2 = lesen.teilung[stufe] || { z: 0, tag: '' };
-    if (tz2.z === 0 && !lesen.teilung[stufe] && !lesen.sicher[stufe] && !wertungstageErreicht && K.sitzungenOhneWertung(lesen, stufe) >= TW.teilung.nachSitzungenOhneWertung) {
-      lesen.teilung[stufe] = { z: 1, tag };
-      ev.push({ art: 'teilung', stufe, z: 1, tag });
-    }
-    /* Aufstieg: genug Tage mit Wertung (Tempo „normal“ zwei, „langsam“ fünf, Stufe 1 drei), die Zusatzbedingung (aus dem Karteikasten, deshalb als eigener Vermerk
-       gespeichert) und die Mindestzeit seit der ersten Sitzung der Stufe. Fehlt nur noch die Zeit, entsteht `zeitOffen`; der Aufstieg wird in einer späteren Sitzung
-       nachgeholt, ohne dass dieser Tag eine neue Wertung braucht (die Bedingungen werden bei jeder gebuchten Sitzung der Stufe neu geprüft). */
-    if (!lesen.sicher[stufe] && K.tageMitWertung(lesen, stufe).length >= K.tageFuerAufstieg(stufe, sitz.tempo)) {
-      const zb = K.zusatzBedingung(stufe, kasten, einstV, sitz.tempo);
-      if (zb.ok) {
-        const rest = K.resttageMindestzeit(lesen, stufe, tag, sitz.tempo);
-        if (rest > 0) ev.push({ art: 'zeitOffen', stufe, resttage: rest, detail: zb.detail });
-        else if (TW.aufstiegBrauchtWertungHeute && K.tageMitWertung(lesen, stufe).indexOf(tag) < 0) ev.push({ art: 'koennenHeuteOffen', stufe, detail: zb.detail });
-        else {
-          lesen.sicher[stufe] = now;
-          ev.push({ art: 'aufstieg', stufe, detail: zb.detail });
-        }
-      } else ev.push({ art: 'zusatzOffen', stufe, detail: zb.detail });
-    }
-    /* Schrift: klein sicher (4.3). Kriterium 2 (Stufe 1 sicher) gilt nur für den Aufstieg, der Kleinbuchstaben verlangt hat: ein Aufstieg bei „nur Großbuchstaben“
-       sagt nichts über Kleinbuchstaben, auch wenn die Eltern später auf „automatisch“ umstellen. Bei „nur Großbuchstaben“ wird `klein` nie gesetzt. */
-    const kp = lesen.kleinProbe[tag] && lesen.kleinProbe[tag][schreiber];
-    const KP = SW.schrift.klein.ueberpruefungKleinProbe;
-    const stufe1Neu = ev.some((e) => e.art === 'aufstieg' && String(e.stufe) === '1');
-    if (!nurGross && !lesen.klein && ((kp && kp.n >= KP[1] && kp.ok >= KP[0] && kp.ok * 100 >= 90 * kp.n) || stufe1Neu)) { lesen.klein = now; ev.push({ art: 'klein', now }); }
-    /* Ma → ma: erst nach einem Tag mit Wertung (oder einem Aufstieg) NACH dem Tag, an dem `klein` gesetzt wurde, nie im selben Aufruf (4.3) */
-    if (!nurGross && kleinVorher && lesen.klein && !lesen.kleinVoll && SW.schrift.stufenAutomatik.indexOf(String(stufe)) >= 0 && K.tagVon(lesen.klein) < tag && ev.some((e) => e.art === 'wertung' || e.art === 'aufstieg')) {
-      lesen.kleinVoll = now; ev.push({ art: 'kleinVoll', now });
+    aufsteigen(lesen, stufe, now, tag, einstV, ev);
+    if (!nurGross) {
+      /* Schrift: klein sicher (4.3): die jüngsten Kleinschrift-Aufgaben (über Tage und Geräte) zu 90 % richtig, oder Aufstieg aus Stufe 1 (aufsteigen) */
+      const KP = SW.schrift.klein.ueberpruefungKleinProbe;
+      let n = 0, ok = 0;
+      Object.keys(lesen.kleinProbe).filter((t) => t <= tag).sort().reverse().forEach((t) => {
+        if (n >= KP[1]) return;
+        Object.keys(lesen.kleinProbe[t]).forEach((w) => { n += lesen.kleinProbe[t][w].n || 0; ok += lesen.kleinProbe[t][w].ok || 0; });
+      });
+      if (!lesen.klein && n >= KP[1] && ok * KP[1] >= KP[0] * n) { lesen.klein = now; ev.push({ art: 'klein', now }); }
+      /* Ma → ma: in einer SPÄTEREN Sitzung, die fast fehlerfrei war oder aufsteigt, nie im selben Aufruf wie klein (4.3) */
+      const gut = ev.some((e) => e.art === 'aufstieg') || (c.n + c.tn >= 8 && (c.ok + c.tok) * 100 >= 90 * (c.n + c.tn));
+      if (kleinVorher && lesen.klein && !lesen.kleinVoll && SW.schrift.stufenAutomatik.indexOf(String(stufe)) >= 0 && lesen.klein < Number(sid) && gut) {
+        lesen.kleinVoll = now; ev.push({ art: 'kleinVoll', now });
+      }
     }
     return { lesen: kuerze(lesen), ereignisse: ev };
   };
-  /**
-   * Wie viele Kalendertage fehlen heute noch bis zur Mindestzeit der Stufe (4.7 „Lerntempo“)? 0 = die Zeit ist erreicht (oder das Tempo verlangt keine).
-   * Der Starttag ist der Kalendertag der ersten Sitzung der Stufe (lesen.seit[stufe]) und zählt als Tag 1; fehlt der Vermerk, gilt der älteste Tag in nachweis, sonst heute.
-   */
-  K.resttageMindestzeit = function (lesen, stufe, tag, tempo) {
-    const min = K.mindestKalendertage(stufe, tempo);
-    if (!(min > 0)) return 0;
-    const seit = lesen && lesen.seit && lesen.seit[stufe];
-    const nw = (lesen && lesen.nachweis && lesen.nachweis[stufe]) || {};
-    let start = seit ? K.tagVon(seit) : (Object.keys(nw).sort()[0] || tag);
-    // Die Stufe kann nicht vor dem Aufstieg der Stufe davor begonnen haben: ein früheres `seit` (Uhr zeitweise zu früh gestellt) verkürzt die Mindestzeit nicht
-    // (nur gelesen, nichts geändert: das Zusammenführen behält das frühere seit). Ein Aufstieg der Vorstufe in der Zukunft (falsche Uhr) bleibt außer Acht.
-    const vor = STUFEN[sIdx(stufe) - 1];
-    const sVor = vor && lesen && lesen.sicher && lesen.sicher[vor] ? K.tagVon(lesen.sicher[vor]) : '';
-    if (sVor && sVor <= tag && sVor > start) start = sVor;
-    // ein `seit` in der Zukunft (falsche Uhr) ergibt höchstens min − 1 Resttage und wird beim nächsten Buchen auf heute gesetzt (K.verbuche)
-    const vergangen = Math.max(0, tageZwischen(start, tag)) + 1; // Starttag = Tag 1
-    return Math.max(0, min - vergangen);
-  };
 
   /**
-   * 6.4: nachweis und kleinProbe behalten je Stufe die 60 jüngsten Tage (SCHWELLEN.tage.hoechstensJeStufe); teilung, sicher, seit und wertTage sind davon unabhängig.
-   * Vor dem Kürzen werden die Tage mit Wertung der Stufe in `wertTage` vermerkt: ein Kind im Tempo „langsam“ braucht fünf davon und darf sie nicht durch das Kürzen verlieren
-   * (js/core/merge.js bildet dieselbe Liste als Vereinigung).
+   * 6.4: nachweis und kleinProbe behalten je Stufe die 60 jüngsten Tage (SCHWELLEN.tage.hoechstensJeStufe); sicher ist davon unabhängig.
+   * `wertTage` ist ein Feld früherer Fassungen: Seine Daten bleiben erhalten (Tage alter Stände mit w = 1 werden vor dem Kürzen darin vermerkt, wie in js/core/merge.js).
    */
   function kuerze(lesen) {
-    lesen.wertTage = lesen.wertTage || {};
-    Object.keys(lesen.nachweis).forEach((s) => {
-      const tage = K.tageMitWertung(lesen, s);
-      if (tage.length) lesen.wertTage[s] = tage;
+    Object.keys(lesen.nachweis || {}).forEach((s) => {
+      const t = lesen.nachweis[s];
+      const alt = Object.keys(t).filter((tag) => Object.keys(t[tag]).some((w) => t[tag][w].w === 1));
+      if (alt.length) {
+        lesen.wertTage = lesen.wertTage || {};
+        lesen.wertTage[s] = uniq(alt.concat(lesen.wertTage[s] || [])).sort();
+      }
+      loeschAlt(t, SW.tage.hoechstensJeStufe);
     });
-    if (!Object.keys(lesen.wertTage).length) delete lesen.wertTage;
-    Object.keys(lesen.nachweis).forEach((s) => loeschAlt(lesen.nachweis[s], SW.tage.hoechstensJeStufe));
-    loeschAlt(lesen.kleinProbe, SW.tage.hoechstensJeStufe);
+    if (lesen.kleinProbe) loeschAlt(lesen.kleinProbe, SW.tage.hoechstensJeStufe);
     if (lesen.reakt) loeschAlt(lesen.reakt, SW.reaktion.tageAufbewahren);
-    loeschAlt(lesen.tage, 90);
+    if (lesen.tage) loeschAlt(lesen.tage, 90);
     return lesen;
   }
   K.kuerze = kuerze;
@@ -1206,8 +1279,11 @@
     const a = K.niedrigere(b, gb);
     return { berechnet: b, angezeigt: a, ueberGebaut: sIdx(b) > sIdx(gb) };
   };
-  /** Teilungszustand 0 bis 3 (4.7); fehlend = 0. */
-  K.teilungsZustand = (lesen, stufe) => ((lesen && lesen.teilung && lesen.teilung[stufe]) || { z: 0 }).z;
+  /**
+   * Teilungszustand (4.7): Die App teilt eine Stufe nicht mehr. Ein gespeicherter Zustand `teilung` früherer Fassungen bleibt als Daten erhalten,
+   * verengt aber das Material nicht mehr.
+   */
+  K.teilungsZustand = () => 0;
 
   /** Startstufe aus dem Lese-Check (Tabelle in 4.4): teile = { a, b, c, d, e, f } (true = fehlerfrei). Leseteile bauen aufeinander auf. */
   K.startstufeAusCheck = function (teile) {
@@ -1232,26 +1308,59 @@
     void optionen;
     return lesen;
   };
+  /** Gehört das Item zum Prüfmaterial der Stufe? (Tandem und Lese-Check „zu zweit“: nur dann ist das Urteil ein Beleg.) */
+  K.gehoertZurStufe = (stufe, key) => K.stufenItems(stufe, 0).some((it) => it.key === key);
+
+  /**
+   * Stand für den Elternbereich: K.stand der angezeigten Stufe, dazu rat (so viele Sitzungen ohne Aufstieg, dass die Eltern einmal selbst zuhören sollten).
+   */
+  K.elternStand = function (lesen, now, gebautBis, einst) {
+    const x = K.stand(lesen || K.leerLesen(), K.stufeAngezeigt(lesen, gebautBis).angezeigt, { now, schriftEinst: einst });
+    x.rat = !x.geschafft && !x.bereit && x.sitzungen >= SW.aufstieg.ratNachSitzungen;
+    return x;
+  };
+  /** Sätze zum Stand (Texte: D.treppe.stand): { zeilen: [ … ], rat: Text | null }. */
+  K.elternText = function (x) {
+    const T = D.treppe.stand;
+    const fuelle = (t, w) => t.replace(/\{(\w+)\}/g, (m, k) => (w[k] === undefined ? m : String(w[k])));
+    const A = SW.aufstieg;
+    const zeilen = [];
+    if (x.geschafft) zeilen.push(T.geschafft);
+    else if (!x.fenster.n) zeilen.push(T.keine);
+    else {
+      // Der Satz nennt die Zahlen des Weges, der gerade reicht; reicht noch keiner, beide Wege
+      const weg = x.schnell ? x.wenige : x.imFenster ? x.fenster : null;
+      if (weg) zeilen.push(fuelle(T.erfuellt, { n: weg.n, k: weg.ok, e: x.schnell ? A.schnell.fehlerMax : x.erlaubtFehler }));
+      else {
+        const w = {
+          n: x.fenster.n, k: x.fenster.ok, richtig: x.fenster.ok ? 'richtig' : 'falsch', e: x.erlaubtFehler, f: Math.max(x.fenster.n, A.fenster),
+          s: Math.max(x.wenige.n, A.schnell.belege), se: A.schnell.fehlerMax,
+        };
+        zeilen.push(fuelle(x.fenster.n === 1 ? T.standEins : T.stand, w));
+      }
+      if (x.bereit) zeilen.push(T.bereit);
+      else {
+        if (x.fehlendeBelege) zeilen.push(fuelle(x.fehlendeBelege === 1 ? T.mehrEins : T.mehr, { m: x.fehlendeBelege }));
+        else if (x.sitzungen < SW.aufstieg.sitzungenMin) zeilen.push(T.sitzung);
+        if (x.fehlendeBuchstaben.length) zeilen.push(fuelle(T.buchstaben, { b: x.fehlendeBuchstaben.map((g) => g.toUpperCase()).join(', ') }));
+        if (!x.zuletztGut) zeilen.push(T.zuletzt);
+      }
+    }
+    if (x.gesperrt && !x.geschafft) zeilen.push(x.stimmeAus ? T.stimmeAus : T.gesperrt);
+    return { zeilen, rat: x.rat ? fuelle(T.rat, { s: x.sitzungen }) : null };
+  };
 
   /**
    * Hinweise für den Elternbereich (4.4 Stufe 0, 4.7): lauter Texte-Schlüssel, die Oberfläche (AP9) formuliert sie.
-   * einst: Schrift-Einstellung, tempo: Lerntempo (ohne Angabe die Standards „gross“ und „langsam“), kasten (optional): Karteikasten für die Zusatzbedingung.
-   * `tempoWartet` { stufe, resttage }: Wertungstage und Zusatzbedingung sind erfüllt, nur die Mindestzeit der Stufe fehlt noch (Hinweis nur für Eltern: das Kind merkt davon nichts).
+   * einst: Schrift-Einstellung. `eltern` { stufe, sitzungen }: viele Sitzungen ohne Aufstieg.
    */
-  K.hinweise = function (lesen, now, gebautBis, einst, tempo, kasten) {
+  K.hinweise = function (lesen, now, gebautBis, einst) {
     const out = [];
-    const TW = K.tempoWerte(tempo);
     const st = K.stufeAngezeigt(lesen, gebautBis);
     const s = st.angezeigt;
-    const nOhne = K.sitzungenOhneWertung(lesen, s);
-    const wertungstageErreicht = K.tageMitWertung(lesen, s).length >= K.tageFuerAufstieg(s, tempo);
-    // „keine Wertung in vielen Sitzungen“ meldet sich nur, solange die Wertungstage fehlen: wartet die Stufe nur noch auf die Mindestzeit, ist alles in Ordnung
-    if (nOhne >= TW.teilung.elternhinweisNachSitzungen && !(lesen.sicher && lesen.sicher[s]) && !wertungstageErreicht) out.push({ art: 'eltern', stufe: s, sitzungen: nOhne });
-    if (!(lesen.sicher && lesen.sicher[s]) && lesen.seit && lesen.seit[s] && wertungstageErreicht) {
-      const rest = K.resttageMindestzeit(lesen, s, K.tagVon(now), tempo);
-      if (rest > 0 && (!kasten || K.zusatzBedingung(s, kasten, einst, tempo).ok)) out.push({ art: 'tempoWartet', stufe: s, resttage: rest });
-    }
-    const A = Object.assign({}, SW.abklaerung, TW.abklaerung);
+    const stand = K.elternStand(lesen, now, gebautBis, einst);
+    if (stand.rat) out.push({ art: 'eltern', stufe: s, sitzungen: stand.sitzungen });
+    const A = SW.abklaerung;
     if (s === A.stufe && lesen.seit && lesen.seit[A.stufe] && !(lesen.sicher && lesen.sicher[A.stufe])) {
       const wochen = (now - lesen.seit[A.stufe]) / (7 * TAG_MS);
       let sitz = 0;
@@ -1264,7 +1373,7 @@
     if (sIdx(s) >= sIdx('5a')) {
       const t = (lesen.nachweis && lesen.nachweis[s]) || {};
       const tandem = Object.keys(t).some((tag) => Object.keys(t[tag]).some((w) => t[tag][w].tn > 0));
-      if (!tandem && K.tageMitWertung(lesen, s).length) out.push({ art: 'tandemBitten', stufe: s });
+      if (!tandem && stand.sitzungen >= SW.aufstieg.sitzungenMin) out.push({ art: 'tandemBitten', stufe: s });
     }
     return out;
   };
@@ -1292,14 +1401,12 @@
     if (pre) Object.keys(t).forEach((k) => { if (k !== s && k.indexOf(pre) === 0) n += t[k] || 0; });
     return n;
   };
-  /** Ist die nächste Sitzung die erste dieses Kalendertags auf diesem Gerät? Nur sie darf im Tempo „langsam“ Neues einführen. */
-  K.ersteSitzungHeute = (lesen, tag, schreiber) => K.sitzungenHeute(lesen, tag, schreiber) === 0;
   /** Darf an diesem Tag noch eine Sitzung angeboten werden? Höchstens zwei je Gerät (4.9). */
   K.darfSitzung = (lesen, tag, schreiber) => K.sitzungenHeute(lesen, tag, schreiber) < SW.sitzung.sitzungenProTagAngeboten;
 
-  /** Wahrscheinlichkeit, bei lauter Zufallsantworten (Wahrscheinlichkeit p je Aufgabe) mit n Prüfaufgaben die 90-%-Bedingung zu erfüllen: exakt (Binomial). */
+  /** Wahrscheinlichkeit, bei lauter Zufallsantworten (Wahrscheinlichkeit p je Aufgabe) mit n Belegen die 90-%-Bedingung zu erfüllen: exakt (Binomial). */
   K.ratenWahrscheinlichkeit = function (n, p, quote) {
-    const q = quote === undefined ? SW.wertung.quoteOhneHilfe : quote;
+    const q = quote === undefined ? 1 - SW.aufstieg.fehlerMax : quote;
     const need = Math.ceil(q * n - 1e-9);
     let lc = 0; // log C(n,k) iterativ
     let sum = 0;
@@ -1348,72 +1455,49 @@
     return m;
   })();
   /**
-   * Höchstens zwei neue Elemente (Grapheme) je Sitzung (4.3). Gibt die Menge der erlaubten Grapheme für die Zielitems zurück
-   * und die Liste der in dieser Sitzung neu eingeführten.
-   * opts.fibel (E5, 6.4): Grapheme, die in der Schul-Fibel schon dran waren; sie werden innerhalb desselben Schritts bevorzugt. Die Regeln der
-   * Stufen (nur Grapheme der Stufe, Schritte der Reihenfolge, höchstens zwei) bleiben unverändert.
-   * opts.tempo (4.7 „Lerntempo“): im Tempo „langsam“ höchstens EIN neues Element, nur in der ersten Sitzung des Kalendertags (opts.erste, ohne Angabe: ja), und die schon
-   * gesehenen Elemente müssen im Karteikasten mindestens in Fach 2 liegen (TW.torFach; in Stufe 1 stattdessen Wertungstage, siehe `wertungsTor`); im Tempo „normal“ höchstens zwei, jede Sitzung, Fach 1.
-   * opts.lesenWertung, opts.tag: lesen und heutiger Kalendertag für das Wertungs-Tor der Stufe 1 (ohne sie gilt das Fach-Tor).
+   * Neue Buchstaben (4.3): Sobald jeder schon eingeführte neue Buchstabe der Stufe in seinen jüngsten SCHWELLEN.einfuehrung.belege Belegen zu 75 % richtig ist,
+   * kommen die nächsten dazu, höchstens zwei je Sitzung, nur aus dem Schritt der Reihenfolge des ersten fehlenden (Stufe 1 beginnt so mit M und A; Stufe 3: erst
+   * S und I, dann E und U). Kein Warten auf den nächsten Tag. Eingeführt ist, was im Karteikasten gesehen wurde oder Belege hat; verlangt und eingeführt
+   * werden nur spielbare Buchstaben. Liefert { neu, zugelassen (Grapheme für die Zielitems), alle (neue der Stufe) }.
+   * opts: { lesen (Belege; ohne sie gilt jeder schon eingeführte als noch nicht belegt), heute, fibel (E5: Grapheme der Schul-Fibel, innerhalb desselben Schritts zuerst) }
    */
   K.neueElemente = function (stufe, kasten, opts) {
-    const i = sIdx(stufe);
-    const fibel = (opts && opts.fibel) || [];
-    const vorher = i > 0 ? erlaubt(STUFEN[i - 1]) : [];
+    const o = opts || {};
+    const E = SW.einfuehrung;
+    const fibel = o.fibel || [];
     const jetzt = erlaubt(stufe);
-    const neuHier = jetzt.filter((g) => vorher.indexOf(g) < 0);
+    const neuHier = neuInStufe(stufe);
     const gesehen = gesehene(kasten);
-    let ungesehen = FOLGE.filter((g) => neuHier.indexOf(g) >= 0 && !gesehen.has(g));
-    const TW = K.tempoWerte(opts && opts.tempo);
-    const erste = !opts || opts.erste === undefined || !!opts.erste;
-    const maxNeu = TW.neueNurErsteSitzung && !erste ? 0 : TW.maxNeueElemente;
+    const alleStufen = (o.lesen && o.lesen.nachweis) || {};
+    Object.keys(alleStufen).forEach((s) => (sIdx(s) >= 0 ? K.belege(o.lesen, s, o.heute) : []).forEach((x) => Object.keys(x.g).forEach((g) => gesehen.add(g))));
+    const spiel = spielbareGrapheme(stufe);
+    let ungesehen = FOLGE.filter((g) => neuHier.indexOf(g) >= 0 && !gesehen.has(g) && spiel.has(g));
     if (fibel.length && ungesehen.length) {
       const schritt = SCHRITT[ungesehen[0]];
       const imSchritt = ungesehen.filter((g) => SCHRITT[g] === schritt);
       ungesehen = imSchritt.filter((g) => fibel.indexOf(g) >= 0).concat(imSchritt.filter((g) => fibel.indexOf(g) < 0), ungesehen.filter((g) => SCHRITT[g] !== schritt));
     }
-    // Ein neues Graphem kommt erst, wenn die schon gesehenen dieser Stufe sicher sind (4.3): mindestens ein Item mit ihm zuletzt richtig (Fach ab TW.torFach: im Tempo
-    // „normal“ Fach 1, im Tempo „langsam“ Fach 2, also an einem späteren Tag wiederholt richtig)
-    const sicherG = (g) => Object.keys(kasten || {}).some((k) => { const e = kasten[k], it = e && e.b >= TW.torFach && H.item(k); return !!it && flach(it).indexOf(g) >= 0; });
-    // Stufe 1 im Tempo „langsam“: Dort stehen anfangs ein bis drei Buchstaben für zwölf Prüfaufgaben je Sitzung zur Verfügung, und jeder Fehler wirft das Fach auf 0 zurück
-    // (kastenSchritt): ein Kind, das jede Aufgabe fast immer kann, käme mit dem Fach-Tor kaum voran. Stattdessen gilt: der nächste Buchstabe kommt erst, wenn es an
-    // mindestens so vielen früheren Tagen eine Wertung (mindestens 90 % richtig) gab, wie schon Buchstaben eingeführt sind. So bleibt es bei einem neuen Buchstaben je Tag und
-    // frühestens am Tag nach einem sicheren Tag; der Aufstieg verlangt ohnehin Wertungstage (K.tageMitWertung).
-    const wertungsTor = String(stufe) === '1' && TW.torFach > 1 && !!(opts && opts.lesenWertung && opts.tag);
-    const wacker = wertungsTor
-      ? neuHier.filter((g) => gesehen.has(g)).length <= K.tageMitWertung(opts.lesenWertung, '1').filter((d) => d < opts.tag).length
-      : neuHier.filter((g) => gesehen.has(g)).every(sicherG);
-    // Lehrreihe Stufe 3 (4.4 „Material“): s i erst, wenn ma mo la lo gesichert sind, e u erst, wenn sa so si mi li gesichert sind (K.lehrreiheOffen,
-    // für jedes Graphem einzeln); bei Stufenteilung (T1/T2) steht nur ma mo bzw. ma mo la lo im Material: dort kommt nichts Neues dazu
-    const teilung3 = String(stufe) === '3' && !!(opts && (opts.z === 1 || opts.z === 2));
-    const lehrOffen = (g) => String(stufe) !== '3' || K.lehrreiheOffen(g, kasten, opts && opts.lesen, opts && opts.tempo);
-    // Schritte der Reihenfolge einhalten (4.3): nur aus dem Schritt des ersten ungesehenen Graphems, höchstens zwei. Ist von s und i erst eines
-    // gesehen, kommt nur das fehlende – e und u (nächster Schritt) nie in derselben Sitzung.
+    const liste = o.lesen ? K.belege(o.lesen, stufe, o.heute) : [];
+    const sicherDa = (g) => {
+      const x = juengste(liste, E.belege, (s) => s.g[g]);
+      return x.n >= E.belege && x.ok + 1e-9 >= E.quote * x.n;
+    };
+    // Solange noch kein neuer Buchstabe dieser Stufe eingeführt ist, gibt es nichts abzuwarten (Stufe 3: ma mo la lo sind durch Stufe 2 bzw. den Lese-Check belegt)
+    const reif = neuHier.filter((g) => gesehen.has(g) && spiel.has(g)).every(sicherDa);
     const schritt0 = ungesehen.length ? SCHRITT[ungesehen[0]] : null;
-    const neu = wacker && !teilung3 ? ungesehen.filter((g) => SCHRITT[g] === schritt0 && lehrOffen(g)).slice(0, maxNeu) : [];
+    const neu = reif ? ungesehen.filter((g) => SCHRITT[g] === schritt0).slice(0, E.maxNeu) : [];
+    // Stufe 1: nie nur ein Buchstabe als einzig mögliche Lösung (auch bei einem älteren Stand, der erst M kennt)
+    if (String(stufe) === '1') {
+      const schon = neuHier.filter((g) => gesehen.has(g) && spiel.has(g)).length;
+      ungesehen.forEach((g) => { if (schon + neu.length < 2 && neu.indexOf(g) < 0) neu.push(g); });
+    }
     const bekannt = jetzt.filter((g) => neuHier.indexOf(g) < 0 || gesehen.has(g));
     return { neu, zugelassen: bekannt.concat(neu), alle: neuHier };
   };
 
   /**
-   * Lehrreihe der Stufe 3 (4.4 Material: „ma mo la lo, dann sa so si mi li, dann die Silben mit e und u“): Darf das Graphem g (s, i, e oder u) jetzt neu
-   * eingeführt werden? Ja, wenn alle Silben des vorigen Schritts der Lehrreihe (D.schritte['3']) gesichert sind: im Karteikasten Fach ab TW.torFach (Tempo „normal“
-   * Fach 1: zuletzt ohne Hilfe richtig; Tempo „langsam“ Fach 2: an einem späteren Tag wiederholt richtig). Nur für den ersten Übergang (ma mo la lo → s i) reicht auch ein Tag mit Wertung in Stufe 3 (lesen): der lässt sich allein mit ma mo la lo
-   * erreichen und sagt darum nichts über sa so si mi li – für e u zählt nur der Karteikasten. Silben ohne freigegebene Aufnahme („nur Tandem“)
-   * blockieren nicht. Andere Grapheme: ja.
-   */
-  K.lehrreiheOffen = function (g, kasten, lesen, tempo) {
-    const schritte = D.schritte['3'];
-    const j = schritte.findIndex((l) => l.some((t) => zerlege(t).indexOf(g) >= 0));
-    if (j < 1) return true;
-    if (j === 1 && lesen && K.tageMitWertung(lesen, '3').length) return true;
-    return schritte[j - 1].filter((t) => alleinSpielbar('s:' + t)).every((t) => fachAb(kasten || {}, 's:' + t, K.tempoWerte(tempo).torFach));
-  };
-
-  /**
    * Ziele auf zugelassene Grapheme beschränken (nie weniger als zwei Items; sonst unverändert). In Stufe 1 genügt EIN Item (`mindest` = 1): dort ist ein Item ein
-   * Buchstabe, und im Tempo „langsam“ ist am ersten Tag nur M zugelassen. Ein Rückfall auf die ganze Liste würde A, L, O als Ziel zeigen, bevor sie eingeführt sind
-   * (das Tor „ein Neues je Tag, Fach 2“ bliebe wirkungslos). Ablenker dürfen noch nicht eingeführte Buchstaben sein, Ziele nie.
+   * Buchstabe; ein Rückfall auf die ganze Liste zeigte Buchstaben als Ziel, bevor sie eingeführt sind. Ablenker dürfen noch nicht eingeführte Buchstaben sein, Ziele nie.
    */
   function beschraenke(liste, zugelassen, mindest) {
     const ok = liste.filter((it) => flach(it).every((g) => zugelassen.indexOf(g) >= 0));
@@ -1422,7 +1506,7 @@
   /** Mindestzahl der Ziele nach `beschraenke`: Stufe 1 einer (ein Buchstabe), sonst zwei. */
   const mindestZiele = (stufe) => (String(stufe) === '1' ? 1 : 2);
 
-  /** Aufteilung der Prüfaufgaben einer Stufe auf die Übungen (ab Stufe 3 mindestens 60 % Leseaufgaben, 4.7). */
+  /** Aufteilung der Prüfaufgaben einer Stufe auf die Übungen: Lese- bzw. Hör-Wahl-Aufgaben und Bauaufgaben (Anteil: SCHWELLEN.sitzung.bauAnteil). */
   K.pruefMix = function (stufe, anzahl, z, kasten) {
     const info2 = D.STUFEN_INFO[stufe];
     let uebungen = info2.pruef.filter((u) => AUSWAHL[u] || u === 'U6');
@@ -1431,29 +1515,75 @@
     if (uebungen.indexOf('U9') >= 0 && ziele(stufe, 'U9', z, kasten).length < 6 && ziele(stufe, 'U5', z, kasten).length) {
       if (uebungen.indexOf('U5') < 0) { uebungen = uebungen.concat('U5'); ersatz = true; }
     }
-    // ein einziges Ü9-Ziel (z. B. Teilmenge T1 der Stufe 6) würde ständig wiederholt: dann nur Ü5
+    // ein einziges Ü9-Ziel würde ständig wiederholt: dann nur Ü5
     if (uebungen.indexOf('U9') >= 0 && uebungen.indexOf('U5') >= 0 && ziele(stufe, 'U9', z, kasten).length < 2) uebungen = uebungen.filter((u) => u !== 'U9');
     uebungen = uebungen.filter((u) => ziele(stufe, u, z, kasten).length);
     const lese = uebungen.filter((u) => LESEAUF[u]);
     const bau = uebungen.filter((u) => !LESEAUF[u]);
-    const lesePflicht = sIdx(stufe) >= sIdx(SW.wertung.leseAnteilAb);
+    const B = SW.sitzung.bauAnteil;
     const mix = [];
     let nLese = anzahl, nBau = 0;
-    if (bau.length && lese.length) { nBau = Math.floor(anzahl * (1 - SW.wertung.leseAnteil)); nLese = anzahl - nBau; if (!lesePflicht) { nBau = Math.floor(anzahl / 2); nLese = anzahl - nBau; } }
+    if (bau.length && lese.length) { nBau = Math.floor(anzahl * (B[String(stufe)] !== undefined ? B[String(stufe)] : B.standard)); nLese = anzahl - nBau; }
     else if (!lese.length) { nBau = anzahl; nLese = 0; }
     for (let i = 0; i < nLese; i++) mix.push(lese[i % lese.length]);
     for (let i = 0; i < nBau; i++) mix.push(bau[i % bau.length]);
     return { mix, ersatz };
   };
 
-  /** Eine Liste von Zielen auf eine Aufgabenreihe verteilen: nie dasselbe Item zweimal direkt hintereinander (auch nicht über Phasen hinweg). */
-  function waehleZiel(rnd, liste, letzte, benutzt) {
-    let kand = liste.filter((it) => it.key !== letzte);
-    if (!kand.length) kand = liste;
-    // bisher am seltensten benutzte zuerst, damit viele verschiedene Items drankommen
-    const min = Math.min.apply(null, kand.map((it) => benutzt[it.key] || 0));
-    kand = kand.filter((it) => (benutzt[it.key] || 0) === min);
-    return pick(rnd, kand);
+  /* ---- Abwechslung ---- */
+  /**
+   * „Zuletzt gezeigt“ für die Auswahl (lesen.gezeigt). Ein Zeitstempel aus der Zukunft (falsch gestellte Uhr, mehr als einen Tag nach `now`) sperrte das Item
+   * sonst aus: dann gilt die Zeit im Karteikasten, ist auch die in der Zukunft, „noch nie“. Die gespeicherten Daten bleiben unverändert.
+   */
+  function zuletztGezeigt(lesen, kasten, now) {
+    const g = lesen.gezeigt || {};
+    if (!now) return g;
+    const gilt = (t) => (t && t <= now + TAG_MS ? t : 0);
+    const out = {};
+    Object.keys(g).forEach((k) => { out[k] = gilt(g[k]) || gilt(kasten[k] && kasten[k].t); });
+    return out;
+  }
+  /** Kennzeichen einer Aufgabe: Übung, Ziel und Antwortmenge (bzw. Karten). In einer Sitzung kommt keine zweimal vor, soweit der Vorrat es zulässt. */
+  K.signatur = function (a) {
+    const l = a.antworten ? a.antworten.map((x) => x.text) : a.karten ? a.karten.map((x) => x.text) : [];
+    return a.uebung + '|' + a.ziel.key + '|' + l.map((t) => String(t).toLowerCase()).sort().join(',');
+  };
+  /**
+   * Zielitems in der Reihenfolge der Wahl: nie zuerst das eben gezeigte; dann die, die noch fehlende Buchstaben bringen (bedarf), dann die in dieser Sitzung
+   * seltensten, dann die am längsten nicht gezeigten (gezeigt: lesen.gezeigt); Gleichstände zufällig.
+   */
+  function rangfolge(rnd, liste, st) {
+    const b = st.bedarf || (() => 0);
+    return mische(rnd, liste).sort((x, y) => (x.key === st.letzte ? 1 : 0) - (y.key === st.letzte ? 1 : 0) || b(y) - b(x)
+      || (st.benutzt[x.key] || 0) - (st.benutzt[y.key] || 0) || (st.gezeigt[x.key] || 0) - (st.gezeigt[y.key] || 0));
+  }
+  /** Baut eine Aufgabe aus der Liste, die es in dieser Sitzung noch nicht gab (andere Ablenker, sonst anderes Ziel); ist der Vorrat erschöpft, die erste. */
+  function abwechselnd(stufe, uebung, rnd, liste, st, opts) {
+    let ersatz = null;
+    for (const it of rangfolge(rnd, liste, st)) {
+      if (ersatz && it.key === st.letzte) continue;
+      // zu diesem Ziel gab es zuletzt nichts Neues (kleiner Vorrat: immer dieselben Antworten): dann höchstens noch als Ersatz bauen
+      const merk = uebung + '|' + it.key;
+      st.voll = st.voll || new Set();
+      if (ersatz && st.voll.has(merk)) continue;
+      const probiert = new Set();
+      for (let v = 0, ohneNeues = 0; v < (st.voll.has(merk) ? 1 : 12) && ohneNeues < 3; v++) {
+        const a = K.aufgabe(stufe, uebung, rnd, Object.assign({ ziel: it }, opts, opts && opts.schriftVon ? { schrift: opts.schriftVon(it) } : null));
+        if (!a) break;
+        const sig = K.signatur(a);
+        if (!st.signaturen.has(sig)) return a;
+        ersatz = ersatz || a;
+        ohneNeues = probiert.has(sig) ? ohneNeues + 1 : 0;
+        probiert.add(sig);
+      }
+      st.voll.add(merk);
+    }
+    return ersatz;
+  }
+  function gebraucht(st, a) {
+    st.letzte = a.ziel.key;
+    st.benutzt[st.letzte] = (st.benutzt[st.letzte] || 0) + 1;
+    st.signaturen.add(K.signatur(a));
   }
 
   /* ----------------------------------------------------------------------
@@ -1492,7 +1622,7 @@
     return out;
   };
   /**
-   * Die Zusatzaufgaben der Reaktionen (ohne Wertung, Rolle 'reaktion', Phase „Neues“ hinter den Prüfaufgaben). Eigener Zufallsstrom rR.
+   * Die Zusatzaufgaben der Reaktionen (nie Beleg, Rolle 'reaktion', Phase „Neues“ hinter den Prüfaufgaben). Eigener Zufallsstrom rR.
    *   V  Selbstlaut verwechselt → Aufgaben mit festem Mitlaut und wechselndem Selbstlaut (Ü4 in Stufe 2, sonst Ü5)
    *   K  Mitlaut verwechselt    → Ü2 für das verwechselte Paar (beide Buchstaben, der Partner ist unter den Antworten)
    *   D  Dreher (nur 4b)        → Ü6 und Ü10 mit umgekehrten Silben (Leserichtung; die Rutsche mit Pfeil gibt es in Ü3/H1)
@@ -1571,7 +1701,7 @@
 
   /**
    * Sitzungsplan (allein), 4.9.
-   *   zust: { lesen, kasten, now, tag, schreiber }   opts: { rnd, quote (Quote ohne Hilfe, optional), nurMitClip (Standard: an in den Stufen mit Aufnahme-Pflicht), gebautBis, schriftEinst, tempo ('langsam' | 'normal'), ersteSitzung (erzwingt „erste Sitzung des Tages“), stufe (erzwingen), fibel (E5: Grapheme der Schul-Fibel) }
+   *   zust: { lesen, kasten, now, tag, schreiber }   opts: { rnd, quote (Quote ohne Hilfe, optional), nurMitClip (Standard: an in den Stufen mit Aufnahme-Pflicht), gebautBis, schriftEinst, stufe (erzwingen), fibel (E5: Grapheme der Schul-Fibel) }
    * Ergebnis: { stufe, z, modus:'allein', eintraege: [ { phase, rolle, uebung, aufgabe, pruef, lese } ], pruefAnzahl, neueGrapheme, sekunden, … }
    * Prüfaufgaben der Stufe stehen früh in der Phase „Neues“. Die Quoten-Steuerung ändert nur, was um sie herum liegt.
    */
@@ -1581,25 +1711,25 @@
     const lesen = zust.lesen || K.leerLesen();
     const kasten = zust.kasten || {};
     const now = zust.now || 0;
+    const tag = zust.tag || K.tagVon(now);
     const st = K.stufeAngezeigt(lesen, o.gebautBis);
     const stufe = o.stufe || st.angezeigt;
     const z = K.teilungsZustand(lesen, stufe);
     const S = SW.sitzung;
     // getrennte Zufallsströme: die Prüfaufgaben hängen nicht davon ab, was um sie herum geplant wird (Quoten-Steuerung ändert sie nie)
     const rP = teilRng(rnd), rF = teilRng(rnd), rQ = teilRng(rnd), rR = teilRng(rnd); // rR: nur die Fehlerreaktion (4.6), eigener Strom wie rQ
-    const tempo = K.tempoEinst(o.tempo);
-    // Neues führt im Tempo „langsam“ nur die erste Sitzung des Kalendertags auf diesem Gerät ein (o.ersteSitzung erzwingt den Wert, sonst aus lesen.tage)
-    const erste = o.ersteSitzung !== undefined ? !!o.ersteSitzung : (zust.tag && zust.schreiber !== undefined ? K.ersteSitzungHeute(lesen, zust.tag, zust.schreiber) : true);
-    const ne = K.neueElemente(stufe, kasten, { fibel: o.fibel || zust.fibel, lesen, z, tempo, erste, lesenWertung: lesen, tag: zust.tag || K.tagVon(now) });
+    const ne = K.neueElemente(stufe, kasten, { fibel: o.fibel || zust.fibel, lesen, heute: tag });
     const einst = K.schriftEinst(o.schriftEinst);
     const grund = { z, kasten, lesen, schriftEinst: einst, nurMitClip: o.nurMitClip, zugelassen: ne.zugelassen };
-    let letzte = null;
-    const benutzt = {};
     const eintraege = [];
 
     /* ---- Neues: Prüfaufgaben zuerst ---- */
-    const anzahlPruef = Math.max(S.maxAufgaben >= 24 ? 12 : 10, SW.wertung.minPruefaufgaben);
-    const pm = K.pruefMix(stufe, anzahlPruef, z, kasten);
+    // Höchstens SCHWELLEN.sitzung.belege Prüfaufgaben. Nur mit Kleinschrift-Probe (Schrift „auto“/„buch“) weichen in Stufe 2 einige den reservierten Aufgaben.
+    const reserviert = !lesen.klein && sIdx(stufe) >= sIdx('2') && einst !== 'gross' ? SW.schrift.klein.ueberpruefungAufwaermenAufgaben[0] : 0;
+    const modellZahl = String(stufe) === '2' ? S.modellStufe2.vor.filter((v) => v < S.belege).length : 0;
+    const warmModell = sIdx(stufe) >= sIdx('3') && D.STUFEN_INFO[stufe].uebungen.indexOf('U3') >= 0 ? 1 : 0;
+    const weichen = !reserviert ? 0 : reserviert + (String(stufe) === '2' ? 1 : warmModell + 1 + S.zwillingPlaetze); // Stufe 2: die eingeflochtenen Modelle weichen Zwillingen
+    const pm = K.pruefMix(stufe, Math.min(S.belege, S.maxAufgaben - 2 - modellZahl - weichen), z, kasten);
     const mix = pm.mix.slice();
     // Abwechslung: Leseaufgaben und Bauaufgaben mischen, Lese zuerst bevorzugt (damit sie vor der Zeitgrenze drankommen)
     const bauAn = mix.filter((u) => !LESEAUF[u]);
@@ -1610,17 +1740,15 @@
       if (leseAn.length) reihe.push(leseAn.shift());
       if (bauAn.length) reihe.push(bauAn.shift());
     }
-    // Stufe 1: jedes Graphem groß und klein (Zusatzbedingung): zuerst ein fester Durchgang; bei „nur Großbuchstaben“ nur die Großform
-    const lauteDurchgang = [];
-    const formen = einst === 'gross' ? ['gross'] : ['gross', 'klein'];
-    if (String(stufe) === '1') beschraenke(ziele('1', 'U2', z), ne.zugelassen, 1).forEach((it) => formen.forEach((s) => lauteDurchgang.push({ it, s })));
-    let lauteReste = mische(rP, lauteDurchgang);
-    const naechsterLaut = () => {
-      let j = lauteReste.findIndex((e) => e.it.key !== letzte);
-      if (j < 0) { lauteReste = lauteReste.concat(mische(rP, lauteDurchgang)); j = lauteReste.findIndex((e) => e.it.key !== letzte); }
-      if (j < 0) j = 0;
-      return lauteReste.splice(j, 1)[0];
-    };
+    // neue Buchstaben, denen noch sichere Belege fehlen, kommen in jeder Sitzung mindestens fünfmal dran
+    const fehlt = K.stand(lesen, stufe, { heute: tag, schriftEinst: einst }).fehlendeBuchstaben;
+    const offen = uniq(ne.neu.concat(fehlt.filter((g) => ne.zugelassen.indexOf(g) >= 0)));
+    const jeG = {};
+    const bedarf = (it) => flach(it).filter((g) => offen.indexOf(g) >= 0 && (jeG[g] || 0) <= SW.einfuehrung.belege).length;
+    const wahl = { letzte: null, benutzt: {}, gezeigt: zuletztGezeigt(lesen, kasten, now), signaturen: new Set(), bedarf };
+    // Stufe 1 mit kleinen Buchstaben: jedes Graphem abwechselnd groß und klein
+    const formZahl = {};
+    const schriftVon = String(stufe) === '1' && einst !== 'gross' ? (it) => ((formZahl[it.key] || 0) % 2 ? 'klein' : 'gross') : null;
     // Lehrreihe Stufe 3 (4.4 Material): innerhalb der freigegebenen Silben zuerst fester Mitlaut mit wechselndem Selbstlaut (ma mo mi), dann fester Selbstlaut
     // mit wechselndem Mitlaut (ma la sa), dann gemischt. Die Ablenker-Regel (ein anderer Selbstlaut, ein anderer Mitlaut) bleibt: sie ändert sich nicht mit dem Block.
     const blockAnker = {};
@@ -1632,34 +1760,34 @@
       const stelle = art === 'mitlaut' ? 0 : 1;
       if (blockAnker[art] === undefined) {
         const gr = {};
-        kv.forEach((it) => { const g = info(it).gr[stelle]; (gr[g] = gr[g] || new Set()).add(it.key); });
-        const moeglich = Object.keys(gr).filter((g) => gr[g].size >= 2).sort();
-        blockAnker[art] = moeglich.length ? pick(rP, moeglich) : null;
+        kv.forEach((it) => { const g = info(it).gr[stelle]; (gr[g] = gr[g] || []).push(it); });
+        const moeglich = Object.keys(gr).filter((g) => gr[g].length >= 2).sort();
+        const punkte = (g) => gr[g].reduce((t, it) => t + bedarf(it), 0);
+        const best = Math.max.apply(null, moeglich.map(punkte));
+        blockAnker[art] = moeglich.length ? pick(rP, moeglich.filter((g) => punkte(g) === best)) : null;
       }
       const anker = blockAnker[art];
       const gef = anker ? kv.filter((it) => info(it).gr[stelle] === anker) : [];
       return gef.length >= 2 ? gef : liste;
     };
-    reihe.forEach((u, idx) => {
-      let a = null;
-      for (let versuch = 0; versuch < 8 && !a; versuch++) {
-        let liste = ziele(stufe, u, z, kasten);
-        if (!liste.length) break;
-        liste = blockListe(beschraenke(liste, ne.zugelassen, mindestZiele(stufe)), idx);
-        let zi, schr;
-        if (u === 'U2' && lauteDurchgang.length) { const e = naechsterLaut(); zi = e.it; schr = e.s; }
-        else zi = waehleZiel(rP, liste, letzte, benutzt);
-        a = K.aufgabe(stufe, u, rP, Object.assign({ ziel: zi, pruef: true, schrift: schr, vermeide: letzte ? [letzte] : [] }, grund));
-      }
+    // Weniger als zwei freigegebene Prüfziele: keine Prüfaufgaben (die Oberfläche zeigt dann den Hinweis für Erwachsene)
+    (zuWenigFrei(stufe) ? [] : reihe).forEach((u, idx) => {
+      let liste = ziele(stufe, u, z, kasten);
+      if (!liste.length) return;
+      liste = blockListe(beschraenke(liste, ne.zugelassen, mindestZiele(stufe)), idx);
+      const a = abwechselnd(stufe, u, rP, liste, wahl, Object.assign({ pruef: true, schriftVon }, grund))
+        || abwechselnd(stufe, u, rP, beschraenke(ziele(stufe, u, z, kasten), ne.zugelassen, mindestZiele(stufe)), wahl, Object.assign({ pruef: true, schriftVon }, grund));
       if (!a) return;
       a.ersatzLese = pm.ersatz && u === 'U5' && (D.STUFEN_INFO[stufe].pruef.indexOf('U5') < 0);
-      a.pruef = true;
-      letzte = a.ziel.key; benutzt[letzte] = (benutzt[letzte] || 0) + 1;
+      gebraucht(wahl, a);
+      flach(H.item(a.ziel.key)).forEach((g) => { jeG[g] = (jeG[g] || 0) + 1; });
+      formZahl[a.ziel.key] = (formZahl[a.ziel.key] || 0) + 1;
       eintraege.push({ phase: 'neues', rolle: 'pruef', uebung: u, aufgabe: a, pruef: true, lese: !!LESEAUF[u] });
     });
+    wahl.bedarf = null;
     // Stufe 2 (4.4, 4.9 „Wechsel aus Modell (Ü3), Selbstkontrolle (Ü10) und Prüfaufgaben“): Das Kind soll das Mitsprechen erst SEHEN. Ein Modell (Ü3) steht
-    // vor der ersten Ü4-Prüfaufgabe, danach je eines nach vier Prüfaufgaben (vor der fünften und der neunten): so bleibt die Sitzung abwechslungsreich, und alle
-    // zwölf Prüfaufgaben und der Ausklang liegen weiter vor der Grenze (die Modelle zählen beim Platz mit, siehe `block`). Ziel nie dasselbe wie das der Nachbarn.
+    // vor der ersten Prüfaufgabe, danach je eines nach fünf Prüfaufgaben: so bleibt die Sitzung abwechslungsreich, und alle Prüfaufgaben und der Ausklang
+    // liegen weiter vor der Grenze (die Modelle zählen beim Platz mit, siehe `block`). Ziel nie dasselbe wie das der Nachbarn.
     const eingeflochten = [];
     if (String(stufe) === '2' && D.STUFEN_INFO[stufe].uebungen.indexOf('U3') >= 0) {
       const l3 = beschraenke(ziele(stufe, 'U3', z, kasten), ne.zugelassen, mindestZiele(stufe));
@@ -1669,8 +1797,7 @@
         if (vor >= pe.length || !l3.length) return;
         const nachbar = [vor > 0 ? pe[vor - 1].aufgabe.ziel.key : null, pe[vor].aufgabe.ziel.key, vorigeM];
         let kand = l3.filter((it) => nachbar.indexOf(it.key) < 0);
-        // bei Teilmenge T1/T2 (zwei, drei Items, die sich abwechseln) bleibt oft kein Item: dann darf das Modell dem vorigen Modell gleichen, nie aber einer
-        // benachbarten Prüfaufgabe; sonst entfällt es. Die geschmälerte Stufe (4.4, 4.7) zeigt nie Silben außerhalb von T1/T2.
+        // bleibt kein Item (zwei, drei Silben): dann darf das Modell dem vorigen Modell gleichen, nie aber einer benachbarten Prüfaufgabe; sonst entfällt es
         if (!kand.length) kand = l3.filter((it) => nachbar.slice(0, 2).indexOf(it.key) < 0);
         if (!kand.length) return;
         const a = K.aufgabe(stufe, 'U3', rF, Object.assign({ ziel: pick(rF, kand), pruef: false }, grund));
@@ -1682,29 +1809,26 @@
     // Ü3 (Modell) und Ü10 (Selbstkontrolle) kommen NACH den Prüfaufgaben
     const fuellU = D.STUFEN_INFO[stufe].uebungen.filter((u) => u === 'U3' || u === 'U10' || u === 'U8');
     const modellImAufwaermen = sIdx(stufe) >= sIdx('3') && fuellU.indexOf('U3') >= 0; // siehe Aufwärmen (didaktik-4)
-    let mf = 0;
     const fuellAnz = sIdx(stufe) >= sIdx('3') ? 4 : 2;
     for (let i = 0; i < fuellAnz && fuellU.length; i++) {
       const u = fuellU[(i + (modellImAufwaermen && fuellU.length > 1 ? 1 : 0)) % fuellU.length]; // Ü3 steht schon im Aufwärmen: Ü10 beginnt
       const liste = beschraenke(ziele(stufe, u, z, kasten), ne.zugelassen, mindestZiele(stufe));
       if (!liste.length) continue;
-      const zi = waehleZiel(rF, liste, letzte, benutzt);
-      const a = K.aufgabe(stufe, u, rF, Object.assign({ ziel: zi, pruef: false }, grund));
+      const a = abwechselnd(stufe, u, rF, liste, wahl, Object.assign({ pruef: false }, grund));
       if (!a) continue;
-      letzte = a.ziel.key; benutzt[letzte] = (benutzt[letzte] || 0) + 1; mf++;
+      gebraucht(wahl, a);
       eintraege.push({ phase: 'neues', rolle: u === 'U3' ? 'modell' : 'selbst', uebung: u, aufgabe: a, pruef: false, lese: false });
     }
 
     // Ü7 Silben-Teppich (ohne Wertung): eine Aufgabe in der Phase „Neues“, in den Stufen, deren Übungen sie führen (4a)
     if (D.STUFEN_INFO[stufe].uebungen.indexOf('U7') >= 0) {
       const liste = beschraenke(ziele(stufe, 'U7', z, kasten), ne.zugelassen, mindestZiele(stufe));
-      const zi = liste.length ? waehleZiel(rF, liste, letzte, benutzt) : null;
-      const a = zi && K.aufgabe(stufe, 'U7', rF, Object.assign({ ziel: zi, pruef: false }, grund));
-      if (a) { letzte = a.ziel.key; benutzt[letzte] = (benutzt[letzte] || 0) + 1; eintraege.push({ phase: 'neues', rolle: 'teppich', uebung: 'U7', aufgabe: a, pruef: false, lese: false }); }
+      const a = liste.length ? abwechselnd(stufe, 'U7', rF, liste, wahl, Object.assign({ pruef: false }, grund)) : null;
+      if (a) { gebraucht(wahl, a); eintraege.push({ phase: 'neues', rolle: 'teppich', uebung: 'U7', aufgabe: a, pruef: false, lese: false }); }
     }
 
     /* ---- Fehlerreaktion (4.6 Tabelle „Reaktion der App“, 4.9): ändert nur, was UM die Prüfaufgaben liegt ---- */
-    const reakt = baueReaktion(stufe, z, kasten, lesen, zust.tag || K.tagVon(now), ne, o, rR, grund, (eintraege.filter((e) => e.rolle === 'pruef').pop() || { aufgabe: { ziel: {} } }).aufgabe.ziel.key);
+    const reakt = baueReaktion(stufe, z, kasten, lesen, tag, ne, o, rR, grund, (eintraege.filter((e) => e.rolle === 'pruef').pop() || { aufgabe: { ziel: {} } }).aufgabe.ziel.key);
 
     /* ---- Aufwärmen (2 Minuten, 4.9): Einträge mit Vorrang, dann nach der geschätzten Zeit begrenzt ---- */
     const aufw = [];
@@ -1728,13 +1852,9 @@
         if (a) aufw.unshift({ phase: 'aufwaermen', rolle: 'auffrisch', uebung: 'U5', aufgabe: Object.assign(a, { stufe, poolStufe: s2 }), pruef: false, lese: true });
       });
     });
-    // Kleinschrift (4.3 Kriterium 3): 9 von 10 Ü2 mit Kleinbuchstaben an einem Tag. Reserviert, damit die zehn an einem Tag mit zwei Sitzungen erreichbar bleiben:
-    // erste Sitzung des Tages fünf, die zweite füllt auf zehn auf (höchstens sechs). Bei „nur Großbuchstaben“ gibt es keine Kleinschrift-Aufgaben.
+    // Kleinschrift (4.3 Kriterium 3): 9 der jüngsten 10 Ü2 mit Kleinbuchstaben. Reserviert, fünf je Sitzung. Bei „nur Großbuchstaben“ gibt es keine.
     if (!lesen.klein && sIdx(stufe) >= sIdx('2') && einst !== 'gross') {
-      const KPn = SW.schrift.klein.ueberpruefungKleinProbe[1], AK = SW.schrift.klein.ueberpruefungAufwaermenAufgaben;
-      const tagKP = (lesen.kleinProbe && lesen.kleinProbe[zust.tag || K.tagVon(now)] && lesen.kleinProbe[zust.tag || K.tagVon(now)][zust.schreiber]) || { n: 0 };
-      const rest = KPn - tagKP.n;
-      const anz = tagKP.n === 0 ? AK[0] : rest > 0 ? Math.min(rest, AK[1]) : Math.max(1, AK[0] - 2);
+      const anz = SW.schrift.klein.ueberpruefungAufwaermenAufgaben[0];
       let vor = null;
       for (let i = 0; i < anz; i++) {
         const a = K.aufgabe(stufe, 'U2', rF, { kleinProbe: true, poolStufe: stufe, zugelassen: ne.zugelassen, vermeide: vor ? ['g:' + vor] : [], schriftEinst: einst });
@@ -1743,7 +1863,7 @@
         aufw.push({ phase: 'aufwaermen', rolle: 'kleinProbe', uebung: 'U2', aufgabe: a, pruef: false, lese: false, reserviert: true });
       }
     }
-    // Stufe 3 und höher: ein vorgemachtes Verbinden (Ü3) gehört ins Aufwärmen (4.4), nicht erst hinter die zwölf Prüfaufgaben, die bei langsamem Tempo nie ankommen
+    // Stufe 3 und höher: ein vorgemachtes Verbinden (Ü3) gehört ins Aufwärmen (4.4), nicht erst hinter die Prüfaufgaben
     if (sIdx(stufe) >= sIdx('3') && fuellU.indexOf('U3') >= 0) {
       const l3 = beschraenke(ziele(stufe, 'U3', z, kasten), ne.zugelassen, mindestZiele(stufe));
       const a3 = l3.length && K.aufgabe(stufe, 'U3', rF, Object.assign({ ziel: pick(rF, l3), pruef: false }, grund));
@@ -1765,12 +1885,15 @@
     const leicht = sicherKeys.length ? sicherKeys.map((k) => H.item(k)) : stufenZiele(aus3 ? '2' : sIdx(stufe) > 0 ? STUFEN[Math.min(sIdx(stufe), 2)] : stufe, aus3 ? 'U4' : 'U5');
     const ausU = String(stufe) === '1' ? 'U2' : aus3 ? 'U4' : sIdx(stufe) >= sIdx('3') ? 'U5' : 'U4';
     const nurErlaubt = (l) => l.filter((it) => flach(it).every((g) => ne.zugelassen.indexOf(g) >= 0));
-    const ausGenommen = [];
+    // nie das Ziel der letzten Prüfaufgabe: stünden beide nebeneinander, entfiele sonst eine Ausklang-Aufgabe
+    const ausGenommen = eintraege.filter((e) => e.rolle === 'pruef').slice(-1).map((e) => e.aufgabe.ziel.key);
     for (let i = 0; i < 2; i++) {
       let liste = nurErlaubt(String(stufe) === '1' ? ziele('1', 'U2', 0) : leicht);
-      if (!liste.length) liste = nurErlaubt(ziele(stufe, ausU, 0)); // kein sicheres Item mit erlaubten Graphemen: Material der Stufe, ebenfalls nur erlaubte
+      const neuHier = (l) => l.filter((x) => ausGenommen.indexOf(x.key) < 0);
+      // kein (weiteres) sicheres Item mit erlaubten Graphemen: Material der Stufe, ebenfalls nur erlaubte
+      if (!neuHier(liste).length) liste = neuHier(nurErlaubt(ziele(stufe, ausU, 0))).length ? nurErlaubt(ziele(stufe, ausU, 0)) : liste;
       if (!liste.length) break;
-      if (liste.filter((x) => ausGenommen.indexOf(x.key) < 0).length) liste = liste.filter((x) => ausGenommen.indexOf(x.key) < 0);
+      if (neuHier(liste).length) liste = neuHier(liste);
       const zi = pick(rF, liste);
       ausGenommen.push(zi.key);
       const a = K.aufgabe(stufe, ausU, rF, { ziel: zi, pruef: false, poolStufe: String(stufe) === '1' ? '1' : poolFuer(zi), lesen, nurMitClip: o.nurMitClip, zugelassen: ne.zugelassen, schriftEinst: einst });
@@ -1779,6 +1902,7 @@
 
     /* ---- Quoten-Steuerung (4.9): ändert nur, was um die Prüfaufgaben liegt ---- */
     const mehrNeu = [];
+    const wahlQ = { letzte: wahl.letzte, benutzt: Object.assign({}, wahl.benutzt), gezeigt: wahl.gezeigt, signaturen: new Set(wahl.signaturen) };
     if (o.quote !== undefined && o.quote !== null) {
       if (o.quote < S.quoteMischtSichereKartenUnter) {
         // mehr sichere Karten einmischen (nur Aufwärmen, nie Prüfaufgaben)
@@ -1794,15 +1918,21 @@
         const alleZ = beschraenke(ziele(stufe, u, z, kasten), ne.zugelassen, mindestZiele(stufe));
         const unbekannt = alleZ.filter((it) => !kasten[it.key]);
         for (let i = 0; i < 2 && alleZ.length; i++) {
-          const zi = waehleZiel(rQ, unbekannt.length ? unbekannt : alleZ, mehrNeu.length ? mehrNeu[mehrNeu.length - 1].aufgabe.ziel.key : letzte, benutzt);
-          const a = K.aufgabe(stufe, u, rQ, Object.assign({ ziel: zi, pruef: false }, grund));
+          const a = abwechselnd(stufe, u, rQ, unbekannt.length ? unbekannt : alleZ, wahlQ, Object.assign({ pruef: false }, grund));
+          if (a) gebraucht(wahlQ, a);
           if (a) mehrNeu.push({ phase: 'neues', rolle: 'neu', uebung: u, aufgabe: a, pruef: false, lese: false });
         }
       }
     }
     // Zeitrahmen des Aufwärmens: nach Vorrang auswählen, solange die geschätzten Sekunden in S.aufwaermenMinuten passen; Reserviertes (Kleinschrift) immer
     // Platz: Prüfaufgaben samt eingeflochtenen Modellen (Stufe 2), Ausklang und Reaktionsaufgaben sind gesichert; das Aufwärmen bekommt den Rest
-    const platzAufw = Math.max(0, S.maxAufgaben - eintraege.filter((e) => e.rolle === 'pruef').length - eingeflochten.length - aus.length - reakt.eintraege.length);
+    const frei24 = Math.max(0, S.maxAufgaben - eintraege.filter((e) => e.rolle === 'pruef').length - eingeflochten.length - aus.length);
+    // Die Fehlerreaktion nimmt dem Aufwärmen Plätze weg, nie aber den Auffrisch-Aufgaben (4.7) und den reservierten Aufgaben der Kleinschrift
+    // (mit Kleinschrift-Probe zwei weitere Plätze für das vorgemachte Verbinden und fällige Karten; dafür gibt es oben weniger Prüfaufgaben)
+    const fest = aufw.filter((e) => e.rolle === 'auffrisch' || e.reserviert).length + (reserviert && !reakt.eintraege.length ? 2 : 0);
+    // Ebenso bleiben hinter den Prüfaufgaben Plätze für Übungsaufgaben, die einer Zwillingsaufgabe weichen können
+    const uebungen = eintraege.filter((e) => e.rolle !== 'pruef').length + mehrNeu.length;
+    const platzAufw = Math.max(Math.min(fest, frei24), frei24 - Math.max(reakt.eintraege.length, Math.min(S.zwillingPlaetze, uebungen)));
     let budget = S.aufwaermenMinuten * 60, nWarm = 0;
     const gewaehlt = new Set();
     aufw.map((e, i) => ({ e, i })).sort((x, y) => (y.e.reserviert ? 1 : 0) - (x.e.reserviert ? 1 : 0) || PRIO[x.e.rolle] - PRIO[y.e.rolle] || x.i - y.i).forEach((x) => {
@@ -1819,12 +1949,21 @@
     const rest = reakt.eintraege.concat(eintraege.filter((e) => e.rolle !== 'pruef'), mehrNeu);
     let platz = S.maxAufgaben - block.length - aus.length - warm.length;
     const fuell = rest.slice(0, Math.max(0, platz));
+    // Die letzte Übungsaufgabe hat nie das Ziel der ersten Ausklang-Aufgabe (sonst entfiele sie unten): dann tauscht sie den Platz mit einer früheren
+    const schluessel = (e) => e && e.aufgabe.ziel.key;
+    const ende = fuell.length - 1;
+    if (ende > 0 && aus.length && schluessel(fuell[ende]) === schluessel(aus[0])) {
+      for (let j = ende - 1; j >= 0; j--) {
+        const t = fuell.slice();
+        t[j] = fuell[ende]; t[ende] = fuell[j];
+        const reihe2 = [block[block.length - 1]].concat(t, aus[0]);
+        if (reihe2.every((e, i) => !i || schluessel(e) !== schluessel(reihe2[i - 1]))) { fuell.splice(0, fuell.length, ...t); break; }
+      }
+    }
     const alle = warm.concat(block, fuell, aus);
     // nie dasselbe Item zweimal direkt hintereinander (an den Nahtstellen der Phasen): die Aufgabe ohne Wertung entfällt, Reserviertes (Kleinschrift) zuletzt
     const schutz = (e) => (e.pruef ? 3 : e.phase === 'ausklang' ? 2 : e.reserviert || e.eingeflochten || e.rolle === 'reaktion' ? 1 : 0);
-    // (Ausnahme: Stufe 1 am ersten Tag im Tempo „langsam“ kennt nur ein Ziel, M; dort ist dasselbe Item hintereinander unvermeidlich und der Ausklang bleibt)
-    const einzigesZiel = String(stufe) === '1' && ne.zugelassen.length < 2;
-    for (let changed = !einzigesZiel; changed;) {
+    for (let changed = true; changed;) {
       changed = false;
       for (let i = 1; i < alle.length; i++) {
         if (alle[i].aufgabe.ziel.key !== alle[i - 1].aufgabe.ziel.key) continue;
@@ -1835,7 +1974,7 @@
     }
     alle.forEach((e, i) => { e.nr = i; });
     return {
-      stufe, z, modus: 'allein', angezeigt: st, eintraege: alle, neueGrapheme: ne.neu, schriftEinst: einst, tempo, ersteSitzung: erste,
+      stufe, z, modus: 'allein', angezeigt: st, eintraege: alle, neueGrapheme: ne.neu, schriftEinst: einst,
       reaktion: reakt.info,
       pruefAnzahl: pflicht.length, leseAnteil: pflicht.length ? pflicht.filter((e) => e.lese).length / pflicht.length : 0,
       sekunden: alle.reduce((s, e) => s + e.aufgabe.sekunden, 0), ersatzLese: pm.ersatz,
@@ -1846,13 +1985,15 @@
 
   /**
    * Weiter in der Sitzung? idx = Nummer der nächsten Aufgabe, elapsed = Sekunden seit Beginn.
-   * Ende nach 24 Aufgaben oder 10 Minuten; ab 8 Minuten springt die Sitzung in den Ausklang. Liefert { ende, idx } (idx = nächste Aufgabe).
+   * Ende nach 24 Aufgaben oder 10 Minuten; ab 8 Minuten entfallen die Übungsaufgaben: es folgen nur noch Prüfaufgaben und der Ausklang.
+   * Liefert { ende, idx } (idx = nächste Aufgabe).
    */
   K.naechsterSchritt = function (plan, idx, elapsed) {
     const S = SW.sitzung;
     if (idx >= plan.eintraege.length || idx >= S.maxAufgaben || elapsed >= S.minutenMax * 60) return { ende: true, idx };
-    if (elapsed >= S.minutenMin * 60 && plan.eintraege[idx].phase !== 'ausklang') {
-      const j = plan.eintraege.findIndex((e, k) => k >= idx && e.phase === 'ausklang');
+    const spaet = (e) => e.phase === 'ausklang' || e.pruef;
+    if (elapsed >= S.minutenMin * 60 && !spaet(plan.eintraege[idx])) {
+      const j = plan.eintraege.findIndex((e, k) => k >= idx && spaet(e));
       return j < 0 ? { ende: true, idx } : { ende: false, idx: j };
     }
     return { ende: false, idx };
@@ -1866,7 +2007,7 @@
     if (!e || !it) return plan;
     // Je Item und Sitzung höchstens ein Zwilling (kein Zwilling eines Zwillings): sonst kehrt ein schwieriges Item bis zum Ende der Sitzung zurück
     if (e.rolle === 'zwilling' || plan.eintraege.some((x) => x.rolle === 'zwilling' && x.aufgabe.ziel.key === r.key)) return plan;
-    const a = K.aufgabe(e.aufgabe.stufe, e.uebung, rnd, { ziel: it, pruef: false, poolStufe: e.aufgabe.poolStufe, schriftEinst: plan.schriftEinst });
+    const a = K.aufgabe(e.aufgabe.stufe, e.uebung, rnd, { ziel: it, pruef: false, belegForm: e.pruef, poolStufe: e.aufgabe.poolStufe, schriftEinst: plan.schriftEinst });
     if (!a) return plan;
     const luecke = SW.hilfe.zwillingsaufgabeNachAufgaben;
     const pos = Math.min(plan.eintraege.length, idx + 1 + luecke[0] + Math.floor(rnd() * (luecke[1] - luecke[0] + 1)));
@@ -1884,7 +2025,7 @@
     neu.eintraege = neu.eintraege.map((x, i) => (x.nr === i ? x : Object.assign({}, x, { nr: i })));
     return neu;
   };
-  /** Nach einem Ratemuster (4.6): Pause, eine leichte Aufgabe, dann weiter – diese Sitzung zählt nicht zur Wertung. */
+  /** Nach einem Ratemuster (4.6): Pause, eine leichte Aufgabe, dann weiter (die ersten Antworten bleiben Belege). */
   K.leichteAufgabe = function (plan, rnd) {
     const sicher = ziele(plan.stufe === '1' ? '1' : STUFEN[Math.min(sIdx(plan.stufe), 2)], plan.stufe === '1' ? 'U2' : 'U4', 0);
     const zi = pick(rnd, sicher);
@@ -1909,9 +2050,9 @@
     const z = K.teilungsZustand(lesen, stufe);
     const S = SW.sitzung;
     const aktuell = K.stufenItems(stufe, z, kasten);
-    const tempo = K.tempoEinst(o.tempo);
-    const erste = o.ersteSitzung !== undefined ? !!o.ersteSitzung : (zust.tag && zust.schreiber !== undefined ? K.ersteSitzungHeute(lesen, zust.tag, zust.schreiber) : true);
-    const ne = K.neueElemente(stufe, kasten, { fibel: o.fibel || zust.fibel, tempo, erste, lesenWertung: lesen, tag: zust.tag || K.tagVon(zust.now || 0) });
+    const ne = K.neueElemente(stufe, kasten, { fibel: o.fibel || zust.fibel, lesen, heute: zust.tag || K.tagVon(zust.now || 0) });
+    const gezeigt = zuletztGezeigt(lesen, kasten, zust.now || 0);
+    const waehle = (liste) => rangfolge(rnd, liste, { letzte, benutzt, gezeigt })[0];
     let pool = beschraenke(aktuell, ne.zugelassen, mindestZiele(stufe));
     const heute = K.tagVon(zust.now || 0);
     const heute9 = (it) => !!(kasten[it.key] && kasten[it.key].t && K.tagVon(kasten[it.key].t) === heute);
@@ -1919,9 +2060,6 @@
       const frisch = pool.filter((it) => !heute9(it));
       if (frisch.length >= S.tandemItems) pool = frisch;
     }
-    // Stufe 1 mit nur EINEM eingeführten Buchstaben (Tempo „langsam“, erster Tag): fünfzehn gleiche Karten wären nur Wiederholung; es genügen wenige (S.tandemItemsEinBuchstabe)
-    const einBuchstabe = String(stufe) === '1' && pool.length < 2;
-    const anzahl = einBuchstabe ? Math.min(S.tandemItems, S.tandemItemsEinBuchstabe) : S.tandemItems;
     const items = [];
     const benutzt = {};
     let letzte = null;
@@ -1935,22 +2073,22 @@
       if (j < 0) { lauteReste = lauteReste.concat(mische(rnd, lauteFolge)); j = lauteReste.findIndex((e) => e.it.key !== letzte); }
       return lauteReste.splice(Math.max(0, j), 1)[0];
     };
-    for (let i = 0; i < anzahl; i++) {
+    for (let i = 0; i < S.tandemItems; i++) {
       const lst = pool.length >= mindestZiele(stufe) ? pool : aktuell;
       let zi, sf = null;
       if (lauteFolge.length) { const e = naechsterLaut(); zi = e.it; sf = e.sf; }
       else if (i >= S.tandemAusAktuellerStufe) {
         // höchstens drei Items aus fälligen Karten, sonst weiter aus der Stufe
         const f = K.faelligeKarten(kasten, zust.now || 0, 3).map((k) => H.item(k)).filter((x) => x && !benutzt[x.key] && (String(stufe) !== '9' || pool.indexOf(x) >= 0 || !heute9(x)));
-        zi = f.length ? f[0] : waehleZiel(rnd, lst, letzte, benutzt);
-      } else zi = waehleZiel(rnd, lst, letzte, benutzt);
+        zi = f.length ? f[0] : waehle(lst);
+      } else zi = waehle(lst);
       letzte = zi.key; benutzt[letzte] = (benutzt[letzte] || 0) + 1;
       const e = { item: zi, aktuelleStufe: aktuell.some((x) => x.key === zi.key) };
       if (sf) e.schrift = sf;
       items.push(e);
     }
     return {
-      stufe, z, modus: 'tandem', items, anzahl: items.length, schriftEinst: einst, tempo, ersteSitzung: erste, ausAktuellerStufe: items.filter((x) => x.aktuelleStufe).length,
+      stufe, z, modus: 'tandem', items, anzahl: items.length, schriftEinst: einst, ausAktuellerStufe: items.filter((x) => x.aktuelleStufe).length,
       knopfVerzoegerungMs: SW.tandem.knopfVerzoegerungMs, auswahlAufgaben: 0,
     };
   };

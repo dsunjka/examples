@@ -14,8 +14,10 @@
    - (d) drei Silben lesen: Tandem: laut vorlesen, Erwachsener urteilt. Allein: Lese-Probe Ü5.
    - (e) drei Wörter und (f) zwei Sätze: bis AP7 bzw. AP11 nur im Tandem (D.LESECHECK.allein); allein endet der Check nach (d).
    Abbruchregel: Misslingt ein Leseteil (d, e, f), endet der Check dort mit einer leichten Aufgabe. „mit Hilfe“ gilt im Check nicht als fehlerfrei.
-   Kein Bestehen, kein Durchfallen: der Check schreibt nur check.t/start/maxStart (und `klein`, wenn bei „automatisch“ alle vier Kleinbuchstaben gelangen), nie Wertung,
+   Kein Bestehen, kein Durchfallen: der Check schreibt check.t/start/maxStart (und `klein`, wenn bei „automatisch“ alle vier Kleinbuchstaben gelangen), nie
    Karteikasten oder Tageszähler. Ein wiederholter Check kann die Startstufe nur anheben, nie senken (Kern).
+   Beide Wege liegen hinter der Elternschranke, denn der Check hebt die Startstufe an. Zu zweit sind die Urteile zu Items der aktuellen Stufe außerdem Belege
+   wie im Tandem (sofort gesichert). Allein gibt es keine.
    Töne nur über LT.laut (UI.klang), Sätze nur mit Aufnahme (UI.sag).
    ========================================================================== */
 (function () {
@@ -146,7 +148,7 @@
         el('p.lt-hinweis-titel', 'Lese-Check'),
         el('p', 'Für Erwachsene: In drei bis fünf Minuten zeigt der Lese-Check, wo Ihr Kind beginnt. Es gibt kein Bestehen und kein Durchfallen; es sind einfach ein paar kleine Aufgaben.'),
         el('p', 'Am besten lesen Sie zu zweit: Ihr Kind sagt und liest laut, Sie urteilen. Allein mit Flo läuft der Check bis zu den Silben, Wörter und Sätze folgen mit dem nächsten Ausbau.'),
-        el('p', 'Ein wiederholter Check kann die Startstufe nur anheben, nie senken.')),
+        el('p', 'Ein wiederholter Check kann die Startstufe nur anheben, nie senken. Deshalb fragt die App vorher nach dem Elternpasswort; zu zweit zählen Ihre Urteile auch für die nächste Stufe.')),
       el('div.lt-wahlzeile', zweit, allein, zurueck));
     UI.merke(ctx, '');
     ctx.markTest(zweit, true);
@@ -231,6 +233,8 @@
     // Allein braucht freigegebene Aufnahmen (sonst wäre der Check stumm und nicht lösbar); zu zweit läuft auch ohne sie, nur (b) und (c) entfallen
     const ton = UI.spielbar('g:m', 'l') && UI.spielbar('s:ma', 'n') && UI.spielbar('s:ma', 'g');
     if (!zweit && !ton) { await S.toninfo(ctx); return 'zurueck'; }
+    const schranke = zweit ? undefined : { title: 'Lese-Check: für Erwachsene', text: 'Der Lese-Check kann die Stufe Ihres Kindes anheben. Bitte das Elternpasswort eingeben.' };
+    if (!(await S.schranke(ctx, schranke))) return 'zurueck';
     if (zweit && !T.erklaert()) {
       const w = await T.erklaerSeite(ctx);
       if (!ctx.active || w !== 'los') return 'zurueck';
@@ -248,9 +252,19 @@
     const coachWarten = (D.COACHING.allgemein.find((c) => c.id === 'warten') || {}).text;
     const coachWort = (D.COACHING.je.find((c) => c.id === 'wort') || {}).text;
     const coachSatz = (D.COACHING.je.find((c) => c.id === 'satz') || {}).text;
-    const tandemUrteil = async (opts) => {
+    // Belege: die Stufe, auf der das Kind vor dem Check steht; alle Urteile des Checks bilden eine Sitzung
+    const stufeJetzt = K.stufeAngezeigt(P().lesen(), K.GEBAUT_BIS).angezeigt;
+    const sid = Date.now();
+    const belege = [];
+    const merkeUrteil = (key, u, schrift) => {
+      const it = H.item(key);
+      if (!it || !K.gehoertZurStufe(stufeJetzt, it.key)) return;
+      belege.push(K.bewerteTandem(it, u, { stufe: stufeJetzt, schrift, pruef: true }));
+      P().lesenBeleg({ stufe: stufeJetzt, sitzung: sid, ergebnisse: belege });
+    };
+    const tandemUrteil = async (key, opts, schrift) => {
       const k = kon();
-      const u = await T.itemSeite(ctx, Object.assign({ stufe: '1', nr: k.nr, anteil: k.anteil, hilfe: null }, opts));
+      const u = await T.itemSeite(ctx, Object.assign({ stufe: '1', nr: k.nr, anteil: k.anteil, hilfe: null, aufUrteil: (x) => merkeUrteil(key, x, schrift) }, opts));
       return u === 'gelesen' ? true : u ? false : null;
     };
 
@@ -264,7 +278,7 @@
     let aGross = true, aKlein = true;
     for (const f of folge) {
       let ok;
-      if (zweit) ok = await tandemUrteil({ teile: [f.t], coaching: coachLaute, anweisung: UI.TEXTE.echo });
+      if (zweit) ok = await tandemUrteil('g:' + f.t.toLowerCase(), { teile: [f.t], coaching: coachLaute, anweisung: UI.TEXTE.echo }, f.gross ? 'gross' : 'klein');
       else {
         const a = lautAufgabe(f.t, f.gross, rnd, null, nurGross);
         if (!UI.machbar(a)) { if (offen.indexOf('a') < 0) offen.push('a'); continue; }
@@ -325,7 +339,7 @@
     let d = true, nD = 0;
     for (const silbe of L.d.silben) {
       let ok;
-      if (zweit) ok = await tandemUrteil({ teile: UI.teile(silbe, dSchrift), coaching: coachWarten });
+      if (zweit) ok = await tandemUrteil('s:' + silbe.toLowerCase(), { teile: UI.teile(silbe, dSchrift), coaching: coachWarten });
       else {
         const a = silbenAufgabe('U5', '3', silbe, null, rnd, einst.schrift);
         if (!a || !UI.machbar(a)) continue; // Clip fehlt oder ist nicht freigegeben: die Silbe entfällt, sie zählt nicht als Fehler
@@ -346,7 +360,7 @@
     if (weiter && zweit) {
       let e = true;
       for (const w of L.e.woerter) {
-        const ok = await tandemUrteil({ teile: UI.teile(w, buchSchrift), coaching: coachWort });
+        const ok = await tandemUrteil('w:' + w.toLowerCase(), { teile: UI.teile(w, buchSchrift), coaching: coachWort });
         if (ok === null) return 'zurueck';
         if (!ok) { e = false; break; }
       }
@@ -355,7 +369,7 @@
       if (weiter) {
         let f = true;
         for (const s of L.f.saetze) {
-          const ok = await tandemUrteil({ satz: K.zeige(s, buchSchrift), coaching: coachSatz, anweisung: UI.TEXTE.liesVor });
+          const ok = await tandemUrteil('', { satz: K.zeige(s, buchSchrift), coaching: coachSatz, anweisung: UI.TEXTE.liesVor });
           if (ok === null) return 'zurueck';
           if (!ok) { f = false; break; }
         }
