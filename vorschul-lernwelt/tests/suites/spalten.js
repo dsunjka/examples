@@ -45,6 +45,9 @@ function FORCE(f) {
   };
 }
 
+/** FORCE erzeugt vor jeder Aufgabe bis zu 400 Stück am Stück (die Ergänz-Division je ~20 ms) – so lange steht die Seite im Test still. Das Spiel selbst erzeugt nur eine. */
+const GEN_WAIT = 60000;
+
 /** Teile (damit die Läufe parallel laufen): 'logik', 'spielen', 'welt' (3D), 'layout0' … 'layout6' (je eine Größe). */
 module.exports = (part) => async function spalten(env) {
   const out = [];
@@ -167,10 +170,10 @@ module.exports = (part) => async function spalten(env) {
         seen[skill + '/' + kind] = t1.ui;
         if (t1.k !== kind) bad.push(skill + kind + ' erzwungene Art ' + t1.k);
         await ANSWER(page, true);
-        await page.waitForFunction((s) => { const x = LT.progress.profile.k4.skills[s]; return x && x.n === 1; }, skill, { timeout: 6000 });
+        await page.waitForFunction((s) => { const x = LT.progress.profile.k4.skills[s]; return x && x.n === 1; }, skill, { timeout: GEN_WAIT });
         const r1 = await page.evaluate((s) => { const x = LT.progress.profile.k4.skills[s]; return { n: x.n, ok: x.ok, rep: (x.rep || []).length }; }, skill);
         if (r1.n !== 1 || r1.ok !== 1 || r1.rep !== 0) bad.push(skill + kind + ' richtig: ' + JSON.stringify(r1));
-        await page.waitForFunction(() => document.querySelector('.sp-q') && !document.querySelector('.k4-fb.is-ok'), null, { timeout: 6000 });
+        await page.waitForFunction(() => document.querySelector('.sp-q') && !document.querySelector('.k4-fb.is-ok'), null, { timeout: GEN_WAIT });
         await page.waitForTimeout(300);
         const t2 = await page.evaluate(() => ({ tip: window.__sp.tip, a: window.__sp.a, show: window.__sp.show, q: window.__sp.q, ui: window.__sp.ui }));
         await ANSWER(page, false, 0);
@@ -198,7 +201,7 @@ module.exports = (part) => async function spalten(env) {
         if (!/Lösung/.test(miss.fb) || !miss.next) bad.push(skill + kind + ' Lösung/Weiter fehlt: ' + miss.fb.slice(0, 60));
         if (!miss.fb.includes(t2.show.slice(0, 12))) bad.push(skill + kind + ' Lösungstext fehlt „' + t2.show.slice(0, 20) + '“ ' + miss.fb.slice(0, 80));
         await page.click('.k4-next');
-        await page.waitForFunction((s) => { const x = LT.progress.profile.k4.skills[s]; return x && x.n === 2; }, skill, { timeout: 6000 });
+        await page.waitForFunction((s) => { const x = LT.progress.profile.k4.skills[s]; return x && x.n === 2; }, skill, { timeout: GEN_WAIT });
         const r2 = await page.evaluate((s) => { const x = LT.progress.profile.k4.skills[s]; return { n: x.n, ok: x.ok, rep: (x.rep || []).length, due: !!x.due, streak: x.streak }; }, skill);
         if (r2.n !== 2 || r2.ok !== 1 || r2.rep !== 1 || !r2.due || r2.streak !== -1) bad.push(skill + kind + ' Fehler gemerkt: ' + JSON.stringify(r2));
       } catch (e) { bad.push(skill + kind + lv + ' abgebrochen: ' + String(e.message).split('\n')[0]); }
