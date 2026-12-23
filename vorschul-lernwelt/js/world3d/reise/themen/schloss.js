@@ -98,7 +98,9 @@
       B.tier('junge', s3 + 3.8, -4.6, { hoehe: 2.0 });
       B.tier('pilzkoenig', s4 - 2, -6.4, { hoehe: 2.2, radius: 1.2 });
       B.tier('baer', s1 + 5, 7, { hoehe: 2.1, radius: 1.2 });
-      B.tier('adler', ende - 3, -5, { y: 4, hoehe: 1.3, frei: 0.2 });
+      // der Adler sitzt auf einer Säule
+      const saeule = B.stelle(B.bau([zylinder(0.55, 0.65, 0.3, 14, '#b8b2c4'), setze(zylinder(0.3, 0.36, 2.6, 14, '#e8e2ee'), [0, 0.3, 0]), setze(zylinder(0.58, 0.42, 0.3, 14, '#b8b2c4'), [0, 2.9, 0])]), ende - 3, -5.6, { r: 1 });
+      B.tier('horst', ende - 3, -5.6, { y: saeule.position.y + 3.2, hoehe: 1.5, frei: 0.2, hop: 0.3 });
 
       B.pflanze(buchs(), B.M.laub, { n: 40, dMin: 4.4, dMax: 7, luft: 4, frei: 0.6, skala: [0.85, 1.25], name: 'buchs', schatten: true, stueck: 60 });
       B.pflanze(B.busch(['#1a5a2a', '#62b048'], 70, '#ff2a5a'), B.M.laub, { n: 120, dMin: 6, dMax: 11, luft: 1.4, frei: 0.6, skala: [0.9, 1.5], name: 'rosen', stueck: 50 });

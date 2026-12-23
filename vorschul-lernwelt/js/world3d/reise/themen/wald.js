@@ -609,7 +609,8 @@
 
       // Pilzkönig mit goldener Krone auf seinem Moosthron
       {
-        const s = orte[4] ? orte[4].s - 3.4 : 30, off = 4.7;
+        // hinter Station 5: davor füllte er riesig die Ecke und verdeckte das Podest
+        const s = orte[4] ? orte[4].s + 4.2 : 30, off = 6;
         reserviere(s, off, 1.8);
         const k = W_.tier('pilzkoenig', s, off, { hoehe: 2.6, radius: 1.3, hop: 0.4 });
         const thron = netz(fuege([zylinder(1.0, 1.15, 0.12, 20, '#8a6a42'), setze(faerbe(flach(new T.TorusGeometry(1.0, 0.09, 6, 24).rotateX(Math.PI / 2)), '#6fa845'), [0, 0.11, 0])]), fest);

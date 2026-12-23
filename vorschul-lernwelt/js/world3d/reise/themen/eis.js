@@ -91,7 +91,7 @@
       // Bewohner
       B.herde('pinguin', s2, 6.6, 3, { hoehe: 1.25, radius: 0.8 });
       B.tier('pinguin', s2 + 1, 9.2, { hoehe: 1.1, frei: 0.1 });
-      [[13, -4.6], [15.2, 5.0], [s3 + 3, -4.6], [ende - 8, 4.8]].forEach(([s, off]) => B.tier('pinguin', s, off, {
+      [[13, -4.6], [15.2, 5.0], [s3 + 3, -4.6], [ende - 20, 4.8]].forEach(([s, off]) => B.tier('pinguin', s, off, {
         hoehe: 1.45, radius: 0.85,
         update(dt, t, b) { if (!W.reducedMotion) b.figur.rotation.z = Math.sin(t * 3 + s) * 0.07; },
       }));

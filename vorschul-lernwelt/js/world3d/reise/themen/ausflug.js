@@ -49,18 +49,28 @@
       });
     }
 
+    function bodenballon() {
+      const a = new T.Color('#ff5f6d'), w = new T.Color('#ffe14a');
+      const l = [faerbe(setze(flach(new T.SphereGeometry(2.3, 24, 16)), [0, 5, 0], [0, 0, 0], [1, 1.12, 1]), (x, y, z) => (Math.floor((Math.atan2(z, x) / TAU + 0.5) * 10) % 2 ? a : w)),
+        setze(zylinder(1.0, 0.55, 0.9, 14, '#e8453c'), [0, 2, 0]), setze(kiste(1.4, 1.1, 1.4, '#a86a36', 0.25), [0, 0.6, 0])];
+      [-0.6, 0.6].forEach((x) => [-0.6, 0.6].forEach((z) => l.push(rohr([[x, 1.1, z], [x * 1.3, 2.3, z * 1.3]], 0.05, '#6a4a2a', 1, 4))));
+      return B.bau(l, B.M.glanz);
+    }
+
     function wahrzeichen() {
       const g = new T.Group();
-      g.add(netz(fuege([faerbe(setze(blob(9, 3, 0.1, 9), [0, -2.5, -2], [0, 0, 0], [1.6, 0.75, 1]), (x, y, z, nx, ny) => (ny > 0.35 ? '#7ab848' : '#8a8a6a'))]), B.M.fern));
+      g.add(netz(fuege([faerbe(setze(blob(9, 3, 0.1, 9), [0, -4.5, -2], [0, 0, 0], [1.6, 0.75, 1]), (x, y, z, nx, ny) => (ny > 0.35 ? '#7ab848' : '#8a8a6a'))]), B.M.fern));
       const l = [];
-      [[-1.6, -1.2], [1.6, -1.2], [-1.6, 1.2], [1.6, 1.2]].forEach(([x, z]) => l.push(rohr([[x * 1.35, 3.6, z * 1.35], [x * 0.75, 13, z * 0.75]], 0.28, '#a86a36', 2, 7)));
-      for (let y = 6; y < 13; y += 2.2) l.push(setze(kiste(3.6 - (y - 6) * 0.18, 0.2, 0.2, '#8a5a2a', 0), [0, y, 1.45 - (y - 6) * 0.05]));
-      l.push(setze(kiste(4.4, 0.35, 3.6, '#c88c50', 0.1), [0, 13, 0]), setze(kegel(3.4, 2.6, 4, '#e8453c').rotateY(Math.PI / 4), [0, 16, 0]), setze(zylinder(0.06, 0.06, 1.8, 5, '#e8e8f0'), [0, 18.4, 0]), setze(kiste(1.4, 0.8, 0.05, '#ffd23f', 0), [0.72, 19.7, 0]));
-      [-1.9, 1.9].forEach((x) => [-1.5, 1.5].forEach((z) => l.push(setze(zylinder(0.12, 0.12, 2.9, 6, '#a86a36'), [x, 13.1, z]))));
-      for (let x = -1.8; x <= 1.8; x += 0.6) l.push(setze(kiste(0.12, 0.9, 0.1, '#e8c088', 0), [x, 13.6, 1.75]));
-      l.push(setze(kiste(4.2, 0.14, 0.14, '#e8c088', 0), [0, 14.1, 1.75]));
+      // Aussichtsturm: gedrungen, geschlossener Unterbau mit Tür und Fenstern – Plattform und
+      // Dach bleiben auch von der Schatzkiste aus im Bild
+      l.push(setze(zylinder(2.5, 3.3, 4.8, 8, '#c8a478'), [0, 1.4, 0]), setze(kiste(1.6, 2.3, 0.4, '#6a3a20', 0.3), [0, 3.3, 2.85]));
+      [-1.3, 1.3].forEach((x) => l.push(setze(kiste(0.9, 0.9, 0.4, '#5ac8ff', 0.2), [x, 5.0, 2.5])));
+      l.push(setze(kiste(7, 0.5, 5.6, '#a86a36', 0.15), [0, 6.4, 0]), setze(kegel(4.6, 2.8, 4, '#e8453c').rotateY(Math.PI / 4), [0, 9, 0]), setze(zylinder(0.08, 0.08, 1.4, 5, '#e8e8f0'), [0, 12.3, 0]), setze(kiste(1.5, 0.8, 0.08, '#ffd23f', 0), [0.78, 12.6, 0]));
+      [-3, 3].forEach((x) => [-2.3, 2.3].forEach((z) => l.push(setze(zylinder(0.2, 0.2, 2.6, 6, '#a86a36'), [x, 6.4, z]))));
+      for (let x = -3; x <= 3; x += 0.75) l.push(setze(kiste(0.18, 0.9, 0.14, '#e8c088', 0), [x, 7.1, 2.7]));
+      l.push(setze(kiste(6.6, 0.2, 0.2, '#e8c088', 0), [0, 7.6, 2.7]));
       g.add(netz(fuege(l), B.M.fern));
-      [['#ff5f6d', -12, 16, 1.0], ['#3fa9ff', 11.5, 19, 0.8]].forEach(([f, x, y, k], i) => {
+      [['#ff5f6d', -12, 10, 1.0], ['#3fa9ff', 11.5, 11, 0.8]].forEach(([f, x, y, k], i) => {
         const a = new T.Color(f), w = new T.Color('#ffe14a');
         const ballon = netz(fuege([faerbe(setze(flach(new T.SphereGeometry(2.6, 24, 16)), [0, 0, 0], [0, 0, 0], [1, 1.15, 1]), (px, py, pz) => (Math.floor((Math.atan2(pz, px) / TAU + 0.5) * 10) % 2 ? a : w)), setze(kiste(1.1, 0.9, 1.1, '#a86a36', 0.2), [0, -4.3, 0]), rohr([[-0.5, -3.9, 0], [-1.2, -2.5, 0]], 0.04, '#6a4a2a', 1, 4), rohr([[0.5, -3.9, 0], [1.2, -2.5, 0]], 0.04, '#6a4a2a', 1, 4)]), B.M.fern);
         ballon.position.set(x, y, 0);
@@ -85,6 +95,10 @@
       B.stelle(zelt('#8b5cf6'), s4 + 4, 8.6, { r: 2, dreh: -0.5 });
       [[13, -3.4], [s2 - 1, -3.4], [s4 - 1, 3.4], [ende - 8, -3.6]].forEach(([s, off]) => B.stelle(wegweiser(), s, off, { r: 0.7, dreh: 0 }));
       drachen();
+      // am Reiseziel: ein großer Heißluftballon, startklar am Boden, und zwei Zelte
+      B.stelle(bodenballon(), ende + 7, 7.6, { r: 3, dreh: 0 });
+      B.stelle(zelt('#e8353c'), ende + 3, -7, { r: 2, dreh: 0.45, skala: 1.4 });
+      B.stelle(zelt('#2e9be8'), ende + 11, -9.5, { r: 2, dreh: 0.3, skala: 1.2 });
 
       B.tier('busfahrer', 14.6, -5, { hoehe: 2.4 });
       B.tier('maedchen', s1 + 0.6, 4.8, { hoehe: 2.0 });

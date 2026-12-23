@@ -138,6 +138,7 @@
   const FLO_HOEHE = 2.15;
   const SINNBILD = 1.3; // Vergrößerung der Gegenstände an den Stationen
   const TRUHE_DAUER = 3.2; // Sekunden: Schatzkisten-Feier in 3D
+  const GLANZ_AB = 1.1; // ab dieser Helligkeit leuchtet es (darunter bleiben helle Figuren klar)
   const LADE_GRENZE = 9000; // ms: länger warten wir nicht auf Modelle
 
   const STANDARD = {
@@ -171,7 +172,6 @@
   let ui = null; // Oberfläche des aktuellen Besuchs (opts von oeffne)
   let auftrag = 0; // laufende Nummer: veraltete Ladevorgänge verwerfen
   let frost = null; // W.reise.einfrieren
-  const gemerkt = {}; // Kapitel → zuletzt gezeigte Flo-Station (s)
 
   /* ==================================================================
      Bau einer Kapitel-Szene
@@ -269,8 +269,10 @@
 
     /** Standplätze der beiden Gastgeber an einem Ort (Station oder Truhe) */
     const wirtPlatz = (o, i) => (o
-      ? (i ? { s: o.s + 1.2, off: -o.seite * 2.3 } : { s: o.s - 1.7, off: o.seite * 4.3 })
-      : (i ? { s: truheS - 0.6, off: 3.8 } : { s: truheS - 0.9, off: -3.1 }));
+      // der erste steht schräg hinter dem Podest (davor verdeckte er die Station)
+      ? (i ? { s: o.s + 1.2, off: -o.seite * 2.3 } : { s: o.s + 1.7, off: o.seite * 4.9 })
+      // an der Kiste weit genug weg vom Schatzbringer (links) und von Flo (rechts vorn)
+      : (i ? { s: truheS + 0.4, off: 4.3 } : { s: truheS + 1.2, off: -4.5 }));
     const freiPlaetze = [];
     orte.concat([null]).forEach((o) => [0, 1].forEach((i) => { const w = wirtPlatz(o, i); freiPlaetze.push(punkt(w.s, w.off)); }));
 
@@ -804,12 +806,19 @@
       }
       const wrap = new T.Group(); // Hüpfer und Stauchen beim Antippen, unabhängig von der Figur
       wrap.add(obj);
-      const p = punkt(o.s, o.off);
+      // am Boden: den Standplätzen der Gastgeber nach außen ausweichen (sonst stecken sie ineinander)
+      let off = o.off;
+      for (let i = 0; o.y == null && i < 6; i++) {
+        const q = punkt(o.s, off);
+        if (!freiPlaetze.some((w) => Math.hypot(w.x - q.x, w.z - q.z) < 1.9)) break;
+        off += (off < 0 ? -1 : 1) * 0.7;
+      }
+      const p = punkt(o.s, off);
       const y = (o.y != null ? o.y : boden(p.x, p.z)) + (f ? f.schwebt : 0);
       wrap.position.set(p.x, y, p.z);
       wrap.rotation.y = o.dreh != null ? o.dreh : Math.atan2(wegX(o.s) - p.x, 5); // zum Weg und zum Kind
       scene.add(wrap);
-      const b = { gruppe: wrap, figur: obj, y, hopp: 0, ph: rng() * 10, naechste: 4 + rng() * 8 };
+      const b = { gruppe: wrap, figur: obj, name: o.figur || '', s: o.s, y, hopp: 0, ph: rng() * 10, naechste: 4 + rng() * 8 };
       const hoehe = o.hoehe || 1.2;
       b.antippen = () => {
         if (b.hopp > 0) return;
@@ -1303,7 +1312,7 @@
           tl.ring.material.opacity = cur ? 0.5 + 0.35 * p : o.state === 'done' ? 0.55 : 0.3;
         }
         if (cur) {
-          tl.saeule.material.uniforms.uDeck.value = 0.34 + 0.12 * Math.sin(t * 3.4);
+          tl.saeule.material.uniforms.uDeck.value = 0.16 + 0.06 * Math.sin(t * 3.4);
           if (!W.reducedMotion && (o.funkeln = (o.funkeln || 0) - dt) <= 0 && Math.abs(o.s - Z.sicht) < 22) {
             o.funkeln = 0.55;
             funken(V3(o.x + (Math.random() - 0.5) * 2.8, o.y + 0.5, o.z + (Math.random() - 0.5) * 2), ['#fff3a0', '#ffd34a', '#ffffff'], 3, { gr: 0.36, kraft: 0.75 });
@@ -1527,7 +1536,7 @@
         tr.schenker.visible = offen || (!!k && tk > 1.4);
         if (tr.schenker.visible) {
           const an = k ? glatt(1.4, 2.5, tk) : 1;
-          tr.schenker.position.set(lerp(-5.2, -2.35, an), lerp(5.2, 0.3, an) + Math.sin(an * Math.PI) * 0.8, lerp(-1.5, 0.7, an));
+          tr.schenker.position.set(lerp(-5.2, schmal() ? -1.7 : -2.35, an), lerp(5.2, 0.3, an) + Math.sin(an * Math.PI) * 0.8, lerp(-1.5, 0.7, an));
           if (k && an < 1) tr.bote.winke(0.6);
           tr.bote.tick(dt, t);
         }
@@ -1605,6 +1614,7 @@
     }
 
     /* ---------- Gastgeber: zwei Tiere an der aktuellen Station ---------- */
+    const schenkerName = thema.schenker || 'eule';
     Z.wirte = (thema.gastgeber || ['hase', 'igel']).slice(0, 2).map((name, i) => {
       const f = api.figuren.mache(name);
       const huelle = new T.Group();
@@ -1614,7 +1624,7 @@
       innen.scale.setScalar(k);
       huelle.add(innen);
       scene.add(huelle);
-      const w = { i, f, huelle, innen, k, ort: null, hopp: 0, naechste: 3 + i * 2.5, yaw: 0 };
+      const w = { i, name, f, huelle, innen, k, ort: null, hopp: 0, naechste: 3 + i * 2.5, yaw: 0 };
       w.klick = klickbar(huelle, 1.05, () => {
         if (w.hopp > 0) return;
         w.hopp = 1;
@@ -1628,6 +1638,7 @@
     Z.stelleWirte = (o) => Z.wirte.forEach((w) => {
       w.ort = wirtPlatz(o, w.i);
       w.klick.s = w.ort.s;
+      w.doppelt = !o && w.name === schenkerName; // an der Kiste nie zweimal dieselbe Figur
     });
     Z.stelleWirte(orte[0]);
     Z.anim.push((dt, t) => {
@@ -1647,7 +1658,7 @@
         }
         const p = punkt(ws, off);
         const fern = ws - Z.sicht;
-        w.huelle.visible = fern > -8 && fern < 40 * Z.weite;
+        w.huelle.visible = !w.doppelt && fern > -8 && fern < 40 * Z.weite;
         if (!w.huelle.visible) continue;
         if (w.hopp > 0) {
           w.hopp = Math.max(0, w.hopp - dt * 1.3);
@@ -1772,7 +1783,7 @@
         const rt = new T.WebGLRenderTarget(size.x, size.y, { type: T.HalfFloatType, samples: 2 });
         const c = new A.EffectComposer(r, rt);
         c.addPass(new A.RenderPass(S.scene, S.camera));
-        const bloom = new A.UnrealBloomPass(new T.Vector2(size.x / 2, size.y / 2), S.licht.glanz, 0.5, 0.95);
+        const bloom = new A.UnrealBloomPass(new T.Vector2(size.x / 2, size.y / 2), S.licht.glanz, 0.5, GLANZ_AB);
         c.addPass(bloom);
         const aus = new A.OutputPass();
         aus.needsSwap = false; // sonst wird ein zweiter Puffer mit Kantenglättung angelegt
@@ -2054,7 +2065,8 @@
       const bereit = S.truhe.state === 'ready';
       liste.push({ el: ui.truhe, x: S.truhe.x, y: S.truhe.y + (bereit ? 3.9 : 1.4), z: S.truhe.z, s: S.truheS, fern: !bereit, gross: bereit ? (klein ? 80 : 100) : 68, mal: 1.1, rang: bereit ? 0 : 3 });
     }
-    if (ui.tor) liste.push({ el: ui.tor, x: S.tor.x, y: S.tor.y + (S.torOffen ? 5.8 : 2.2), z: S.tor.z, s: S.torS, fern: !S.torOffen, gross: S.torOffen ? (klein ? 68 : 82) : 72, rang: S.torOffen ? 2 : 4 });
+    const offen = S.torOffen || S.torZiel;
+    if (ui.tor) liste.push({ el: ui.tor, x: S.tor.x, y: S.tor.y + (offen ? 5.8 : 2.2), z: S.tor.z, s: S.torS, fern: !offen, gross: offen ? (klein ? 68 : 82) : 72, rang: offen ? 2 : 4 });
     liste.forEach((e) => {
       const p = projiziere(e.x, e.y, e.z);
       e.p = p;
@@ -2236,6 +2248,7 @@
      Öffnen / Pause / Entsorgen
      ================================================================== */
   function entsorge() {
+    beendeKino(false); // eine laufende Feier nie offen lassen (sonst bliebe der Bildschirm gesperrt)
     auftrag++;
     aktiv = false;
     ui = null;
@@ -2254,7 +2267,7 @@
     if (Z.sonne.shadow.map) Z.sonne.shadow.map.dispose();
   }
 
-  function setzeZustaende(kapitel, torOffen) {
+  function setzeZustaende(kapitel, { torOffen, torZiel, ziel }) {
     S.naechst = -1;
     let hier = null;
     kapitel.stations.forEach((st, i) => {
@@ -2274,12 +2287,14 @@
     const tr = S.truhe;
     tr.state = kapitel.opened ? 'opened' : kapitel.complete ? 'ready' : 'locked';
     tr.saeule.visible = tr.state === 'ready';
-    // Gastgeber: an der aktuellen Station, sonst bei der Schatzkiste
-    S.stelleWirte(hier);
-    // Tor: offen leuchtet es warm, verschlossen hängt ein Schloss davor
+    // Gastgeber: an der aktuellen Station, beim Besuch an Flos Station, sonst bei der Schatzkiste
+    S.stelleWirte(hier || (typeof ziel === 'number' && S.stationen[ziel]) || null);
+    // Tor: offen leuchtet es warm, verschlossen hängt ein Schloss davor – aber nur, solange
+    // auch die Kiste noch zu ist (sonst sieht es aus, als wäre sie verschlossen)
     S.torOffen = !!torOffen;
-    S.tor.schloss.visible = !S.torOffen;
-    const farben = S.torOffen ? (S.thema.portal || ['#fff2b0', '#7fe6ff']) : ['#c9d4f0', '#6a7698'];
+    S.torZiel = !!torZiel; // letzter Ort: dahinter liegt das Ziel, kein Schloss
+    S.tor.schloss.visible = !S.torOffen && !S.torZiel && tr.state === 'locked';
+    const farben = S.torOffen || S.torZiel ? (S.thema.portal || ['#fff2b0', '#7fe6ff']) : ['#c9d4f0', '#6a7698'];
     S.tor.portal.uniforms.uFarbe.value.set(farben[0]);
     S.tor.portal.uniforms.uFarbe2.value.set(farben[1]);
   }
@@ -2287,7 +2302,7 @@
   /**
    * opts: { kapitel (mit stations[].state, complete, opened),
    *         schilder: [Knopf je Station], truhe: Knopf, tor: Knopf|null,
-   *         torOffen: boolean, flaeche: Element (Wischen/Antippen), zurueck: Knopf,
+   *         torOffen: boolean, torZiel: boolean (letzter Ort), flaeche: Element (Wischen/Antippen), zurueck: Knopf,
    *         hud() → Unterkante der Kopfleisten (px), sperr() → Rechtecke, die frei bleiben,
    *         von: Station(-Index) oder 'truhe', an der Flo eben noch stand (null: kein Lauf),
    *         ziel: Stations-Index oder 'truhe',
@@ -2317,7 +2332,7 @@
       }
       ui = Object.assign({}, opts);
       beendeKino(false);
-      setzeZustaende(kapitel, opts.torOffen);
+      setzeZustaende(kapitel, opts);
       // Flo aufstellen bzw. loslaufen lassen
       const ziel = platz(opts.ziel);
       S.versatz = 0;
@@ -2388,6 +2403,9 @@
     S.kino = null;
     if (k.fertig) k.fertig(ok);
   }
+  /** schmales Hochformat: während der Feier rücken alle näher zusammen */
+  const schmal = () => { const { w, h } = bild(); return w / h < 0.65; };
+  const feierPlatz = () => ({ s: S.truheS - 2.6, off: schmal() ? 1.45 : 2.35 });
   /** Schatzkiste in 3D öffnen. → Promise<boolean>: true, wenn die Feier zu Ende gelaufen ist */
   function oeffneTruhe() {
     if (!aktiv || !S || !S.bereit || S.kino || S.truhe.state !== 'ready') return Promise.resolve(false);
@@ -2396,7 +2414,7 @@
     const F = S.flo;
     const kurz = LT.config.test || W.reducedMotion;
     // Flo tritt neben die Kiste
-    const nach = { s: S.truheS - 2.6, off: 2.35 };
+    const nach = feierPlatz();
     if (kurz) stelleFlo(nach);
     else F.weg = { von: { s: F.s, off: F.off }, nach, dauer: 0.9, t: 0, still: true };
     return new Promise((res) => {
@@ -2466,7 +2484,7 @@
         S.versatz = 0;
       }
       // o.feier: Standbild der Schatzkisten-Feier (Sekunden)
-      if (o.feier != null) { S.kino = { t: o.feier, dauer: TRUHE_DAUER, probe: true }; S.versatz = 0; stelleFlo({ s: S.truheS - 2.6, off: 2.35 }); } else if (S.kino && S.kino.probe) S.kino = null;
+      if (o.feier != null) { S.kino = { t: o.feier, dauer: TRUHE_DAUER, probe: true }; S.versatz = 0; stelleFlo(feierPlatz()); } else if (S.kino && S.kino.probe) S.kino = null;
       W.wake();
     },
     /** Diagnose: Kamera um ds Wegmeter schieben (wie Wischen) */

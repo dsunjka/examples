@@ -77,14 +77,15 @@
       seilbahn(s1, s3 + 6, -13);
 
       // Bewohner
-      [[14, -4.4, 2.6], [s3 + 2, 4.6, 3.1], [ende - 10, -4.8, 2.4]].forEach(([s, off, y], i) => {
+      [[14, -4.4, 2.6], [s3 + 2, 4.6, 3.1], [ende - 20, -4.8, 2.4]].forEach(([s, off, y], i) => {
         B.tier('adler', s, off * 1.3, {
           y: api.boden(api.punkt(s, off).x, -s) + y, hoehe: 1.5, radius: 1.1, frei: 0.3,
           update(dt, t, b) {
             if (W.reducedMotion) return;
             const a = t * 0.55 + i * 2;
-            b.figur.position.set(Math.cos(a) * 1.4, Math.sin(t * 1.3 + i) * 0.35, Math.sin(a) * 0.9);
-            b.figur.rotation.y = Math.atan2(-Math.sin(a) * 1.4, Math.cos(a) * 0.9);
+            // weite Kreise, das Gesicht bleibt dem Kind zugewandt
+            b.figur.position.set(Math.cos(a) * 2.1, Math.sin(t * 1.3 + i) * 0.35, Math.sin(a) * 1.2);
+            b.figur.rotation.y = -Math.sin(a) * 0.55;
           },
         });
       });

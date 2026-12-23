@@ -72,7 +72,8 @@
         gruppe: g, kopf, augen, hoehe: o.hoehe || 1.3, schwebt: o.schwebt || 0,
         winke(sek = 1.8) { winkt = Math.max(winkt, sek); },
         tick(dt, t) {
-          if (augen) augen.scale.y = !still && (t + ph) % 3.7 < 0.13 ? 0.12 : 1;
+          // nur ganz kurz: ein länger stehender Lidschlitz sieht mürrisch aus
+          if (augen) augen.scale.y = !still && (t + ph) % 3.7 < 0.07 ? 0.12 : 1;
           if (!still) {
             kopf.rotation.y = Math.sin((t + ph) * 0.62) * 0.16;
             kopf.rotation.z = Math.sin((t + ph) * 0.41) * 0.07;
@@ -396,12 +397,14 @@
           setze(kugel(0.46, F, 20), [0, 1.05, -0.15], [0, 0, 0], [0.82, 0.78, 1.3]),
           setze(kugel(0.24, F, 14), [0, 1.42, 0.1], [0, 0, 0], [0.9, 1.05, 0.95]),
           setze(kugel(0.24, F, 14), [0, 1.42, -0.38], [0, 0, 0], [0.9, 1.05, 0.95]),
-          rohr([[0, 1.1, 0.34], [0, 1.15, 0.66], [0, 1.45, 0.74], [0, 1.78, 0.68]], (k) => 0.19 - 0.07 * k, F, 14, 10),
+          rohr([[0, 1.22, 0.28], [0, 1.36, 0.6], [0, 1.62, 0.72], [0, 1.86, 0.69]], (k) => 0.25 - 0.1 * k, F, 14, 12),
           setze(faerbe(flach(new T.SphereGeometry(0.4, 16, 8, 0, TAU, 0, Math.PI * 0.36)), '#d8434f'), [0, 1.11, -0.14], [0, 0, 0], [1, 1.06, 1.12]),
           rohr([[0, 1.15, -0.72], [0, 0.95, -0.9], [0, 0.7, -0.88]], 0.04, F, 6, 6),
           setze(kugel(0.075, D, 8), [0, 0.66, -0.88]),
         ];
-        beine(leib, F, D, 0.22, 0.36, 0.86, 0.085);
+        // Beine unter dem Rumpf (dessen Mitte liegt etwas hinten)
+        [[0.2, 0.15], [-0.2, 0.15], [0.2, -0.46], [-0.2, -0.46]].forEach(([x, z]) => leib.push(
+          setze(zylinder(0.11, 0.095, 0.86, 8, F), [x, 0, z]), setze(kugel(0.12, D, 8), [x, 0.055, z + 0.035], [0, 0, 0], [1, 0.62, 1.2])));
         const kopf = [
           setze(kugel(0.23, F, 18), [0, 0.02, 0], [0, 0, 0], [1, 1, 0.95]),
           setze(kugel(0.17, H, 14), [0, -0.09, 0.19], [0, 0, 0], [1, 0.75, 1.2]),
@@ -411,14 +414,15 @@
         ];
         faerbe(kopf[4], D);
         [-1, 1].forEach((s) => kopf.push(setze(kegel(0.065, 0.16, 8, F), [s * 0.17, 0.17, -0.06], [0, 0, -s * 0.5], [1, 1, 0.6])));
-        mund(kopf, -0.14, 0.37, 0.065, D);
+        mund(kopf, -0.095, 0.38, 0.078, '#6a2a1c', 0.2);
         backe(kopf, 0.16, -0.04, 0.17, 0.05, 0.65);
         backe(kopf, -0.16, -0.04, 0.17, 0.05, -0.65);
         const augen = [];
-        auge(augen, 0.1, 0, 0.18, 0.08);
-        auge(augen, -0.1, 0, 0.18, 0.08);
-        augen.push(setze(kugel(0.09, D, 8), [0.1, 0.075, 0.2], [0.2, 0, -0.15], [1.05, 0.25, 0.5]), setze(kugel(0.09, D, 8), [-0.1, 0.075, 0.2], [0.2, 0, 0.15], [1.05, 0.25, 0.5]));
-        return figur({ leib, kopf, kopfOrt: [0, 1.95, 0.72], augen, augeY: 0.07, hoehe: 2.3 });
+        auge(augen, 0.105, 0, 0.19, 0.086);
+        auge(augen, -0.105, 0, 0.19, 0.086);
+        const f = figur({ leib, kopf, kopfOrt: [0, 2.0, 0.72], augen, augeY: 0.08, hoehe: 2.3 });
+        f.gruppe.rotation.y = 0.6; // halb von der Seite: Höcker und Hals lesen sich als Kamel
+        return f;
       },
 
       delfin() {
@@ -441,28 +445,10 @@
         return figur({ leib, kopf, kopfOrt: [0, 1.05, 0], augen, augeY: 0.14, arm: { ort: [0.3, 0.9, 0.25], seite: 1, teile: [setze(kugel(0.2, F, 10), [0.18, -0.14, 0], [0, -0.4, -0.7], [1.3, 0.22, 0.6])] }, hoehe: 1.6 });
       },
 
-      adler() {
-        const F = '#7a4a28', D = '#56301a', H = '#fdf8ee', O = '#ffb01f';
-        const leib = [
-          setze(kugel(0.34, F, 18), [0, 0.62, -0.05], [0.3, 0, 0], [1, 1.25, 0.95]),
-          setze(kegel(0.2, 0.55, 8, H), [0, 0.3, -0.34], [-2.35, 0, 0], [1.3, 1, 0.45]),
-        ];
-        [-1, 1].forEach((s) => leib.push(rohr([[s * 0.13, 0.32, 0.06], [s * 0.14, 0.1, 0.1], [s * 0.14, 0.04, 0.14]], 0.05, O, 4, 6), setze(kugel(0.09, O, 8), [s * 0.14, 0.04, 0.18], [0, 0, 0], [1, 0.45, 1.4])));
-        const kopf = [
-          setze(kugel(0.27, H, 18), [0, 0.04, 0]),
-          rohr([[0, 0.0, 0.2], [0, 0.0, 0.38], [0, -0.1, 0.44]], (k) => 0.11 - 0.09 * k, O, 8, 8),
-        ];
-        backe(kopf, 0.17, -0.07, 0.19, 0.05, 0.6);
-        backe(kopf, -0.17, -0.07, 0.19, 0.05, -0.6);
-        const augen = [];
-        auge(augen, 0.115, 0, 0.21, 0.08);
-        auge(augen, -0.115, 0, 0.21, 0.08);
-        const fl = (s) => ({ ort: [s * 0.3, 0.86, -0.06], seite: s, schatten: true, teile: [
-          setze(kugel(0.3, F, 14), [s * 0.34, 0.0, -0.02], [0, 0, -s * 0.12], [1.55, 0.2, 0.72]),
-          setze(kugel(0.24, D, 12), [s * 0.82, -0.06, -0.08], [0, s * 0.25, -s * 0.2], [1.45, 0.16, 0.6]),
-        ] });
-        return figur({ leib, kopf, kopfOrt: [0, 1.14, 0.08], augen, augeY: 0.08, fluegel: [fl(-1), fl(1)], schlag: 3.4, weite: 0.42, atmen: false, hoehe: 1.5 });
-      },
+      /** fliegend (Flügel breit in V-Form) */
+      adler() { return adlerBau(false); },
+      /** sitzend (Flügel angelegt), für Säulen und Felsen */
+      horst() { return adlerBau(true); },
 
       buecherwurm() {
         const leib = [];
@@ -611,6 +597,37 @@
         return figur({ leib, kopf, kopfOrt: [0, 0.72, 0], augen, augeY: 0.07, stoff: gluehen, atmen: false, schwebt: 0.6, hoehe: 1.2 });
       },
     };
+
+    function adlerBau(sitzt) {
+      const F = '#7a4a28', D = '#56301a', H = '#fdf8ee', O = '#ffb01f';
+      const leib = [
+        setze(kugel(0.34, F, 18), [0, 0.62, -0.05], [0.3, 0, 0], [1, 1.25, 0.95]),
+        setze(kugel(0.22, '#a8703c', 14), [0, 0.56, 0.13], [0.3, 0, 0], [1, 1.2, 0.75]),
+        setze(kegel(0.2, 0.55, 8, H), [0, 0.3, -0.34], [-2.35, 0, 0], [1.3, 1, 0.45]),
+      ];
+      [-1, 1].forEach((s) => leib.push(rohr([[s * 0.13, 0.32, 0.06], [s * 0.14, 0.1, 0.1], [s * 0.14, 0.04, 0.14]], 0.06, O, 4, 6), setze(kugel(0.1, O, 8), [s * 0.14, 0.04, 0.18], [0, 0, 0], [1, 0.45, 1.4])));
+      const kopf = [
+        setze(kugel(0.29, H, 18), [0, 0.04, 0]),
+        rohr([[0, 0.0, 0.22], [0, 0.0, 0.42], [0, -0.12, 0.49]], (k) => 0.12 - 0.095 * k, O, 8, 8),
+      ];
+      backe(kopf, 0.18, -0.08, 0.2, 0.052, 0.6);
+      backe(kopf, -0.18, -0.08, 0.2, 0.052, -0.6);
+      const augen = [];
+      auge(augen, 0.125, 0, 0.23, 0.09);
+      auge(augen, -0.125, 0, 0.23, 0.09);
+      // Schwungfedern als breite, nach außen länger werdende Blätter
+      const feder = (s, x, y, laenge, breit, dreh, farbe) => setze(kugel(0.2, farbe, 10), [s * x, y, -0.06], [0, 0, s * dreh], [laenge, breit, 0.3]);
+      const fl = (s) => ({ ort: [s * 0.29, 0.86, -0.04], seite: s, schatten: true, teile: sitzt
+        ? [
+          setze(kugel(0.26, D, 14), [s * 0.08, -0.25, -0.05], [0, 0, s * 0.18], [0.5, 1.35, 0.9]),
+          ...[-0.06, 0.06, 0.17].map((x, i) => setze(kegel(0.07, 0.34, 6, D), [s * (0.08 + x * 0.6), -0.5 - i * 0.02, -0.1], [Math.PI, 0, -s * x], [0.7, 1, 0.5])),
+        ]
+        : [
+          setze(kugel(0.3, F, 14), [s * 0.3, 0.14, -0.03], [0, 0, s * 0.45], [1.35, 0.55, 0.45]),
+          feder(s, 0.66, 0.44, 1.7, 0.55, 0.75, D), feder(s, 0.73, 0.3, 1.75, 0.45, 0.45, D), feder(s, 0.68, 0.15, 1.55, 0.42, 0.15, D),
+        ] });
+      return figur({ leib, kopf, kopfOrt: [0, 1.14, 0.08], augen, augeY: 0.08, fluegel: [fl(-1), fl(1)], schlag: 3.4, weite: sitzt ? 0.05 : 0.22, atmen: sitzt, hoehe: 1.5 });
+    }
 
     /* Menschen (Kinder, Lehrerin, Bäuerin …) im selben runden Stil */
     function mensch({ kleid, hose = '#4a5a8a', haar = '#7a4a22', haut: H = '#ffd2ac', hut = null, krone = false, zopf = false, schuerze = null, gross = 1.75 }) {

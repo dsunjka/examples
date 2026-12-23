@@ -18,7 +18,37 @@
     const B = api.welt;
     const hof = new T.Color('#c8bcae'); // gepflasterter Hof neben dem Weg
 
-    const tuete = (farbe, band) => fuege([setze(faerbe(flach(new T.ConeGeometry(0.45, 1.7, 14, 6).translate(0, 0.85, 0).rotateX(Math.PI).translate(0, 1.7, 0)), (x, y) => (Math.floor(y * 3.6) % 2 ? farbe : band)), [0, 0, 0]), setze(kegel(0.46, 0.55, 14, '#fff6e0'), [0, 1.66, 0]), setze(faerbe(flach(new T.TorusGeometry(0.2, 0.07, 6, 14).rotateX(Math.PI / 2)), band), [0, 2.02, 0]), setze(kugel(0.14, '#ffd23f', 10), [0.14, 2.22, 0]), setze(kugel(0.12, '#e8353c', 10), [-0.12, 2.2, 0.05])]);
+    /** Schultüte: lange Tüte mit Stern, oben gerafftes Krepppapier mit Schleife, leicht angelehnt */
+    function tuete(farbe, band) {
+      const tuch = '#' + new T.Color(band).lerp(new T.Color('#ffffff'), 0.3).getHexString();
+      const tuete0 = flach(new T.ConeGeometry(0.5, 1.9, 10, 20, true, Math.PI / 10).translate(0, 0.95, 0).rotateX(Math.PI).translate(0, 1.9, 0));
+      faerbe(tuete0, (x, y) => ((y > 0.5 && y < 0.68) || y > 1.68 ? band : farbe));
+      // Krepppapier: vom Rand zum Knoten gerafft, darüber offen und gewellt (außen und innen)
+      const profil = [[0.5, 1.86], [0.43, 2.02], [0.2, 2.18], [0.17, 2.26], [0.3, 2.42], [0.5, 2.64]].map(([r, y]) => new T.Vector2(r, y));
+      const krepp = (punkte, farbton) => {
+        const g = flach(new T.LatheGeometry(punkte, 36));
+        const p = g.attributes.position;
+        for (let i = 0; i < p.count; i++) {
+          const x = p.getX(i), z = p.getZ(i), y = p.getY(i), w = Math.sin(Math.atan2(z, x) * 9);
+          const weit = 1 + 0.13 * w * Math.min(1, Math.abs(y - 2.22) * 3);
+          p.setXYZ(i, x * weit, y + (y > 2.55 ? 0.07 * w : 0), z * weit);
+        }
+        g.computeVertexNormals();
+        return faerbe(g, farbton);
+      };
+      const stern = new T.Shape();
+      for (let i = 0; i < 10; i++) {
+        const a = Math.PI / 2 + (i / 10) * TAU, r = i % 2 ? 0.11 : 0.26;
+        stern[i ? 'lineTo' : 'moveTo'](Math.cos(a) * r, Math.sin(a) * r);
+      }
+      const schleife = [-1, 1].flatMap((v) => [
+        setze(faerbe(flach(new T.TorusGeometry(0.13, 0.05, 6, 16)), farbe), [v * 0.15, 2.23, 0.22], [0, 0, v * 0.35], [1.25, 0.8, 1]),
+        setze(kiste(0.09, 0.42, 0.04, farbe, 0.015), [v * 0.11, 1.99, 0.36], [-0.3, 0, v * 0.3]),
+      ]);
+      const g = fuege([tuete0, krepp(profil, tuch), krepp(profil.slice().reverse(), tuch), setze(faerbe(flach(new T.ShapeGeometry(stern)), '#fff06a'), [0, 1.2, 0.34], [0.26, 0, 0]),
+        setze(faerbe(flach(new T.TorusGeometry(0.19, 0.06, 6, 16).rotateX(Math.PI / 2)), farbe), [0, 2.23, 0]), setze(kugel(0.09, farbe, 10), [0, 2.23, 0.25]), ...schleife]);
+      return setze(g, [0, 0.03, 0], [0, 0, 0.22]);
+    }
     function geruest() {
       const l = [];
       [[-1.1, -0.8], [1.1, -0.8], [-1.1, 0.8], [1.1, 0.8]].forEach(([x, z], i) => l.push(setze(zylinder(0.1, 0.1, 3.0, 8, BUNT[i]), [x, 0, z])));

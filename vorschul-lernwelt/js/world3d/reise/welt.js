@@ -29,7 +29,7 @@
     hallo: folge([[523, 0.13], [659, 0.13, 0, 0.13], [784, 0.2, 0, 0.26]], { type: 'triangle', volume: 0.36 }),
     stern: folge([[784, 0.16], [1047, 0.16, 0, 0.1], [1319, 0.24, 0, 0.2]], { type: 'sine', volume: 0.3 }),
   };
-  const STIMME = { kuh: 'muh', schwein: 'oink', schaf: 'maeh', huhn: 'gack', kueken: 'piep', ente: 'quak', frosch: 'quak', biene: 'summ', eule: 'huhu', eichhorn: 'keck', igel: 'piep', hase: 'keck', reh: 'hoch', adler: 'piep', delfin: 'delfin', pinguin: 'quak', kamel: 'tief', baer: 'tief', eisbaer: 'tief', roboter: 'robot', alien: 'robot', komet: 'stern', krabbe: 'keck', pilzkoenig: 'hallo', buecherwurm: 'hoch' };
+  const STIMME = { kuh: 'muh', schwein: 'oink', schaf: 'maeh', huhn: 'gack', kueken: 'piep', ente: 'quak', frosch: 'quak', biene: 'summ', eule: 'huhu', eichhorn: 'keck', igel: 'piep', hase: 'keck', reh: 'hoch', adler: 'piep', horst: 'piep', delfin: 'delfin', pinguin: 'quak', kamel: 'tief', baer: 'tief', eisbaer: 'tief', roboter: 'robot', alien: 'robot', komet: 'stern', krabbe: 'keck', pilzkoenig: 'hallo', buecherwurm: 'hoch' };
 
   W.reiseWelt = function (api) {
     const { T, rng, geo, stoff, netz } = api;

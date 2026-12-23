@@ -57,12 +57,12 @@
       // Bewohner
       B.tier('kamel', 14, -6.2, { hoehe: 2.7, radius: 1.5, hop: 0.3 });
       B.tier('kamel', s2 + 5, 7, { hoehe: 2.5, radius: 1.5, hop: 0.3 });
-      B.tier('kamel', ende - 6, -6.4, { hoehe: 2.6, radius: 1.5, hop: 0.3 });
+      B.tier('kamel', ende - 26, -8, { hoehe: 2.6, radius: 1.5, hop: 0.3 });
       B.tier('ente', s2 + 1, -7.4, { hoehe: 0.8, frei: 0.1 });
       B.tier('frosch', s2 - 2.6, -6.2, { hoehe: 0.8 });
       B.tier('junge', s1 + 3.6, 7.4, { hoehe: 2.0 });
       B.tier('marktfrau', s3 + 2.6, -7, { hoehe: 2.3 });
-      B.tier('adler', s4 - 2, -6, { y: 3.4, hoehe: 1.4, frei: 0.2, update(dt, t, b) { if (!W.reducedMotion) { b.figur.position.set(Math.cos(t * 0.5) * 1.6, Math.sin(t) * 0.4, Math.sin(t * 0.5)); b.figur.rotation.y = Math.atan2(-Math.sin(t * 0.5) * 1.6, Math.cos(t * 0.5)); } } });
+      B.tier('adler', s4 - 2, -6, { y: 3.4, hoehe: 1.4, frei: 0.2, update(dt, t, b) { if (!W.reducedMotion) { b.figur.position.set(Math.cos(t * 0.5) * 1.6, Math.sin(t) * 0.4, Math.sin(t * 0.5)); b.figur.rotation.y = -Math.sin(t * 0.5) * 0.55; } } });
 
       // Kakteen, Palmen, Steine, trockenes Gras
       B.pflanze(B.kaktus(0), B.M.fest, { n: 44, dMin: 7, dMax: 17, luft: 4, frei: 1, skala: [0.8, 1.6], schatten: true, name: 'kaktus', stueck: 80 });

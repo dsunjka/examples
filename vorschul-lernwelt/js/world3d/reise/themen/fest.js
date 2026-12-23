@@ -95,8 +95,8 @@
       const s1 = B.ort(0), s2 = B.ort(2), s3 = B.ort(4), s4 = B.ort(5);
       B.stelle(karussell(), s2, -9.6, { r: 3.6, dreh: 0 });
       B.stelle(karussell(), s4 + 2, 10, { r: 3.6, dreh: 0 });
-      B.stelle(torte(), s1 + 2, 5.8, { r: 1.4, skala: 1.3 });
-      B.stelle(torte(), s3 + 2, -5.8, { r: 1.4, skala: 1.2 });
+      B.stelle(torte(), s1 + 4, 8.4, { r: 1.4 });
+      B.stelle(torte(), s3 + 4, -8.4, { r: 1.4 });
       [[s1, -6.4, 0], [13, 5.4, 3], [s2 + 3, 6.6, 1], [s3 - 2, 6, 4], [s4, -5.8, 2], [ende - 7, -5.4, 5], [ende - 7, 5.4, 6]].forEach(([s, off, f]) => { const b = B.stelle(ballons(f), s, off, { r: 0.7, dreh: 0 }); B.schwebe(b, 0.12, 1.4); });
       B.girlanden([B.ort(0), B.ort(1), B.ort(2), B.ort(3), B.ort(4), B.ort(5), ende - 9], BUNT);
       B.laternen({ abstand: 9.5, s0: 9, licht: '#ffd070', pfahl: '#5a3a6a' });

@@ -53,7 +53,6 @@ body.w3d .reise-screen.reise3d > .topbar,
 .reise3d > .topbar::before { display: none; }
 .reise3d > .topbar > * { pointer-events: auto; }
 .reise3d > .topbar .title { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
-.reise3d > .topbar .star-counter { display: none; }
 .reise3d > .topbar > button:last-child { margin-left: auto; }
 
 /* ---------- Kopfzeile: Teile, Kapitel, Orte- und Tipp-Knopf in EINER Reihe zwischen den runden Knöpfen ---------- */
@@ -69,6 +68,8 @@ body.w3d .reise-screen.reise3d > .topbar,
   padding: 0 calc(var(--topbar-h) + 14px);
 }
 .reise3d-kopf > * { pointer-events: auto; margin: 0; max-width: 100%; }
+/* der Sternezähler sitzt hier mit in der Kopfzeile */
+.reise3d-kopf > .star-counter { flex: 0 0 auto; }
 .reise3d-knopf {
   appearance: none;
   border: 0;
@@ -348,7 +349,7 @@ body.w3d .reise-screen.reise3d > .topbar,
   .reise3d-titel .reise-ch-head h2 { font-size: 18px; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
   .reise3d-titel .reise-ch-icon { font-size: 28px; }
   .reise3d-titel .reise-ch-count { font-size: 14px; padding: 2px 7px; white-space: nowrap; }
-  .reise3d .reise-progress .reise-meter { display: none; }
+  .reise3d-kopf > .star-counter { order: 5; font-size: 16px; padding: 4px 9px; gap: 3px; }
   .reise3d-ort { width: 46px; height: 46px; font-size: 25px; }
   .reise3d .reise-part { min-height: 46px; min-width: 50px; }
   .reise3d .reise-part-icon { font-size: 24px; }
@@ -366,6 +367,13 @@ body.w3d .reise-screen.reise3d > .topbar,
   .reise3d-titel .reise-ch-count { flex: 0 0 auto; }
 }
 @media (max-width: 360px) {
+  /* Teile, Kompass, Tipps und Sterne müssen in EINE Reihe passen */
+  .reise3d-kopf { column-gap: 5px; }
+  .reise3d .reise-parts { gap: 2px; padding: 3px; }
+  .reise3d .reise-part { min-width: 46px; padding: 4px 6px; }
+  .reise3d-knopf { width: 48px; height: 48px; font-size: 24px; }
+  .reise3d .reise-tips-flo { width: 40px; height: 40px; }
+  .reise3d-kopf > .star-counter { font-size: 14px; padding: 3px 6px; }
   .reise3d-titel .reise-ch-icon { display: none; }
   .reise3d-titel .reise-ch-head .reise-ch-count .emoji { display: none; }
 }
@@ -404,8 +412,14 @@ body.w3d .overlay.reise-unten,
 .overlay.reise-unten .reise-chest-big { display: none; }
 .overlay.reise-unten .reise-story { margin: 4px 0 8px; }
 .overlay.reise-unten .reise-reward .sticker-reveal { font-size: clamp(48px, 10vmin, 76px); }
+/* der Knopf bleibt immer ganz zu sehen, auch wenn der Text darüber rollen muss */
+.overlay.reise-unten .panel .actions { position: sticky; bottom: 0; z-index: 1; margin-bottom: 0; padding: 6px 0 4px; background: linear-gradient(180deg, transparent, var(--paper) 40%); }
+/* kleine Telefone: die Karte braucht mehr als die untere Hälfte */
+@media (max-height: 700px) and (orientation: portrait) {
+  .overlay.reise-unten .panel { max-height: 86%; }
+}
 @media (max-height: 520px) and (orientation: landscape) {
-  .overlay.reise-unten .panel { max-height: 70%; }
+  .overlay.reise-unten .panel { max-height: 88%; }
 }
 /* kleines Handy quer: trotzdem eine Zeile */
 @media (max-width: 700px) and (max-height: 520px) and (orientation: landscape) {

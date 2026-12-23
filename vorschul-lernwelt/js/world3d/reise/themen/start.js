@@ -31,11 +31,17 @@
     function wahrzeichen() {
       const g = new T.Group();
       // Riesen-Federmappe: offene Schale mit Stiften, die herausschauen
-      const l = [setze(kiste(13, 6.2, 2.6, '#e8454c', 0.9), [0, 3.1, 0]), setze(kiste(13.4, 0.7, 2.9, '#ffd23f', 0.3), [0, 6.2, 0]), setze(kiste(5.5, 2.6, 0.3, '#ffd23f', 0.5), [0, 2.9, 1.4]), setze(faerbe(flach(new T.TorusGeometry(0.7, 0.2, 8, 20)), '#d0d8e8'), [6.9, 5.4, 1.2])];
-      BUNT.forEach((f, i) => l.push(setze(stift(f, 4.4 + (i % 3) * 0.9, 0.75), [-5 + i * 2, 4.6, 0], [0, 0, (i - 2.5) * -0.045])));
+      // hoch gebaut, damit das Gesicht über Tor und Schild herausschaut
+      const l = [setze(kiste(13, 9, 2.6, '#e8454c', 0.9), [0, 4.5, 0]), setze(kiste(13.4, 0.7, 2.9, '#ffd23f', 0.3), [0, 9, 0]), setze(faerbe(flach(new T.TorusGeometry(0.7, 0.2, 8, 20)), '#d0d8e8'), [6.9, 8.2, 1.2])];
+      BUNT.forEach((f, i) => l.push(setze(stift(f, 4.4 + (i % 3) * 0.9, 0.75), [-5 + i * 2, 7.4, 0], [0, 0, (i - 2.5) * -0.045])));
+      // Gesicht wie bei den Figuren: große Augen mit dunklen Pupillen und Glanzpunkt, Bäckchen, Lächeln
+      [-2.1, 2.1].forEach((x) => l.push(
+        setze(kugel(1.05, '#ffffff', 18), [x, 6.9, 1.3], [0, 0, 0], [1, 1.12, 0.4]),
+        setze(kugel(0.66, '#22182e', 16), [x * 0.95, 6.8, 1.68], [0, 0, 0], [1, 1.12, 0.35]),
+        setze(kugel(0.22, '#ffffff', 10), [x * 0.95 + 0.24, 7.1, 1.92], [0, 0, 0], [1, 1, 0.3]),
+        setze(kugel(0.55, '#ff9aa8', 12), [x * 1.9, 5.5, 1.3], [0, 0, 0], [1.2, 0.7, 0.2])));
+      l.push(rohr([[-1.9, 5.3, 1.4], [-1.1, 4.45, 1.45], [0, 4.15, 1.45], [1.1, 4.45, 1.45], [1.9, 5.3, 1.4]], 0.24, '#5a0c1c', 24, 8));
       g.add(netz(fuege(l), B.M.fern));
-      g.add(netz(fuege([setze(kugel(0.45, '#ffffff', 12), [-1.2, 3.1, 1.6], [0, 0, 0], [1, 1.2, 0.4]), setze(kugel(0.45, '#ffffff', 12), [1.2, 3.1, 1.6], [0, 0, 0], [1, 1.2, 0.4])]), B.M.fernLicht, { empfang: false }));
-      g.add(netz(fuege([setze(kugel(0.22, '#2a2a3a', 10), [-1.15, 3.05, 1.8]), setze(kugel(0.22, '#2a2a3a', 10), [1.15, 3.05, 1.8]), rohr([[-0.9, 2.1, 1.65], [0, 1.6, 1.75], [0.9, 2.1, 1.65]], 0.13, '#8a1a2a', 14, 8)]), B.M.fern));
       return g;
     }
 
@@ -55,7 +61,7 @@
 
       B.tier('junge', 13.4, -4.6, { hoehe: 2.1 });
       B.tier('maedchen', 14.8, 5.6, { hoehe: 2.1 });
-      B.tier('lehrerin', ende - 5, -4.6, { hoehe: 2.5 });
+      B.tier('maedchen', ende - 17, -5, { hoehe: 2.1 });
       B.herde('hase', s2 + 5, -6.4, 3, { hoehe: 1.0, radius: 0.7 });
       B.tier('eichhorn', s3 + 5, -5.4, { hoehe: 1.2 });
       B.tier('igel', s4 - 3, 5, { hoehe: 1.0 });

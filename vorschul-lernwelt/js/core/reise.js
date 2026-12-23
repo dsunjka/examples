@@ -830,7 +830,8 @@
     const ch = open.find((c) => c.id === opts.chapter) || (sit.current && sit.current.chapter) || open[open.length - 1];
     return ch && R3.hat(ch.id) ? ch : null;
   }
-  let zurueckZu = null; // beim Wiederholen aus der 3D-Reise: dorthin zurückkehren
+  let zurueckZu = null; // beim Wiederholen aus der 3D-Reise: { chapter, station } zum Zurückkehren
+  const FEIER_GRENZE = 12000; // ms: länger bleibt der Bildschirm für die 3D-Feier nicht gesperrt
 
   function veiledNode(ch) {
     return el('section.reise-chapter.is-veiled', {
@@ -872,11 +873,13 @@
     return el('div.reise-tips', { role: 'group', 'aria-label': 'Flos Tipps' }, head, row);
   }
 
+  const goalIcon = (jid) => (J(jid).goal === '🏰' ? '🏆' : '🎓');
+
   function finishNode(jid) {
     const n = el('div.reise-goal', {
       role: 'button', tabindex: '0', 'aria-label': 'Ziel',
       on: { click: () => { LT.sfx.play('pop'); LT.ui.animate(n, 'bump'); LT.speech.say(SAY.goal); } },
-    }, U.emoji(J(jid).goal === '🏰' ? '🏆' : '🎓', 'reise-goal-icon'));
+    }, U.emoji(goalIcon(jid), 'reise-goal-icon'));
     return n;
   }
 
@@ -899,7 +902,7 @@
           LT.sfx.play('click');
           if (id === jid) { LT.speech.say(j.part === 2 ? SAY.part2 : SAY.part1); return; }
           viewing = id;
-          R.show(Object.assign({}, opts, { journey: id, partSay: locked ? SAY.part2Locked : j.part === 2 ? SAY.part2 : SAY.part1 }));
+          R.show(Object.assign({}, opts, { journey: id, chapter: null, station: null, partSay: locked ? SAY.part2Locked : j.part === 2 ? SAY.part2 : SAY.part1 }));
         } },
       },
         U.emoji(j.icon, 'reise-part-icon'),
@@ -1024,7 +1027,8 @@
   /**
    * Reise-Bildschirm zeigen.
    * opts: { onBack (Standard: Weltkarte), journey: 'reise' | 'schule' (Standard: zuletzt gezeigter bzw. aktueller Teil),
-   *         chapter: Kapitel zeigen (Standard: das aktuelle), flat: true = flache Ansicht auch mit 3D }
+   *         chapter: Kapitel zeigen (Standard: das aktuelle), station: Schlüssel, an dem Flo bei
+   *         einem Besuch steht (Standard: die erste), flat: true = flache Ansicht auch mit 3D }
    */
   R.show = function (opts = {}) {
     const A = LT.app;
@@ -1034,6 +1038,7 @@
     const jid = J(opts.journey || viewing || R.defaultJourney()).id;
     const jr = J(jid);
     viewing = jid;
+    zurueckZu = null; // gilt nur für das Spiel, das aus dieser Anzeige heraus startet
     const back = () => (opts.onBack || A.showHome)();
     const sit = situation(jid);
     if (LT.w3d && LT.w3d.reise) LT.w3d.reise.pause();
@@ -1090,7 +1095,7 @@
           if (R3 && !opts.flat && R3.hat(ch.id)) {
             sec.querySelector('.reise-ch-head').appendChild(el('button.reise-ch-3d', {
               type: 'button', 'aria-label': ch.title + ' in 3D ansehen', title: 'In 3D ansehen',
-              on: { click: () => { LT.sfx.play('whoosh'); R.show(Object.assign({}, opts, { journey: jid, chapter: ch.id, partSay: null })); } },
+              on: { click: () => { LT.sfx.play('whoosh'); R.show(Object.assign({}, opts, { journey: jid, chapter: ch.id, station: null, partSay: null })); } },
             }, U.emoji('🏞️')));
           }
         }
@@ -1187,7 +1192,7 @@
         parts.querySelectorAll('.reise-part').forEach((b) => b.setAttribute('aria-label', J(b.dataset.journey).tab));
         kopf.appendChild(parts);
       }
-      const zeigeKapitel = (id) => R.show(Object.assign({}, opts, { journey: jid, chapter: id, partSay: null }));
+      const zeigeKapitel = (id) => R.show(Object.assign({}, opts, { journey: jid, chapter: id, station: null, partSay: null }));
       const verborgen = (e) => { LT.sfx.play('pop'); LT.ui.animate(e.currentTarget, 'shake'); LT.speech.say(SAY.veiled); };
 
       // Kapitel-Kopf; dahinter (ab zwei offenen Orten) die Leiste aller offenen Kapitel
@@ -1221,9 +1226,10 @@
         }, U.emoji(c.icon))));
         const zu = sit.chapters.find((c) => !c.unlocked);
         if (zu) leiste.appendChild(el('button.reise3d-ort.verborgen', { type: 'button', 'aria-label': 'Verborgener Ort', on: { click: verborgen } }, U.emoji('☁️')));
-        kopf.appendChild(mehr);
         lade.appendChild(leiste);
       }
+      // der Kompass ist immer da: in der Schublade liegt auch der Gesamt-Fortschritt
+      kopf.appendChild(mehr);
 
       // Fortschritt und Flos Tipps
       const pct = sit.total ? Math.round((sit.done / sit.total) * 100) : 0;
@@ -1239,6 +1245,9 @@
         tipps.querySelector('.reise-tips-flo').addEventListener('click', () => { if (tipps.classList.toggle('offen')) schublade(false); });
         kopf.appendChild(tipps);
       }
+      // Sternezähler: aus der Titelleiste in die Kopfzeile (oben ist in 3D kein Platz daneben)
+      const sterne = screen.querySelector('.topbar .star-counter');
+      if (sterne) kopf.appendChild(sterne);
       kopf.appendChild(lade);
       flaeche.addEventListener('pointerdown', () => { schublade(false); if (tipps) tipps.classList.remove('offen'); });
 
@@ -1247,7 +1256,7 @@
       const schilder = ch.stations.map((s) => {
         const b = stationNode(s, ch);
         b.classList.add('reise3d-schild');
-        b.addEventListener('click', () => { zurueckZu = s.state === 'done' ? ch.id : null; }, true);
+        b.addEventListener('click', () => { zurueckZu = s.state === 'done' ? { chapter: ch.id, station: s.key } : null; }, true);
         return ort.appendChild(b);
       });
       const truhe = ort.appendChild(chestNode(ch));
@@ -1263,6 +1272,12 @@
           style: { '--ch': naechstes.color },
           on: { click: (e) => { if (!naechstes.unlocked) { verborgen(e); return; } LT.sfx.play('whoosh'); zeigeKapitel(naechstes.id); } },
         }, U.emoji(naechstes.unlocked ? naechstes.icon : '☁️'), el('span.reise3d-tor-zeichen.emoji', { 'aria-hidden': 'true' }, naechstes.unlocked ? '➡️' : '🔒')));
+      } else {
+        // letzter Ort: hinter der Schatzkiste liegt das Ziel der Reise
+        tor = ort.appendChild(el('button.reise3d-schild.reise3d-tor.reise3d-ziel', {
+          type: 'button', 'aria-label': 'Ziel', title: 'Ziel', style: { '--ch': ch.color },
+          on: { click: (e) => { LT.sfx.play('pop'); LT.ui.animate(e.currentTarget, 'bump'); LT.speech.say(SAY.goal); } },
+        }, U.emoji(goalIcon(jid))));
       }
       const zurueck = el('button.reise3d-zurueck', { type: 'button', 'aria-label': 'Zurück zu Flo', title: 'Zurück zu Flo', hidden: true },
         el('span.reise3d-gesicht', { html: LT.ui.floSVG() }), el('span.reise3d-pfeil', { 'aria-hidden': 'true' }, '↩'));
@@ -1274,6 +1289,8 @@
         W3.pause();
         screen.classList.remove('reise3d', 'reise3d-warten');
         [flaeche, ort, laden, zurueck].forEach((n) => n.remove());
+        const leiste = screen.querySelector('.topbar');
+        if (sterne && leiste) leiste.insertBefore(sterne, replay);
         content.textContent = '';
         zeigeFlach();
       };
@@ -1281,14 +1298,17 @@
       const cur = sit.current;
       const hier = cur && cur.chapter.id === ch.id;
       const von = hopped ? ch.stations.findIndex((s) => s.key === hopped) : -1;
-      // Besuch eines anderen Ortes: Flo steht an der eben wiederholten Station bzw. bei der Kiste
-      const ziel = hier ? (cur.station === 'chest' ? 'truhe' : ch.stations.findIndex((s) => s.key === cur.station.key)) : von >= 0 ? von : 'truhe';
+      // Besuch eines anderen Ortes: Flo steht an der eben wiederholten Station, sonst an der ersten
+      // (dort sieht man Stationen); ohne gewünschten Ort (Reise geschafft) bei der Kiste
+      const besucht = Math.max(0, ch.stations.findIndex((s) => s.key === opts.station));
+      const ziel = hier ? (cur.station === 'chest' ? 'truhe' : ch.stations.findIndex((s) => s.key === cur.station.key)) : von >= 0 ? von : opts.chapter ? besucht : 'truhe';
       W3.oeffne({
         kapitel: ch,
         schilder, truhe, tor, flaeche, zurueck,
         ziel,
         von: von >= 0 && von !== ziel ? von : null,
         torOffen: !!(naechstes && naechstes.unlocked),
+        torZiel: !naechstes,
         hud: () => kopf.getBoundingClientRect().bottom,
         sperr: () => (zurueck.hidden ? [] : [zurueck.getBoundingClientRect()]),
         tippStation: (i) => schilder[i].click(),
@@ -1325,7 +1345,7 @@
       save(jid);
     }
     // anderes Kapitel angesehen (3D: Kapitel-Leiste, Tor): dessen Namen nennen, keine Einleitung
-    const besuch = opts.chapter && cur && cur.chapter.id !== opts.chapter && sit.chapters.find((c) => c.id === opts.chapter && c.unlocked);
+    const besuch = opts.chapter && !(cur && cur.chapter.id === opts.chapter) && sit.chapters.find((c) => c.id === opts.chapter && c.unlocked);
     if (besuch) {
       LT.speech.say(chapterSay(besuch));
     } else if (cur && !st.intros[cur.chapter.id]) {
@@ -1413,6 +1433,7 @@
 
   /** Tipp starten: Spiel auf der aktuellen Stufe des Kindes (keine feste Stufe). */
   R.startTip = function (t) {
+    zurueckZu = null; // ein Tipp ist keine Wiederholung: danach zum aktuellen Ort
     run = { tip: t.kind, game: t.game, journey: R.current() };
     const A = LT.app;
     if (!A || !A.startGame) return;
@@ -1493,9 +1514,9 @@
   R.onGameExit = function () {
     const jid = run && run.journey;
     run = null;
-    const chapter = zurueckZu; // Wiederholung aus der 3D-Reise: wieder an denselben Ort
+    const ort = zurueckZu; // Wiederholung aus der 3D-Reise: wieder an denselben Ort, an dieselbe Station
     zurueckZu = null;
-    R.show(Object.assign(jid ? { journey: jid } : {}, chapter ? { chapter } : null));
+    R.show(Object.assign(jid ? { journey: jid } : {}, ort));
   };
 
   function onChest(ch, chestState) {
@@ -1523,11 +1544,18 @@
     const sperre = el('div.reise3d-sperre', { 'aria-hidden': 'true' });
     screen.appendChild(sperre);
     LT.sfx.play('levelup');
-    R3.oeffneTruhe().then((gefeiert) => {
+    let vorbei = false, uhr = 0;
+    const ende = (gefeiert) => {
+      if (vorbei) return;
+      vorbei = true;
+      clearTimeout(uhr);
       sperre.remove();
       screen.classList.remove('reise3d-feier');
       if (screen.isConnected) openChest(ch, gefeiert);
-    });
+    };
+    // bleiben die Bilder aus (Grafikkontext weg) oder geht etwas schief: die Karte kommt trotzdem
+    uhr = setTimeout(() => ende(false), R3.feierGrenze || FEIER_GRENZE);
+    R3.oeffneTruhe().then(ende, () => ende(false));
   }
 
   function openChest(ch, unten) {

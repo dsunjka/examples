@@ -80,7 +80,7 @@
       // Bewohner
       [[13, -4.4], [s2, 6.2], [s3 + 3, -5], [ende - 9, 4.6]].forEach(([s, off]) => B.tier('roboter', s, off, { hoehe: 1.8, radius: 1 }));
       [[15.5, 5.0], [s2 + 5, -5.4], [s4 - 2, 5.6], [ende - 14, -4.6]].forEach(([s, off]) => B.tier('alien', s, off, { hoehe: 1.45, radius: 0.85, hop: 0.9 }));
-      [[s1 + 6, -7, 4.2], [s3 - 3, 7, 4.8], [ende - 4, -6, 4.4]].forEach(([s, off, y], i) => B.tier('komet', s, off, {
+      [[s1 + 6, -7, 4.2], [s3 - 3, 7, 4.8], [ende - 19, -6, 4.4]].forEach(([s, off, y], i) => B.tier('komet', s, off, {
         y, hoehe: 1.3, radius: 1, frei: 0.2,
         update(dt, t, b) { if (!W.reducedMotion) b.figur.position.set(Math.sin(t * 0.6 + i * 2) * 1.6, Math.sin(t * 1.4 + i) * 0.5, Math.cos(t * 0.6 + i * 2) * 0.8); },
       }));
