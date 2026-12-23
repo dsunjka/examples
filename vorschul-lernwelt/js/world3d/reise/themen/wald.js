@@ -555,7 +555,9 @@
       /* ---------- Bewohner ---------- */
       // Eule auf einem niedrigen Ast neben dem Weg (auch im Hochformat ganz im Bild)
       {
-        const p = reserviere(12.6, -2.05, 1.4);
+        // auf der Spielinsel weiter außen: dort verdeckte er sonst die zweite Station
+        const off = api.insel ? -6.2 : -2.05;
+        const p = reserviere(12.6, off, 1.4);
         const y = api.boden(p.x, p.z);
         api.add(netz(fuege([
           rohr([[-1.6, -0.2, -0.3], [-1.3, 1.1, -0.2], [-0.9, 1.7, 0]], (k) => 0.36 - 0.16 * k, '#6b442b', 8, 8),
@@ -563,7 +565,7 @@
           krone(-1.55, 2.6, -0.5, 0.85, '#1d6a48', '#8fd66a', 2, 44),
           krone(-0.8, 3.15, -0.7, 0.62, '#1d6a48', '#a8e47a', 1, 45),
         ]), laub, { schatten: true }).translateX(p.x).translateY(y).translateZ(p.z));
-        W_.tier('eule', 12.6, -2.05, { y: y + 1.66, hoehe: 1.65, dreh: 0.45, hop: 0.45, radius: 1.2, frei: 0.2 });
+        W_.tier('eule', 12.6, off, { y: y + 1.66, hoehe: 1.65, dreh: 0.45, hop: 0.45, radius: 1.2, frei: 0.2 });
       }
 
       // Eichhörnchen auf einem Baumstumpf
@@ -662,7 +664,8 @@
       api.schmetterlinge({ n: 5 });
       const strahlen = [];
       for (let s = 4, i = 0; s < ende + 20; s += 11, i++) strahlen.push({ s, off: (i % 2 ? -1 : 1) * (4.5 + rng() * 3.5), breite: 1.5 + rng() * 2.2, hoch: 13, neigung: 0.42, staerke: 0.13 });
-      api.lichtstrahlen(strahlen);
+      // jeder Strahl ist ein Zeichenaufruf: die dicht besetzte Spielinsel läge damit über dem Budget
+      if (!api.insel) api.lichtstrahlen(strahlen);
     }
 
     /* Schmuck um die Schatzkiste */

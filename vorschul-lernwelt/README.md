@@ -25,7 +25,7 @@ das Kind Wissenskarten. Für Schulkinder gibt es **drei Schul-Inseln mit 20 weit
 | **Lokaler Server** (für Offline-App/Installation) | Im Ordner `python3 -m http.server 8000` ausführen und `http://localhost:8000` öffnen. |
 | **Im Netz (z. B. GitHub Pages)** | Ordner veröffentlichen. Über HTTPS lässt sich die Lernwelt auf dem Tablet als App installieren und läuft danach offline (Service Worker). |
 
-**Offline/Service Worker:** `sw.js` holt beim Installieren alle Dateien mit `cache: 'reload'` (am HTTP-Cache vorbei, auch hinter Hosts mit `Cache-Control: max-age`, z. B. GitHub Pages) und revalidiert im Betrieb mit `no-cache`. Nach einer Änderung die Version `CACHE` in `sw.js` erhöhen (aktuell `lernwelt-v27`). Die Sprachpakete `app*` und `common*` (ca. 30 MB, beim Start gebraucht) werden nach dem Aktivieren im Hintergrund vorab gespeichert (best effort, Obergrenze 40 MB); `fill*`/`parts*` (zusammen > 60 MB) und Filme erst beim Gebrauch. Test: Suite `unit`, Prüfung „sw“ (lokaler Server mit `max-age=600`).
+**Offline/Service Worker:** `sw.js` holt beim Installieren alle Dateien mit `cache: 'reload'` (am HTTP-Cache vorbei, auch hinter Hosts mit `Cache-Control: max-age`, z. B. GitHub Pages) und revalidiert im Betrieb mit `no-cache`. Nach einer Änderung die Version `CACHE` in `sw.js` erhöhen (aktuell `lernwelt-v29`). Die Sprachpakete `app*` und `common*` (ca. 30 MB, beim Start gebraucht) werden nach dem Aktivieren im Hintergrund vorab gespeichert (best effort, Obergrenze 40 MB); `fill*`/`parts*` (zusammen > 60 MB) und Filme erst beim Gebrauch. Test: Suite `unit`, Prüfung „sw“ (lokaler Server mit `max-age=600`).
 
 **Vorlesestimme:** Flo spricht mit einer natürlichen, neuronalen Stimme. Alle Sätze der App
 wurden vorab mit [Kyutai Pocket TTS](https://github.com/kyutai-labs/pocket-tts) aufgenommen und
@@ -58,6 +58,17 @@ Der große orange Knopf auf der Weltkarte öffnet einen geschwungenen Pfad durch
   Leute), `sinnbilder.js` (Gegenstände der Stationen), `themen/<kapitel>.js` (ein Kapitel, eine
   Datei). Budget je Bild in hoher Qualität: höchstens 250 Zeichenaufrufe und 350 000 Dreiecke
   (Job `reise3d` in der Suite `3d`).
+- **Auch die Inseln sind 3D-Wanderungen:** Wer eine Insel antippt, sieht (bei laufender 3D-Welt)
+  statt des Kartenrasters eine Landschaft mit Weg; jedes Spiel ist eine Station, sein Schild ist die
+  bisherige Spielkarte (1. Tippen nennt das Spiel und Flo läuft hin, 2. Tippen startet; ✨, 👑,
+  Stufenpunkte und 🌱 wie gehabt). Alle Stationen sind frei wählbar; erreichbar per Wischen oder mit
+  den großen Pfeilen; die Punkte unten zeigen, wie viele Spiele es gibt. Nach dem Antippen bleiben
+  Kamera und Schild stehen (zweimal auf dieselbe Stelle startet). Ein Schild, das ausweichen muss,
+  hängt an einem Faden zu seinem Gegenstand. Aus dem Spiel geht es zurück zur selben Station. Ohne
+  3D (auch wenn der WebGL-Kontext verloren geht) und auf der Kino-Insel bleibt es beim
+  Kartenraster. Aufbau: `js/core/insel3d.js` (welches Thema je Insel, Schilder, Pfeile,
+  Rückfall), `css/insel3d.css`, die Engine mit `kapitel.insel` (keine Kiste, kein Tor). Test: Job
+  `inseln3d` in der Suite `3d`.
 - **Eine Station = ein Spiel auf einer festen Stufe** (optional mit Parametern, z. B. einem
   Buchstaben-Paket). Die leuchtende Station ist die nächste, gesperrte Stationen sind sichtbar,
   aber mit Schloss verschlossen. Flo steht auf dem Pfad und hüpft zur nächsten Station, sobald

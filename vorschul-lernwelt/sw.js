@@ -2,11 +2,11 @@
    Service Worker – macht die Lernwelt offline nutzbar (wenn sie über
    http(s) ausgeliefert wird, z. B. GitHub Pages). Beim Installieren wird
    index.html gelesen und alle darin verlinkten Dateien werden gespeichert
-   (dazu gehören js/world3d/** und css/theme|world3d|flo3d|fx3d|reise3d.css).
+   (dazu gehören js/world3d/** und css/theme|world3d|flo3d|fx3d|reise3d|insel3d.css).
    Alle Kopien kommen mit cache:'reload' (install) bzw. 'no-cache' (Fetch).
    three.js wird erst zur Laufzeit nachgeladen und steht darum in BASE.
    ========================================================================== */
-const CACHE = 'lernwelt-v28';
+const CACHE = 'lernwelt-v29';
 const MEDIA = 'lernwelt-media-v2'; // Erklärfilme (videos/*): erst beim ersten Ansehen gespeichert, bleibt über Versionen erhalten (neu gerenderte Filme: siehe revalidateMedia)
 const BASE = [
   './', './index.html', './manifest.webmanifest', './assets/icon.svg', './assets/icon-192.png', './assets/icon-512.png',

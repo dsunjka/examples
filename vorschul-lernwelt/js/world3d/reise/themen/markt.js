@@ -63,7 +63,8 @@
       const s1 = B.ort(0), s2 = B.ort(2), s3 = B.ort(4), s4 = B.ort(5);
       const sorten = [['#e8353c', '#ff9a1f', '#ffd21f'], ['#5fbf3a', '#8b5cf6', '#e8353c'], ['#d8943a', '#f0b45a', '#c8782a'], ['#ff6fa8', '#ffffff', '#b98bff'], ['#ffd21f', '#5fbf3a', '#ff9a1f']];
       const dach = ['#e8353c', '#2e9be8', '#3fbf4a', '#8b5cf6', '#ff9a1f'];
-      [[13, -6.4], [s1 + 2, 6.8], [s2, -7], [s2 + 4, 7.2], [s3 + 1, -6.6], [s4, 7], [s4 + 5, -7]].forEach(([s, off], i) => B.stelle(stand(dach[i % 5], sorten[i % 5]), s, off, { r: 2.2, dreh: off < 0 ? 0.65 : -0.65, skala: 1.08 }));
+      // der erste Stand: auf der Spielinsel weiter außen, seine Markise verdeckte die zweite Station
+      [api.insel ? [12.4, -9] : [13, -6.4], [s1 + 2, 6.8], [s2, -7], [s2 + 4, 7.2], [s3 + 1, -6.6], [s4, 7], [s4 + 5, -7]].forEach(([s, off], i) => B.stelle(stand(dach[i % 5], sorten[i % 5]), s, off, { r: 2.2, dreh: off < 0 ? 0.65 : -0.65, skala: 1.08 }));
       B.stelle(brunnen(), s3 + 3, 7.4, { r: 2.4 });
       const wand = ['#ffe2b8', '#cfe8ff', '#ffd4e0', '#e0f4c8', '#fff0b0'], rot = ['#a83a3a', '#5a5a8a', '#8a4a2a', '#3a7a6a', '#b8502a'];
       for (let s = 6, i = 0; s < ende + 8; s += 8.5, i++) {
