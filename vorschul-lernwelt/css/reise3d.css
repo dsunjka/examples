@@ -1,0 +1,434 @@
+/* ==========================================================================
+   Flos Reise in 3D (js/world3d/reise): Die Landschaft füllt den Bildschirm,
+   die Stationen sind schwebende Schilder, oben eine schmale Kopfleiste.
+   Ohne 3D gilt allein css/reise.css.
+   ========================================================================== */
+
+/* ---------- Ebenen: Fläche (Wischen/Antippen) < Schilder < Kopf < Titelleiste ---------- */
+body.w3d .reise-screen.reise3d,
+.reise-screen.reise3d {
+  background: transparent;
+  --st: 86px;
+  overflow: hidden;
+}
+.reise3d-feld {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  touch-action: none;
+  cursor: grab;
+  pointer-events: auto;
+}
+.reise3d-feld:active { cursor: grabbing; }
+.reise3d-schilder {
+  position: fixed;
+  inset: 0;
+  z-index: 2;
+  overflow: hidden;
+  pointer-events: none;
+}
+body.w3d .reise-screen.reise3d > .content,
+.reise-screen.reise3d > .content {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  z-index: 3;
+  overflow: visible;
+  padding: var(--bar-top, 8px) max(8px, env(safe-area-inset-right)) 0 max(8px, env(safe-area-inset-left));
+  background: none;
+  pointer-events: none;
+}
+/* Titelleiste: nur noch die beiden runden Knöpfe (zurück, nochmal hören) über der Landschaft */
+body.w3d .reise-screen.reise3d > .topbar,
+.reise-screen.reise3d > .topbar {
+  position: relative;
+  z-index: 4;
+  background: none;
+  box-shadow: none;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  pointer-events: none;
+}
+.reise3d > .topbar::before { display: none; }
+.reise3d > .topbar > * { pointer-events: auto; }
+.reise3d > .topbar .title { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.reise3d > .topbar > button:last-child { margin-left: auto; }
+
+/* ---------- Kopfzeile: Teile, Kapitel, Orte- und Tipp-Knopf in EINER Reihe zwischen den runden Knöpfen ---------- */
+.reise3d-kopf {
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: center;
+  align-content: center;
+  gap: 8px 10px;
+  min-height: var(--topbar-h);
+  padding: 0 calc(var(--topbar-h) + 14px);
+}
+.reise3d-kopf > * { pointer-events: auto; margin: 0; max-width: 100%; }
+/* der Sternezähler sitzt hier mit in der Kopfzeile */
+.reise3d-kopf > .star-counter { flex: 0 0 auto; }
+.reise3d-knopf {
+  appearance: none;
+  border: 0;
+  cursor: pointer;
+  flex: 0 0 auto;
+  width: 58px;
+  height: 58px;
+  border-radius: 50%;
+  padding: 0;
+  font-size: 30px;
+  background: linear-gradient(180deg, #fff, #eef3ff);
+  box-shadow: inset 0 0 0 3px color-mix(in srgb, var(--ch) 55%, #fff), 0 5px 0 color-mix(in srgb, var(--ch) 60%, #1d2550), 0 12px 20px -10px rgba(10, 30, 20, 0.55);
+}
+.reise3d-kopf .reise3d-knopf[aria-expanded="true"] { box-shadow: inset 0 0 0 4px var(--ch), 0 0 0 4px #ffd54a; }
+/* Schublade unter der Kopfzeile: alle Orte und der Gesamt-Fortschritt */
+.reise3d-lade {
+  position: absolute;
+  left: 8px;
+  right: 8px;
+  top: calc(100% + 6px);
+  display: none;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+  pointer-events: none;
+}
+.reise3d-lade > * { pointer-events: auto; margin: 0; max-width: 100%; }
+.reise3d-kopf.offen > .reise3d-lade { display: flex; animation: reise3d-auf 0.2s ease-out; }
+@keyframes reise3d-auf { from { opacity: 0; transform: translateY(-8px); } }
+
+.reise3d .reise-parts { display: flex; gap: 4px; padding: 4px; }
+.reise3d .reise-part { min-height: 56px; min-width: 60px; padding: 4px 10px; }
+.reise3d .reise-part-icon { font-size: 30px; }
+.reise3d .reise-part-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.reise3d .reise-part-lock { position: absolute; right: -2px; bottom: -4px; font-size: 11px; padding: 1px 4px; }
+
+.reise3d-titel {
+  border-radius: 999px;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.96), color-mix(in srgb, var(--ch-soft) 82%, #fff));
+  box-shadow: inset 0 0 0 3px color-mix(in srgb, var(--ch) 55%, #fff), 0 5px 0 color-mix(in srgb, var(--ch) 60%, #1d2550), 0 14px 24px -12px rgba(10, 30, 20, 0.55);
+  padding: 4px 14px 4px 8px;
+  min-width: 0;
+}
+.reise3d-titel .reise-ch-head { padding: 0; min-height: 52px; }
+.reise3d-titel .reise-ch-head h2 { font-size: clamp(20px, 3.4vmin, 30px); flex: 0 1 auto; }
+.reise3d-titel .reise-ch-icon { font-size: clamp(34px, 5.4vmin, 46px); }
+.reise3d-titel .reise-ch-num { width: 32px; height: 32px; font-size: 18px; }
+.reise3d-titel .reise-ch-count { font-size: 17px; padding: 3px 10px; }
+
+.reise3d-orte {
+  display: flex;
+  flex-wrap: nowrap;
+  gap: 6px;
+  padding: 5px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.82);
+  box-shadow: 0 12px 22px -12px rgba(10, 30, 20, 0.55);
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.reise3d-ort {
+  appearance: none;
+  border: 0;
+  cursor: pointer;
+  flex: 0 0 auto;
+  width: 50px;
+  height: 50px;
+  border-radius: 50%;
+  padding: 0;
+  font-size: 28px;
+  background: #fff;
+  box-shadow: inset 0 0 0 3px color-mix(in srgb, var(--ch, #9aa0bf) 45%, #fff);
+}
+.reise3d-ort.active { box-shadow: inset 0 0 0 4px var(--ch), 0 0 0 3px #ffd54a; }
+.reise3d-ort.verborgen { background: #dfe4f0; }
+.reise3d-ort.shake { animation: tile-shake 0.5s; }
+
+.reise3d .reise-progress {
+  font-size: 24px;
+  padding: 8px 14px;
+  gap: 8px;
+  min-height: 52px;
+  box-sizing: border-box;
+}
+.reise3d .reise-meter { flex: 0 0 clamp(60px, 9vw, 130px); height: 14px; }
+.reise3d .reise-progress-num { font-size: 17px; }
+
+/* Flos Tipps: eingeklappt nur der Flo-Knopf, die drei Tipps klappen darunter auf */
+.reise3d .reise-tips {
+  position: relative;
+  padding: 4px;
+  gap: 0;
+  border-radius: 999px;
+}
+.reise3d .reise-tips-flo { width: 50px; height: 50px; }
+.reise3d .reise-tips-bulb { font-size: 22px; }
+.reise3d .reise-tips-row {
+  position: absolute;
+  top: calc(100% + 12px);
+  right: 50%;
+  transform: translateX(50%);
+  display: none;
+  gap: 18px;
+  padding: 12px 18px;
+  width: max-content;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.94);
+  box-shadow: 0 12px 22px -10px rgba(10, 30, 20, 0.55);
+}
+.reise3d .reise-tips.offen .reise-tips-row { display: flex; }
+.reise3d .reise-tip { --st: 56px; margin-bottom: 0; }
+.reise3d .reise-tip-badge { width: 26px; height: 26px; font-size: 14px; left: -8px; top: -6px; }
+.reise3d .reise-tip-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); padding: 0; }
+
+/* ---------- Schilder über den Orten ----------
+   Die Engine setzt je Bild „translate“ (Bildschirmpunkt des Ortes) und --st;
+   „transform“ bleibt für die Animationen aus reise.css frei. */
+.reise3d .reise3d-schild {
+  position: absolute;
+  left: 0;
+  top: 0;
+  pointer-events: auto;
+  touch-action: none;
+  transition: opacity 0.25s;
+  -webkit-user-select: none;
+  user-select: none;
+}
+/* Stiel: zeigt nach unten auf den Ort */
+.reise3d .reise-station.reise3d-schild::before,
+.reise3d .reise-chest.reise3d-schild::before {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: calc(100% + 5px);
+  width: 22px;
+  height: calc(var(--st) * 0.3);
+  margin-left: -11px;
+  background: var(--world, var(--gold));
+  clip-path: polygon(0 0, 100% 0, 50% 100%);
+  z-index: -1;
+}
+.reise3d .reise-station.current.reise3d-schild::before,
+.reise3d .reise-chest.reise3d-schild::before { background: var(--gold); }
+.reise3d .reise-station.locked.reise3d-schild::before { background: #b7bfd6; }
+.reise3d .reise-station.locked.reise3d-schild .reise-st-icon { opacity: 0.62; }
+.reise3d .reise3d-schild.reise3d-weg { opacity: 0; pointer-events: none; animation: none; }
+/* Ladebild: Schilder weder sehen noch antippen */
+.reise3d-warten .reise3d-schild { opacity: 0 !important; pointer-events: none !important; }
+/* Ferne Stationen: kein großes Schild, nur ein kleines Schloss (bzw. Häkchen) am Podest.
+   Die Tippfläche bleibt groß (--st mindestens 64 px). */
+.reise3d .reise3d-schild.reise3d-fern {
+  background: transparent !important;
+  box-shadow: none !important;
+  animation: none;
+  filter: none;
+}
+.reise3d .reise3d-schild.reise3d-fern:not(.reise3d-weg) { opacity: 1; }
+.reise3d .reise3d-schild.reise3d-fern::before { display: none; }
+.reise3d .reise3d-schild.reise3d-fern > * { opacity: 0; }
+.reise3d .reise-station.reise3d-schild.reise3d-fern::after,
+.reise3d .reise-chest.locked.reise3d-schild.reise3d-fern::after {
+  content: '🔒';
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 26px;
+  height: 26px;
+  margin: -13px 0 0 -13px;
+  border-radius: 50%;
+  font: 15px/26px var(--emoji-font, sans-serif);
+  text-align: center;
+  background: rgba(255, 255, 255, 0.92);
+  box-shadow: 0 3px 8px rgba(10, 30, 20, 0.4);
+}
+.reise3d .reise-station.done.reise3d-schild.reise3d-fern::after { content: '✓'; background: #2f9e5f; color: #fff; font-weight: 700; }
+.reise3d .reise-station.open.reise3d-schild.reise3d-fern::after { content: none; }
+/* die nächste Station: kleines Schild mit Schloss */
+.reise3d .reise-station.reise3d-schild.reise3d-naechst { background: rgba(244, 246, 252, 0.94); }
+.reise3d .reise-station.reise3d-schild.reise3d-naechst .reise-pips { display: none; }
+
+.reise3d-tor {
+  appearance: none;
+  border: 0;
+  cursor: pointer;
+  width: var(--st);
+  height: var(--st);
+  border-radius: 50%;
+  padding: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transform: translate(-50%, -50%);
+  font-size: calc(var(--st) * 0.52);
+  background: radial-gradient(circle at 50% 30%, #fff, var(--ch-soft, #dff5ff));
+  box-shadow: 0 0 0 6px var(--ch), 0 6px 0 6px color-mix(in srgb, var(--ch) 60%, #1d2550), 0 0 22px 8px rgba(255, 250, 200, 0.6);
+}
+.reise3d-tor.zu { background: linear-gradient(180deg, #f1f3f9, #dfe4f0); box-shadow: 0 0 0 6px #cfd4e4, 0 6px 0 6px #a9b1cc; }
+.reise3d-tor-zeichen { position: absolute; right: -8px; bottom: -8px; font-size: calc(var(--st) * 0.32); }
+.reise3d-tor.shake { animation: reise-shake 0.5s; }
+
+/* ---------- zurück zu Flo ---------- */
+.reise3d-zurueck {
+  appearance: none;
+  border: 0;
+  cursor: pointer;
+  position: fixed;
+  right: max(14px, env(safe-area-inset-right));
+  bottom: max(14px, env(safe-area-inset-bottom));
+  z-index: 4;
+  width: 82px;
+  height: 82px;
+  border-radius: 50%;
+  padding: 8px;
+  background: linear-gradient(180deg, #fff, #ffe9c4);
+  box-shadow: 0 0 0 5px #ffb13b, 0 6px 0 5px #c97a12, 0 18px 24px -6px rgba(10, 30, 20, 0.6);
+  animation: reise-bob 1.6s ease-in-out infinite;
+}
+.reise3d-zurueck[hidden] { display: none; }
+.reise3d-gesicht, .reise3d-gesicht svg { display: block; width: 100%; height: 100%; overflow: visible; }
+.reise3d-pfeil {
+  position: absolute;
+  left: -8px;
+  top: -8px;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background: #2f9e5f;
+  color: #fff;
+  font: 700 24px/36px var(--font);
+  box-shadow: 0 0 0 3px #fff;
+}
+
+/* ---------- Ladebild bis zum ersten 3D-Bild ---------- */
+.reise3d-laden {
+  position: fixed;
+  inset: 0;
+  z-index: 1;
+  display: none;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 18px;
+  background: radial-gradient(120% 90% at 50% 20%, #fdf3c8 0%, #bfe6b8 45%, #5ea873 100%);
+  pointer-events: none;
+}
+.reise3d-warten .reise3d-laden { display: flex; }
+.reise3d-laden-icon { font-size: clamp(90px, 20vmin, 160px); animation: reise-bob 1.6s ease-in-out infinite; }
+.reise3d-punkte { display: flex; gap: 12px; }
+.reise3d-punkte i { width: 18px; height: 18px; border-radius: 50%; background: #fff; box-shadow: 0 3px 0 rgba(0, 0, 0, 0.12); animation: reise-bob 0.9s ease-in-out infinite; }
+.reise3d-punkte i:nth-child(2) { animation-delay: 0.15s; }
+.reise3d-punkte i:nth-child(3) { animation-delay: 0.3s; }
+
+/* In der flachen Ansicht: Kapitel als 3D-Landschaft öffnen */
+.reise-ch-3d {
+  appearance: none;
+  border: 0;
+  cursor: pointer;
+  flex: 0 0 auto;
+  width: 56px;
+  height: 56px;
+  border-radius: 50%;
+  font-size: 30px;
+  background: #fff;
+  box-shadow: inset 0 0 0 3px var(--ch), 0 4px 0 color-mix(in srgb, var(--ch) 60%, #1d2550);
+}
+
+/* ---------- Schmale und flache Bildschirme ---------- */
+@media (max-width: 700px) {
+  /* Kapitelname zwischen den runden Knöpfen, darunter Teile, Orte, Tipps */
+  .reise3d-kopf { padding: 0; row-gap: 8px; }
+  .reise3d-titel { order: 1; flex: 1 1 calc(100% - 2 * var(--topbar-h) - 12px); margin: 0 calc(var(--topbar-h) + 6px); min-height: var(--topbar-h); display: flex; align-items: center; justify-content: center; }
+  .reise3d .reise-parts { order: 2; }
+  .reise3d-knopf { order: 3; }
+  .reise3d .reise-tips { order: 4; }
+  .reise3d-titel .reise-ch-num { display: none; }
+  .reise3d-titel .reise-ch-head { gap: 6px; min-width: 0; }
+  .reise3d-titel .reise-ch-head h2 { font-size: 18px; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+  .reise3d-titel .reise-ch-icon { font-size: 28px; }
+  .reise3d-titel .reise-ch-count { font-size: 14px; padding: 2px 7px; white-space: nowrap; }
+  .reise3d-kopf > .star-counter { order: 5; font-size: 16px; padding: 4px 9px; gap: 3px; }
+  .reise3d-ort { width: 46px; height: 46px; font-size: 25px; }
+  .reise3d .reise-part { min-height: 46px; min-width: 50px; }
+  .reise3d .reise-part-icon { font-size: 24px; }
+  .reise3d-knopf { width: 52px; height: 52px; font-size: 26px; }
+  .reise3d .reise-tips-flo { width: 44px; height: 44px; }
+  /* die Tipps hängen am rechten Rand fest, damit die Reihe nicht aus dem Bild läuft */
+  .reise3d .reise-tips { position: static; }
+  .reise3d .reise-tips-row { left: 50%; right: auto; transform: translateX(-50%); }
+  .reise3d-zurueck { width: 72px; height: 72px; }
+}
+/* Hochformat am Handy: lange Kapitelnamen zweizeilig statt abgeschnitten */
+@media (max-width: 440px) {
+  .reise3d-titel .reise-ch-head h2 { font-size: 16px; line-height: 1.05; white-space: normal; hyphens: auto; -webkit-hyphens: auto; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; text-align: center; }
+  .reise3d-titel .reise-ch-icon { font-size: 24px; }
+  .reise3d-titel .reise-ch-count { flex: 0 0 auto; }
+}
+@media (max-width: 360px) {
+  /* Teile, Kompass, Tipps und Sterne müssen in EINE Reihe passen */
+  .reise3d-kopf { column-gap: 5px; }
+  .reise3d .reise-parts { gap: 2px; padding: 3px; }
+  .reise3d .reise-part { min-width: 46px; padding: 4px 6px; }
+  .reise3d-knopf { width: 48px; height: 48px; font-size: 24px; }
+  .reise3d .reise-tips-flo { width: 40px; height: 40px; }
+  .reise3d-kopf > .star-counter { font-size: 14px; padding: 3px 6px; }
+  .reise3d-titel .reise-ch-icon { display: none; }
+  .reise3d-titel .reise-ch-head .reise-ch-count .emoji { display: none; }
+}
+@media (max-height: 520px) and (orientation: landscape) {
+  .reise3d-kopf { gap: 6px 8px; }
+  .reise3d .reise-part { min-height: 46px; min-width: 50px; }
+  .reise3d .reise-part-icon { font-size: 24px; }
+  .reise3d-titel { padding: 2px 10px 2px 6px; }
+  .reise3d-titel .reise-ch-head { min-height: 46px; gap: 7px; }
+  .reise3d-titel .reise-ch-head h2 { font-size: 19px; }
+  .reise3d-titel .reise-ch-num { display: none; }
+  .reise3d-titel .reise-ch-icon { font-size: 30px; }
+  .reise3d-knopf { width: 50px; height: 50px; font-size: 25px; }
+  .reise3d .reise-progress { min-height: 46px; padding: 5px 12px; font-size: 20px; }
+  .reise3d .reise-tips-flo { width: 42px; height: 42px; }
+  .reise3d .reise-tip { --st: 46px; }
+  .reise3d .reise-tip-badge { width: 22px; height: 22px; font-size: 12px; }
+  .reise3d-ort { width: 46px; height: 46px; font-size: 24px; }
+  .reise3d-zurueck { width: 68px; height: 68px; }
+}
+
+/* ---------- Karten nach der 3D-Ansicht (Schatzkiste, neuer Ort): unten, die Landschaft bleibt sichtbar ---------- */
+body.w3d .overlay.reise-unten,
+.overlay.reise-unten {
+  align-items: flex-end;
+  justify-content: center;
+  background: linear-gradient(180deg, rgba(10, 20, 50, 0) 40%, rgba(10, 20, 50, 0.45));
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  padding-bottom: max(10px, env(safe-area-inset-bottom));
+}
+.overlay.reise-unten .panel { max-height: 58%; overflow-y: auto; width: min(640px, calc(100% - 20px)); padding-top: 12px; padding-bottom: 14px; }
+.overlay.reise-unten .panel h2 { margin: 0 0 4px; font-size: clamp(22px, 4vmin, 32px); }
+.overlay.reise-unten .reise-intro-place,
+.overlay.reise-unten .reise-intro-deco,
+.overlay.reise-unten .reise-chest-big { display: none; }
+.overlay.reise-unten .reise-story { margin: 4px 0 8px; }
+.overlay.reise-unten .reise-reward .sticker-reveal { font-size: clamp(48px, 10vmin, 76px); }
+/* der Knopf bleibt immer ganz zu sehen, auch wenn der Text darüber rollen muss */
+.overlay.reise-unten .panel .actions { position: sticky; bottom: 0; z-index: 1; margin-bottom: 0; padding: 6px 0 4px; background: linear-gradient(180deg, transparent, var(--paper) 40%); }
+/* kleine Telefone: die Karte braucht mehr als die untere Hälfte */
+@media (max-height: 700px) and (orientation: portrait) {
+  .overlay.reise-unten .panel { max-height: 86%; }
+}
+@media (max-height: 520px) and (orientation: landscape) {
+  .overlay.reise-unten .panel { max-height: 88%; }
+}
+/* kleines Handy quer: trotzdem eine Zeile */
+@media (max-width: 700px) and (max-height: 520px) and (orientation: landscape) {
+  .reise3d-kopf { padding: 0 calc(var(--topbar-h) + 4px); gap: 4px 6px; }
+  .reise3d-titel { flex: 0 1 auto; margin: 0; min-width: 0; }
+  .reise3d-titel .reise-ch-head h2 { font-size: 16px; }
+  .reise3d-titel .reise-ch-icon { font-size: 24px; }
+}
+/* während der Feier in 3D: nichts antippbar außer der Fläche */
+.reise3d-feier .reise3d-kopf,
+.reise3d-feier > .topbar { visibility: hidden; }
+.reise3d-sperre { position: fixed; inset: 0; z-index: 6; pointer-events: auto; }

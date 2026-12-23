@@ -638,6 +638,7 @@
         look: { yaw: 0, pitch: 0, ty: 0, tp: 0 },
         wander: { t: 0, yaw: 0, pitch: 0 },
         facingYaw: 0, facingTarget: 0,
+        walk: 0, walkK: 0, walkPh: 0,
         freeze: null,
         sleepOn: false, sleep: 0, // Nickerchen (Tageslimit): Augen zu, Kopf sinkt, ruhiger Atem
       };
@@ -796,8 +797,29 @@
         /* Beine: im Sprung anziehen */
         legs[0].rotation.x = legs[1].rotation.x = -0.6 * legTuck;
 
+        /* Laufen (setWalk, 3D-Reise): Beine im Wechsel, Arme schwingen mit,
+           Körper wippt und wiegt, Schwanz und Ohren federn */
+        let tzGang = 0, txGang = 0;
+        st.walkK = damp(st.walkK, st.walk, 10, dt);
+        if (st.walkK > 0.002) {
+          const k = st.walkK;
+          st.walkPh += dt * 11.5;
+          const sw = Math.sin(st.walkPh);
+          legs[0].rotation.x += sw * 0.85 * k;
+          legs[1].rotation.x -= sw * 0.85 * k;
+          arms[0].rotation.x -= sw * 0.55 * k;
+          arms[1].rotation.x += sw * 0.55 * k;
+          jumpY += Math.abs(Math.cos(st.walkPh)) * 0.12 * k;
+          tzGang = sw * 0.075 * k;
+          txGang = 0.13 * k;
+          hx -= 0.08 * k;
+          hz -= sw * 0.05 * k;
+          for (let i = 0; i < 2; i++) ears[i].rotation.x += Math.abs(Math.sin(st.walkPh)) * 0.18 * k - 0.12 * k;
+          for (let i = 0; i < tail.bones.length; i++) tail.bones[i].rotation.y += Math.sin(st.walkPh - i * 0.7) * 0.14 * k;
+        }
+
         /* zusammensetzen */
-        torso.rotation.set(tx, 0, tz);
+        torso.rotation.set(tx + txGang, 0, tz + tzGang);
         headPivot.rotation.set(hx, hy, hz);
         head.position.y = 0.37 + hyPos;
         hop.position.y = jumpY;
@@ -820,6 +842,8 @@
         /** Blickziel relativ zum Körper (Bogenmaß): yaw + = nach rechts im Bild, pitch + = nach unten */
         lookAt(yaw, pitch) { st.look.ty = yaw; st.look.tp = pitch; },
         setTalking(on) { st.talking = !!on; },
+        /** 0 = steht, 1 = läuft (Gangbild; Fortbewegung macht der Aufrufer) */
+        setWalk(k) { st.walk = clamp(k || 0, 0, 1); },
         setSleep(on) { st.sleepOn = !!on; },
         headWorld(out) { return head.getWorldPosition(out); },
       };
@@ -1074,6 +1098,8 @@
       mascot: null,
       world,
       worldLite,
+      /** eigene Flo-Figur für andere Szenen (3D-Reise): { root, state, height, play, update, setWalk … } */
+      figur: (opts) => createFox(opts),
       /** Diagnose: welche Fassung des Welt-Flo gerade zu sehen ist und wie groß (px) */
       lod: () => ({ lite: LOD.lite, px: Math.round(LOD.px) }),
       cheer() { if (MS.fox) MS.fox.play('cheer'); if (inWorldPlace()) foxes.forEach((f) => f.play('cheer')); kick(); },
