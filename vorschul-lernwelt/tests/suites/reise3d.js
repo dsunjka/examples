@@ -283,3 +283,347 @@ module.exports = async function reise3d(env) {
   await ctx.close();
   return out;
 };
+
+/* ------------------------------------------------------------------ Spielinseln */
+/**
+ * Spielinseln als 3D-Wanderung (js/core/insel3d.js), beide Lernstufen: jede Insel erscheint in 3D
+ * ohne Kartenraster, bleibt im Budget, jede Station ist über die Pfeile erreichbar und startet nach
+ * zweimal Tippen ihr Spiel – auch von weiter weg, zweimal auf dieselbe Stelle; zurück steht Flo
+ * dort. Der 👆 kommt erst, wenn das Schild zu sehen ist. Ohne 3D (auch: WebGL-Kontext weg) gilt
+ * das Kartenraster.
+ */
+module.exports.inseln = async function inseln3d(env) {
+  const out = [];
+  const add = (name, ok, reason) => out.push(res('3D-Inseln: ' + name, ok, reason));
+  const URL = '/index.html?test&3d=1&preview=1';
+  const oeffneSeite = async (page, url = URL) => {
+    await page.goto(env.url(url), Object.assign({ waitUntil: 'domcontentloaded' }, SLOW));
+    await page.waitForFunction(() => window.LT && LT.app && LT.w3d && document.querySelector('#app').children.length, null, SLOW);
+    await page.evaluate(() => {
+      // mitschreiben, was Flo sagt
+      window.__gesagt = [];
+      const say = LT.speech.say;
+      LT.speech.say = function (t) { window.__gesagt.push(t); return say.apply(this, arguments); };
+    });
+    return page;
+  };
+  const bereit = (page, id) => page.waitForFunction((id) => {
+    const d = LT.w3d.reise.debug();
+    return d.bereit && d.kapitel === 'insel-' + id && !document.querySelector('.reise3d-warten') && !!d.stationen;
+  }, id, SLOW);
+  const bilder = (page, n) => page.evaluate((n) => new Promise((res) => {
+    const W = LT.w3d, f = W.stats.frames, t0 = performance.now();
+    (function p() { if (W.stats.frames >= f + n || performance.now() - t0 > 60000) res(); else setTimeout(p, 30); })();
+  }), n);
+  const zeige = (page, id) => page.evaluate((id) => {
+    document.querySelectorAll('.overlay').forEach((o) => o.remove());
+    LT.app.showHome();
+    LT.app.showArea(id);
+  }, id);
+  /** Wartet, bis die Kamera an Station i steht und deren Schild zu sehen ist */
+  const anStation = (page, i) => page.waitForFunction((i) => {
+    const s = LT.w3d.reise.szene(), d = LT.w3d.reise.debug();
+    return !!(d.stationen && d.stationen[i].bild) && Math.abs(d.sicht - (s.stationen[i].s + 0.7)) < 0.6 && !d.flo.laeuft;
+  }, i, SLOW).then(() => true, () => false);
+  /** echtes Tippen auf das Schild (nur, wenn dort nichts davor liegt) */
+  const tippe = async (page, id) => {
+    const p = await page.evaluate((id) => {
+      const k = document.querySelector(`.insel3d-schild[data-game="${id}"] .game-card`);
+      const r = k && k.getBoundingClientRect();
+      if (!r) return null;
+      const x = r.left + r.width / 2, y = r.top + r.height / 2, da = document.elementFromPoint(x, y);
+      return { x, y, frei: k.contains(da), davor: da ? da.className || da.tagName : '' };
+    }, id);
+    if (p && p.frei) await page.mouse.click(p.x, p.y);
+    return p;
+  };
+
+  const page = await env.newPage({ viewport: { width: 390, height: 750 } });
+  const fehler = [];
+  page.on('pageerror', (e) => fehler.push(e.message));
+  page.on('console', (m) => { if (m.type() === 'warning' && /3D-Reise|Reise:/.test(m.text())) fehler.push(m.text()); });
+  await oeffneSeite(page);
+  await page.evaluate(() => LT.w3d.start());
+
+  const gesehen = new Set(), ohne = [], raster = [], zuViel = [], fehlt = [], falsch = [], zurueck = [], kopf = [], geschenk = [], schief = [];
+  const jede = []; // [{ stufe, id }] für das Budget im großen Bild
+  let max = [0, 0], spieleZahl = 0;
+  for (const stufe of ['vorschule', 'klasse4']) {
+    const inseln = await page.evaluate((stufe) => {
+      LT.progress.settings().stage = stufe;
+      return LT.areas.filter((a) => a.id !== 'kino' && LT.areaShown(a.id)).map((a) => ({ id: a.id, spiele: LT.shownGamesOfArea(a.id).map((g) => g.id) }));
+    }, stufe);
+    for (const { id, spiele } of inseln) {
+      // Inseln, die es in beiden Stufen mit denselben Spielen gibt, nur einmal
+      const schluessel = id + ':' + spiele.join(',');
+      if (gesehen.has(schluessel)) continue;
+      gesehen.add(schluessel);
+      jede.push({ stufe, id });
+      await zeige(page, id);
+      if (!(await bereit(page, id).then(() => true, () => false))) { ohne.push(id); continue; }
+      const da = await page.evaluate(() => {
+        const d = LT.w3d.reise.debug(), s = document.querySelector('.area-screen');
+        return {
+          keys: d.stationen.map((x) => x.key).sort().join(), schilder: s.querySelectorAll('.insel3d-schild .game-card').length,
+          raster: s.querySelectorAll('.grid').length, kiste: d.truhe, tor: d.tor,
+          maskottchen: !LT.ui.mascot().classList.contains('hidden'),
+          knoepfe: ['.topbar [aria-label="Zurück"]', '.topbar .title', '.topbar .star-counter'].filter((q) => !s.querySelector(q)),
+          buch: !!s.querySelector('.area-book-row .btn'),
+        };
+      });
+      if (da.keys !== spiele.slice().sort().join() || da.schilder !== spiele.length) fehlt.push(`${id}: ${da.keys} statt ${spiele}`);
+      if (da.raster || da.kiste !== null || da.tor || da.maskottchen) raster.push(`${id} ${JSON.stringify(da)}`);
+      if (da.knoepfe.length || da.buch !== (id === 'wissen')) kopf.push(`${id} ${JSON.stringify(da)}`);
+      // jede Station trägt ihren eigenen Gegenstand, nicht das Ersatzbild (Geschenk)
+      const ersatz = await page.evaluate(() => {
+        const bekannt = LT.w3d.reise.szene().zeichen;
+        return LT.w3d.reise.szene().stationen.filter((o) => !bekannt.includes(o.info.icon)).map((o) => o.info.game);
+      });
+      if (ersatz.length) geschenk.push(id + ': ' + ersatz);
+      // Budget: am Anfang und in der Wegmitte
+      for (const sicht of [null, 9 + Math.floor(spiele.length / 2) * 9.6]) {
+        await page.evaluate((sicht) => LT.w3d.reise.einfrieren({ t: 6, qualitaet: 'high', sicht }), sicht);
+        await bilder(page, 1);
+        const d = await page.evaluate(() => LT.w3d.reise.debug());
+        max = [Math.max(max[0], d.calls), Math.max(max[1], d.triangles)];
+        if (d.calls > 250 || d.triangles > 350000) zuViel.push(`${id} ${d.calls}/${d.triangles}`);
+        await page.evaluate(() => LT.w3d.reise.einfrieren(null));
+      }
+      // jede Station: mit den Pfeilen hin, zweimal tippen, zurück
+      const ids = await page.evaluate(() => LT.w3d.reise.debug().stationen.map((x) => x.key));
+      for (let i = 0; i < ids.length; i++) {
+        spieleZahl++;
+        await page.evaluate((i) => {
+          const R = LT.w3d.reise;
+          for (let n = 0; n < 40 && R.fokus() !== i; n++) document.querySelector(R.fokus() < i ? '.insel3d-pfeil.is-weiter' : '.insel3d-pfeil.is-zurueck').click();
+        }, i);
+        if (!(await anStation(page, i))) {
+          const lage = await page.evaluate((i) => { const d = LT.w3d.reise.debug(); return { sicht: d.sicht, soll: LT.w3d.reise.szene().stationen[i].s + 0.7, fokus: LT.w3d.reise.fokus(), schild: !!d.stationen[i].bild, flo: d.flo, screen: LT.app.screen }; }, i);
+          fehlt.push(`${id}/${ids[i]}: nicht erreichbar ${JSON.stringify(lage)}`);
+          continue;
+        }
+        await bilder(page, 2);
+        // Flos Schild hängt über seinem Gegenstand (kein vom Weg her gemerkter Ausweichplatz)
+        if (await page.evaluate((id) => document.querySelector(`.insel3d-schild[data-game="${id}"]`).classList.contains('insel-versetzt'), ids[i])) schief.push(`${id}/${ids[i]}`);
+        const eins = await tippe(page, ids[i]);
+        const scharf = await page.evaluate(() => ({ screen: LT.app.screen, armed: [...document.querySelectorAll('.insel3d-schild .is-armed')].map((k) => k.parentElement.dataset.game).join() }));
+        if (!eins || !eins.frei || scharf.screen !== 'area' || scharf.armed !== ids[i]) { falsch.push(`${id}/${ids[i]} 1. Tippen: ${JSON.stringify([eins, scharf])}`); continue; }
+        await anStation(page, i);
+        await bilder(page, 2);
+        const zwei = await tippe(page, ids[i]);
+        const spiel = await page.evaluate(() => ({ screen: LT.app.screen, game: LT.engine.current && LT.engine.current.id }));
+        if (spiel.screen !== 'game' || spiel.game !== ids[i]) { falsch.push(`${id}/${ids[i]} 2. Tippen: ${JSON.stringify([zwei, spiel])}`); if (spiel.screen !== 'game') continue; }
+        await page.evaluate(() => { document.querySelectorAll('.overlay').forEach((o) => o.remove()); window.__gesagt.length = 0; document.querySelector('.topbar [aria-label="Zurück"]').click(); });
+        const wieder = await bereit(page, id).then(() => true, () => false);
+        const stand = wieder && await page.evaluate((i) => Math.abs(LT.w3d.reise.debug().flo.s - (LT.w3d.reise.szene().stationen[i].s - 0.9)) < 0.1, i);
+        if (!stand) zurueck.push(`${id}/${ids[i]}`);
+      }
+    }
+  }
+  add(`jede Insel beider Lernstufen erscheint in 3D (${gesehen.size})`, !ohne.length && gesehen.size >= 15, 'ohne 3D: ' + ohne.join(', '));
+  add('je Spiel eine Station mit seiner Karte als Schild', !fehlt.length, fehlt.slice(0, 5).join(' | '));
+  add('jedes Spiel hat seinen eigenen Gegenstand am Weg', !geschenk.length, geschenk.join(' | '));
+  add('kein Kartenraster, keine Kiste, kein Tor, Flo nur in der Szene', !raster.length, raster.slice(0, 3).join(' | '));
+  add('Kopfzeile: Zurück, Inselname, Sterne; Forscherbuch nur auf der Forscherinsel', !kopf.length, kopf.slice(0, 3).join(' | '));
+  add(`Budget je Insel (höchstens ${max[0]} von 250 Draw-Calls, ${max[1]} von 350000 Dreiecken)`, !zuViel.length, zuViel.join(', '));
+  add(`alle ${spieleZahl} Stationen: 1. Tippen stellt vor, 2. startet das richtige Spiel`, !falsch.length, falsch.slice(0, 4).join(' | '));
+  add('zurück aus dem Spiel: Flo steht an der gespielten Station', !zurueck.length, zurueck.slice(0, 5).join(', '));
+  add('Flos Schild steht über seinem Gegenstand', !schief.length, schief.slice(0, 8).join(', '));
+
+  /* Zweimal auf dieselbe Stelle: das angetippte Schild läuft nicht davon, auch wenn Flo losgeht */
+  const davon = [];
+  let doppelt = 0;
+  for (const id of ['zahlen', 'sprache', 'mathe1']) {
+    await page.evaluate(() => { LT.progress.settings().stage = 'vorschule'; });
+    // Flo wieder an den Anfang: von dort sind mehrere Schilder abseits zu sehen
+    const frisch = async () => {
+      await page.evaluate((id) => { LT.app.showHome(); LT.insel3d.merke(id, LT.shownGamesOfArea(id)[0].id); }, id);
+      await zeige(page, id);
+      await bereit(page, id);
+      await bilder(page, 4);
+    };
+    await frisch();
+    const andere = await page.evaluate(() => [...document.querySelectorAll('.insel3d-schild:not(.reise3d-weg):not(.insel-hier)')].map((h) => h.dataset.game));
+    for (const g of andere) {
+      await frisch();
+      const eins = await tippe(page, g);
+      if (!eins || !eins.frei) continue;
+      doppelt++;
+      await page.waitForFunction(() => !LT.w3d.reise.debug().flo.laeuft, null, SLOW);
+      await bilder(page, 6);
+      await page.mouse.click(eins.x, eins.y);
+      const spiel = await page.waitForFunction((g) => LT.app.screen === 'game' && LT.engine.current && LT.engine.current.id === g, g, { timeout: 5000 }).then(() => true, () => false);
+      if (!spiel) davon.push(`${id}/${g} bei ${Math.round(eins.x)},${Math.round(eins.y)}`);
+    }
+  }
+  add(`zweimal auf dieselbe Stelle startet das Spiel (${doppelt} Schilder abseits von Flo)`, !davon.length && doppelt >= 6, davon.join(', '));
+
+  /* Flos Station ist golden gerahmt, das kleine Schild (nur Symbol) rund */
+  await zeige(page, 'zahlen');
+  await bereit(page, 'zahlen');
+  await bilder(page, 2);
+  const stil = await page.evaluate(() => {
+    const hier = document.querySelector('.insel3d-schild.insel-hier');
+    const gold = getComputedStyle(hier.querySelector('.game-card')).boxShadow;
+    const klein = document.querySelector('.insel3d-schild:not(.insel-hier)');
+    const war = klein.classList.contains('insel-klein');
+    klein.classList.add('insel-klein');
+    const c = getComputedStyle(klein.querySelector('.game-card')), rund = c.borderTopLeftRadius + ' ' + c.paddingTop;
+    klein.classList.toggle('insel-klein', war);
+    return { gold, rund };
+  });
+  add('Flos Schild golden gerahmt, Symbolschild rund', stil.gold.includes('rgb(255, 197, 51)') && stil.rund === '50% 0px', JSON.stringify(stil));
+  add('keine Fehler', !fehler.length, fehler.slice(0, 4).join(' | '));
+
+  /* Forscherbuch, Inselname, Flo, Kino, Wechsel zwischen Inseln */
+  await page.evaluate(() => { LT.progress.settings().stage = 'vorschule'; });
+  await zeige(page, 'wissen');
+  await bereit(page, 'wissen');
+  const sagt = await page.evaluate(() => {
+    const G = window.__gesagt, o = {};
+    G.length = 0; document.querySelector('.topbar .title').click(); o.titel = G.join(' ');
+    G.length = 0; LT.w3d.reise.szene().klicks.forEach((k) => { if (k.objekt === LT.w3d.reise.szene().flo.figur.root) k.fn(); }); o.flo = G.join(' ');
+    o.name = LT.areaById('wissen').title; o.hallo = LT.areaById('wissen').hello;
+    return o;
+  });
+  add('Inselname und Flo antippen: Flo sagt, wo man ist', sagt.titel.includes(sagt.name) && sagt.flo.includes(sagt.hallo), JSON.stringify(sagt));
+  // hin und her: nach derselben Insel liegen wieder gleich viele Geometrien im Speicher
+  const speicher = async (id) => {
+    await zeige(page, id);
+    await bereit(page, id);
+    await page.evaluate(() => LT.w3d.reise.einfrieren({ t: 6, qualitaet: 'high' }));
+    await bilder(page, 3);
+    const n = await page.evaluate(() => LT.w3d.renderer.info.memory.geometries);
+    await page.evaluate(() => LT.w3d.reise.einfrieren(null));
+    return n;
+  };
+  const wechsel = [];
+  for (const id of ['wissen', 'formen', 'wissen', 'formen', 'wissen']) wechsel.push(await speicher(id));
+  add('andere Insel: alte Szene entsorgt', wechsel[4] <= wechsel[2] + 3 && wechsel[3] <= wechsel[1] + 3, 'Geometrien wissen/formen im Wechsel: ' + wechsel.join(', '));
+  await page.evaluate(() => LT.app.showHome());
+  const frei = await page.evaluate(() => ({ szene: !!LT.w3d.reise.szene(), maskottchen: !LT.ui.mascot().classList.contains('hidden') }));
+  add('Weltkarte: Inselszene freigegeben, Flo wieder in der Ecke', !frei.szene && frei.maskottchen, JSON.stringify(frei));
+  await zeige(page, 'kino');
+  const kino = await page.evaluate(() => ({ insel3d: !!document.querySelector('.insel3d'), filme: document.querySelectorAll('.area-screen .kino-ticket').length, hero: !!document.querySelector('.area-hero') }));
+  add('Kino-Insel bleibt, wie sie ist', !kino.insel3d && kino.filme > 0 && kino.hero, JSON.stringify(kino));
+
+  /* Budget im großen Querformat: dort ist am meisten im Bild */
+  await page.setViewportSize({ width: 1180, height: 820 });
+  let gross = { calls: 0, triangles: 0, wo: '' };
+  const teuer = [];
+  for (const { stufe, id } of jede) {
+    await page.evaluate((stufe) => { LT.progress.settings().stage = stufe; }, stufe);
+    await zeige(page, id);
+    await bereit(page, id);
+    for (const sicht of [5.5, 17, 34, 52]) {
+      await page.evaluate((sicht) => LT.w3d.reise.einfrieren({ t: 6, qualitaet: 'high', sicht }), sicht);
+      await bilder(page, 1);
+      const d = await page.evaluate(() => LT.w3d.reise.debug());
+      if (d.calls > gross.calls) gross = { calls: d.calls, triangles: Math.max(gross.triangles, d.triangles), wo: id };
+      gross.triangles = Math.max(gross.triangles, d.triangles);
+      if (d.calls > 250 || d.triangles > 350000) teuer.push(`${id}@${sicht} ${d.calls}/${d.triangles}`);
+      await page.evaluate(() => LT.w3d.reise.einfrieren(null));
+    }
+  }
+  add(`Budget 1180×820 (höchstens ${gross.calls} von 250 Draw-Calls [${gross.wo}], ${gross.triangles} von 350000 Dreiecken)`, !teuer.length, teuer.join(', '));
+  await page.close();
+
+  /* 👆 auf das neue Spiel: erst, wenn Flo dort ist und das Schild zu sehen (echtes Freischalten) */
+  {
+    const ctx = await env.newContext({ viewport: { width: 390, height: 750 } });
+    const p = await ctx.newPage();
+    await oeffneSeite(p, URL + '&unlock=real');
+    await p.evaluate(() => LT.w3d.start());
+    const neu = await p.evaluate(() => {
+      LT.config.test = false; // Flo läuft wirklich
+      LT.unlock.ensure();
+      const P = LT.progress.profile, ids = LT.shownGamesOfArea('zahlen').map((g) => g.id);
+      P.unlocked.islands.zahlen = Date.now();
+      ids.forEach((id) => { P.unlocked.games[id] = Date.now(); });
+      ids.slice(0, -1).forEach((id) => LT.unlock.markSeen('game', id));
+      P.unlockQueue = [];
+      LT.insel3d.merke('zahlen', ids[0]);
+      // Augenblick festhalten, in dem der Finger erscheint
+      window.__hand = null;
+      new MutationObserver((_, mo) => {
+        const h = document.querySelector('.tap-hint');
+        if (!h) return;
+        mo.disconnect();
+        const c = document.querySelector(`.insel3d-schild[data-game="${ids[ids.length - 1]}"]`), r = c.getBoundingClientRect();
+        const x = parseFloat(h.style.left), y = parseFloat(h.style.top);
+        window.__hand = { x, y, zu: !c.classList.contains('reise3d-weg'), drauf: x >= r.left && x <= r.right && y >= r.top && y <= r.bottom };
+      }).observe(document.body, { childList: true });
+      LT.app.showArea('zahlen');
+      return ids[ids.length - 1];
+    });
+    await p.waitForFunction(() => !!window.__hand, null, SLOW).catch(() => {});
+    const hand = await p.evaluate(() => window.__hand);
+    add('👆 zeigt erst auf das sichtbare Schild des neuen Spiels', !!hand && hand.zu && hand.drauf, neu + ' ' + JSON.stringify(hand));
+    await ctx.close();
+  }
+
+  /* WebGL-Kontext geht auf der offenen Insel verloren und kommt nicht wieder → Karten */
+  {
+    const ctx = await env.newContext({ viewport: { width: 390, height: 750 } });
+    const p = await ctx.newPage();
+    await oeffneSeite(p);
+    await p.evaluate(() => LT.w3d.start());
+    await zeige(p, 'zahlen');
+    await bereit(p, 'zahlen');
+    await p.evaluate(() => LT.w3d.renderer.getContext().getExtension('WEBGL_lose_context').loseContext());
+    const da = await p.waitForSelector('.area-screen:not(.insel3d) .grid > .game-card', { timeout: 20000 }).then(() => true, () => false);
+    const r = await p.evaluate(() => {
+      const s = document.querySelector('.area-screen');
+      return { karten: s.querySelectorAll('.grid > .game-card').length, soll: LT.shownGamesOfArea('zahlen').length, reste: s.querySelectorAll('.insel3d-schilder, .insel3d-pfeile, .insel3d-punkte, .reise3d-feld').length };
+    });
+    add('WebGL-Kontext weg → Kartenraster', da && r.karten === r.soll && !r.reste, JSON.stringify(r));
+    await ctx.close();
+  }
+
+  /* Rückfall: Fehler im Thema, hängendes Laden, 3D in den Einstellungen aus, ohne 3D */
+  const karten = (p) => p.evaluate(() => {
+    const s = document.querySelector('.area-screen'), k = [...s.querySelectorAll('.grid > .game-card')];
+    return {
+      n: k.length, soll: LT.shownGamesOfArea('zahlen').length,
+      reste: s.querySelectorAll('.insel3d-schilder, .insel3d-pfeile, .reise3d-feld, .reise3d-laden, .reise3d-zurueck').length + (s.matches('.insel3d, .reise3d-warten') ? 1 : 0),
+      maskottchen: !LT.ui.mascot().classList.contains('hidden'),
+      hallo: window.__gesagt.filter((t) => t.includes(LT.areaById('zahlen').hello)).length,
+      sichtbar: k.length ? k[0].getBoundingClientRect().height > 40 : false,
+    };
+  });
+  const flach = (r) => r.n === r.soll && r.n > 0 && !r.reste && r.maskottchen && r.hallo === 1 && r.sichtbar;
+  const rasterDa = (p) => p.waitForSelector('.area-screen:not(.insel3d) .grid > .game-card', SLOW).then(() => true, () => false);
+  for (const [name, datei, stoeren] of [
+    ['Fehler im Thema', 'hof', null],
+    ['hängendes Laden', null, () => { LT.w3d.reise.ladeGrenze = 700; LT.w3d.ready = new Promise(() => {}); }],
+    ['3D-Welt in den Einstellungen aus', null, () => { LT.progress.settings().graphics = 'off'; LT.w3d.enabled = false; }],
+  ]) {
+    const ctx = await env.newContext({ viewport: { width: 390, height: 750 } });
+    const p = await ctx.newPage(); // eigener Kontext: eine Warnung in der Konsole ist hier gewollt
+    if (datei) {
+      await p.route(`**/reise/themen/${datei}.js`, (r) => r.fulfill({
+        contentType: 'text/javascript',
+        body: `LT.w3d.register('reiseThema', '${datei}', function () { return { bauen() { throw new Error('Probe'); } }; });`,
+      }));
+    }
+    await oeffneSeite(p);
+    await p.evaluate(() => LT.w3d.start());
+    if (stoeren) await p.evaluate(stoeren);
+    await zeige(p, 'zahlen');
+    const da = await rasterDa(p);
+    const r = da ? await karten(p) : {};
+    add(name + ' → Kartenraster wie bisher', da && flach(r), JSON.stringify(r));
+    await ctx.close();
+  }
+  {
+    const ctx = await env.newContext({ viewport: { width: 390, height: 750 } });
+    const p = await ctx.newPage();
+    await oeffneSeite(p, '/index.html?test&preview=1');
+    await zeige(p, 'zahlen');
+    const da = await rasterDa(p);
+    const r = da ? await karten(p) : {};
+    add('ohne 3D → Kartenraster wie bisher', da && flach(r), JSON.stringify(r));
+    await ctx.close();
+  }
+  return out;
+};

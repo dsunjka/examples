@@ -4,6 +4,11 @@
    Schatzkiste und dahinter das Tor zum nächsten Kapitel. Flo steht an der
    aktuellen Station und läuft nach einer geschafften Station zur nächsten.
 
+   Dieselbe Engine zeigt die Spielinseln als Wanderung (js/core/insel3d.js):
+   kapitel.insel = true, jedes Spiel eine Station, ohne Schatzkiste und Tor,
+   alle Stationen frei; die Landschaft wählt kapitel.thema. Die Schilder sind
+   dort die Spielkarten der Insel; W.reise.geheZu(i) lässt Flo hinlaufen.
+
    Die Engine zeichnet eine eigene THREE.Scene mit dem Renderer der 3D-Welt
    (Haken W.buehne in core.js: solange sie aktiv ist, ruht die Inselwelt).
    Bedienung bleibt DOM: Die Knöpfe .reise-station / .reise-chest von
@@ -19,6 +24,8 @@
      W.reise.pause()             nichts mehr zeichnen (Szene bleibt im Speicher)
      W.reise.entsorge()          Szene freigeben
      W.reise.oeffneTruhe()       Schatzkisten-Feier in 3D → Promise<boolean>
+     W.reise.geheZu(i, {halten}) Insel: Flo läuft zur Station i (Kamera folgt bzw. bleibt stehen)
+     W.reise.fokus()             Insel: Index der Station, die gerade im Blick ist
    Diagnose / Bilder aufnehmen
      W.reise.debug()             { bereit, kapitel, qualitaet, calls, triangles,
                                    stationen:[{key, state, welt, bild}], flo, sicht }
@@ -79,7 +86,7 @@
 
    api (Auszug; alles deterministisch über api.rng):
      T, W, rng, PODEST, ende (s des Tors), stationen [{ i, s, seite, x, y, z }],
-     truheOrt, torOrt
+     truheOrt, torOrt, insel (true = Spielinsel: Vordergrund neben den Stationen freihalten)
      x(s), punkt(s, off) → {x, z}, boden(x, z), abstand(x, z), sVon(z)
      frei(x, z, r)            weder Weg (r) noch Station, Truhe, Tor, Bach
      streue({ n, sVon, sBis, dMin, dMax, seite, luft, frei, rand }) → [{x,y,z,s,d,r}]
@@ -184,12 +191,17 @@
     scene.name = 'reise-' + kapitel.id;
     const camera = new T.PerspectiveCamera(42, 1, 0.6, 460);
     const n = kapitel.stations.length;
-    const truheS = ERSTE + n * SCHRITT + 0.8;
+    // Insel-Wanderung (Spielinseln, js/core/insel3d.js): ohne Schatzkiste und Tor; der Weg ist
+    // mindestens drei Stationen lang, damit Kulisse und Wahrzeichen auch bei einem Spiel passen
+    const insel = !!kapitel.insel;
+    const truheS = ERSTE + (insel ? Math.max(n, 3) : n) * SCHRITT + 0.8;
     const torS = truheS + 8.5;
+    const enden = insel ? [] : [truheS, torS];
 
     const Z = {
       id: kapitel.id,
-      schluessel: kapitel.id + '|' + kapitel.stations.map((s) => s.key).join(' '),
+      insel,
+      schluessel: schluesselVon(kapitel),
       scene, camera, rng,
       zeit: { value: 0 },
       wind: { value: W.reducedMotion ? 0.2 : 1 },
@@ -244,7 +256,7 @@
           const r = Math.hypot(x - o.x, z - o.z);
           if (r < 4.2) h = lerp(h, basis(o.s), glatt(4.2, 2.3, r));
         }
-        for (const q of [truheS, torS]) {
+        for (const q of enden) {
           const r = Math.hypot(x - wegX(q), z + q);
           if (r < 5) h = lerp(h, basis(q), glatt(5, 2.6, r));
         }
@@ -274,15 +286,15 @@
       // an der Kiste weit genug weg vom Schatzbringer (links) und von Flo (rechts vorn)
       : (i ? { s: truheS + 0.4, off: 4.3 } : { s: truheS + 1.2, off: -4.5 }));
     const freiPlaetze = [];
-    orte.concat([null]).forEach((o) => [0, 1].forEach((i) => { const w = wirtPlatz(o, i); freiPlaetze.push(punkt(w.s, w.off)); }));
+    orte.concat(insel ? [] : [null]).forEach((o) => [0, 1].forEach((i) => { const w = wirtPlatz(o, i); freiPlaetze.push(punkt(w.s, w.off)); }));
 
     /** weder Weg noch Station, Truhe, Tor, Bach (r = Platzbedarf) */
     function frei(x, z, r = 0.5) {
       const s = -z;
       if (Math.abs(abstand(x, z)) < 1.35 + r) return false;
       for (let i = 0; i < orte.length; i++) if (Math.hypot(x - orte[i].x, z - orte[i].z) < 2.25 + r) return false;
-      if (Math.hypot(x - wegX(truheS), z + truheS) < 2.9 + r) return false;
-      if (Math.hypot(x - wegX(torS), z + torS) < 3 + r) return false;
+      if (!insel && Math.hypot(x - wegX(truheS), z + truheS) < 2.9 + r) return false;
+      if (!insel && Math.hypot(x - wegX(torS), z + torS) < 3 + r) return false;
       if (Z.bach && Math.abs(s - bachBei(x)) < Z.bach.breite / 2 + 0.35 + r * 0.6) return false;
       if (Z.marke && Math.hypot(x - Z.marke.x, z - Z.marke.z) < Z.marke.r + r) return false;
       for (let i = 0; i < freiPlaetze.length; i++) if (Math.hypot(x - freiPlaetze[i].x, z - freiPlaetze[i].z) < 0.7 + r * 0.7) return false;
@@ -856,7 +868,7 @@
        Thema holen
        ================================================================== */
     const api = {
-      T, W, rng, PODEST, ende: torS,
+      T, W, rng, PODEST, ende: torS, insel,
       stationen: orte,
       truheOrt: null, torOrt: null,
       x: wegX, punkt, sVon, abstand, boden, basis, wegHoehe, frei, streue,
@@ -876,6 +888,7 @@
     api.figuren = W.reiseFiguren(api);
     api.sinnbilder = W.reiseSinnbilder(api);
     api.sinnbild = api.sinnbilder.baue;
+    Z.zeichen = api.sinnbilder.zeichen; // Zeichen mit eigenem Gegenstand (Prüfung)
     // Wegende und Ziel stehen erst fest, wenn das Thema da ist; der Baukasten liest sie beim Bauen
     if (!W.reiseWelt) throw new Error('Reise: Baukasten fehlt');
     api.welt = W.reiseWelt(api);
@@ -1294,6 +1307,7 @@
       g.add(ring, saeule);
       o.gruppe = g;
       o.info = info;
+      o.meister = false; // Insel: gemeisterte Spiele behalten ihre Fahne, auch wenn Flo davor steht
       o.teile = { ring, saeule };
       o.schmuck = aufbau;
       o.state = '';
@@ -1323,7 +1337,7 @@
         o.gruppe.visible = fern > -9 && fern < 46 * Z.weite;
         o.schmuck.visible = fern < 37 * Z.weite;
         o.schmuck.scale.setScalar(o.gross * lerp(0.25, 1, glatt(-7, -2.6, fern)));
-        const fahne1 = o.state === 'done' && fern > -4.4 && fern < 40 * Z.weite;
+        const fahne1 = (o.state === 'done' || o.meister) && fern > -4.4 && fern < 40 * Z.weite;
         if (fahne1 !== o.fahne) { o.fahne = fahne1; fahnen.setze(o, fahne1); }
       }
     });
@@ -1384,7 +1398,7 @@
     }
 
     /* ---------- Schatzkiste mit eigenem Deckel (Scharnier) ---------- */
-    {
+    if (!insel) {
       const o = api.truheOrt;
       const g = new T.Group();
       g.position.set(o.x, o.y, o.z);
@@ -1548,7 +1562,7 @@
     }
 
     /* ---------- Tor zum nächsten Ort ---------- */
-    {
+    if (!insel) {
       const o = api.torOrt;
       const g = new T.Group();
       g.position.set(o.x, o.y, o.z);
@@ -1646,6 +1660,13 @@
         const F = Z.flo;
         let ws = w.ort.s, off = w.ort.off, hoch = 0;
         const weg = F.weg && !F.weg.still ? F.weg : null;
+        if (weg && w.i === 0 && weg.wirtNull) {
+          // Insel: auch der erste Gastgeber zieht an die neue Station um
+          const u = clamp(weg.t / weg.dauer, 0, 1), k = glatt(0, 1, u);
+          ws = lerp(weg.wirtNull.s, w.ort.s, k);
+          off = lerp(weg.wirtNull.off, w.ort.off, k);
+          if (!W.reducedMotion && u > 0 && u < 1) hoch = Math.abs(Math.sin(weg.t * 6.4)) * 0.5;
+        }
         if (weg && w.i === 1 && weg.wirtVon) {
           // der zweite Gastgeber hüpft mit Flo mit
           const u = clamp(weg.t / weg.dauer, 0, 1);
@@ -1656,6 +1677,7 @@
           off = lerp(lerp(weg.wirtVon.off, boff, an), w.ort.off, ab);
           if (!W.reducedMotion && u > 0 && u < 1) hoch = Math.abs(Math.sin(weg.t * 7.2)) * 0.55;
         }
+        w.jetzt = { s: ws, off };
         const p = punkt(ws, off);
         const fern = ws - Z.sicht;
         w.huelle.visible = !w.doppelt && fern > -8 && fern < 40 * Z.weite;
@@ -1903,6 +1925,7 @@
       }
       if (w.t >= w.dauer && !frost) {
         F.weg = null;
+        if (w.versatzVon != null) S.versatz = 0;
         if (!w.still) {
           fig.play('cheer');
           const p = fig.root.position;
@@ -1962,7 +1985,8 @@
     const hochK = clamp((1.15 - w / h) / 0.7, 0, 1);
     const flach = h < 520 ? 1 : 0;
     const F = S.flo;
-    const geht = F.weg && !F.weg.still && F.weg.t > -0.6 && !S.kino ? 1 : 0;
+    // „ruhig“: Wege auf der Insel – die Kamera folgt ohne Schwenk und Zoom
+    const geht = F.weg && !F.weg.still && !F.weg.ruhig && F.weg.t > -0.6 && !S.kino ? 1 : 0;
     S.gehK = frost || S.sofort ? geht : zu(S.gehK, geht, 2.4, dt);
     const g = S.gehK;
     // flach und tief: Himmel und das Ziel am Wegende bleiben im Bild; beim Laufen näher an Flo
@@ -1970,6 +1994,12 @@
       H = lerp(5.0, 7.9, hochK) + flach * 0.2 - g * 1.0, L = lerp(4.4, 4.2, hochK), fov = lerp(42, 60, hochK);
     // Blickpunkt: bei Flo (etwas voraus), dazu das Wischen des Kindes
     const basisSicht = F.s + 1.6;
+    // Insel, nach dem Antippen: die Kamera bleibt, wo sie ist, bis das Kind sie bewegt – sonst
+    // rutschte das Schild zwischen dem ersten und dem zweiten Tippen unter dem Finger weg
+    if (S.halt && (S.halt.w !== w || S.halt.h !== h)) { S.halt = null; S.versatz = 0; } // gedreht
+    if (S.halt) S.versatz = S.halt.sicht - basisSicht;
+    // Insel (Pfeile): vom gerade betrachteten Ausschnitt weich zur Station hinüber
+    if (F.weg && F.weg.versatzVon != null) S.versatz = F.weg.versatzVon * (1 - glatt(0, 1, clamp(F.weg.t / F.weg.dauer, 0, 1)));
     if (frost && frost.sicht != null) S.sicht = frost.sicht;
     else {
       const ziel = basisSicht + S.versatz;
@@ -1987,7 +2017,8 @@
       const fx = S.wegX(S.flo.s) + S.flo.off - cx;
       querZiel = clamp(querZiel, fx - 1.9, fx + 1.9);
     }
-    S.quer = frost || S.sofort || S.quer == null ? querZiel : zu(S.quer, querZiel, 2.5, dt);
+    if (S.halt) querZiel = S.halt.quer;
+    S.quer = S.halt || frost || S.sofort || S.quer == null ? querZiel : zu(S.quer, querZiel, 2.5, dt);
     cx += S.quer;
     const y = S.basis(s);
     S.sofort = false;
@@ -1995,7 +2026,7 @@
     const pos = (tmp.pos || (tmp.pos = new W.THREE.Vector3())).set(cx + Math.sin(t * 0.27) * 0.22 * sway + S.gehSeite * 2.6 * g, y + H + Math.sin(t * 0.4) * 0.1 * sway, -s + D);
     const auf = (tmp.auf || (tmp.auf = new W.THREE.Vector3())).set(S.wegX(s + L) * 0.55 + (cx - S.quer) * 0.45 + S.quer, S.basis(s + L) + 2.15 - g * 0.5, -(s + L));
     // Schatzkisten-Feier: die Kamera fährt an die Kiste heran
-    const kk = S.kino ? glatt(0, 1.15, S.kino.t) : 0;
+    const kk = S.kino && S.truhe ? glatt(0, 1.15, S.kino.t) : 0;
     if (kk > 0) {
       const tr = S.truhe;
       pos.x = lerp(pos.x, tr.x, kk); pos.y = lerp(pos.y, tr.y + lerp(3.5, 4.4, hochK), kk); pos.z = lerp(pos.z, tr.z + lerp(8.6, 13.2, hochK), kk);
@@ -2039,8 +2070,182 @@
     return { x: (v.x * 0.5 + 0.5) * w, y: (-v.y * 0.5 + 0.5) * h, vorn: v.z < 1 && v.z > -1 && tiefe > 2, tiefe };
   }
   const schneidet = (a, b) => a.l < b.r && a.r > b.l && a.o < b.u && a.u > b.o;
+  function zeigeZurueck() {
+    if (!ui.zurueck) return;
+    const unterwegs = !!(S.flo.weg && S.flo.weg.versatzVon != null);
+    const fern = Math.abs(S.versatz) > 4.5 && !unterwegs && !S.halt && !S.kino;
+    if (ui.zurueck.hidden === fern) ui.zurueck.hidden = !fern;
+  }
+  /**
+   * Insel: jedes Spiel hat ein Schild mit Symbol UND Titel über seinem Gegenstand (Anker =
+   * Unterkante Mitte). Wird es eng, rückt es zur Seite oder nach oben; erst dann schrumpft es
+   * auf das Symbol. Vorrang: angetipptes Schild, dann Flos Station, dann die näheren.
+   * Das angetippte Schild bleibt an seinem Platz (es darf nur wachsen): das zweite Tippen auf
+   * dieselbe Stelle startet das Spiel. Steht ein Schild nicht über seinem Gegenstand, führt
+   * ein Faden (ui.faeden[i]) dorthin. Ginge der durch ein anderes Schild oder endete er auf
+   * einem näheren Gegenstand, bleibt das Schild weg (nichts darf falsch zugeordnet werden;
+   * über die Pfeile kommt jede Station in den Blick).
+   * ui.schilder[i] ist eine Hülle um die Spielkarte; --st bestimmt ihre Größe.
+   */
+  const INSEL_HOCH = 3.55; // Anker über der Station (Wegmeter)
+  const INSEL_DING = 2.3;  // dort endet der Faden: am Gegenstand selbst
+  const INSEL_LUFT = 8;    // px: so viel Platz braucht ein besserer Ausweichplatz, bevor das Schild umzieht
+  /** wie weit das Schild (Anker x, y) neben seinem Gegenstand (p) hängt: ab da hilft der Stiel nicht mehr */
+  const abseits = (x, y, p, st) => Math.abs(x - p.x) > st * 0.45 || Math.abs(y - p.y) > st * 0.45;
+  /** schneidet die Strecke a → b das Rechteck q? (Liang–Barsky) */
+  function quert(a, b, q) {
+    let t0 = 0, t1 = 1;
+    const dx = b.x - a.x, dy = b.y - a.y;
+    for (const [p, d] of [[-dx, a.x - q.l], [dx, q.r - a.x], [-dy, a.y - q.o], [dy, q.u - a.y]]) {
+      if (!p) { if (d < 0) return false; continue; }
+      const t = d / p;
+      if (p < 0) t0 = Math.max(t0, t); else t1 = Math.min(t1, t);
+      if (t0 > t1) return false;
+    }
+    return true;
+  }
+  /** Faden vom Schild (ort) zum Gegenstand (ziel); null = keiner nötig */
+  function legeFaden(i, ort, ziel) {
+    const f = ui.faeden && ui.faeden[i];
+    if (!f) return;
+    let tf = '';
+    if (ort && ziel) {
+      const dx = ziel.x - ort.x, dy = ziel.y - ort.y, lang = Math.hypot(dx, dy);
+      // verdeckt das Schild seinen Gegenstand selbst, braucht es keinen Faden
+      if (lang > 18 && !(Math.abs(dx) < ort.b / 2 && dy < 6 && dy > -ort.h)) {
+        tf = `translate(${ort.x.toFixed(1)}px,${ort.y.toFixed(1)}px) rotate(${Math.atan2(-dx, dy).toFixed(3)}rad)`;
+        f.style.height = Math.round(lang) + 'px';
+      }
+    }
+    if (f.r3Tf === tf) return;
+    f.r3Tf = tf;
+    f.hidden = !tf;
+    f.style.transform = tf;
+  }
+  function legeInsel() {
+    const { w, h } = bild();
+    const oben = (ui.hud ? ui.hud() : 0) + 12; // Platz für Unterkante der Kopfleiste und ✨
+    const unten = h - 6;
+    const klein = Math.min(w, h) < 520;
+    const basis = klein ? (h < 520 ? 70 : 78) : 100;
+    const ref = S.camera.position.distanceTo(S.flo.figur.root.position);
+    const liste = [];
+    S.stationen.forEach((o) => {
+      const el = ui.schilder[o.i];
+      if (!el) return;
+      const p = projiziere(o.x, o.y + INSEL_HOCH, o.z);
+      const d = o.s - S.sicht;
+      const scharf = !!(el.firstElementChild && el.firstElementChild.classList.contains('is-armed'));
+      const hier = o.state === 'current';
+      if (el.r3Hier !== hier) { el.classList.toggle('insel-hier', hier); el.r3Hier = hier; }
+      const ding = projiziere(o.x, o.y + INSEL_DING, o.z);
+      liste.push({ el, p, o, ding, scharf, hier, sichtbar: p.vorn && d > -6 && d < 34, rang: scharf ? 0 : hier ? 1 : 2 });
+    });
+    liste.sort((a, b) => a.rang - b.rang || a.p.tiefe - b.p.tiefe);
+    const belegt = (ui.sperr ? ui.sperr() : []).map((r) => ({ l: r.left, r: r.right, o: r.top, u: r.bottom }));
+    // Flos Gesicht bleibt frei
+    const fp = S.flo.figur.root.position;
+    const kopf = projiziere(fp.x, fp.y + 1.5, fp.z);
+    if (kopf.vorn) belegt.push({ l: kopf.x - 30, r: kopf.x + 30, o: kopf.y - 26, u: kopf.y + 30 });
+    const faeden = []; // schon gezogene Fäden: kein späteres Schild liegt darauf
+    // die Gegenstände selbst (grob): ein Faden, der auf einem näheren endet, führte in die Irre
+    const dinge = liste.filter((e) => e.sichtbar).map((e) => {
+      const fuss = projiziere(e.o.x, e.o.y + 0.4, e.o.z), r = Math.abs(fuss.y - e.ding.y) * 0.7;
+      return { e, q: { l: e.ding.x - r, r: e.ding.x + r, o: e.ding.y - r * 1.4, u: fuss.y } };
+    });
+    const imBild = (z) => z.x > 8 && z.x < w - 8 && z.y > oben && z.y < h - 8;
+    const eindeutig = (e, neu) => {
+      const z = e.ding;
+      // ein Faden aus dem Bild hinaus zeigte nirgendwohin
+      return imBild(z) && !dinge.some((x) => x.e !== e && x.e.ding.tiefe < z.tiefe - 2 && z.x > x.q.l && z.x < x.q.r && z.y > x.q.o && z.y < x.q.u)
+        && !belegt.some((b) => quert(neu, z, b));
+    };
+    const VERSUCHE = [[0, 0], [0, -0.55], [0.6, 0], [-0.6, 0], [0.6, -0.6], [-0.6, -0.6], [0, -1.08], [1.08, -0.15], [-1.08, -0.15], [0, 0.55], [1.08, 0.55], [-1.08, 0.55], [0, -1.65], [0, 1.1], [0.6, -1.2], [-0.6, -1.2], [1.6, 0], [-1.6, 0]];
+    for (const e of liste) {
+      const el = e.el;
+      let ort = null;
+      // Maße der Hülle: nur nach einer Größen- oder Formänderung neu messen
+      const masse = (st, nur) => {
+        const art = st + (nur ? 'k' : 'v');
+        let m = el.r3Masse && el.r3Masse[art];
+        if (!m) {
+          if (el.r3Art !== art) { el.style.setProperty('--st', st + 'px'); el.classList.toggle('insel-klein', nur); el.r3Art = art; }
+          m = { b: el.offsetWidth || st * 1.6, h: el.offsetHeight || st * 1.4, art };
+          (el.r3Masse || (el.r3Masse = {}))[art] = m;
+        }
+        return m;
+      };
+      const platziert = (px, py, m, nur, st, i) => ({ x: px, y: py, b: m.b, h: m.h, art: m.art, nur, st, i, q: { l: px - m.b / 2 - 2, r: px + m.b / 2 + 2, o: py - m.h - 2, u: py + 2 } });
+      const fest = e.scharf && S.halt && S.halt.i === e.o.i && el.r3Ort;
+      if (fest) {
+        // unten Mitte bleibt, wo es ist: Das größere Schild enthält das bisherige ganz
+        const st = Math.max(64, Math.round(basis / 4) * 4), m = masse(st, false);
+        ort = platziert(clamp(el.r3Ort.x, m.b / 2 + 4, w - m.b / 2 - 4), clamp(el.r3Ort.y, oben + m.h, unten), m, false, st, el.r3Idx);
+      } else if (e.sichtbar) {
+        const dist = Math.hypot(e.p.tiefe, e.o.x - S.camera.position.x);
+        const k = e.rang < 2 ? 1 : clamp(ref / dist + 0.16, 0.74, 1);
+        const st = Math.max(64, Math.round((basis * k) / 4) * 4);
+        for (const nur of [false, true]) {
+          const m = masse(st, nur);
+          const passt = (px0, py0, i, luft = 0) => {
+            const px = clamp(px0, m.b / 2 + 4, w - m.b / 2 - 4), py = clamp(py0, oben + m.h, unten);
+            // nie weit weg vom eigenen Gegenstand (sonst gehört das Schild scheinbar zum Nachbarn)
+            if (e.rang === 2 && (Math.abs(px - e.p.x) > m.b * (nur || !klein ? 1.7 : 1.15) || Math.abs(py - e.p.y) > m.h * 1.75)) return null;
+            const neu = platziert(px, py, m, nur, st, i), q = neu.q;
+            if (belegt.some((b) => q.l - luft < b.r && q.r + luft > b.l && q.o - luft < b.u && q.u + luft > b.o)) return null;
+            if (e.rang === 2 && (faeden.some(([a, b]) => quert(a, b, q)) || (abseits(px, py, e.p, st) && !eindeutig(e, neu)))) return null;
+            return neu;
+          };
+          const versuch = (i, luft) => passt(e.p.x + VERSUCHE[i][0] * m.b, e.p.y + VERSUCHE[i][1] * m.h, i, luft);
+          // Die Reihenfolge ist die Rangfolge – der beste Platz (direkt darüber) zuerst. Gegen
+          // Zittern: ein besserer als der bisherige muss erst deutlich frei sein.
+          const merk = el.r3Idx;
+          for (let i = 0; i < VERSUCHE.length && !ort; i++) ort = versuch(i, merk != null && i < merk ? INSEL_LUFT : 0);
+          for (let i = 0; merk != null && i < merk && !ort; i++) ort = versuch(i, 0);
+          if (!ort) { // knapp neben, über oder unter ein belegtes Feld rücken – das nächstgelegene zählt
+            const nah = [];
+            belegt.forEach((b) => nah.push([b.r + m.b / 2 + 3, e.p.y], [b.l - m.b / 2 - 3, e.p.y], [e.p.x, b.o - 3], [e.p.x, b.u + m.h + 3]));
+            nah.sort((a, c) => Math.hypot(a[0] - e.p.x, a[1] - e.p.y) - Math.hypot(c[0] - e.p.x, c[1] - e.p.y));
+            for (const [px, py] of nah) { ort = passt(px, py, null); if (ort) break; }
+          }
+          if (ort) break;
+        }
+        // Flos Station und das angetippte Schild sind immer zu sehen
+        if (!ort && e.rang < 2) {
+          const m = masse(st, false);
+          ort = platziert(clamp(e.p.x, m.b / 2 + 4, w - m.b / 2 - 4), clamp(e.p.y, oben + m.h, unten), m, false, st, null);
+        }
+      }
+      const weg = !ort;
+      if (el.r3Weg !== weg) { el.classList.toggle('reise3d-weg', weg); el.r3Weg = weg; }
+      if (weg) { el.r3Ort = null; el.r3Idx = null; legeFaden(e.o.i, null); continue; }
+      if (el.r3Art !== ort.art) { el.style.setProperty('--st', ort.st + 'px'); el.classList.toggle('insel-klein', ort.nur); el.r3Art = ort.art; }
+      el.r3Idx = ort.i;
+      belegt.push(ort.q);
+      const alt = el.r3Ort;
+      if (alt && !fest && !frost && Math.hypot(alt.x - ort.x, alt.y - ort.y) < 160 && !W.reducedMotion) {
+        ort.x = alt.x + (ort.x - alt.x) * 0.4;
+        ort.y = alt.y + (ort.y - alt.y) * 0.4;
+        if (Math.hypot(alt.x - ort.x, alt.y - ort.y) < 0.4) { ort.x = alt.x; ort.y = alt.y; } // ruht
+      }
+      el.r3Ort = { x: ort.x, y: ort.y };
+      // wie weit das Schild über seinem Gegenstand verschoben ist: Stiel nur, wenn er trifft, sonst Faden
+      const versetzt = abseits(ort.x, ort.y, e.p, ort.st);
+      if (el.r3Versetzt !== versetzt) { el.classList.toggle('insel-versetzt', versetzt); el.r3Versetzt = versetzt; }
+      const tf = `${ort.x.toFixed(1)}px ${ort.y.toFixed(1)}px`;
+      if (el.r3Tf !== tf) { el.style.translate = tf; el.r3Tf = tf; }
+      const z = String(e.rang === 0 ? 70 : e.rang === 1 ? 60 : Math.max(1, 50 - Math.round(e.p.tiefe)));
+      if (el.r3Z !== z) { el.style.zIndex = z; el.r3Z = z; }
+      const faden = versetzt && imBild(e.ding);
+      legeFaden(e.o.i, ort, faden ? e.ding : null);
+      if (faden) faeden.push([ort, e.ding]);
+    }
+    zeigeZurueck();
+    if (ui.bild) ui.bild();
+  }
   function legeSchilder() {
     if (!ui) return;
+    if (S.insel) { legeInsel(); return; }
     const { w, h } = bild();
     const oben = (ui.hud ? ui.hud() : 0) + 8;
     const unten = h - 8;
@@ -2127,10 +2332,7 @@
       const tf = `${ort.x.toFixed(1)}px ${ort.y.toFixed(1)}px`;
       if (el.r3Tf !== tf) { el.style.translate = tf; el.r3Tf = tf; el.style.zIndex = String(e.rang === 0 ? 60 : Math.max(1, 50 - Math.round(e.p.tiefe))); }
     }
-    if (ui.zurueck) {
-      const fern = Math.abs(S.versatz) > 4.5;
-      if (ui.zurueck.hidden === (fern && !S.kino)) ui.zurueck.hidden = !(fern && !S.kino);
-    }
+    zeigeZurueck();
   }
 
   /* ==================================================================
@@ -2181,14 +2383,19 @@
     if (!S) return;
     const F = S.flo;
     const basisSicht = F.s + 1.6;
-    S.versatz = clamp(S.versatz + ds, 2 - basisSicht, S.truheS - 0.5 - basisSicht);
+    // selbst gewischt: der laufende Kamera-Übergang bzw. das Stillhalten endet hier
+    if (F.weg) F.weg.versatzVon = null;
+    S.halt = null;
+    const ende = S.insel ? S.stationen[S.stationen.length - 1].s + 0.7 : S.truheS - 0.5;
+    S.versatz = clamp(S.versatz + ds, 2 - basisSicht, ende - basisSicht);
     W.wake();
   }
   /** wirklich gezeichnet? (unsichtbare Orte am Horizont nimmt ein Tipp nicht) */
   const gezeigt = (o) => { for (; o; o = o.parent) if (!o.visible) return false; return true; };
   function tippe(px, py) {
     if (!S || S.kino) return;
-    if (ueberspringe()) return;
+    // Insel, stehende Kamera: Flo springt ans Ziel UND der Tipp zählt (zweites Tippen auf den Gegenstand)
+    if (ueberspringe() && !S.halt) return;
     const T = W.THREE, { w, h } = bild();
     const ray = new T.Raycaster();
     ray.setFromCamera(new T.Vector2((px / w) * 2 - 1, -(py / h) * 2 + 1), S.camera);
@@ -2267,6 +2474,23 @@
     if (Z.sonne.shadow.map) Z.sonne.shadow.map.dispose();
   }
 
+  const schluesselVon = (kapitel) => (kapitel.thema || kapitel.id) + ':' + kapitel.id + '|' + kapitel.stations.map((s) => s.key).join(' ');
+  function faerbeStation(o) {
+    const t = o.teile;
+    t.ring.visible = o.state !== 'locked';
+    t.ring.material.color.set(o.state === 'open' ? '#ffffff' : o.state === 'done' ? '#ffc93c' : '#ffe14a').multiplyScalar(o.state === 'current' ? 1.1 : 1);
+    t.saeule.visible = o.state === 'current';
+  }
+  /** Insel: die goldene Markierung zieht zu Station i (dorthin läuft Flo) */
+  function setzeAktuell(i) {
+    S.stationen.forEach((o) => {
+      const neu = o.i === i ? 'current' : o.meister ? 'done' : 'open';
+      if (o.state === neu) return;
+      o.state = neu;
+      o.fahne = null;
+      faerbeStation(o);
+    });
+  }
   function setzeZustaende(kapitel, { torOffen, torZiel, ziel }) {
     S.naechst = -1;
     let hier = null;
@@ -2274,16 +2498,19 @@
       const o = S.stationen[i];
       if (!o) return;
       o.station = st;
-      o.state = st.state;
+      // Insel: keine Reihenfolge und keine Schlösser – „current“ ist einfach Flos Station
+      o.meister = S.insel && st.state === 'done';
+      o.state = S.insel && i === ziel ? 'current' : st.state;
       o.fahne = null;
-      if (st.state === 'locked' && S.naechst < 0) S.naechst = i;
-      if (st.state === 'current' && !hier) hier = o;
-      const t = o.teile;
-      t.ring.visible = st.state !== 'locked';
-      t.ring.material.color.set(st.state === 'open' ? '#ffffff' : st.state === 'done' ? '#ffc93c' : '#ffe14a').multiplyScalar(st.state === 'current' ? 1.1 : 1);
-      t.saeule.visible = st.state === 'current';
+      if (o.state === 'locked' && S.naechst < 0) S.naechst = i;
+      if (o.state === 'current' && !hier) hier = o;
+      faerbeStation(o);
     });
     S.nebel.setze();
+    if (S.insel) {
+      S.stelleWirte(hier || S.stationen[0]);
+      return;
+    }
     const tr = S.truhe;
     tr.state = kapitel.opened ? 'opened' : kapitel.complete ? 'ready' : 'locked';
     tr.saeule.visible = tr.state === 'ready';
@@ -2300,10 +2527,12 @@
   }
 
   /**
-   * opts: { kapitel (mit stations[].state, complete, opened),
+   * opts: { kapitel (mit stations[].state, complete, opened; thema: Landschaft, sonst wie id;
+   *           insel: true = Spielinsel ohne Kiste und Tor, schilder sind Hüllen um die Spielkarten),
    *         schilder: [Knopf je Station], truhe: Knopf, tor: Knopf|null,
    *         torOffen: boolean, torZiel: boolean (letzter Ort), flaeche: Element (Wischen/Antippen), zurueck: Knopf,
    *         hud() → Unterkante der Kopfleisten (px), sperr() → Rechtecke, die frei bleiben,
+   *         faeden: [Element je Station] (Insel: Faden vom ausgewichenen Schild zum Gegenstand),
    *         von: Station(-Index) oder 'truhe', an der Flo eben noch stand (null: kein Lauf),
    *         ziel: Stations-Index oder 'truhe',
    *         tippStation(i), tippTruhe(), tippTor(), tippFlo(), angekommen(), erstesBild() }
@@ -2313,7 +2542,7 @@
     const nr = ++auftrag;
     try {
       const kapitel = opts.kapitel;
-      const baue = W.themen && W.themen[kapitel.id];
+      const baue = W.themen && W.themen[kapitel.thema || kapitel.id];
       if (!baue || !W.enabled || !W.ready) return false;
       // hängt eine Datei (three.js), nicht ewig auf dem Ladebild bleiben
       const befristet = (p) => {
@@ -2324,7 +2553,7 @@
       const ok = await befristet(W.ready);
       if (!ok || !W.enabled) return false;
       if (nr !== auftrag) return true;
-      const schluessel = kapitel.id + '|' + kapitel.stations.map((s) => s.key).join(' ');
+      const schluessel = schluesselVon(kapitel);
       if (!S || S.schluessel !== schluessel) {
         entsorgeAlt();
         S = baueSzene(kapitel, baue);
@@ -2336,8 +2565,10 @@
       // Flo aufstellen bzw. loslaufen lassen
       const ziel = platz(opts.ziel);
       S.versatz = 0;
+      S.halt = null;
       if (opts.von != null && !W.reducedMotion) lauf(platz(opts.von), ziel);
       else stelleFlo(ziel);
+      if (S.insel) S.wirte.forEach((w) => { w.jetzt = null; });
       S.sofort = true;
       S.sicht = S.flo.s + 1.6;
       S.flo.yaw = 0;
@@ -2345,17 +2576,19 @@
       opts.schilder.concat([opts.truhe, opts.tor]).forEach((el) => {
         if (!el) return;
         el.r3Ort = null; el.r3Tf = ''; el.r3Weg = null; el.r3G = 0;
+        el.r3Art = ''; el.r3Idx = null; el.r3Masse = null; el.r3Hier = null; el.r3Versetzt = null; el.r3Z = '';
         gesten(el, false);
         // Tastatur/Vorleser: ein Schild außer Sicht holt die Kamera heran
-        el.addEventListener('focus', () => {
+        el.addEventListener('focusin', () => {
           if (!S || !el.r3Weg) return;
           const i = opts.schilder.indexOf(el);
           const s = i >= 0 ? S.stationen[i].s : el === opts.truhe ? S.truheS : S.torS;
+          S.halt = null;
           S.versatz = s - 2 - (S.flo.s + 1.6);
           W.wake();
         });
       });
-      if (opts.zurueck) opts.zurueck.addEventListener('click', () => { S.versatz = 0; if (LT.sfx) LT.sfx.play('whoosh'); W.wake(); });
+      if (opts.zurueck) opts.zurueck.addEventListener('click', () => { S.halt = null; S.versatz = 0; if (LT.sfx) LT.sfx.play('whoosh'); W.wake(); });
       // Programme vorab übersetzen (ruckelfrei), höchstens 6 s warten
       if (!S.bereit) {
         const r = W.renderer;
@@ -2408,7 +2641,7 @@
   const feierPlatz = () => ({ s: S.truheS - 2.6, off: schmal() ? 1.45 : 2.35 });
   /** Schatzkiste in 3D öffnen. → Promise<boolean>: true, wenn die Feier zu Ende gelaufen ist */
   function oeffneTruhe() {
-    if (!aktiv || !S || !S.bereit || S.kino || S.truhe.state !== 'ready') return Promise.resolve(false);
+    if (!aktiv || !S || !S.bereit || S.kino || !S.truhe || S.truhe.state !== 'ready') return Promise.resolve(false);
     ueberspringe();
     S.versatz = 0;
     const F = S.flo;
@@ -2422,6 +2655,59 @@
       if (LT.sfx) LT.sfx.play('whoosh');
       W.wake();
     });
+  }
+  /**
+   * Insel: Flo läuft zur Station i. Über die Pfeile folgt ihm die Kamera ruhig vom gerade
+   * betrachteten Ausschnitt aus; halten (nach dem Antippen): sie bleibt stehen, damit Schild und
+   * Gegenstand für das zweite Tippen nicht weglaufen. → false, wenn gerade keine Insel läuft
+   */
+  function geheZu(i, { halten = false } = {}) {
+    if (!aktiv || !S || !S.bereit || !S.insel) return false;
+    const o = S.stationen[i];
+    if (!o) return false;
+    const F = S.flo, von = { s: F.s, off: F.off }, nach = platz(i);
+    const sicht = S.sicht;
+    S.halt = halten ? { i, sicht, quer: S.quer || 0, w: bild().w, h: bild().h } : null;
+    const wirtVon = S.wirte.map((w) => w.jetzt || w.ort);
+    setzeAktuell(i);
+    S.stelleWirte(o);
+    const strecke = Math.hypot(nach.s - von.s, nach.off - von.off);
+    if (W.reducedMotion) {
+      stelleFlo(nach);
+      S.versatz = 0;
+    } else if (strecke < 0.3) {
+      stelleFlo(nach);
+      S.versatz = 0;
+      F.figur.play('wave');
+    } else {
+      lauf(von, nach, 0.12);
+      const weg = F.weg;
+      if (!LT.config.test) weg.dauer = clamp(strecke / 6, 1.1, 2.8);
+      F.letzter.dauer = weg.dauer;
+      weg.ruhig = true;
+      weg.i = i;
+      weg.wirtNull = wirtVon[0];
+      weg.wirtVon = wirtVon[1];
+      weg.versatzVon = halten ? null : sicht - (von.s + 1.6);
+    }
+    W.wake();
+    return true;
+  }
+  /** Insel: die Station, die gerade im Blick ist (Ausgangspunkt für die Pfeile) */
+  function fokus() {
+    if (!S) return -1;
+    // nach dem Antippen zählt Flos Station, auch wenn die Kamera woanders steht
+    if (S.halt) return S.halt.i;
+    // unterwegs zählt das Ziel (mehrmals schnell getippte Pfeile zählen weiter)
+    if (S.flo.weg && S.flo.weg.versatzVon != null) return S.flo.weg.i;
+    // wohin die Kamera will (nicht, wo sie gerade ist – sie zieht weich nach)
+    const blick = S.flo.s + 1.6 + S.versatz;
+    let best = -1, d = Infinity;
+    S.stationen.forEach((o) => {
+      const x = Math.abs(o.s + 0.7 - blick);
+      if (x < d) { d = x; best = o.i; }
+    });
+    return best;
   }
   function pause() {
     auftrag++;
@@ -2457,13 +2743,17 @@
     pause,
     entsorge,
     oeffneTruhe,
+    geheZu,
+    fokus,
     debug() {
       const bereit = !!(aktiv && S && S.bereit);
       const out = { aktiv, bereit, kapitel: S ? S.id : null, qualitaet: S ? S.stufe : null, calls: info.calls, triangles: info.triangles, glanz: !!(S && S.composer) };
       if (!bereit) return out;
       out.sicht = +S.sicht.toFixed(2);
       out.flo = { s: +S.flo.s.toFixed(2), off: +S.flo.off.toFixed(2), laeuft: !!S.flo.weg };
-      out.truhe = S.truhe.state;
+      out.truhe = S.truhe ? S.truhe.state : null;
+      out.tor = !!S.tor;
+      out.insel = S.insel;
       out.feier = S.kino ? +S.kino.t.toFixed(2) : null;
       out.stationen = S.stationen.map((o) => {
         const el = ui && ui.schilder[o.i];
@@ -2484,7 +2774,7 @@
         S.versatz = 0;
       }
       // o.feier: Standbild der Schatzkisten-Feier (Sekunden)
-      if (o.feier != null) { S.kino = { t: o.feier, dauer: TRUHE_DAUER, probe: true }; S.versatz = 0; stelleFlo(feierPlatz()); } else if (S.kino && S.kino.probe) S.kino = null;
+      if (o.feier != null && S.truhe) { S.kino = { t: o.feier, dauer: TRUHE_DAUER, probe: true }; S.versatz = 0; stelleFlo(feierPlatz()); } else if (S.kino && S.kino.probe) S.kino = null;
       W.wake();
     },
     /** Diagnose: Kamera um ds Wegmeter schieben (wie Wischen) */

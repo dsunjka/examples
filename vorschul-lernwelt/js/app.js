@@ -1237,10 +1237,12 @@
     if (!a || !LT.areaShown(areaId)) return A.showHome(); // unbekannt oder für die Lernstufe ausgeblendet
     // gesperrte Insel (echtes Freischalt-Modell): nichts zu sehen → zurück zur Weltkarte
     if (real() && islandState(areaId) !== 'open' && !UL().openGames(areaId).length) return A.showHome();
+    const vonKarte = A.screen === 'home';
     A.screen = 'area';
     A.lastArea = areaId;
     LT.engine.stop();
-    // 3D: Die Insel steht oben im freien Bereich (.area-hero), darunter scrollen die Spielkarten
+    // 3D: die Insel als Wanderung (js/core/insel3d.js); sonst die Spielkarten als Raster, in
+    // 3D-Welten ohne Wanderung (Kino) unter dem freien Bereich (.area-hero)
     const { screen } = LT.ui.screen({ area: a, className: 'area-screen', title: a.title, icon: a.icon, onBack: A.showHome, right: [LT.ui.starCounter()], place: { kind: 'area', id: areaId }, frame: areaFrame });
     screen.dataset.area = areaId;
     // Kopf (Insel-Symbol/Titel) antippen: Flo sagt, welche Insel das ist und was man dort macht
@@ -1286,6 +1288,7 @@
     const readyOf = (g) => isReal || !LT.reise || !LT.reise.ready || LT.reise.ready(g.id);
     const list = isReal ? UL().openGames(areaId).map((id) => LT.games[id]).filter(Boolean) : LT.shownGamesOfArea(areaId);
     const freshCards = [];
+    const spiele = [];
     list.filter(readyOf).concat(list.filter((g) => !readyOf(g))).forEach((g) => {
       const rec = P.profile.games[g.id];
       const later = !readyOf(g);
@@ -1295,7 +1298,11 @@
       if (g.type !== 'free') for (let i = 1; i <= g.levels; i++) pips.appendChild(el('i' + (rec && rec.rounds && i <= rec.level ? '.on' : '')));
       const card = el('button.card-btn.game-card' + (later ? '.is-later' : ''), {
         'aria-label': g.title,
-        on: { click: () => LT.ui.previewTap(card, { say: gameSay(g.id).concat(SAY.I2), group: grid, go: () => { LT.sfx.play('click'); startGame(g.id, { from: 'area' }); } }) },
+        on: { click: () => LT.ui.previewTap(card, { say: gameSay(g.id).concat(SAY.I2), group: screen, go: () => {
+          LT.sfx.play('click');
+          if (LT.insel3d) LT.insel3d.merke(areaId, g.id);
+          startGame(g.id, { from: 'area' });
+        } }) },
       },
         isNew ? el('span.new-badge.is-spark.emoji', { 'aria-hidden': 'true' }, '✨') : null,
         later ? el('span.later-badge.emoji', { 'aria-hidden': 'true' }, '🌱') : null,
@@ -1306,11 +1313,25 @@
       );
       if (isReal && isNew) { card.classList.add('is-fresh'); freshCards.push(g.id); }
       grid.appendChild(card);
+      spiele.push({ game: g, rec });
     });
     // Nur 1–2 Karten: mittig statt links (CSS .grid.is-few)
     if (grid.children.length <= 2) grid.classList.add('is-few');
     content.appendChild(grid);
-    fitHero();
+    // 👆 nach der Ansage auf die einzige bzw. die eine neue Karte (Prinzip 4) – in 3D erst,
+    // wenn das Bild steht
+    const cards = [...grid.children];
+    const aimCard = cards.length === 1 ? cards[0] : freshCards.length === 1 ? cards.find((c) => c.classList.contains('is-fresh')) : null;
+    // (nicht auf ein Schild, das gerade außer Sicht ist – dann stünde der Finger im Leeren)
+    const zeigeHin = () => { if (aimCard) pointLater(() => (A.screen === 'area' && A.lastArea === areaId && !aimCard.closest('.reise3d-weg') ? aimCard : null)); };
+    const in3d = !!LT.insel3d && LT.insel3d.zeige({
+      area: a, screen, content, grid, spiele, frisch: freshCards, vonKarte,
+      bereit(dreiD) {
+        if (!dreiD) { fitHero(); if (world() && LT.w3d.refreshPlace) LT.w3d.refreshPlace(); }
+        zeigeHin();
+      },
+    });
+    if (!in3d) fitHero();
     // neu freigeschaltete Karten haben sich jetzt gezeigt (sie hüpfen einmal mit ✨)
     freshCards.forEach((id) => UL().markSeen('game', id));
 
@@ -1322,11 +1343,9 @@
       if (LT.ui.previewOn() && !hint('islandHelp')) { hint('islandHelp', true); lines.push(SAY.I1); }
     } else lines.push('Was möchtest du spielen?');
     // neue Karte neben schon bekannten (auf einer ganz neuen Insel ist ohnehin alles neu)
-    if (freshCards.length && freshCards.length < grid.children.length) lines.push(SAY.F2b);
+    if (freshCards.length && freshCards.length < cards.length) lines.push(SAY.F2b);
     LT.ui.sayAll(lines);
-    // 👆 nach der Ansage auf die einzige bzw. die eine neue Karte (Prinzip 4)
-    const aimCard = grid.children.length === 1 ? grid.firstElementChild : freshCards.length === 1 ? grid.querySelector('.game-card.is-fresh') : null;
-    if (aimCard) pointLater(() => (A.screen === 'area' && A.lastArea === areaId ? aimCard : null));
+    if (!in3d) zeigeHin();
   };
 
   /**

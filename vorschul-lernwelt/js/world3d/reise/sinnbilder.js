@@ -39,6 +39,25 @@
       }
       return t;
     }
+    /** Wort als ebenes Schildchen (Schrift passt sich der Breite an) */
+    const wort = (text, farbe = '#ffffff') => {
+      const key = 'wort|' + text + '|' + farbe;
+      let t = texte.get(key);
+      if (!t) {
+        t = api.textur(192, 96, (g) => {
+          let gr = 68;
+          g.font = `700 ${gr}px ${W.font || 'sans-serif'}`;
+          const br = g.measureText(text).width;
+          if (br > 176) { gr = Math.floor((gr * 176) / br); g.font = `700 ${gr}px ${W.font || 'sans-serif'}`; }
+          g.textAlign = 'center';
+          g.textBaseline = 'middle';
+          g.fillStyle = farbe;
+          g.fillText(text, 96, 51);
+        });
+        texte.set(key, t);
+      }
+      return new T.Mesh(new T.PlaneGeometry(0.72, 0.36), new T.MeshBasicMaterial({ map: t, color: '#efefef', transparent: true, depthWrite: false }));
+    };
     const schild = (tex, gr) => {
       const s = new T.Sprite(new T.SpriteMaterial({ map: tex, transparent: true, depthWrite: false }));
       s.scale.set(gr, gr, 1);
@@ -837,6 +856,257 @@
         augen(l, 0, 1.49, 0.22, 0.05, 0.08);
         wuerfel(l, 0.82, 1.4, 0.05, 0.28, '#8b5cf6', 0.4);
       },
+      '🪜'(g, l) {
+        // Treppe aus drei Stufen: ein Buchstabe, eine Silbe, ein Wort
+        [['M', '#ff5fa8', -0.72, 0.42], ['MA', '#ffb31f', 0, 0.84], ['OMA', '#2e9bff', 0.72, 1.26]].forEach(([text, f, x, h]) => {
+          l.push(setze(kiste(0.72, h, 0.8, f, 0.06), [x, h / 2, 0]));
+          l.push(setze(kiste(0.78, 0.08, 0.86, '#fff6df', 0.03), [x, h + 0.02, 0]));
+          const t = wort(text);
+          t.position.set(x, h - 0.21, 0.42);
+          g.add(t);
+        });
+        l.push(setze(zylinder(0.035, 0.035, 0.75, 6, '#8a5a32'), [0.82, 1.3, 0]));
+        l.push(setze(kiste(0.46, 0.28, 0.04, '#2fbf5a', 0.02), [1.05, 1.9, 0]));
+      },
+      '🧍'(g, l) {
+        // ein Kind mit ausgestreckten Armen
+        [-1, 1].forEach((s) => {
+          l.push(rohr([[s * 0.17, 0.72, 0], [s * 0.24, 0.1, 0.02]], 0.13, '#3a5fc0', 3, 9));
+          l.push(setze(kugel(0.16, '#8a3a2a', 10), [s * 0.25, 0.09, 0.07], [0, 0, 0], [1, 0.6, 1.4]));
+          l.push(rohr([[s * 0.26, 1.22, 0], [s * 0.66, 1.1, 0.02], [s * 0.93, 1.3, 0.04]], 0.095, '#ffd8b4', 8, 8));
+          l.push(setze(kugel(0.13, '#ffd8b4', 10), [s * 0.95, 1.33, 0.04]));
+        });
+        l.push(setze(zylinder(0.27, 0.38, 0.68, 16, '#ff5f5f'), [0, 0.68, 0]));
+        l.push(setze(kugel(0.38, '#ffd8b4', 20), [0, 1.66, 0]));
+        l.push(setze(faerbe(flach(new T.SphereGeometry(0.4, 18, 10, 0, TAU, 0, Math.PI * 0.42)), '#7a4a26'), [0, 1.69, -0.04], [-0.2, 0, 0]));
+        augen(l, 0, 1.68, 0.33, 0.07, 0.13);
+        l.push(setze(faerbe(flach(new T.TorusGeometry(0.11, 0.025, 6, 14, Math.PI)), '#a8404a'), [0, 1.54, 0.36], [0, 0, Math.PI]));
+      },
+      '🖍️'(g, l) {
+        // Ausmalblatt: halb bunt, halb noch weiß
+        staffelei(g, l, (c, w, h) => {
+          c.strokeStyle = '#2a2a46'; c.lineWidth = 6;
+          c.fillStyle = '#ffd93b'; c.beginPath(); c.arc(52, 46, 26, 0, TAU); c.fill(); c.stroke();
+          c.fillStyle = '#ff7a5a'; c.beginPath(); c.moveTo(92, 92); c.lineTo(148, 44); c.lineTo(204, 92); c.closePath(); c.fill(); c.stroke();
+          c.strokeRect(104, 92, 88, 62);
+          c.fillStyle = '#4fc75a'; c.fillRect(16, 154, w - 32, 18); c.strokeRect(16, 154, w - 32, 18);
+          c.strokeRect(134, 114, 28, 40);
+        });
+      },
+      '🎨'(g, l) {
+        // Farbpalette mit Pinsel, dazu die Rechnung, die die Farbe verrät
+        l.push(setze(zylinder(0.9, 0.9, 0.12, 28, '#d9a066'), [0, 0.95, -0.1], [Math.PI / 2 - 0.12, 0, 0], [1.15, 1, 0.85]));
+        [['#ff4f5e', -0.6, 1.14], ['#ff9a2e', -0.36, 1.47], ['#ffd93b', 0.08, 1.56], ['#4fc75a', 0.52, 1.42], ['#3fa9ff', 0.68, 1.06], ['#8b5cf6', 0.4, 0.66]].forEach(([f, x, y]) => l.push(setze(kugel(0.17, f, 12), [x, y, 0.04], [0, 0, 0], [1, 1, 0.35])));
+        stamm(l, 0, -0.2, 0.45, 0.09);
+        l.push(rohr([[-0.95, 0.15, 0.55], [0.15, 0.95, 0.25]], 0.055, '#a86a36', 3, 7));
+        l.push(setze(kegel(0.11, 0.32, 8, '#3a2a3a'), [0.15, 0.95, 0.25], [0, 0, -0.95]));
+        const z = schild(schrift('7+5', '#ffffff', '#e8704a'), 1.0);
+        z.position.set(0.55, 1.95, 0.1);
+        g.add(z);
+        schwebe(z, 0.08, 2);
+      },
+      '❄️'(g, l) {
+        // Eisstern, links und rechts gleich – davor die Spiegelachse
+        const teile = [kugel(0.16, '#ffffff', 12)];
+        for (let i = 0; i < 6; i++) {
+          const a = (i / 6) * TAU;
+          const arm = [setze(kiste(0.11, 0.78, 0.11, '#8fdcff', 0.04), [0, 0.42, 0]), setze(kugel(0.1, '#ffffff', 8), [0, 0.82, 0])];
+          [-1, 1].forEach((v) => arm.push(setze(kiste(0.08, 0.32, 0.08, '#c8f0ff', 0.03), [v * 0.11, 0.6, 0], [0, 0, -v * 0.8])));
+          teile.push(setze(fuege(arm), [0, 0, 0], [0, 0, a]));
+        }
+        const stern = netz(fuege(teile), hell, { schatten: true });
+        stern.position.set(0, 1.25, 0);
+        g.add(stern);
+        schwebe(stern, 0.07, 1.4);
+        for (let y = 0.2; y < 2.25; y += 0.3) l.push(setze(kiste(0.05, 0.17, 0.05, '#ff5fa8', 0), [0, y, 0.22]));
+        [-1, 1].forEach((s) => l.push(setze(verlauf(blob(0.3, 2, 0.12, s + 3), '#bfe4ff', '#ffffff', -0.3, 0.3), [s * 0.55, 0.16, 0.2])));
+      },
+      '🥋'(g, l) {
+        // Kämpfer im weißen Anzug mit schwarzem Gürtel
+        [-1, 1].forEach((s) => {
+          l.push(rohr([[s * 0.2, 0.7, 0], [s * 0.45, 0.12, 0.05]], 0.15, '#f4f4fa', 3, 9));
+          l.push(setze(kugel(0.14, '#ffd8b4', 10), [s * 0.47, 0.08, 0.1], [0, 0, 0], [1, 0.6, 1.4]));
+          l.push(rohr([[s * 0.28, 1.2, 0], [s * 0.62, 0.98, 0.15], [s * 0.45, 1.12, 0.48]], 0.11, '#f4f4fa', 8, 8));
+          l.push(setze(kugel(0.14, '#ffd8b4', 10), [s * 0.42, 1.15, 0.52]));
+        });
+        l.push(setze(zylinder(0.28, 0.4, 0.7, 16, '#ffffff'), [0, 0.66, 0]));
+        l.push(setze(zylinder(0.37, 0.39, 0.13, 16, '#22222e'), [0, 0.86, 0]));
+        [-1, 1].forEach((s) => l.push(setze(kiste(0.09, 0.34, 0.06, '#22222e', 0.02), [s * 0.1, 0.72, 0.38], [0, 0, s * 0.3])));
+        l.push(setze(kugel(0.37, '#ffd8b4', 20), [0, 1.65, 0]));
+        l.push(setze(faerbe(flach(new T.SphereGeometry(0.39, 18, 10, 0, TAU, 0, Math.PI * 0.4)), '#2e2430'), [0, 1.68, -0.04], [-0.2, 0, 0]));
+        l.push(setze(faerbe(flach(new T.TorusGeometry(0.34, 0.055, 6, 24).rotateX(Math.PI / 2)), '#e8303a'), [0, 1.83, -0.01], [-0.12, 0, 0]));
+        augen(l, 0, 1.66, 0.33, 0.065, 0.13);
+        const z = schild(schrift('7·8', '#ffffff', '#d9480f'), 0.85);
+        z.position.set(0.88, 1.85, 0.1);
+        g.add(z);
+        schwebe(z, 0.09, 2.2);
+      },
+      '🎈'(g, l) {
+        // Zahlen-Zeppelin
+        const bau = [setze(kugel(0.62, '#ff6a5a', 24), [0, 0, 0], [0, 0, 0], [1.75, 0.95, 0.95])];
+        bau.push(setze(faerbe(flach(new T.TorusGeometry(0.6, 0.05, 6, 28).rotateY(Math.PI / 2)), '#ffd23f'), [0, 0, 0]));
+        [[0, 0.5, 0], [0, -0.5, 0]].forEach(([, y]) => bau.push(setze(kiste(0.42, 0.42, 0.07, '#ffd23f', 0.02), [-0.95, y * 0.85, 0], [0, 0, 0.5 * Math.sign(y)])));
+        bau.push(setze(kiste(0.72, 0.28, 0.4, '#8a5a32', 0.08), [0.05, -0.74, 0]));
+        [-0.18, 0.12, 0.34].forEach((x) => bau.push(setze(kiste(0.14, 0.11, 0.03, '#fff0a0', 0.02), [x, -0.72, 0.21])));
+        const z = new T.Group();
+        z.add(netz(fuege(bau), hell, { schatten: true }));
+        const n = schild(schrift('100', '#ffffff', '#b8322a'), 0.8);
+        n.position.set(0.15, 0.05, 1.0); // weit genug vor der Hülle, sonst schneidet sie die Zahl an
+        z.add(n);
+        z.position.set(0, 1.45, 0);
+        g.add(z);
+        schwebe(z, 0.13, 1.3);
+        l.push(setze(zylinder(0.3, 0.42, 0.14, 16, '#e8dcc0'), [0, 0, 0]));
+        l.push(rohr([[0, 0.1, 0], [0.05, 0.6, 0]], 0.02, '#6a4428', 4, 5));
+      },
+      '⚙️'(g, l) {
+        // Rechenmaschine: Zahnräder und eine schriftliche Rechnung
+        const rad = (r, f, x, y, z, tempo) => {
+          const teile = [faerbe(flach(new T.TorusGeometry(r, r * 0.24, 8, 24)), f), kugel(r * 0.3, '#ffd23f', 12)];
+          for (let i = 0; i < 8; i++) { const a = (i / 8) * TAU; teile.push(setze(kiste(r * 0.34, r * 0.4, r * 0.4, f, 0.03), [Math.sin(a) * r * 1.3, Math.cos(a) * r * 1.3, 0], [0, 0, -a])); }
+          for (let i = 0; i < 4; i++) teile.push(setze(kiste(r * 0.12, r * 1.8, r * 0.12, f, 0), [0, 0, 0], [0, 0, (i / 4) * Math.PI]));
+          const m = netz(fuege(teile), glanz, { schatten: true });
+          m.position.set(x, y, z);
+          g.add(m);
+          if (!still) api.animiere((dt, t) => { m.rotation.z = t * tempo; });
+        };
+        rad(0.42, '#e8704a', -0.72, 0.62, 0.3, 0.6);
+        rad(0.28, '#3fa9ff', -0.2, 0.34, 0.5, -0.9);
+        const tex = male(192, 192, (c, w, h) => {
+          c.fillStyle = '#fffdf6'; c.fillRect(0, 0, w, h);
+          c.fillStyle = '#2a2a46'; c.font = `700 52px ${W.font || 'sans-serif'}`; c.textAlign = 'right'; c.textBaseline = 'middle';
+          c.fillText('347', 160, 42); c.fillText('+285', 160, 96);
+          c.fillRect(30, 126, 132, 7);
+          c.fillStyle = '#e8453c'; c.fillText('632', 160, 164);
+        });
+        const t = tafel(tex, 1.15, 1.15);
+        t.position.set(0.42, 1.3, -0.1);
+        g.add(t);
+        l.push(setze(kiste(1.3, 1.3, 0.1, '#8a5a32', 0.03), [0.42, 1.3, -0.17]));
+        stamm(l, 0.42, -0.2, 0.7, 0.1);
+      },
+      '🥐'(g, l) {
+        // Bäckerei: Hörnchen und eine Torte, aus der ein Viertel fehlt
+        const torte = (dick, y, r, f) => l.push(setze(faerbe(flach(new T.CylinderGeometry(r, r, dick, 32, 1, false, Math.PI * 0.25, Math.PI * 1.5)), f), [-0.3, y, -0.1]));
+        torte(0.26, 0.6, 0.78, '#f2c47a');
+        torte(0.09, 0.775, 0.79, '#fff0f4');
+        torte(0.2, 0.92, 0.78, '#f2c47a');
+        torte(0.11, 1.07, 0.8, '#ff7a9a');
+        for (let i = 0; i < 6; i++) { const a = Math.PI * 0.35 + (i / 6) * Math.PI * 1.5; l.push(setze(kugel(0.09, '#e8303a', 8), [-0.3 + Math.sin(a) * 0.55, 1.18, -0.1 + Math.cos(a) * 0.55])); }
+        l.push(setze(zylinder(0.3, 0.45, 0.46, 16, '#e8dcc0'), [-0.3, 0, -0.1]));
+        l.push(rohr([[0.3, 0.14, 0.45], [0.5, 0.24, 0.78], [0.85, 0.28, 0.82], [1.1, 0.16, 0.55]], (u) => 0.04 + 0.2 * Math.sin(Math.PI * u), '#e8a040', 20, 10));
+        const z = schild(schrift('¾', '#ffffff', '#c2571a'), 0.95);
+        z.position.set(0.6, 1.6, 0.1);
+        g.add(z);
+        schwebe(z, 0.09, 2);
+      },
+      '📰'(g, l) {
+        // große Zeitung mit Stift und Kamera
+        const tex = male(256, 200, (c, w, h) => {
+          c.fillStyle = '#f6f1e2'; c.fillRect(0, 0, w, h);
+          c.fillStyle = '#2a2a46'; c.font = `700 40px ${W.font || 'sans-serif'}`; c.textAlign = 'center'; c.textBaseline = 'middle';
+          c.fillText('ZEITUNG', w / 2, 28);
+          c.fillRect(14, 54, w - 28, 5);
+          c.fillStyle = '#8fd0ff'; c.fillRect(18, 72, 100, 76);
+          c.fillStyle = '#4fc75a'; c.beginPath(); c.moveTo(18, 148); c.lineTo(58, 104); c.lineTo(92, 134); c.lineTo(118, 112); c.lineTo(118, 148); c.fill();
+          c.fillStyle = '#8a8598';
+          for (let y = 76; y < 190; y += 18) c.fillRect(134, y, 104, 7);
+          for (let y = 160; y < 190; y += 18) c.fillRect(18, y, 100, 7);
+        });
+        const t = tafel(tex, 1.6, 1.25);
+        t.position.set(-0.2, 1.15, 0.02);
+        t.rotation.x = -0.1;
+        g.add(t);
+        l.push(setze(kiste(1.7, 1.35, 0.07, '#d8d0bc', 0.02), [-0.2, 1.15, -0.05], [-0.1, 0, 0]));
+        stamm(l, -0.2, -0.15, 0.55, 0.1);
+        l.push(setze(kiste(0.62, 0.42, 0.34, '#2e3450', 0.08), [0.78, 0.23, 0.45]));
+        l.push(setze(zylinder(0.15, 0.15, 0.14, 16, '#8fd0ff'), [0.78, 0.23, 0.62], [Math.PI / 2, 0, 0]));
+        l.push(setze(kiste(0.16, 0.09, 0.14, '#ffd23f', 0.02), [0.62, 0.48, 0.45]));
+      },
+      '🧪'(g, l) {
+        // Kolben mit blubbernder Farbe
+        const kolben = (x, z, k, f) => {
+          l.push(setze(zylinder(0.16 * k, 0.6 * k, 0.8 * k, 18, f), [x, 0, z]));
+          l.push(setze(zylinder(0.16 * k, 0.16 * k, 0.55 * k, 14, '#e8f6ff'), [x, 0.8 * k, z]));
+          l.push(setze(faerbe(flach(new T.TorusGeometry(0.17 * k, 0.04 * k, 6, 18).rotateX(Math.PI / 2)), '#bfe4ff'), [x, 1.35 * k, z]));
+        };
+        kolben(-0.35, -0.1, 1.15, '#4fc75a');
+        kolben(0.6, 0.25, 0.8, '#b57bff');
+        [['#8dff7a', -0.35, 1.75, 0.13], ['#8dff7a', -0.12, 2.05, 0.09], ['#d5a8ff', 0.62, 1.35, 0.1], ['#d5a8ff', 0.45, 1.65, 0.07]].forEach(([f, x, y, r], i) => {
+          const b = netz(kugel(r, f, 10), hell);
+          b.position.set(x, y, 0);
+          g.add(b);
+          schwebe(b, 0.12, 2.4, i * 1.7);
+        });
+      },
+      '⏳'(g, l) {
+        // Sanduhr
+        [0.08, 1.98].forEach((y) => l.push(setze(zylinder(0.72, 0.72, 0.16, 24, '#a86a36'), [0, y - 0.08, 0])));
+        [0, 1, 2].forEach((i) => { const a = (i / 3) * TAU + 0.5; l.push(setze(zylinder(0.06, 0.06, 1.8, 8, '#ffd23f'), [Math.sin(a) * 0.6, 0.12, Math.cos(a) * 0.6])); });
+        l.push(setze(kegel(0.46, 0.44, 20, '#ffc84a'), [0, 0.16, 0]));
+        l.push(setze(kegel(0.3, 0.3, 20, '#ffc84a'), [0, 1.34, 0], [Math.PI, 0, 0]));
+        l.push(setze(zylinder(0.025, 0.025, 0.55, 6, '#ffc84a'), [0, 0.55, 0]));
+        const glas = stoff({ klar: true, deck: 0.34, rand: 0.9, randFarbe: '#ffffff' });
+        g.add(netz(fuege([setze(zylinder(0.08, 0.52, 0.9, 24, '#cfeeff', 1, true), [0, 0.14, 0]), setze(zylinder(0.52, 0.08, 0.9, 24, '#cfeeff', 1, true), [0, 1.04, 0])]), glas));
+      },
+      '🔭'(g, l) {
+        // Fernrohr auf drei Beinen, darüber Sterne
+        [[0, 0.6], [-0.55, -0.35], [0.55, -0.35]].forEach(([x, z]) => l.push(rohr([[x, 0, z], [0, 1.05, 0]], 0.055, '#a86a36', 3, 7)));
+        const r = [setze(zylinder(0.22, 0.22, 1.1, 18, '#3fa9ff'), [0, -0.45, 0]), setze(zylinder(0.3, 0.3, 0.45, 18, '#f4f8ff'), [0, 0.6, 0]),
+          setze(zylinder(0.13, 0.13, 0.26, 12, '#2e3450'), [0, -0.7, 0]), setze(faerbe(flach(new T.TorusGeometry(0.3, 0.05, 8, 20).rotateX(Math.PI / 2)), '#ffd23f'), [0, 1.05, 0])];
+        l.push(setze(fuege(r), [0, 1.2, 0], [0.25, 0, -0.95]));
+        [[-0.65, 1.9, 0.5], [0.95, 2.05, 0.3], [-0.95, 1.25, 0.32]].forEach(([x, y, gr], i) => { const s = schild(schrift('★', '#ffe14a', '#c98a00'), gr); s.position.set(x, y, 0.05); g.add(s); schwebe(s, 0.08, 2.2, i * 2); });
+      },
+      '🗺️'(g, l) {
+        // Landkarte mit Weg und Kreuz, daneben ein kleiner Globus
+        const tex = male(256, 184, (c, w, h) => {
+          c.fillStyle = '#9fdcff'; c.fillRect(0, 0, w, h);
+          c.fillStyle = '#8fd46a';
+          c.beginPath(); c.moveTo(20, 40); c.bezierCurveTo(70, -6, 130, 30, 150, 70); c.bezierCurveTo(176, 118, 120, 172, 66, 158); c.bezierCurveTo(16, 144, -4, 76, 20, 40); c.fill();
+          c.beginPath(); c.ellipse(206, 64, 34, 46, 0.3, 0, TAU); c.fill();
+          c.strokeStyle = '#c23a3a'; c.lineWidth = 7; c.setLineDash([13, 10]);
+          c.beginPath(); c.moveTo(48, 122); c.bezierCurveTo(80, 60, 150, 150, 196, 66); c.stroke(); c.setLineDash([]);
+          c.lineWidth = 10; c.beginPath(); c.moveTo(188, 50); c.lineTo(214, 76); c.moveTo(214, 50); c.lineTo(188, 76); c.stroke();
+        });
+        const t = tafel(tex, 1.6, 1.15);
+        t.position.set(-0.3, 1.2, 0.0);
+        t.rotation.x = -0.12;
+        g.add(t);
+        l.push(setze(kiste(1.74, 1.29, 0.07, '#f2e3bd', 0.02), [-0.3, 1.2, -0.07], [-0.12, 0, 0]));
+        [-0.9, 0.3].forEach((x) => stamm(l, x, -0.2, 0.7, 0.07));
+        l.push(setze(verlauf(blob(0.34, 3, 0.02, 4), '#2e7fd8', '#6fd0ff', -0.34, 0.34), [0.85, 0.66, 0.35]));
+        [[0.74, 0.8, 0.6], [0.98, 0.6, 0.6], [0.8, 0.52, 0.64]].forEach(([x, y, z]) => l.push(setze(kugel(0.11, '#6fc24a', 8), [x, y, z], [0, 0, 0], [1.2, 0.8, 0.5])));
+        l.push(setze(zylinder(0.18, 0.27, 0.32, 12, '#a86a36'), [0.85, 0, 0.35]));
+      },
+      '🚲'(g, l) {
+        // Fahrrad
+        [-0.72, 0.72].forEach((x) => {
+          l.push(setze(faerbe(flach(new T.TorusGeometry(0.5, 0.085, 10, 32)), '#2e3450'), [x, 0.58, 0]));
+          l.push(setze(kugel(0.09, '#ffd23f', 10), [x, 0.58, 0]));
+          for (let i = 0; i < 4; i++) l.push(setze(kiste(0.025, 0.92, 0.025, '#c8d0e0', 0), [x, 0.58, 0], [0, 0, (i / 4) * Math.PI]));
+        });
+        const stange = (a, b, f = '#e8303a', r = 0.06) => l.push(rohr([[a[0], a[1], 0], [b[0], b[1], 0]], r, f, 3, 8));
+        stange([-0.72, 0.58], [-0.1, 0.52]); stange([-0.1, 0.52], [-0.32, 1.22]); stange([-0.72, 0.58], [-0.3, 1.14]);
+        stange([-0.3, 1.14], [0.48, 1.22]); stange([-0.1, 0.52], [0.48, 1.18]); stange([0.72, 0.58], [0.42, 1.42]);
+        l.push(setze(kiste(0.36, 0.11, 0.18, '#2e3450', 0.05), [-0.35, 1.3, 0]));
+        l.push(rohr([[0.42, 1.42, -0.3], [0.45, 1.5, 0], [0.42, 1.42, 0.3]], 0.045, '#2e3450', 8, 7));
+        l.push(setze(zylinder(0.14, 0.14, 0.08, 12, '#c8d0e0'), [-0.1, 0.52, 0.06], [Math.PI / 2, 0, 0]));
+        l.push(setze(kiste(0.14, 0.1, 0.12, '#ffe58a', 0.03), [0.6, 1.3, 0]));
+      },
+      '💬'(g, l) {
+        // zwei Sprechblasen
+        [[-0.42, 1.55, 0, '#ffffff', 'Hi!', '#b3262e', -1], [0.45, 0.78, 0.25, '#ffe58a', 'OK', '#2e5fc0', 1]].forEach(([x, y, z, f, text, farbe, seite], i) => {
+          const blase = new T.Group();
+          blase.add(netz(fuege([kiste(1.25, 0.78, 0.3, f, 0.3), setze(kegel(0.16, 0.36, 4, f), [seite * 0.3, -0.34, 0], [0, 0, Math.PI + seite * 0.5])]), hell, { schatten: true }));
+          const t = wort(text, farbe);
+          t.position.set(0, 0, 0.19);
+          blase.add(t);
+          blase.position.set(x, y, z);
+          g.add(blase);
+          schwebe(blase, 0.08, 1.8, i * 2.4);
+        });
+        l.push(setze(zylinder(0.3, 0.45, 0.18, 16, '#e8dcc0'), [0, 0, 0]));
+      },
       '👨‍👩‍👧'(g, l) {
         [[-0.65, 1.0, '#3fa9ff'], [0.25, 1.15, '#ff5f9e'], [0.85, 0.65, '#ffc21f']].forEach(([x, k, f]) => {
           l.push(setze(kegel(0.36 * k, 0.95 * k, 16, f), [x, 0, 0]));
@@ -860,8 +1130,22 @@
         maske(0.55, 1.05, '#8fd0ff', false);
         l.push(setze(kiste(2.2, 0.22, 1.0, '#b9446a', 0.06), [0, 0.11, 0.05]));
       },
-      '🧱'(g, l) {
+      '🧱'(g, l, info) {
         const f = ['#e8704a', '#f08a5c'];
+        if (info.game === 'satzwerkstatt') { // Satzglieder als Bausteine
+          [[['Der', 'Hund'], 0.22], [['bellt', 'laut'], 0.66]].forEach(([woerter, y], r) => woerter.forEach((w, i) => {
+            const x = (i - 0.5) * 1.02 + (r ? 0.12 : -0.08);
+            l.push(setze(kiste(0.98, 0.42, 0.5, f[(i + r) % 2], 0.06), [x, y, 0]));
+            const t = wort(w);
+            t.position.set(x, y, 0.27);
+            g.add(t);
+          }));
+          l.push(setze(kiste(0.98, 0.42, 0.5, '#ffc84a', 0.06), [0.05, 1.1, 0]));
+          const punkt = wort('!');
+          punkt.position.set(0.05, 1.1, 0.27);
+          g.add(punkt);
+          return;
+        }
         [[3, 0.22], [2, 0.66], [1, 1.1]].forEach(([n, y], r) => {
           for (let i = 0; i < n; i++) {
             const x = (i - (n - 1) / 2) * 0.72;
@@ -943,8 +1227,14 @@
       } else { stamm(l, 0, 0, 0.4, 0.3); l.push(setze(faerbe(flach(new T.ConeGeometry(0.7, 0.4, 4)), '#e8453c'), [0, 2.1, 0.03], [0, Math.PI / 4, 0], [1, 1, 0.45])); }
     }
 
-    /* Geschenk, falls ein neues Zeichen noch keinen Bauplan hat */
-    function geschenk(g, l) {
+    /* Geschenk mit dem Zeichen des Spiels, falls ein neues Zeichen noch keinen Bauplan hat */
+    function geschenk(g, l, info) {
+      if (info.icon) {
+        const z = schild(schrift(info.icon), 0.95);
+        z.position.set(0, 1.85, 0);
+        g.add(z);
+        schwebe(z, 0.09, 1.8);
+      }
       l.push(setze(kiste(1.0, 0.85, 1.0, '#8b5cf6', 0.08), [0, 0.43, 0]));
       l.push(setze(kiste(1.06, 0.2, 1.06, '#a97cff', 0.06), [0, 0.95, 0]));
       l.push(kiste(0.18, 1.08, 1.08, '#ffd23f', 0.03).translate(0, 0.54, 0), kiste(1.08, 1.08, 0.18, '#ffd23f', 0.03).translate(0, 0.54, 0));

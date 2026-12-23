@@ -1,0 +1,208 @@
+/* ==========================================================================
+   Spielinsel als 3D-Wanderung (js/core/insel3d.js): Die Landschaft füllt den
+   Bildschirm, jedes Spiel ist eine Station am Weg, darüber seine Spielkarte als
+   Schild. Ohne 3D gelten allein die Karten im Raster (theme.css, world3d.css).
+   Fläche, Ladebild und „Zurück zu Flo“ kommen aus reise3d.css.
+   ========================================================================== */
+body.w3d .area-screen.insel3d,
+.area-screen.insel3d { background: transparent; overflow: hidden; }
+
+/* Kopf: Titelleiste wie überall; darunter nur auf der Forscherinsel das Forscherbuch */
+.area-screen.insel3d > .topbar { position: relative; z-index: 4; }
+body.w3d .area-screen.insel3d > .content,
+.area-screen.insel3d > .content {
+  position: relative;
+  z-index: 3;
+  flex: 0 0 auto;
+  overflow: visible;
+  min-height: 0;
+  padding: 8px 8px 0;
+  pointer-events: none;
+  -webkit-mask-image: none;
+  mask-image: none;
+}
+.insel3d > .content > .area-book-row { display: flex; justify-content: center; margin: 0; }
+.insel3d > .content > .area-book-row .btn { pointer-events: auto; font-size: clamp(16px, 2.6vmin, 22px); min-height: 52px; padding: 6px 18px; }
+
+/* ---------- Schilder ----------
+   Die Engine setzt je Bild „translate“ (Punkt über der Station) und --st; die
+   Hülle steht mit ihrer Unterkante (Mitte) auf diesem Punkt. Die Karte darin behält ihr
+   Verhalten und ihre Animationen (Hüpfer, ▶, ✨). Lange Wörter machen das Schild breiter,
+   statt mitten im Wort umzubrechen. */
+.insel3d-schilder { position: fixed; inset: 0; z-index: 2; overflow: hidden; pointer-events: none; }
+.insel3d-schild {
+  --st: 80px;
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: min-content;
+  min-width: calc(var(--st) * 1.56);
+  transform: translate(-50%, -100%);
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  pointer-events: auto;
+  touch-action: none;
+  transition: opacity 0.25s;
+  -webkit-user-select: none;
+  user-select: none;
+}
+/* Stiel: zeigt auf den Gegenstand der Station (nur, wenn das Schild über ihm steht) */
+.insel3d-schild::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: calc(100% + 4px);
+  width: 20px;
+  height: 16px;
+  margin-left: -10px;
+  background: var(--area);
+  clip-path: polygon(0 0, 100% 0, 50% 100%);
+  pointer-events: none;
+}
+.insel3d-schild.insel-hier::after { background: #ffc533; }
+.insel3d-schild.insel-versetzt::after { display: none; }
+/* Faden vom ausgewichenen Schild zu seinem Gegenstand (Länge und Drehung: Engine) */
+.insel3d-faden {
+  position: absolute;
+  left: -3px;
+  top: 0;
+  z-index: 0;
+  width: 6px;
+  transform-origin: 3px 0;
+  border-radius: 3px;
+  background: var(--area);
+  box-shadow: 0 0 0 2px #fff;
+  pointer-events: none;
+}
+.insel3d-faden[hidden] { display: none; }
+.insel3d-faden::after {
+  content: '';
+  position: absolute;
+  left: -4px;
+  bottom: -7px;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: var(--area);
+  box-shadow: 0 0 0 2px #fff;
+}
+.reise3d-warten .insel3d-faden { display: none; }
+.insel3d-schild.reise3d-weg { opacity: 0; pointer-events: none; }
+.insel3d-schild.reise3d-weg * { pointer-events: none; animation: none; }
+/* Ladebild: Schilder weder sehen noch antippen */
+.reise3d-warten .insel3d-schild { opacity: 0 !important; pointer-events: none !important; }
+.reise3d-warten .insel3d-pfeile { visibility: hidden; }
+
+body.w3d .area-screen.insel3d .insel3d-schild > .game-card,
+.area-screen.insel3d .insel3d-schild > .game-card {
+  width: 100%;
+  min-width: 0;
+  min-height: var(--st);
+  margin: 0;
+  padding: 6px 5px 7px;
+  gap: 3px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  border: 0;
+  border-radius: 22px;
+  background: linear-gradient(180deg, #ffffff 0%, #ffffff 55%, color-mix(in srgb, var(--area-soft) 70%, #fff) 100%);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--area) 75%, #fff), 0 6px 0 3px color-mix(in srgb, var(--area) 55%, #1d2550), 0 14px 22px -8px rgba(10, 30, 20, 0.6);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+body .area-screen.insel3d .insel3d-schild.insel-hier > .game-card { box-shadow: 0 0 0 4px #ffc533, 0 6px 0 4px #c97a12, 0 0 26px 8px rgba(255, 214, 90, 0.7); }
+.area-screen.insel3d .insel3d-schild > .game-card::before { display: none; }
+.area-screen.insel3d .insel3d-schild .game-icon {
+  flex: 0 0 auto;
+  width: calc(var(--st) * 0.6);
+  height: calc(var(--st) * 0.6);
+  font-size: calc(var(--st) * 0.4);
+  box-shadow: none;
+  transform: none;
+}
+.area-screen.insel3d .insel3d-schild .game-title {
+  display: block;
+  max-width: 100%;
+  font-size: clamp(15px, calc(var(--st) * 0.19), 20px);
+  font-weight: 700;
+  line-height: 1.12;
+  opacity: 1;
+  text-align: center;
+  -webkit-hyphens: manual;
+  hyphens: manual;
+}
+.area-screen.insel3d .insel3d-schild .level-pips { gap: 3px; margin: 0; min-height: 0; }
+.area-screen.insel3d .insel3d-schild .level-pips i { width: 8px; height: 8px; }
+.area-screen.insel3d .insel3d-schild .level-pips i.on { box-shadow: 0 0 0 1px #fff; }
+.area-screen.insel3d .insel3d-schild .level-pips:empty { display: none; }
+.area-screen.insel3d .insel3d-schild .crown { position: absolute; top: -16px; right: -8px; font-size: calc(var(--st) * 0.36); }
+.area-screen.insel3d .insel3d-schild .new-badge.is-spark { position: absolute; top: -6px; left: -6px; font-size: calc(var(--st) * 0.32); }
+.area-screen.insel3d .insel3d-schild .later-badge { right: 4px; top: 4px; bottom: auto; font-size: calc(var(--st) * 0.24); }
+.area-screen.insel3d .insel3d-schild > .game-card.is-armed::after { top: -10px; right: -10px; }
+.area-screen.insel3d .insel3d-schild > .game-card.is-armed .crown { left: -8px; right: auto; }
+/* eng oder weit weg: nur das Symbol (der Name bleibt für Vorleser am Knopf) */
+.insel3d-schild.insel-klein { width: var(--st); min-width: 0; }
+body .area-screen.insel3d .insel3d-schild.insel-klein > .game-card { height: var(--st); padding: 0; border-radius: 50%; }
+.area-screen.insel3d .insel3d-schild.insel-klein .game-title,
+.area-screen.insel3d .insel3d-schild.insel-klein .level-pips { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.area-screen.insel3d .insel3d-schild.insel-klein .game-icon { width: calc(var(--st) * 0.82); height: calc(var(--st) * 0.82); font-size: calc(var(--st) * 0.5); }
+
+/* ---------- Punkte: wie viele Spiele, welches ist im Blick ---------- */
+.insel3d-punkte {
+  position: fixed;
+  z-index: 3;
+  left: 50%;
+  bottom: max(16px, env(safe-area-inset-bottom));
+  transform: translateX(-50%);
+  display: flex;
+  gap: 5px;
+  padding: 6px 9px;
+  border-radius: 20px;
+  background: rgba(255, 255, 255, 0.85);
+  box-shadow: 0 4px 12px -4px rgba(10, 30, 20, 0.6);
+  pointer-events: none;
+}
+.insel3d-punkte[hidden] { display: none; }
+.insel3d-punkte i { width: 8px; height: 8px; border-radius: 50%; background: #b7bfd6; }
+.insel3d-punkte i.on { background: #ff9f1a; transform: scale(1.5); }
+.reise3d-warten .insel3d-punkte { visibility: hidden; }
+
+/* ---------- große Pfeile: eine Station zurück / weiter ---------- */
+.insel3d-pfeile { position: fixed; inset: auto 0 0 0; z-index: 4; height: 0; pointer-events: none; }
+.insel3d-pfeile[hidden] { display: none; }
+.insel3d-pfeil {
+  appearance: none;
+  border: 0;
+  cursor: pointer;
+  position: absolute;
+  bottom: max(14px, env(safe-area-inset-bottom));
+  width: 80px;
+  height: 80px;
+  border-radius: 50%;
+  padding: 18px;
+  color: #fff;
+  background: linear-gradient(180deg, #45d58a, #1f9e5f);
+  box-shadow: 0 0 0 5px #fff, 0 6px 0 5px #157046, 0 18px 24px -6px rgba(10, 30, 20, 0.6);
+  pointer-events: auto;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+.insel3d-pfeil svg { display: block; width: 100%; height: 100%; }
+.insel3d-pfeil.is-zurueck { left: max(14px, env(safe-area-inset-left)); }
+.insel3d-pfeil.is-weiter { right: max(14px, env(safe-area-inset-right)); }
+.insel3d-pfeil:active { transform: translateY(4px); }
+.insel3d-pfeil.is-aus { opacity: 0.45; filter: grayscale(0.8); cursor: default; }
+/* „Zurück zu Flo“ (nach dem Wischen) steht über dem Weiter-Pfeil (unten in der Mitte: die Punkte) */
+.insel3d .reise3d-zurueck { right: max(16px, env(safe-area-inset-right)); bottom: calc(max(14px, env(safe-area-inset-bottom)) + 100px); width: 76px; height: 76px; }
+
+@media (max-width: 700px), (max-height: 520px) {
+  .insel3d-pfeil { width: 68px; height: 68px; padding: 15px; }
+  .insel3d .reise3d-zurueck { right: max(15px, env(safe-area-inset-right)); bottom: calc(max(14px, env(safe-area-inset-bottom)) + 86px); width: 66px; height: 66px; }
+  .insel3d > .content > .area-book-row .btn { min-height: 48px; padding: 4px 14px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .insel3d-schild { transition: none; }
+}

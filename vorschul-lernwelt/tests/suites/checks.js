@@ -1226,21 +1226,40 @@ async function threeD(env) {
   add('Kamerafahrt startet und läuft', fl.flying && fl.t2 > fl.t1 && fl.dur >= 0.9, JSON.stringify(fl));
   await frames(1);
 
-  // Insel-Bildschirm: Flo (Maskottchen-Ecke) verdeckt beim Öffnen keinen Kartentitel
-  const floCovers = () => page.evaluate(async () => {
+  // Insel-Bildschirm (3D-Wanderung): weder Flo (in der Ecke oder in der Szene) noch Kopfzeile und Pfeile
+  // verdecken den Titel eines Stationsschilds
+  const floCovers = (id) => page.evaluate(async (id) => {
     const wait = (ms) => new Promise((r) => setTimeout(r, ms));
-    for (let i = 0; i < 100 && document.getAnimations().some((a) => a.playState === 'running' && Number.isFinite(a.effect.getComputedTiming().endTime)); i++) await wait(50);
-    const m = LT.ui.mascot().getBoundingClientRect();
-    const fr = { left: m.left + m.width * 0.08, right: m.right - m.width * 0.12, top: m.top + m.height * 0.04, bottom: m.bottom };
-    return [...document.querySelectorAll('#app .area-screen .game-title')].filter((n) => {
-      const r = n.getBoundingClientRect();
-      return Math.min(r.right, fr.right) - Math.max(r.left, fr.left) > 2 && Math.min(r.bottom, fr.bottom, innerHeight) - Math.max(r.top, fr.top) > 2;
-    }).map((n) => n.textContent.trim());
-  });
+    LT.app.showArea(id);
+    const fertig = () => { const d = LT.w3d.reise.debug(); return d.bereit && d.kapitel === 'insel-' + id && !document.querySelector('.reise3d-warten'); };
+    for (let i = 0; i < 1800 && !fertig(); i++) await wait(50);
+    if (!fertig()) return { n: 0, verdeckt: ['3D-Insel nicht fertig'] };
+    const fr = LT.w3d.stats.frames;
+    for (let i = 0; i < 1200 && LT.w3d.stats.frames < fr + 6; i++) await wait(50);
+    const m = LT.ui.mascot(), mr = m.getBoundingClientRect(), ecke = !m.classList.contains('hidden');
+    const S = LT.w3d.reise.szene(), kopf = S.flo.figur.root.position.clone();
+    kopf.y += 1.5;
+    kopf.project(S.camera);
+    const flo = { x: (kopf.x + 1) / 2 * innerWidth, y: (1 - kopf.y) / 2 * innerHeight };
+    const verdeckt = [];
+    let n = 0;
+    for (const t of document.querySelectorAll('#app .area-screen .insel3d-schild .game-title')) {
+      const r = t.getBoundingClientRect(), huelle = t.closest('.insel3d-schild');
+      if (r.width < 20 || +getComputedStyle(huelle).opacity < 0.5 || getComputedStyle(huelle).visibility === 'hidden') continue;
+      n++;
+      const karte = t.closest('.game-card');
+      const frei = [0.15, 0.5, 0.85].every((f) => karte.contains(document.elementFromPoint(r.left + r.width * f, r.top + r.height / 2)));
+      const inEcke = ecke && Math.min(r.right, mr.right) - Math.max(r.left, mr.left) > 2 && Math.min(r.bottom, mr.bottom) - Math.max(r.top, mr.top) > 2;
+      const imGesicht = flo.x + 20 > r.left && flo.x - 20 < r.right && flo.y + 20 > r.top && flo.y - 18 < r.bottom;
+      if (!frei || inEcke || imGesicht) verdeckt.push(t.textContent.trim() + (inEcke ? ' (Ecke)' : imGesicht ? ' (Szene)' : ''));
+    }
+    return { n, verdeckt };
+  }, id);
   const covered = [];
   for (const id of ['sprache', 'denken', 'welt']) {
-    await page.evaluate((id) => LT.app.showArea(id), id);
-    covered.push(...(await floCovers()).map((t) => id + ': ' + t));
+    const r = await floCovers(id);
+    if (!r.n) covered.push(id + ': kein Titel zu sehen');
+    covered.push(...r.verdeckt.map((t) => id + ': ' + t));
   }
   add('Insel (quer): Flo verdeckt keinen Kartentitel', !covered.length, covered.join(', '));
 
@@ -2685,6 +2704,7 @@ module.exports = {
       ['3d', { name: '3d', run: threeD }],
       ['3d', { name: 'code3d', run: (env) => require('./code3d')(env, { boot }) }],
       ['3d', { name: 'reise3d', run: (env) => require('./reise3d')(env) }],
+      ['3d', { name: 'inseln3d', run: (env) => require('./reise3d').inseln(env) }],
       ['unit', { name: 'nichtleser', run: nichtleser }],
       ['unit', { name: 'sw', run: swUpdate }],
       ['layout', { name: 'ui-nichtleser', run: uiNichtleser }],
