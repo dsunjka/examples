@@ -302,8 +302,8 @@
       deco: ['🧪', '🔍', '💧', '🧲', '🦷', '⚗️'],
       intro: 'Wir sind im Forscherlabor. Hier machen wir Experimente wie echte Forscher. Wir vermuten, probieren aus und erklären.',
       story: 'Wunderbar, du bist ein echter Forscher! Alle Experimente haben geklappt. Im Labor wartet ein glitzernder Schatz auf dich. Jetzt gehen wir in den Schulgarten!',
-      focus: 'Lautpakete schreiben, Schwimmen und Sinken, Zähne putzen mit KAI und Zahnwissen (je mit Erklärfilm), erste Blitzwörter und Wort–Bild lesen (jetzt mit Lautpaketen), Plus bis 20 ohne Bild, Sätze bauen (Erklärfilm Satz-Zug: Großschreibung und Punkt).',
-      stations: [['schreibwerkstatt', 4], ['film', 'schwimmen-sinken'], ['schwimmen-sinken', 1], ['blitzwoerter', 1], ['film', 'zaehne'], ['koerperlabor', 3], ['lesedetektiv', 1], ['rechenrakete', 2], ['film', 'satz-zug'], ['satzbaumeister', 1]],
+      focus: 'Lautpakete schreiben, Schwimmen und Sinken, Zähne putzen mit KAI und Zahnwissen (je mit Erklärfilm), erste Blitzwörter und Wort–Bild lesen (jetzt mit Lautpaketen), Plus bis 20 ohne Bild, Sätze bauen.',
+      stations: [['schreibwerkstatt', 4], ['film', 'schwimmen-sinken'], ['schwimmen-sinken', 1], ['blitzwoerter', 1], ['film', 'zaehne'], ['koerperlabor', 3], ['lesedetektiv', 1], ['rechenrakete', 2], ['satzbaumeister', 1]],
     },
     {
       id: 'garten',

@@ -248,14 +248,13 @@ const aufgaben = async (env) => {
   }));
   out.push(res('Buchstaben 3 (nur Großbuchstaben): vier Antworten, die gesuchte Form steht nirgends als Vorlage', b.vorlage === '?' && b.gezeigt === 0 && b.wahl === 4, JSON.stringify(b)));
 
-  /* Kino, Satz-Zug: „A groß“, „a klein“ und „. Punkt“ sind gleich groß, nur das kleine a ist kleiner */
-  await starte('film-satz-zug', 1, '.kino-klein');
-  const k = await page.evaluate(() => {
-    const px = (e) => parseFloat(getComputedStyle(e).fontSize);
-    return { antworten: [...document.querySelectorAll('.stage .tile .tile-text')].map(px), klein: px(document.querySelector('.kino-klein')) };
-  });
-  out.push(res('Kino Satz-Zug: die drei Antworten sind gleich groß, das „a“ in „a klein“ ist das kleinere A', k.antworten.length === 3 && new Set(k.antworten).size === 1 && k.klein < k.antworten[0] && k.klein >= 12, JSON.stringify(k)));
-  await tippe();
+  /* Kino: Der Film zur Groß- und Kleinschreibung (Satz-Zug) ist ausgeblendet */
+  const k = await page.evaluate(() => ({
+    spiel: !!LT.games['film-satz-zug'],
+    karten: LT.kino.list().map((f) => f.id),
+    station: JSON.stringify(LT.reise.test.raw()).includes('satz-zug'),
+  }));
+  out.push(res('Kino: Satz-Zug ist weder Kinokarte noch Reise-Station, die anderen elf Filme bleiben', !k.spiel && !k.station && k.karten.length === 11 && !k.karten.includes('satz-zug'), JSON.stringify(k)));
 
   /* Schmale Handys: Die Blase verdeckt von den Knöpfen höchstens den Rand */
   const verdeckt = [];

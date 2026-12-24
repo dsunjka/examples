@@ -36,7 +36,7 @@
       soft: '#ffdeeb',
       hello: 'Willkommen in Flos Kino! Hier schauen wir kurze Erklärfilme. Danach habe ich ein paar Fragen für dich.',
       parent:
-        'Kurze Erklärfilme (ein bis zwei Minuten) mit Fuchs Flo zu Kernthemen der ersten Klasse: Zehner und Einer, Zehnerübergang, Verdoppeln, Uhrzeit, Geld, Silben, Wörter schreiben, Sätze, Schulweg, Natur und Gesundheit. Nach jedem Film folgen drei Fragen mit gestuften Hilfen; danach schlägt Flo das passende Übungsspiel vor. Erst erklären lassen, dann selbst üben – so wird aus dem Zuschauen Lernen.',
+        'Kurze Erklärfilme (ein bis zwei Minuten) mit Fuchs Flo zu Kernthemen der ersten Klasse: Zehner und Einer, Zehnerübergang, Verdoppeln, Uhrzeit, Geld, Silben, Wörter schreiben, Schulweg, Natur und Gesundheit. Nach jedem Film folgen drei Fragen mit gestuften Hilfen; danach schlägt Flo das passende Übungsspiel vor. Erst erklären lassen, dann selbst üben – so wird aus dem Zuschauen Lernen.',
       games: [],
     });
   }
@@ -58,6 +58,10 @@
     paused: 'Der Film macht eine Pause. Tippe auf Weiter, wenn du bereit bist.',
     preview: 'Tipp nochmal, dann geht der Film los!',
   };
+
+  /* Ausgeblendete Filme: kein Spiel, keine Kinokarte, keine Reise-Station. Datei und Texte bleiben.
+     satz-zug erklärt Groß- und Kleinschreibung; Vorschule und Klasse 1 sehen nur Großbuchstaben. */
+  const AUSGEBLENDET = ['satz-zug'];
 
   const K = { SAY, SUBJECTS, pending: null };
   const gameId = (film) => 'film-' + film.id;
@@ -90,7 +94,7 @@
      Registrierung
      ------------------------------------------------------------------ */
   function register(film) {
-    if (!film || !film.id) return;
+    if (!film || !film.id || AUSGEBLENDET.includes(film.id)) return;
     const id = gameId(film);
     if (LT.games[id]) return;
     film.quiz = Array.isArray(film.quiz) ? film.quiz.filter((q) => q && q.q && Array.isArray(q.options) && q.options.length >= 2) : [];
