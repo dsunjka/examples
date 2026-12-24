@@ -108,8 +108,10 @@
       const done = () => { if (id === sayId) busyUntil = performance.now() + 250; };
       u.onend = done;
       u.onerror = done;
-      markBusy(Math.min(12000, 600 + text.length * 75));
+      markBusy(Math.min(8000, 500 + text.length * 70));
       s.speak(u);
+      // Bleibt die Stimme stumm (kommt in Safari vor), sofort wieder zuhören
+      setTimeout(() => { if (id === sayId && !s.speaking && !s.pending) busyUntil = performance.now(); }, 700);
     } catch (e) { /* ohne Stimme geht es auch */ }
   }
 
@@ -119,7 +121,7 @@
     if (!t) return;
     const id = ++sayId;
     if (claudeTts && !ttsBroken) {
-      markBusy(Math.min(12000, 1200 + t.length * 80));
+      markBusy(Math.min(8000, 900 + t.length * 70));
       claudeTts.speak(t, { language: 'de', rate: 0.95 }).then(
         () => { if (id === sayId) busyUntil = performance.now() + 250; },
         err => {
@@ -141,7 +143,13 @@
     busyUntil = performance.now() + 100;
   }
 
+  // iPhone/iPad: Töne auch bei Stummschalter, Mikrofon und Ton gleichzeitig
+  function session(mic) {
+    try { if (navigator.audioSession) navigator.audioSession.type = mic ? 'play-and-record' : 'playback'; } catch (e) {}
+  }
+
   TZ.sound = {
+    session,
     unlock: ac,
     context: ac,
     tone, click, drum, fanfare, soft, say, hush,

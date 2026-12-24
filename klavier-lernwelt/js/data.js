@@ -54,7 +54,7 @@
       ]
     },
     kuckuck: {
-      title: 'Kuckuck, Kuckuck', bpm: 108, fingers: true,
+      title: 'Kuckuck, Kuckuck', bpm: 108, meter: 3, fingers: true,
       phrases: [
         'G/Ku- E:2/ckuck, G/Ku- E:2/ckuck,',
         'D/ruft’s C/aus D/dem C:3/Wald.',
@@ -65,7 +65,7 @@
       ]
     },
     entchen: {
-      title: 'Alle meine Entchen', bpm: 92, fingers: false,
+      title: 'Alle meine Entchen', bpm: 92, fingers: true,
       phrases: [
         'C/Al- D/le E/mei- F/ne G:2/Ent- G:2/chen',
         'A/schwim- A/men A/auf A/dem G:4/See,',
@@ -77,14 +77,14 @@
     jingle: {
       title: 'Jingle Bells', bpm: 108, fingers: true,
       phrases: [
-        'E/Jin- E/gle E:2/bells, E/jin- E/gle E:2/bells,',
-        'E/jin- G/gle C:1.5/all D:.5/the E:4/way.',
-        'F/Oh F/what F:1.5/fun F:.5/it F/is E/to E/ride E:.5/in E:.5/a',
-        'E/one D/horse D/o- E/pen D:2/sleigh, G:2/hey!',
-        'E/Jin- E/gle E:2/bells, E/jin- E/gle E:2/bells,',
-        'E/jin- G/gle C:1.5/all D:.5/the E:4/way.',
-        'F/Oh F/what F:1.5/fun F:.5/it F/is E/to E/ride E:.5/in E:.5/a',
-        'G/one G/horse F/o- D/pen C:4/sleigh!'
+        'E/Klin- E/ge, E:2/klang! E/klin- E/ge, E:2/klang!',
+        'E/Hörst G/du, C:1.5/wie D:.5/es E:4/klingt?',
+        'F/O F/wie F:1.5/fein F:.5/saust F/der E/Schlit- E/ten E:.5/durch E:.5/den',
+        'E/tie- D/fen D/wei- E/ßen D:2/Schnee, G:2/hei!',
+        'E/Klin- E/ge, E:2/klang! E/klin- E/ge, E:2/klang!',
+        'E/Hörst G/du, C:1.5/wie D:.5/es E:4/klingt?',
+        'F/O F/wie F:1.5/fein F:.5/saust F/der E/Schlit- E/ten E:.5/durch E:.5/den',
+        'G/tie- G/fen F/wei- D/ßen C:4/Schnee!'
       ]
     },
     freude: {
@@ -108,12 +108,12 @@
       ]
     },
     weihnacht: {
-      title: 'Morgen kommt der Weihnachtsmann', bpm: 100, fingers: false,
+      title: 'Morgen kommt der Weihnachtsmann', bpm: 100, fingers: true,
       phrases: [
         'C/Mor- C/gen G/kommt G/der A/Weih- A/nachts- G:2/mann,',
         'F/bringt F/uns E/vie- E/le D/Ga- D/ben C:2/dann.',
         'G/Ker- G/zen F/hell F/am E/Tan- E/nen- D:2/baum,',
-        'G/al- G/les F/glänzt F/als E/wie E/im D:2/Traum.',
+        'G/al- G/les F/fun- F/kelt E/wie E/im D:2/Traum.',
         'C/Mor- C/gen G/kommt G/der A/Weih- A/nachts- G:2/mann,',
         'F/bringt F/uns E/vie- E/le D/Ga- D/ben C:2/dann.'
       ]
@@ -135,7 +135,7 @@
       title: 'Die Tonleiter-Treppe', bpm: 88, fingers: false,
       phrases: [
         'C/Stu- D/fe E/für F/Stu- G/fe A/klet- H/tern c:2/wir,',
-        'c/al- H/le A/Tie- G/re F/sind E/jetzt D/hier C:2/bei_dir!'
+        'c/al- H/le A/Tie- G/re F/sind E/wie- D/der C:2/hier!'
       ]
     }
   };
@@ -143,8 +143,8 @@
     const s = SONGS[id];
     s.id = id;
     s.phrases = s.phrases.map(phrase);
-    // Fünf-Finger-Lage: Daumen auf C
-    s.fingers = s.fingers && s.phrases.every(p => p.every(x => x.n <= 4));
+    // Fünf-Finger-Lage: Daumen auf C; fürs A streckt sich der kleine Finger
+    s.fingers = s.fingers && s.phrases.every(p => p.every(x => x.n <= 5));
   });
 
   /* Lernweg: drei Welten. kind: lesson | song */
@@ -168,9 +168,8 @@
         { id: 'broetchen', kind: 'song', icon: '🥐' },
         { id: 'fg', kind: 'lesson', icon: '🐸', title: 'Frosch und Schildkröte', hint: 'F und G' },
         { id: 'lamm', kind: 'song', icon: '🐑' },
-        { id: 'kuckuck', kind: 'song', icon: '🌳' },
-        { id: 'jingle', kind: 'song', icon: '🔔' },
-        { id: 'freude', kind: 'song', icon: '☀️' }
+        { id: 'summ', kind: 'song', icon: '🐝' },
+        { id: 'kuckuck', kind: 'song', icon: '🌳' }
       ]
     },
     {
@@ -180,8 +179,9 @@
         { id: 'awal', kind: 'lesson', icon: '🐳', title: 'Der große Wal', hint: 'Das A' },
         { id: 'entchen', kind: 'song', icon: '🦆' },
         { id: 'weihnacht', kind: 'song', icon: '🎄' },
-        { id: 'summ', kind: 'song', icon: '🐝' },
         { id: 'haenschen', kind: 'song', icon: '🎒' },
+        { id: 'freude', kind: 'song', icon: '☀️' },
+        { id: 'jingle', kind: 'song', icon: '🔔' },
         { id: 'hc', kind: 'lesson', icon: '🐙', title: 'Krake und Schweinchen', hint: 'H und das hohe C' },
         { id: 'treppe', kind: 'song', icon: '🪜' }
       ]

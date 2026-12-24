@@ -12,17 +12,17 @@
 
   /* ---------- Speichern (nur in diesem Browser) ---------- */
   const STORE = 'tastenzoo.v1';
-  const state = { mode: null, stars: {}, voice: true, templates: null, pendingMic: false, record: 0 };
+  const state = { mode: null, stars: {}, voice: true, templates: null, pendingMic: false, pendingCalibrate: false, record: 0 };
   try { Object.assign(state, JSON.parse(localStorage.getItem(STORE)) || {}); } catch (e) {}
   function save() { try { localStorage.setItem(STORE, JSON.stringify(state)); } catch (e) {} }
   sound.setVoice(state.voice);
   ear.setTemplates(state.templates);
 
   /* ---------- Bühne ---------- */
-  let stage = window.TZ.makeStage($('stage'));
+  let stage = window.TZ.makeStage($('view'));
   stage.onLost = () => {
     const onKey = stage.onKey;
-    stage = window.TZ.makeFlatStage($('stage'), stage);
+    stage = window.TZ.makeFlatStage($('view'), stage);
     stage.onKey = onKey;
   };
 
@@ -49,6 +49,8 @@
     $('strip').textContent = '';
     $('strip').hidden = true;
     $('hand').hidden = true;
+    $('stars').hidden = true;
+    [...$('hand').querySelectorAll('.want, .yes')].forEach(x => x.classList.remove('want', 'yes'));
     closeOverlay();
   }
 
@@ -70,11 +72,13 @@
   function talk(text, silent) {
     lastSaid = text;
     $('say').textContent = text;
+    $('say').className = text.length > 105 ? 'verylong' : text.length > 62 ? 'long' : '';
     $('bubble').classList.remove('pop');
     void $('bubble').offsetWidth;
     $('bubble').classList.add('pop');
     if (!silent) sound.say(text);
   }
+  const turn = text => talk(text, state.mode === 'mic');
   $('again').addEventListener('click', () => sound.say(lastSaid));
 
   function button(label, cls, fn) {
@@ -100,7 +104,9 @@
   function input(i, black, source) {
     if (source !== 'mic' && source !== 'done') {
       const b = window.TZ.BLACKS[i];
-      sound.tone(black ? b.freq : NOTES[i].freq, { fromChild: true });
+      // Mit Mikrofon: eigenen Ton beim Zuhören ausblenden
+      if (state.mode === 'mic') sound.hush();
+      sound.tone(black ? b.freq : NOTES[i].freq, { fromChild: state.mode !== 'mic' });
     }
     stage.press(i, black);
     if (noteHandler) noteHandler(i, black, source);
@@ -108,6 +114,28 @@
   function bindStage() { stage.onKey = (i, black) => { sound.unlock(); input(i, black, 'touch'); }; }
   bindStage();
   ear.on('note', i => input(i, false, 'mic'));
+
+  let level = 0;
+  ear.on('level', v => { level = v; });
+  setInterval(() => {
+    const chip = $('earchip');
+    const want = state.mode === 'mic' && !['start', 'setup', 'map', 'parents'].includes(current);
+    chip.hidden = !want;
+    if (!want) return;
+    const off = !ear.isOn(), wait = !off && sound.isBusy();
+    const cls = off ? 'off' : wait ? 'wait' : '';
+    if (chip.className !== cls || !chip.firstChild) {
+      chip.className = cls;
+      chip.textContent = off ? '🎤 Tippen, damit ich wieder höre' : wait ? '⏳ Moment …' : '👂 Ich höre!';
+      if (current === 'calibrate' && !off) chip.appendChild(el('meter'));
+    }
+    const m = chip.querySelector('meter');
+    if (m) m.value = Math.min(1, level * 8);
+  }, 120);
+  $('earchip').addEventListener('click', async () => {
+    try { sound.session(true); await ear.start(sound.context()); }
+    catch (e) { micProblem(e); }
+  });
 
   const KEYMAP = { KeyA: [0], KeyS: [1], KeyD: [2], KeyF: [3], KeyG: [4], KeyH: [5], KeyJ: [6], KeyK: [7],
     KeyW: [0, true], KeyE: [1, true], KeyT: [2, true], KeyY: [3, true], KeyU: [4, true] };
@@ -162,7 +190,7 @@
         wrong++;
         if (black) { talk('Das war eine schwarze Taste. Such eine weiße!', wrong > 1); return; }
         stage.wobble(i);
-        talk('Das war ' + NOTES[i].art + ' ' + who(i) + '. Such ' + NOTES[target].akk + ', ' + dirText(i, target) + '!', wrong !== 1 && wrong % 3 !== 0);
+        talk('Das war ' + NOTES[i].art + ' ' + who(i) + '. Such ' + NOTES[target].akk + ', ' + dirText(i, target) + '!', state.mode === 'mic' || (wrong !== 1 && wrong % 3 !== 0));
         if (wrong >= 2) reveal();
       };
     }));
@@ -184,7 +212,16 @@
     WORLDS.forEach(w => w.stations.forEach(s => { n += starsOf(s.id); }));
     $('starcount').textContent = String(n);
   }
-  function celebrate(a, text) {
+  function celebrate(a, text, stars) {
+    const box = $('stars');
+    box.textContent = '';
+    for (let k = 0; k < (stars || 1); k++) {
+      const s = el('span', '', '★');
+      s.style.animationDelay = k * 0.22 + 's';
+      box.appendChild(s);
+    }
+    box.hidden = false;
+    setTimeout(() => { if (a.alive()) box.hidden = true; }, 2600);
     stage.hint([]);
     stage.beads([]);
     stage.cheer();
@@ -217,12 +254,18 @@
     c.appendChild(el('h1', '', 'Tastenzoo'));
     c.appendChild(el('p', '', 'Auf jeder Taste wohnt ein Tier. Lerne sie kennen und spiele deine ersten Lieder.'));
     c.appendChild(button('▶ Los geht’s!', 'go big', () => {
-      if (state.pendingMic) return calibrate();
-      if (!state.mode) return setup();
-      if (state.mode === 'mic') return resumeMic();
-      map();
-      sound.say('Schön, dass du da bist!');
+      // Nach der Mikrofon-Freigabe lädt die Seite neu: dort weitermachen
+      if (state.pendingCalibrate) return calibrate();
+      if (state.pendingMic) return state.templates ? resumeMic() : calibrate();
+      goHome();
+      if (state.mode && state.mode !== 'mic') sound.say('Schön, dass du da bist!');
     }));
+  }
+
+  function goHome() {
+    if (!state.mode) return setup();
+    if (state.mode === 'mic' && !ear.isOn()) return resumeMic();
+    map();
   }
 
   /* ---------- Einrichten ---------- */
@@ -249,6 +292,8 @@
   function pickMode(mode) {
     state.mode = mode;
     state.pendingMic = false;
+    state.pendingCalibrate = false;
+    sound.session(false);
     save();
     ear.stop();
     map();
@@ -257,6 +302,8 @@
 
   function micProblem(e) {
     state.pendingMic = false;
+    state.pendingCalibrate = false;
+    sound.session(false);
     save();
     const none = e && e.name === 'NotFoundError';
     setup(none ? 'Kein Mikrofon gefunden. Wählt eine andere Möglichkeit.'
@@ -268,6 +315,7 @@
     // Nach dem Erlauben lädt die Seite neu: merken, wo wir waren
     state.pendingMic = true;
     save();
+    sound.session(true);
     await ear.start(ctx);
     state.pendingMic = false;
     save();
@@ -285,8 +333,12 @@
   function calibrate() {
     activity('calibrate', async a => {
       talk('Gleich fragt dein Browser nach dem Mikrofon. Bitte erlauben.', true);
+      state.pendingCalibrate = true;
+      save();
       try { await a.guard(openMic()); }
       catch (e) { if (e === CANCEL) throw e; micProblem(e); return; }
+      state.pendingCalibrate = false;
+      save();
       cleanups.push(() => ear.on('raw', null));
       ear.setTemplates(null);
       cleanups.push(() => ear.setTemplates(state.templates));
@@ -295,7 +347,16 @@
       await tell(a, 'Jetzt lernt Pling dein Klavier kennen. Macht es leise im Zimmer. Drück jedes Tier zweimal.', 'Bereit!');
       controls(cancel);
       const templates = [];
-      const nextHit = () => a.guard(new Promise(res => { ear.on('raw', f => { ear.on('raw', null); res(f); }); }));
+      const nextHit = () => a.guard(new Promise(res => {
+        // Kommt nichts an, helfen wir weiter
+        const help = setTimeout(() => {
+          if (!a.alive()) return;
+          talk('Ich höre noch nichts. Halte das Gerät näher ans Klavier und drück kräftig.');
+          controls(cancel, button('Ohne Mikrofon', 'go', () => pickMode('show')));
+        }, 9000);
+        cleanups.push(() => clearTimeout(help));
+        ear.on('raw', f => { clearTimeout(help); ear.on('raw', null); res(f); });
+      }));
       for (let i = 0; i < 8; i++) {
         stage.hint([i]);
         let done = false;
@@ -328,10 +389,11 @@
       stage.hint([]);
       state.templates = templates.map(t => Array.from(t, v => Math.round(v * 1000) / 1000));
       state.mode = 'mic';
+      state.pendingCalibrate = false;
       save();
       ear.setTemplates(state.templates);
       cleanups = [() => ear.on('raw', null)];
-      celebrate(a, 'Geschafft! Pling kennt jetzt dein Klavier. Probier es aus!');
+      celebrate(a, 'Geschafft! Drück ein paar Tasten: Hüpft das richtige Tier?');
       await choose(a, [['Weiter ▶', 1, 'go'], ['Neu einrichten', 0, '']]).then(v => (v ? map() : calibrate()));
     });
   }
@@ -393,7 +455,7 @@
     c.appendChild(el('h2', '', 'Zeit für eine Pause 🌙'));
     c.appendChild(el('p', '', 'Jeden Tag ein bisschen ist viel besser als einmal ganz lange.'));
     c.appendChild(button('Bis morgen!', 'go big', startScreen));
-    c.appendChild(button('Noch ein bisschen', 'quiet', map));
+    c.appendChild(button('Noch ein bisschen', 'quiet', goHome));
   }
 
   /* ================= Lektionen ================= */
@@ -402,9 +464,11 @@
     show(i);
     await tell(a, text, 'Ich probier’s ▶');
     talk('Drück ' + NOTES[i].akk + ' dreimal!');
+    if (state.mode === 'mic') await a.wait(300);
     for (let k = 1; k <= 3; k++) {
       await waitNote(a, i);
-      talk(['Eins!', 'Zwei!', 'Drei! ' + praise()][k - 1]);
+      // Zählen nicht vorlesen, sonst überhört das Mikrofon den nächsten Anschlag
+      talk(['Eins!', 'Zwei!', 'Drei! ' + praise()][k - 1], state.mode === 'mic' && k < 3);
       await a.wait(350);
     }
   }
@@ -414,7 +478,7 @@
     controls();
     await a.wait(1600);
     await demo(a, seq);
-    talk('Jetzt du!');
+    turn('Jetzt du!');
     for (const n of seq) await waitNote(a, n);
     talk(praise());
     stage.cheer();
@@ -470,10 +534,12 @@
       for (const [n, name] of [[2, 'Zwillinge, die Zweiergruppe'], [3, 'Drillinge, die Dreiergruppe'], [2, 'Zwillinge'], [3, 'Drillinge']]) {
         talk('Tipp hier auf dem Bildschirm auf die ' + name + '!');
         stage.group(n === 2 && name.includes(',') ? 2 : n === 3 && name.includes(',') ? 3 : 0);
+        let misses = 0;
         await a.guard(new Promise(res => {
           noteHandler = (i, black) => {
-            if (black && window.TZ.BLACKS[i].group === n) { noteHandler = null; res(); }
-            else talk('Zähl mal: ' + (n === 2 ? 'zwei' : 'drei') + ' schwarze nebeneinander.');
+            if (black && window.TZ.BLACKS[i].group === n) { noteHandler = null; res(); return; }
+            if (++misses >= 2) stage.group(n);
+            talk('Zähl mal: ' + (n === 2 ? 'zwei' : 'drei') + ' schwarze nebeneinander.');
           };
         }));
         stage.group(n);
@@ -497,7 +563,7 @@
       await a.wait(600);
       talk('Jetzt ohne Pfeil. Wo wohnt das C?');
       await waitNote(a, 0, { hidden: true });
-      talk(praise() + ' Und jetzt spiel erst das Schweinchen. Das ist auch ein C!');
+      talk('Ganz rechts wohnt das Schweinchen. Das ist auch ein C. Drück es!');
       await waitNote(a, 7);
     },
 
@@ -516,12 +582,16 @@
       await tell(a, 'Jeder Finger hat eine Nummer. Der Daumen ist die Eins, der kleine Finger die Fünf. Wackle mit ihnen!');
       for (const f of [1, 5, 3, 2, 4]) {
         talk('Tipp auf den Finger Nummer ' + f + ', und wackle mit deinem!');
+        controls(el('span', 'digit', String(f)));
         await a.guard(new Promise(res => {
           const spots = [...$('hand').querySelectorAll('[data-f]')];
+          const want = () => spots[f - 1].classList.add('want');
+          const help = setTimeout(want, 6000);
+          cleanups.push(() => clearTimeout(help));
           const on = e => {
             const got = Number(e.currentTarget.dataset.f);
-            if (got === f) { off(); e.currentTarget.classList.add('yes'); setTimeout(() => spots.forEach(s => s.classList.remove('yes')), 600); res(); }
-            else talk('Das ist die ' + got + '. Such die ' + f + '.');
+            if (got === f) { off(); clearTimeout(help); e.currentTarget.classList.remove('want'); e.currentTarget.classList.add('yes'); setTimeout(() => spots.forEach(s => s.classList.remove('yes')), 600); res(); }
+            else { want(); talk('Das ist die ' + got + '. Such die ' + f + '.'); }
           };
           const off = () => spots.forEach(s => s.removeEventListener('pointerdown', on));
           spots.forEach(s => s.addEventListener('pointerdown', on));
@@ -530,6 +600,7 @@
         sound.tone(NOTES[f - 1].freq, { len: 0.6 });
         await a.wait(800);
       }
+      controls();
       $('hand').hidden = true;
       await tell(a, 'Jetzt kommt die Zauberhand: Leg den rechten Daumen auf den Marienkäfer. Jeder Finger bekommt eine eigene Taste.');
       for (const n of [0, 1, 2, 3, 4, 3, 2, 1, 0]) {
@@ -540,7 +611,7 @@
 
     async rhythmus(a) {
       await tell(a, 'Töne können lang sein: Taaa. Oder kurz: ti, ti. Hör gut zu und trommle nach!');
-      const patterns = [[1, 1, 1, 1], [2, 2], [1, 1, 2], [2, 1, 1], [0.5, 0.5, 1, 0.5, 0.5, 1]];
+      const patterns = [[1, 1, 1, 1], [2, 2], [2, 1, 1, 2], [1, 1, 2, 1], [0.5, 0.5, 1, 0.5, 0.5, 1]];
       const beat = 620;
       $('strip').hidden = false;
       for (const p of patterns) {
@@ -566,20 +637,22 @@
           controls();
           await a.wait(1100);
           await playIt();
-          talk('Jetzt du!');
+          turn('Jetzt du!');
           const ok = await a.guard(new Promise(res => {
             const times = [];
-            let timer = 0;
+            let timer = 0, idle = 0;
+            const done = v => { clearTimeout(timer); clearTimeout(idle); noteHandler = null; res(v); };
             const finish = () => {
-              noteHandler = null;
-              if (times.length !== p.length) return res(false);
-              // Verhältnisse vergleichen, das Tempo darf frei sein
+              if (times.length !== p.length) return done(false);
+              // Verhältnisse vergleichen, das Tempo darf etwas frei sein
               const gaps = times.slice(1).map((t, k) => t - times[k]);
               const want = p.slice(0, -1);
+              if (gaps.length === 1) return done(gaps[0] > p[0] * beat * 0.65 && gaps[0] < p[0] * beat * 1.6);
               const sg = gaps.reduce((x, y) => x + y, 0), sw = want.reduce((x, y) => x + y, 0);
-              res(gaps.every((g, k) => Math.abs(g / sg - want[k] / sw) < (want[k] / sw) * 0.45 + 0.05));
+              done(gaps.every((g, k) => Math.abs(Math.log(g / sg / (want[k] / sw))) < 0.28));
             };
             const tap = () => {
+              clearTimeout(idle);
               times.push(performance.now());
               bars.forEach((b, k) => b.classList.toggle('hit', k < times.length));
               clearTimeout(timer);
@@ -589,11 +662,13 @@
             const d = button('🥁 Trommel', 'go huge', () => {});
             d.addEventListener('pointerdown', () => { sound.unlock(); sound.drum(); tap(); });
             d.addEventListener('keydown', e => { if ((e.key === 'Enter' || e.key === ' ') && !e.repeat) { sound.drum(); tap(); } });
-            controls(d);
-            cleanups.push(() => clearTimeout(timer));
+            controls(button('🔁 Nochmal hören', 'quiet', () => done(null)), d);
+            idle = setTimeout(() => done(null), 12000);
+            cleanups.push(() => { clearTimeout(timer); clearTimeout(idle); });
           }));
           controls();
           bars.forEach(b => b.classList.remove('hit'));
+          if (ok === null) { tries--; continue; }
           if (ok) { stage.cheer(); talk(praise()); await a.wait(1200); break; }
           if (tries >= 2) { talk('Gut geübt! Wir machen weiter.'); await a.wait(1800); break; }
           talk('Fast! Ich mach es dir nochmal vor.');
@@ -619,8 +694,8 @@
     },
 
     async hc(a) {
-      await meet(a, 6, 'Die Krake heißt H.');
-      await meet(a, 7, 'Und das Schweinchen ist wieder ein C, nur höher.');
+      await meet(a, 6, 'Rechts neben dem Wal wohnt die Krake. Sie heißt H.');
+      await meet(a, 7, 'Ganz rechts wohnt das Schweinchen. Es ist wieder ein C, nur höher.');
       await echo(a, [5, 6, 7], 'Die letzten drei Stufen.');
       talk('Jetzt die ganze Tonleiter, alle acht Freunde!');
       for (let i = 0; i < 8; i++) { await waitNote(a, i); }
@@ -633,12 +708,14 @@
       await LESSONS[id](a);
       noteHandler = null;
       award(id, 'done');
-      celebrate(a, 'Hurra! Du hast drei Sterne bekommen!');
+      controls();
+      celebrate(a, 'Hurra! Du hast drei Sterne bekommen!', 3);
       await choose(a, [['🗺️ Weiter', 1, 'go'], ['Nochmal', 0, '']]).then(v => (v ? map() : lesson(id)));
     });
   }
 
   /* ================= Lieder ================= */
+  const finger = n => Math.min(n + 1, 5);
   function renderPhrase(song, phrase, hidden) {
     const strip = $('strip');
     strip.hidden = false;
@@ -648,7 +725,7 @@
       d.style.flexGrow = String(Math.max(0.6, x.d));
       d.style.setProperty('--c', NOTES[x.n].color);
       d.appendChild(el('b', '', hidden ? '?' : NOTES[x.n].name));
-      if (song.fingers && !hidden) d.appendChild(el('em', '', String(x.n + 1)));
+      if (song.fingers && !hidden) d.appendChild(el('em', '', String(finger(x.n))));
       d.appendChild(el('small', '', x.s.replace(/-$/, '‑')));
       strip.appendChild(d);
       return d;
@@ -674,7 +751,7 @@
     await a.wait(250);
     for (let k = 0; k < phrase.length; k++) {
       mark(cells, k);
-      stage.hint([phrase[k].n], song.fingers ? { [phrase[k].n]: phrase[k].n + 1 } : null);
+      stage.hint([phrase[k].n], null, true);
       show(phrase[k].n, Math.min(1.8, 0.45 + phrase[k].d * 0.4));
       await a.wait(t0 + (at[k] + phrase[k].d) * beatMs - performance.now());
     }
@@ -682,14 +759,18 @@
     stage.beads([]);
   }
 
+  const heard = new Set();
+  const resume = {}; // zuletzt geschaffte Zeile je Lied, nur für diese Sitzung
+
   function songMenu(id) {
     activity('song:' + id, async a => {
       const song = SONGS[id];
       renderPhrase(song, song.phrases[0]);
       talk(song.title + '. Erst zuhören, dann Schritt für Schritt.');
       const s = state.stars[id] || {};
+      const nxt = !heard.has(id) && !s.step ? 'Anhören' : !s.step ? 'Schritt für Schritt' : !s.takt ? 'Im Takt' : !s.memory ? 'Auswendig' : '';
       const item = (icon, label, done, fn) => {
-        const b = button('', 'mode' + (done ? ' got' : ''), () => fn(id));
+        const b = button('', 'mode' + (done ? ' got' : '') + (label === nxt ? ' next' : ''), () => fn(id));
         b.appendChild(el('span', 'ic', icon));
         b.appendChild(el('b', '', label + (done ? ' ★' : '')));
         return b;
@@ -709,6 +790,7 @@
     activity('listen:' + id, async a => {
       const song = SONGS[id];
       controls(back(id));
+      heard.add(id);
       talk('Hör gut zu und sing mit!', true);
       for (const p of song.phrases) await playPhrase(a, song, p, 60000 / song.bpm);
       talk('Magst du es jetzt selbst probieren?');
@@ -721,60 +803,63 @@
     activity('step:' + id, async a => {
       const song = SONGS[id];
       const beatMs = 60000 / song.bpm;
+      const slot = id + (memory ? ':memory' : ':step');
+      const first = resume[slot] || 0;
+      const fromStart = () => button('⏮ Von vorn', 'quiet', () => { delete resume[slot]; stepPlay(id, memory); });
       talk(memory ? 'Jetzt aus dem Kopf! Wenn du überlegst, helfe ich dir.' : 'Erst spiele ich eine Zeile vor, dann du.');
+      controls(back(id), first ? fromStart() : null);
       await a.wait(3000);
-      for (let li = 0; li < song.phrases.length; li++) {
+      for (let li = first; li < song.phrases.length; li++) {
         const p = song.phrases[li];
+        const count = 'Zeile ' + (li + 1) + ' von ' + song.phrases.length;
         let again;
         do {
           again = false;
           if (!memory) {
-            talk('Zeile ' + (li + 1) + ' von ' + song.phrases.length + '. Hör zu.', true);
-            controls(back(id));
+            talk(count + '. Hör zu.', true);
+            controls(back(id), li ? fromStart() : null);
             await playPhrase(a, song, p, beatMs * 1.15);
             await a.wait(300);
           }
-          talk(memory ? 'Zeile ' + (li + 1) + ' von ' + song.phrases.length : 'Jetzt du!', memory);
+          if (memory) talk(count, true); else turn('Jetzt du!');
           const cells = renderPhrase(song, p, memory);
-          const at = starts(p);
-          let pos = 0, shown = 0, last = performance.now();
-          if (!memory) {
-            stage.beads(() => {
-              const now = performance.now();
-              shown += (pos - shown) * Math.min(1, (now - last) / 110);
-              last = now;
-              const off = at[Math.floor(shown)] || 0;
-              const frac = shown - Math.floor(shown);
-              const cur = off + frac * (p[Math.floor(shown)] || { d: 0 }).d;
-              return p.map((x, k) => ({ n: x.n, at: at[k] - cur, len: x.d })).slice(pos);
-            });
-          }
-          const replay = button('🔁 Zeile', 'quiet', () => replayLine());
-          let replayLine = () => {};
-          for (let k = 0; k < p.length; k++) {
-            pos = k;
-            mark(cells, k);
-            const replaying = a.guard(new Promise(res => { replayLine = () => res('replay'); }));
-            const got = await Promise.race([
-              waitNote(a, p[k].n, { hidden: memory, finger: song.fingers ? p[k].n + 1 : 0, extra: [replay, back(id)] }),
-              replaying
-            ]);
-            if (got === 'replay') { again = true; stopWait(); break; }
-            if (memory) {
-              cells[k].classList.remove('hidden');
-              cells[k].querySelector('b').textContent = NOTES[p[k].n].name;
+          if (state.mode === 'show') {
+            // Echtes Klavier ohne Mikrofon: einmal je Zeile bestätigen
+            const got = await choose(a, [['✓ Zeile gespielt', 'ok', 'go big'], ['🔁', 'again', 'quiet'], ['◀', 'back', 'quiet']]);
+            if (got === 'back') return songMenu(id);
+            if (got === 'again') {
+              again = true;
+              if (memory) { controls(back(id)); await playPhrase(a, song, p, beatMs * 1.15); }
+            }
+          } else {
+            let replayLine = () => {};
+            const replay = button('🔁 Zeile', 'quiet', () => replayLine());
+            for (let k = 0; k < p.length; k++) {
+              mark(cells, k);
+              const replaying = a.guard(new Promise(res => { replayLine = () => res('replay'); }));
+              const got = await Promise.race([
+                waitNote(a, p[k].n, { hidden: memory, finger: song.fingers ? finger(p[k].n) : 0, extra: [replay, back(id)] }),
+                replaying
+              ]);
+              if (got === 'replay') {
+                again = true;
+                stopWait();
+                stage.hint([]);
+                if (memory) { controls(back(id)); await playPhrase(a, song, p, beatMs * 1.15); }
+                break;
+              }
+              if (memory) {
+                cells[k].classList.remove('hidden');
+                cells[k].querySelector('b').textContent = NOTES[p[k].n].name;
+              }
             }
           }
-          if (again && memory) {
-            controls(back(id));
-            await playPhrase(a, song, p, beatMs * 1.15);
-          }
         } while (again);
+        resume[slot] = li + 1 < song.phrases.length ? li + 1 : 0;
         mark([...$('strip').children], 99);
-        stage.beads([]);
         controls(back(id));
         stage.cheer();
-        talk(praise());
+        talk(praise(), state.mode === 'mic');
         await a.wait(1400);
       }
       award(id, memory ? 'memory' : 'step');
@@ -782,11 +867,12 @@
       controls(button('◀ Zum Lied', 'go', () => songMenu(id)), button('🗺️ Karte', '', map));
     });
   }
+
   function taktMenu(id) {
     activity('takt:' + id, async a => {
       renderPhrase(SONGS[id], SONGS[id].phrases[0]);
-      talk('Die Perlen fallen im Takt. Drück, wenn eine Perle unten ankommt. Wie schnell?');
-      const speed = await choose(a, [['🐢 Gemütlich', 0.6, 'go huge'], ['🐇 Flott', 1, 'go huge']]);
+      talk('Drück, wenn die Perle auf dem Ring landet. Wie schnell?');
+      const speed = await choose(a, [['🐢 Langsam', 0.6, 'go huge'], ['🐇 Flott', 1, 'go huge']]);
       takt(id, speed);
     });
   }
@@ -802,7 +888,8 @@
       controls(back(id));
       let line = 0;
       let cells = renderPhrase(song, song.phrases[0]);
-      const lead = 4;
+      const lead = song.meter || 4;
+      let stray = 0;
       const t0 = performance.now() + 600 + lead * beatMs;
       const beatNow = () => (performance.now() - t0) / beatMs;
       stage.beads(() => {
@@ -822,9 +909,9 @@
         if (best) {
           best.hit = true;
           if (best.li === line) cells[best.k].classList.add('done');
-        }
+        } else if (beatNow() > -0.5) stray++;
       };
-      const counts = ['Eins', 'zwei', 'drei', 'los!'];
+      const counts = lead === 3 ? ['Eins', 'zwei', 'drei'] : ['Eins', 'zwei', 'drei', 'los!'];
       talk('Achtung …', true);
       await a.wait(600);
       for (let c = 0; c < lead; c++) {
@@ -842,7 +929,7 @@
           if (x.li !== line) { line = x.li; cells = renderPhrase(song, song.phrases[line]); }
           cells.forEach((c, j) => c.classList.toggle('now', j === x.k));
           $('strip').scrollLeft = cells[x.k].offsetLeft - $('strip').clientWidth / 2;
-          stage.hint([x.n], song.fingers ? { [x.n]: x.n + 1 } : null);
+          stage.hint([x.n], null, true);
         }
         if (Math.floor(b) !== beatCount) {
           beatCount = Math.floor(b);
@@ -854,11 +941,14 @@
       }
       noteHandler = null;
       const hits = all.filter(x => x.hit).length;
-      const good = state.mode === 'show' || hits / all.length >= 0.5;
+      // Wildes Klimpern zählt nicht als Takt
+      const wild = stray > all.length * 0.6;
+      const good = state.mode === 'show' || (hits / all.length >= 0.5 && !wild);
       if (good) award(id, 'takt');
       const msg = state.mode === 'show' ? 'Du hast bis zum Ende durchgehalten! Stern für dich.'
         : good ? 'Toll im Takt! ' + hits + ' von ' + all.length + ' Perlen gefangen.'
-          : 'Du hast ' + hits + ' Perlen gefangen. Probier es gemütlich noch einmal!';
+          : wild ? 'Drück nur, wenn eine Perle landet. Noch einmal?'
+            : 'Du hast ' + hits + ' Perlen gefangen. Probier es langsam noch einmal!';
       if (good) celebrate(a, msg); else { stage.hint([]); stage.beads([]); talk(msg); }
       controls(button('🔁 Nochmal', 'go', () => taktMenu(id)), button('◀ Zum Lied', '', () => songMenu(id)), button('🗺️ Karte', '', map));
     });
@@ -869,8 +959,9 @@
     activity('free', async a => {
       stage.glide = true;
       talk('Spiel, was du willst! Mit dem roten Knopf merke ich mir dein eigenes Lied.');
-      let rec = null, tape = [];
+      let rec = null, tape = [], playing = false;
       const paint = () => {
+        if (playing) { controls(el('span', 'digit', '♪')); return; }
         controls(
           button(rec ? '⏹ Fertig' : '⏺ Aufnehmen', rec ? 'go' : 'rec', () => {
             if (rec) { rec = null; talk(tape.length ? 'Schön! Willst du dein Lied hören?' : 'Da war noch kein Ton.'); }
@@ -878,17 +969,24 @@
             paint();
           }),
           !rec && tape.length ? button('▶ Mein Lied', 'go', async () => {
-            const start = performance.now();
-            for (const n of tape) {
-              await a.wait(Math.max(0, n.t - (performance.now() - start)));
-              sound.tone(n.black ? window.TZ.BLACKS[n.i].freq : NOTES[n.i].freq);
-              stage.press(n.i, n.black);
-            }
+            playing = true;
+            paint();
+            try {
+              const start = performance.now();
+              for (const n of tape) {
+                await a.wait(Math.max(0, n.t - (performance.now() - start)));
+                sound.tone(n.black ? window.TZ.BLACKS[n.i].freq : NOTES[n.i].freq);
+                stage.press(n.i, n.black);
+              }
+              await a.wait(600);
+            } catch (e) { if (e === CANCEL) return; throw e; }
+            playing = false;
+            paint();
           }) : null
         );
       };
       noteHandler = (i, black) => {
-        if (!rec || tape.length >= 200) return;
+        if (playing || !rec || tape.length >= 200) return;
         if (!tape.length) rec = performance.now();
         tape.push({ i, black, t: performance.now() - rec });
       };
@@ -919,6 +1017,7 @@
           stage.hint([]);
         }
         talk('Du! Das erste ist ' + NOTES[seq[0]].akk.replace(/^(den|die|das) /, NOTES[seq[0]].art + ' ') + '.', true);
+        if (state.mode !== 'mic') sound.say('Du!');
         const ok = await a.guard(new Promise(res => {
           let k = 0;
           controls(button('🔁 Nochmal hören', 'quiet', () => res(null)));
@@ -961,7 +1060,9 @@
       'Klebt bunte Punkte in den Farben der Tiere auf die Tasten eures Klaviers: C rot, D orange, E gelb, F grün, G türkis, A blau, H lila, hohes C rosa.',
       'Das C liegt links neben einer Zweiergruppe schwarzer Tasten. Hat euer Klavier mehr Tasten, nehmt ein C in der Mitte.',
       'Lobt das Probieren, nicht nur das Richtige. Falsche Töne gehören zum Lernen.',
-      'Runde Finger wie über einem kleinen Ball, Handgelenk locker.'
+      'Runde Finger wie über einem kleinen Ball, Handgelenk locker.',
+      'Kein Ton? Prüft den Stummschalter und die Lautstärke.',
+      'Mit Mikrofon: Pling hört erst zu, wenn oben rechts „Ich höre!“ steht.'
     ];
     const ul = el('ul');
     tips.forEach(t => ul.appendChild(el('li', '', t)));
@@ -987,7 +1088,7 @@
       b.textContent = 'Gelöscht';
     }));
     c.appendChild(el('p', 'fine', 'Sterne und Klavier-Klang bleiben nur in diesem Browser. Das Mikrofon nimmt nichts auf und sendet nichts.'));
-    c.appendChild(button('Fertig', 'go big', map));
+    c.appendChild(button('Fertig', 'go big', goHome));
   }
 
   /* Elternknopf: zwei Sekunden halten */
@@ -1007,14 +1108,12 @@
     b.addEventListener('contextmenu', e => e.preventDefault());
   })();
 
-  $('home').addEventListener('click', () => {
-    sound.unlock();
-    if (!state.mode) return setup();
-    if (state.mode === 'mic' && !ear.isOn()) return resumeMic();
-    map();
-  });
+  $('home').addEventListener('click', () => { sound.unlock(); goHome(); });
 
-  document.addEventListener('visibilitychange', () => { if (document.hidden) sound.hush(); });
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) sound.hush();
+    else if (current !== 'start') sound.context();
+  });
 
   totals();
   startScreen();

@@ -11,7 +11,7 @@
     const T = window.THREE;
     const { NOTES, BLACKS } = TZ;
     const renderer = new T.WebGLRenderer({ antialias: true, alpha: false, powerPreference: 'high-performance' });
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
     renderer.outputEncoding = T.sRGBEncoding;
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = T.PCFSoftShadowMap;
@@ -226,7 +226,7 @@
       a.position.set(KX(i), 0.8, -2.15);
       a.traverse(o => { o.userData = { i, black: false }; if (o.isMesh) pickables.push(o); });
       piano.add(a);
-      animals.push({ g: a, jump: 0, wob: 0, depth: 1 });
+      animals.push({ g: a, jump: 0, wob: 0, depth: 1, size: 1.24 });
     });
     BLACKS.forEach((b, i) => {
       const pivot = new T.Group();
@@ -239,28 +239,40 @@
       pickables.push(k);
     });
 
-    /* ---------- Hinweis-Pfeile mit Fingerzahl ---------- */
-    const arrows = NOTES.map((n, i) => {
-      const g = new T.Group();
-      const m = lacquer(n.color, { emissive: new T.Color(n.color).convertSRGBToLinear(), emissiveIntensity: 0.35 });
-      cone(g, 0.3, 0.46, m, 0, 0, 0, Math.PI);
-      const spr = new T.Sprite(new T.SpriteMaterial({ transparent: true, depthTest: false, toneMapped: false }));
-      spr.position.y = 0.6; spr.scale.set(0.85, 0.85, 1); spr.visible = false;
-      g.add(spr);
-      g.position.set(KX(i), 1.1, 1.85);
-      g.visible = false;
-      piano.add(g);
-      return { g, spr };
-    });
-    const fingerTex = {};
-    function fingerLabel(f) {
-      return fingerTex[f] || (fingerTex[f] = canvasTex(128, 128, g => {
-        g.beginPath(); g.arc(64, 64, 58, 0, 7); g.fillStyle = '#fff'; g.fill();
-        g.lineWidth = 10; g.strokeStyle = '#2a2350'; g.stroke();
-        g.fillStyle = '#2a2350'; g.textAlign = 'center'; g.textBaseline = 'middle';
-        g.font = '800 78px "Baloo 2", system-ui, sans-serif'; g.fillText(String(f), 64, 70);
+    /* ---------- Hinweis: großer Pfeil (mit Fingerzahl) und Ring auf der Taste ---------- */
+    const DOT_Z = 1.37; // Farbpunkt auf der Taste
+    const arrowTex = {};
+    function arrowLabel(i, finger) {
+      const id = i + '-' + (finger || 0);
+      return arrowTex[id] || (arrowTex[id] = canvasTex(160, 200, g => {
+        g.beginPath();
+        g.moveTo(55, 12); g.lineTo(105, 12); g.lineTo(105, 100); g.lineTo(146, 100);
+        g.lineTo(80, 188); g.lineTo(14, 100); g.lineTo(55, 100); g.closePath();
+        g.lineJoin = 'round';
+        g.lineWidth = 24; g.strokeStyle = '#2a2350'; g.stroke();
+        g.lineWidth = 12; g.strokeStyle = '#fff'; g.stroke();
+        g.fillStyle = NOTES[i].color; g.fill();
+        if (finger) {
+          g.beginPath(); g.arc(80, 82, 40, 0, 7); g.fillStyle = '#fff'; g.fill();
+          g.fillStyle = '#2a2350'; g.textAlign = 'center'; g.textBaseline = 'middle';
+          g.font = '800 58px "Baloo 2", system-ui, sans-serif'; g.fillText(String(finger), 80, 87);
+        }
       }));
     }
+    const ringGeo = new T.TorusGeometry(0.45, 0.055, 10, 40);
+    const arrows = NOTES.map((n, i) => {
+      const spr = new T.Sprite(new T.SpriteMaterial({ map: arrowLabel(i), transparent: true, depthTest: false, toneMapped: false }));
+      spr.scale.set(0.96, 1.2, 1);
+      spr.renderOrder = 5;
+      spr.visible = false;
+      piano.add(spr);
+      const ring = new T.Mesh(ringGeo, new T.MeshBasicMaterial({ color: 0x2a2350, toneMapped: false }));
+      ring.rotation.x = -Math.PI / 2;
+      ring.position.set(KX(i), 0.25, DOT_Z);
+      ring.visible = false;
+      piano.add(ring);
+      return { spr, ring };
+    });
 
     /* ---------- Noten-Perlen, die auf die Tasten fallen ---------- */
     const beadPool = [];
@@ -303,14 +315,14 @@
       const asp = w / h;
       camera.aspect = asp;
       const tall = asp < 1;
-      const elev = (tall ? 56 : 36) * Math.PI / 180;
+      const elev = (tall ? 58 : 36) * Math.PI / 180;
       // Im Hochformat werden die Tasten länger, damit Kinderfinger Platz haben
-      piano.scale.z = tall ? Math.min(2, 1 + (1 - asp) * 3) : 1;
+      piano.scale.z = tall ? Math.min(2.4, 1 + (1.15 - asp) * 2.6) : 1;
       // Tiere nicht mitstrecken
-      animals.forEach(a => { a.depth = 1 / piano.scale.z; });
-      const needW = 9.9, needH = (tall ? 6.0 : 5.0) * piano.scale.z;
+      animals.forEach(a => { a.depth = 1 / piano.scale.z; a.size = tall ? 1.38 : 1.24; });
+      const needW = tall ? 9.0 : 9.9, needH = (tall ? 4.4 : 5.0) * piano.scale.z;
       const tan = Math.tan((camera.fov * Math.PI) / 360);
-      const dist = Math.max(needW / (2 * tan * asp), needH / (2 * tan)) + 1.6;
+      const dist = Math.max(needW / (2 * tan * asp), needH / (2 * tan)) + (tall ? 1.1 : 1.6);
       const target = new T.Vector3(0, 0.45, -0.05);
       camera.position.set(0, target.y + Math.sin(elev) * dist, target.z + Math.cos(elev) * dist);
       camera.lookAt(target);
@@ -340,7 +352,7 @@
     canvas.addEventListener('pointerdown', e => { e.preventDefault(); touch(e, false); });
     canvas.addEventListener('pointermove', e => { if (held.has(e.pointerId) && api.glide) touch(e, true); });
     ['pointerup', 'pointercancel', 'pointerleave'].forEach(t => canvas.addEventListener(t, e => held.delete(e.pointerId)));
-    canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); if (api.onLost) api.onLost(); });
+    canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); dead = true; if (api.onLost) api.onLost(); });
 
     /* ---------- Schnittstelle ---------- */
     api.press = (i, black) => {
@@ -352,13 +364,11 @@
       }
     };
     api.wobble = i => { animals[i].wob = 1; };
-    api.hint = (list, fingers) => {
+    api.hint = (list, fingers, noArrow) => {
       keys.forEach((k, i) => {
         k.hint = list.includes(i);
-        arrows[i].g.visible = k.hint;
-        const f = fingers && fingers[i];
-        arrows[i].spr.visible = !!f;
-        if (f) { arrows[i].spr.material.map = fingerLabel(f); arrows[i].spr.material.needsUpdate = true; }
+        arrows[i].spr.visible = k.hint && !noArrow;
+        arrows[i].spr.material.map = arrowLabel(i, fingers && fingers[i]);
       });
     };
     let glowGroup = 0;
@@ -370,16 +380,18 @@
       for (let k = -3; k <= 3; k++) spark(k * 1.2, 3.2, 0, null, 14, 3.5);
     };
 
-    let last = performance.now();
+    let last = performance.now(), skip = 0, dead = false;
     function frame(now) {
+      if (dead) return;
       requestAnimationFrame(frame);
+      if (document.querySelector('#overlay.sheet:not([hidden])') && (skip = (skip + 1) % 6)) return;
       const dt = Math.min(0.05, (now - last) / 1000);
       last = now;
       const t = now / 1000;
       keys.forEach(k => {
         k.t = Math.max(0, k.t - dt * 4);
         k.pivot.rotation.x = k.t * 0.085;
-        k.mat.color.copy(k.base).lerp(k.tint, k.hint ? 0.55 + 0.2 * Math.sin(t * 5) : k.t * 0.6);
+        k.mat.color.copy(k.base).lerp(k.tint, k.hint ? 0.8 + 0.2 * Math.sin(t * 5) : k.t * 0.6);
         k.mat.emissiveIntensity = k.t * 0.55 + (k.hint ? 0.28 + 0.22 * Math.sin(t * 5) : 0);
       });
       blacks.forEach(k => {
@@ -392,21 +404,29 @@
         a.wob = Math.max(0, a.wob - dt * 1.6);
         const j = a.jump > 0 && a.jump <= 1 ? Math.sin((1 - a.jump) * Math.PI) : 0;
         a.g.position.y = 0.8 + j * 0.75 + (reduced ? 0 : Math.sin(t * 2 + i) * 0.03);
-        a.g.scale.set(1.24 - j * 0.1, 1.24 + j * 0.16, (1.24 - j * 0.1) * a.depth);
+        a.g.scale.set(a.size - j * 0.1, a.size + j * 0.16, (a.size - j * 0.1) * a.depth);
         a.g.rotation.z = Math.sin(t * 22) * 0.22 * a.wob;
         a.g.rotation.y = reduced ? 0 : Math.sin(t * 0.8 + i * 1.7) * 0.18;
       });
-      arrows.forEach((a, i) => { a.g.position.y = 1.05 + Math.abs(Math.sin(t * 3.4 + i * 0.2)) * 0.28; });
+      const list = typeof beads === 'function' ? beads() : beads;
+      arrows.forEach((a, i) => {
+        a.spr.position.set(KX(i), 1.25 + (reduced ? 0 : Math.abs(Math.sin(t * 3.4)) * 0.55), DOT_Z);
+        const landing = list.some(b => b.n === i && Math.abs(b.at) < 0.15);
+        a.ring.visible = a.spr.visible || list.length > 0 || keys[i].hint;
+        const pulse = landing ? 1.35 : a.spr.visible ? 1.05 + Math.sin(t * 6) * 0.12 : 1;
+        a.ring.scale.set(pulse, pulse, 1);
+        a.ring.material.color.set(landing ? '#ffffff' : '#2a2350');
+      });
       // beads: [{n, at (Schläge bis zum Spielen), len}]
       let used = 0;
-      for (const b of (typeof beads === 'function' ? beads() : beads)) {
-        if (b.at > 6 || b.at + b.len < -0.1) continue;
+      for (const b of list) {
+        if (b.at > 3.2 || b.at + b.len < -0.1) continue;
         const o = getBead(used++);
         const UNIT = 0.8;
-        const y = 0.55 + Math.max(0, b.at) * UNIT;
+        const y = 0.5 + Math.max(0, b.at) * UNIT;
         const h = Math.max(0, b.len - 0.7) * UNIT - Math.max(0, -b.at) * UNIT;
         o.g.visible = true;
-        o.g.position.set(KX(b.n), y, 0.55);
+        o.g.position.set(KX(b.n), y, DOT_Z);
         o.s.material = o.t.material = o.top.material = beadMats[b.n];
         o.t.visible = o.top.visible = h > 0.05;
         if (h > 0.05) { o.t.scale.y = h; o.t.position.y = h / 2; o.top.position.y = h; }
@@ -463,6 +483,7 @@
     api.press = (i, black) => { flash((black ? blacks : keys)[i], 'down', 220); if (!black) flash(friends[i], 'jump', 420); };
     api.wobble = i => flash(friends[i], 'wob', 600);
     api.hint = (list, fingers) => keys.forEach((k, i) => {
+      k.setAttribute('data-hint', list.includes(i) ? '1' : '');
       k.classList.toggle('hint', list.includes(i));
       k.querySelector('i').textContent = (fingers && fingers[i]) || (list.includes(i) ? '▼' : '');
     });
@@ -473,17 +494,27 @@
     return api;
   }
 
+  function remember(api) {
+    const hint = api.hint, group = api.group;
+    api.last = { hint: [[]], group: 0 };
+    api.hint = (...args) => { api.last.hint = args; hint(...args); };
+    api.group = n => { api.last.group = n; group(n); };
+    return api;
+  }
   TZ.makeStage = function (host) {
     const api = { onKey: null, glide: false };
     if (window.THREE) {
-      try { return make3D(host, api); }
+      try { return remember(make3D(host, api)); }
       catch (e) { console.warn('3D nicht möglich', e); host.textContent = ''; }
     }
-    return makeFlat(host, api);
+    return remember(makeFlat(host, api));
   };
   TZ.makeFlatStage = function (host, old) {
     host.textContent = '';
-    const api = makeFlat(host, old);
+    const last = old.last;
+    const api = remember(makeFlat(host, old));
+    api.hint(...last.hint);
+    api.group(last.group);
     return api;
   };
 })();

@@ -108,27 +108,34 @@
     return Math.sqrt(s / (buf.length - from));
   }
 
-  /* Anschlag-Erkennung: merkt sich den Grundpegel und meldet deutliche Anstiege */
+  /* Anschlag-Erkennung: Anstieg gegenüber dem leisesten der letzten 5 Messungen,
+     damit auch Wiederholungen auf noch klingenden Tasten erkannt werden */
   function makeOnset() {
-    let floor = 0.004, prev = 0, last = -1e9;
+    let floor = 0.003, last = -1e9;
+    const h = [];
     return function (rms, now) {
-      const hit = rms > Math.max(0.012, floor * 3.2) && rms > prev * 1.45 && now - last > 170;
-      floor = rms < floor ? floor * 0.9 + rms * 0.1 : floor * 0.995 + Math.min(rms, floor * 3) * 0.005;
-      prev = rms;
-      if (hit) last = now;
+      const low = h.length ? Math.min(...h) : 0;
+      const hit = rms > Math.max(0.008, floor * 3) && rms > low * 1.5 && now - last > 170;
+      h.push(rms);
+      if (h.length > 5) h.shift();
+      floor = rms < floor ? floor * 0.8 + rms * 0.2 : floor * 1.002;
+      if (hit) { last = now; h.length = 0; h.push(rms); }
       return hit;
     };
   }
 
-  let stream = null, source = null, analyser = null, timer = 0;
+  let stream = null, source = null, analyser = null, timer = 0, audio = null;
   const listeners = { note: null, raw: null, level: null };
   let templates = null;
 
   async function start(ctx) {
-    if (analyser) return true;
+    if (analyser && isOn()) { if (ctx.state !== 'running') ctx.resume().catch(() => {}); return true; }
+    stop();
+    audio = ctx;
     stream = await navigator.mediaDevices.getUserMedia({
       audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false }
     });
+    stream.getTracks().forEach(t => { t.onended = stop; });
     source = ctx.createMediaStreamSource(stream);
     analyser = ctx.createAnalyser();
     analyser.fftSize = 8192;
@@ -153,7 +160,8 @@
         if (listeners.raw) listeners.raw(feat);
         if (listeners.note && templates) {
           const r = classify(feat, templates);
-          if (r.note >= 0 && r.score >= 0.5) listeners.note(r.note, r);
+          // streng genug, damit Stimmen und Klopfen nicht als Taste zählen
+          if (r.note >= 0 && r.score >= 0.75) listeners.note(r.note, r);
         }
       }
     }, 16);
@@ -167,9 +175,14 @@
     stream = source = analyser = null;
   }
 
+  // Hört wirklich: Spur lebt und der Audio-Kontext läuft
+  function isOn() {
+    return !!analyser && audio.state === 'running' && stream.getTracks().every(t => t.readyState === 'live');
+  }
+
   const api = {
     start, stop, features, similarity, classify, normalize, makeOnset,
-    isOn: () => !!analyser,
+    isOn,
     on(type, fn) { listeners[type] = fn; },
     setTemplates(list) { templates = list ? list.map(t => (t ? Float32Array.from(t) : null)) : null; }
   };
