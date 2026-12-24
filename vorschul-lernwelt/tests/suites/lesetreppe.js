@@ -78,7 +78,8 @@ module.exports = (part) => async function lesetreppe(env) {
   // schrift: 'auto' schaltet die Schrift-Einstellung der Eltern auf „automatisch“ (altes Verhalten: Stufe 1 „M m“, später „Ma“, „ma“); ohne Angabe gilt die Vorgabe „nur Großbuchstaben“
   const oeffne = async (viewport, extra, schrift) => {
     const page = await open(env, { picked: true, local: { profile: profil(extra) }, viewport });
-    if (schrift === 'auto') await page.evaluate(() => LT.progress.setSetting('lesenSchrift', 'auto'));
+    // „automatisch“ wirkt nur außerhalb von Vorschule/Klasse 1 (LT.schrift): für diesen Weg die Großbuchstaben-Vorgabe der Lernstufe aufheben
+    if (schrift === 'auto') await page.evaluate(() => { LT.schrift.nurGross = () => false; LT.progress.setSetting('lesenSchrift', 'auto'); LT.schrift.apply(); });
     return page;
   };
   const START = (page, level, params) => page.evaluate(([l, p]) => { LT.ui.gateReset(); LT.app.screen = null; return LT.test.start('lesetreppe', l, p || undefined); }, [level, params || null]);

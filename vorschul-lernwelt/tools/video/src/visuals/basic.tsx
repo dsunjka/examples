@@ -14,7 +14,7 @@ export const TitleV: React.FC<VProps> = ({v, film}) => {
   const kTitle = b.p(0.02, 0.6);
   const kSub = b.p(0.25, 0.6);
   const kFlo = b.sp(-0.1, 0, 14);
-  const size = title.length > 22 ? 58 : title.length > 15 ? 66 : 76;
+  const size = title.length > 22 ? 48 : title.length > 12 ? 52 : 68; // Großbuchstaben sind breiter
   return (
     <Stage full>
       <div style={{position: 'absolute', left: 30, bottom: 26, transform: `translateY(${(1 - kFlo) * 260}px)`}}>
@@ -110,7 +110,7 @@ export const MerkeV: React.FC<VProps> = ({v}) => {
         {lines.map((l, i) => {
           const k = b.p(atOf(v.at || [], i, 0.05, 0.6), 0.5);
           return (
-            <div key={i} style={{fontSize: lines.length > 3 ? 42 : 50, fontWeight: 700, lineHeight: 1.15, opacity: k, transform: `translateX(${(1 - k) * 40}px)`}}>
+            <div key={i} style={{fontSize: lines.length > 3 ? 36 : 40, fontWeight: 700, lineHeight: 1.15, opacity: k, transform: `translateX(${(1 - k) * 40}px)`}}>
               <Marked text={l} accent={b.accent} />
             </div>
           );

@@ -434,7 +434,7 @@
         ['#ff5fa8', '#ffd23f', '#4fc75a'].forEach((f, i) => l.push(setze(kugel(0.14, f, 10), [-0.55 + i * 0.55, 0.14, 0.7])));
       },
       '🅰️'(g, l, info) {
-        const wahl = info.level >= 4 ? ['E', 'I', 'O'] : info.level >= 3 ? ['A', 'a', 'B'] : ['M', 'A', 'O'];
+        const wahl = info.level >= 4 ? ['E', 'I', 'O'] : info.level >= 3 ? ['A', window.LT.schrift.nurGross() ? 'E' : 'a', 'B'] : ['M', 'A', 'O'];
         buchstabenKlotz(g, l, -0.5, 0.37, 0.15, 0.72, '#ff5fa8', wahl[0], 0.2);
         buchstabenKlotz(g, l, 0.42, 0.37, 0.05, 0.72, '#2e9bff', wahl[2], -0.25);
         buchstabenKlotz(g, l, -0.05, 1.1, 0.0, 0.7, '#22b05a', wahl[1], 0.05);
@@ -816,7 +816,7 @@
         const glas = new T.Mesh(new T.CircleGeometry(0.5, 32), new T.MeshBasicMaterial({ color: '#cdf2ff', transparent: true, opacity: 0.42, depthWrite: false }));
         glas.position.set(0.1, 1.25, 0.15);
         g.add(glas);
-        const a = schild(schrift('a', '#ffffff', '#22856a'), 0.7);
+        const a = schild(schrift('A', '#ffffff', '#22856a'), 0.7);
         a.position.set(0.1, 1.25, 0.1);
         g.add(a);
       },

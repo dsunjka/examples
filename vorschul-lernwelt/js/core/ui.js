@@ -292,6 +292,8 @@
    */
   let dialogSeq = 0;
   const FOCUSABLE = 'button:not([disabled]), [href], input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
+  /** Ist gerade der Elternbereich offen? */
+  const fuerErwachsene = () => !!document.querySelector('#app > .screen.parents');
   UI.overlay = function (content, { onClose, className = '', cancel } = {}) {
     const panel = el('div.panel', content);
     const ov = el('div.overlay' + (className ? '.' + className : ''), { role: 'dialog', 'aria-modal': 'true' }, panel);
@@ -320,6 +322,8 @@
       if (e.shiftKey && (document.activeElement === first || !ov.contains(document.activeElement))) { e.preventDefault(); last.focus(); }
       else if (!e.shiftKey && (document.activeElement === last || !ov.contains(document.activeElement))) { e.preventDefault(); first.focus(); }
     });
+    // Dialoge für Erwachsene (Elternbereich, Elternpasswort, mehr Zeit) bleiben normal geschrieben (css/schrift.css)
+    if (fuerErwachsene() || /(^|\.)(gate|more-time)($|\.)/.test(className)) ov.classList.add('erwachsene');
     // Farbe der aktuellen Welt übernehmen (Overlays liegen außerhalb des Bildschirms)
     const scr = document.querySelector('.screen');
     if (scr) {
@@ -496,7 +500,8 @@
     const t = el('div.toast', { role: 'status' }, text);
     document.body.appendChild(t);
     setTimeout(() => t.remove(), ms);
-    const parents = !!document.querySelector('#app > .screen.parents');
+    const parents = fuerErwachsene();
+    if (parents) t.classList.add('erwachsene');
     if (opts.say !== false && !parents && LT.speech) LT.speech.say(typeof opts.say === 'string' ? opts.say : text);
   };
 

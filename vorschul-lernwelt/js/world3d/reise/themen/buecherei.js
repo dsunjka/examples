@@ -27,7 +27,7 @@
     }
     /** schwebende Buchstaben über einem offenen Buch */
     function buchstaben(obj) {
-      ['A', 'B', 'C', 'a', 'M', 'O'].forEach((z, i) => {
+      ['A', 'B', 'C', window.LT.schrift.nurGross() ? 'E' : 'a', 'M', 'O'].forEach((z, i) => {
         const tex = api.textur(96, 96, (c) => { c.font = 'bold 74px sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.lineWidth = 12; c.strokeStyle = '#ffffff'; c.strokeText(z, 48, 52); c.fillStyle = EINBAND[i]; c.fillText(z, 48, 52); });
         const sp = new T.Sprite(new T.SpriteMaterial({ map: tex, transparent: true, depthWrite: false }));
         sp.scale.setScalar(0.5);

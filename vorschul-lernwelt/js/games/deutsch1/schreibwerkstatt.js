@@ -25,6 +25,10 @@
        5  Diktat ohne Bild aus dem Grundwortschatz (Schule, Stift, mit, auf,
           lesen): Wort – Satz – Wort; großer UND kleiner Anfangsbuchstabe
           liegen bereit → Groß/klein entscheiden (Niveau Ende Klasse 1)
+   - Vorschule und Klasse 1 sehen nur Großbuchstaben (LT.schrift.nurGross): Auf
+     Stufe 4 und 5 liegen die Kacheln und Kästchen groß (FISCH, SCHULE), es gibt
+     keinen zweiten Anfangsbuchstaben und keine Groß-/klein-Entscheidung. Gesprochen
+     wird unverändert (Aufnahmen).
    - Typische Fehlvorstellungen werden beim Prüfen erkannt und benannt, ohne
      die Lösung zu verraten:
        * Selbstlaute ausgelassen („HS“ für Haus, „BRT“ für Brot)
@@ -140,6 +144,12 @@
     4: 'Manche Laute schreibt man mit mehreren Buchstaben. Das sind Lautpakete, zum Beispiel ei wie bei Eimer, oder au wie bei Auge. Ein Lautpaket ist eine Kachel. Und Namenwörter fangen groß an.',
     5: 'Jetzt kommt ein Diktat, wie in der Schule! Es gibt kein Bild. Hör gut zu. Namenwörter schreiben wir groß, alle anderen Wörter klein.',
   };
+  /** „nur Großbuchstaben“: dieselbe Einführung ohne die Sätze zur Groß-/Kleinschreibung. */
+  const INTRO_GROSS = {
+    4: 'Manche Laute schreibt man mit mehreren Buchstaben. Das sind Lautpakete, zum Beispiel ei wie bei Eimer, oder au wie bei Auge. Ein Lautpaket ist eine Kachel.',
+    5: 'Jetzt kommt ein Diktat, wie in der Schule! Es gibt kein Bild. Hör gut zu.',
+  };
+  const introFor = (level) => (LT.schrift.nurGross() && INTRO_GROSS[level]) || INTRO[level];
   const ABC_INTRO = 'Wenn du nicht weißt, wie ein Buchstabe aussieht, schau in dein ABC.';
 
   /* ------------------------------------------------------------------
@@ -199,12 +209,15 @@
 
   /** Ablenker-Kacheln je Stufe. */
   function distractors(entry, level, tokens, flow) {
-    const lower = level >= 4;
+    const nurGross = LT.schrift.nurGross();
+    const lower = level >= 4 && !nurGross;
     const have = new Set(tokens.map(lc));
     const take = (t) => (lower ? t : t.toUpperCase());
     let n = { 1: 1, 2: 2, 3: 3, 4: 3, 5: 3 }[level];
     if (flow > 0) n++;
     if (flow < 0 && n > 1) n--;
+    // Diktat: statt des zweiten Anfangsbuchstabens ein weiterer Ablenker
+    if (level === 5 && nurGross) n++;
     const res = [];
     const add = (t) => {
       if (!t || have.has(lc(t)) || res.some((x) => lc(x) === lc(t))) return;
@@ -224,7 +237,7 @@
     while (res.length < n && rest.length) add(rest.shift());
     const out = res.slice(0, n);
     // Stufe 5: der „andere“ Anfangsbuchstabe (groß ↔ klein) liegt immer bereit
-    if (level === 5) {
+    if (level === 5 && !nurGross) {
       const f = tokens[0];
       const other = f === lc(f) ? U.cap(f) : lc(f);
       if (!tokens.includes(other)) out.push(other);
@@ -246,13 +259,13 @@
     intro: 'Hallo! In der Schreibwerkstatt schreiben wir Wörter. Sprich immer langsam mit!',
     parent: {
       skill: 'Lautgetreues Schreiben mit der Anlauttabelle: Wörter in Laute zerlegen und Buchstaben zuordnen',
-      goal: 'Ihr Kind hört ein Wort, spricht es langsam mit („gedehnt sprechen“) und legt es Laut für Laut aus Buchstaben. Jede Buchstabenkachel nennt ihr Anlautwort („M wie Maus“), so wie die Anlauttabelle in der Schule. Später kommen Konsonantenhäufungen (Brot, Stern), Lautpakete (sch, ch, ei, au, eu) und die Groß- und Kleinschreibung dazu.',
+      goal: 'Ihr Kind hört ein Wort, spricht es langsam mit („gedehnt sprechen“) und legt es Laut für Laut aus Buchstaben. Jede Buchstabenkachel nennt ihr Anlautwort („M wie Maus“), so wie die Anlauttabelle in der Schule. Später kommen Konsonantenhäufungen (Brot, Stern) und Lautpakete (sch, ch, ei, au, eu) dazu. In Vorschule und Klasse 1 steht alles in Großbuchstaben.',
       levels: [
         'Kurze Wörter mit 3 bis 4 Lauten in Großbuchstaben (OMA, UFO, SOFA), Kästchen zeigen die Lautzahl (Brücke aus der Vorschule)',
         'Längere Wörter mit 4 bis 6 Lauten (HOSE, SALAT, TOMATE), ähnlich klingende Buchstaben als Ablenker',
         'Konsonantenhäufungen (BROT, BLUME, ZELT, STERN) ohne vorgegebene Kästchen: Lautzahl selbst hören; St/Sp am Wortanfang',
-        'Lautpakete sch, ch, ei, au, eu als eine Kachel, gemischte Druckschrift: Namenwörter groß (Fisch, Maus, Kuchen)',
-        'Diktat ohne Bild aus dem Grundwortschatz (Schule, Stift, lesen, mit, auf): Groß- oder Kleinschreibung selbst entscheiden (Niveau Ende Klasse 1)',
+        'Lautpakete sch, ch, ei, au, eu als eine Kachel (FISCH, MAUS, KUCHEN)',
+        'Diktat ohne Bild aus dem Grundwortschatz (SCHULE, STIFT, LESEN, MIT, AUF), mit mehr Ablenkern (Niveau Ende Klasse 1)',
       ],
       tip: 'Lautgetreues Schreiben ist in Klasse 1 erwünscht: „Fata“ statt „Vater“ zeigt, dass Ihr Kind gut hört. Sprechen Sie Wörter gemeinsam gedehnt („Ssooofaaa“) und hüpfen Sie für jeden Laut einmal. Fragen Sie bei Namenwörtern: „Kannst du es sehen oder anfassen? Passt der, die oder das davor?“',
     },
@@ -315,7 +328,7 @@
       }
       if (!introduced.has(level)) {
         introduced.add(level);
-        await ctx.say(INTRO[level]);
+        await ctx.say(introFor(level));
         if (!ctx.active) return;
       }
       await writeTask(ctx, entry, level);
@@ -326,7 +339,9 @@
      Eine Schreibaufgabe
      ================================================================== */
   async function writeTask(ctx, entry, level) {
-    const word = plain(entry.t);
+    // „nur Großbuchstaben“: gelegt und verglichen wird groß, gesprochen (say, Silben) wie in der Wortliste
+    const nurGross = LT.schrift.nurGross();
+    const word = nurGross ? LT.schrift.gross(plain(entry.t)) : plain(entry.t);
     const target = tokenize(word);
     const sylIdx = syllableIndex(entry);
     const say = spoken(entry, level);
@@ -582,6 +597,10 @@
         4: ['Klasse! Du hast das Lautpaket erkannt.', 'Super! Du hast an den großen Anfang gedacht.'],
         5: ['Wie ein Schulkind! Du hast genau gehört und an groß und klein gedacht.', 'Toll! Du hast selbst überlegt, ob das Wort groß oder klein beginnt.'],
       };
+      if (nurGross) { // ohne Lob für die Groß-/Kleinschreibung
+        PROC[4] = ['Klasse! Du hast das Lautpaket erkannt.', PROC[1][1]];
+        PROC[5] = PROC[1];
+      }
       const sayOk = first && U.chance(0.3)
         ? U.pickFresh('swk-proc-' + level, PROC[level], 1)
         : `${U.pickFresh('swk-ok', ['Richtig', 'Super', 'Prima', 'Genau so', 'Toll geschrieben'], 2)}! ${say}.`;
@@ -605,6 +624,8 @@
       // Merksätze
       if (/^s[tp]/.test(lc(word))) {
         await ctx.say(`Am Wortanfang hören wir Sch, aber wir schreiben S ${lc(word)[1] === 't' ? 'T' : 'P'}.`);
+      } else if (diktat && nurGross) {
+        await ctx.say(`${say} ist ${isNoun(entry) ? 'ein' : 'kein'} Namenwort.`);
       } else if (diktat) {
         await ctx.say(isNoun(entry)
           ? `${say} ist ein Namenwort. Darum schreiben wir es groß.`

@@ -301,14 +301,14 @@ export const ZahnV: React.FC<VProps> = ({v}) => {
         </g>
       </svg>
       {/* KAI-Spalte */}
-      <div style={{position: 'absolute', left: 410, top: 30, display: 'flex', flexDirection: 'column', gap: 16}}>
+      <div style={{position: 'absolute', left: 396, top: 30, display: 'flex', flexDirection: 'column', gap: 16}}>
         {KAI.map((z, i) => {
           const on = z.id === active;
           const k = b.sp(i * 0.06 - 0.05);
           return (
             <div key={z.k} style={{display: 'flex', alignItems: 'center', gap: 14, transform: `scale(${k * (on ? 1.08 : 0.92)})`, transformOrigin: 'left center', opacity: on ? 1 : 0.8}}>
               <div style={{width: 76, height: 76, borderRadius: 38, background: on ? b.accent : '#fff', color: on ? '#fff' : C.ink, fontFamily: FONT, fontWeight: 700, fontSize: 52, display: 'flex', alignItems: 'center', justifyContent: 'center', boxShadow: '0 4px 0 rgba(43,45,66,0.14)', paddingBottom: 6, boxSizing: 'border-box'}}>{z.k}</div>
-              <div style={{fontFamily: FONT, fontWeight: 700, fontSize: 31, color: on ? C.ink : C.inkSoft, background: on ? '#fff' : 'rgba(255,255,255,0.85)', borderRadius: 14, padding: '0 12px 4px', whiteSpace: 'nowrap'}}>{z.word}</div>
+              <div style={{fontFamily: FONT, fontWeight: 700, fontSize: 27, color: on ? C.ink : C.inkSoft, background: on ? '#fff' : 'rgba(255,255,255,0.85)', borderRadius: 14, padding: '0 12px 4px', whiteSpace: 'nowrap'}}>{z.word}</div>
             </div>
           );
         })}

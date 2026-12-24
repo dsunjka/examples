@@ -212,7 +212,7 @@ Je Spiel gibt es einen Alltagstipp, aber keinen Leitfaden für „kennt Buchstab
 **K13 – Großbuchstaben-Lastigkeit.**
 Der Lehrgang arbeitet überwiegend mit Großbuchstaben. Fibeln und Kinderbücher bestehen fast nur aus Kleinbuchstaben. Für das Lesen sind die kleinen wichtiger. [C]
 
-*Stand der Umsetzung:* Für ein Kind, das noch nicht zur Schule geht und nur Druckbuchstaben in Großschrift kennt, zeigt die Lese-Treppe als Vorgabe bewusst nur Großbuchstaben (4.3, Anhang A „Nachbesserung: Schrift nur Großbuchstaben“). Die Kritik K13 bleibt für den Weg in die Schule richtig; deshalb ist die Schrift-Automatik mit späteren Kleinbuchstaben vorbereitet und per Einstellung „Schrift: automatisch“ wählbar.
+*Stand der Umsetzung:* Für ein Kind, das noch nicht zur Schule geht und nur Druckbuchstaben in Großschrift kennt, zeigt die Lese-Treppe als Vorgabe bewusst nur Großbuchstaben (4.3, Anhang A „Nachbesserung: Schrift nur Großbuchstaben“). Die Kritik K13 bleibt für den Weg in die Schule richtig; deshalb ist die Schrift-Automatik mit späteren Kleinbuchstaben vorbereitet und per Einstellung „Schrift: automatisch“ wählbar. Nachtrag: In den Lernstufen „Vorschule“ und „Klasse 1“ zeigt die ganze Lernwelt nur Großbuchstaben (`js/core/schrift.js`); die Einstellung „automatisch“ wirkt dort nicht.
 
 ### 3.3 Einordnung
 

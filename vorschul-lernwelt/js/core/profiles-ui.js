@@ -44,6 +44,7 @@
     A.screen = 'who';
     const { screen } = LT.ui.screen({ className: 'who-screen', place: 'sky' });
     screen.style.setProperty('--area', '#ff8a3d');
+    LT.schrift.geteilt(screen);
     LT.ui.setMascot({ hidden: true });
     const say = () => LT.speech.say((A.SAY && A.SAY.WHO) || 'Wer spielt heute?');
     const pick = (id) => {
@@ -90,6 +91,7 @@
     A.screen = 'who';
     const { screen } = LT.ui.screen({ className: 'who-screen', place: 'sky' });
     screen.style.setProperty('--area', '#ff8a3d');
+    LT.schrift.geteilt(screen);
     LT.ui.setMascot({ hidden: true });
     let timer = 0;
     const me = { kind: 'wait', next, sig: '', rerender: () => {} };

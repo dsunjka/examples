@@ -110,6 +110,8 @@
 .spur-road { fill: none; stroke: #fdf0c8; stroke-width: 12; stroke-linecap: round; stroke-linejoin: round; }
 .spur-dash { fill: none; stroke: #c9a032; stroke-width: 1.3; stroke-dasharray: 2.6 2.4; stroke-linecap: round; stroke-linejoin: round; }
 .spur-road-dot { fill: #fdf0c8; }
+/* Stufe 4 bei „nur Großbuchstaben“: schmalere Straße */
+.spur-board.spur-eng .spur-road { stroke-width: 9; }
 .spur-dash-dot { fill: none; stroke: #c9a032; stroke-width: 1; stroke-dasharray: 1.5 1.2; }
 .spur-done-path { fill: none; stroke: #f2a900; stroke-width: 7; stroke-linecap: round; stroke-linejoin: round; transition: stroke .3s; }
 .spur-done-dot { fill: #f2a900; }

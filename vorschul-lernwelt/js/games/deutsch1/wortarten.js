@@ -179,6 +179,10 @@
     4: 'Wiewörter haben oft ein Gegenteil: groß und klein. Und wir suchen Wortarten in einem Satz.',
     5: 'Profi-Stufe! Ein Hund, viele Hunde. Das ist Einzahl und Mehrzahl. Und Namenwörter schreibt man groß.',
   };
+  /** „nur Großbuchstaben“: dieselbe Einführung ohne den Satz zur Großschreibung. */
+  const introFor = (level) => (level === 5 && LT.schrift.nurGross()
+    ? 'Profi-Stufe! Ein Hund, viele Hunde. Das ist Einzahl und Mehrzahl.'
+    : INTRO[level]);
   let introduced = new Set();
 
   /* ---------------- Bausteine ---------------- */
@@ -211,6 +215,10 @@
   }
 
   function consolidate(x) {
+    if (LT.schrift.nurGross()) { // ohne „schreibt man groß/klein“: das Kind sieht nur Großbuchstaben
+      if (x.kind === 'N') return `${cap(x.a)} ${x.w}. Das ist ein Namenwort.`;
+      return x.kind === 'T' ? `Ich kann ${x.w}. Ein Tunwort!` : `${cap(x.w)}. Ein Wiewort!`;
+    }
     if (x.kind === 'N') return vary('cN', [`${cap(x.a)} ${x.w}. Namenwörter schreibt man groß.`, `${cap(x.a)} ${x.w}. Das ist ein Namenwort.`]);
     if (x.kind === 'T') return vary('cT', [`${cap(x.w)}. Das tut man. Tunwörter schreibt man klein.`, `Ich kann ${x.w}. Ein Tunwort!`]);
     return vary('cW', [`${cap(x.w)}. So ist etwas. Wiewörter schreibt man klein.`, `Es ist ${x.w}. Ein Wiewort!`]);
@@ -513,14 +521,14 @@
     type: 'tasks',
     intro: 'Hallo! Heute sortieren wir Wörter. Jede Wortart hat ihre eigene Frage.',
     parent: {
-      skill: 'Wortarten erkennen: Namenwort, Tunwort, Wiewort; Gegenteile, Einzahl und Mehrzahl, Großschreibung',
-      goal: 'Ihr Kind unterscheidet Namenwörter (Was ist es?), Tunwörter (Was tut man?) und Wiewörter (Wie ist es?) mit einfachen Proben, findet sie im Satz, bildet Gegenteile und die Mehrzahl und weiß, dass Namenwörter großgeschrieben werden (Sprache untersuchen, Klasse 1).',
+      skill: 'Wortarten erkennen: Namenwort, Tunwort, Wiewort; Gegenteile, Einzahl und Mehrzahl',
+      goal: 'Ihr Kind unterscheidet Namenwörter (Was ist es?), Tunwörter (Was tut man?) und Wiewörter (Wie ist es?) mit einfachen Proben, findet sie im Satz, bildet Gegenteile und die Mehrzahl (Sprache untersuchen, Klasse 1). Alle Wörter stehen in Großbuchstaben; die Großschreibung wird hier noch nicht geübt.',
       levels: [
         'Namenwort finden: Menschen, Tiere, Pflanzen und Dinge (Probe: ein Hund – viele Hunde, im Vergleich zu „Ich kann laufen“) – Brücke aus der Vorschule; beim Steigern kommt ein Wiewort als Ablenker dazu',
         'Tunwörter dazu: Tunwort finden und Wörter in die Körbe Namenwort oder Tunwort sortieren (Probe: Ich kann …); beim Steigern ein Ablenker mehr',
         'Drei Körbe: Namenwort, Tunwort, Wiewort; beim Steigern ohne Bild und mit Namenwörtern, die man nicht anfassen kann (die Angst)',
         'Wiewörter: Gegenteile finden (Falle: fast gleiche Wörter wie groß und riesig) und Wortarten in einem Satz finden',
-        'Einzahl und Mehrzahl (Hund – Hunde, Haus – Häuser) und Großschreibung im Satz – Niveau Ende Klasse 1',
+        'Einzahl und Mehrzahl (Hund – Hunde, Haus – Häuser) – Niveau Ende Klasse 1',
       ],
       tip: 'Spielen Sie „Wörter-Korb“: Sie sagen ein Wort, Ihr Kind zeigt mit der Hand – Faust für Namenwort, Hüpfer für Tunwort, Daumen für Wiewort. Die Proben helfen: „ein/eine …, viele …?“, „Ich kann …?“, „Es ist …?“. Beim Einkaufen: „Ein Apfel – viele …?“',
     },
@@ -597,20 +605,22 @@
       //   Wiewörter werden nicht mit „Das ist …“ vorgestellt, die Einführung nur der Namenwörter würde die Auswahl verraten
       //   (alle vorgestellten Karten wären Namenwörter, das Tunwort bliebe übrig).
       const find = level === 1 ? 'N' : level === 2 && ctx.index % 2 === 1 ? 'T' : null;
-      const plural = level === 5 && ctx.index % 3 !== 2;
+      // Stufe 5: jede dritte Aufgabe „groß oder klein?“ – bei „nur Großbuchstaben“ stattdessen immer Einzahl/Mehrzahl
+      const caps = level === 5 && ctx.index % 3 === 2 && !LT.schrift.nurGross();
+      const plural = level === 5 && !caps;
       const pre = find ? pickFind(ctx, find) : plural ? pickPlural(ctx) : null;
       if (plural) await LT.vocab.introduce(ctx, [pre]);
       if (!ctx.active) return;
       if (!introduced.has(level)) {
         introduced.add(level);
-        await ctx.say(INTRO[level]);
+        await ctx.say(introFor(level));
         if (!ctx.active) return;
       }
       if (level === 1) return taskFind(ctx, 'N', pre);
       if (level === 2) return ctx.index % 2 === 0 ? taskSort(ctx, ['N', 'T']) : taskFind(ctx, 'T', pre);
       if (level === 3) return taskSort(ctx, ['N', 'T', 'W']);
       if (level === 4) return ctx.index % 2 === 0 ? taskOpposite(ctx) : taskSentence(ctx);
-      return ctx.index % 3 === 2 ? taskCaps(ctx) : taskPlural(ctx, pre);
+      return caps ? taskCaps(ctx) : taskPlural(ctx, pre);
     },
   });
 })();

@@ -29,7 +29,8 @@ export const Caption: React.FC<{text: string; left: number}> = ({text, left}) =>
   const {p, accent} = useBeat();
   const k = p(-0.02, 0.35);
   const len = text.length;
-  const size = len > 30 ? 44 : len > 22 ? 48 : 54;
+  // Großbuchstaben sind breiter: so klein setzen, dass die Zeile ganz passt (statt mit „…“ abzuschneiden)
+  const size = Math.min(len > 30 ? 40 : len > 22 ? 44 : 50, Math.floor((960 - left - 18 - 72) / (Math.max(1, text.replace(/\*/g, '').length) * 0.66)));
   return (
     <AbsoluteFill style={{pointerEvents: 'none'}}>
       <div
@@ -148,8 +149,8 @@ export const Tag: React.FC<{text: string; k?: number; color?: string; size?: num
       color,
       fontFamily: FONT,
       fontWeight: 700,
-      fontSize: size,
-      padding: '2px 16px 5px',
+      fontSize: Math.round(size * 0.84), // Großbuchstaben sind breiter
+      padding: '2px 14px 5px',
       borderRadius: 16,
       boxShadow: '0 3px 0 rgba(43,45,66,0.14)',
       transform: `scale(${k})`,

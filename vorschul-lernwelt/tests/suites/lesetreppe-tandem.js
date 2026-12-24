@@ -68,7 +68,8 @@ module.exports = (part) => async function lesetreppeTandem(env) {
   // schrift: 'auto' schaltet die Schrift-Einstellung der Eltern auf „automatisch“ (altes Verhalten); ohne Angabe gilt die Vorgabe „nur Großbuchstaben“
   const oeffne = async (viewport, extra, schrift) => {
     const page = await open(env, { picked: true, local: { profile: profil(extra) }, viewport });
-    if (schrift === 'auto') await page.evaluate(() => LT.progress.setSetting('lesenSchrift', 'auto'));
+    // „automatisch“ wirkt nur außerhalb von Vorschule/Klasse 1 (LT.schrift): für diesen Weg die Großbuchstaben-Vorgabe der Lernstufe aufheben
+    if (schrift === 'auto') await page.evaluate(() => { LT.schrift.nurGross = () => false; LT.progress.setSetting('lesenSchrift', 'auto'); LT.schrift.apply(); });
     return page;
   };
   /** Elternschranke (LT.ui.askPassword) wie ein Erwachsener bedienen: Passwort eintippen, Enter. */

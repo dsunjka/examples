@@ -50,6 +50,12 @@ TTS ca. 0,7–2× Echtzeit.
 
 ---
 
+**Nur Großbuchstaben:** Flos Kino sehen nur Vorschule und Klasse 1. `src/FloExplainer.tsx` setzt deshalb das ganze Bild in
+Großbuchstaben (ß erscheint als SS). Großbuchstaben sind breiter: Bei neuen Visuals mit `node stills.mjs --film …` prüfen,
+dass nichts umbricht oder am Rand abgeschnitten wird.
+
+---
+
 ## 2. Filmskript-Format
 
 ```json

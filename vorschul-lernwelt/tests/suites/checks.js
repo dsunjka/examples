@@ -2511,6 +2511,7 @@ module.exports = {
   jobs(suites) {
     const all = [
       ['data', { name: 'data', run: data }],
+      ...['seiten', 'aufgaben', 'spiele0', 'spiele1', 'spiele2', 'spiele3'].map((p) => ['schrift', { name: 'schrift-' + p, run: (env) => require('./schrift')(p)(env) }]),
       ['data', { name: 'lesetreppe-lint', run: () => require('./lesetreppe-lint')() }],
       ['data', { name: 'lesetreppe-daten', run: () => require('./lesetreppe-daten')() }],
       ['data', { name: 'laut-daten', run: () => require('./laut')('daten')() }],

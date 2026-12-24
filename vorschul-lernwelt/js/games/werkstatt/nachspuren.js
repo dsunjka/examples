@@ -23,6 +23,8 @@
    - Stufen: 1 Schwungübungen (Linie, Welle, Zickzack, Bögen, Girlanden,
      Schleifen, Kreis, Spirale) → 2 Ziffern 0–9 → 3 Großbuchstaben (Druckschrift)
      → 4 Kleinbuchstaben in der Lineatur → 5 Mein Name / kurze Wörter.
+     Vorschule und Klasse 1 sehen nur Großbuchstaben (LT.schrift.nurGross):
+     Stufe 4 sind dann die schwierigeren Großbuchstaben auf schmalerer Straße.
    - Nach dem Nachspuren wird benannt, was entstanden ist („Das ist eine Drei!“,
      „M wie Maus!“) – Form, Name und Laut werden verknüpft.
 
@@ -403,11 +405,12 @@
     let si = 0; // aktueller Strich
     let finished = false;
     let tolBonus = 0;
+    if (opts.eng) svg.classList.add('spur-eng');
     let resolveDone;
     const done = new Promise((r) => (resolveDone = r));
 
     function tol() {
-      return 11 + tolBonus;
+      return (opts.eng ? 9 : 11) + tolBonus;
     }
 
     function headPoint() {
@@ -691,7 +694,7 @@
         'Schwungübungen: gerade Linien, Wellen, Zickzack, Bögen, Girlanden, Schleifen, Kreis und Spirale',
         'Ziffern 0 bis 9 mit Schreibrichtung',
         'Großbuchstaben A bis Z in Druckschrift, mit Anlautwort (M wie Maus)',
-        'Kleinbuchstaben a bis z in der Lineatur (Ober-, Mittel- und Unterlänge)',
+        'Schwierigere Großbuchstaben auf schmalerer Straße: genauer führen (Kleinbuchstaben kommen hier noch nicht vor)',
         'Den eigenen Namen (im Elternbereich eintragen) und kurze Wörter wie MAMA, OPA, AUTO Buchstabe für Buchstabe',
       ],
       tip: 'Malen Sie Schwünge und Buchstaben mit dem Finger in Sand, auf beschlagene Fenster oder mit Kreide groß auf den Gehweg. Große Bewegungen aus der Schulter kommen vor kleinen Bewegungen mit dem Stift.',
@@ -709,7 +712,7 @@
       if (lv === 1) return taskSchwung(ctx, ui);
       if (lv === 2) return taskDigit(ctx, ui);
       if (lv === 3) return taskLetter(ctx, ui, false);
-      if (lv === 4) return taskLetter(ctx, ui, true);
+      if (lv === 4) return LT.schrift.nurGross() ? taskLetter(ctx, ui, false, true) : taskLetter(ctx, ui, true);
       return taskWord(ctx, ui);
     },
   });
@@ -748,8 +751,10 @@
   }
 
   /* --- Stufe 3 und 4 --- */
-  async function taskLetter(ctx, ui, lower) {
-    const keys = Object.keys(lower ? LOWER : CAPS).filter((k) => /^[A-Za-z]$/.test(k));
+  /** die Großbuchstaben mit nur einem einfachen Zug bleiben bei „schmal“ weg */
+  const EASY_CAPS = ['C', 'I', 'L', 'O', 'T', 'U', 'V'];
+  async function taskLetter(ctx, ui, lower, eng) {
+    const keys = Object.keys(lower ? LOWER : CAPS).filter((k) => /^[A-Za-z]$/.test(k) && !(eng && EASY_CAPS.includes(k)));
     const ch = ctx.item(keys, (k) => k, { fresh: lower ? 'spur-lower' : 'spur-caps', avoid: 8 });
     const up = ch.toUpperCase();
     const anc = anchorOf(up);
@@ -767,7 +772,7 @@
     if (strokes.length > 1) text += ` Es hat ${COUNT_WORD[lines]} ${lines === 1 ? 'Strich' : 'Striche'}${hasDot ? ' und einen Punkt' : ''}. Fang beim grünen Punkt mit der Eins an.`;
     else text += ' Fang beim grünen Punkt an.';
     ctx.instruct(text);
-    const tr = await traceOne(ctx, ui, strokes, { guides: lower ? 'lower' : 'caps', label: 'Buchstabe ' + ch });
+    const tr = await traceOne(ctx, ui, strokes, { guides: lower ? 'lower' : 'caps', label: 'Buchstabe ' + ch, eng });
     if (!ctx.active) return;
     await ctx.correct(tr.svg, { say: ctx.wrongCount === 0 && U.chance(0.3) ? `Toll, in der richtigen Richtung! ${wie}.` : `Toll! ${wie}.` });
   }
