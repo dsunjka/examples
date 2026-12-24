@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <!--END-HEAD-WRAPPER-->
 <title>Sternentasten</title>
+<meta name="claude:search" content="Sternentasten ist ein deutschsprachiges Klavier-Kachel-Rhythmusspiel für Kinder. Man tippt fallende Tasten, Pfoten oder Herzen, um Lieder zu spielen und Sterne und Kronen zu sammeln. Bunter Nachthimmel, mit Eltern-Sperre.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Grandstander:wght@500;700;900&display=swap">
@@ -222,6 +223,8 @@ button:focus-visible { outline: 3px solid var(--gold); outline-offset: 3px; }
   border: 1px solid var(--panel-line); background: rgba(0,0,0,.2);
   cursor: pointer; font-weight: 700;
 }
+.switch.test { padding-left: 14px; }
+#soundState { margin: -6px 0 0; font-size: 14px; line-height: 1.4; color: var(--muted); }
 .switch i { width: 40px; height: 24px; border-radius: 99px; background: rgba(255,255,255,.2); position: relative; transition: background .2s; }
 .switch i::after { content: ""; position: absolute; top: 3px; left: 3px; width: 18px; height: 18px; border-radius: 50%; background: var(--ink); transition: transform .2s; }
 .switch[aria-checked="true"] i { background: var(--mint); }
@@ -420,7 +423,9 @@ kbd { font-family: inherit; font-weight: 700; background: rgba(255,255,255,.15);
           <button id="tglSound" class="switch" role="switch">
             <i></i>Ton an
           </button>
+          <button id="btnTest" class="switch test" type="button">🔊 Ton testen</button>
         </div>
+        <p id="soundState" role="status" hidden></p>
         <div>
           <span class="label" id="lblShape">Tasten-Form</span>
           <div class="seg" role="radiogroup" aria-labelledby="lblShape">
@@ -728,17 +733,42 @@ function currentSkin() {
 
 /* ---------- Audio ---------- */
 let AC = null, master = null;
+/* iPhone/iPad: ohne "playback" bleibt Web Audio bei aktivem Stumm-Schalter lautlos */
+const IS_IOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+let silentLoop = null;
+function playbackMode() {
+  try { if (navigator.audioSession) { navigator.audioSession.type = 'playback'; return; } } catch (e) {}
+  if (!IS_IOS) return;
+  if (!silentLoop) {                 // ältere iOS-Versionen: eine stille Audio-Schleife schaltet den Medienkanal ein
+    const n = 4000, b = new Uint8Array(44 + n), v = new DataView(b.buffer);
+    const txt = (o, t) => [...t].forEach((c, i) => { b[o + i] = c.charCodeAt(0); });
+    txt(0, 'RIFF'); v.setUint32(4, 36 + n, true); txt(8, 'WAVEfmt '); v.setUint32(16, 16, true);
+    v.setUint16(20, 1, true); v.setUint16(22, 1, true); v.setUint32(24, 8000, true); v.setUint32(28, 8000, true);
+    v.setUint16(32, 1, true); v.setUint16(34, 8, true); txt(36, 'data'); v.setUint32(40, n, true); b.fill(128, 44);
+    silentLoop = new Audio('data:audio/wav;base64,' + btoa(String.fromCharCode(...b)));
+    silentLoop.loop = true;
+  }
+  if (silentLoop.paused) { const pr = silentLoop.play(); if (pr) pr.catch(() => {}); }
+}
+/* Bei jeder Berührung den Ton wecken: Browser erlauben Ton erst nach einer echten Geste */
+function wakeAudio() {
+  if (!save.settings.sound) return;
+  playbackMode();
+  const ac = audio(); if (!ac) return;
+  const src = ac.createBufferSource(); src.buffer = ac.createBuffer(1, 1, 22050); src.connect(master); src.start(0);
+}
 function audio() {
+  if (AC && AC.state === 'closed') { AC = null; noiseBuf = null; }
   if (!AC) {
     const Ctor = window.AudioContext || window.webkitAudioContext;
     if (!Ctor) return null;
     AC = new Ctor();
     const comp = AC.createDynamicsCompressor();
     master = AC.createGain();
-    master.gain.value = 0.55;
+    master.gain.value = 0.8;
     master.connect(comp); comp.connect(AC.destination);
   }
-  if (AC.state === 'suspended') AC.resume();
+  if (AC.state !== 'running') { const pr = AC.resume(); if (pr) pr.catch(() => {}); }   // auch 'interrupted' (iOS)
   return AC;
 }
 const mtof = m => 440 * Math.pow(2, (m - 69) / 12);
@@ -1639,6 +1669,18 @@ document.querySelectorAll('[data-shape]').forEach(b => b.addEventListener('click
   save.settings.shape = b.dataset.shape; persist(); renderMenu();
 }));
 $('#tglNames').addEventListener('click', () => { save.settings.names = !save.settings.names; persist(); renderMenu(); });
+['pointerup', 'touchend', 'click', 'keydown'].forEach(ev => window.addEventListener(ev, wakeAudio, { capture: true, passive: true }));
+$('#btnTest').addEventListener('click', () => {
+  if (!save.settings.sound) { save.settings.sound = true; persist(); renderMenu(); }
+  wakeAudio();
+  [72, 76, 79, 84].forEach((m, i) => setTimeout(() => playNote(m, false), i * 140));
+  const out = $('#soundState'); out.hidden = false; out.textContent = 'Ich spiele jetzt vier Töne …';
+  setTimeout(() => {
+    out.textContent = AC && AC.state === 'running'
+      ? 'Nichts gehört? Lautstärke hochdrehen, am iPhone/iPad den Stumm-Schalter ausschalten und Bluetooth-Kopfhörer prüfen.'
+      : 'Der Browser blockiert den Ton. Seite neu laden, noch einmal tippen oder in Safari bzw. Chrome öffnen.';
+  }, 800);
+});
 $('#tglSound').addEventListener('click', () => {
   save.settings.sound = !save.settings.sound; persist(); renderMenu();
   if (save.settings.sound) playNote(72, false);
