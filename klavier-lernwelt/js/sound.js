@@ -6,6 +6,39 @@
   let ctx = null;
   let master = null;
 
+  /* iPhone/iPad: Ohne das bleibt die App bei umgelegtem Stummschalter stumm. */
+  const ios = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  let micOn = false;
+  let silence = null;
+  function session(mic) {
+    micOn = !!mic;
+    try { if (navigator.audioSession) navigator.audioSession.type = micOn ? 'play-and-record' : 'playback'; } catch (e) {}
+  }
+  // Eine stille Tonspur schaltet ältere iOS-Versionen auf Medienwiedergabe
+  function keepMediaAwake() {
+    if (!ios || navigator.audioSession || micOn) return;
+    if (!silence) {
+      const rate = 8000, n = rate / 2;
+      const v = new DataView(new ArrayBuffer(44 + n));
+      const text = (at, s) => [...s].forEach((c, i) => v.setUint8(at + i, c.charCodeAt(0)));
+      text(0, 'RIFF'); v.setUint32(4, 36 + n, true); text(8, 'WAVEfmt '); v.setUint32(16, 16, true);
+      v.setUint16(20, 1, true); v.setUint16(22, 1, true); v.setUint32(24, rate, true); v.setUint32(28, rate, true);
+      v.setUint16(32, 1, true); v.setUint16(34, 8, true); text(36, 'data'); v.setUint32(40, n, true);
+      for (let i = 0; i < n; i++) v.setUint8(44 + i, 128);
+      let bin = '';
+      new Uint8Array(v.buffer).forEach(b => { bin += String.fromCharCode(b); });
+      silence = new Audio('data:audio/wav;base64,' + btoa(bin));
+      silence.loop = true;
+    }
+    if (silence.paused) { const p = silence.play(); if (p) p.catch(() => {}); }
+  }
+  // Jede Berührung darf den Ton wieder aufwecken
+  ['pointerup', 'touchend', 'click', 'keydown'].forEach(type => window.addEventListener(type, () => {
+    session(micOn);
+    ac();
+    keepMediaAwake();
+  }, true));
+
   function ac() {
     if (!ctx) {
       const C = window.AudioContext || window.webkitAudioContext;
@@ -47,6 +80,13 @@
     const len = o.len || 1.1;
     const v = o.vol || 1;
     partial(t, freq, 0.34 * v, len, 'triangle');
+    // Tiefe Töne kann ein kleiner Lautsprecher kaum: kräftige Obertöne machen sie hörbar
+    if (freq < 250) {
+      partial(t, freq * 2, 0.2 * v, len * 0.9);
+      partial(t, freq * 3, 0.18 * v, len * 0.8);
+      partial(t, freq * 4, 0.12 * v, len * 0.7);
+      partial(t, freq * 5, 0.07 * v, len * 0.5);
+    }
     partial(t, freq * 2.0, 0.12 * v, len * 0.6);
     partial(t, freq * 3.01, 0.05 * v, len * 0.35);
     partial(t, freq * 5.4, 0.035 * v, 0.12);
@@ -143,13 +183,21 @@
     busyUntil = performance.now() + 100;
   }
 
-  // iPhone/iPad: Töne auch bei Stummschalter, Mikrofon und Ton gleichzeitig
-  function session(mic) {
-    try { if (navigator.audioSession) navigator.audioSession.type = mic ? 'play-and-record' : 'playback'; } catch (e) {}
+  // Wartet, bis Pling ausgesprochen hat
+  function quiet() {
+    return new Promise(resolve => {
+      const end = performance.now() + 8000;
+      (function check() {
+        if (performance.now() >= busyUntil || performance.now() > end) resolve();
+        else setTimeout(check, 100);
+      })();
+    });
   }
 
   TZ.sound = {
     session,
+    quiet,
+    blocked: () => !!ctx && ctx.state !== 'running',
     unlock: ac,
     context: ac,
     tone, click, drum, fanfare, soft, say, hush,

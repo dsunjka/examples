@@ -155,6 +155,7 @@ li { margin: 6px 0; }
 #earchip meter { width: 80px; margin-left: 8px; vertical-align: middle; }
 #stars { position: absolute; z-index: 7; left: 0; right: 0; top: 40%; display: flex; justify-content: center; gap: 6px; pointer-events: none; }
 #stars span { font-size: clamp(64px, 20vw, 120px); line-height: 1; color: var(--gold); -webkit-text-stroke: 4px var(--ink); animation: star .5s cubic-bezier(.2,1.8,.4,1) backwards; }
+#stars span.big-animal { -webkit-text-stroke: 0; }
 @keyframes star { from { transform: scale(0) rotate(-90deg); } }
 #hand { position: absolute; z-index: 4; left: 50%; bottom: 4px; transform: translateX(-50%); height: min(100%, 320px); }
 #hand svg { height: 100%; width: auto; display: block; }

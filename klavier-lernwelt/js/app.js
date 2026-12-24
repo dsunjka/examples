@@ -120,7 +120,13 @@
   setInterval(() => {
     const chip = $('earchip');
     const want = state.mode === 'mic' && !['start', 'setup', 'map', 'parents'].includes(current);
-    chip.hidden = !want;
+    const blocked = sound.blocked() && current !== 'start';
+    chip.hidden = !want && !blocked;
+    if (blocked) {
+      if (!chip.classList.contains('muted')) { chip.className = 'off muted'; chip.textContent = '🔇 Tippen für Ton'; }
+      return;
+    }
+    if (chip.classList.contains('muted')) chip.className = chip.textContent = '';
     if (!want) return;
     const off = !ear.isOn(), wait = !off && sound.isBusy();
     const cls = off ? 'off' : wait ? 'wait' : '';
@@ -133,6 +139,7 @@
     if (m) m.value = Math.min(1, level * 8);
   }, 120);
   $('earchip').addEventListener('click', async () => {
+    if (state.mode !== 'mic') { sound.unlock(); return; }
     try { sound.session(true); await ear.start(sound.context()); }
     catch (e) { micProblem(e); }
   });
@@ -254,6 +261,7 @@
     c.appendChild(el('h1', '', 'Tastenzoo'));
     c.appendChild(el('p', '', 'Auf jeder Taste wohnt ein Tier. Lerne sie kennen und spiele deine ersten Lieder.'));
     c.appendChild(button('▶ Los geht’s!', 'go big', () => {
+      sound.fanfare();
       // Nach der Mikrofon-Freigabe lädt die Seite neu: dort weitermachen
       if (state.pendingCalibrate) return calibrate();
       if (state.pendingMic) return state.templates ? resumeMic() : calibrate();
@@ -487,19 +495,46 @@
     await a.wait(1100);
   }
 
+  /* Hörprobe: einmal je Besuch, bevor es auf die Ohren ankommt */
+  let soundOk = false;
+  async function soundCheck(a) {
+    while (!soundOk) {
+      talk('Hörst du das Klavier?', true);
+      [0, 2, 4, 7].forEach((n, k) => tone(n, { delay: k * 0.25 }));
+      const ans = await choose(a, [['👍 Ja', 'yes', 'go huge'], ['🔁', 'again', 'quiet'], ['🙉 Nein', 'no', 'huge']]);
+      if (ans === 'yes') soundOk = true;
+      if (ans === 'no') {
+        talk('Große Person, bitte helfen: Stummschalter aus und Lautstärke hoch.');
+        await choose(a, [['Nochmal probieren', 1, 'go']]);
+      }
+    }
+    controls();
+  }
+  // Tier groß zeigen, während sein Ton klingt
+  async function voiceOf(a, animal, freq, len) {
+    await a.guard(sound.quiet());
+    const box = $('stars');
+    box.textContent = '';
+    box.appendChild(el('span', 'big-animal', animal));
+    box.hidden = false;
+    sound.tone(freq, { len });
+    await a.wait(len * 1000);
+    box.hidden = true;
+  }
+
   const LESSONS = {
     async hochtief(a) {
+      await soundCheck(a);
       await tell(a, 'Es gibt tiefe Töne, die brummen wie ein Bär. Und hohe Töne, die piepsen wie ein Vogel.');
-      talk('So brummt der Bär.', false);
-      await a.wait(1800);
-      sound.tone(130.8, { len: 1.6 });
-      await a.wait(1600);
+      controls();
+      talk('So brummt der Bär.');
+      await a.wait(300);
+      await voiceOf(a, '🐻', 196, 1.6);
       talk('Und so piepst der Vogel.');
-      await a.wait(1800);
-      sound.tone(1046.5, { len: 1.2 });
-      await a.wait(1500);
+      await a.wait(300);
+      await voiceOf(a, '🐦', 1046.5, 1.4);
       // Erst große Unterschiede, dann immer kleinere
-      const rounds = [[130.8, 0], [1046.5, 1], [164.8, 0], [880, 1], [261.6, 523.3], [493.9, 293.7], [329.6, 440], [392, 293.7]];
+      const rounds = [[196, 0], [1046.5, 1], [220, 0], [880, 1], [261.6, 523.3], [493.9, 293.7], [329.6, 440], [392, 293.7]];
       for (let r = 0; r < rounds.length; r++) {
         const [f1, f2] = rounds[r];
         const single = f2 === 0 || f2 === 1;
@@ -510,7 +545,8 @@
         };
         for (;;) {
           talk(single ? 'Bär oder Vogel?' : 'Geht der zweite Ton hinunter zum Bär oder hinauf zum Vogel?');
-          await a.wait(single ? 1400 : 3400);
+          await a.wait(300);
+          await a.guard(sound.quiet());
           await play();
           let ans;
           do {
@@ -1075,6 +1111,11 @@
     c.appendChild(el('h3', '', 'Einstellungen'));
     const modeName = { mic: 'Mikrofon hört zu', show: 'App zeigt nur', screen: 'Bildschirm' }[state.mode] || 'noch nicht gewählt';
     c.appendChild(el('p', '', 'Spielart: ' + modeName + '. Papagei-Rekord: ' + state.record + ' Töne.'));
+    c.appendChild(button('🔊 Ton testen', '', () => {
+      [0, 2, 4, 7].forEach((n, k) => tone(n, { delay: k * 0.25 }));
+      sound.say('Hörst du mich?');
+    }));
+    c.appendChild(el('p', 'fine', 'Nichts zu hören? Stummschalter aus, Lautstärke hoch, Kopfhörer und Bluetooth prüfen. Sonst den Link direkt im Browser öffnen.'));
     c.appendChild(button('Spielart ändern', '', () => setup()));
     if (state.mode === 'mic') c.appendChild(button('Klavier neu einlernen', '', () => calibrate()));
     c.appendChild(button(state.voice ? 'Vorlesestimme: an' : 'Vorlesestimme: aus', '', b => {
