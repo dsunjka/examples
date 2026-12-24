@@ -77,7 +77,11 @@ module.exports = async function reise3d(env) {
   /* Speicher: im Spiel keine Schattenkarte mehr */
   await zeige(page, 'reise', 'wald', false);
   await bereit(page, 'wald');
-  await page.evaluate(() => { document.querySelectorAll('.overlay').forEach((o) => o.remove()); LT.w3d.reise.einfrieren({ qualitaet: 'high' }); });
+  await page.evaluate(() => {
+    document.querySelectorAll('.overlay').forEach((o) => o.remove());
+    LT.w3d.reise.einfrieren({ qualitaet: 'high' });
+    LT.w3d.renderer.shadowMap.needsUpdate = true; // die Welt hat die Selbst-Erneuerung abgeschaltet
+  });
   await bilder(page, 2);
   const mem = await page.evaluate(async () => {
     const vorher = !!LT.w3d.reise.szene().sonne.shadow.map;
