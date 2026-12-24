@@ -736,16 +736,20 @@ let AC = null, master = null;
 /* iPhone/iPad: ohne "playback" bleibt Web Audio bei aktivem Stumm-Schalter lautlos */
 const IS_IOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 let silentLoop = null;
+function wavUrl(samples) {           // 8000 Hz, 8 Bit, mono
+  const n = samples.length, b = new Uint8Array(44 + n), v = new DataView(b.buffer);
+  const txt = (o, t) => [...t].forEach((c, i) => { b[o + i] = c.charCodeAt(0); });
+  txt(0, 'RIFF'); v.setUint32(4, 36 + n, true); txt(8, 'WAVEfmt '); v.setUint32(16, 16, true);
+  v.setUint16(20, 1, true); v.setUint16(22, 1, true); v.setUint32(24, 8000, true); v.setUint32(28, 8000, true);
+  v.setUint16(32, 1, true); v.setUint16(34, 8, true); txt(36, 'data'); v.setUint32(40, n, true); b.set(samples, 44);
+  let bin = ''; for (let i = 0; i < b.length; i += 8192) bin += String.fromCharCode(...b.subarray(i, i + 8192));
+  return 'data:audio/wav;base64,' + btoa(bin);
+}
 function playbackMode() {
-  try { if (navigator.audioSession) { navigator.audioSession.type = 'playback'; return; } } catch (e) {}
+  try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch (e) {}
   if (!IS_IOS) return;
-  if (!silentLoop) {                 // ältere iOS-Versionen: eine stille Audio-Schleife schaltet den Medienkanal ein
-    const n = 4000, b = new Uint8Array(44 + n), v = new DataView(b.buffer);
-    const txt = (o, t) => [...t].forEach((c, i) => { b[o + i] = c.charCodeAt(0); });
-    txt(0, 'RIFF'); v.setUint32(4, 36 + n, true); txt(8, 'WAVEfmt '); v.setUint32(16, 16, true);
-    v.setUint16(20, 1, true); v.setUint16(22, 1, true); v.setUint32(24, 8000, true); v.setUint32(28, 8000, true);
-    v.setUint16(32, 1, true); v.setUint16(34, 8, true); txt(36, 'data'); v.setUint32(40, n, true); b.fill(128, 44);
-    silentLoop = new Audio('data:audio/wav;base64,' + btoa(String.fromCharCode(...b)));
+  if (!silentLoop) {                 // eine stille Audio-Schleife schaltet den Medienkanal ein
+    silentLoop = new Audio(wavUrl(new Uint8Array(4000).fill(128)));
     silentLoop.loop = true;
   }
   if (silentLoop.paused) { const pr = silentLoop.play(); if (pr) pr.catch(() => {}); }
@@ -1673,13 +1677,28 @@ $('#tglNames').addEventListener('click', () => { save.settings.names = !save.set
 $('#btnTest').addEventListener('click', () => {
   if (!save.settings.sound) { save.settings.sound = true; persist(); renderMenu(); }
   wakeAudio();
-  [72, 76, 79, 84].forEach((m, i) => setTimeout(() => playNote(m, false), i * 140));
-  const out = $('#soundState'); out.hidden = false; out.textContent = 'Ich spiele jetzt vier Töne …';
+  const out = $('#soundState'); out.hidden = false;
+  // Test 2 zuerst vorbereiten: ein Klick darf ein Audio-Element sofort starten
+  const beep = new Audio(wavUrl(Uint8Array.from({ length: 6400 }, (_, i) => 128 + Math.round(110 * Math.sin(i * 2 * Math.PI * (i % 3200 < 1600 ? 440 : 660) / 8000)))));
+  let beepState = 'wartet';
+  beep.muted = true;
+  const pr = beep.play();
+  if (pr) pr.then(() => { beep.pause(); beep.currentTime = 0; }).catch(() => { beepState = 'blockiert'; });
+  out.textContent = 'Test 1: vier Klaviertöne …';
+  [72, 76, 79, 84].forEach((m, i) => setTimeout(() => playNote(m, false), i * 160));
   setTimeout(() => {
-    out.textContent = AC && AC.state === 'running'
-      ? 'Nichts gehört? Lautstärke hochdrehen, am iPhone/iPad den Stumm-Schalter ausschalten und Bluetooth-Kopfhörer prüfen.'
-      : 'Der Browser blockiert den Ton. Seite neu laden, noch einmal tippen oder in Safari bzw. Chrome öffnen.';
-  }, 800);
+    out.textContent = 'Test 2: zwei Pieptöne …';
+    beep.muted = false;
+    const q = beep.play();
+    if (q) q.then(() => { beepState = 'läuft'; }).catch(() => { beepState = 'blockiert'; });
+  }, 1500);
+  setTimeout(() => {
+    const ua = navigator.userAgent;
+    const dev = IS_IOS ? 'iPhone/iPad' : /Android/.test(ua) ? 'Android' : /Mac/.test(ua) ? 'Mac' : /Win/.test(ua) ? 'Windows' : 'anderes';
+    out.textContent = 'Was hast du gehört: Klavier, Piepen, beides oder nichts? Info: ' + dev +
+      ' · Klavier ' + (AC ? AC.state : 'nicht möglich') + ' · Piepen ' + beepState + (window.self !== window.top ? ' · eingebettet' : ' · direkt') +
+      '. Bei „nichts": Lautstärke hochdrehen, Stumm-Schalter aus, Bluetooth aus.';
+  }, 2800);
 });
 $('#tglSound').addEventListener('click', () => {
   save.settings.sound = !save.settings.sound; persist(); renderMenu();
