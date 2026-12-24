@@ -112,7 +112,7 @@
     return {
       himmel: { oben: '#1f5ec8', mitte: '#6abaf4', horizont: '#e4f2ff', sonne: [-0.5, 0.45, -0.74], sonnenFarbe: '#fff6d0', wolken: 0.7 },
       nebel: { farbe: '#cfe2f6', nah: 36, fern: 128 },
-      licht: { himmel: '#e0eeff', boden: '#5a7a4a', hemi: 1.5, sonne: 2.4, sonnenFarbe: '#fff0d0', stand: [-14, 24, 9], belichtung: 0.96, glanz: 0.2 },
+      licht: { himmel: '#e0eeff', boden: '#5a7a4a', hemi: 1.5, sonne: 2.4, sonnenFarbe: '#fff0d0', stand: [-14, 24, 9], belichtung: 0.96 },
       gelaende: {
         gras: ['#35783c', '#64a846', '#a4d062'], huegel: 7,
         farbe(c, x, z, d, s) { const y = api.boden(x, z) - api.basis(s); if (y > 4.2) c.lerp(schnee, Math.min(1, (y - 4.2) * 0.6)); else if (y > 2.6) c.lerp(stein, 0.7); },

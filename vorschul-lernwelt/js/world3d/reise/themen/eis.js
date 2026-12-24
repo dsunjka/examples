@@ -114,7 +114,7 @@
     return {
       himmel: { oben: '#101a4a', mitte: '#2e4a94', horizont: '#9ac0e8', sonne: [0.35, 0.3, -0.88], sonnenFarbe: '#e8f0ff', wolken: 0.15, sterne: 0.9 },
       nebel: { farbe: '#a8c4e8', nah: 34, fern: 118 },
-      licht: { himmel: '#cfe0ff', boden: '#8aa0d0', hemi: 1.6, sonne: 1.7, sonnenFarbe: '#e4ecff', stand: [-12, 22, 10], belichtung: 0.92, glanz: 0.22 },
+      licht: { himmel: '#cfe0ff', boden: '#8aa0d0', hemi: 1.6, sonne: 1.7, sonnenFarbe: '#e4ecff', stand: [-12, 22, 10], belichtung: 0.92 },
       gelaende: {
         gras: ['#8fa8d8', '#b8ceee', '#dcE8fa'], huegel: 4.2,
         farbe(c, x, z) { c.offsetHSL(0, 0, Math.sin(x * 0.7 + Math.sin(z * 0.3) * 2) * 0.02); },

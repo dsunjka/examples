@@ -57,7 +57,7 @@
                wolken: 0…1, sterne: 0…1 }
      nebel   { farbe, nah, fern }               (farbe ≈ himmel.horizont)
      licht   { himmel, boden, hemi, sonne, sonnenFarbe, stand: [x,y,z],
-               belichtung, glanz: Stärke des Leuchtscheins (nur Qualität high) }
+               belichtung }
      gelaende{ gras: [dunkel, mittel, hell], huegel: Höhe der Seitenhänge,
                hoehe(x, z, abstand, s) → zusätzliche Höhe,
                farbe(c, x, z, abstand, s) (c: THREE.Color, darf verändert werden) }
@@ -136,22 +136,21 @@
   // gras/deko/partikel: Anteil der Instanzen bzw. Teilchen; weite: wie weit Stationen
   // und Bewohner gezeichnet werden
   const STUFEN = {
-    high: { gras: 1, deko: 1, partikel: 1, weite: 1, schatten: 2048, glanz: true },
-    medium: { gras: 0.45, deko: 0.7, partikel: 0.55, weite: 0.82, schatten: 1024, glanz: false },
-    low: { gras: 0.15, deko: 0.45, partikel: 0.3, weite: 0.62, schatten: 0, glanz: false },
+    high: { gras: 1, deko: 1, partikel: 1, weite: 1, schatten: 2048 },
+    medium: { gras: 0.45, deko: 0.7, partikel: 0.55, weite: 0.82, schatten: 1024 },
+    low: { gras: 0.15, deko: 0.45, partikel: 0.3, weite: 0.62, schatten: 0 },
   };
   const PODEST = 0.42; // Höhe der Podest-Oberfläche
   const ERSTE = 9, SCHRITT = 9.6; // Wegmeter: erste Station, Abstand
   const FLO_HOEHE = 2.15;
   const SINNBILD = 1.3; // Vergrößerung der Gegenstände an den Stationen
   const TRUHE_DAUER = 3.2; // Sekunden: Schatzkisten-Feier in 3D
-  const GLANZ_AB = 1.1; // ab dieser Helligkeit leuchtet es (darunter bleiben helle Figuren klar)
   const LADE_GRENZE = 9000; // ms: länger warten wir nicht auf Modelle
 
   const STANDARD = {
     himmel: { oben: '#3f8fe0', mitte: '#8fd2f2', horizont: '#e9f6d8', sonne: [-0.45, 0.42, -0.8], sonnenFarbe: '#fff0c0', wolken: 0.8, sterne: 0 },
     nebel: { farbe: '#cfe8cc', nah: 34, fern: 120 },
-    licht: { himmel: '#dcefff', boden: '#6f8f4a', hemi: 1.45, sonne: 2.3, sonnenFarbe: '#fff0d0', stand: [-14, 24, 10], belichtung: 1.0, glanz: 0.55 },
+    licht: { himmel: '#dcefff', boden: '#6f8f4a', hemi: 1.45, sonne: 2.3, sonnenFarbe: '#fff0d0', stand: [-14, 24, 10], belichtung: 1.0 },
     gelaende: { gras: ['#2f7a34', '#57a83f', '#9ed255'], huegel: 4.2 },
     weg: { breite: 2.5, farbe: '#d9b57c', fleck: '#b98f5c', rand: '#8fb04a' },
   };
@@ -207,7 +206,7 @@
       wind: { value: W.reducedMotion ? 0.2 : 1 },
       materialien: new Map(), texturen: [], anim: [], dichten: [], partikel: [], klicks: [], bewohner: [], billboards: [],
       stationen: [], truhe: null, tor: null, flo: null, bach: null,
-      stufe: '', weite: 1, composer: null, bereit: false,
+      stufe: '', weite: 1, bereit: false,
       truheS, torS, ende: torS,
     };
 
@@ -1796,41 +1795,10 @@
       sh.mapSize.set(q.schatten, q.schatten);
       if (sh.map) { sh.map.dispose(); sh.map = null; }
     }
-    if (!q.glanz && S.composer) { entsorgeComposer(); }
-    else if (q.glanz && !S.composer && S.licht.glanz > 0 && T.addons.EffectComposer) {
-      const A = T.addons;
-      try {
-        const r = W.renderer;
-        const size = r.getDrawingBufferSize(new T.Vector2());
-        const rt = new T.WebGLRenderTarget(size.x, size.y, { type: T.HalfFloatType, samples: 2 });
-        const c = new A.EffectComposer(r, rt);
-        c.addPass(new A.RenderPass(S.scene, S.camera));
-        const bloom = new A.UnrealBloomPass(new T.Vector2(size.x / 2, size.y / 2), S.licht.glanz, 0.5, GLANZ_AB);
-        c.addPass(bloom);
-        const aus = new A.OutputPass();
-        aus.needsSwap = false; // sonst wird ein zweiter Puffer mit Kantenglättung angelegt
-        c.addPass(aus);
-        S.composer = c;
-        S.composerPaesse = [bloom, aus];
-        S.composerGroesse = '';
-      } catch (e) { console.warn('Reise: kein Leuchtschein', e && e.message); S.composer = null; }
-    }
   }
-  function entsorgeComposer() {
-    if (!S || !S.composer) return;
-    (S.composerPaesse || []).forEach((p) => { if (p.dispose) p.dispose(); });
-    S.composer.dispose();
-    S.composer = null;
-  }
-  /** Bildspeicher (Leuchtschein, Schatten) freigeben; wird beim nächsten Bild neu angelegt */
+  /** Schattenspeicher freigeben; wird beim nächsten Bild neu angelegt */
   function gibBilderFrei() {
     if (!S) return;
-    if (S.composer) {
-      const bloom = S.composerPaesse[0];
-      [S.composer.renderTarget1, S.composer.renderTarget2, bloom.renderTargetBright]
-        .concat(bloom.renderTargetsHorizontal || [], bloom.renderTargetsVertical || [])
-        .forEach((z) => { if (z) z.dispose(); });
-    }
     const sh = S.sonne.shadow;
     if (sh.map) { sh.map.dispose(); sh.map = null; }
   }
@@ -2339,6 +2307,17 @@
      Bild zeichnen (Haken aus core.js)
      ================================================================== */
   const info = { calls: 0, triangles: 0 };
+  /** Kontrolle gleich nach dem ersten Bild: Die Szene ist überall deckend (Himmel, Boden). Sind
+      alle Stichproben durchsichtig, zeichnet das Gerät sie nicht → flache Ansicht statt Blau. */
+  function leinwandLeer(r) {
+    const gl = r.getContext(), px = new Uint8Array(4);
+    const w = gl.drawingBufferWidth, h = gl.drawingBufferHeight;
+    if (gl.isContextLost() || !w || !h) return false; // nicht prüfbar (Kontextverlust: eigener Rückfall)
+    return [[0.5, 0.5], [0.2, 0.2], [0.8, 0.2], [0.2, 0.8], [0.8, 0.8]].every(([x, y]) => {
+      gl.readPixels(Math.floor(w * x), Math.floor(h * y), 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px);
+      return px[3] === 0;
+    });
+  }
   function zeichne(dt, t) {
     if (!S || !S.bereit) return;
     if (frost) { t = frost.t != null ? frost.t : 4; dt = 0; }
@@ -2357,21 +2336,17 @@
     r.toneMappingExposure = S.belichtung;
     r.info.autoReset = false;
     r.info.reset();
-    if (S.composer) {
-      const g = window.innerWidth + 'x' + window.innerHeight + '@' + r.getPixelRatio();
-      if (g !== S.composerGroesse) {
-        S.composerGroesse = g;
-        S.composer.setPixelRatio(r.getPixelRatio());
-        S.composer.setSize(window.innerWidth, window.innerHeight);
-      }
-      S.composer.render();
-    } else r.render(S.scene, S.camera);
+    r.setRenderTarget(null); // falls ein abgebrochenes Vorab-Rendern ein Zwischenziel stehen ließ
+    // immer direkt auf die Leinwand: Mit Leuchtschein über Zwischenspeicher blieb sie auf dem
+    // iPhone durchsichtig, von der Landschaft war nichts zu sehen
+    r.render(S.scene, S.camera);
     info.calls = r.info.render.calls;
     info.triangles = r.info.render.triangles;
     r.info.autoReset = auto;
     r.shadowMap.enabled = schatten;
     r.toneMapping = tm;
     r.toneMappingExposure = exp;
+    if (ui && !ui.gezeigt && leinwandLeer(r)) throw new Error('leeres Bild');
     legeSchilder();
     if (ui && !ui.gezeigt) { ui.gezeigt = true; if (ui.erstesBild) ui.erstesBild(); }
   }
@@ -2460,7 +2435,6 @@
     aktiv = false;
     ui = null;
     if (!S) return;
-    entsorgeComposer();
     const Z = S;
     S = null;
     Z.scene.traverse((o) => {
@@ -2603,10 +2577,8 @@
               r.shadowMap.enabled = S.sonne.castShadow;
               r.toneMapping = T.NeutralToneMapping;
               r.toneMappingExposure = S.belichtung;
-              if (S.composer) r.setRenderTarget(S.composer.readBuffer);
               fertig1 = r.compileAsync(S.scene, S.camera).catch(() => null);
             } finally {
-              r.setRenderTarget(null);
               r.toneMapping = tm;
               r.toneMappingExposure = exp;
               r.shadowMap.enabled = schatten;
@@ -2747,7 +2719,7 @@
     fokus,
     debug() {
       const bereit = !!(aktiv && S && S.bereit);
-      const out = { aktiv, bereit, kapitel: S ? S.id : null, qualitaet: S ? S.stufe : null, calls: info.calls, triangles: info.triangles, glanz: !!(S && S.composer) };
+      const out = { aktiv, bereit, kapitel: S ? S.id : null, qualitaet: S ? S.stufe : null, calls: info.calls, triangles: info.triangles };
       if (!bereit) return out;
       out.sicht = +S.sicht.toFixed(2);
       out.flo = { s: +S.flo.s.toFixed(2), off: +S.flo.off.toFixed(2), laeuft: !!S.flo.weg };

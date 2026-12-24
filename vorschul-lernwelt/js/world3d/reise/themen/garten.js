@@ -105,7 +105,7 @@
     return {
       himmel: { oben: '#2f86e4', mitte: '#98dcf8', horizont: '#fff6d8', sonne: [-0.44, 0.38, -0.81], sonnenFarbe: '#fff2a8', wolken: 0.6 },
       nebel: { farbe: '#e0f2d0', nah: 34, fern: 118 },
-      licht: { himmel: '#e8f8ff', boden: '#6a9a4a', hemi: 1.5, sonne: 2.4, sonnenFarbe: '#ffecc0', stand: [-13, 23, 10], belichtung: 1.0, glanz: 0.36 },
+      licht: { himmel: '#e8f8ff', boden: '#6a9a4a', hemi: 1.5, sonne: 2.4, sonnenFarbe: '#ffecc0', stand: [-13, 23, 10], belichtung: 1.0 },
       gelaende: { gras: ['#388030', '#62b23e', '#a4da58'], huegel: 2.6 },
       weg: { farbe: '#e0b888', fleck: '#c0905c', rand: '#90bc48' },
       gastgeber: ['igel', 'hase'],

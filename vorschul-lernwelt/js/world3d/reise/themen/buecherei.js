@@ -93,7 +93,7 @@
     return {
       himmel: { oben: '#3a4ab0', mitte: '#b08ad0', horizont: '#ffd8a8', sonne: [-0.4, 0.18, -0.9], sonnenFarbe: '#ffc878', wolken: 0.45, sterne: 0.3 },
       nebel: { farbe: '#e8bca8', nah: 36, fern: 122 },
-      licht: { himmel: '#f0dcff', boden: '#8a6a3a', hemi: 1.5, sonne: 2.2, sonnenFarbe: '#ffcc90', stand: [-16, 18, 9], belichtung: 1.02, glanz: 0.42 },
+      licht: { himmel: '#f0dcff', boden: '#8a6a3a', hemi: 1.5, sonne: 2.2, sonnenFarbe: '#ffcc90', stand: [-16, 18, 9], belichtung: 1.02 },
       gelaende: { gras: ['#566a2e', '#83923a', '#bcae52'], huegel: 3 },
       weg: { farbe: '#c89a78', fleck: '#a87858', rand: '#e8c890' },
       gastgeber: ['buecherwurm', 'eule'],

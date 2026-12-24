@@ -180,7 +180,7 @@
     return {
       himmel: { oben: '#2f7fe0', mitte: '#8fd2f8', horizont: '#fff0c8', sonne: [-0.45, 0.34, -0.82], sonnenFarbe: '#fff0b0', wolken: 0.55 },
       nebel: { farbe: '#dcebc4', nah: 36, fern: 125 },
-      licht: { himmel: '#e4f2ff', boden: '#8a8a3a', hemi: 1.45, sonne: 2.5, sonnenFarbe: '#ffe8b8', stand: [-14, 24, 10], belichtung: 1.0, glanz: 0.3 },
+      licht: { himmel: '#e4f2ff', boden: '#8a8a3a', hemi: 1.45, sonne: 2.5, sonnenFarbe: '#ffe8b8', stand: [-14, 24, 10], belichtung: 1.0 },
       gelaende: {
         gras: ['#46862c', '#74b83a', '#b4d85a'], huegel: 3.4,
         farbe(c, x, z) {

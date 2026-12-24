@@ -708,7 +708,7 @@
     return {
       himmel: { oben: '#2f78d8', mitte: '#86d2f0', horizont: '#fdf0c4', sonne: [-0.42, 0.3, -0.86], sonnenFarbe: '#ffe9a8', wolken: 0.85 },
       nebel: { farbe: '#c3e6c4', nah: 31, fern: 104 },
-      licht: { himmel: '#d8f0ff', boden: '#5c7f3a', hemi: 1.55, sonne: 2.45, sonnenFarbe: '#ffe6b4', stand: [-16, 22, 9], belichtung: 1.02, glanz: 0.38 },
+      licht: { himmel: '#d8f0ff', boden: '#5c7f3a', hemi: 1.55, sonne: 2.45, sonnenFarbe: '#ffe6b4', stand: [-16, 22, 9], belichtung: 1.02 },
       gelaende: { gras: ['#2c7436', '#55a93a', '#a3d650'], huegel: 4.6 },
       weg: { farbe: '#dcb77c', fleck: '#b58a58', rand: '#93b548' },
       bach: { s: bachS, breite: 3.1 },
