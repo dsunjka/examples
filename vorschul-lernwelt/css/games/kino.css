@@ -245,3 +245,6 @@
 /* Vorschau (LT.ui.previewTap): gewählte Kinokarte mit Rand und ▶ – kein transform (Hüpfen macht B) */
 .kino-ticket.is-armed { outline: 5px solid var(--gold, #ffc928); outline-offset: 3px; }
 .kino-ticket.is-armed .kino-ticket-stub { background: linear-gradient(180deg, #ffd65a, #ffb400 60%, #e09a00); }
+
+/* „A  groß“ / „a  klein“ bei „nur Großbuchstaben“: klein = ein kleineres großes A */
+.kino-klein { font-size: .75em; margin-right: .3em; }

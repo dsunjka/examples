@@ -9,11 +9,14 @@
    - Progression (konkret → symbolisch):
        1  häufige, gut unterscheidbare Großbuchstaben (M, A, L, O …), 3 Optionen
        2  alle Großbuchstaben, 4 Optionen, darunter ein ähnlich aussehender
-       3  Groß- und Kleinbuchstaben einander zuordnen (M ↔ m)
+       3  Groß- und Kleinbuchstaben einander zuordnen (M ↔ m). In Vorschule und
+          Klasse 1 sieht das Kind nur Großbuchstaben (LT.schrift.nurGross): statt
+          dessen den gehörten Buchstaben unter lauter ähnlich aussehenden finden
+          (ohne sichtbare Vorlage)
        4  Anlaut hören: „Mit welchem Buchstaben fängt Mond an?“
           (Hilfe: Vergleich mit dem Bildwort der Anlauttabelle)
        5  der eigene Name (Lücke füllen) – abwechselnd mit leicht
-          verwechselbaren Buchstaben (b/d/p/q, M/W, E/F …) inkl. Formtipps
+          verwechselbaren Buchstaben (M/W, E/F, I/J … bzw. b/d/p/q) inkl. Formtipps
        6  (angehängt) Silben bauen – echtes Lautieren: zwei Buchstabenkarten
           (M + A); Antippen spielt den gedehnten LAUT („Mmmm.“, „Aaaa.“), nicht den
           Buchstabennamen. Flo schiebt die Karten zusammen und dehnt die Silbe
@@ -112,6 +115,19 @@
     { id: 'prbd', letters: ['P', 'R', 'B', 'D'] },
     { id: 'ijlt', letters: ['i', 'j', 'l', 't'] },
   ];
+  /** Dieselben Gruppen für „nur Großbuchstaben“: Kleinbuchstaben-Gruppen fallen weg, dafür I/J/T/L und K/X/Y/Z. */
+  const CONFUSE_GROSS = CONFUSE.filter((set) => set.letters.every((ch) => ch === ch.toUpperCase())).concat([
+    { id: 'IJTL', letters: ['I', 'J', 'T', 'L'] },
+    { id: 'KXYZ', letters: ['K', 'X', 'Y', 'Z'] },
+  ]);
+  /** Stufe 3 bei „nur Großbuchstaben“: je Buchstabe drei, die ihm ähnlich sehen. */
+  const ALIKE = {
+    A: ['V', 'H', 'K'], B: ['P', 'R', 'D'], C: ['G', 'O', 'Q'], D: ['O', 'B', 'P'], E: ['F', 'L', 'H'], F: ['E', 'P', 'T'],
+    G: ['C', 'O', 'Q'], H: ['N', 'A', 'K'], I: ['L', 'T', 'J'], J: ['I', 'L', 'U'], K: ['X', 'R', 'Y'], L: ['I', 'J', 'T'],
+    M: ['N', 'W', 'V'], N: ['M', 'H', 'Z'], O: ['Q', 'C', 'D'], P: ['R', 'B', 'F'], Q: ['O', 'C', 'G'], R: ['P', 'B', 'K'],
+    S: ['Z', 'C', 'G'], T: ['I', 'J', 'F'], U: ['V', 'O', 'J'], V: ['U', 'W', 'Y'], W: ['M', 'V', 'N'], X: ['Y', 'K', 'V'],
+    Y: ['V', 'X', 'K'], Z: ['N', 'S', 'M'],
+  };
   /** Formtipps (werden nach dem 1. Fehler vorgelesen). */
   const SHAPE = {
     b: 'Beim kleinen B kommt erst der Strich und dann der Bauch.',
@@ -168,7 +184,9 @@
   /** Aufgabenart je Stufe (die Bedienung wechselt innerhalb einer Runde nie, s. S2.lv) */
   const kindOf = (lv) => (lv <= 2 ? 'find' : lv === 3 ? 'case' : lv === 4 ? 'anlaut' : lv === 5 ? 'name' : 'blend');
   /** Alle Buchstaben der Verwechsel-Gruppen (Lerninhalt in Stufe 5, Schlüssel z. B. „b“) */
-  const CONFUSE_ITEMS = CONFUSE.flatMap((set) => set.letters.map((ch) => ({ ch, set })));
+  const itemsOf = (sets) => sets.flatMap((set) => set.letters.map((ch) => ({ ch, set })));
+  const CONFUSE_ITEMS = itemsOf(CONFUSE);
+  const CONFUSE_ITEMS_GROSS = itemsOf(CONFUSE_GROSS);
 
   let abcIntroDone = false; // ABC-Knopf nur einmal pro Sitzung vorstellen
   let blendIntroDone = false; // „Jeder Buchstabe hat einen Laut“ einmal pro Runde
@@ -243,11 +261,13 @@
     return res;
   }
 
-  // Stufe 1 + 2: „Wo ist das M wie Maus?“
-  async function findLetter(ctx, level, pre) {
+  // Stufe 1 + 2: „Wo ist das M wie Maus?“ – und Stufe 3 bei „nur Großbuchstaben“ (alike): dieselbe Frage,
+  // aber alle Ablenker sehen dem gesuchten Buchstaben ähnlich. Die Vorlage wird nicht gezeigt (sonst reichte
+  // Formen vergleichen): Das Kind muss den gehörten Buchstaben selbst erkennen.
+  async function findLetter(ctx, level, pre, alike) {
     const pack = paramLetters(ctx);
     const pool = pack || (level === 1 ? FREQ : S2.LETTERS);
-    const L = ctx.item(pool, (x) => x, { avoid: Math.min(6, pool.length - 1) });
+    const L = ctx.item(pool, (x) => x, { avoid: Math.min(alike ? 8 : 6, pool.length - 1) });
     const entry = S2.abc(L);
     await introduce(ctx, [entryWord(entry)]);
     if (!ctx.active) return;
@@ -255,7 +275,9 @@
     if (!ctx.active) return;
     const { slot } = promptCard(ctx, entry);
     let others;
-    if (pack) {
+    if (alike) {
+      others = pack ? packDistract(L, pack, 3, { prefer: ALIKE[L] }) : ALIKE[L];
+    } else if (pack) {
       // Paket: Stufe 1 ohne verwechselbare Ablenker, Stufe 2 darf einen ähnlichen aus dem Paket zeigen
       others = level === 1
         ? packDistract(L, pack, ctx.flow < 0 ? 1 : 2, { avoid: confusables(L) })
@@ -286,6 +308,7 @@
 
   // Stufe 3: Groß- und Kleinbuchstaben zuordnen
   async function matchCase(ctx, pre) {
+    if (LT.schrift.nurGross()) return findLetter(ctx, 3, pre, true);
     const pack = paramLetters(ctx);
     const L = ctx.item(pack || S2.LETTERS, (x) => `${x} – ${S2.lower(x)}`, { avoid: pack ? Math.min(8, pack.length - 1) : 8 });
     const entry = S2.abc(L);
@@ -372,9 +395,9 @@
 
   // Stufe 5a: Buchstaben des eigenen Namens
   async function nameTask(ctx, nameChars) {
-    const upperMode = ctx.index % 4 === 0;
+    const upperMode = LT.schrift.nurGross() || ctx.index % 4 === 0;
     const shown = upperMode ? nameChars.map(S2.upper) : nameChars.slice();
-    const name = nameChars.join('');
+    const name = nameChars.join(''); // gesprochen wie geschrieben („Paul“): sonst buchstabiert die Stimme
     const candidates = shown.map((c, i) => i).filter((i) => shown[i] !== 'ß');
     const pos = ctx.index === 0 ? 0 : U.pickFresh('abc-namepos-' + name, candidates, Math.max(0, candidates.length - 2));
     const missing = shown[pos];
@@ -423,7 +446,7 @@
 
   // Stufe 5b: leicht verwechselbare Buchstaben
   async function confuseTask(ctx, pre) {
-    const { set, ch: target } = ctx.item(CONFUSE_ITEMS, (x) => x.ch, { avoid: 6 });
+    const { set, ch: target } = ctx.item(LT.schrift.nurGross() ? CONFUSE_ITEMS_GROSS : CONFUSE_ITEMS, (x) => x.ch, { avoid: 6 });
     const L = S2.upper(target);
     const entry = S2.abc(L);
     await introduce(ctx, [entryWord(entry)]);
@@ -570,13 +593,13 @@
     intro: 'Komm, wir entdecken Buchstaben!',
     parent: {
       skill: 'Buchstabenkenntnis & Laut-Buchstaben-Zuordnung',
-      goal: 'Ihr Kind lernt die Druckbuchstaben mit Hilfe einer Anlauttabelle kennen („M wie Maus“), ordnet Groß- und Kleinbuchstaben zu, hört Anfangslaute aus Wörtern heraus, findet die Buchstaben des eigenen Namens und schiebt zum Schluss zwei Laute zu einer Silbe zusammen (M + A = Ma) – der erste Schritt zum Lesen. Über den ABC-Knopf kann es die ganze Anlauttabelle frei erkunden.',
+      goal: 'Ihr Kind lernt die Großbuchstaben in Druckschrift mit Hilfe einer Anlauttabelle kennen („M wie Maus“; in Vorschule und Klasse 1 ohne Kleinbuchstaben), unterscheidet ähnlich aussehende Buchstaben, hört Anfangslaute aus Wörtern heraus, findet die Buchstaben des eigenen Namens und schiebt zum Schluss zwei Laute zu einer Silbe zusammen (M + A = Ma) – der erste Schritt zum Lesen. Über den ABC-Knopf kann es die ganze Anlauttabelle frei erkunden.',
       levels: [
         'Häufige, gut unterscheidbare Großbuchstaben (M, A, L, O, I, E …) – 3 Antworten',
         'Alle Großbuchstaben – 4 Antworten, darunter ein ähnlich aussehender',
-        'Groß- und Kleinbuchstaben einander zuordnen (M ↔ m)',
+        'Den gehörten Buchstaben unter lauter ähnlich aussehenden finden, ohne Vorlage (B zwischen P, R und D)',
         'Anlaut hören: „Mit welchem Buchstaben fängt Mond an?“ (Hilfe über die Anlauttabelle)',
-        'Der eigene Name (Lücke füllen, sofern im Elternbereich eingetragen) im Wechsel mit leicht verwechselbaren Buchstaben (b/d/p/q, M/W, E/F …) inklusive Formtipps',
+        'Der eigene Name (Lücke füllen, sofern im Elternbereich eingetragen) im Wechsel mit leicht verwechselbaren Buchstaben (M/W, E/F, I/J …) inklusive Formtipps',
         'Silben bauen: Zwei Buchstabenkarten (M + A) klingen als gedehnte Laute („mmm“, „aaa“), Flo schiebt sie zusammen („mmmaaa – Ma“) – welche Silbe war das? Nur Laute, die sich dehnen lassen (M, L, S, N und A, O, I, E, U). Knobel-Aufgabe (nach mehreren Treffern): Flo spielt vorab nichts mehr vor, Ihr Kind liest die zusammengerückten Buchstaben selbst (die Karten bleiben antippbar), danach wählt es und Flo löst auf',
       ],
       tip: 'Gehen Sie auf Buchstabenjagd: Welche Buchstaben aus dem Namen Ihres Kindes finden Sie auf Schildern, Verpackungen oder Nummernschildern? Sprechen Sie dabei den Laut („mmm wie Maus“) statt des Buchstabennamens.',

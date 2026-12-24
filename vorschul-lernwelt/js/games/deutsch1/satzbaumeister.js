@@ -31,6 +31,11 @@
      richtig?“) + gezielter Denkanstoß, falsche Wagen fahren zurück,
      2. nächste passende Karte leuchtet + Strategie, 3. Flo spricht den Satz
      vor und zeigt Karte für Karte.
+   - Vorschule und Klasse 1 sehen nur Großbuchstaben (LT.schrift.nurGross): Alles,
+     was nur über Groß/klein lösbar wäre, entfällt. Stufe 1: der Satzanfang trägt
+     statt des großen Buchstabens eine kleine Lok. Stufe 4: nur Frage/Erzählsatz
+     bauen (Namenwörter üben die Wörter-Sortierer). Stufe 5: Fehler = falsches
+     Satzzeichen oder ein Wort, das nicht in den Satz gehört.
    - Wort-Einführung (LT.vocab): Beim Satzbauen (Stufe 1, 2, 4 Satz/Frage) stellt Flo neue Namenwörter des
      Satzes vorher vor (Bild + „Das ist der Hund.“, höchstens 3, nie die Satzwörter vorgelesen). Beim
      Namenwörter-Finden, Satzzeichen und Fehler-Finden entfällt sie (verriete die Lösung).
@@ -246,8 +251,10 @@
     const track = el('div.sat-track', train);
     if (level <= 2) { setWagon(tail, '.'); tail.classList.add('sat-fixed'); tail.disabled = true; }
 
+    const nurGross = LT.schrift.nurGross();
     const cards = U.shuffle(cardWords.concat(extra ? [extra] : [])).map((w) => {
-      const b = el('button.sat-card', { type: 'button', 'aria-label': w }, label(w));
+      const start = nurGross && level === 1 && w === target.w[0];
+      const b = el('button.sat-card' + (start ? '.sat-startcard' : ''), { type: 'button', 'aria-label': w }, label(w));
       b._w = w;
       return b;
     });
@@ -310,7 +317,7 @@
     function render() {
       wagons.forEach((wg, i) => setWagon(wg, filled[i] ? display(i, filled[i]._w) : ''));
       if (level === 4) setWagon(tail, punct ? punct._p : '');
-      wagons[0].classList.toggle('sat-capped', level === 4 && !!filled[0] && filled[0]._w !== cap(filled[0]._w));
+      wagons[0].classList.toggle('sat-capped', !nurGross && level === 4 && !!filled[0] && filled[0]._w !== cap(filled[0]._w));
       [...cards, ...pcards].forEach((c) => { c.classList.toggle('sat-used', !!c._placed); ctx.unhint(c); });
       mark();
       if (guide && !done) { const nc = nextCard(); if (nc) ctx.hint(nc); }
@@ -336,7 +343,7 @@
         render();
         LT.ui.animate(wagons[i], 'bump');
         // Stufe 4: an der Lok wird das Wort groß – einmal pro Runde erklären
-        if (level === 4 && i === 0 && c._w !== cap(c._w) && !capExplained) {
+        if (!nurGross && level === 4 && i === 0 && c._w !== cap(c._w) && !capExplained) {
           capExplained = true;
           busy = true; mark();
           await ctx.say(`${cap(c._w)}. Am Satzanfang schreiben wir groß!`);
@@ -397,7 +404,7 @@
         tip = 'Das ist noch keine Frage. Bei einer Frage kommt das Tunwort ganz nach vorne. Welches Wort sagt, was jemand tut?';
       } else if (level === 4 && mode === 's' && k === 0 && first === target.verb) {
         tip = 'Das klingt wie eine Frage. Bei einem Erzählsatz steht zuerst, wer etwas tut.';
-      } else if (k === 0 && level <= 2 && !isNounBase(first) && !firstWords.has(first)) {
+      } else if (!nurGross && k === 0 && level <= 2 && !isNounBase(first) && !firstWords.has(first)) {
         tip = 'Schau mal: Das Wort an der Lok muss groß anfangen. Frag dich: Wer tut etwas?';
       } else if (k === 0) {
         tip = 'Klingt das richtig? Frag dich: Wer tut etwas? Das kommt nach vorne an die Lok.';
@@ -627,7 +634,7 @@
   /* ==========================================================================
      Stufe 5: Fehler finden
      ========================================================================== */
-  const ERR_KEY = { start: 'Satzanfang', noun: 'Namenwort', verb: 'zu groß', punct: 'Satzzeichen' };
+  const ERR_KEY = { start: 'Satzanfang', noun: 'Namenwort', verb: 'zu groß', punct: 'Satzzeichen', extra: 'Wort zu viel' };
   const NAMES = ['Flo', 'Mia', 'Ben', 'Oma', 'Opa', 'Lea', 'Tim', 'Mama', 'Papa'];
   // Wörter, die es auch als Namenwort gibt (der Morgen, das Lesen): groß geschrieben wären sie
   // nach der Artikelprobe nicht eindeutig falsch → nie als „zu groß“-Fehler verwenden
@@ -650,13 +657,46 @@
     });
   });
 
+  /* „nur Großbuchstaben“: statt der Schreibfehler ein Wort, das nicht in den Satz gehört. Jede Zeile ist von Hand geprüft:
+     Nur ohne genau dieses Wort bleibt ein richtiger Satz übrig. Regel dahinter: Das falsche Wort (ein männliches Namenwort
+     ohne Begleiter) steht nie neben einem anderen Namenwort oder Namen – sonst wäre oft auch „ohne das andere“ richtig
+     („Wo ist mein Schuh?“ aus „Wo ist mein Schuh Ball?“). [Satz ohne das Wort, Stelle, Wort] */
+  const EXTRA_POOL = [
+    ['Ben spielt im Garten', 2, 'Mond'],
+    ['der Fisch schwimmt im Teich', 3, 'Schuh'],
+    ['Mia isst einen Apfel', 2, 'Baum'],
+    ['Oma strickt eine Mütze', 2, 'Mond'],
+    ['das Pferd läuft schnell', 3, 'Mond'],
+    ['Flo baut einen Turm', 2, 'Schuh'],
+    ['die Kinder gehen zur Schule', 3, 'Baum'],
+    ['Lea trinkt warme Milch', 2, 'Mond'],
+    ['der Igel schläft im Laub', 3, 'Schuh'],
+    ['die Ente schwimmt im See', 3, 'Baum'],
+    ['Mama liest ein Buch', 2, 'Schuh'],
+    ['die Maus frisst den Käse', 3, 'Mond'],
+    ['die Katze liegt auf dem Sofa', 3, 'Mond'],
+    ['der Hase frisst eine Möhre', 3, 'Baum'],
+    ['wir gehen in den Zoo', 2, 'Schuh'],
+    ['wo ist mein Ball', 2, 'Mond'],
+    ['spielst du mit mir', 2, 'Baum'],
+    ['wer klopft an die Tür', 2, 'Mond'],
+    ['magst du Erdbeeren', 1, 'Schuh'],
+  ];
+  const FIX_POOL_GROSS = FIX_POOL.filter((x) => x.type === 'punct').concat(EXTRA_POOL.map(([satz, i, odd]) => {
+    const s = L5.find((x) => x.w.join(' ') === satz);
+    return { s, type: 'extra', pos: [i], odd, key: sentenceOf(s.w, s.t) + ' / ' + ERR_KEY.extra };
+  }));
+
   async function fixTask(ctx) {
-    let pool = FIX_POOL;
+    let pool = LT.schrift.nurGross() ? FIX_POOL_GROSS : FIX_POOL;
     if (ctx.flow < 0) pool = pool.filter((x) => x.s.w.length <= 4 && x.type !== 'verb');
     else if (ctx.flow > 0) pool = pool.filter((x) => x.s.w.length >= 4);
     const it = ctx.item(pool, (x) => x.key, { avoid: 6 });
-    const s = it.s;
+    let s = it.s;
     const er = { type: it.type, i: U.pick(it.pos) };
+    // Wort zu viel: in die Wörter einfügen; „richtig“ ist der Satz ohne dieses Wort
+    const right = s;
+    if (er.type === 'extra') s = { w: s.w.slice(0, er.i).concat(it.odd, s.w.slice(er.i)), t: s.t };
     const wrongP = s.t === '.' ? '?' : '.';
     const shown = s.w.map((w, i) => {
       if (er.type === 'start' && i === 0) return low(w);
@@ -686,6 +726,7 @@
     await ctx.choices(items, {
       container: train, shuffle: false, hintAfter: 2, praise: false, ease: false,
       onCorrect: (item, tile) => {
+        if (er.type === 'extra') { tile.classList.add('sat-removed'); return; }
         tile.querySelector('.sat-wtxt').textContent = er.type === 'punct' ? s.t : fixed[er.i];
         tile.classList.add('sat-repaired');
       },
@@ -694,11 +735,13 @@
         if (er.type === 'start') why = `Genau! Am Satzanfang schreiben wir groß: ${fixedWord}.`;
         else if (er.type === 'noun') why = `Genau! ${fixedWord} ist ein Namenwort. Man kann sagen: ${artOf(fixedWord)} ${fixedWord}. Darum schreiben wir es groß.`;
         else if (er.type === 'verb') why = `Genau! ${fixedWord} ist kein Namenwort. Mitten im Satz schreiben wir es klein.`;
+        else if (er.type === 'extra') why = 'Genau! Ein Wort gehört nicht dazu.';
         else why = s.t === '?' ? 'Genau! Der Satz fragt etwas. Er braucht ein Fragezeichen.' : 'Genau! Der Satz erzählt etwas. Er braucht einen Punkt.';
         return proc(ctx, why, why + ' Du hast Wort für Wort geprüft, wie ein echter Satzprüfer!');
       },
       explain: (wrong) => {
         if (wrong.p) return wrong.p === '?' ? 'Das Fragezeichen passt, der Satz fragt ja etwas. Such weiter!' : 'Der Punkt passt, der Satz erzählt etwas. Such weiter!';
+        if (LT.schrift.nurGross()) return 'Das stimmt so. Such weiter!';
         if (wrong.i === 0) return `${wrong.w} steht am Satzanfang und ist groß. Das stimmt so. Such weiter!`;
         if (isNounBase(wrong.base)) return `${wrong.w} ist ein Namenwort und groß geschrieben. Das stimmt so. Such weiter!`;
         return `${wrong.w} ist klein geschrieben. Das ist richtig so. Such weiter!`;
@@ -708,17 +751,19 @@
         noun: 'Tipp: Such ein Namenwort. Kannst du es anfassen oder sehen? Passt der, die oder das davor?',
         verb: 'Tipp: Ein Wort ist zu groß geraten. Nur Namenwörter und der Satzanfang sind groß.',
         punct: 'Tipp: Schau ans Ende. Erzählt der Satz etwas, oder fragt er?',
+        extra: 'Klingt das richtig?',
       })[er.type],
       modelSay: () => ({
         start: 'Schau, hier vorne. Der Satz muss groß anfangen. Tipp den Wagen an!',
         noun: `Schau, hier. ${fixedWord} ist ein Namenwort. Tipp den Wagen an!`,
         verb: 'Schau, dieses Wort ist kein Namenwort. Es muss klein sein. Tipp den Wagen an!',
         punct: 'Schau, der Schlusswagen passt nicht. Tipp ihn an!',
+        extra: 'Schau, hier. Tipp den Wagen an!',
       })[er.type],
     });
     if (!ctx.active) return;
     train.classList.add('sat-go');
-    await ctx.say(sentenceOf(s.w, s.t));
+    await ctx.say(sentenceOf(right.w, right.t));
     if (!ctx.active) return;
     await ctx.sleep(400);
   }
@@ -748,16 +793,16 @@
     type: 'tasks',
     intro: 'Hallo Satzbaumeister! Ein Satz ist wie ein Zug. Vorne die Lok, hinten der Schlusswagen.',
     parent: {
-      skill: 'Sätze bilden und untersuchen: Wortreihenfolge, Satzanfang groß, Punkt und Fragezeichen',
-      goal: 'Ihr Kind ordnet Wörter zu sinnvollen Sätzen, schreibt den Satzanfang und Namenwörter groß, unterscheidet Erzählsatz und Frage und findet solche Fehler selbst (Sprache untersuchen, Klasse 1).',
+      skill: 'Sätze bilden und untersuchen: Wortreihenfolge, Punkt und Fragezeichen',
+      goal: 'Ihr Kind ordnet Wörter zu sinnvollen Sätzen, unterscheidet Erzählsatz und Frage und findet Fehler selbst (Sprache untersuchen, Klasse 1). Alle Wörter stehen in Großbuchstaben; die Groß- und Kleinschreibung wird hier noch nicht geübt.',
       levels: [
-        'Sätze aus drei Wortkarten zum Bild bauen (Wer? tut was? was?) – Satzanfang und Punkt sind vorgegeben',
+        'Sätze aus drei Wortkarten zum Bild bauen (Wer? tut was? was?) – die erste Karte trägt eine kleine Lok, der Punkt ist vorgegeben',
         'Längere Sätze aus vier bis fünf Wörtern bauen, auch mit Ortsangaben; beim Steigern ein Wort, das nicht dazugehört',
         'Punkt oder Fragezeichen wählen: Erzählsatz, Ja-Nein-Frage, W-Frage (Satzmelodie anhören, später ohne)',
-        'Namenwörter finden und groß schreiben (Probe: der Hund, die Katze); im Wechsel aus denselben Wörtern eine Frage oder einen Erzählsatz bauen und das Satzzeichen setzen',
-        'Fehler finden: kleiner Satzanfang, kleines Namenwort, großes Tunwort oder falsches Satzzeichen – Niveau Ende Klasse 1',
+        'Aus denselben Wörtern eine Frage oder einen Erzählsatz bauen und das Satzzeichen setzen',
+        'Fehler finden: ein Wort, das nicht in den Satz gehört, oder ein falsches Satzzeichen – Niveau Ende Klasse 1',
       ],
-      tip: 'Spielen Sie „Satz-Zug“ mit Zetteln: Jedes Wort auf eine Karte, Ihr Kind legt den Satz und liest ihn vor. Fragen Sie: „Wer tut etwas? Was tut er?“ Für die Großschreibung hilft die Probe: „Passt der, die oder das davor? Dann ist es ein Namenwort.“',
+      tip: 'Spielen Sie „Satz-Zug“ mit Zetteln: Jedes Wort auf eine Karte, Ihr Kind legt den Satz und liest ihn vor. Fragen Sie: „Wer tut etwas? Was tut er?“ Für Namenwörter hilft die Probe: „Passt der, die oder das davor? Dann ist es ein Namenwort.“',
     },
 
     /** Alle Sätze, die zur Laufzeit aus den Satz- und Wortlisten zusammengesetzt werden. */
@@ -810,7 +855,7 @@
         for (let i = 1; i < ctx.level; i++) if (KIND(i) === KIND(ctx.level)) introduced.add(i);
       }
       // Stufe 4 wechselt ab: Namenwörter (Artikelprobe, zuerst) und Frage/Erzählsatz bauen
-      const noun = level === 4 && ctx.index % 2 === 0;
+      const noun = level === 4 && ctx.index % 2 === 0 && !LT.schrift.nurGross();
       const ik = noun ? '4n' : level;
       // Wortwahl synchron, Wort-Einführung als Allererstes (kein await davor); nur beim Satzbauen (Stufe 1, 2, 4 Satz):
       // beim Namenwörter-Suchen und Fehler-Finden würde sie die Lösung verraten.

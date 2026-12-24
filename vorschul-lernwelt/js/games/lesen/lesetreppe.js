@@ -203,7 +203,7 @@
   function einstellungen() {
     let s = {};
     try { s = P().settings() || {}; } catch (e) { s = {}; }
-    const schrift = K.schriftEinst(s.lesenSchrift);
+    const schrift = K.schriftEinst(LT.schrift.lesen(s.lesenSchrift));
     const fibel = Array.isArray(s.lesenFibel) ? s.lesenFibel : undefined;
     return { schrift, fibel };
   }
@@ -323,7 +323,7 @@
     nurAufnahme: true, // 🔊 und Flo sprechen die Anweisung nur als Aufnahme (engine.js, speech.js), nie mit der Gerätestimme
     parent: {
       skill: 'Lesen lernen: Laute zu Silben verbinden (Lautieren)',
-      goal: 'Ihr Kind lernt in kleinen Schritten, Buchstaben zu Silben zusammenzuschieben und zu lesen: Es hört die Laute, schiebt die Buchstabenkarten zusammen und prüft selbst, ob es richtig gelesen hat. Die Aufgaben wählen nur Laute und Silben, zu denen es eine freigegebene Aufnahme gibt. Raten wird nicht belohnt. Die nächste Stufe kommt ohne Wartezeit, sobald die ersten Antworten fast alle stimmen; den Stand sehen Sie im Elternbereich unter „Lesen lernen“. Alles steht in Großbuchstaben (Druckschrift), weil Ihr Kind noch nicht zur Schule geht; „Schrift: automatisch“ (später kleine Buchstaben) stellen Sie im Elternbereich unter „Lesen lernen“ ein.',
+      goal: 'Ihr Kind lernt in kleinen Schritten, Buchstaben zu Silben zusammenzuschieben und zu lesen: Es hört die Laute, schiebt die Buchstabenkarten zusammen und prüft selbst, ob es richtig gelesen hat. Die Aufgaben wählen nur Laute und Silben, zu denen es eine freigegebene Aufnahme gibt. Raten wird nicht belohnt. Die nächste Stufe kommt ohne Wartezeit, sobald die ersten Antworten fast alle stimmen; den Stand sehen Sie im Elternbereich unter „Lesen lernen“. Alles steht in Großbuchstaben (Druckschrift), wie überall in der Lernwelt in Vorschule und Klasse 1.',
       levels: [
         'Stufe 1: Laute statt Buchstabennamen (M, A, L, O), Hören und Wiederfinden',
         'Stufe 2: Hör-Rutsche mit Schrift: die gehörte Silbe mitsprechen, unter geschriebenen Silben wiederfinden und aus Karten bauen',

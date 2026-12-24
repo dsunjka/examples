@@ -245,6 +245,8 @@
   /* ------------------------------------------------------------------
      Anlauttabelle als Overlay zum freien Erkunden
      ------------------------------------------------------------------ */
+  /** Kopf einer ABC-Karte: „M m“; bei „nur Großbuchstaben“ nur „M“. */
+  const abcKopf = (L) => el('span.s2-abc-l', L, LT.schrift.nurGross() ? null : el('span.s2-abc-small', S2.lower(L)));
   S2.openAbc = function (ctx) {
     if (document.querySelector('.s2-abc-ov')) return;
     let token = 0; // bricht „Alle anhören“ ab
@@ -265,7 +267,7 @@
     }
     S2.ABC.forEach((x) => {
       addCell(el('button.s2-abc-cell', { type: 'button', 'aria-label': `${x.L} wie ${x.w}` },
-        el('span.s2-abc-l', x.L, el('span.s2-abc-small', S2.lower(x.L))),
+        abcKopf(x.L),
         S2.pic(x, 's2-abc-pic'),
         el('span.s2-abc-w', x.w)
       ), `${x.L} wie ${x.w}`);
@@ -274,7 +276,7 @@
     grid.appendChild(el('div.s2-abc-sep', U.emoji('🧩'), ' Lautpakete'));
     S2.ABC_PACKS.forEach((x) => {
       addCell(el('button.s2-abc-cell.s2-abc-pack', { type: 'button', 'aria-label': x.say },
-        el('span.s2-abc-l', x.L, el('span.s2-abc-small', S2.lower(x.L))),
+        abcKopf(x.L),
         U.emoji(x.e, 's2-abc-pic'),
         el('span.s2-abc-w', x.w)
       ), x.say);

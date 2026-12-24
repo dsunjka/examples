@@ -36,6 +36,9 @@
      vorher einmal vor: nur Bild und „Das ist der Hund.“ – das Schriftbild bleibt die Aufgabe und kommt in der
      Einführung nicht vor. Funktionswörter (ich, und, ist …) haben kein Bild und werden nicht eingeführt.
      Stufe 5 (Lückensatz) braucht keine Einführung (Lösungswörter wie Haus würden verraten).
+   - Vorschule und Klasse 1 sehen nur Großbuchstaben (LT.schrift.nurGross): Die
+     Groß-/klein-Fallen entfallen (kein „schule“ neben „Schule“, keine zweite
+     Größe beim Merk-Schreiben, keine Hinweise und Sätze zur Groß-/Kleinschreibung).
    - Lerninhalte (ctx.item): Wort ('nicht'), Schreibwort ('✍ Haus'),
      Lückensatz ('Das ist _ Hund.').
    ========================================================================== */
@@ -64,6 +67,9 @@
     'der', 'ich', 'ist', 'eine', 'klein', 'Klee', 'wo', 'wohl', 'Woche', 'Haus', 'Laus', 'Schule', 'Schaufel'];
   const BANK = Array.from(new Set(W1.concat(W2, W3, EXTRA)));
   const isNoun = (w) => w[0] !== w[0].toLowerCase();
+  /** Wort so, wie das Kind es sieht (bei „nur Großbuchstaben“: MAMA, GROSS). */
+  const nurGross = () => LT.schrift.nurGross();
+  const seen = (w) => (nurGross() ? LT.schrift.gross(w) : w);
 
   /* ---------------- Stufe 4: Schreibwörter ---------------- */
   const WRITE = ['und', 'ist', 'ich', 'mit', 'auf', 'wir', 'eine', 'nicht', 'nein', 'Mama', 'Papa', 'Oma', 'Opa',
@@ -111,6 +117,9 @@
     4: 'Jetzt schreibst du Blitzwörter selbst. Schau das Wort genau an und merk es dir. Dann wird es verdeckt, und du legst es aus Buchstaben.',
     5: 'Jetzt stehen die Blitzwörter in Sätzen. Lies den Satz. Welches Wort passt in die Lücke?',
   };
+  const introFor = (level) => (level === 3 && nurGross()
+    ? 'Jetzt wird es knifflig. Die Wörter sehen sich sehr ähnlich.'
+    : INTRO[level]);
   const FLASH_MS = { 1: 2300, 2: 1600, 3: 1100 };
   let introduced = new Set();
   let chest = [];
@@ -121,6 +130,12 @@
   const letterName = (ch) => {
     if (ch === 'ß') return 'das scharfe S';
     return ch === ch.toLowerCase() ? `das kleine ${upper(ch)}` : `das große ${ch}`;
+  };
+  /** „nur Großbuchstaben“: „Das ist das große K.“, wo es aufgenommen ist, sonst nur der Buchstabenname „E.“ */
+  const sayCapital = (ch) => {
+    const s = `Das ist das große ${ch}.`;
+    const V = LT.voice;
+    return V && V.map && !V.lookup(s) ? `${ch}.` : s;
   };
   /** Dativ für „… fängt mit dem großen K an“ */
   const letterNameDat = (ch) => {
@@ -178,8 +193,9 @@
       const mid = U.shuffle(ranked.slice(3, 14).filter((w) => !res.includes(w)));
       while (res.length < 3 && mid.length) res.push(mid.shift());
     } else {
-      // Stufe 3: Groß-/klein-Falle bei Namenwörtern, sonst die ähnlichsten Wortbilder
-      if (isNoun(target) && (flow > 0 || U.chance(0.5))) res.push(target.toLowerCase());
+      // Stufe 3: die ähnlichsten Wortbilder; dazu die Groß-/klein-Falle bei Namenwörtern
+      // (nicht bei „nur Großbuchstaben“: SCHULE neben SCHULE wäre unlösbar)
+      if (!nurGross() && isNoun(target) && (flow > 0 || U.chance(0.5))) res.push(target.toLowerCase());
       const top = U.shuffle(ranked.slice(0, flow > 0 ? 4 : 6).filter((w) => !res.includes(w)));
       while (res.length < 3 && top.length) res.push(top.shift());
     }
@@ -191,14 +207,15 @@
     if (chosen.toLowerCase() === target.toLowerCase()) {
       return 'Fast! Die Buchstaben stimmen. Aber schau auf den ersten Buchstaben: groß oder klein?';
     }
+    const c = seen(chosen), t = seen(target); // verglichen wird, was das Kind sieht („Hund“/„hier“ beginnen dann gleich)
     let i = 0;
-    while (i < chosen.length && i < target.length && chosen[i] === target[i]) i++;
+    while (i < c.length && i < t.length && c[i] === t[i]) i++;
     const name = `Das Wort heißt ${chosen}.`;
     if (i === 0) return `${name} Schau genau auf den Anfang.`;
-    if (i >= Math.min(chosen.length, target.length)) {
-      return `${name} Der Anfang stimmt. Aber das Blitzwort war ${chosen.length > target.length ? 'kürzer' : 'länger'}.`;
+    if (i >= Math.min(c.length, t.length)) {
+      return `${name} Der Anfang stimmt. Aber das Blitzwort war ${c.length > t.length ? 'kürzer' : 'länger'}.`;
     }
-    return `${name} Der Anfang stimmt. Schau genau auf ${i >= target.length - 1 ? 'das Ende' : 'die Mitte'}.`;
+    return `${name} Der Anfang stimmt. Schau genau auf ${i >= t.length - 1 ? 'das Ende' : 'die Mitte'}.`;
   }
 
   /* ---------------- Gemeinsame Bausteine ---------------- */
@@ -273,7 +290,7 @@
     ctx.stage.append(choicesBox, strip);
     ctx.instruct(first ? 'Welches Wort war das? Tippe es an. Mit dem Blitz kannst du es nochmal sehen.' : vary('ask', ['Welches Wort war das?', 'Welches Wort hat geblitzt?', 'Wo ist das Blitzwort?']));
     const ha = LT.z2 && LT.z2.hintAfterFor ? LT.z2.hintAfterFor(ctx, items.length) : (items.length <= 3 ? 1 : 2);
-    const nLetters = U.numberWord(target.length);
+    const nLetters = U.numberWord(seen(target).length); // GROSS hat fünf Buchstaben
     await ctx.choices(items, {
       container: choicesBox,
       hintAfter: ha,
@@ -284,7 +301,7 @@
           ? vary('okp', ['Du hast dir das ganze Wort gemerkt, bis zum letzten Buchstaben!', 'Ein Blick hat gereicht. Du hast ganz genau hingeschaut!'])
           : 'Gut gemacht! Du hast nochmal nachgeschaut. So machen es Profis!'),
       explain: (wrong) => `${diffHint(wrong.w, target)} Ich lasse es nochmal blitzen.`,
-      hintSay: () => (isNoun(target)
+      hintSay: () => (isNoun(target) && !nurGross()
         ? `Tipp: Das Blitzwort hat ${nLetters} Buchstaben und fängt groß an. Zähl die Buchstaben!`
         : `Tipp: Das Blitzwort hat ${nLetters} Buchstaben. Schau auf den Anfang und auf das Ende!`),
       modelSay: () => `Ich vergleiche Buchstabe für Buchstabe: ${spell(target)}. Bei diesem Wort stimmt jeder Buchstabe, vom ersten bis zum letzten. Das ist das Blitzwort: ${target}. Tipp es an!`,
@@ -309,16 +326,20 @@
      ================================================================== */
   function letterExtras(word, flow) {
     const n = flow < 0 ? 1 : flow > 0 ? 3 : 2;
-    const have = new Set(Array.from(word));
+    const have = new Set(Array.from(seen(word)));
     const res = [];
     const add = (c) => { if (c && !have.has(c) && !res.includes(c)) res.push(c); };
     // Anfangsbuchstabe in der anderen Größe (Groß-/Kleinschreibung)
     const f = word[0];
-    if (f !== 'ß') add(f === f.toLowerCase() ? f.toUpperCase() : f.toLowerCase());
-    U.shuffle(Array.from(word.toLowerCase())).forEach((c) => { (SIMLET[c] || '').split('').forEach((s) => { if (res.length < n + 2) add(s); }); });
+    const trap = !nurGross();
+    if (trap && f !== 'ß') add(f === f.toLowerCase() ? f.toUpperCase() : f.toLowerCase());
+    // „nur Großbuchstaben“: word steht schon groß da, die Ablenker werden es auch
+    const size = (c) => (nurGross() && c !== 'ß' ? c.toUpperCase() : c);
+    U.shuffle(Array.from(word.toLowerCase())).forEach((c) => { (SIMLET[c] || '').split('').forEach((s) => { if (res.length < n + 2) add(size(s)); }); });
     const common = U.shuffle('aeinrstdhlumo'.split(''));
-    while (res.length < n) add(common.shift());
+    while (res.length < n) add(size(common.shift()));
     // Die Groß-/klein-Falle bleibt immer dabei, der Rest wird gekürzt
+    if (!trap) return U.shuffle(res).slice(0, n);
     return [res[0]].concat(U.shuffle(res.slice(1)).slice(0, n - 1)).slice(0, n);
   }
 
@@ -329,7 +350,7 @@
     return ctx.item(pool, (w) => '✍ ' + w, { avoid: 5 });
   }
   async function writeTask(ctx, word) {
-    const chars = Array.from(word);
+    const chars = Array.from(seen(word)); // gesprochen wird weiter word („Mama“)
     let viewMs = 1800 + chars.length * 350;
     if (ctx.flow > 0) viewMs *= 0.8;
     if (ctx.flow < 0) viewMs *= 1.3;
@@ -388,9 +409,12 @@
       const step = ++wrongAt[pos];
       const need = chars[pos];
       let say;
-      if (step === 1) say = `Das ist ${letterName(t._ch)}. ${vary('w4', ['Schau nochmal kurz hin.', 'Guck nochmal genau.'])}`;
+      if (step === 1) say = `${nurGross() ? sayCapital(t._ch) : `Das ist ${letterName(t._ch)}.`} ${vary('w4', ['Schau nochmal kurz hin.', 'Guck nochmal genau.'])}`;
       else if (step === 2) say = `Schau, dieser Buchstabe kommt jetzt.`;
-      else {
+      else if (nurGross()) {
+        // „Ich schaue ins Wort: …“ gibt es als Aufnahme nur passend zur gemischten Schreibweise
+        say = `Schau, dieser Buchstabe kommt jetzt. ${sayCapital(need)} Hier ist es. Tipp es an!`;
+      } else {
         say = pos === 0
           ? `Ich schaue ins Wort: ${word} fängt mit ${letterNameDat(need)} an. Hier ist es. Tipp es an!`
           : `Ich schaue ins Wort: Nach ${spell(chars.slice(0, pos).join(''))} kommt ${letterName(need)}. Hier ist es. Tipp es an!`;
@@ -497,9 +521,9 @@
       levels: [
         'Die ersten 10 Wörter (ich, du, und, ist, der, die, das, ein, Mama, Papa): langer Blitz, 3 Wörter zur Wahl (Brücke aus der Vorschule)',
         '20 Wörter (dazu wir, er, sie, es, eine, mit, auf, im, nicht, nein): kürzerer Blitz, 4 Wörter, eines sieht sehr ähnlich aus',
-        '40 Wörter (dazu Schule, Kind, Haus, Hund, spielen, lesen, groß, klein …): kurzer Blitz, Wörter unterscheiden sich oft nur in einem Buchstaben oder in der Groß-/Kleinschreibung',
-        'Merk-Schreiben: Wort ansehen, merken, verdecken, aus Buchstaben legen, vergleichen (Ablenker b/d, n/m, Groß/klein)',
-        'Blitzwörter im Satz: das passende Wort in die Lücke setzen (ein/eine, der/die/das, groß/klein) – Niveau Ende Klasse 1',
+        '40 Wörter (dazu Schule, Kind, Haus, Hund, spielen, lesen, groß, klein …): kurzer Blitz, Wörter unterscheiden sich oft nur in einem Buchstaben',
+        'Merk-Schreiben: Wort ansehen, merken, verdecken, aus Buchstaben legen, vergleichen (Ablenker-Buchstaben, die ähnlich aussehen; alles in Großbuchstaben)',
+        'Blitzwörter im Satz: das passende Wort in die Lücke setzen (ein/eine, der/die/das, groß oder klein als Eigenschaft) – Niveau Ende Klasse 1',
       ],
       tip: 'Schreiben Sie jede Woche drei Blitzwörter auf Karten und hängen Sie sie an den Kühlschrank. Beim Vorlesen darf Ihr Kind „seine“ Blitzwörter im Buch suchen und laut mitlesen. Beim Abschreiben hilft der Dreischritt: anschauen, umdrehen, aufschreiben, vergleichen.',
     },
@@ -551,7 +575,7 @@
       }
       if (!introduced.has(level)) {
         introduced.add(level);
-        await ctx.say(INTRO[level]);
+        await ctx.say(introFor(level));
         if (!ctx.active) return;
       }
       if (level <= 3) return flashTask(ctx, level, target);

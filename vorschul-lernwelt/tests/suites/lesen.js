@@ -86,9 +86,29 @@ async function eltern(env, { boot }) {
   add('Vorgabe „nur Großbuchstaben“: Hinweis statt Umschalter „GROSS/wie im Buch“, alle Lesekarten aller Stufen ohne einen Kleinbuchstaben, Stufe 1 nur die Großform (kein „M m“)',
     g.hint && !g.toggle && g.klein.length === 0 && g.stufe3.join(' ') === g.deck3.join(' ') && g.stufe1.join(' ') === g.stufe1Soll.join(' ') && g.stufe1.every((t) => !/\s/.test(t)) && Object.keys(g.alleStufen).length >= 5,
     JSON.stringify([g.hint, g.toggle, g.klein, g.stufe1, g.stufe1Soll]));
-  add('Auswahlfeld „Schrift“: steht in der Karte der Lese-Treppe, Vorgabe „Nur Großbuchstaben (Standard)“ ohne gespeicherten Wert, zwei Optionen, ≥ 44 px hoch',
-    !!g.sel && g.sel.value === 'gross' && g.sel.opts.length === 2 && /^gross\|Nur Großbuchstaben \(Standard\)$/.test(g.sel.opts[0]) && /^auto\|Automatisch: später auch kleine Buchstaben$/.test(g.sel.opts[1]) && g.sel.h >= 44 && g.sel.label === 'Schrift' && g.settingVorher === undefined,
+  add('Auswahlfeld „Schrift“: steht in der Karte der Lese-Treppe, Vorgabe „Nur Großbuchstaben (Standard)“ ohne gespeicherten Wert, in der Vorschule die einzige Option, ≥ 44 px hoch',
+    !!g.sel && g.sel.value === 'gross' && g.sel.opts.length === 1 && /^gross\|Nur Großbuchstaben \(Standard\)$/.test(g.sel.opts[0]) && g.sel.h >= 44 && g.sel.label === 'Schrift' && g.settingVorher === undefined,
     JSON.stringify([g.sel, g.settingVorher]));
+  // In Vorschule/Klasse 1 bleibt auch ein früher gespeichertes „automatisch“ ohne Wirkung (LT.schrift.lesen)
+  const gAlt = await page.evaluate(async () => {
+    LT.progress.setSetting('lesenSchrift', 'auto');
+    LT.app.showParents('lesen');
+    await new Promise((r) => setTimeout(r, 60));
+    const q = (s) => document.querySelector(s);
+    q('[data-lesen="stufe"][data-stufe="1"]').click();
+    await new Promise((r) => setTimeout(r, 20));
+    const o = { hint: !!q('[data-lesen="nur-gross"]'), toggle: !!q('.lesen-segs[aria-label="Schreibweise"]'), stufe1: q('.lesen-text').textContent, sel: q('select[data-lesen-setting="lesenSchrift"]').value };
+    LT.progress.setSetting('lesenSchrift', 'gross');
+    // ab hier der Weg für ältere Kinder: die Vorgabe der Lernstufe aufheben, dann gibt es „Automatisch“ wieder
+    LT.schrift.nurGross = () => false;
+    LT.schrift.apply();
+    LT.app.showParents('lesen');
+    await new Promise((r) => setTimeout(r, 60));
+    o.optionen = [...q('select[data-lesen-setting="lesenSchrift"]').options].map((x) => x.value);
+    return o;
+  });
+  add('Vorschule mit gespeichertem „automatisch“: weiter nur Großbuchstaben (Hinweis, kein Umschalter, Stufe 1 ohne Kleinbuchstaben); ohne die Vorgabe der Lernstufe stehen wieder zwei Optionen da',
+    gAlt.hint && !gAlt.toggle && gAlt.sel === 'gross' && !/[a-zäöü]/.test(gAlt.stufe1) && gAlt.optionen.join() === 'gross,auto', JSON.stringify(gAlt));
   await page.selectOption('select[data-lesen-setting="lesenSchrift"]', 'auto');
   await page.waitForSelector('.lesen-segs[aria-label="Schreibweise"]');
   const g2 = await page.evaluate(async () => {
@@ -246,7 +266,7 @@ async function eltern(env, { boot }) {
   add(`Leitfaden: acht Karten, erste „Mein Kind kennt Buchstaben, kann sie aber nicht verbinden“ und hervorgehoben`,
     r.guide.length === 8 && r.guide.length === r.dataGuide && r.guide[0] === 'Mein Kind kennt Buchstaben, kann sie aber nicht verbinden' && r.firstIsFirst, JSON.stringify(r.guide));
   add('Karte „Flos Lese-Treppe für Ihr Kind“ vor Hörprobe und Leitfaden: Ort (Buchstabenland, 🪜), Hörprobe zuerst, Lese-Check, Zu zweit', !!r.treppe && r.treppe.title === 'Flos Lese-Treppe für Ihr Kind' && r.treppe.n === 6 && r.treppe.n === r.treppe.soll
-    && /Buchstabenland/.test(r.treppe.text) && /🪜/.test(r.treppe.text) && /Hörprobe/.test(r.treppe.text) && /Lese-Check/.test(r.treppe.text) && /Zu zweit/.test(r.treppe.text) && /Nur Großbuchstaben/.test(r.treppe.text) && /Schrift: automatisch/.test(r.treppe.text) && /ohne Wartezeit/.test(r.treppe.text) && /Elternpasswort/.test(r.treppe.text) && !/Tempo/.test(r.treppe.text) && r.treppe.vorHoer && r.treppe.vorLeitfaden, JSON.stringify(r.treppe));
+    && /Buchstabenland/.test(r.treppe.text) && /🪜/.test(r.treppe.text) && /Hörprobe/.test(r.treppe.text) && /Lese-Check/.test(r.treppe.text) && /Zu zweit/.test(r.treppe.text) && /Nur Großbuchstaben/.test(r.treppe.text) && /„Vorschule“ oder „Klasse 1“/.test(r.treppe.text) && /ohne Wartezeit/.test(r.treppe.text) && /Elternpasswort/.test(r.treppe.text) && !/Tempo/.test(r.treppe.text) && r.treppe.vorHoer && r.treppe.vorLeitfaden, JSON.stringify(r.treppe));
   add('„Was die App nicht kann“ und „Wann nachfragen?“ stehen auf der Seite', r.limitsTitle === 'Was die App nicht kann' && r.limitsItems >= 5 && r.askTitle === 'Wann nachfragen?' && r.askRows === r.dataRows && r.askRows >= 7, JSON.stringify([r.limitsTitle, r.limitsItems, r.askTitle, r.askRows]));
   add('Lesekarten: zwölf Karten der angezeigten Stufe (hier Stufe 3), GROSS, Zurück am Anfang gesperrt, Weiter am Ende gesperrt', r.upperSeen.length === 12 && r.upperSeen.join(' ') === r.deckSoll.map((t) => t.toUpperCase()).join(' ') && r.prevDisabled0 && r.nextDisabledEnd && r.count0 === '1 von 12' && r.countEnd === '12 von 12' && r.backWorks, JSON.stringify([r.upperSeen, r.count0, r.countEnd]));
   add('Schrift „Automatisch“: Umschalter „wie im Buch“: Kleinschreibung wie in den Daten; „GROSS“ schaltet zurück', r.bookSeen.join(' ') === r.deckSoll.join(' ') && r.pressed.join() === 'false,true' && r.backToUpper, JSON.stringify([r.bookSeen, r.pressed]));
@@ -309,7 +329,7 @@ async function layout(env, { boot }) {
       o.overflow = document.documentElement.scrollWidth > W + 1;
       return o;
     });
-    await page.evaluate(() => { LT.progress.setSetting('lesenSchrift', 'auto'); LT.app.showParents('lesen'); });
+    await page.evaluate(() => { LT.schrift.nurGross = () => false; LT.progress.setSetting('lesenSchrift', 'auto'); LT.schrift.apply(); LT.app.showParents('lesen'); });
     await page.waitForSelector('.lesen-segs[aria-label="Schreibweise"]');
     const r = await page.evaluate(async () => {
       const wait = (ms) => new Promise((r) => setTimeout(r, ms));

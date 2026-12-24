@@ -281,6 +281,7 @@
     document.body.classList.toggle('stage-k4', P.stageRank(s.stage) >= 2); // Klasse 4: ruhiges Aussehen (css/k4.css)
     document.body.classList.toggle('speech-tap', s.speechMode === 'tap');
     document.body.classList.toggle('speech-off', s.speechMode === 'off'); // kein 🔊-Knopf, wenn nie vorgelesen wird
+    if (LT.schrift) LT.schrift.apply(); // Vorschule/Klasse 1: nur Großbuchstaben (css/schrift.css, Canvas)
   };
   P.name = () => (P.profile.name || '').trim();
 
@@ -848,7 +849,7 @@
     const k = lesenKern();
     return k ? k.stufeAngezeigt(P.lesen(), gebautBis) : null;
   };
-  const schriftEinstVon = (k, sitz) => k.schriftEinst(sitz.schriftEinst !== undefined ? sitz.schriftEinst : (P.settings() || {}).lesenSchrift);
+  const schriftEinstVon = (k, sitz) => k.schriftEinst(sitz.schriftEinst !== undefined ? sitz.schriftEinst : (LT.schrift ? LT.schrift.lesen((P.settings() || {}).lesenSchrift) : (P.settings() || {}).lesenSchrift));
   /** Nur spielbare Buchstaben verlangen: Hat niemand eine Freigabe gesetzt, gilt für diesen Aufruf die der Oberfläche (Stimme an, Aufnahme da). */
   const mitFreigabe = (k, fn) => {
     const ui = LT.leseTreppe && LT.leseTreppe.ui;

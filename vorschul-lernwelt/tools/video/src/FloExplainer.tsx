@@ -121,7 +121,7 @@ export const FloExplainer: React.FC<FilmProps> = ({film, beats}) => {
   const accent = film.accent || '#ff8a3d';
   const info: FilmInfo = {id: film.id, title: film.title, icon: film.icon, accent, accentSoft: soften(accent), subject: film.subject};
   return (
-    <AbsoluteFill style={{background: '#e8f7ff'}}>
+    <AbsoluteFill style={{background: '#e8f7ff', textTransform: 'uppercase'}}>
       {beats.map((bt, i) => (
         <Sequence key={i} from={bt.from ?? 0} durationInFrames={(bt.frames ?? 1) + (i < beats.length - 1 ? OVER : 0)} layout="none">
           <AbsoluteFill>

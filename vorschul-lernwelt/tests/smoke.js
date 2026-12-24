@@ -45,7 +45,7 @@ const args = Object.fromEntries(
 );
 const ROOT = path.resolve(__dirname, '..');
 const TIMEOUT = Number(args.timeout || 45000);
-const ALL_SUITES = ['games', 'app', 'data', 'unit', 'storage', 'klasse4', 'embed', 'layout', 'voice', '3d'];
+const ALL_SUITES = ['games', 'app', 'data', 'unit', 'storage', 'klasse4', 'embed', 'layout', 'voice', '3d', 'schrift'];
 const suites = args.suite ? String(args.suite).split(',') : args.game || args.level ? ['games'].concat(args.app ? ['app'] : []) : ALL_SUITES;
 const REAL = !!(args.real || args.shots);
 const WORKERS = Math.max(1, Number(args.workers || Math.min(6, Math.max(2, os.cpus().length))));

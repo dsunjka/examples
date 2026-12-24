@@ -397,7 +397,7 @@ export const StellenwertV: React.FC<VProps> = ({v}) => {
       )}
       {label && (
         <div style={{marginTop: 10}}>
-          <Tag text={label} size={30} color={c} k={b.sp(lab?.at ?? 0.6)} />
+          <Tag text={label} size={26} color={c} k={b.sp(lab?.at ?? 0.6)} />
         </div>
       )}
     </div>

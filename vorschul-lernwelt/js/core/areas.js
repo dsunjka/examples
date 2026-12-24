@@ -32,7 +32,7 @@
       id: 'sprache',
       stages: KITA,
       title: 'Buchstabenland',
-      icon: '🔤',
+      icon: '🔠',
       deco: ['A', 'B', 'C', '📖'],
       color: '#8e6cef',
       soft: '#e8e0ff',

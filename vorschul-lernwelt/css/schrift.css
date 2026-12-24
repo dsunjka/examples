@@ -1,0 +1,83 @@
+/* ==========================================================================
+   Nur Großbuchstaben für Vorschule und Klasse 1 (js/core/schrift.js setzt
+   body.schrift-gross bzw. .schrift-kind auf geteilten Bildschirmen).
+   Jedes Element einzeln, weil Knöpfe und Eingabefelder text-transform nicht
+   erben und manche Regeln es zurücksetzen. Der Elternbereich (.parents) und
+   seine Dialoge (.erwachsene) bleiben normal geschrieben.
+   ========================================================================== */
+body.schrift-gross :not(.parents, .parents *, .erwachsene, .erwachsene *),
+.schrift-kind,
+.schrift-kind * { text-transform: uppercase !important; }
+/* Geteilter Bildschirm („Wer spielt?“, Titelbild): auch Flos Sprechblase und Meldungen, die außerhalb von .screen liegen */
+body:has(#app > .screen.schrift-kind) :not(.parents, .parents *, .erwachsene, .erwachsene *) { text-transform: uppercase !important; }
+body.schrift-gross .parents,
+body.schrift-gross .erwachsene { text-transform: none; }
+body.schrift-gross :not(.parents *, .erwachsene *)::placeholder { text-transform: uppercase; }
+
+/* ---------- Großbuchstaben sind breiter: dort kleiner setzen, wo sonst Wörter brechen oder abgeschnitten werden ---------- */
+body.schrift-gross .tile.mv-eq .label { white-space: normal; line-height: 1.05; font-size: clamp(11px, 1.9vmin, 17px); }
+body.schrift-gross .wor-bin-name { font-size: clamp(14px, 2.9vmin, 30px); }
+body.schrift-gross .wor-bin-q { font-size: clamp(11px, 2.2vmin, 22px); }
+body.schrift-gross .koe-card-t { font-size: clamp(12px, 2.2vmin, 21px); letter-spacing: -0.3px; }
+body.schrift-gross .sort-badge-name { font-size: clamp(14px, 2.6vmin, 26px); letter-spacing: -0.3px; }
+body.schrift-gross .kino-ticket-title { font-size: clamp(16px, 2.5vmin, 22px); }
+@media (max-width: 420px) {
+  body.schrift-gross .topbar .title { font-size: 15px; letter-spacing: 0; }
+}
+@media (max-width: 360px) {
+  body.schrift-gross .topbar .title { font-size: 13px; gap: 4px; }
+  body.schrift-gross .wz-fact-mini { padding: 8px 10px; gap: 4px; }
+  body.schrift-gross .wz-fact-mini p { font-size: 14px; line-height: 1.2; }
+  body.schrift-gross .wz-fact-mini-e { font-size: 32px; }
+  body.schrift-gross .wor-bin-name { font-size: 12px; }
+  body.schrift-gross .mv-question { font-size: 16px; padding: 6px 12px; }
+}
+@media (min-width: 700px) and (min-height: 700px) {
+  body.schrift-gross .wor-bin-name { font-size: clamp(17px, 3.4vmin, 34px); }
+  body.schrift-gross .wor-bin-q { font-size: clamp(14px, 2.6vmin, 24px); }
+  body.schrift-gross .sort-badge-name { font-size: clamp(18px, 2.8vmin, 28px); }
+}
+@media (max-width: 360px) {
+  body.schrift-gross .koe-kai-cards .koe-card { width: calc(50vw - 24px); }
+  body.schrift-gross.schrift-gross .game-screen { --dot-size: 8px; }
+  body.schrift-gross .game-screen .dots { gap: 2px; padding: 3px 4px; }
+  body.schrift-gross .game-screen .topbar .btn-round { width: 44px; height: 44px; }
+}
+/* Handy quer: die 3D-Schilder stehen dicht beieinander, Großbuchstaben (x-Höhe = Versalhöhe) dort etwas kleiner */
+@media (max-height: 520px) and (min-width: 600px) {
+  body.schrift-gross .w3d-map .area-card { padding: 3px 7px 3px 3px; column-gap: 4px; }
+  body.schrift-gross .w3d-map .area-card .area-title { font-size: 9px; letter-spacing: -0.1px; }
+}
+/* Flos Sprechblase: Großbuchstaben sind so hoch wie sonst die großen, sie dürfen deshalb kleiner stehen und bleiben gut
+   lesbar. Sonst würde die höhere und breitere Blase auf schmalen Handys Antworten und Knöpfe verdecken. */
+@media (max-width: 520px) {
+  body.schrift-gross:not(.mascot-big) .bubble { font-size: 13px; line-height: 1.18; padding: 6px 10px 7px; border-radius: 18px; }
+  body.schrift-gross.mascot-big .bubble { font-size: 14px; line-height: 1.2; }
+}
+@media (max-width: 360px) {
+  body.schrift-gross:not(.mascot-big) .bubble { font-size: 12px; line-height: 1.16; padding: 5px 8px 6px; }
+}
+@media (max-height: 520px) and (orientation: landscape) {
+  body.schrift-gross:has(.game-screen) .bubble { font-size: 13px; line-height: 1.2; padding: 7px 9px 8px; }
+}
+/* Forscher-Karten: der vorgelesene Satz steht schon groß auf den Karten – die Blase dazu verdeckte nur den Weiter-Pfeil */
+@media (max-width: 420px) {
+  body.schrift-gross:has(.game-screen .wz-fact-row) .bubble { display: none; }
+}
+/* Schmale Handys (320 bis 375 px): lange Wörter in Überschriften und Knöpfen passen in Großbuchstaben nicht mehr in eine Zeile */
+@media (max-width: 380px) {
+  body.schrift-gross .screen.home .reise-cta .reise-cta-title { font-size: 14px; line-height: 1.15; white-space: normal; gap: 4px; }
+  body.schrift-gross .reise-screen .reise-ch-head { gap: 5px; }
+  body.schrift-gross .reise-screen .reise-ch-head h2 { font-size: 15px; letter-spacing: 0; line-height: 1.1; white-space: normal; gap: 4px; }
+  body.schrift-gross .reise-screen .reise-ch-head h2::after { content: none; }
+  body.schrift-gross .reise-screen .reise-ch-icon { font-size: 26px; }
+  body.schrift-gross .reise-intro .btn { font-size: 19px; white-space: nowrap; padding-left: 14px; padding-right: 14px; gap: 6px; }
+}
+@media (max-width: 340px) {
+  body.schrift-gross .topbar { gap: 4px; padding-left: 5px; padding-right: 5px; }
+  body.schrift-gross .topbar .btn-round { width: 44px; height: 44px; }
+  body.schrift-gross .topbar .star-counter { padding-left: 7px; padding-right: 8px; gap: 3px; }
+  body.schrift-gross .topbar .title span:not(.emoji) { font-size: 11px; line-height: 1.15; white-space: normal; hyphens: auto; -webkit-hyphens: auto; overflow-wrap: anywhere; }
+  body.schrift-gross .screen.home .reise-cta .reise-cta-title { font-size: 12px; hyphens: auto; -webkit-hyphens: auto; overflow-wrap: anywhere; min-width: 0; max-width: 100%; }
+  body.schrift-gross .screen.home .reise-cta .reise-cta-title .emoji { display: none; }
+}

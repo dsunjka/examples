@@ -34,11 +34,12 @@
       gr.addColorStop(0, '#f6ecd9'); gr.addColorStop(0.08, '#fffaf0'); gr.addColorStop(0.44, '#fff8ea'); gr.addColorStop(0.5, '#e9dcc4');
       gr.addColorStop(0.56, '#fff8ea'); gr.addColorStop(0.92, '#fffaf0'); gr.addColorStop(1, '#f6ecd9');
       c.fillStyle = gr; c.fillRect(0, 0, w, h);
-      // linke Seite: großes A a
+      // linke Seite: großes A a (Vorschule/Klasse 1: nur Großbuchstaben, also A B)
+      const paar = LT.schrift.nurGross() ? 'A B' : 'A a';
       c.textAlign = 'center'; c.textBaseline = 'middle';
       c.font = `700 ${Math.round(h * 0.42)}px ${kit.fonts.read}`;
-      c.fillStyle = 'rgba(80,50,140,0.18)'; c.fillText('A a', w * 0.25 + 5, h * 0.44 + 7);
-      c.fillStyle = ACC; c.fillText('A a', w * 0.25, h * 0.44);
+      c.fillStyle = 'rgba(80,50,140,0.18)'; c.fillText(paar, w * 0.25 + 5, h * 0.44 + 7);
+      c.fillStyle = ACC; c.fillText(paar, w * 0.25, h * 0.44);
       c.fillStyle = 'rgba(120,100,160,0.25)';
       for (let i = 0; i < 3; i++) { c.beginPath(); if (c.roundRect) c.roundRect(w * 0.07, h * (0.74 + i * 0.07), w * (0.36 - i * 0.07), h * 0.025, h * 0.0125); else c.rect(w * 0.07, h * (0.74 + i * 0.07), w * (0.36 - i * 0.07), h * 0.025); c.fill(); }
       // rechte Seite: Apfel und Wort

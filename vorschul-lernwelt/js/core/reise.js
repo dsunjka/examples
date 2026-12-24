@@ -250,7 +250,7 @@
       icon: '✏️',
       color: '#f08c00',
       soft: '#fff4e0',
-      deco: ['🎒', '✏️', '🔤', '🔢', '📐', '🍎'],
+      deco: ['🎒', '✏️', '🔠', '🔢', '📐', '🍎'],
       bridge: true,
       intro: 'Bald beginnt die Schule! Vorher packen wir zusammen deinen Schulranzen. Wir üben Buchstaben, Zahlen und das erste Lesen. Dann bist du startklar!',
       story: 'Super, dein Schulranzen ist fertig gepackt! Du kennst schon viele Buchstaben und kannst prima rechnen. In deiner Federmappe liegt ein Schatz für dich. Jetzt beginnt dein erster Schultag!',

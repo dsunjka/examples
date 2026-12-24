@@ -582,6 +582,7 @@
     A.screen = 'splash';
     // 3D: Flos Heimatinsel ist die Bühne zwischen Titel und Knopf (dort steht später der 3D-Flo)
     const { screen } = LT.ui.screen({ className: 'splash-screen', place: 'splash', frame: splashFrame });
+    LT.schrift.geteilt(screen); // Titelbild sehen alle Kinder: groß, sobald eines noch klein ist
     LT.ui.setMascot({ hidden: true });
     const start = () => {
       LT.sfx.unlock();
@@ -2172,15 +2173,18 @@
   /**
    * Einstellungen der Lese-Treppe im Elternbereich (Karte „Flos Lese-Treppe für Ihr Kind“): eine Auswahlliste je Eintrag, gespeichert über die Profil-Einstellungen
    * (P.setSetting, wandert mit dem Konto). Weitere Felder werden hier als weiterer Eintrag ergänzt (derzeit nur Schrift).
-   * Eintrag: { key (Schlüssel in settings), label, aktuell() → gültiger Wert, optionen: [[wert, text]], hilfe (Satz darunter, Text oder Funktion → Text) }
+   * Eintrag: { key (Schlüssel in settings), label, aktuell() → gültiger Wert, optionen: [[wert, text]] (oder Funktion → Liste), hilfe (Satz darunter, Text oder Funktion → Text) }
    */
   const lesenEinstellungen = [
     {
       key: 'lesenSchrift',
       label: 'Schrift',
-      aktuell: () => { const K = LT.leseTreppe && LT.leseTreppe.kern; const e = K ? K.schriftEinst((P.settings() || {}).lesenSchrift) : 'gross'; return e; },
-      optionen: [['gross', 'Nur Großbuchstaben (Standard)'], ['auto', 'Automatisch: später auch kleine Buchstaben']],
-      hilfe: 'Ihr Kind geht noch nicht zur Schule und kennt nur Großbuchstaben in Druckschrift. Standard ist deshalb: Alles, was es in der Lese-Treppe sieht, steht in GROSSBUCHSTABEN (MA, OMA, LAMA), in allen Stufen. „Automatisch“ ist für später vorbereitet: Dann kommen kleine Buchstaben wie in der Fibel dazu, zuerst „Ma“, dann „ma“.',
+      aktuell: () => { const K = LT.leseTreppe && LT.leseTreppe.kern; const e = K ? K.schriftEinst(LT.schrift.lesen((P.settings() || {}).lesenSchrift)) : 'gross'; return e; },
+      // In Vorschule und Klasse 1 wirkt nur „gross“ (LT.schrift.lesen): „Automatisch“ wird dort gar nicht erst angeboten
+      optionen: () => (LT.schrift.nurGross() ? [['gross', 'Nur Großbuchstaben (Standard)']] : [['gross', 'Nur Großbuchstaben (Standard)'], ['auto', 'Automatisch: auch kleine Buchstaben']]),
+      hilfe: () => (LT.schrift.nurGross()
+        ? 'In Vorschule und Klasse 1 sieht Ihr Kind überall nur Großbuchstaben in Druckschrift, auch in der Lese-Treppe und auf den Lesekarten (MA, OMA, LAMA). Ab Klasse 4 sind alle Texte normal geschrieben.'
+        : '„Automatisch“ nimmt in der Lese-Treppe kleine Buchstaben wie in der Fibel dazu, zuerst „Ma“, dann „ma“.'),
     },
   ];
   /**
@@ -2197,7 +2201,7 @@
       // mit derselben Freigabe wie im Spiel (Hörprobe): verlangt werden nur Buchstaben, die allein spielbar sind
       const UIk = LT.leseTreppe.ui;
       if (UIk && UIk.spielbar) K.freigabe = (key, art) => UIk.spielbar(key, art);
-      x = K.elternStand(P.lesen(), Date.now(), K.GEBAUT_BIS, (P.settings() || {}).lesenSchrift);
+      x = K.elternStand(P.lesen(), Date.now(), K.GEBAUT_BIS, LT.schrift.lesen((P.settings() || {}).lesenSchrift));
     } catch (e) { x = null; } finally { K.freigabe = alt; }
     if (!x) return [];
     // fehlende Aufnahmen und ausgeschaltete Stimme sehen für den Kern gleich aus: die Eltern brauchen den richtigen Grund
@@ -2213,7 +2217,7 @@
     return lesenEinstellungen.map((e) => {
       const sel = el('select', { 'aria-label': e.label, data: { lesenSetting: e.key } });
       const akt = e.aktuell();
-      let opt = e.optionen;
+      let opt = typeof e.optionen === 'function' ? e.optionen() : e.optionen;
       if (!opt.some(([v]) => v === akt)) opt = opt.concat([[akt, akt]]); // ein unbekannter, von Hand gesetzter Wert bleibt sichtbar
       opt.forEach(([v, l]) => sel.appendChild(el('option', { value: v, selected: v === akt }, l)));
       sel.addEventListener('change', () => { P.setSetting(e.key, sel.value); P.save(true); LT.ui.toast('Gespeichert'); A.showParents('lesen'); });
@@ -2313,7 +2317,7 @@
     cardsCard.appendChild(el('p.p-muted', 'Das Kind liest laut, Sie hören zu. Eine Karte pro Bildschirm, ohne Wertung und zunächst ohne Ton. Mit „Ton: an“ spielt ein Tipp auf die Karte die vorhandene Aufnahme ab.'));
     const anyRecorded = (stufen.length ? [].concat.apply([], stufen.map(kartenFuer)) : grund).some((c) => lesenHoerbar(c));
     // Schrift der Lese-Treppe (Einstellung oben): „nur Großbuchstaben“ (Standard) zeigt auch hier nie Kleinbuchstaben und blendet die Umschaltung aus
-    const nurGross = !LK || LK.schriftEinst((P.settings() || {}).lesenSchrift) === 'gross';
+    const nurGross = !LK || LK.schriftEinst(LT.schrift.lesen((P.settings() || {}).lesenSchrift)) === 'gross';
     const btnUpper = el('button.lesen-seg', { type: 'button', 'aria-pressed': 'true' }, 'GROSS');
     const btnBook = el('button.lesen-seg', { type: 'button', 'aria-pressed': 'false' }, 'wie im Buch');
     const btnSound = anyRecorded ? el('button.lesen-seg.lesen-sound', { type: 'button', 'aria-pressed': 'false' }, '🔈 Ton: aus') : null;

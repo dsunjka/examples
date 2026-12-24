@@ -158,7 +158,7 @@ export const SatzV: React.FC<VProps> = ({v}) => {
   const ats = words.map((_, i) => (v.at || [])[i]);
   const all = [...words, end];
   const len = words.join('').length;
-  const fs = len > 18 ? 46 : len > 12 ? 54 : 62;
+  const fs = len > 18 ? 38 : len > 12 ? 44 : 54;
   const driveIn = v.continue ? 1 : b.p(-0.08, 1.2);
   const capAt = v.capitalAt ?? 0.3;
   const kCap = v.capital === false ? 0 : b.p(capAt, 0.4);
@@ -210,7 +210,7 @@ export const SatzV: React.FC<VProps> = ({v}) => {
                 <div
                   style={{
                     background: '#fff', borderRadius: 12, padding: '0 14px 6px', fontFamily: FONT, fontWeight: 700,
-                    fontSize: isEnd ? fs * 1.2 : fs, color: C.ink, opacity: k, lineHeight: 1.15, minWidth: isEnd ? 40 : undefined, textAlign: 'center',
+                    whiteSpace: 'nowrap', fontSize: isEnd ? fs * 1.2 : fs, color: C.ink, opacity: k, lineHeight: 1.15, minWidth: isEnd ? 40 : undefined, textAlign: 'center',
                   }}
                 >
                   {isEnd ? w : isLoco ? letterHl(w, kCap) : hl.includes(i) ? letterHl(w, kHl) : w}

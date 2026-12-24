@@ -303,23 +303,31 @@
         await ctx.instruct(item.q);
         if (!ctx.active) return;
         const before = ctx.wrongCount;
+        // lange Wortantworten kleiner setzen
+        const groesse = (t) => (isText(t) && String(t).length > 6 ? 'clamp(18px, 3.4vmin, 28px)' : undefined);
+        // „a  klein“ (Satz-Zug-Film): bei „nur Großbuchstaben“ ist das ein KLEIN geschriebenes großes A
+        const inhalt = (t) => {
+          const m = LT.schrift.nurGross() && /^([a-zäöü])(\s+klein)$/.exec(t);
+          // dieselbe Hülle wie bei Text-Antworten (tile-text), damit „KLEIN“ so groß ist wie „GROSS“
+          return m ? el('span.tile-text', { style: { fontSize: groesse(t) } }, el('span.kino-klein', m[1]), m[2]) : t;
+        };
         const opts = item.options.map((o) => ({
-          content: String(o.text),
+          content: inhalt(String(o.text)),
           text: isText(o.text),
           say: o.say || String(o.text),
           correct: !!o.correct,
-          fontSize: isText(o.text) && String(o.text).length > 6 ? 'clamp(18px, 3.4vmin, 28px)' : undefined,
+          fontSize: groesse(o.text),
         }));
         const many = opts.length >= 4;
         // Wortantworten liest Flo vorher vor (wie in den Spielen, nameFirst) – das Kind kann
         // noch nicht lesen. Einzelne Buchstaben/Ziffern bleiben unvorgelesen (Buchstaben-
         // bzw. Zahlwissen ist dort die Frage); alle Vorlese-Texte der Filme sind aufgenommen.
-        const words = opts.some((o) => o.text && /[A-Za-zÄÖÜäöüß]{2,}/.test(o.content));
+        const words = item.options.some((o) => isText(o.text) && /[A-Za-zÄÖÜäöüß]{2,}/.test(String(o.text)));
         await ctx.choices(opts, {
           container: box,
           nameFirst: words,
-          size: opts.some((o) => o.text && o.content.length > 6) ? 'wide' : 'large',
-          sayButton: opts.some((o) => o.text && o.content.length > 3),
+          size: item.options.some((o) => isText(o.text) && String(o.text).length > 6) ? 'wide' : 'large',
+          sayButton: item.options.some((o) => isText(o.text) && String(o.text).length > 3),
           hintAfter: many ? 2 : 1,
           explain: () => item.explain || 'Schau nochmal genau hin.',
           hintSay: many ? () => item.hint || 'Eine Antwort habe ich weggenommen. Überleg nochmal!' : undefined,
