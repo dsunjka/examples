@@ -191,6 +191,7 @@ li { margin: 6px 0; }
   #say, #say.long { font-size: 14px; line-height: 1.15; }
   #say.verylong { font-size: 12px; }
   #controls { height: 58px; padding-bottom: 6px; }
+  .digit { font-size: 40px; border-radius: 14px; }
   .btn { min-height: 42px; padding-block: 6px; }
   .btn.huge { font-size: 19px; }
   #overlay.sheet .card { padding: 12px; }

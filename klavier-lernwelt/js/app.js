@@ -344,7 +344,9 @@
       cleanups.push(() => ear.setTemplates(state.templates));
       const cancel = button('Abbrechen', 'quiet', () => setup());
       controls(cancel);
-      await tell(a, 'Jetzt lernt Pling dein Klavier kennen. Macht es leise im Zimmer. Drück jedes Tier zweimal.', 'Bereit!');
+      talk('Jetzt lernt Pling dein Klavier kennen. Macht es leise im Zimmer. Drück jedes Tier zweimal.');
+      const ready = await choose(a, [['Abbrechen', false, 'quiet'], ['Bereit! ▶', true, 'go']]);
+      if (!ready) return setup();
       controls(cancel);
       const templates = [];
       const nextHit = () => a.guard(new Promise(res => {
@@ -871,7 +873,7 @@
   function taktMenu(id) {
     activity('takt:' + id, async a => {
       renderPhrase(SONGS[id], SONGS[id].phrases[0]);
-      talk('Drück, wenn die Perle auf dem Ring landet. Wie schnell?');
+      talk(stage.is3D ? 'Drück, wenn die Perle auf dem Ring landet. Wie schnell?' : 'Drück, wenn die Taste leuchtet. Wie schnell?');
       const speed = await choose(a, [['🐢 Langsam', 0.6, 'go huge'], ['🐇 Flott', 1, 'go huge']]);
       takt(id, speed);
     });
@@ -903,7 +905,9 @@
         const now = performance.now() - (source === 'mic' ? 180 : 0);
         let best = null, dist = window_;
         all.forEach(x => {
-          const d = Math.abs(now - (t0 + x.at * beatMs));
+          let d = now - (t0 + x.at * beatMs);
+          if (!stage.is3D && d > 0) d = Math.max(0, d - 450);
+          d = Math.abs(d);
           if (!x.hit && x.n === i && d <= dist) { best = x; dist = d; }
         });
         if (best) {
@@ -945,10 +949,11 @@
       const wild = stray > all.length * 0.6;
       const good = state.mode === 'show' || (hits / all.length >= 0.5 && !wild);
       if (good) award(id, 'takt');
+      const unit = stage.is3D ? ' Perlen' : ' Töne';
       const msg = state.mode === 'show' ? 'Du hast bis zum Ende durchgehalten! Stern für dich.'
-        : good ? 'Toll im Takt! ' + hits + ' von ' + all.length + ' Perlen gefangen.'
-          : wild ? 'Drück nur, wenn eine Perle landet. Noch einmal?'
-            : 'Du hast ' + hits + ' Perlen gefangen. Probier es langsam noch einmal!';
+        : good ? 'Toll im Takt! ' + hits + ' von ' + all.length + unit + ' gefangen.'
+          : wild ? (stage.is3D ? 'Drück nur, wenn eine Perle landet. Noch einmal?' : 'Drück nur, wenn eine Taste leuchtet. Noch einmal?')
+            : 'Du hast ' + hits + unit + ' gefangen. Probier es langsam noch einmal!';
       if (good) celebrate(a, msg); else { stage.hint([]); stage.beads([]); talk(msg); }
       controls(button('🔁 Nochmal', 'go', () => taktMenu(id)), button('◀ Zum Lied', '', () => songMenu(id)), button('🗺️ Karte', '', map));
     });
@@ -1088,6 +1093,7 @@
       b.textContent = 'Gelöscht';
     }));
     c.appendChild(el('p', 'fine', 'Sterne und Klavier-Klang bleiben nur in diesem Browser. Das Mikrofon nimmt nichts auf und sendet nichts.'));
+    c.appendChild(document.createElement('claude-share'));
     c.appendChild(button('Fertig', 'go big', goHome));
   }
 

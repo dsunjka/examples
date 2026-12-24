@@ -128,7 +128,13 @@
   const listeners = { note: null, raw: null, level: null };
   let templates = null;
 
-  async function start(ctx) {
+  let starting = null;
+  function start(ctx) {
+    if (!starting) starting = openStream(ctx).finally(() => { starting = null; });
+    return starting;
+  }
+
+  async function openStream(ctx) {
     if (analyser && isOn()) { if (ctx.state !== 'running') ctx.resume().catch(() => {}); return true; }
     stop();
     audio = ctx;
@@ -147,7 +153,7 @@
       if (!analyser) return;
       analyser.getFloatTimeDomainData(buf);
       const now = performance.now();
-      const rms = rmsOf(buf, buf.length - 1024);
+      const rms = rmsOf(buf, buf.length - 3072);
       if (listeners.level) listeners.level(rms);
       const busy = root.TZ && root.TZ.sound && root.TZ.sound.isBusy();
       const hit = onset(rms, now);
