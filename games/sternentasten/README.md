@@ -18,9 +18,10 @@ Quelltext bearbeiten kann, kann sie entfernen.
   Taste sind und die Farben der gewählten Farbwelt tragen. Lange Tasten erscheinen dann als Spur aus kleinen Pfoten/Herzen.
 - Regenbogen-Power ab 20er-Kombo (doppelte Punkte); Notennamen (C D E … H) lassen sich optional einschalten.
 - 15 Farbwelten (Hintergrund und Glitzer-Effekte), die mit gesammelten Sternen freigeschaltet werden; Fortschritt wird lokal gespeichert.
-- 49 Lieder in sechs Genres: Kinderlieder (10), Weihnachten (16: gemeinfreie Klassiker und eigene Songs), Klassik (11),
-  Pop (5), Party & EDM (5) und Chillen & Träumen (2). Pop, Party, Chill und die eigenen Weihnachtssongs sind eigene
+- 136 Lieder in sechs Genres: Kinderlieder (34), Weihnachten (32), Klassik (28), Pop (17), Party & EDM (17) und
+  Chillen & Träumen (8). Bestehende Melodien sind gemeinfrei; Pop, Party, Chill und vier Weihnachtssongs sind eigene
   Kompositionen mit Beat und Basslinie.
+- „Ton testen" im Menü spielt zwei verschiedene Testtöne und zeigt eine kurze Diagnose.
 - Töne, Beat und Bass werden live mit der Web Audio API erzeugt.
 - Lange Tasten sind fertig, sobald ihr oberes Ende beim Finger ankommt, und dürfen noch getroffen werden,
   solange ihre obere Hälfte zu sehen ist.
