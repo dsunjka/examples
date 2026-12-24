@@ -1681,9 +1681,9 @@ async function unlockData(env) {
     __ul.fresh();
     const rows = [];
     ['reise', 'schule'].forEach((jid) => R.test.chapters(jid).forEach((c, i) => { const r = __ul.chapter(jid, i); rows.push([c.id, r.games.length, U.openGames().length, U.openIslands().length]); __ul.drain(); }));
-    const exp = { wald: [11, 11, 7], hof: [8, 19, 7], schloss: [3, 49, 7], start: [0, 49, 7], klasse: [7, 56, 11], ausflug: [3, 81, 11] };
+    const exp = { wald: [11, 11, 7], hof: [8, 19, 7], schloss: [3, 49, 7], start: [0, 49, 7], klasse: [7, 56, 11], ausflug: [3, 80, 11] };
     const wrong = rows.filter(([id, n, cum, isl]) => exp[id] && [n, cum, isl].join() !== exp[id].join());
-    add('Freischaltung: Verteilung je Kapitel (wald 11, hof +8 … Teil 2 bis 81)', !wrong.length && rows.every((r) => r[1] <= 11), JSON.stringify(wrong.length ? wrong : rows));
+    add('Freischaltung: Verteilung je Kapitel (wald 11, hof +8 … Teil 2 bis 80)', !wrong.length && rows.every((r) => r[1] <= 11), JSON.stringify(wrong.length ? wrong : rows));
     const st = U.stats();
     add('Freischaltung: nach beiden Teilen alle Spiele und Inseln frei', st.games === st.gamesTotal && st.islands === st.islandsTotal, JSON.stringify(st));
     __ul.fresh();
