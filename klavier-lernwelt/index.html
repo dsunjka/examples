@@ -3,60 +3,35 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
-<title>Tastenzoo</title>
-<meta name="claude:search" content="Klavier-Lern-App für Kinder auf Deutsch: Auf jeder Taste eines glänzenden 3D-Spielklaviers wohnt ein Tier. Kinder lernen Noten, Fingersatz und Rhythmus und spielen erste Kinderlieder, auf dem Bildschirm oder auf dem eigenen Spielklavier, das die App über das Mikrofon hören kann.">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@700;800&family=Nunito:wght@600;700;800&display=swap">
+<title>Tastenwerk</title>
+<meta name="claude:search" content="Klavier-Lern-App auf Deutsch für Kinder ab etwa 9 Jahren. Echte Stücke wie Für Elise und In der Halle des Bergkönigs mit Notenzeile, 3D-Flügel und fallenden Noten: anhören, Zeile für Zeile üben, im Takt vorspielen mit Wertung. Prüft jeden Ton auf dem Bildschirm oder über das Mikrofon am eigenen Klavier.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@700;800&family=Figtree:wght@500;600;700&family=Noto+Music&display=swap">
 <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
 <div id="app">
   <header>
-    <button type="button" class="round" id="home" aria-label="Zur Karte">🏠</button>
-    <span class="brand">Tastenzoo</span>
-    <span class="pill" aria-label="Sterne"><i>★</i><span id="starcount">0</span></span>
-    <button type="button" class="round" id="parents" aria-label="Für Erwachsene: gedrückt halten">👪</button>
+    <button type="button" id="back" aria-label="Zurück">◀</button>
+    <span id="title"></span>
+    <span id="score" aria-live="off"></span>
+    <button type="button" id="oct" aria-label="Eine oder zwei Oktaven zeigen">1 Okt.</button>
+    <button type="button" id="gear">Menü</button>
   </header>
-  <div id="bubble">
-    <svg class="face" viewBox="0 0 60 60" aria-hidden="true">
-      <path d="M36 40V6c2 9 18 9 16 24-3-8-9-9-12-9v19z" fill="#2a2350"/>
-      <ellipse cx="25" cy="42" rx="19" ry="16" fill="#ffcc55" stroke="#2a2350" stroke-width="3"/>
-      <circle cx="19" cy="38" r="4" fill="#2a2350"/><circle cx="31" cy="38" r="4" fill="#2a2350"/>
-      <circle cx="20.5" cy="36.5" r="1.4" fill="#fff"/><circle cx="32.5" cy="36.5" r="1.4" fill="#fff"/>
-      <path d="M18 47q7 7 14 0" fill="none" stroke="#2a2350" stroke-width="3" stroke-linecap="round"/>
-    </svg>
-    <div class="box">
-      <p id="say" aria-live="polite">Hallo! Ich bin Pling.</p>
-      <button type="button" id="again" aria-label="Nochmal vorlesen">🔊</button>
-    </div>
+  <div id="line">
+    <span id="beat" aria-hidden="true"></span>
+    <p id="msg" aria-live="polite"></p>
+    <button type="button" id="chip" hidden><span></span><i></i></button>
   </div>
-  <div id="strip" hidden></div>
-  <main id="stage">
-    <div id="view"></div>
-    <button type="button" id="earchip" hidden></button>
-    <div id="hand" hidden>
-      <svg viewBox="0 0 300 300" role="img" aria-label="Rechte Hand mit Fingernummern">
-        <g fill="#ffd9b8" stroke="#2a2350" stroke-width="4">
-          <rect x="82" y="150" width="190" height="135" rx="55"/>
-          <g data-f="1"><rect x="22" y="160" width="100" height="50" rx="25" transform="rotate(35 72 185)"/><circle cx="48" cy="170" r="20" fill="#e8343f"/></g>
-          <g data-f="2"><rect x="88" y="44" width="44" height="150" rx="22"/><circle cx="110" cy="70" r="18" fill="#ff8a1f"/></g>
-          <g data-f="3"><rect x="135" y="18" width="44" height="170" rx="22"/><circle cx="157" cy="44" r="18" fill="#ffd21f"/></g>
-          <g data-f="4"><rect x="182" y="38" width="44" height="156" rx="22"/><circle cx="204" cy="64" r="18" fill="#4fc43a"/></g>
-          <g data-f="5"><rect x="229" y="84" width="40" height="124" rx="20"/><circle cx="249" cy="108" r="17" fill="#10a99a"/></g>
-        </g>
-        <g font-family="Baloo 2, system-ui" font-weight="800" font-size="26" fill="#2a2350" text-anchor="middle" pointer-events="none">
-          <text x="48" y="179">1</text><text x="110" y="79">2</text><text x="157" y="53">3</text><text x="204" y="73">4</text><text x="249" y="117">5</text>
-        </g>
-      </svg>
-    </div>
-  </main>
+  <div id="staff" hidden></div>
+  <main id="stage"><div id="view"></div></main>
   <div id="controls"></div>
-  <div id="stars" hidden aria-hidden="true"></div>
   <div id="overlay" hidden></div>
 </div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script src="js/data.js"></script>
 <script src="js/sound.js"></script>
 <script src="js/ear.js"></script>
+<script src="js/staff.js"></script>
 <script src="js/stage.js"></script>
 <script src="js/app.js"></script>
 </body>

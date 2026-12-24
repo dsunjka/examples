@@ -1,4 +1,4 @@
-/* Tastenzoo – „Zauberohr“: erkennt die Tasten des echten Spielklaviers.
+/* Tastenwerk – Gehör: erkennt die Tasten des echten Klaviers über das Mikrofon.
    Spielklaviere klingen sehr verschieden (Metallstäbe sind nicht harmonisch,
    Elektro-Klaviere klingen eine Oktave höher oder tiefer). Deshalb merkt sich
    die App beim Einrichten den Klang jeder Taste und vergleicht danach nur noch
@@ -155,7 +155,7 @@
       const now = performance.now();
       const rms = rmsOf(buf, buf.length - 3072);
       if (listeners.level) listeners.level(rms);
-      const busy = root.TZ && root.TZ.sound && root.TZ.sound.isBusy();
+      const busy = root.TW && root.TW.sound && root.TW.sound.isBusy();
       const hit = onset(rms, now);
       if (busy) { pending = 0; return; }
       if (hit) pending = now + 130; // Anschlaggeräusch abwarten
@@ -194,5 +194,5 @@
   };
 
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
-  else { root.TZ = root.TZ || {}; root.TZ.ear = api; }
+  else { root.TW.ear = api; }
 })(typeof window !== 'undefined' ? window : globalThis);

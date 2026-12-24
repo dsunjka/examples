@@ -1,15 +1,12 @@
-# 🎹 Tastenzoo – erstes Klavierspielen mit dem Spielklavier
+# 🎹 Tastenwerk – Klavier lernen ab etwa 9 Jahren
 
-3D-Lern-App für Kinder (etwa 4 bis 8 Jahre). Auf jeder weißen Taste (C bis C') wohnt ein Tier.
+3D-Lern-App mit Notenzeile, Flügel und fallenden Noten.
 
-- **Lernweg:** Gehör (hoch/tief), schwarze Tasten als Wegweiser, Tonnamen, Fingernummern, Rhythmus, dann Lieder.
-- **Jedes Lied in vier Stufen:** Anhören, Schritt für Schritt (vormachen, nachmachen), Im Takt, Auswendig.
-- **Drei Spielarten:** Mikrofon hört das echte Klavier (einmal einlernen), App zeigt nur, Bildschirmklavier.
-- **Spielplatz:** freies Spielen mit Aufnahme, Papagei-Echospiel.
+- **Stücke** in drei Stufen, von „Ode an die Freude“ bis „Für Elise“ (gemeinfreie Melodien, `js/data.js`).
+- **Je Stück:** Anhören, Üben (Zeile für Zeile, wartet auf den richtigen Ton), Vorspielen (im Takt, mit Wertung).
+- **Training:** Tasten finden, Noten lesen, Nach Gehör, Rhythmus, Tonleiter.
+- **Eingabe:** eigenes Klavier über das Mikrofon (8, 13 oder 25 Tasten einlernen), Bildschirm, oder nur Anzeige.
+- **Wertung:** Getroffene Töne geteilt durch alle Noten plus falsche Töne. Unter 60 % kein Stern. Ohne Prüfung keine Wertung.
 
-## Starten
-
-Die App braucht einen Webserver: `python3 -m http.server` in diesem Ordner, dann `http://localhost:8000`.
-three.js r128 und die Schriften kommen von öffentlichen CDNs. Das Mikrofon braucht `localhost` oder HTTPS.
-
-Sterne und Klavier-Vorlagen bleiben im Browser. Es wird nichts aufgenommen oder übertragen.
+Start: `python3 -m http.server` in diesem Ordner, dann `http://localhost:8000`.
+Rekorde und Klangvorlagen bleiben im Browser. Es wird nichts aufgenommen oder übertragen.
