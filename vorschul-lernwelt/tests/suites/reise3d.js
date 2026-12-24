@@ -74,25 +74,27 @@ module.exports = async function reise3d(env) {
   add(`Budget je Kapitel (höchstens ${max[0]} von 250 Draw-Calls, ${max[1]} von 350000 Dreiecken)`, !zuViel.length, zuViel.join(', '));
   add('keine Fehler beim Aufbauen', !fehler.length, fehler.slice(0, 4).join(' | '));
 
-  /* Speicher: im Spiel kein Leuchtschein-Puffer mehr */
+  /* Speicher: im Spiel keine Schattenkarte mehr */
   await zeige(page, 'reise', 'wald', false);
   await bereit(page, 'wald');
-  await page.evaluate(() => { document.querySelectorAll('.overlay').forEach((o) => o.remove()); LT.w3d.reise.einfrieren({ qualitaet: 'high' }); });
+  await page.evaluate(() => {
+    document.querySelectorAll('.overlay').forEach((o) => o.remove());
+    LT.w3d.reise.einfrieren({ qualitaet: 'high' });
+    LT.w3d.renderer.shadowMap.needsUpdate = true; // die Welt hat die Selbst-Erneuerung abgeschaltet
+  });
   await bilder(page, 2);
   const mem = await page.evaluate(async () => {
-    const vorher = !!LT.w3d.renderer.properties.get(LT.w3d.reise.szene().composer.readBuffer).__webglFramebuffer;
+    const vorher = !!LT.w3d.reise.szene().sonne.shadow.map;
     LT.w3d.reise.einfrieren(null);
     LT.app.startGame('zaehlen', { level: 1, from: 'reise' });
     await new Promise((r) => setTimeout(r, 300));
     const s = LT.w3d.reise.szene();
-    // der Composer bleibt als Objekt, seine Bildspeicher müssen weg sein
-    const puffer = (c) => !!(c && LT.w3d.renderer.properties.get(c.readBuffer).__webglFramebuffer);
-    const im = { puffer: puffer(s && s.composer), schatten: !!(s && s.sonne.shadow.map) };
+    const danach = !!(s && s.sonne.shadow.map);
     LT.engine.stop();
     LT.app.showHome();
-    return { vorher, im };
+    return { vorher, danach };
   });
-  add('Leuchtschein und Schattenkarte werden fürs Spiel freigegeben', mem.vorher && !mem.im.puffer && !mem.im.schatten, JSON.stringify(mem));
+  add('Schattenkarte wird fürs Spiel freigegeben', mem.vorher && !mem.danach, JSON.stringify(mem));
 
   /* Ladebild: Schilder weder sichtbar noch antippbar */
   await zeige(page, 'reise', 'wald', false);
@@ -580,6 +582,33 @@ module.exports.inseln = async function inseln3d(env) {
     await ctx.close();
   }
 
+  const rasterDa = (p) => p.waitForSelector('.area-screen:not(.insel3d) .grid > .game-card', SLOW).then(() => true, () => false);
+  /* Die Szene kommt nicht auf die Leinwand (so auf dem iPhone mit Leuchtschein): statt blauer
+     Fläche mit Schildern die Karten bzw. die flache Reise-Karte */
+  {
+    const ctx = await env.newContext({ viewport: { width: 390, height: 750 } });
+    const p = await ctx.newPage();
+    await oeffneSeite(p);
+    await p.evaluate(() => LT.w3d.start());
+    await p.evaluate(() => {
+      const r = LT.w3d.renderer, echt = r.render.bind(r);
+      r.render = (szene, kamera) => {
+        if (szene === LT.w3d.scene) { echt(szene, kamera); return; }
+        const gl = r.getContext();
+        gl.clearColor(0, 0, 0, 0);
+        gl.clear(gl.COLOR_BUFFER_BIT);
+      };
+    });
+    await zeige(p, 'zahlen');
+    const da = await rasterDa(p);
+    const reste = await p.evaluate(() => document.querySelectorAll('.insel3d-schilder, .insel3d-pfeile, .reise3d-feld').length);
+    add('leere Leinwand → Kartenraster', da && !reste, JSON.stringify({ da, reste }));
+    await p.evaluate(() => { document.querySelectorAll('.overlay').forEach((o) => o.remove()); LT.app.showHome(); LT.reise.show({ chapter: 'wald' }); });
+    const flachDa = await p.waitForFunction(() => document.querySelector('.reise-map') && !document.querySelector('.reise-screen.reise3d'), null, SLOW).then(() => true, () => false);
+    add('leere Leinwand → flache Reise-Karte', flachDa, 'keine flache Ansicht');
+    await ctx.close();
+  }
+
   /* Rückfall: Fehler im Thema, hängendes Laden, 3D in den Einstellungen aus, ohne 3D */
   const karten = (p) => p.evaluate(() => {
     const s = document.querySelector('.area-screen'), k = [...s.querySelectorAll('.grid > .game-card')];
@@ -592,7 +621,6 @@ module.exports.inseln = async function inseln3d(env) {
     };
   });
   const flach = (r) => r.n === r.soll && r.n > 0 && !r.reste && r.maskottchen && r.hallo === 1 && r.sichtbar;
-  const rasterDa = (p) => p.waitForSelector('.area-screen:not(.insel3d) .grid > .game-card', SLOW).then(() => true, () => false);
   for (const [name, datei, stoeren] of [
     ['Fehler im Thema', 'hof', null],
     ['hängendes Laden', null, () => { LT.w3d.reise.ladeGrenze = 700; LT.w3d.ready = new Promise(() => {}); }],

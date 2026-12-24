@@ -81,7 +81,7 @@
     return {
       himmel: { oben: '#3a86e8', mitte: '#9ad8fc', horizont: '#fff2d8', sonne: [-0.5, 0.26, -0.82], sonnenFarbe: '#ffe8a0', wolken: 0.55 },
       nebel: { farbe: '#e8eed8', nah: 36, fern: 122 },
-      licht: { himmel: '#eaf4ff', boden: '#8a8a4a', hemi: 1.45, sonne: 2.4, sonnenFarbe: '#ffe4b8', stand: [-15, 20, 10], belichtung: 1.0, glanz: 0.3 },
+      licht: { himmel: '#eaf4ff', boden: '#8a8a4a', hemi: 1.45, sonne: 2.4, sonnenFarbe: '#ffe4b8', stand: [-15, 20, 10], belichtung: 1.0 },
       gelaende: { gras: ['#43862f', '#70b63e', '#acd65c'], huegel: 2.8 },
       weg: { farbe: '#b8b4c0', fleck: '#94909e', rand: '#e8d8b0' },
       gastgeber: ['hase', 'junge'],

@@ -139,7 +139,7 @@
     return {
       himmel: { oben: '#2878e0', mitte: '#86d0fa', horizont: '#eef8ff', sonne: [-0.42, 0.42, -0.8], sonnenFarbe: '#fff2b8', wolken: 0.6 },
       nebel: { farbe: '#dcecf0', nah: 38, fern: 125 },
-      licht: { himmel: '#e8f4ff', boden: '#8a8a5a', hemi: 1.45, sonne: 2.35, sonnenFarbe: '#fff0d0', stand: [-13, 24, 10], belichtung: 1.0, glanz: 0.3 },
+      licht: { himmel: '#e8f4ff', boden: '#8a8a5a', hemi: 1.45, sonne: 2.35, sonnenFarbe: '#fff0d0', stand: [-13, 24, 10], belichtung: 1.0 },
       gelaende: {
         gras: ['#43862f', '#6eb43e', '#a8d45a'], huegel: 2.2,
         farbe(c, x, z, d) { if (Math.abs(d) < 5.5) c.lerp(hof, Math.min(0.9, (5.5 - Math.abs(d)) * 0.8)); },

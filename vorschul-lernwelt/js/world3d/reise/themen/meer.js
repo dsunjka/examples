@@ -141,7 +141,7 @@
     return {
       himmel: { oben: '#1f74e0', mitte: '#78d4fa', horizont: '#e8fbff', sonne: [0.35, 0.36, -0.86], sonnenFarbe: '#fff4b8', wolken: 0.5 },
       nebel: { farbe: '#cfeefa', nah: 40, fern: 135 },
-      licht: { himmel: '#e8f8ff', boden: '#d8b070', hemi: 1.4, sonne: 2.3, sonnenFarbe: '#fff0c8', stand: [10, 24, 8], belichtung: 0.98, glanz: 0.3 },
+      licht: { himmel: '#e8f8ff', boden: '#d8b070', hemi: 1.4, sonne: 2.3, sonnenFarbe: '#fff0c8', stand: [10, 24, 8], belichtung: 0.98 },
       gelaende: {
         gras: ['#e2bc74', '#f2d28e', '#fbe5ae'], huegel: 1.7,
         hoehe: (x, z, d) => (d > 7.5 ? -Math.min(3.2, (d - 7.5) * 0.55) : 0),

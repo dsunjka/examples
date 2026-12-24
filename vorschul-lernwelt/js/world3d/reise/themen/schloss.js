@@ -116,7 +116,7 @@
     return {
       himmel: { oben: '#1c1c66', mitte: '#8a5ab8', horizont: '#ffc0a0', sonne: [-0.34, 0.14, -0.93], sonnenFarbe: '#ffd090', wolken: 0.35, sterne: 0.75 },
       nebel: { farbe: '#d8a0b8', nah: 36, fern: 124 },
-      licht: { himmel: '#e8d8ff', boden: '#6a6a4a', hemi: 1.6, sonne: 2.0, sonnenFarbe: '#ffc8a0', stand: [-15, 18, 10], belichtung: 1.04, glanz: 0.5 },
+      licht: { himmel: '#e8d8ff', boden: '#6a6a4a', hemi: 1.6, sonne: 2.0, sonnenFarbe: '#ffc8a0', stand: [-15, 18, 10], belichtung: 1.04 },
       gelaende: { gras: ['#27683a', '#458e44', '#74b454'], huegel: 2.6 },
       weg: { farbe: '#e8d0c0', fleck: '#c8a898', rand: '#c83a5a' },
       gastgeber: ['koenigin', 'hase'],
