@@ -872,7 +872,7 @@
     if (id && id !== 'hub' && W.islands[id] && shown(W.islands[id])) return W.islands[id].pos.x;
     // die erste Insel links im Bild (ganz zu sehen, mit Schild), rechts daneben ihre Nachbarn
     // (nur offene: steht erst eine Nebelinsel da, beginnt die Karte bei Flo)
-    const first = (LT.areas || []).find((a) => (!a.grade || a.grade >= 4) && W.islands[a.id] && (W.islands[a.id].state || 'open') === 'open');
+    const first = ((LT.orderedAreas ? LT.orderedAreas() : LT.areas) || []).find((a) => (!a.grade || a.grade >= 4) && W.islands[a.id] && (W.islands[a.id].state || 'open') === 'open');
     return first ? W.islands[first.id].pos.x + 0.2 * rig.unitsPerScreen : 0;
   }
 
@@ -1875,7 +1875,7 @@
       } catch (e) { /* ohne Reflexe */ }
     }
     // Lernstufe: nur die Inseln der Stufe (Klasse 4 ohne Kita-/Klasse-1-Inseln und Kino, LT.areaShown); ein Stufenwechsel lädt neu (app.js)
-    const areas = (LT.areas || []).filter((a) => ((LT.gamesOfArea ? LT.gamesOfArea(a.id).length : (a.games || []).length) || a.id === 'kino') && (!LT.areaShown || LT.areaShown(a)));
+    const areas = ((LT.orderedAreas ? LT.orderedAreas() : LT.areas) || []).filter((a) => ((LT.gamesOfArea ? LT.gamesOfArea(a.id).length : (a.games || []).length) || a.id === 'kino') && (!LT.areaShown || LT.areaShown(a)));
     const pos = layoutPositions(areas);
     const all = [{ id: 'hub', color: '#ff8a3d', title: 'Flos Insel' }].concat(areas);
     const box = new T.Box3();

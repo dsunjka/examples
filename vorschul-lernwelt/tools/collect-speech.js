@@ -50,7 +50,8 @@ const HOOK = () => {
   // Ergebnis: { "Text": ["spiel-id", ...] } – damit die Aufnahmen später je Spiel gepackt werden können
   const all = new Map(Object.entries(fs.existsSync(OUT) && args.merge ? JSON.parse(fs.readFileSync(OUT, 'utf8')) : {}));
   const save = () => fs.writeFileSync(OUT, JSON.stringify(Object.fromEntries(Array.from(all.entries()).sort())));
-  const games = await page.evaluate(() => window.LT.gameOrder.map((id) => ({ id, levels: window.LT.games[id].levels })));
+  // Spiele ab Klasse 5 werden nicht gespielt und bekommen keine Aufnahmen (das Kind liest selbst; Vorlesen nur auf Tipp mit der Gerätestimme)
+  const games = await page.evaluate(() => window.LT.gameOrder.filter((id) => !(window.LT.games[id].grade >= 5)).map((id) => ({ id, levels: window.LT.games[id].levels })));
   const wanted = args.game ? String(args.game).split(',') : null;
   const flush = async (tag) => {
     for (const t of await page.evaluate(() => { const a = Array.from(window.__said || []); if (window.__said) window.__said.clear(); return a; })) {
@@ -114,7 +115,7 @@ const HOOK = () => {
     const fixed = await page.evaluate(() => {
       const LT = window.LT;
       const out = {};
-      Object.entries(LT.games).forEach(([id, g]) => { if (typeof g.speechTexts === 'function') { try { out[id] = g.speechTexts(); } catch (e) { out[id] = []; } } });
+      Object.entries(LT.games).filter(([, g]) => !(g.grade >= 5)).forEach(([id, g]) => { if (typeof g.speechTexts === 'function') { try { out[id] = g.speechTexts(); } catch (e) { out[id] = []; } } });
       if (LT.s2 && typeof LT.s2.abcTexts === 'function') out.buchstaben = (out.buchstaben || []).concat(LT.s2.abcTexts());
       return out;
     });
@@ -216,7 +217,7 @@ const HOOK = () => {
       // Texte aus app.js mit Platzhaltern – für alle möglichen Werte
       for (let n = 1; n <= LT.stickers.length + 10; n++) say(`Du hast schon ${n} Sticker gesammelt!`);
       LT.stickers.forEach((st) => { say(st.name); say(`Hurra! Du hast das Tagesabenteuer geschafft! Du bekommst einen Bonus-Sticker: ${st.name}!`); });
-      LT.areas.forEach((a) => { say(a.hello); say(a.hello + ' Tippe auf ein Spiel!'); });
+      LT.areas.filter((a) => !(a.grade >= 5)).forEach((a) => { say(a.hello); say(a.hello + ' Tippe auf ein Spiel!'); }); // ab Klasse 5 keine Aufnahmen (Gerätestimme)
       say('Hallo! Ich bin Flo, der Fuchs. Schön, dass du da bist! Wohin wollen wir heute reisen?');
       say('Hurra! Du hast das Tagesabenteuer geschafft!');
       say('Was möchtest du spielen?');

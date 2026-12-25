@@ -1,0 +1,91 @@
+/* ==========================================================================
+   Station M5.1 „Zahlen und Zahlenstrahl“ (js/games/gym/zahlen*.js, Klassen .m5z-*). Ergänzt css/gym.css und muss danach geladen werden.
+   Touch zuerst: Ziele ≥ 44 px, kein Hover, keine Dauer-Animation, Hoch- und Querformat.
+   ========================================================================== */
+.m5z-view { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; width: 100%; justify-items: center; }
+
+/* ---------- Zahlenstrahl ---------- */
+.m5z-line {
+  width: min(100%, 560px); min-height: 56px; padding: 6px 2px; border: 3px solid var(--line, #e4e7f2); border-radius: 16px; background: var(--card, #fff);
+  cursor: pointer; touch-action: pan-y; -webkit-tap-highlight-color: transparent; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none;
+}
+.m5z-line svg { display: block; width: 100%; height: auto; max-height: 36vh; margin: 0 auto; }
+.m5z-line:focus { outline: none; }
+.m5z-line:focus-visible { outline: 3px solid var(--area, #4a90e2); }
+.m5z-line.is-off { opacity: 0.55; cursor: default; }
+.m5z-line.is-locked { cursor: default; }
+.m5z-line.is-solution { border-color: var(--ok, #22b26b); }
+.m5z-note { min-height: 1.2em; font-size: 0.9rem; color: var(--ink-soft, #5c6080); text-align: center; }
+.m5z-note:empty { display: none; }
+
+/* ---------- Bedienung unter oder neben dem Strahl ---------- */
+.m5z-ctrl { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; width: min(100%, 340px); justify-items: center; }
+.m5z-ctrl.is-pad { width: min(100%, 360px); }
+.m5z-ctrl > .gy-go { width: 100%; }
+.m5z-row { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
+.m5z-btn, .m5z-step, .m5z-cell {
+  font: inherit; color: var(--ink, #2b2d42); cursor: pointer; touch-action: manipulation; -webkit-tap-highlight-color: transparent; -webkit-user-select: none; user-select: none;
+}
+.m5z-btn {
+  min-height: 52px; min-width: 64px; padding: 0 12px; border: 0; border-radius: 14px; background: var(--card, #fff); font-size: 1.15rem; font-weight: 800;
+  box-shadow: var(--shadow-press, 0 2px 0 rgba(43, 45, 66, 0.14));
+}
+.m5z-btn.is-zoom { background: var(--sand, #fff4dc); font-size: 1rem; }
+.m5z-btn:disabled, .m5z-step:disabled, .m5z-cell:disabled { opacity: 0.4; cursor: default; }
+
+/* ---------- Einteilung wählen ---------- */
+.m5z-steps { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; width: 100%; }
+.m5z-step {
+  min-height: 48px; min-width: 60px; padding: 0 12px; border: 3px solid var(--line, #e4e7f2); border-radius: 14px; background: var(--card, #fff);
+  font-size: 1.15rem; font-weight: 800;
+}
+.m5z-step.is-sel { border-color: var(--area, #4a90e2); background: var(--area-soft, #e3efff); }
+.m5z-step.is-bad { border-color: #d9486e; background: var(--soft-wrong-bg, #fff1e3); }
+.m5z-step.is-right { border-color: var(--ok, #22b26b); background: #e3f7ec; opacity: 1; }
+
+/* ---------- Stellenwerttafel: je Gruppe drei Spalten, zwei Gruppen passen auf 375 px nebeneinander ---------- */
+.m5z-table { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; width: 100%; }
+.m5z-group { padding: 4px 5px 6px; border-radius: 14px; background: var(--sand, #fff4dc); }
+.m5z-gname { font-size: 0.85rem; font-weight: 800; text-align: center; }
+.m5z-cells { display: grid; grid-template-columns: repeat(3, 46px); gap: 3px; }
+.m5z-cell {
+  display: flex; flex-direction: column; align-items: center; justify-content: center; min-width: 0; min-height: 56px; padding: 0;
+  border: 3px solid var(--line, #c9cde0); border-radius: 10px; background: var(--card, #fff);
+}
+.m5z-h { font-size: 0.7rem; line-height: 1; color: var(--ink-soft, #5c6080); }
+.m5z-d { min-height: 1.2em; font-size: 1.5rem; font-weight: 800; line-height: 1.2; font-variant-numeric: tabular-nums; }
+.m5z-cell.is-cur { border-color: var(--area, #4a90e2); box-shadow: 0 0 0 3px rgba(74, 144, 226, 0.25); }
+.m5z-cell.is-bad { border-color: #d9486e; background: var(--soft-wrong-bg, #fff1e3); }
+.m5z-table.is-solution .m5z-cell { border-color: var(--ok, #22b26b); background: #e3f7ec; opacity: 1; }
+.m5z-digits { display: grid; grid-template-columns: repeat(auto-fit, minmax(44px, 1fr)); gap: 6px; width: 100%; }
+/* nach dem zweiten Fehler ist alles gesperrt: an die Stelle der Bedienung tritt „Weiter“ */
+.gy-wrap.is-miss .m5z-ctrl { display: none; }
+
+/* Fehlersuche: drei mal drei Felder, auch quer groß genug zum Antippen (nicht an die Bildschirmhöhe binden) */
+.gy-tap svg.m5z-grid { max-width: 360px; max-height: none; }
+
+/* ---------- Querformat ---------- */
+/* Zahlenfeld rechts neben dem Strahl (wie bei den Eingabe-Aufgaben in css/gym.css) */
+@media (orientation: landscape) and (max-height: 820px) {
+  .gy-wrap.is-m5z-ablesen { grid-template-columns: minmax(0, 1fr) minmax(min(212px, 48%), min(330px, 48%)); grid-template-areas: 'head head' 'main side'; gap: 8px 18px; align-items: start; }
+  .gy-wrap.is-m5z-ablesen > .gy-main, .gy-wrap.is-m5z-ablesen > .gy-side { width: 100%; }
+}
+@media (orientation: landscape) and (max-height: 500px) {
+  .gy-wrap.is-m5z-ablesen { grid-template-areas: 'head side' 'main side'; grid-template-rows: auto 1fr; }
+}
+/* niedriges Querformat: Pfeiltasten, Lupe und „Fertig“ bzw. die Zifferntasten rechts neben Strahl und Tafel */
+@media (orientation: landscape) and (max-height: 500px) and (min-width: 640px) {
+  .gy-wrap.is-m5z-strahl, .gy-wrap.is-m5z-teilung { grid-template-columns: minmax(0, 1fr) minmax(150px, 170px); grid-template-areas: 'head head' 'main side'; gap: 8px 14px; align-items: start; }
+  .gy-wrap.is-m5z-strahl > .gy-main, .gy-wrap.is-m5z-teilung > .gy-main { width: 100%; }
+}
+/* die Tafel braucht mehr Breite: erst auf breiteren Geräten stehen die Zifferntasten daneben */
+@media (orientation: landscape) and (max-height: 500px) and (min-width: 760px) {
+  .gy-wrap.is-m5z-tafel { grid-template-columns: minmax(0, 1fr) minmax(0, 300px); grid-template-areas: 'head head' 'main side'; gap: 8px 14px; align-items: start; }
+  .gy-wrap.is-m5z-tafel > .gy-main { width: 100%; }
+}
+@media (orientation: landscape) and (max-height: 430px) {
+  .m5z-btn, .m5z-step { min-height: 44px; }
+  .m5z-ctrl, .m5z-row { gap: 6px; }
+  .m5z-cell { min-height: 48px; }
+  .m5z-d { font-size: 1.3rem; }
+}

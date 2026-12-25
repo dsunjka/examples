@@ -33,6 +33,7 @@
      //   { eigenesEnde: true } – die Runde zählt wie üblich, aber das Spiel hat schon selbst gefeiert: kein zweites Rundenende, dann zurück
      async play(ctx) { … },
      nurAufnahme: true,          // (optional) 🔊 und Flo sprechen die Anweisung nur als Aufnahme, nie mit der Gerätestimme (Lese-Treppe)
+     geraeteStimme: true,        // (optional) 🔊 und Flo sprechen die Anweisung nur mit der Gerätestimme, nie aus Aufnahmen (Stationsrahmen Klasse 5 bis 7)
    });
 
    ctx (Kontext je Aufgabe):
@@ -268,7 +269,7 @@
     const total = def.type === 'tasks' ? def.rounds : 0;
     const dots = el('div.dots', { 'aria-hidden': 'true' });
     for (let i = 0; i < total; i++) dots.appendChild(el('i.dot'));
-    const sayOpts = def.nurAufnahme ? { nurAufnahme: true } : null; // Lese-Treppe: die Anweisung nie mit der Gerätestimme (speech.js)
+    const sayOpts = def.nurAufnahme ? { nurAufnahme: true } : def.geraeteStimme ? { device: true } : null; // Lese-Treppe: die Anweisung nie mit der Gerätestimme; Klasse 5 bis 7: nur mit ihr (speech.js)
     const replayBtn = LT.ui.speakButton(() => session.instruction, { cls: 'replay', sayOpts });
     const { screen } = LT.ui.screen({
       area,

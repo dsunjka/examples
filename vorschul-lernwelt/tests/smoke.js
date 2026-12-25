@@ -19,7 +19,10 @@
    Passwort, Zeit, Dojo, Sammeln, Malen, Code-Labor, Zahlen-Zeppelin, Fehlerfahnder,
    Zeitreise der Verben, Forscherwelt, Größen-Markt, Spaltenrechner, Bruch-Bäckerei, Rechen-Reporter, Knobel-Labor, Satz-Werkstatt, Lese-Labor, Kartenmeister, Fahrrad-Profi, English Corner, Layout iPad/iPhone; die Jobs der Spiele einzeln:
    --suite=klasse4 --job=zeppelin-logik,fehler-spielen,zeit-layout2,forscher-welt,groessen-logik,spalten-logik,brueche-logik,text-logik,knobel-logik,lese-logik,atlas-logik,rad-spielen,english-welt …), embed, layout, voice,
-   3d (3D-Welt mit ?test&3d=1, siehe tests/suites/checks.js).
+   3d (3D-Welt mit ?test&3d=1, siehe tests/suites/checks.js), gym (Stationsrahmen Klasse 5 bis 7: Eingabe, Aufgabentypen, Runde, Layout;
+   Jobs gym-logik, gym-spielen, gym-layout0 … 6, siehe tests/suites/gym.js; dazu die Stationen der Klasse 5: gym-zahlen-…,
+   m5-strich-…, gym-m5-groessen-… mit denselben Teilen). Die Einbindung der Klasse 5 (Insel, Auswahl, Elternschalter) prüft
+   --suite=unit --job=klasse5 (tests/suites/klasse5.js).
    --app wird noch akzeptiert (alter Aufruf).
 
    Chromium läuft mit SwiftShader (WebGL ohne Grafikkarte), damit die
@@ -45,7 +48,7 @@ const args = Object.fromEntries(
 );
 const ROOT = path.resolve(__dirname, '..');
 const TIMEOUT = Number(args.timeout || 45000);
-const ALL_SUITES = ['games', 'app', 'data', 'unit', 'storage', 'klasse4', 'embed', 'layout', 'voice', '3d', 'schrift'];
+const ALL_SUITES = ['games', 'app', 'data', 'unit', 'storage', 'klasse4', 'gym', 'embed', 'layout', 'voice', '3d', 'schrift'];
 const suites = args.suite ? String(args.suite).split(',') : args.game || args.level ? ['games'].concat(args.app ? ['app'] : []) : ALL_SUITES;
 const REAL = !!(args.real || args.shots);
 const WORKERS = Math.max(1, Number(args.workers || Math.min(6, Math.max(2, os.cpus().length))));

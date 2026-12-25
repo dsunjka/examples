@@ -1,0 +1,90 @@
+/* ==========================================================================
+   Station „Plus und Minus“ (js/games/gym/m5-strich.js, Klassen .gs-*). Ergänzt css/gym.css (nach ihr einbinden); Tasten sehen aus wie
+   dort (.gy-key). Touch zuerst: Knöpfe ≥ 44 px, kein Hover, keine Animation, Hoch- und Querformat.
+   ========================================================================== */
+.gs-view { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; width: 100%; justify-items: center; }
+.gs-side { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; width: min(100%, 340px); margin: 0 auto; }
+
+/* ---------- Rechnung in Spalten ---------- */
+.gs-calc {
+  display: grid; width: 100%; justify-content: center; align-items: center; row-gap: 2px; padding: 8px 6px; border-radius: 16px;
+  background: var(--card, #fff); color: var(--ink, #2b2d42); box-shadow: var(--shadow-press, 0 2px 0 rgba(43, 45, 66, 0.14));
+  font-variant-numeric: tabular-nums; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none;
+}
+.gs-h { text-align: center; font-size: 0.75rem; font-weight: 800; color: var(--ink-soft, #5c6080); }
+.gs-sign { text-align: center; font-size: 1.35rem; font-weight: 800; color: var(--ink-soft, #5c6080); }
+.gs-c { display: flex; align-items: center; justify-content: center; min-height: 36px; font-size: 1.5rem; font-weight: 800; line-height: 1; border: 2px solid transparent; border-radius: 8px; box-sizing: border-box; }
+.gs-calc.is-wide .gs-c { font-size: 1.25rem; }
+.gs-c.is-note { min-height: 22px; font-size: 0.95rem; color: var(--area, #3a7bd5); cursor: pointer; }
+.gs-rule { grid-column: 1 / -1; border-top: 3px solid var(--ink, #2b2d42); }
+.gs-c.is-ans { min-height: 44px; border: 2px dashed #9aa3c4; background: #fff; cursor: pointer; touch-action: manipulation; }
+.gs-c.is-ans.is-cur { border: 3px solid var(--area, #3a7bd5); background: var(--area-soft, #e3efff); }
+.gs-c.is-ans.is-bad { border: 3px solid #d9486e; background: var(--soft-wrong-bg, #fff1e3); }
+.gs-c.is-ans.is-right { border: 2px solid var(--ok, #22b26b); background: #e3f7ec; }
+.gs-calc .is-group { margin-right: 4px; }
+
+.gs-pad { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; width: min(100%, 340px); margin: 0 auto; -webkit-user-select: none; user-select: none; }
+.gs-pad .gs-wide { grid-column: span 2; font-size: 1.15rem; }
+.gy-wrap.is-miss .gs-pad, .gy-wrap.is-miss .gs-jumps, .gy-wrap.is-miss .gs-actions { display: none; }
+
+/* ---------- Rechenstrecke: Sprünge hintereinander, brechen in neue Zeilen um ---------- */
+.gs-line {
+  display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: flex-start; row-gap: 8px; width: 100%; max-width: 440px; box-sizing: border-box; padding: 8px 10%; border-radius: 16px;
+  background: var(--card, #fff); color: var(--ink, #2b2d42); box-shadow: var(--shadow-press, 0 2px 0 rgba(43, 45, 66, 0.14)); font-variant-numeric: tabular-nums;
+}
+.gs-line.is-back { flex-direction: row-reverse; }
+.gs-hop { display: flex; flex-direction: column; align-items: center; flex: 0 0 25%; min-width: 0; }
+.gs-jlabel { display: block; width: 100%; text-align: center; font-size: 0.85rem; font-weight: 800; color: #2f6fc2; line-height: 1.1; }
+.gs-arc { display: block; width: 100%; min-height: 20px; }
+/* Bogen und Beschriftung liegen zwischen dem vorigen und dem neuen Halt (Zeilenanfang: er kommt aus dem seitlichen Rand) */
+.gs-jlabel, .gs-hop:not(.is-start) .gs-arc { transform: translateX(-50%); }
+.gs-line.is-back .gs-jlabel, .gs-line.is-back .gs-hop:not(.is-start) .gs-arc { transform: translateX(50%); }
+.gs-arc svg { display: block; width: 100%; height: auto; }
+.gs-stop { display: block; width: 100%; border-top: 3px solid var(--ink, #2b2d42); padding-top: 2px; text-align: center; font-size: 0.95rem; font-weight: 800; }
+.gs-hop.is-start .gs-stop { color: #b3400a; }
+.gs-line.is-solution { background: #e3f7ec; }
+.gs-jumps { display: grid; gap: 6px; }
+.gs-jump { font-size: 1.15rem; }
+.gs-jump.is-left { background: var(--soft-wrong-bg, #fff1e3); }
+.gs-jump.is-right { background: var(--area-soft, #e3efff); }
+.gs-actions { display: flex; gap: 8px; }
+.gs-actions .gs-back { flex: 0 0 auto; border-radius: 16px; }
+.gs-actions .gs-back:disabled { opacity: 0.45; cursor: default; }
+.gs-actions .gy-go { flex: 1; min-width: 0; }
+
+/* ---------- Paare ---------- */
+.gs-chips .gy-chipbtn { min-width: 72px; }
+.gs-chips .gy-chipbtn.is-sel { border-color: var(--area, #4a90e2); background: var(--area-soft, #e3efff); }
+.gs-pairs { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; width: 100%; }
+.gs-pairs:empty { display: none; }
+.gs-pair {
+  min-height: 48px; padding: 4px 12px; border: 3px solid var(--area, #4a90e2); border-radius: 14px; background: var(--area-soft, #e3efff); color: var(--ink, #2b2d42);
+  font: inherit; font-size: 1.1rem; font-weight: 800; cursor: pointer; touch-action: manipulation; -webkit-tap-highlight-color: transparent;
+}
+.gs-pair.is-bad { border-color: #d9486e; background: var(--soft-wrong-bg, #fff1e3); }
+.gs-pairs.is-solution .gs-pair { border-color: var(--ok, #22b26b); background: #e3f7ec; }
+.gs-pair:disabled { cursor: default; }
+
+/* ---------- Querformat: Tasten rechts neben der Rechnung ---------- */
+@media (orientation: landscape) and (max-height: 820px) {
+  .gy-wrap.is-strich-spalten, .gy-wrap.is-strich-sprung, .gy-wrap.is-strich-paare {
+    grid-template-columns: minmax(0, 1fr) minmax(min(212px, 40%), min(320px, 44%)); grid-template-areas: 'head head' 'main side'; gap: 8px 16px; align-items: start;
+  }
+  .gy-wrap.is-strich-spalten > .gy-main, .gy-wrap.is-strich-spalten > .gy-side, .gy-wrap.is-strich-sprung > .gy-main, .gy-wrap.is-strich-sprung > .gy-side,
+  .gy-wrap.is-strich-paare > .gy-main, .gy-wrap.is-strich-paare > .gy-side { width: 100%; }
+}
+@media (orientation: landscape) and (max-height: 500px) {
+  .gy-wrap.is-strich-spalten, .gy-wrap.is-strich-sprung, .gy-wrap.is-strich-paare { grid-template-areas: 'head side' 'main side'; grid-template-rows: auto 1fr; }
+  .gs-c { min-height: 28px; font-size: 1.25rem; }
+  .gs-c.is-note { min-height: 18px; }
+  .gs-c.is-ans { min-height: 34px; }
+}
+@media (orientation: portrait) and (max-height: 720px) {
+  .gs-c { min-height: 30px; }
+  .gs-c.is-ans { min-height: 40px; }
+  .gs-pad { gap: 5px; }
+}
+@media (orientation: landscape) and (max-height: 430px) {
+  .gs-pad, .gs-jumps { gap: 5px; }
+  .gs-calc { padding: 4px; }
+}

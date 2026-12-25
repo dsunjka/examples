@@ -22,7 +22,7 @@ function daten() {
     JSON.stringify([S.IDS, ids.map(S.rank), ids.map(S.grade)]));
   add('from/atLeast/below', S.from('klasse4').join() === 'klasse4,klasse5,klasse6,klasse7' && S.atLeast('klasse6', 'klasse4') && !S.atLeast('klasse1', 'klasse4')
     && S.below('klasse5') === 'klasse4' && S.below('vorschule') === 'vorschule', JSON.stringify([S.from('klasse4'), S.below('klasse5')]));
-  add('Oberfläche bietet nur Vorschule, Klasse 1 und Klasse 4 an', S.SELECTABLE.join() === 'vorschule,klasse1,klasse4', S.SELECTABLE.join());
+  add('Oberfläche bietet Vorschule, Klasse 1, 4 und 5 an (6 und 7 noch nicht)', S.SELECTABLE.join() === 'vorschule,klasse1,klasse4,klasse5', S.SELECTABLE.join());
   add('Speicherform: Klasse 5 bis 7 als stage klasse4 + jahrgang (für ältere Apps), Hin und zurück, roher Wert wird gelesen',
     ids.every((x) => S.of(S.encode(x)) === x) && ['klasse5', 'klasse6', 'klasse7'].every((x) => S.encode(x).stage === 'klasse4' && S.encode(x).jahrgang === x)
       && ['vorschule', 'klasse1', 'klasse4'].every((x) => S.encode(x).stage === x && S.encode(x).jahrgang === '')
@@ -65,6 +65,10 @@ async function unit(env, { boot }) {
     add('Vorschule und Klasse 1 unverändert: kein K4-Inhalt; Klasse 4: nur K4-Inseln und Malwerkstatt',
       before[0][0] === before[1][0] && !/mathe4|tueftler/.test(before[0][0]) && /mathe4/.test(before[2][0]) && /werkstatt/.test(before[2][0]) && !/zahlen|mathe1/.test(before[2][0]), JSON.stringify(before.map((b) => b[0])));
 
+    /* Die echten Stationen ab Klasse 5 für diesen Abschnitt herausnehmen: geprüft wird der Rückfall, solange ein Jahrgang keine
+       eigenen Spiele hat, und die Probe-Insel für sich. Mit Stationen prüft tests/suites/klasse5.js. */
+    const real5 = LT.gameOrder.map((id, i) => [i, LT.games[id]]).filter((x) => x[1].grade >= 5);
+    real5.slice().reverse().forEach(([i, g]) => { LT.gameOrder.splice(i, 1); delete LT.games[g.id]; });
     for (const st of ['klasse5', 'klasse6', 'klasse7']) {
       P.setSetting('stage', st);
       const s = P.settings(), t = P.profile.settingsT;
@@ -124,6 +128,7 @@ async function unit(env, { boot }) {
     const low = [K.missions.dueCount(), K.missions.weakest('2099-01-01'), K.ui.learnGame()];
     add('unter Klasse 4 wird ein alter Klasse-4-Lernstand nicht gefiltert', low.join() === [1, sk, 'kopfrechen-dojo'].join(), JSON.stringify(low));
     P.profile.k4 = undefined;
+    real5.forEach(([i, g]) => { LT.games[g.id] = g; LT.gameOrder.splice(i, 0, g.id); });
 
     /* „Auf Lesekind-Einstellungen umstellen“ */
     P.setSetting('stage', 'klasse6'); P.setSetting('speechMode', 'auto');
@@ -153,13 +158,13 @@ async function unit(env, { boot }) {
     const options = () => { LT.app.showParents('settings'); const sel = document.querySelector('select[aria-label="Lernstufe"]'); return [Array.from(sel.options).map((o) => o.value).join(), sel.value]; };
     P.setSetting('stage', 'klasse4');
     const a4 = options();
-    add('Auswahl im Elternbereich: nur drei Stufen', a4[0] === 'vorschule,klasse1,klasse4' && a4[1] === 'klasse4', JSON.stringify(a4));
-    P.setSetting('stage', 'klasse5');
+    add('Auswahl im Elternbereich: vier Stufen', a4[0] === 'vorschule,klasse1,klasse4,klasse5' && a4[1] === 'klasse4', JSON.stringify(a4));
+    P.setSetting('stage', 'klasse6');
     const a5 = options();
-    add('Stand mit Klasse 5 (von einem anderen Gerät): wird angezeigt statt „Vorschule“, Rückweg zu Klasse 4 möglich', a5[0] === 'vorschule,klasse1,klasse4,klasse5' && a5[1] === 'klasse5' && /Klasse 5/.test(document.querySelector('#app').textContent), JSON.stringify(a5));
+    add('Stand mit Klasse 6 (von einem neueren Gerät): wird angezeigt statt „Vorschule“, Rückweg zu Klasse 4 möglich', a5[0] === 'vorschule,klasse1,klasse4,klasse5,klasse6' && a5[1] === 'klasse6' && /„Klasse 6“ lässt sich in diesem App-Stand noch nicht auswählen/.test(document.querySelector('#app').textContent), JSON.stringify(a5));
     const sel = document.querySelector('select[aria-label="Lernstufe"]');
     sel.value = 'klasse4'; sel.dispatchEvent(new Event('change', { bubbles: true }));
-    add('Rückweg: Klasse 4 gewählt, jahrgang leer, Zusatz-Eintrag weg', P.stage() === 'klasse4' && P.settings().jahrgang === '' && options()[0] === 'vorschule,klasse1,klasse4', JSON.stringify([P.settings().stage, P.settings().jahrgang]));
+    add('Rückweg: Klasse 4 gewählt, jahrgang leer, Zusatz-Eintrag weg', P.stage() === 'klasse4' && P.settings().jahrgang === '' && options()[0] === 'vorschule,klasse1,klasse4,klasse5', JSON.stringify([P.settings().stage, P.settings().jahrgang]));
     return out;
   });
   await page.context().close();

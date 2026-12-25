@@ -338,6 +338,11 @@
   };
   /** Wie viele Fertigkeiten einer Fertigkeitenliste (z. B. des Zahlen-Zeppelins) mindestens 5 Aufgaben haben. */
   const playedOf = (ids) => { const sk = peek().skills; return ids.filter((id) => isObj(sk) && isObj(sk[id]) && num(sk[id].n) >= 5).length; };
+  /** Alle Fertigkeiten einer Station ab Klasse 5 (js/games/gym) mindestens 5 Aufgaben geübt? */
+  const stationDone = (game) => {
+    const ids = Object.keys(K.skillMeta || {}).filter((id) => K.skillMeta[id].game === game);
+    return ids.length > 0 && playedOf(ids) >= ids.length;
+  };
   const facts = () => {
     const rows = skillRows();
     const mx = (r) => Math.max(num(r.mx), num(r.lv));
@@ -384,7 +389,7 @@
   };
   /* id (a–z, 0–9, höchstens 12 Zeichen – steht im Kerndokument des Kontos), Symbol, Name, Bedingung (Text für die Eltern und das Kind), Prüfung */
   badges.list = [
-    ['start', '🌱', 'Erster Schritt', 'Die erste Lernrunde in Klasse 4 geschafft.', () => cnt('lr') >= 1],
+    ['start', '🌱', 'Erster Schritt', 'Die erste Lernrunde geschafft.', () => cnt('lr') >= 1],
     ['ok100', '🎯', '100 Treffer', '100 Aufgaben auf Anhieb richtig gelöst.', (f) => f.ok >= 100],
     ['ok500', '🎯', '500 Treffer', '500 Aufgaben auf Anhieb richtig gelöst.', (f) => f.ok >= 500],
     ['ok1500', '🎯', '1500 Treffer', '1500 Aufgaben auf Anhieb richtig gelöst.', (f) => f.ok >= 1500],
@@ -427,16 +432,29 @@
     ['episch1', '💜', 'Epische Karte', 'Die erste epische Karte gefunden.', (f) => f.epic >= 1],
     ['sticker25', '📒', '25 Sticker', '25 Sticker im Sticker-Album.', (f) => f.stickers >= 25],
   ].map(([id, icon, title, desc, test]) => ({ id, icon, title, desc, test }));
-  badges.byId = (id) => badges.list.find((b) => b.id === id) || null;
+  /* Abzeichen ab Klasse 5: eigene Liste, damit sich für Klasse 4 nichts ändert (angezeigt ab Klasse 5 oder wenn geschafft) */
+  badges.k5 = [
+    ['m5zahlen', '🔭', 'Zahlenforscher', 'Alle Fertigkeiten der Station „Zahlen und Zahlenstrahl“ geübt (je mindestens 5 Aufgaben).', () => stationDone('m5-zahlen')],
+    ['m5strich', '➕', 'Plus-Minus-Profi', 'Alle Fertigkeiten der Station „Plus und Minus“ geübt (je mindestens 5 Aufgaben).', () => stationDone('m5-strich')],
+    ['m5groessen', '⚖️', 'Größen-Profi', 'Alle Fertigkeiten des Größen-Markts 5 geübt (je mindestens 5 Aufgaben).', () => stationDone('m5-groessen')],
+  ].map(([id, icon, title, desc, test]) => ({ id, icon, title, desc, test }));
+  const every = () => badges.list.concat(badges.k5);
+  /** Die Abzeichen, die dieses Kind sieht. */
+  badges.shown = () => {
+    let high = false;
+    try { high = LT.progress.stageRank() >= 3; } catch (e) { high = false; }
+    return badges.list.concat(badges.k5.filter((b) => high || badges.has(b.id)));
+  };
+  badges.byId = (id) => every().find((b) => b.id === id) || null;
   badges.earned = () => { const b = peek().bd; return isObj(b) ? b : {}; };
   badges.has = (id) => Object.prototype.hasOwnProperty.call(badges.earned(), id);
-  badges.count = () => badges.list.filter((b) => badges.has(b.id)).length;
+  badges.count = () => every().filter((b) => badges.has(b.id)).length;
   /** Prüft alle Abzeichen; neue werden mit Datum eingetragen und bringen ein Kartenpaket. → Liste neuer Abzeichen. */
   function check() {
     if (!S.active()) return [];
     const f = facts();
     const got = [];
-    badges.list.forEach((b) => {
+    every().forEach((b) => {
       if (badges.has(b.id)) return;
       let ok = false;
       try { ok = !!b.test(f); } catch (e) { ok = false; }

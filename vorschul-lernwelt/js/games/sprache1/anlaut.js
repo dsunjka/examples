@@ -84,6 +84,21 @@
     return k.length ? k : cand;
   };
   const wordOfK = (L, avoid = []) => U.pick(preferKnown(FAM[L].filter((x) => !avoid.includes(x))));
+  /* Die Lösung nie als einziges neues Bild (LT.vocab, Regel b): V.steerSlots kann nur aus den vorher gewählten Ablenker-
+     Buchstaben wählen, und manche Familien sind klein (N: Nase, Nashorn). Kennt das Kind dort schon alles, braucht es eine
+     andere Lösung oder einen anderen Buchstaben. */
+  const fits = (x, taken) => V.unmet(x) && taken.every((t) => t.e !== x.e);
+  /** others (Ablenker-Buchstaben) so ändern, dass mindestens einer ein neues Bild hat: Platz i bekommt den ersten
+      passenden aus pool (ohne einen solchen bleibt alles, wie es ist). */
+  function withNewPicture(others, i, pool, cands, taken) {
+    const hasNew = (L) => cands(L).some((x) => fits(x, taken));
+    if (others.some(hasNew)) return others;
+    const L = U.shuffle(pool.filter((x) => !others.includes(x) && hasNew(x)))[0];
+    if (!L) return others;
+    const out = others.slice();
+    out[i] = L;
+    return out;
+  }
   /** Ist der Satz als Ganzes aufgenommen? (ohne geladene Stimme: ja) */
   function recorded(text) {
     const V = LT.voice;
@@ -129,7 +144,7 @@
     // Frage-Bild und Lösung: mit Einführung bekannte Wörter zuerst (V.steerSlots ergänzt gleich ein unbekanntes Ablenkerbild, wenn nötig)
     const famT = U.shuffle(FAM[T].slice());
     if (V.enabled()) famT.sort((a, b) => (V.unmet(a) ? 1 : 0) - (V.unmet(b) ? 1 : 0));
-    const [prompt, match] = V.enabled() ? famT.slice(0, 2) : U.sample(FAM[T], 2);
+    let [prompt, match] = V.enabled() ? famT.slice(0, 2) : U.sample(FAM[T], 2);
     let disLetters;
     if (lv === 4) {
       const sim = U.pick((SIMILAR[T] || []).filter((s) => LETTERS.includes(s)));
@@ -138,6 +153,13 @@
       disLetters = ctx.flow < 0 && lv === ctx.level ? [sim] : [sim, other];
     } else {
       disLetters = clearContrasts(T, lv === 1 ? 1 : 2, CONS);
+    }
+    // Lösung neu und kein neues Bild bei den Ablenkern: ist das Frage-Bild bekannt, tauschen beide die Rollen, sonst kommt
+    // an einen Ablenker-Platz ein anderer Buchstabe (Stufe 4: der ähnlich klingende bleibt, außer er ist der einzige Ablenker –
+    // die Zahl der Kacheln ändert sich nie)
+    if (V.enabled() && V.unmet(match) && !disLetters.some((L) => FAM[L].some((x) => fits(x, [prompt, match])))) {
+      if (!V.unmet(prompt)) [prompt, match] = [match, prompt];
+      else disLetters = withNewPicture(disLetters, lv === 4 ? Math.min(1, disLetters.length - 1) : disLetters.length - 1, CONS.filter((L) => L !== T && !isSim(L, T)), (L) => FAM[L], [prompt, match]);
     }
     const dis = V.steerSlots(match, disLetters.map((L) => FAM[L]), { fixed: [prompt] }).filter(Boolean);
     // Wort-Einführung: Bild + Artikel + Wort („Das ist der Mond.“) – OHNE Anlaut-Hinweis (der Anlaut ist die Aufgabe).
@@ -218,7 +240,7 @@
       }
     }
     // Reise-Paket: bevorzugt Bildwörter, deren Sätze ganz aufgenommen sind (nicht Wort für Wort)
-    const prompt = pack ? (U.pick(preferKnown(FAM[T].filter((x) => recorded(`Mit welchem Buchstaben fängt ${x.w} an?`)
+    let prompt = pack ? (U.pick(preferKnown(FAM[T].filter((x) => recorded(`Mit welchem Buchstaben fängt ${x.w} an?`)
       && recorded(`${x.w} fängt mit ${T} an. ${T} wie ${x.w}!`) && recorded(`${x.w} fängt anders an.`)))) || wordOfK(T)) : wordOfK(T);
     // Schlüsselwort je Buchstabe („M wie Mond“) – nie das gefragte Wort selbst
     const key = {};
@@ -230,6 +252,11 @@
         return rec.length ? rec : c;
       };
       key[T] = U.pick(preferKnown(cands(T)));
+      // wie bei den Bild-Stufen: die Lösung (Schlüsselbild von T) ist nie das einzige neue Bild an den Buchstaben
+      if (V.enabled() && V.unmet(key[T]) && !others.some((L) => cands(L).some((x) => fits(x, [prompt, key[T]])))) {
+        if (!pack && !V.unmet(prompt)) [prompt, key[T]] = [key[T], prompt];
+        else others = withNewPicture(others, others.length - 1, (pack || CONS).filter((L) => L !== T && !isSim(L, T)), cands, [prompt, key[T]]);
+      }
       const ks = V.steerSlots(key[T], others.map(cands), { fixed: [prompt] });
       others = others.filter((L, i) => ks[i] && (key[L] = ks[i]));
     } else {
