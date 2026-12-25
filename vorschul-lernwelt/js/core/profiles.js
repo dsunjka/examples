@@ -14,7 +14,8 @@
      { v: 1, list: [{ id, name, avatar, age?, created, u }], extra: [ … ], tombs: { id: gelöscht-am-ms },
        purged: { id: ms }, cpurged: { id: ms }, savedAt }
      u = Zeitpunkt der letzten Änderung von Name/Tier/Alter (neueste gewinnt beim Abgleich);
-     age = Alter in Jahren (ganze Zahl 3 bis 12), fehlt bei Bestandsprofilen und bleibt dann leer (ändert nie Einstellungen);
+     age = Alter in Jahren (ganze Zahl 3 bis 12; 13 und 14 werden gelesen und behalten, aber noch nicht angeboten), fehlt bei
+           Bestandsprofilen und bleibt dann leer (ändert nie Einstellungen);
      extra = Überzählige: mehr als MAX Kinder (z. B. nach dem Vereinigen zweier Geräte) – die ältesten (created) bleiben in
              list, der Rest geht nie verloren, sondern liegt hier (Hinweis im Elternbereich; nach dem Löschen eines Kindes rücken sie nach);
      purged/cpurged = nur lokal: lokale Daten / Konto-Dokumente eines gelöschten Profils sind schon entfernt.
@@ -36,7 +37,8 @@
    Testmodus (?test): nur bei mehreren Kindern (wie bisher) oder mit &picker=1 (dann auch Erststart-Formular).
 
    Alter → Startvoreinstellungen eines NEUEN Kindes (AGE_PRESETS; gilt nur beim allerersten Laden des Spielstands bzw. im
-   Erststart-Formular, alles bleibt im Elternbereich änderbar; ohne Alter ändert sich nichts):
+   Erststart-Formular, alles bleibt im Elternbereich änderbar; ohne Alter ändert sich nichts).
+   13 und 14 haben noch keine eigene Zeile: Legt dieses Gerät den Spielstand eines solchen Kindes an, gilt die Zeile 9–12.
      Alter | Lernstufe  | Bewegungspause nach | Tageslimit | Gedanke
        3   | Vorschule  | 10 Min.             | 15 Min.    | sehr kurze Einheiten
        4   | Vorschule  | 10 Min.             | 20 Min.    |
@@ -58,6 +60,8 @@
   const NAME_MAX = 20;
   const AGE_MIN = 3;
   const AGE_MAX = 12;
+  /** Höchstes Alter, das gelesen und behalten wird: ein Gerät, das schon ältere Kinder anbietet, verliert sein Alter hier nicht. */
+  const AGE_KNOWN_MAX = 14;
   /** Lesekind (Alter 9 bis 12, Lernstufe Klasse 4): 45 Min. pro Tag (Entscheidung der Eltern, „mehr“ nur mit Elternpasswort), Lesemodus „auf Tipp“,
       Text immer sichtbar; Vormachen, Wort-Einführung und Zwei-Tipp-Vorschau sind Nichtleser-Hilfen und aus. Auch der Knopf „Auf Lesekind-Einstellungen
       umstellen“ im Elternbereich setzt diese Werte (Pr.READER_PRESET). */
@@ -90,10 +94,10 @@
   /** Einstellungen eines Lesekindes (Klasse 4): für den Umstell-Knopf im Elternbereich. */
   Pr.READER_PRESET = K4_PRESET;
   /** Startvoreinstellungen für ein Alter ({ stage, breakMinutes, dailyLimit }) oder null (Alter fehlt/unbekannt). */
-  Pr.presetFor = (age) => { const a = cleanAge(age); return a ? Object.assign({}, AGE_PRESETS[a]) : null; };
+  Pr.presetFor = (age) => { const a = cleanAge(age); return a && AGE_PRESETS[a] ? Object.assign({}, AGE_PRESETS[a]) : null; };
 
-  /** Alter: ganze Zahl AGE_MIN..AGE_MAX, sonst 0 (= unbekannt). */
-  function cleanAge(a) { const n = Math.round(Number(a)); return n >= AGE_MIN && n <= AGE_MAX ? n : 0; }
+  /** Alter: ganze Zahl AGE_MIN..AGE_KNOWN_MAX, sonst 0 (= unbekannt). Angeboten werden nur AGE_MIN..AGE_MAX (Pr.AGES). */
+  function cleanAge(a) { const n = Math.round(Number(a)); return n >= AGE_MIN && n <= AGE_KNOWN_MAX ? n : 0; }
   Pr.cleanAge = cleanAge;
   const cleanName = (n) => String(n == null ? '' : n).replace(/\s+/g, ' ').trim().slice(0, NAME_MAX);
   const cleanAvatar = (a, fallback) => (AVATARS.indexOf(a) >= 0 ? a : fallback || AVATARS[0]);
@@ -361,7 +365,7 @@
       reg.list.push(e);
       return Object.assign({}, e);
     });
-    if (!a) Pr.addHint(e.id);
+    if (!Pr.presetFor(a)) Pr.addHint(e.id);
     return e;
   };
   /**

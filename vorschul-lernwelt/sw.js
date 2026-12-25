@@ -6,7 +6,7 @@
    Alle Kopien kommen mit cache:'reload' (install) bzw. 'no-cache' (Fetch).
    three.js wird erst zur Laufzeit nachgeladen und steht darum in BASE.
    ========================================================================== */
-const CACHE = 'lernwelt-v32'; // v32: Hochglanz der 3D-Reise (js/world3d/reise/glanz.js, Schatten, Schilder)
+const CACHE = 'lernwelt-v33'; // v33: Lernstufen Klasse 5 bis 7 als Grundgerüst (js/core/stages.js), noch nicht wählbar
 const MEDIA = 'lernwelt-media-v2'; // Erklärfilme (videos/*): erst beim ersten Ansehen gespeichert, bleibt über Versionen erhalten (neu gerenderte Filme: siehe revalidateMedia)
 const BASE = [
   './', './index.html', './manifest.webmanifest', './assets/icon.svg', './assets/icon-192.png', './assets/icon-512.png',

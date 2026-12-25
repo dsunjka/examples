@@ -22,7 +22,7 @@
     breakMinutes: 20, // 0 = aus
     dailyLimit: 0, // Minuten, 0 = aus
     praiseName: true,
-    stage: 'vorschule', // Lernstufe: 'vorschule' | 'klasse1' | 'klasse4' (Rang 0/1/2, P.stageRank): Klasse 1 schaltet Schule + Reise Teil 2 frei, Klasse 4 die K4-Inseln
+    stage: 'vorschule', // Lernstufe: 'vorschule' | 'klasse1' | 'klasse4' (Rang 0/1/2): Klasse 1 schaltet Schule + Reise Teil 2 frei, Klasse 4 die K4-Inseln. Klasse 5 bis 7 (Rang 3 bis 5): siehe js/core/stages.js
     speechMode: 'auto', // Lesemodus: 'auto' (Flo spricht alles) | 'tap' (nur auf Tipp: Flo / 🔊) | 'off' (nie) – siehe P.reader()
     graphics: 'auto', // 3D-Welt (js/world3d): 'auto' | 'on' | 'off' – wirkt nach dem Neuladen
     demoFirst: true, // Erste Aufgabe eines neuen Spiels vormachen (LT.engine, im Testmodus aus)
@@ -31,8 +31,8 @@
     previewTap: true, // „Erst vorlesen, dann starten“: 1. Tippen = Flo sagt, was es ist; 2. Tippen = los (LT.unlock.preview)
   };
 
-  /** Lernstufen in aufsteigender Reihenfolge (Rang 0, 1, 2); unbekannte Werte zählen als Vorschule. */
-  const STAGE_RANK = { vorschule: 0, klasse1: 1, klasse4: 2 };
+  /** Ränge der Lernstufen (js/core/stages.js); unbekannte Werte zählen als Vorschule. */
+  const STAGE_RANK = LT.stages.RANK;
 
   /** Gibt es schon Reise-Daten (Teil 1 oder 2: Stationen geschafft oder Schatzkiste auf)? */
   function hasJourney() {
@@ -78,7 +78,9 @@
       if (!Pr) return;
       const e = Pr.get(LT.store.profile());
       if (!p.name && Pr.count() > 1 && e && e.name) p.name = e.name;
-      const pre = e && e.age ? Pr.presetFor(e.age) : null;
+      // Alter über dem hier angebotenen (13/14, Kind von einem neueren Gerät): wie das höchste angebotene, nie Vorschule.
+      // Ungestempelt, damit der jahrgang des neueren Geräts beim Zusammenführen bleibt.
+      const pre = e && e.age ? Pr.presetFor(Math.min(e.age, Pr.AGE_MAX)) : null;
       if (pre) {
         Object.assign(p.settings, pre); // p ist ein frischer Spielstand: alle Werte sind noch Vorgaben
         // Startstufe Klasse 1/4 (ab 7): die Migration in js/core/unlock.js (unlockVersion fehlt) setzt Freischaltung und „gesehen“
@@ -263,10 +265,12 @@
   P.settings = () => P.profile.settings;
   P.setSetting = (k, v) => {
     const p = P.profile;
-    p.settings[k] = v;
+    // Die Lernstufe wird als stage + jahrgang gespeichert (js/core/stages.js), beide mit demselben Stempel
+    const set = k === 'stage' ? LT.stages.encode(v) : { [k]: v };
     // Stempel je Einstellung: beim Zusammenführen (zweites Gerät, zweiter Tab) gewinnt die jüngere Änderung
     if (!p.settingsT || typeof p.settingsT !== 'object') p.settingsT = {};
-    p.settingsT[k] = Date.now();
+    const now = Date.now();
+    Object.keys(set).forEach((key) => { p.settings[key] = set[key]; p.settingsT[key] = now; });
     P.save(true);
     P.applySettings();
     if (k === 'stage' && P.stageRank() >= 2) { try { P.ensureStickerBase(); P.save(true); } catch (e) { /* egal */ } } // Stufenwechsel: Sticker-Stand merken
@@ -287,10 +291,11 @@
 
   /* ---------------- Lernstufe (Rang) und Lesemodus ---------------- */
   P.STAGE_RANK = STAGE_RANK;
-  /** Rang einer Lernstufe (vorschule 0, klasse1 1, klasse4 2); ohne Angabe die des spielenden Kindes. Alle Stufen-Prüfungen der App laufen hierüber. */
+  /** Geltende Lernstufe des spielenden Kindes (auch 'klasse5' bis 'klasse7', siehe js/core/stages.js). */
+  P.stage = () => LT.stages.of((profile || P.profile).settings);
+  /** Rang einer Lernstufe (vorschule 0, klasse1 1, klasse4 2, klasse5 3 …); ohne Angabe die des spielenden Kindes. Alle Stufen-Prüfungen der App laufen hierüber. */
   P.stageRank = function (stage) {
-    const st = stage === undefined ? (profile || P.profile).settings.stage : stage;
-    return STAGE_RANK[st] || 0;
+    return LT.stages.rank(stage === undefined ? P.stage() : stage);
   };
   /** Lesemodus des Kindes: 'auto' | 'tap' | 'off' (ungültige Werte gelten als 'auto'). */
   P.speechMode = function () {

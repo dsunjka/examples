@@ -610,6 +610,8 @@ Zeilennummern aus dem Arbeitsstand vom 24.12.2026 (Commit `b5fd0cb` plus uncommi
 
 ### 8.1 Vorgehen
 
+**Umgesetzt (P0, 25.12.2026), abweichend von Punkt 1:** Klasse 5 bis 7 wird als `settings.stage = 'klasse4'` plus `settings.jahrgang` gespeichert, weil eine ältere App-Fassung bei rohem `klasse5` die Kita-Ansicht zeigt. Einzelheiten im README.
+
 1. In `js/core/progress.js` Ränge ergänzen: `klasse5: 3, klasse6: 4, klasse7: 5`. Alle numerischen Prüfungen `>= 2` und `< 2` gelten dann automatisch.
 2. Alle **Zeichenketten-Vergleiche** auf `'klasse4'` ersetzen. Die sind die eigentliche Arbeit: Ohne Änderung fällt `klasse5` an mehreren Stellen auf Vorschule zurück.
 3. Ein Helfer statt verstreuter Listen, z. B. `LT.stages.from('klasse4')` und `LT.stages.grade(stage)`.

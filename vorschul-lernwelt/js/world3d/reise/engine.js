@@ -2226,11 +2226,16 @@
    * ein Faden (ui.faeden[i]) dorthin. Ginge der durch ein anderes Schild oder endete er auf
    * einem näheren Gegenstand, bleibt das Schild weg (nichts darf falsch zugeordnet werden;
    * über die Pfeile kommt jede Station in den Blick).
+   * Ein ausgewichenes Nachbarschild behält seinen Platz, solange er passt, und wechselt nur
+   * zurück über seinen Gegenstand (bzw. vom Symbol zum Titel) oder auf einen deutlich näheren
+   * Platz. Sonst spränge es, während die Kamera noch nachzieht, zwischen den Ausweichplätzen
+   * umher – unter dem Finger weg.
    * ui.schilder[i] ist eine Hülle um die Spielkarte; --st bestimmt ihre Größe.
    */
   const INSEL_HOCH = 3.55; // Anker über der Station (Wegmeter)
   const INSEL_DING = 2.3;  // dort endet der Faden: am Gegenstand selbst
   const INSEL_LUFT = 8;    // px: so viel Platz braucht ein besserer Ausweichplatz, bevor das Schild umzieht
+  const INSEL_NAEHER = 16; // px: um so viel näher am Gegenstand muss ein anderer Ausweichplatz sein
   /** wie weit das Schild (Anker x, y) neben seinem Gegenstand (p) hängt: ab da hilft der Stiel nicht mehr */
   const abseits = (x, y, p, st) => Math.abs(x - p.x) > st * 0.45 || Math.abs(y - p.y) > st * 0.45;
   /** schneidet die Strecke a → b das Rechteck q? (Liang–Barsky) */
@@ -2326,6 +2331,8 @@
         const dist = Math.hypot(e.p.tiefe, e.o.x - S.camera.position.x);
         const k = e.rang < 2 ? 1 : clamp(ref / dist + 0.16, 0.74, 1);
         const st = Math.max(64, Math.round((basis * k) / 4) * 4);
+        const merk = el.r3Idx;
+        let bisher = null; // der Platz vom letzten Bild, falls er noch passt
         for (const nur of [false, true]) {
           const m = masse(st, nur);
           const passt = (px0, py0, i, luft = 0) => {
@@ -2340,7 +2347,7 @@
           const versuch = (i, luft) => passt(e.p.x + VERSUCHE[i][0] * m.b, e.p.y + VERSUCHE[i][1] * m.h, i, luft);
           // Die Reihenfolge ist die Rangfolge – der beste Platz (direkt darüber) zuerst. Gegen
           // Zittern: ein besserer als der bisherige muss erst deutlich frei sein.
-          const merk = el.r3Idx;
+          if (e.rang === 2 && merk != null && nur === el.r3Nur) bisher = versuch(merk, 0);
           for (let i = 0; i < VERSUCHE.length && !ort; i++) ort = versuch(i, merk != null && i < merk ? INSEL_LUFT : 0);
           for (let i = 0; merk != null && i < merk && !ort; i++) ort = versuch(i, 0);
           if (!ort) { // knapp neben, über oder unter ein belegtes Feld rücken – das nächstgelegene zählt
@@ -2351,6 +2358,9 @@
           }
           if (ort) break;
         }
+        // von einem Ausweichplatz zum anderen nur, wenn er deutlich näher am Gegenstand liegt
+        const weit = (o) => Math.hypot(o.x - e.p.x, o.y - e.p.y);
+        if (bisher && abseits(ort.x, ort.y, e.p, st) && weit(ort) > weit(bisher) - INSEL_NAEHER) ort = bisher;
         // Flos Station und das angetippte Schild sind immer zu sehen
         if (!ort && e.rang < 2) {
           const m = masse(st, false);
@@ -2362,6 +2372,7 @@
       if (weg) { el.r3Ort = null; el.r3Idx = null; legeFaden(e.o.i, null); continue; }
       if (el.r3Art !== ort.art) { el.style.setProperty('--st', ort.st + 'px'); el.classList.toggle('insel-klein', ort.nur); el.r3Art = ort.art; }
       el.r3Idx = ort.i;
+      el.r3Nur = ort.nur;
       belegt.push(ort.q);
       const alt = el.r3Ort;
       if (alt && !fest && !frost && Math.hypot(alt.x - ort.x, alt.y - ort.y) < 160 && !W.reducedMotion) {

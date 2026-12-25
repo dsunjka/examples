@@ -378,9 +378,13 @@
       zuerst das mit den meisten fälligen Wiederholungen, bei Gleichstand das weniger gespielte (so wechseln die Spiele ab); frisch: das Dojo. */
   UI.learnGame = function () {
     const K = LT.k4, games = LT.games || {};
-    const list = Object.keys(games).map((id) => games[id]).filter((g) => g && g.adaptive === 'k4' && g.grade === 4 && (g.kind || 'lern') === 'lern' && g.skillKeys && g.skillKeys.length
+    const list = Object.keys(games).map((id) => games[id]).filter((g) => g && g.adaptive === 'k4' && g.grade >= 4 && (g.kind || 'lern') === 'lern' && g.skillKeys && g.skillKeys.length
       && (!LT.gameShown || LT.gameShown(g.id)));
-    if (!list.length) return games['kopfrechen-dojo'] ? 'kopfrechen-dojo' : null;
+    if (!list.length) { // das Dojo, sonst irgendein sichtbares Lernspiel ab Klasse 4
+      const shown = (id) => !!games[id] && (!S.active() || !LT.gameShown || LT.gameShown(id));
+      if (shown('kopfrechen-dojo')) return 'kopfrechen-dojo';
+      return Object.keys(games).find((id) => games[id].grade >= 4 && (games[id].kind || 'lern') === 'lern' && shown(id)) || null;
+    }
     const score = (g) => {
       let due = 0, rounds = 0;
       try { due = g.skillKeys.filter((k) => K.due(k)).length; } catch (e) { due = 0; }
@@ -417,6 +421,8 @@
    * Inhalt des Tabs „Klasse 3/4“. h: { fmtMin, kpi, row, select, rerender } vom Elternbereich (gleiche Gestaltung wie die anderen Tabs).
    */
   UI.renderParents = function (body, h) {
+    const upper = LT.progress.stageRank() >= 3; // ab Klasse 5 zählt alles ab Klasse 4 zusammen
+    const inStage = upper ? 'ab der Lernstufe Klasse 4' : 'in der Lernstufe Klasse 4';
     const f = S.facts();
     const t = S.missions.today();
     const sk = S.streak();
@@ -426,14 +432,14 @@
       h.kpi(`${S.badges.count()}/${S.badges.list.length}`, 'Abzeichen'),
       h.kpi(t ? `${t.doneCount}/3` : '–', 'Tagesmissionen heute'),
       h.kpi(String(sk.cur), 'Lernstreifen (Tage)'),
-      h.kpi(String(S.cnt('lr')), 'Lernrunden Klasse 4'),
+      h.kpi(String(S.cnt('lr')), upper ? 'Lernrunden' : 'Lernrunden Klasse 4'),
       h.kpi(`${S.shine.balance()} ✨`, 'Glanzpunkte')));
 
     // Lernzeit je Bereich, 7 Tage
     const week = S.week();
     const areaIds = Array.from(new Set([].concat(...week.map((d) => Object.keys(d.a))))).sort();
     const card = el('div.p-card', el('h3', 'Lernzeit der letzten 7 Tage nach Bereichen'));
-    if (!areaIds.length) card.appendChild(el('p.p-muted', 'Noch keine Zeiten erfasst. Sie werden gezählt, sobald in der Lernstufe Klasse 4 gespielt wird.'));
+    if (!areaIds.length) card.appendChild(el('p.p-muted', `Noch keine Zeiten erfasst. Sie werden gezählt, sobald ${inStage} gespielt wird.`));
     else {
       const tbl = el('table.p-table', { 'data-test': 'k4s-week' });
       const head = el('tr', el('th', 'Bereich'));
@@ -479,7 +485,7 @@
       t.list.forEach((m) => ul.appendChild(el('li', (m.done ? '✔️ ' : ''), el('b', m.defs.map((d) => d.title).join(' oder ') + ': '), m.defs.map((d) => d.desc).join(' – oder – '), ` (${m.defs.map((d) => `${d.p}/${d.n}`).join(' · ')})`)));
       mc.appendChild(ul);
       mc.appendChild(el('p.p-muted', 'Drei Missionen je Tag, bestimmt aus Datum und Kind. Der Auffrischer nutzt fällige Fehlaufgaben, „Stärken“ die schwächste Fertigkeit. Es gibt keine Strafen; ein ausgelassener Tag unterbricht den Lernstreifen nicht.'));
-    } else mc.appendChild(el('p.p-muted', 'Missionen gibt es in der Lernstufe Klasse 4.'));
+    } else mc.appendChild(el('p.p-muted', `Missionen gibt es ${inStage}.`));
     body.appendChild(mc);
 
     // Abzeichen
