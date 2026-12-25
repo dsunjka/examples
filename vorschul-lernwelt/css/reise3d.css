@@ -20,6 +20,17 @@ body.w3d .reise-screen.reise3d,
   pointer-events: auto;
 }
 .reise3d-feld:active { cursor: grabbing; }
+/* Lichtstimmung über der Landschaft (hinter allen Schildern): warmer Schein von oben, sanft
+   abgedunkelte Ränder – reine Farbverläufe, kein Nachbearbeiten der Leinwand */
+.reise3d-feld::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background:
+    radial-gradient(75% 45% at 12% 8%, rgba(255, 226, 150, 0.2), rgba(255, 226, 150, 0) 70%),
+    radial-gradient(130% 105% at 50% 46%, rgba(14, 24, 62, 0) 62%, rgba(14, 24, 62, 0.26) 100%);
+}
 .reise3d-schilder {
   position: fixed;
   inset: 0;
@@ -197,6 +208,41 @@ body.w3d .reise-screen.reise3d > .topbar,
   -webkit-user-select: none;
   user-select: none;
 }
+/* Hochglanz: gewölbte Plakette mit Glanzlicht, weißem Innenrand und farbigem Sockel */
+.reise3d .reise-station.reise3d-schild:not(.locked):not(.reise3d-fern) {
+  --rand: var(--world, var(--gold));
+  background:
+    radial-gradient(62% 34% at 50% 15%, rgba(255, 255, 255, 0.95) 0%, rgba(255, 255, 255, 0) 72%),
+    radial-gradient(circle at 50% 38%, #ffffff 42%, color-mix(in srgb, var(--rand) 24%, #fff) 100%);
+  box-shadow:
+    inset 0 -5px 9px color-mix(in srgb, var(--rand) 30%, transparent),
+    0 0 0 4px #fff,
+    0 0 0 9px var(--rand),
+    0 7px 0 9px color-mix(in srgb, var(--rand) 58%, #1d2550),
+    0 20px 26px 4px rgba(14, 24, 50, 0.34);
+}
+.reise3d .reise-station.reise3d-schild.done:not(.reise3d-fern) {
+  background:
+    radial-gradient(62% 34% at 50% 15%, rgba(255, 255, 255, 0.95) 0%, rgba(255, 255, 255, 0) 72%),
+    radial-gradient(circle at 50% 38%, #fffdf2 40%, #ffe9a8 100%);
+}
+.reise3d .reise-station.current.reise3d-schild:not(.reise3d-fern) {
+  --rand: var(--gold);
+  animation: reise3d-puls 1.5s ease-in-out infinite;
+}
+@keyframes reise3d-puls {
+  0%, 100% {
+    transform: translate(-50%, -50%) scale(1);
+    box-shadow: inset 0 -5px 9px rgba(255, 170, 0, 0.28), 0 0 0 4px #fff, 0 0 0 9px var(--gold), 0 7px 0 9px #c98a00, 0 0 22px 14px rgba(255, 224, 120, 0.85);
+  }
+  50% {
+    transform: translate(-50%, -50%) scale(1.09);
+    box-shadow: inset 0 -5px 9px rgba(255, 170, 0, 0.28), 0 0 0 4px #fff, 0 0 0 9px var(--gold), 0 7px 0 9px #c98a00, 0 0 44px 26px rgba(255, 224, 120, 0);
+  }
+}
+.reise3d .reise-station.reise3d-schild:not(.reise3d-fern) .reise-st-icon { filter: drop-shadow(0 3px 2px rgba(14, 24, 50, 0.3)); }
+.reise3d .reise-station.locked.reise3d-schild:not(.reise3d-fern) .reise-st-icon { filter: grayscale(1); }
+
 /* Stiel: zeigt nach unten auf den Ort */
 .reise3d .reise-station.reise3d-schild::before,
 .reise3d .reise-chest.reise3d-schild::before {
@@ -432,3 +478,6 @@ body.w3d .overlay.reise-unten,
 .reise3d-feier .reise3d-kopf,
 .reise3d-feier > .topbar { visibility: hidden; }
 .reise3d-sperre { position: fixed; inset: 0; z-index: 6; pointer-events: auto; }
+@media (prefers-reduced-motion: reduce) {
+  .reise3d .reise-station.current.reise3d-schild:not(.reise3d-fern) { animation: none; }
+}

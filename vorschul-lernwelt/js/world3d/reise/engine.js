@@ -136,7 +136,8 @@
   // gras/deko/partikel: Anteil der Instanzen bzw. Teilchen; weite: wie weit Stationen
   // und Bewohner gezeichnet werden
   const STUFEN = {
-    high: { gras: 1, deko: 1, partikel: 1, weite: 1, schatten: 2048 },
+    // schatten: Kantenlänge der Schattenkarte (kleiner = weichere Kanten)
+    high: { gras: 1, deko: 1, partikel: 1, weite: 1, schatten: 1536 },
     medium: { gras: 0.45, deko: 0.7, partikel: 0.55, weite: 0.82, schatten: 1024 },
     low: { gras: 0.15, deko: 0.45, partikel: 0.3, weite: 0.62, schatten: 0 },
   };
@@ -742,6 +743,7 @@
           const s = new T.Sprite(new T.SpriteMaterial({ map: stern(), transparent: true, depthWrite: false }));
           s.visible = false;
           s.renderOrder = 6;
+          s.userData.funke = true; // darf weichen, wenn das Bild sonst zu viele Zeichenaufrufe braucht
           scene.add(s);
           f = { s, v: V3(0, 0, 0), t: 0, dur: 1, gr: 0.4 };
           funkenPool.push(f);
@@ -849,6 +851,13 @@
         // dicht vor der Kamera: klein werden statt das Bild zu verdecken
         obj.scale.setScalar(grund * lerp(0.25, 1, glatt(-8.6, -5.2, fern)));
         if (f) f.tick(dt, t);
+        // Flo kommt vorbei: still zurückwinken und hüpfen (einmal je Weg)
+        const weg = Z.flo && Z.flo.weg;
+        if (weg && !weg.still && weg.t > 0 && b.gruss !== weg && !W.reducedMotion && Math.abs(Z.flo.s - o.s) < 2.6) {
+          b.gruss = weg;
+          if (b.hopp <= 0) b.hopp = 1;
+          if (f) f.winke(2);
+        }
         if (b.hopp > 0) {
           b.hopp = Math.max(0, b.hopp - dt * 1.5);
           const u = 1 - b.hopp;
@@ -922,11 +931,11 @@
     const himmel = new T.Mesh(new T.SphereGeometry(300, 32, 18), new T.ShaderMaterial({
       uniforms: {
         uZeit: Z.zeit, uOben: { value: new T.Color(HI.oben) }, uMitte: { value: new T.Color(HI.mitte) }, uHorizont: { value: new T.Color(HI.horizont) },
-        uSonne: { value: V3(HI.sonne[0], HI.sonne[1], HI.sonne[2]).normalize() }, uSonnenFarbe: { value: new T.Color(HI.sonnenFarbe) }, uWolken: { value: HI.wolken }, uSterne: { value: HI.sterne },
+        uSonne: { value: V3(HI.sonne[0], HI.sonne[1], HI.sonne[2]).normalize() }, uSonnenFarbe: { value: new T.Color(HI.sonnenFarbe) }, uWolken: { value: HI.wolken }, uSterne: { value: HI.sterne }, uFein: { value: 1 }, // 0: schwache Geräte
       },
       vertexShader: 'varying vec3 vD; void main() { vD = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
       fragmentShader: `
-        uniform vec3 uOben, uMitte, uHorizont, uSonne, uSonnenFarbe; uniform float uWolken, uSterne, uZeit;
+        uniform vec3 uOben, uMitte, uHorizont, uSonne, uSonnenFarbe; uniform float uWolken, uSterne, uZeit, uFein;
         varying vec3 vD;
         float h2(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
         float vn(vec2 p) { vec2 i = floor(p), f = fract(p); vec2 u = f * f * (3.0 - 2.0 * f);
@@ -937,12 +946,29 @@
           float h = d.y;
           vec3 c = mix(uHorizont, uMitte, smoothstep(0.0, 0.16, h));
           c = mix(c, uOben, smoothstep(0.12, 0.6, h));
+          c = mix(c, uOben * uOben, smoothstep(0.4, 1.0, h) * 0.35); // tieferes Blau im Zenit
           float s = max(dot(d, uSonne), 0.0);
-          c += uSonnenFarbe * (pow(s, 600.0) * 1.8 + pow(s, 30.0) * 0.32 + pow(s, 5.0) * 0.12);
+          float tag = 1.0 - clamp(uSterne * 1.4, 0.0, 1.0);
+          // warmer Schein am Horizont unter der Sonne
+          float az = max(dot(normalize(d.xz + 1e-4), normalize(uSonne.xz)), 0.0);
+          c += uSonnenFarbe * pow(az, 5.0) * (1.0 - smoothstep(0.0, 0.3, h)) * 0.2 * tag;
+          c += uSonnenFarbe * (pow(s, 600.0) * 1.8 + pow(s, 120.0) * 0.45 + pow(s, 30.0) * 0.3 + pow(s, 5.0) * 0.12);
+          // weiche Strahlen um die Sonne
+          if (uFein > 0.5) {
+            vec3 quer = normalize(cross(uSonne, vec3(0.0, 1.0, 0.0))), hoch = cross(quer, uSonne);
+            float wi = atan(dot(d, hoch), dot(d, quer));
+            float strahl = pow(0.5 + 0.5 * sin(wi * 13.0 + sin(wi * 5.0 + uZeit * 0.12) * 2.0), 3.0);
+            c += uSonnenFarbe * strahl * pow(s, 9.0) * 0.16 * tag;
+          }
           vec2 p = d.xz / (max(h, 0.0) + 0.22) * 1.7 + vec2(uZeit * 0.008, 0.0);
           float n = fbm(p);
-          float w = smoothstep(0.5, 0.78, n) * smoothstep(0.02, 0.14, h) * uWolken;
-          c = mix(c, mix(vec3(0.93, 0.95, 1.0), vec3(1.0, 0.98, 0.93), smoothstep(0.55, 0.85, fbm(p * 1.3 + 0.4))), w);
+          float w = smoothstep(0.48, 0.74, n) * smoothstep(0.02, 0.14, h) * uWolken;
+          // Wolken mit Licht- und Schattenseite (zur Sonne hin heller, Rand leuchtet)
+          float licht = 0.6;
+          if (uFein > 0.5 && w > 0.0) licht = clamp((n - fbm(p + normalize(uSonne.xz) * 0.22)) * 4.5 + 0.55, 0.0, 1.0);
+          vec3 wolke = mix(mix(uMitte, vec3(0.82, 0.85, 0.98), 0.72), vec3(1.0, 0.98, 0.94), licht);
+          wolke += uSonnenFarbe * pow(s, 6.0) * (1.0 - smoothstep(0.55, 0.8, n)) * 0.45;
+          c = mix(c, wolke, w);
           if (uSterne > 0.0) { vec2 q = d.xz / (abs(d.y) + 0.35) * 70.0; float st = step(0.985, h2(floor(q))) * smoothstep(0.35, 0.0, length(fract(q) - 0.5));
             c += vec3(st * uSterne * (0.7 + 0.3 * sin(uZeit * 2.0 + h2(floor(q)) * 40.0))); }
           gl_FragColor = vec4(c, 1.0);
@@ -957,21 +983,30 @@
     Z.himmel = himmel;
 
     /* ---------- Licht ---------- */
-    const hemi = new T.HemisphereLight(LI.himmel, LI.boden, LI.hemi);
-    const sonne = new T.DirectionalLight(LI.sonnenFarbe, LI.sonne);
+    // wärmere, kräftigere Sonne, etwas weniger Grundhelle: in den Schatten bleibt das kühle
+    // Himmelslicht – warm gegen kühl macht die Formen plastisch (nachts kaum)
+    const tag = 1 - clamp(HI.sterne * 1.4, 0, 1);
+    const hemi = new T.HemisphereLight(new T.Color(LI.himmel).lerp(new T.Color('#b4ccff'), 0.3 * tag), LI.boden, LI.hemi * (1 - 0.18 * tag));
+    const sonne = new T.DirectionalLight(new T.Color(LI.sonnenFarbe).lerp(new T.Color('#ffcf8a'), 0.4 * tag), LI.sonne * (1 + 0.42 * tag));
     sonne.castShadow = true;
-    sonne.shadow.camera.left = -22; sonne.shadow.camera.right = 22;
-    sonne.shadow.camera.top = 24; sonne.shadow.camera.bottom = -24;
+    sonne.shadow.camera.left = -19; sonne.shadow.camera.right = 19;
+    sonne.shadow.camera.top = 21; sonne.shadow.camera.bottom = -21;
     sonne.shadow.camera.near = 5; sonne.shadow.camera.far = 90;
     sonne.shadow.bias = -0.0006;
     sonne.shadow.normalBias = 0.05;
-    sonne.shadow.radius = 4;
-    const gegen = new T.DirectionalLight('#cfe6ff', 0.45); // kühles Gegenlicht von vorn-seitlich (Kontur)
+    sonne.shadow.radius = 4.5;
+    sonne.shadow.intensity = 0.95; // nie ganz schwarz
+    const gegen = new T.DirectionalLight('#bcd6ff', 0.6); // kühles Gegenlicht von vorn-seitlich (Kontur)
     gegen.position.set(12, 8, -18);
     scene.add(hemi, sonne, sonne.target, gegen);
     Z.sonne = sonne;
-    Z.sonnenStand = V3(LI.stand[0], LI.stand[1], LI.stand[2]);
-    if (W.scene && W.scene.environment) { scene.environment = W.scene.environment; scene.environmentIntensity = 0.4; }
+    // Nachmittagssonne schräg von der Seite (Seite wie im Thema): lange Schatten quer über den
+    // Weg, die man neben Flo und den Bäumen auch sieht
+    {
+      const hoch = LI.stand[1], seite = LI.stand[0] < 0 ? -1 : 1;
+      Z.sonnenStand = V3(seite * hoch * 0.75, hoch, hoch * 0.45);
+    }
+    if (W.scene && W.scene.environment) { scene.environment = W.scene.environment; scene.environmentIntensity = 0.4 - 0.05 * tag; }
 
     /* ---------- Gelände ---------- */
     {
@@ -1296,6 +1331,8 @@
       aufbau.position.y += PODEST;
       g.add(aufbau);
       o.gross = aufbau.scale.x;
+      o.standY = aufbau.position.y;
+      o.standDreh = aufbau.rotation.y;
       scene.add(g);
       const ring = new T.Mesh(ringGeo, schimmer('#ffd34a', 0.7, ringTex));
       ring.position.y = PODEST * 0.35;
@@ -1335,7 +1372,22 @@
         const fern = o.s - Z.sicht;
         o.gruppe.visible = fern > -9 && fern < 46 * Z.weite;
         o.schmuck.visible = fern < 37 * Z.weite;
-        o.schmuck.scale.setScalar(o.gross * lerp(0.25, 1, glatt(-7, -2.6, fern)));
+        // die aktuelle Station lebt: ihr Gegenstand wippt; beim Ankommen hüpft er vor Freude
+        let hoch = 0, dreh = 0, stauch = 0;
+        if (!W.reducedMotion) {
+          if (cur) { hoch = Math.abs(Math.sin(t * 1.7)) * 0.14; dreh = Math.sin(t * 0.85) * 0.14; }
+          if (o.freude > 0 && !frost) {
+            o.freude = Math.max(0, o.freude - dt * 0.8);
+            const u = 1 - o.freude;
+            hoch = Math.abs(Math.sin(u * Math.PI * 3)) * 0.8 * o.freude;
+            stauch = Math.sin(u * Math.PI * 6) * 0.14 * o.freude;
+            dreh = Math.PI * 2 * glatt(0, 0.7, u);
+          }
+        }
+        o.schmuck.position.y = o.standY + hoch;
+        o.schmuck.rotation.y = o.standDreh + dreh;
+        const groesse = o.gross * lerp(0.25, 1, glatt(-7, -2.6, fern));
+        o.schmuck.scale.set(groesse * (1 - stauch * 0.6), groesse * (1 + stauch), groesse * (1 - stauch * 0.6));
         const fahne1 = (o.state === 'done' || o.meister) && fern > -4.4 && fern < 40 * Z.weite;
         if (fahne1 !== o.fahne) { o.fahne = fahne1; fahnen.setze(o, fahne1); }
       }
@@ -1730,6 +1782,57 @@
       }
     });
 
+    // Ankommen: bunter Konfetti-Regen und ein Lichtring am Boden (je 1 Zeichenaufruf, nur dabei)
+    {
+      const N = 90;
+      const im = new T.InstancedMesh(new T.PlaneGeometry(0.2, 0.13), new T.MeshBasicMaterial({ side: T.DoubleSide }), N);
+      const farben = ['#ff4f8b', '#ffd23f', '#35c8ff', '#5ee07a', '#b77bff', '#ff8a3d'], col = new T.Color();
+      for (let i = 0; i < N; i++) im.setColorAt(i, col.set(farben[i % farben.length]));
+      im.count = 0;
+      im.frustumCulled = false;
+      scene.add(im);
+      const ring = new T.Mesh(ringGeo, new T.MeshBasicMaterial({ color: '#ffe27a', map: ringTex, transparent: true, opacity: 0, depthWrite: false, blending: T.AdditiveBlending, fog: false }));
+      ring.visible = false;
+      ring.renderOrder = 2;
+      scene.add(ring);
+      const stueck = Array.from({ length: N }, () => ({ p: V3(0, 0, 0), v: V3(0, 0, 0), ph: 0 }));
+      let alter = 99;
+      const m4 = new T.Matrix4(), q4 = new T.Quaternion(), e4 = new T.Euler(), s4 = V3(1, 1, 1);
+      Z.feiere = (p) => {
+        if (W.reducedMotion) return;
+        alter = 0;
+        stueck.forEach((k) => {
+          const a = Math.random() * TAU, v = 0.8 + Math.random() * 2.6;
+          k.p.set(p.x, p.y + 1.6, p.z);
+          k.v.set(Math.cos(a) * v, 3.5 + Math.random() * 4, Math.sin(a) * v * 0.6);
+          k.ph = Math.random() * 10;
+        });
+        ring.position.set(p.x, p.y + 0.14, p.z);
+        const o = orte.find((x) => x.state === 'current');
+        if (o) o.freude = 1;
+      };
+      Z.anim.push((dt) => {
+        if (alter >= 2.6) { if (im.count) { im.count = 0; ring.visible = false; } return; }
+        alter += dt;
+        im.count = N;
+        stueck.forEach((k, i) => {
+          k.v.y -= 7 * dt;
+          if (k.v.y < -1.6) k.v.y = -1.6; // segelt
+          k.v.x *= Math.exp(-1.2 * dt); k.v.z *= Math.exp(-1.2 * dt);
+          k.p.addScaledVector(k.v, dt);
+          e4.set(alter * 7 + k.ph, k.ph, Math.sin(alter * 5 + k.ph));
+          q4.setFromEuler(e4);
+          s4.setScalar(1 - glatt(1.9, 2.6, alter));
+          im.setMatrixAt(i, m4.compose(k.p, q4, s4));
+        });
+        im.instanceMatrix.needsUpdate = true;
+        const u = clamp(alter / 1.1, 0, 1);
+        ring.visible = u < 1;
+        ring.scale.setScalar(0.4 + u * 2.6);
+        ring.material.opacity = 0.9 * (1 - u);
+      });
+    }
+
     // leuchtende Pfotenspuren
     {
       const pfote = textur(64, 64, (g) => {
@@ -1771,7 +1874,77 @@
     }
 
     Object.assign(Z, { wegX, punkt, boden, basis, wegHoehe, steigung, funken, sicht: ERSTE, versatz: 0, ziel: 0, gehK: 0, gehSeite: 1, kino: null, naechst: -1, torOffen: false });
+    // Schatten, Kontaktschatten, Lichthöfe, Ferne (glanz.js) – nach allem, was in der Szene steht
+    Z.kapitelThema = kapitel.thema || kapitel.id;
+    Z.sterne = HI.sterne;
+    if (!W.reiseGlanz) throw new Error('Reise: Glanz fehlt');
+    Z.glanz = W.reiseGlanz(api, Z);
     return Z;
+  }
+
+  /* ==================================================================
+     Nur zeichnen, was im Blickfeld steht
+     ================================================================== */
+  /** Pflanzen und Deko liegen in langen Wegstücken: Was davon neben oder hinter der Kamera steht,
+      wird gar nicht erst gezeichnet. Das Bild bleibt gleich, es spart Dreiecke (Platz für Schatten)
+      und Rechenzeit. userData.anzahl: so viele Instanzen lässt die Qualitätsstufe zu;
+      userData.orig: alle Lagen in fester Reihenfolge. */
+  const RAND = 2.5; // m Zugabe (Wind, Schwanken), damit am Bildrand nichts aufploppt
+  function baueAusschnitt() {
+    const T = W.THREE, M = new T.Matrix4(), mitte = new T.Vector3();
+    const netze = [];
+    S.scene.traverse((o) => {
+      if (!o.isInstancedMesh) return;
+      if (o.name !== 'waldrand' && !S.dichten.some((d) => d.mesh === o && d.art !== 'partikel')) return;
+      const g = o.geometry, n = o.instanceMatrix.count;
+      if (!g.boundingSphere) g.computeBoundingSphere();
+      const kugeln = new Float32Array(n * 4);
+      for (let i = 0; i < n; i++) {
+        o.getMatrixAt(i, M);
+        mitte.copy(g.boundingSphere.center).applyMatrix4(M);
+        kugeln.set([mitte.x, mitte.y, mitte.z, g.boundingSphere.radius * M.getMaxScaleOnAxis() + RAND], i * 4);
+      }
+      o.userData.orig = o.instanceMatrix.array.slice();
+      o.userData.farben = o.instanceColor ? o.instanceColor.array.slice() : null;
+      if (o.userData.anzahl == null) o.userData.anzahl = o.count;
+      netze.push({ o, kugeln, wahl: null });
+    });
+    S.ausschnitt = { netze, frustum: new T.Frustum(), M: new T.Matrix4(), kugel: new T.Sphere(), ort: new T.Vector3(), dreh: new T.Quaternion(), sicht: null, stufe: null };
+  }
+  function schneideAus() {
+    if (!S.ausschnitt) baueAusschnitt();
+    const A = S.ausschnitt, cam = S.camera;
+    cam.updateMatrixWorld();
+    const proj = cam.projectionMatrix.elements;
+    const sicht = proj[0] + ',' + proj[5] + ',' + proj[9];
+    // erst neu aussortieren, wenn sich die Kamera merklich bewegt hat (die Zugabe deckt den Rest)
+    if (A.stufe === S.stufe && A.sicht === sicht && A.ort.distanceToSquared(cam.position) < 1 && A.dreh.angleTo(cam.quaternion) < 0.03) return;
+    A.stufe = S.stufe;
+    A.sicht = sicht;
+    A.ort.copy(cam.position);
+    A.dreh.copy(cam.quaternion);
+    A.frustum.setFromProjectionMatrix(A.M.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse));
+    const wahl = [];
+    for (const e of A.netze) {
+      const o = e.o, k = e.kugeln, orig = o.userData.orig, farben = o.userData.farben;
+      wahl.length = 0;
+      for (let i = 0; i < o.userData.anzahl; i++) {
+        A.kugel.center.set(k[i * 4], k[i * 4 + 1], k[i * 4 + 2]);
+        A.kugel.radius = k[i * 4 + 3];
+        if (A.frustum.intersectsSphere(A.kugel)) wahl.push(i);
+      }
+      o.count = wahl.length;
+      const stand = wahl.join(',');
+      if (stand === e.wahl) continue;
+      e.wahl = stand;
+      const ziel = o.instanceMatrix.array, f = farben && o.instanceColor.array;
+      wahl.forEach((i, n) => {
+        for (let j = 0; j < 16; j++) ziel[n * 16 + j] = orig[i * 16 + j];
+        if (f) for (let j = 0; j < 3; j++) f[n * 3 + j] = farben[i * 3 + j];
+      });
+      o.instanceMatrix.needsUpdate = true;
+      if (f) o.instanceColor.needsUpdate = true;
+    }
   }
 
   /* ==================================================================
@@ -1786,15 +1959,12 @@
     S.weite = q.weite;
     for (const d of S.dichten) {
       const k = d.art === 'gras' ? q.gras : d.art === 'partikel' ? q.partikel : d.art === 'baum' ? Math.min(1, q.deko + 0.3) : q.deko;
-      d.mesh.count = Math.max(1, Math.round(d.mesh.userData.voll * k));
+      d.mesh.count = d.mesh.userData.anzahl = Math.max(1, Math.round(d.mesh.userData.voll * k));
     }
     for (const p of S.partikel) if (p.voll) p.pts.geometry.setDrawRange(0, Math.round(p.voll * q.partikel));
-    const sh = S.sonne.shadow;
-    S.sonne.castShadow = q.schatten > 0;
-    if (q.schatten && sh.mapSize.x !== q.schatten) {
-      sh.mapSize.set(q.schatten, q.schatten);
-      if (sh.map) { sh.map.dispose(); sh.map = null; }
-    }
+    S.himmel.material.uniforms.uFein.value = q.schatten ? 1 : 0;
+    if (S.ausschnitt) S.ausschnitt.stufe = null; // Anzahlen neu: auch neu aussortieren
+    S.glanz.stufe(q);
   }
   /** Schattenspeicher freigeben; wird beim nächsten Bild neu angelegt */
   function gibBilderFrei() {
@@ -1900,6 +2070,7 @@
           S.funken(new W.THREE.Vector3(p.x, p.y + 1.6, p.z), ['#fff3a0', '#ff9ad1', '#8fe3ff', '#9dff8a'], 18, { gr: 0.5 });
           S.wirte.forEach((x) => { x.hopp = 1; x.f.winke(2.4); });
           if (LT.sfx) LT.sfx.play('star');
+          S.feiere(p);
           if (ui && ui.angekommen) ui.angekommen();
         }
       }
@@ -1919,7 +2090,9 @@
     fig.update(dt, t);
     // beim Laufen dreht er den Kopf zum Kind zurück
     const herum = Math.atan2(Math.sin(zurKamera - F.yaw), Math.cos(zurKamera - F.yaw));
-    fig.lookAt(gehen > 0 ? herum : 0, 0.04);
+    // im Stehen schaut er ab und zu zur Station neben sich
+    const blick = gehen > 0 || W.reducedMotion || F.weg ? 0 : glatt(0.55, 0.9, Math.sin(t * 0.42)) * (F.off > 0 ? 0.55 : -0.55);
+    fig.lookAt(gehen > 0 ? herum : blick, 0.04);
   }
 
   /* ==================================================================
@@ -1958,8 +2131,8 @@
     S.gehK = frost || S.sofort ? geht : zu(S.gehK, geht, 2.4, dt);
     const g = S.gehK;
     // flach und tief: Himmel und das Ziel am Wegende bleiben im Bild; beim Laufen näher an Flo
-    const D = lerp(11.8, 14.6, hochK) + flach * 1.2 - g * 2.6,
-      H = lerp(5.0, 7.9, hochK) + flach * 0.2 - g * 1.0, L = lerp(4.4, 4.2, hochK), fov = lerp(42, 60, hochK);
+    const D = lerp(11.8, 14.6, hochK) + flach * 1.2 - g * 3.2,
+      H = lerp(5.0, 7.9, hochK) + flach * 0.2 - g * 1.4, L = lerp(4.4, 4.2, hochK), fov = lerp(42, 60, hochK) - g * 2.5;
     // Blickpunkt: bei Flo (etwas voraus), dazu das Wischen des Kindes
     const basisSicht = F.s + 1.6;
     // Insel, nach dem Antippen: die Kamera bleibt, wo sie ist, bis das Kind sie bewegt – sonst
@@ -1991,7 +2164,7 @@
     const y = S.basis(s);
     S.sofort = false;
     const cam = S.camera;
-    const pos = (tmp.pos || (tmp.pos = new W.THREE.Vector3())).set(cx + Math.sin(t * 0.27) * 0.22 * sway + S.gehSeite * 2.6 * g, y + H + Math.sin(t * 0.4) * 0.1 * sway, -s + D);
+    const pos = (tmp.pos || (tmp.pos = new W.THREE.Vector3())).set(cx + Math.sin(t * 0.27) * 0.22 * sway + S.gehSeite * 3.1 * g, y + H + Math.sin(t * 0.4) * 0.1 * sway, -s + D);
     const auf = (tmp.auf || (tmp.auf = new W.THREE.Vector3())).set(S.wegX(s + L) * 0.55 + (cx - S.quer) * 0.45 + S.quer, S.basis(s + L) + 2.15 - g * 0.5, -(s + L));
     // Schatzkisten-Feier: die Kamera fährt an die Kiste heran
     const kk = S.kino && S.truhe ? glatt(0, 1.15, S.kino.t) : 0;
@@ -2021,7 +2194,7 @@
     cam.setViewOffset(w, h, 0, Math.round(schieb), w, h);
     S.himmel.position.copy(cam.position);
     // Schatten folgen dem Blickpunkt (auf das Raster gerundet, damit sie nicht flimmern)
-    const mz = Math.round(-(s + 5) * 2) / 2, mx = Math.round(S.wegX(s + 5) * 2) / 2;
+    const mz = Math.round(-(s + 7) * 2) / 2, mx = Math.round(S.wegX(s + 7) * 2) / 2;
     S.sonne.target.position.set(mx, 0, mz);
     S.sonne.position.set(mx, 0, mz).add(S.sonnenStand);
   }
@@ -2318,6 +2491,33 @@
       return px[3] === 0;
     });
   }
+  /** Die Szene auf die Leinwand; neueSchatten: die Schattenkarte dabei neu zeichnen. Den
+      geteilten Renderer lässt das so zurück, wie die Welt ihn hatte. */
+  function male(r, neueSchatten) {
+    const T = W.THREE, sm = r.shadowMap;
+    const tm = r.toneMapping, exp = r.toneMappingExposure, auto = r.info.autoReset, an = sm.enabled, bedarf = sm.needsUpdate;
+    sm.enabled = S.sonne.castShadow;
+    // die Welt hat die Selbst-Erneuerung abgeschaltet (env.js): hier selbst anfordern
+    sm.needsUpdate = neueSchatten;
+    r.toneMapping = T.NeutralToneMapping;
+    r.toneMappingExposure = S.belichtung;
+    r.info.autoReset = false;
+    r.info.reset();
+    try {
+      r.setRenderTarget(null); // falls ein abgebrochenes Vorab-Rendern ein Zwischenziel stehen ließ
+      // immer direkt auf die Leinwand: Mit Leuchtschein über Zwischenspeicher blieb sie auf dem
+      // iPhone durchsichtig, von der Landschaft war nichts zu sehen
+      r.render(S.scene, S.camera);
+      info.calls = r.info.render.calls;
+      info.triangles = r.info.render.triangles;
+    } finally {
+      r.info.autoReset = auto;
+      sm.enabled = an;
+      sm.needsUpdate = bedarf;
+      r.toneMapping = tm;
+      r.toneMappingExposure = exp;
+    }
+  }
   function zeichne(dt, t) {
     if (!S || !S.bereit) return;
     if (frost) { t = frost.t != null ? frost.t : 4; dt = 0; }
@@ -2329,24 +2529,17 @@
     bewegeFlo(frost ? 0.016 : dt, t);
     stelleKamera(dt, t);
     for (const fn of S.anim) fn(dt, t);
-    const r = W.renderer, T = W.THREE;
-    const tm = r.toneMapping, exp = r.toneMappingExposure, auto = r.info.autoReset, schatten = r.shadowMap.enabled;
-    r.shadowMap.enabled = S.sonne.castShadow;
-    r.toneMapping = T.NeutralToneMapping;
-    r.toneMappingExposure = S.belichtung;
-    r.info.autoReset = false;
-    r.info.reset();
-    r.setRenderTarget(null); // falls ein abgebrochenes Vorab-Rendern ein Zwischenziel stehen ließ
-    // immer direkt auf die Leinwand: Mit Leuchtschein über Zwischenspeicher blieb sie auf dem
-    // iPhone durchsichtig, von der Landschaft war nichts zu sehen
-    r.render(S.scene, S.camera);
-    info.calls = r.info.render.calls;
-    info.triangles = r.info.render.triangles;
-    r.info.autoReset = auto;
-    r.shadowMap.enabled = schatten;
-    r.toneMapping = tm;
-    r.toneMappingExposure = exp;
-    if (ui && !ui.gezeigt && leinwandLeer(r)) throw new Error('leeres Bild');
+    schneideAus();
+    const neu = S.glanz.vorBild(dt, t, !!frost);
+    const r = W.renderer;
+    male(r, neu);
+    const erst = !!(ui && !ui.gezeigt);
+    // Schatten dürfen nie das Bild kosten: bei einem Fehler oder leerer Leinwand ohne noch einmal
+    let nochmal = S.glanz.pruefe(r);
+    if (!nochmal && erst && S.sonne.castShadow && leinwandLeer(r)) { S.glanz.ohneSchatten('leere Leinwand'); nochmal = true; }
+    if (nochmal) male(r, false);
+    if (erst && leinwandLeer(r)) throw new Error('leeres Bild');
+    S.glanz.nachBild(!!frost);
     legeSchilder();
     if (ui && !ui.gezeigt) { ui.gezeigt = true; if (ui.erstesBild) ui.erstesBild(); }
   }
@@ -2687,6 +2880,8 @@
     ui = null;
     beendeKino(false);
     gibBilderFrei(); // Spiele und flache Ansichten brauchen den Grafikspeicher
+    // die Welt zeichnet ihre Schatten gleich neu (geteilter Renderer)
+    if (W.renderer) W.renderer.shadowMap.needsUpdate = true;
   }
 
   W.buehne = {
@@ -2720,6 +2915,7 @@
     debug() {
       const bereit = !!(aktiv && S && S.bereit);
       const out = { aktiv, bereit, kapitel: S ? S.id : null, qualitaet: S ? S.stufe : null, calls: info.calls, triangles: info.triangles };
+      if (S && S.glanz) out.schatten = S.glanz.info();
       if (!bereit) return out;
       out.sicht = +S.sicht.toFixed(2);
       out.flo = { s: +S.flo.s.toFixed(2), off: +S.flo.off.toFixed(2), laeuft: !!S.flo.weg };

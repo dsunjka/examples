@@ -25,7 +25,7 @@ das Kind Wissenskarten. Für Schulkinder gibt es **drei Schul-Inseln mit 20 weit
 | **Lokaler Server** (für Offline-App/Installation) | Im Ordner `python3 -m http.server 8000` ausführen und `http://localhost:8000` öffnen. |
 | **Im Netz (z. B. GitHub Pages)** | Ordner veröffentlichen. Über HTTPS lässt sich die Lernwelt auf dem Tablet als App installieren und läuft danach offline (Service Worker). |
 
-**Offline/Service Worker:** `sw.js` holt beim Installieren alle Dateien mit `cache: 'reload'` (am HTTP-Cache vorbei, auch hinter Hosts mit `Cache-Control: max-age`, z. B. GitHub Pages) und revalidiert im Betrieb mit `no-cache`. Nach einer Änderung die Version `CACHE` in `sw.js` erhöhen (aktuell `lernwelt-v31`). Die Sprachpakete `app*` und `common*` (ca. 30 MB, beim Start gebraucht) werden nach dem Aktivieren im Hintergrund vorab gespeichert (best effort, Obergrenze 40 MB); `fill*`/`parts*` (zusammen > 60 MB) und Filme erst beim Gebrauch. Test: Suite `unit`, Prüfung „sw“ (lokaler Server mit `max-age=600`).
+**Offline/Service Worker:** `sw.js` holt beim Installieren alle Dateien mit `cache: 'reload'` (am HTTP-Cache vorbei, auch hinter Hosts mit `Cache-Control: max-age`, z. B. GitHub Pages) und revalidiert im Betrieb mit `no-cache`. Nach einer Änderung die Version `CACHE` in `sw.js` erhöhen (aktuell `lernwelt-v32`). Die Sprachpakete `app*` und `common*` (ca. 30 MB, beim Start gebraucht) werden nach dem Aktivieren im Hintergrund vorab gespeichert (best effort, Obergrenze 40 MB); `fill*`/`parts*` (zusammen > 60 MB) und Filme erst beim Gebrauch. Test: Suite `unit`, Prüfung „sw“ (lokaler Server mit `max-age=600`).
 
 **Vorlesestimme:** Flo spricht mit einer natürlichen, neuronalen Stimme. Alle Sätze der App
 wurden vorab mit [Kyutai Pocket TTS](https://github.com/kyutai-labs/pocket-tts) aufgenommen und
@@ -61,7 +61,17 @@ Der große orange Knopf auf der Weltkarte öffnet einen geschwungenen Pfad durch
   Themen-Vertrag), `welt.js` (Baukasten: Pflanzen, Häuser, Wasser, Tore), `figuren.js` (Tiere und
   Leute), `sinnbilder.js` (Gegenstände der Stationen), `themen/<kapitel>.js` (ein Kapitel, eine
   Datei). Budget je Bild in hoher Qualität: höchstens 250 Zeichenaufrufe und 350 000 Dreiecke
-  (Job `reise3d` in der Suite `3d`).
+  (Job `reise3d` in der Suite `3d`), Schatten-Durchgang mitgezählt.
+- **Hochglanz (`reise/glanz.js`):** echte weiche Schatten der tiefstehenden Sonne (Figuren,
+  Stationen, Bauten; Bäume über eine einfache Ersatzform – alles vereinfacht in einem Netz, das nur
+  in die Schattenkarte gezeichnet wird: 1 Zeichenaufruf, feste Dreiecks-Obergrenze, Auswahl nach
+  der Lage am Weg), dazu
+  Kontaktschatten, Lichthöfe an leuchtenden Dingen, ferne Hügelketten, Vogelschwarm, beim Ankommen
+  Konfetti und Lichtring. Kein Nachbearbeiten und keine eigenen Render-Ziele. Ohne Schatten läuft
+  die Szene weiter, wenn die Stufe `low` ist, WebGL beim ersten Schattenbild einen Fehler meldet,
+  die Leinwand leer bliebe oder die Bildrate im Schnitt unter 30 je Sekunde fällt (dann für den
+  Rest der Sitzung). Damit dafür Platz im Budget ist, zeichnet die Engine von Pflanzen und Deko nur,
+  was im Blickfeld steht. Vögel und Lichthöfe gibt es nur, solange Schatten gezeichnet werden.
 - **Auch die Inseln sind 3D-Wanderungen:** Wer eine Insel antippt, sieht (bei laufender 3D-Welt)
   statt des Kartenrasters eine Landschaft mit Weg; jedes Spiel ist eine Station, sein Schild ist die
   bisherige Spielkarte (1. Tippen nennt das Spiel und Flo läuft hin, 2. Tippen startet; ✨, 👑,
