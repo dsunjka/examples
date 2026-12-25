@@ -17,6 +17,7 @@
   try { Object.assign(state, JSON.parse(localStorage.getItem(STORE)) || {}); } catch (e) {}
   const save = () => { try { localStorage.setItem(STORE, JSON.stringify(state)); } catch (e) {} };
   ear.setTemplates(state.tpl && state.tpl.t);
+  if (state.out) sound.route(state.out);
 
   const stage = window.TW.makeStage($('view'));
   stage.names(state.names);
@@ -129,7 +130,7 @@
   ear.on('level', v => { level = v; });
   setInterval(() => {
     const chip = $('chip');
-    const playing = !['start', 'home', 'setup', 'settings'].includes(current);
+    const playing = !['start', 'home', 'setup', 'settings', 'sound'].includes(current);
     let cls = '', text = '';
     if (sound.blocked() && current !== 'start') { cls = 'off'; text = 'Tippen für Ton'; }
     else if (playing && state.mode === 'mic') {
@@ -159,10 +160,58 @@
     c.appendChild(el('h1', '', 'Tastenwerk'));
     c.appendChild(el('p', '', 'Lern echte Stücke auf deinem Klavier. Mit Noten, im Takt, ehrlich bewertet.'));
     c.appendChild(button('Loslegen', 'main', () => {
-      [60, 64, 67, 72].forEach((m, i) => sound.note(m, { delay: i * 0.09, vol: 0.8, len: 1.6 }));
-      if (state.pending === 'calibrate') return calibrate(state.pendingKeys || 13);
-      goHome();
+      if (!state.out) return soundCheck(enter);
+      chord();
+      enter();
     }));
+  }
+  function enter() {
+    if (state.pending === 'calibrate') return calibrate(state.pendingKeys || 13);
+    goHome();
+  }
+  const chord = () => [60, 64, 67, 72].forEach((m, i) => sound.note(m, { delay: i * 0.12, len: 1.6 }));
+
+  /* Hörprobe: probiert zwei unabhängige Tonwege. Weiter geht es mit dem, der zu hören ist. */
+  function soundCheck(then) {
+    activity('sound', start, async a => {
+      title('Hörprobe');
+      const bar = $('meter');
+      bar.hidden = false;
+      const tick = setInterval(() => { bar.firstElementChild.style.transform = 'scaleX(' + Math.min(1, sound.level() * 3) + ')'; }, 50);
+      cleanups.push(() => { clearInterval(tick); bar.hidden = true; });
+      const first = sound.route(), order = [first, first === 'web' ? 'media' : 'web'];
+      for (const r of order) {
+        sound.route(r);
+        sound.unlock();
+        chord();
+        for (;;) {
+          msg(r === first ? 'Hörst du das Klavier? Der Balken zeigt, was die App gerade abspielt.' : 'Zweiter Tonweg. Hörst du es jetzt?');
+          const v = await choose(a, [['Ja', 'yes', 'main'], ['Nochmal', 'again', ''], ['Nein, nichts', 'no', '']]);
+          if (v === 'yes') { state.out = r; save(); return then(); }
+          if (v === 'no') break;
+          chord();
+        }
+      }
+      const info = sound.report(); // vor dem Zurückschalten, das löscht den letzten Fehler
+      sound.route(first);
+      msg('');
+      const c = sheet('list');
+      const s = el('section');
+      s.appendChild(el('h2', '', 'Beide Tonwege sind stumm'));
+      s.appendChild(el('p', '', 'Hat sich der Balken bewegt, spielt die App Ton ab, und er geht auf dem Weg zum Lautsprecher verloren. Prüf der Reihe nach:'));
+      const ul = el('ul');
+      ['Lautstärke hochdrehen, während der Ton läuft. Medien und Klingelton haben oft getrennte Regler.', 'iPhone und iPad: Stummschalter aus, im Kontrollzentrum „Nicht stören“ und Stumm prüfen.', 'Bluetooth aus: Vielleicht spielt der Ton auf Kopfhörern oder einer Box.', 'Am Computer: Ist der Browser-Tab stummgeschaltet? Rechtsklick auf den Tab.', 'Claude-App: Öffne den Link im normalen Browser.'].forEach(t => ul.appendChild(el('li', '', t)));
+      s.appendChild(ul);
+      s.appendChild(button('Hörprobe wiederholen', 'main', () => soundCheck(then)));
+      s.appendChild(button('Ohne Ton weiter', '', then));
+      s.appendChild(el('h2', '', 'Technische Angaben'));
+      s.appendChild(el('p', 'fine pick', info));
+      const copy = button('Angaben kopieren', '', async b => {
+        try { await navigator.clipboard.writeText(info); b.textContent = 'Kopiert'; } catch (e) { b.textContent = 'Bitte oben markieren und kopieren'; }
+      });
+      s.appendChild(copy);
+      c.appendChild(s);
+    });
   }
   async function goHome() {
     if (!state.mode) return setup();
@@ -735,8 +784,7 @@
       state.names = !state.names; save(); stage.names(state.names);
       b.textContent = 'Notennamen: ' + (state.names ? 'an' : 'aus');
     }));
-    s.appendChild(button('Ton testen', '', () => [60, 64, 67, 72].forEach((m, i) => sound.note(m, { delay: i * 0.25 }))));
-    s.appendChild(el('p', 'fine', 'Nichts zu hören? Stummschalter aus, Lautstärke hoch, Bluetooth prüfen.'));
+    s.appendChild(button('Hörprobe: Ton testen', '', () => soundCheck(settings)));
     s.appendChild(el('h2', '', 'So übst du am besten'));
     const ul = el('ul');
     ['Erst anhören, dann Zeile für Zeile üben, dann vorspielen.', 'Lieber langsam und richtig als schnell und falsch: Beginn mit 50 % Tempo.', 'Schalt die Hilfe aus, sobald eine Zeile sitzt. Dann liest du wirklich Noten.', '15 Minuten am Tag bringen mehr als zwei Stunden am Sonntag.'].forEach(t => ul.appendChild(el('li', '', t)));

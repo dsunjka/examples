@@ -41,6 +41,9 @@ header button:disabled { opacity: .45; }
 #chip.off { background: var(--bad); color: var(--ink); cursor: pointer; }
 #chip i { position: absolute; left: 0; right: 0; bottom: 0; height: 3px; background: var(--ok); transform: scaleX(0); transform-origin: left; }
 
+#meter { flex: none; height: 14px; margin: 0 16px 10px; border-radius: 7px; background: var(--solid); overflow: hidden; }
+#meter i { display: block; height: 100%; background: var(--ok); transform: scaleX(0); transform-origin: left; }
+.pick { -webkit-user-select: text; user-select: text; overflow-wrap: anywhere; }
 #staff { flex: none; height: 124px; margin: 0 16px 8px; border-radius: 6px; background: var(--ivory); color: #1b1d29; overflow-x: auto; overflow-y: hidden; }
 #staff svg { display: block; }
 .ln { stroke: #8f8a7f; stroke-width: 1; }

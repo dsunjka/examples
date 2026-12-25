@@ -3,30 +3,39 @@
   'use strict';
   const TW = window.TW;
   const ios = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
-  let ctx = null, out = null, wet = null, micOn = false, silence = null, busyUntil = 0;
-  const cache = {};
+  let ctx = null, out = null, wet = null, micOn = false, silence = null, busyUntil = 0, meter = null;
+  const cache = {}, urls = {};
+  // 'web': Web Audio, geringste Verzögerung. 'media': Audio-Elemente, laufen wie Musik oder Video.
+  let route = 'web', pool = [], turn = 0, lastError = '';
 
   function session(mic) {
     micOn = !!mic;
     try { if (navigator.audioSession) navigator.audioSession.type = micOn ? 'play-and-record' : 'playback'; } catch (e) {}
   }
-  // Ältere iOS-Versionen: stille Tonspur, damit der Stummschalter die App nicht stumm macht
-  function keepAwake() {
-    if (!ios || navigator.audioSession || micOn) return;
-    if (!silence) {
-      const n = 4000, v = new DataView(new ArrayBuffer(44 + n));
-      const text = (at, s) => [...s].forEach((c, i) => v.setUint8(at + i, c.charCodeAt(0)));
-      text(0, 'RIFF'); v.setUint32(4, 36 + n, true); text(8, 'WAVEfmt '); v.setUint32(16, 16, true);
-      v.setUint16(20, 1, true); v.setUint16(22, 1, true); v.setUint32(24, 8000, true); v.setUint32(28, 8000, true);
-      v.setUint16(32, 1, true); v.setUint16(34, 8, true); text(36, 'data'); v.setUint32(40, n, true);
-      for (let i = 0; i < n; i++) v.setUint8(44 + i, 128);
-      let bin = '';
-      new Uint8Array(v.buffer).forEach(b => { bin += String.fromCharCode(b); });
-      silence = new Audio('data:audio/wav;base64,' + btoa(bin));
-      silence.loop = true;
-    }
-    if (silence.paused) { const p = silence.play(); if (p) p.catch(() => {}); }
+  function wav(data, rate) {
+    const n = data.length, v = new DataView(new ArrayBuffer(44 + n * 2));
+    const text = (at, s) => [...s].forEach((c, i) => v.setUint8(at + i, c.charCodeAt(0)));
+    text(0, 'RIFF'); v.setUint32(4, 36 + n * 2, true); text(8, 'WAVEfmt '); v.setUint32(16, 16, true);
+    v.setUint16(20, 1, true); v.setUint16(22, 1, true); v.setUint32(24, rate, true); v.setUint32(28, rate * 2, true);
+    v.setUint16(32, 2, true); v.setUint16(34, 16, true); text(36, 'data'); v.setUint32(40, n * 2, true);
+    for (let i = 0; i < n; i++) v.setInt16(44 + i * 2, Math.max(-1, Math.min(1, data[i])) * 32000, true);
+    return URL.createObjectURL(new Blob([v.buffer], { type: 'audio/wav' }));
   }
+  const tryPlay = e => { const p = e.play(); if (p) p.catch(x => { if (x.name !== 'AbortError') lastError = x.name; }); };
+
+  /* iPhone/iPad: Web Audio verstummt mit dem Stummschalter. Eine stille Tonspur schaltet auf Medienwiedergabe.
+     navigator.audioSession allein genügt nicht: WebKit ignoriert es in eingebetteten Seiten ohne Mikrofonrecht. */
+  function keepAwake() {
+    if (route === 'media' && !pool.length) {
+      // Elemente bei einer Berührung einmal starten, danach dürfen sie jederzeit spielen
+      const quiet = wav(new Float32Array(2205), 22050);
+      for (let i = 0; i < 6; i++) { const e = new Audio(quiet); e.preload = 'auto'; tryPlay(e); pool.push(e); }
+    }
+    if (!ios || micOn) { if (silence) silence.pause(); return; }
+    if (!silence) { silence = new Audio(wav(new Float32Array(22050), 22050)); silence.loop = true; }
+    if (silence.paused) tryPlay(silence);
+  }
+  document.addEventListener('visibilitychange', () => { if (document.hidden && silence) silence.pause(); });
 
   function ac() {
     if (!ctx) {
@@ -38,6 +47,9 @@
       out.gain.value = 0.9;
       out.connect(comp);
       comp.connect(ctx.destination);
+      meter = ctx.createAnalyser();
+      meter.fftSize = 1024;
+      comp.connect(meter);
       // kleiner Konzertsaal
       const len = Math.round(ctx.sampleRate * 1.1), ir = ctx.createBuffer(2, len, ctx.sampleRate);
       for (let c = 0; c < 2; c++) {
@@ -61,10 +73,10 @@
   const markBusy = ms => { busyUntil = Math.max(busyUntil, performance.now() + ms); };
 
   /* Klavierton: zehn leicht verstimmte Teiltöne, hohe klingen schneller aus, dazu das Hammergeräusch */
-  function sample(m) {
+  function samples(m) {
     if (cache[m]) return cache[m];
-    const sr = ctx.sampleRate, f0 = TW.freqOf(m), n = Math.round(sr * 2.6);
-    const buf = ctx.createBuffer(1, n, sr), d = buf.getChannelData(0);
+    const sr = ctx ? ctx.sampleRate : 44100, f0 = TW.freqOf(m), n = Math.round(sr * 2.6);
+    const d = new Float32Array(n);
     const B = 0.0004;
     for (let k = 1; k <= 10; k++) {
       const f = f0 * k * Math.sqrt(1 + B * k * k);
@@ -87,23 +99,60 @@
       peak = Math.max(peak, Math.abs(d[i]));
     }
     for (let i = 0; i < n; i++) d[i] /= peak;
-    return (cache[m] = buf);
+    return (cache[m] = { d, sr });
+  }
+
+  function buffer(m) {
+    const s = samples(m);
+    if (!s.buf) { s.buf = ctx.createBuffer(1, s.d.length, s.sr); s.buf.getChannelData(0).set(s.d); }
+    return s.buf;
+  }
+  function playMedia(url, ms, vol, delay) {
+    setTimeout(() => {
+      const e = pool[turn++ % pool.length];
+      if (!e) return;
+      clearTimeout(e.stopper);
+      e.src = url;
+      e.volume = Math.min(1, vol);
+      tryPlay(e);
+      e.stopper = setTimeout(() => e.pause(), ms);
+    }, (delay || 0) * 1000);
   }
 
   /* fromPlayer: Ton des Kindes. App-Töne blenden das Mikrofon kurz aus. */
   function note(m, opts) {
-    if (!ac()) return;
     const o = opts || {};
+    const busy = () => { if (!o.fromPlayer || micOn) markBusy((o.delay || 0) * 1000 + Math.min(o.len || 1.4, 1) * 1000 + 350); };
+    if (route === 'media') {
+      keepAwake();
+      const s = samples(m);
+      urls[m] = urls[m] || wav(s.d, s.sr);
+      playMedia(urls[m], (o.len || 1.4) * 1000 + 250, o.vol || 1, o.delay);
+      busy();
+      return;
+    }
+    if (!ac()) return;
     const t = ctx.currentTime + (o.delay || 0), len = o.len || 1.4;
     const s = ctx.createBufferSource(), g = ctx.createGain();
-    s.buffer = sample(m);
-    g.gain.setValueAtTime((o.vol || 1) * 0.5, t);
+    s.buffer = buffer(m);
+    g.gain.setValueAtTime((o.vol || 1) * 0.75, t);
     g.gain.setTargetAtTime(0, t + len, 0.09);
     s.connect(g); g.connect(out); g.connect(wet);
     s.start(t); s.stop(t + len + 0.7);
-    if (!o.fromPlayer || micOn) markBusy((o.delay || 0) * 1000 + Math.min(len, 1) * 1000 + 350);
+    busy();
   }
   function click(accent) {
+    if (route === 'media') {
+      const id = accent ? 'tick1' : 'tick0';
+      if (!urls[id]) {
+        const d = new Float32Array(2205), hz = accent ? 1760 : 1175;
+        for (let i = 0; i < d.length; i++) d[i] = 0.5 * Math.sin(2 * Math.PI * hz * i / 22050) * Math.exp(-i / 350);
+        urls[id] = wav(d, 22050);
+      }
+      playMedia(urls[id], 120, 0.6);
+      markBusy(170);
+      return;
+    }
     if (!ac()) return;
     const t = ctx.currentTime, o = ctx.createOscillator(), g = ctx.createGain();
     o.frequency.value = accent ? 1760 : 1175;
@@ -113,7 +162,22 @@
     markBusy(170);
   }
 
-  TW.sound = { unlock: ac, context: ac, session, note, click,
-    blocked: () => !!ctx && ctx.state !== 'running',
+  /* Für die Hörprobe: Was gibt die App gerade wirklich aus? */
+  function level() {
+    if (route === 'media') return pool.some(e => !e.paused && !e.ended && e.currentTime > 0) ? 0.3 : 0;
+    if (!meter) return 0;
+    const f = new Float32Array(meter.fftSize);
+    meter.getFloatTimeDomainData(f);
+    return Math.sqrt(f.reduce((s, x) => s + x * x, 0) / f.length);
+  }
+  const report = () => [
+    'Weg ' + route, 'Audio ' + (ctx ? ctx.state + ' ' + ctx.sampleRate : 'nicht gestartet'),
+    'Sitzung ' + (navigator.audioSession ? navigator.audioSession.type : 'keine'),
+    'Stille Spur ' + (silence ? (silence.paused ? 'steht' : 'läuft') : 'keine'),
+    'Fehler ' + (lastError || 'keiner'), navigator.userAgent].join(' | ');
+
+  TW.sound = { unlock() { ac(); keepAwake(); }, context: ac, session, note, click, level, report,
+    route(r) { if (r) { route = r; lastError = ''; } return route; },
+    blocked: () => route === 'web' && !!ctx && ctx.state !== 'running',
     isBusy: () => performance.now() < busyUntil };
 })();
