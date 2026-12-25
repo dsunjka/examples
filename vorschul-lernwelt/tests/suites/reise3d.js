@@ -96,6 +96,85 @@ module.exports = async function reise3d(env) {
   });
   add('Schattenkarte wird fürs Spiel freigegeben', mem.vorher && !mem.danach, JSON.stringify(mem));
 
+  /* Echte Schatten: werden wirklich gezeichnet (im Budget), ohne 3D-Welt zu verstellen */
+  await zeige(page, 'reise', 'wald', false);
+  await bereit(page, 'wald');
+  const stufe = async (qualitaet) => {
+    await page.evaluate((q) => {
+      document.querySelectorAll('.overlay').forEach((o) => o.remove());
+      LT.w3d.reise.einfrieren({ t: 6, qualitaet: q });
+    }, qualitaet);
+    await bilder(page, 2);
+    return page.evaluate(() => {
+      const d = LT.w3d.reise.debug(), S = LT.w3d.reise.szene(), R = LT.w3d.renderer;
+      return Object.assign({ calls: d.calls, tri: d.triangles, karte: !!S.sonne.shadow.map, selbst: R.shadowMap.autoUpdate, fehler: R.getContext().getError() }, d.schatten);
+    });
+  };
+  const hoch = await stufe('high');
+  add(`Schatten: Figuren, Bauten und Bäume werfen sie (${hoch.aufrufe} Draw-Calls, ${hoch.dreiecke} Dreiecke Schatten-Durchgang)`,
+    hoch.an && hoch.karte && hoch.werfer > 3 && hoch.aufrufe > 0 && hoch.dreiecke > 0 && hoch.calls <= 250 && hoch.tri <= 350000 && !hoch.fehler, JSON.stringify(hoch));
+  /* Funken und Staub ändern das Bild, aber nicht, wer Schatten wirft (sonst flackert es) */
+  await page.evaluate(() => {
+    const S = LT.w3d.reise.szene(), p = S.flo.figur.root.position.clone();
+    p.y += 2;
+    for (let i = 0; i < 3; i++) S.funken(p, ['#fff3a0'], 12);
+  });
+  const funkig = await stufe('high');
+  add('Schatten: fliegende Funken ändern nichts an den Werfern (1 Draw-Call)',
+    hoch.aufrufe === 1 && funkig.aufrufe === 1 && funkig.dreiecke === hoch.dreiecke && funkig.werfer === hoch.werfer && funkig.baeume === hoch.baeume && funkig.calls <= 250, JSON.stringify({ hoch, funkig }));
+  const niedrig = await stufe('low');
+  add('Schatten: auf der niedrigen Stufe aus', !niedrig.an && !niedrig.aufrufe, JSON.stringify(niedrig));
+  const waisen = await page.evaluate(() => {
+    const S = LT.w3d.reise.szene();
+    const f = S.scene.getObjectByName('kontaktschatten'), da = new Set();
+    const a = f.instanceMatrix.array, ort = (x, z) => Math.round(x * 100) + ':' + Math.round(z * 100);
+    for (let i = 0; i < f.count; i++) if (a[i * 16 + 5]) da.add(ort(a[i * 16 + 12], a[i * 16 + 14]));
+    let weg = 0, verwaist = 0;
+    S.scene.traverse((o) => {
+      const l = o.isInstancedMesh && o.userData.orig;
+      if (!l) return;
+      for (let i = o.userData.anzahl; i < o.userData.voll; i++) { weg++; if (da.has(ort(l[i * 16 + 12], l[i * 16 + 14]))) verwaist++; }
+    });
+    return { weg, verwaist };
+  });
+  add(`Kontaktschatten: keiner unter weggelassenen Pflanzen (${waisen.weg} weggelassen)`, waisen.weg > 50 && !waisen.verwaist, JSON.stringify(waisen));
+  await stufe('high');
+  const lahm = await page.evaluate(() => {
+    const S = LT.w3d.reise.szene();
+    for (let i = 0; i < 100; i++) S.glanz.messe(100);
+    return S.glanz.info();
+  });
+  const ohneS = await stufe('high');
+  add('Schatten: bricht die Bildrate ein, läuft die Szene ohne weiter', !lahm.an && lahm.grund === 'Bildrate' && !ohneS.an && !ohneS.karte && ohneS.calls > 40, JSON.stringify({ lahm, ohneS }));
+  /* meldet WebGL beim ersten Schattenbild einen Fehler: gleich noch einmal ohne zeichnen */
+  await page.evaluate(() => {
+    LT.w3d.reise.einfrieren({ t: 6, qualitaet: 'high' }); // sonst wählt SwiftShader „low“ (ohne Schatten)
+    LT.w3d.reiseGlanz.zuruecksetzen();
+    const gl = LT.w3d.renderer.getContext(), echt = gl.getError.bind(gl);
+    let einmal = true;
+    gl.getError = () => { const e = echt(); if (einmal && LT.w3d.reise.szene()?.sonne.castShadow) { einmal = false; return gl.INVALID_OPERATION; } return e; };
+  });
+  await zeige(page, 'reise', 'hof', false);
+  await bereit(page, 'hof');
+  await bilder(page, 2);
+  const krank = await page.evaluate(() => {
+    delete LT.w3d.renderer.getContext().getError;
+    const d = LT.w3d.reise.debug();
+    const r = { calls: d.calls, grund: d.schatten.grund, an: d.schatten.an, da: !!document.querySelector('.reise-screen.reise3d') };
+    LT.w3d.reiseGlanz.zuruecksetzen();
+    LT.w3d.reise.einfrieren(null);
+    return r;
+  });
+  add('Schatten: WebGL-Fehler → ohne Schatten, die Reise bleibt in 3D', !krank.an && /^WebGL-Fehler/.test(krank.grund) && krank.da && krank.calls > 40, JSON.stringify(krank));
+  /* beim Verlassen gehört der gemeinsame Renderer wieder ganz der Welt */
+  const zurueck = await page.evaluate(async () => {
+    const R = LT.w3d.renderer;
+    LT.app.showHome();
+    await new Promise((r) => setTimeout(r, 600));
+    return { selbst: R.shadowMap.autoUpdate, karte: R.shadowMap.enabled, ton: R.toneMapping, buehne: !!LT.w3d.reise.debug().bereit };
+  });
+  add('Schatten: nach der Reise ist der Renderer wie vorher (Welt erneuert ihre Schatten selbst)', zurueck.selbst === false && !zurueck.buehne, JSON.stringify(zurueck));
+
   /* Ladebild: Schilder weder sichtbar noch antippbar */
   await zeige(page, 'reise', 'wald', false);
   await bereit(page, 'wald');

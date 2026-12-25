@@ -108,15 +108,19 @@ body.w3d .area-screen.insel3d .insel3d-schild > .game-card,
   justify-content: center;
   border: 0;
   border-radius: 22px;
-  background: linear-gradient(180deg, #ffffff 0%, #ffffff 55%, color-mix(in srgb, var(--area-soft) 70%, #fff) 100%);
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--area) 75%, #fff), 0 6px 0 3px color-mix(in srgb, var(--area) 55%, #1d2550), 0 14px 22px -8px rgba(10, 30, 20, 0.6);
+  /* Hochglanz wie die Schilder der Reise: Glanzlicht oben, farbiger Schimmer unten */
+  background:
+    radial-gradient(70% 26% at 50% 8%, #ffffff 0%, rgba(255, 255, 255, 0) 80%),
+    linear-gradient(180deg, #ffffff 0%, #ffffff 46%, color-mix(in srgb, var(--area-soft) 90%, var(--area)) 100%);
+  box-shadow: inset 0 -5px 9px color-mix(in srgb, var(--area) 24%, transparent), 0 0 0 3px #fff, 0 0 0 6px var(--area), 0 6px 0 6px color-mix(in srgb, var(--area) 55%, #1d2550), 0 16px 24px -4px rgba(10, 30, 20, 0.55);
   -webkit-backdrop-filter: none;
   backdrop-filter: none;
 }
-body .area-screen.insel3d .insel3d-schild.insel-hier > .game-card { box-shadow: 0 0 0 4px #ffc533, 0 6px 0 4px #c97a12, 0 0 26px 8px rgba(255, 214, 90, 0.7); }
+body .area-screen.insel3d .insel3d-schild.insel-hier > .game-card { box-shadow: inset 0 -5px 9px rgba(255, 170, 0, 0.3), 0 0 0 3px #fff, 0 0 0 7px #ffc533, 0 6px 0 7px #c97a12, 0 0 30px 14px rgba(255, 214, 90, 0.72); }
 .area-screen.insel3d .insel3d-schild > .game-card::before { display: none; }
 .area-screen.insel3d .insel3d-schild .game-icon {
   flex: 0 0 auto;
+  filter: drop-shadow(0 3px 2px rgba(14, 24, 50, 0.28));
   width: calc(var(--st) * 0.6);
   height: calc(var(--st) * 0.6);
   font-size: calc(var(--st) * 0.4);
