@@ -65,12 +65,12 @@
       'R:2 E4 F4 G4:2 E4:2 C4:2 D4:2 C4:4'] },
     { id: 'weihnacht', kind: 'song', title: 'Morgen kommt der Weihnachtsmann', by: 'Melodie auch bei Mozart (KV 265)', level: 1, bpm: 116, meter: 4, lines: [
       'C4 C4 G4 G4 A4 A4 G4:2',
-      'F4 F4 E4 E4 D4 D4 C4:2',
+      'F4 F4 E4 E4 D4:2 C4:2',
       'G4 G4 F4 F4 E4 E4 D4:2',
       'G4 G4 F4 F4 E4 E4 D4:2',
       'C4 C4 G4 G4 A4 A4 G4:2',
-      'F4 F4 E4 E4 D4 D4 C4:2'] },
-    { id: 'sailor', kind: 'song', title: 'Drunken Sailor', by: 'Seemannslied, um 1830', level: 2, bpm: 132, meter: 4, lines: [
+      'F4 F4 E4 E4 D4:2 C4:2'] },
+    { id: 'sailor', kind: 'song', title: 'Drunken Sailor', by: 'Seemannslied, um 1830', level: 2, bpm: 160, meter: 4, lines: [
       'A4 A4:.5 A4:.5 A4 A4:.5 A4:.5 A4 D4 F4 A4',
       'G4 G4:.5 G4:.5 G4 G4:.5 G4:.5 G4 C4 E4 G4',
       'A4 A4:.5 A4:.5 A4 A4:.5 A4:.5 A4 B4 C5 D5',
@@ -78,13 +78,13 @@
     { id: 'kanon', kind: 'song', title: 'Kanon', by: 'Johann Pachelbel', level: 2, bpm: 104, meter: 4, lines: [
       'E5:2 D5:2 C5:2 B4:2',
       'A4:2 G4:2 A4:2 B4:2',
-      'G5:2 F5:2 E5:2 D5:2',
-      'C5:2 B4:2 C5:2 D5:2 C5:4'] },
+      'C5:2 B4:2 A4:2 G4:2',
+      'F4:2 E4:2 F4:2 D4:2 C4:4'] },
     { id: 'grace', kind: 'song', title: 'Amazing Grace', by: 'Traditional', level: 2, bpm: 92, meter: 3, lines: [
-      'R:2 G4 C5:2 E5:.5 C5:.5 E5:2 D5',
-      'C5:2 A4 G4:2 G4 C5:2 E5:.5 C5:.5 E5:2 D5',
-      'G5:3 R:2 E5 G5:2 E5:.5 C5:.5 E5:2 D5',
-      'C5:2 A4 G4:2 G4 C5:2 E5:.5 C5:.5 E5:2 D5 C5:3'] },
+      'R:2 G4 C5:2 E5:.5 C5:.5 E5:2 D5 C5:2 A4 G4:2',
+      'G4 C5:2 E5:.5 C5:.5 E5:2 D5 G5:3 R:2',
+      'E5 G5:2 E5:.5 C5:.5 E5:2 D5 C5:2 A4 G4:2',
+      'G4 C5:2 E5:.5 C5:.5 E5:2 D5 C5:3'] },
     { id: 'stille', kind: 'song', title: 'Stille Nacht', by: 'Franz Xaver Gruber', level: 2, bpm: 92, meter: 3, lines: [
       'G4:1.5 A4:.5 G4 E4:3 G4:1.5 A4:.5 G4 E4:3',
       'D5:2 D5 B4:3 C5:2 C5 G4:3',
@@ -101,7 +101,11 @@
       'A4:.5 B4:.5 C5:.5 D5:.5 E5:.5 C5:.5 E5',
       'D#5:.5 B4:.5 D#5 D5:.5 A#4:.5 D5',
       'A4:.5 B4:.5 C5:.5 D5:.5 E5:.5 C5:.5 E5:.5 A5:.5',
-      'G5:.5 E5:.5 C5:.5 E5:.5 G5:2'] },
+      'G5:.5 E5:.5 C5:.5 E5:.5 G5:2',
+      'A4:.5 B4:.5 C5:.5 D5:.5 E5:.5 C5:.5 E5',
+      'D#5:.5 B4:.5 D#5 D5:.5 A#4:.5 D5',
+      'A4:.5 B4:.5 C5:.5 D5:.5 E5:.5 C5:.5 E5:.5 A5:.5',
+      'E5:.5 C5:.5 E5:.5 A5:.5 A4:2'] },
     { id: 'elise', kind: 'song', title: 'Für Elise', by: 'Ludwig van Beethoven', level: 3, bpm: 132, meter: 3, pickup: 1, lines: [
       'E5:.5 D#5:.5 E5:.5 D#5:.5 E5:.5 B4:.5 D5:.5 C5:.5 A4',
       'R:.5 C4:.5 E4:.5 A4:.5 B4',

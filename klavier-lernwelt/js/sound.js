@@ -176,7 +176,7 @@
     'Stille Spur ' + (silence ? (silence.paused ? 'steht' : 'läuft') : 'keine'),
     'Fehler ' + (lastError || 'keiner'), navigator.userAgent].join(' | ');
 
-  TW.sound = { unlock() { ac(); keepAwake(); }, context: ac, session, note, click, level, report,
+  TW.sound = { unlock() { ac(); keepAwake(); }, context: ac, session, note, prepare: m => { samples(m); }, click, level, report,
     route(r) { if (r) { route = r; lastError = ''; } return route; },
     blocked: () => route === 'web' && !!ctx && ctx.state !== 'running',
     isBusy: () => performance.now() < busyUntil };

@@ -47,11 +47,12 @@ header button:disabled { opacity: .45; }
 #staff { flex: none; height: 124px; margin: 0 16px 8px; border-radius: 6px; background: var(--ivory); color: #1b1d29; overflow-x: auto; overflow-y: hidden; }
 #staff svg { display: block; }
 .ln { stroke: #8f8a7f; stroke-width: 1; }
-.clef { font: 46px "Noto Music", "Noto Sans Symbols 2", "Apple Symbols", "Segoe UI Symbol", serif; fill: #1b1d29; }
+.ln.wide { stroke: #1b1d29; stroke-width: 3; }
+.clef { fill: #1b1d29; }
+.time { font: 800 27px Georgia, "Times New Roman", serif; fill: #1b1d29; }
 .nt { fill: currentColor; stroke: none; }
 .nt .st { stroke: currentColor; stroke-width: 1.7; }
 .nt .open { fill: var(--ivory); stroke: currentColor; stroke-width: 2.2; }
-.nt .sharp { font: 20px "Noto Music", "Apple Symbols", "Segoe UI Symbol", serif; }
 .nt .nm { font: 700 13px var(--body); }
 .nt.ok { color: #0b8a70; }
 .nt.bad { color: #cf352b; }

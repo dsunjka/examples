@@ -98,7 +98,7 @@
   }
   function showStaff(piece, line) {
     $('staff').hidden = false;
-    return drawStaff($('staff'), line, { names: state.names, meter: piece.meter, pickup: piece.pickup });
+    return drawStaff($('staff'), line, { names: state.names, meter: piece.meter, pickup: piece.pickup, last: line === piece.lines[piece.lines.length - 1] });
   }
   function markCell(cells, i, cls) {
     cells.forEach(c => c.classList.remove('now'));
@@ -111,8 +111,9 @@
 
   /* ---------- Eingabe: Berührung, Computertastatur, Mikrofon ---------- */
   function input(m, src) {
+    const at = performance.now(); // vor der Tonerzeugung, die Rechenzeit ist nicht die Schuld des Kindes
     if (src !== 'mic') sound.note(m, { fromPlayer: true });
-    const verdict = handler ? handler(m, src) : '';
+    const verdict = handler ? handler(m, src, at) : '';
     stage.press(m, verdict || '');
   }
   stage.onKey = m => { sound.unlock(); input(m, 'touch'); };
@@ -270,6 +271,7 @@
       title(p.title);
       fit(p.max);
       showStaff(p, p.lines[0]);
+      p.keys.forEach((m, i) => { const t = setTimeout(() => sound.prepare(m), 60 * i); cleanups.push(() => clearTimeout(t)); });
       msg(canPlay(p) ? p.by : 'Dieses Stück braucht Tasten, die nicht eingelernt sind. Fehlende Töne kannst du auf dem Bildschirm tippen.');
       const tempo = button('', 'seg', () => {
         state.tempo = state.tempo === 0.5 ? 0.75 : state.tempo === 0.75 ? 1 : 0.5;
@@ -293,13 +295,17 @@
 
   const sounding = l => l.notes.map((n, i) => Object.assign({ i }, n)).filter(n => n.m !== null);
 
-  async function playLine(a, p, line, speed) {
-    const beat = 60000 / (p.bpm * speed);
+  /* begin: gemeinsamer Startzeitpunkt des ganzen Stücks. Ohne ihn spielt die Zeile für sich. */
+  async function playLine(a, p, line, speed, begin) {
+    const beat = 60000 / (p.bpm * speed), whole = begin !== undefined;
     const cells = showStaff(p, line);
-    const t0 = performance.now() + 350;
+    const t0 = whole ? begin + line.start * beat : performance.now() + 350;
+    const lines = whole ? p.lines : [line], from = whole ? 0 : line.start;
+    const ahead = lines.flatMap(l => l.notes.filter(n => n.m !== null).map(n => ({ m: n.m, d: n.d, at: l.start - from + n.at })));
+    const zero = whole ? begin : t0;
     stage.bars(() => {
-      const b = (performance.now() - t0) / beat;
-      return line.notes.filter(n => n.m !== null).map(n => ({ m: n.m, at: n.at - b, len: n.d }));
+      const b = (performance.now() - zero) / beat;
+      return ahead.filter(n => n.at - b < 14 && n.at + n.d - b > 0).map(n => ({ m: n.m, at: n.at - b, len: n.d }));
     });
     for (let i = 0; i < line.notes.length; i++) {
       const n = line.notes[i];
@@ -308,7 +314,7 @@
       if (n.m !== null) { sound.note(n.m, { len: (n.d * beat) / 1000 }); stage.press(n.m); }
     }
     await a.wait(t0 + line.len * beat - performance.now());
-    stage.bars(null);
+    if (!whole || line === p.lines[p.lines.length - 1]) stage.bars(null);
   }
 
   function listen(p) {
@@ -317,7 +323,8 @@
       fit(p.max);
       msg('Hör auf Rhythmus und Melodie.');
       controls(button('Stopp', '', () => piece(p)));
-      for (const l of p.lines) await playLine(a, p, l, Math.max(0.75, state.tempo));
+      const begin = performance.now() + 500;
+      for (const l of p.lines) await playLine(a, p, l, state.tempo, begin);
       piece(p);
     });
   }
@@ -417,18 +424,19 @@
       const all = [];
       p.lines.forEach((l, li) => sounding(l).forEach(n => all.push({ m: n.m, d: n.d, i: n.i, li, at: l.start + n.at, state: '' })));
       let li = 0, cells = showStaff(p, p.lines[0]);
-      const lead = p.meter;
+      const lead = p.pickup ? 2 * p.meter - p.pickup : p.meter; // mit Auftakt: ein Takt und bis zum Auftakt
       const t0 = performance.now() + 900 + lead * beat;
       const now = () => (performance.now() - t0) / beat;
       stage.bars(() => { const b = now(); return all.filter(n => n.at - b < 14 && n.at + n.d - b > 0).map(n => ({ m: n.m, at: n.at - b, len: n.d, state: n.state })); });
       let hits = 0, perfect = 0, stray = 0, combo = 0, maxCombo = 0, points = 0;
       const paint = () => { $('score').textContent = checked ? points + ' P' + (combo > 2 ? '  ' + combo + '×' : '') : ''; };
       const okWin = Math.min(260, beat * 0.45);
-      handler = (m, src) => {
-        const t = performance.now() - t0 - (src === 'mic' ? 160 : 0);
+      handler = (m, src, at) => {
+        const t = at - t0 - (src === 'mic' ? 160 : 0);
         if (t < -okWin) return '';
-        let best = null, dist = okWin;
-        all.forEach(n => { const d = Math.abs(t - n.at * beat); if (!n.state && n.m === m && d <= dist) { best = n; dist = d; } });
+        // Bei Tonwiederholungen zählt der früheste offene Ton, sonst kostet leichtes Nachhinken gleich zwei
+        const best = all.find(n => !n.state && n.m === m && Math.abs(t - n.at * beat) <= okWin);
+        const dist = best ? Math.abs(t - best.at * beat) : 0;
         if (!best) {
           stray++; combo = 0;
           msg('Daneben: ' + nameOf(m), 'bad');
@@ -452,15 +460,18 @@
         const b = now();
         if (Math.floor(b) > pulse && b >= -lead) {
           pulse = Math.floor(b);
-          if (pulse < 0) msg(String(lead + pulse + 1));
+          if (pulse < 0) msg(String((pulse - p.pickup + 4 * p.meter) % p.meter + 1));
           else if (pulse === 0) msg('');
           // Während das Mikrofon hört, tickt es nur im Vorzähler
           if (pulse < 0 || state.mode !== 'mic') sound.click((pulse - p.pickup + p.meter * 4) % p.meter === 0);
           $('beat').classList.toggle('odd');
         }
+        const turn = x => { li = x.li; cells = showStaff(p, p.lines[li]); all.forEach(q => { if (q.li === li && q.state) cells[q.i].classList.add(q.state); }); };
+        const next = all[idx + 1];
+        if (next && next.li !== li && next.at - b <= 1) turn(next); // einen Schlag früher umblättern
         while (idx + 1 < all.length && all[idx + 1].at <= b + 0.08) {
           const n = all[++idx];
-          if (n.li !== li) { li = n.li; cells = showStaff(p, p.lines[li]); all.forEach(x => { if (x.li === li && x.state) cells[x.i].classList.add(x.state); }); }
+          if (n.li !== li) turn(n);
           markCell(cells, n.i);
         }
         if (state.mode === 'mic' && !ear.isOn()) deaf = true;
@@ -634,8 +645,8 @@
           playing = false; paint();
         }) : null
       );
-      handler = m => {
-        if (rec && tape.length < 500) { if (!tape.length) rec = performance.now(); tape.push({ m, t: performance.now() - rec }); }
+      handler = (m, src, at) => {
+        if (rec && tape.length < 500) { if (!tape.length) rec = at; tape.push({ m, t: at - rec }); }
         return '';
       };
       paint();
