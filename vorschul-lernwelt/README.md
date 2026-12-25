@@ -1057,19 +1057,43 @@ Sechs Fertigkeiten (Schlüssel `en…`, je 8 Stufen): 🔤 `enwort` Wörter (Bil
 - **Schrift im Test:** Die Eigenschaftstests (`tests/lib/lesetreppe-props.js`) rufen den Kern für die Schrift-Automatik ausdrücklich mit `schriftEinst: 'auto'` (`K`; `KG` ist der Kern mit seiner Vorgabe). Der Block „Aufstieg nach Können“ (`aufstiegEigenschaften`: Belege, Aufstiegsregel gegen eine unabhängige Nachrechnung, Simulation, neue Buchstaben, Prüfaufgaben, Abwechslung, Stand für Eltern) läuft mit `props.run({ nurAufstieg: true, kern })` auch gegen veränderte Fassungen des Kerns (Gegenprobe); der Block „Nur Großbuchstaben“ prüft den unveränderten Kern (alle Aufgabenarten der Stufen 1 bis 4b, viele Seeds: nie `a`–`z`, `ä`, `ö`, `ü`, `ß`; Pläne, Tandem, Aufstieg ohne Kleinform, Simulation, Check-Teil (a), Clip-Schlüssel) und mit `props.run({ nurGross: true, kern })` auch gegen veränderte Fassungen des Kerns (Gegenprobe). Die Spieltests schalten für das alte Verhalten mit `LT.progress.setSetting('lesenSchrift', 'auto')` um (und heben dafür die Vorgabe der Lernstufe `LT.schrift.nurGross` auf) und prüfen im DOM (`.lt-bst`, `.lt-v-text`, `.lt-wort`, `.lt-satz-gross`, `.lt-lk-text`, Beschriftungen „Buchstabe …“), dass in der Kinderansicht kein Kleinbuchstabe steht. Bewusste Ausnahmen: feste Anweisungen („Lies laut!“), Hinweise für Erwachsene und Untertitel gesprochener Sätze (nur auf Wunsch der Eltern sichtbar).
 - **Tests:** `node tests/lint-lesetreppe.js`; Suiten und Jobs: `data` (`lesetreppe-lint`, `lesetreppe-daten`, `laut-daten`), `unit` (`lesen-kern`, `laut-unit`), `storage` (`lesen-speichern`: Zusammenführen als Eigenschaftstest, mehrere Geräte, Kürzen auf 60 Tage und `wertTage`, Karteikasten-Erweiterung, Export/Import, zwei und drei Tabs), `games` (`lesetreppe-logik`, `lesetreppe-spielen`: jede Stufe 1 bis 4b durchgespielt, Anti-Raten, Hilfe-Leiter, Tagesgrenze, Treppenbild; `lesetreppe-tandem-logik`, `-tandem`, `-check`, `-karten`), `layout` (`lesetreppe-layout0` … `6` und `lesetreppe-tandem-layout0` … `6`: sieben Größen von 375×667 bis 1180×820 und 844×390; `lesen-eltern`, `lesen-layout`, `hoerprobe-ablauf`, `hoerprobe-layout`). Bilder zum Ansehen: Umgebungsvariable `LESETREPPE_SHOTS=<Ordner>` in den Layout-Jobs.
 
-## 🎓 Klasse 5 bis 7 – bisher nur das Grundgerüst (`js/core/stages.js`, Konzept `docs/gymnasium/KONZEPT.md`)
+## 🎓 Klasse 5 – Mathe-Sternwarte (Lernstufe `klasse5`, Konzept `docs/gymnasium/KONZEPT.md`)
 
-Die App kennt die Lernstufen `klasse5`, `klasse6` und `klasse7` (Rang 3 bis 5), **bietet sie aber noch nicht an**: Im Elternbereich und beim Anlegen
-(Alter 3 bis 12) bleibt es bei Vorschule, Klasse 1 und Klasse 4, und es gibt noch keine Inhalte für diese Jahrgänge. Kommt ein solcher Stand von einem
-neueren Gerät (Konto, Sicherungsdatei), verhält sich die App wie für Klasse 4; die Stufe steht dann als zusätzlicher Eintrag in der Auswahl und bleibt
-erhalten, bis Eltern eine andere wählen. Sobald ein Jahrgang eigene Spiele hat, sieht das Kind diese sowie die Tüftler-Insel und die Malwerkstatt.
+Im Elternbereich (Einstellungen, „Lernstufe“) lässt sich **Klasse 5** (Gymnasium, Bayern) wählen. Bisher gibt es dafür **nur Mathematik**: die Insel
+**Mathe-Sternwarte** (`mathe5`, 2D-Karte und 3D) mit drei Stationen. Die Tüftler-Insel und die Malwerkstatt bleiben. Klasse 6 und 7 kennt die App
+(Filter, Freischaltung, Zusammenführen), bietet sie aber noch nicht an. Beim Anlegen eines Kindes ändert sich nichts: Alter 3 bis 12, 9 bis 12 beginnt
+mit den Klasse-4-Einstellungen; die Klasse 5 wählen die Eltern selbst.
 
+| Station | Inhalt | Dateien (`js/games/gym/`) | Lint |
+|---|---|---|---|
+| Zahlen und Zahlenstrahl (`m5-zahlen`) | große Zahlen und Stellenwerte, Zahlenstrahl mit Lupe, Runden, Ordnen, ganze Zahlen und Betrag | `zahlen-strahl.js`, `zahlen.js`, `css/gym-zahlen.css` | `node tests/lint-gym.js --station=m5-zahlen --datei=js/games/gym/zahlen-strahl.js,js/games/gym/zahlen.js` |
+| Plus und Minus (`m5-strich`) | Rechenstrecke, schriftlich (Abziehverfahren), negative Zahlen, Klammern, Gleichungen, Rechengesetze, Überschlag | `m5-strich-tasks.js`, `m5-strich.js`, `css/gym-m5-strich.css` | `node tests/lint-m5-strich.js` |
+| Größen-Markt 5 (`m5-groessen`) | Länge, Masse, Zeit, Geld, Schätzen, Dreisatz, Maßstab | `m5-groessen-ui.js`, `m5-groessen.js`, `css/gym-m5-groessen.css` | `node tests/lint-m5-groessen.js [--n=1000]` |
+
+- **Frühere Jahrgänge zum Wiederholen zeigen** (Schalter im Elternbereich, ab Klasse 5, **Standard aus**; `settings.showEarlier`): zeigt zusätzlich die
+  Klasse-4-Inseln. Kita- und Klasse-1-Inseln kommen nicht zurück. Solange Deutsch, Englisch und Sachfächer der Klasse 5 fehlen, ist der Schalter
+  sinnvoll; das Konzept (Paket P1) sah ihn als Vorgabe „an“ vor.
+- **Vorlesen:** Ab Klasse 5 wirkt der Lesemodus „automatisch“ wie „nur auf Tipp“ (`LT.progress.speechMode()`); der gespeicherte Wert bleibt, zurück in
+  Klasse 4 gilt er wieder. Die Stationen lesen nur auf Antippen und nur mit der Stimme des Geräts. Neue Aufnahmen gibt es nicht.
+- **Sammeln:** Sterne, Sticker, Karten und Tagesmissionen wie in Klasse 4 (Missionen nur zu sichtbaren Spielen); zusätzlich drei Abzeichen
+  (`LT.k4s.badges.k5`: Zahlenforscher, Plus-Minus-Profi, Größen-Profi), sichtbar ab Klasse 5 oder wenn geschafft.
 - **Gespeichert** wird `settings.stage = 'klasse4'` plus `settings.jahrgang = 'klasse5' | 'klasse6' | 'klasse7'` (immer über `LT.progress.setSetting('stage', …)`
   schreiben und über `LT.progress.stage()` / `stageRank()` lesen, nie `settings.stage` direkt vergleichen).
 - **Geräte mit älterem App-Stand** (mit Klasse 4) zeigen für ein solches Kind die Klasse-4-Welt und behalten `jahrgang` beim Speichern und Zusammenführen.
   Grenzen: Dort lässt sich „zurück zu Klasse 4“ nicht ausdrücken (der Jahrgang bleibt; Klasse 1 oder Vorschule wirken, wählt man dort danach wieder Klasse 4, gilt der gespeicherte Jahrgang erneut); beim Jahrgang steht dort „Klasse 4“;
   und eine App aus der Zeit vor Klasse 4 kennt die Stufe gar nicht und zeigt die Kita-Ansicht.
-- **Tests:** Jobs `stufen-daten` (Suite `data`), `stufen` (`unit`) und `stufen-speichern` (`storage`), alle in `tests/suites/stufen.js`.
+- **Höhere Stufe ohne eigene Spiele** (Klasse 6, 7 von einem neueren Gerät): Es gilt die höchste Klasse darunter mit Inhalt.
+- **Tests:** Jobs `stufen-daten` (Suite `data`), `stufen` (`unit`) und `stufen-speichern` (`storage`) in `tests/suites/stufen.js`; `klasse5` (Suite `unit`,
+  `tests/suites/klasse5.js`: Auswahl, Insel, Schalter, Vorlesen, Abzeichen, Missionen, unter Klasse 5 nichts sichtbar).
+
+### Stationsrahmen (`js/games/gym/`, `css/gym.css`)
+
+Gemeinsames Gerüst für die Lernstationen ab Klasse 5: eine Runde zu 8 Aufgaben mit überspringbarer Erklärkarte, Erklärung nach jedem Fehler und
+Wiederholung am Folgetag (Modell `LT.k4`); Aufgabentypen Auswahl, Ordnen, Zuordnen, Antippen im Bild, Eingabe und Lückentext; Zahlenfeld mit Minus,
+Komma, Einheit, Bruch und gemischter Zahl; exaktes Rechnen mit Brüchen statt Gleitkommazahlen. Eine Station besteht aus Daten und Erzeugern
+(`LT.gym.station({...})`); die Schnittstelle steht im Kopf von `js/games/gym/_rahmen.js`, eine lauffähige Vorlage in `tests/lib/gym-beispiel.js`.
+**Tests:** Suite `gym`: der Rahmen mit der Beispiel-Station (`gym-…`, `tests/suites/gym.js`) und je Station die Teile `logik`, `spielen`, `layout0` bis
+`layout6` (`gym-zahlen-…`, `m5-strich-…`, `gym-m5-groessen-…`); dazu spielt die Suite `games` jede Station auf jeder Stufe.
 
 ## Technik
 
@@ -1101,6 +1125,7 @@ vorschul-lernwelt/
 ├── js/data/lexikon.js      Bild-Wort-Lexikon (≈ 200 Wörter mit Artikel, Plural, Silben)
 ├── js/data/teaser.js       Kurzbeschreibung je Spiel (ein Satz, Flo sagt ihn in der Spielkarten-Vorschau)
 ├── js/games/<gruppe>/      Die Spiele (je Spiel eine Datei)
+├── js/games/gym/           Stationsrahmen Klasse 5 bis 7 (exaktes Rechnen, Zahlenfeld, Aufgabentypen, Runde) und die Stationen der Klasse 5
 ├── js/games/wissen/        Forscherwelt: Wissens-Engine (_shared.js), Inhalte (natur/mensch/welt.js), Forscherbuch (buch.js)
 ├── js/voice/             Vorab erzeugte Sprachaufnahmen (index.js + ein Paket je Spiel)
 ├── js/app.js               Bildschirme: Start, Weltkarte, Insel, Album, Pause, Eltern (+ Einbindung Reise/Forscherbuch)
@@ -1437,7 +1462,7 @@ node tests/smoke.js --shots=out         # Screenshots je Spiel und Stufe (mit ec
 | `embed` | App eingebettet wie im Artefakt (fremder Ursprung, iframe ohne Pop-ups); kein `confirm()/alert()` im Code |
 | `layout` | Handy, Tablet hoch/quer: kein Bildschirm und kein Spiel ragt seitlich heraus |
 
-**Bekannte Lastschwankungen (kein Fehler im Code):** bei vielen parallelen Browsern (`--workers=3` und mehr) schlagen einzelne zeitabhängige Prüfungen gelegentlich fehl und bestehen beim Einzelwiederholen (`--job=…`): `storage` „profiles-start“ und „Aus dem Konto laden mit zweitem Tab“, `vocab-steer-*`, `unit` „Auswahl-Steuerung“, `klasse4` „Malen-Gnadenfrist“, Mal-Atelier-Layout 375×667 „OK-Taste liegt unter Flo“, Bruch-Bäckerei-Layout 375×667 „unter Flo oder aus der Bühne“ (nur bei 3 parallelen Seiten, einzeln 8 von 8 grün; vermutlich Flos Größe mitten in einer Bewegung), Sammeln-Layout „Missionen-Karte flach“. Die vorgemerkte Fehlaufgabe (`rep`) speichert Art und Bauplan der Aufgabe, aus dem sie neu aufgebaut wird; ihre Größe im Profil wurde nicht gemessen. Die Abzeichen-Prüfung erlaubt 20 bis 60 Abzeichen (mit der Satz-Werkstatt von 40 auf 60 angehoben, weil dort das Abzeichen „Satzbaumeister“ dazukam; das Lese-Labor bringt „Leseratte“, der Kartenmeister „Kartenmeister“, jetzt 41 Abzeichen, mit Fahrrad-Profi 42 und Englisch-Profi 43): ein weiteres Spiel mit eigenem Abzeichen braucht eine bewusste Prüfung dieser Grenze in `tests/suites/sammeln.js`.
+**Bekannte Lastschwankungen (kein Fehler im Code):** bei vielen parallelen Browsern (`--workers=3` und mehr) schlagen einzelne zeitabhängige Prüfungen gelegentlich fehl und bestehen beim Einzelwiederholen (`--job=…`): `storage` „profiles-start“ und „Aus dem Konto laden mit zweitem Tab“, `vocab-steer-*`, `unit` „Auswahl-Steuerung“, `klasse4` „Malen-Gnadenfrist“, Mal-Atelier-Layout 375×667 „OK-Taste liegt unter Flo“, Bruch-Bäckerei-Layout 375×667 „unter Flo oder aus der Bühne“ (nur bei 3 parallelen Seiten, einzeln 8 von 8 grün; vermutlich Flos Größe mitten in einer Bewegung), Sammeln-Layout „Missionen-Karte flach“. Die vorgemerkte Fehlaufgabe (`rep`) speichert Art und Bauplan der Aufgabe, aus dem sie neu aufgebaut wird; ihre Größe im Profil wurde nicht gemessen. Die Abzeichen-Prüfung erlaubt 20 bis 60 Abzeichen (die Grenze gilt für die Liste der Klasse 4, nicht für die drei der Klasse 5; mit der Satz-Werkstatt von 40 auf 60 angehoben, weil dort das Abzeichen „Satzbaumeister“ dazukam; das Lese-Labor bringt „Leseratte“, der Kartenmeister „Kartenmeister“, jetzt 41 Abzeichen, mit Fahrrad-Profi 42 und Englisch-Profi 43): ein weiteres Spiel mit eigenem Abzeichen braucht eine bewusste Prüfung dieser Grenze in `tests/suites/sammeln.js`.
 | `voice` | Stimmpakete vollständig und benutzt (Map ↔ Paketdateien), Spiel-Einleitungen und Film-Sätze aufgenommen, feste Reise-Sätze und `tests/voice-required.json` ganz aufgenommen |
 
 Voraussetzung: Node.js und Playwright mit Chromium.

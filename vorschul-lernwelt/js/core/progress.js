@@ -283,8 +283,9 @@
     LT.sfx.enabled = !!s.sound;
     document.body.classList.toggle('no-bubble', !s.showText);
     document.body.classList.toggle('stage-k4', P.stageRank(s.stage) >= 2); // Klasse 4: ruhiges Aussehen (css/k4.css)
-    document.body.classList.toggle('speech-tap', s.speechMode === 'tap');
-    document.body.classList.toggle('speech-off', s.speechMode === 'off'); // kein 🔊-Knopf, wenn nie vorgelesen wird
+    const mode = P.speechMode();
+    document.body.classList.toggle('speech-tap', mode === 'tap');
+    document.body.classList.toggle('speech-off', mode === 'off'); // kein 🔊-Knopf, wenn nie vorgelesen wird
     if (LT.schrift) LT.schrift.apply(); // Vorschule/Klasse 1: nur Großbuchstaben (css/schrift.css, Canvas)
   };
   P.name = () => (P.profile.name || '').trim();
@@ -297,10 +298,12 @@
   P.stageRank = function (stage) {
     return LT.stages.rank(stage === undefined ? P.stage() : stage);
   };
-  /** Lesemodus des Kindes: 'auto' | 'tap' | 'off' (ungültige Werte gelten als 'auto'). */
+  /** Lesemodus des Kindes: 'auto' | 'tap' | 'off' (ungültige Werte gelten als 'auto'). Ab Klasse 5 liest das Kind selbst:
+      'auto' wirkt dort wie 'tap' (vorgelesen wird höchstens auf Antippen); der gespeicherte Wert bleibt unverändert. */
   P.speechMode = function () {
-    const m = (profile || P.profile).settings.speechMode;
-    return m === 'tap' || m === 'off' ? m : 'auto';
+    const s = (profile || P.profile).settings;
+    if (s.speechMode === 'tap' || s.speechMode === 'off') return s.speechMode;
+    return LT.stages.rank(LT.stages.of(s)) >= 3 ? 'tap' : 'auto';
   };
   /**
    * Lese-Hilfe für Spiele und Bildschirme: { mode, auto, tap, off, text }

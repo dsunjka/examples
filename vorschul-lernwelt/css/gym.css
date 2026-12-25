@@ -1,0 +1,208 @@
+/* ==========================================================================
+   Stationsrahmen Klasse 5 bis 7 (js/games/gym/*.js, Klassen .gy-*). Nutzt das Aussehen der Klasse-4-Spiele mit (.k4-chip, .k4-q, .k4-fb,
+   .k4-next, .k4-pick aus css/k4.css). Touch zuerst: Ziele ≥ 44 px, kein Hover, keine Dauer-Animation, Hoch- und Querformat.
+   ========================================================================== */
+.gy-wrap {
+  display: grid; grid-template-columns: minmax(0, 1fr); grid-template-areas: 'head' 'main' 'side'; gap: 10px; justify-items: center; align-content: start;
+  width: 100%; max-width: 940px; margin: auto; padding: 4px 12px calc(12px + env(safe-area-inset-bottom));
+}
+.gy-wrap[hidden] { display: none; }
+.gy-head { grid-area: head; display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: center; justify-content: center; }
+.gy-tools { display: flex; gap: 8px; }
+.gy-tool {
+  display: inline-flex; align-items: center; gap: 6px; min-height: 44px; min-width: 44px; padding: 0 14px; border: 0; border-radius: 999px;
+  background: var(--card, #fff); color: var(--ink, #2b2d42); font: inherit; font-size: 0.95rem; font-weight: 700; cursor: pointer;
+  box-shadow: var(--shadow-press, 0 2px 0 rgba(43, 45, 66, 0.14)); touch-action: manipulation;
+}
+.gy-main { grid-area: main; display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; width: min(100%, 600px); min-width: 0; justify-items: center; text-align: center; }
+.gy-side { grid-area: side; display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; width: min(100%, 600px); min-width: 0; justify-items: center; align-self: start; }
+.gy-main > *, .gy-side > * { max-width: 100%; }
+/* css/k4.css setzt „Weiter“ im Querformat in eine zweite Spalte: hier steht er unten über die ganze Breite und bleibt beim Scrollen stehen */
+.gy-foot { grid-column: 1 / -1; position: sticky; bottom: env(safe-area-inset-bottom); z-index: 3; display: grid; justify-items: center; width: 100%; padding: 4px 0; pointer-events: none; }
+.gy-foot > .k4-next, .gy-card .k4-next { grid-column: auto; grid-row: auto; }
+.gy-foot > .k4-next { width: min(100%, 340px); pointer-events: auto; box-shadow: 0 0 0 4px var(--card, #fff), 0 4px 14px rgba(43, 45, 66, 0.3); }
+/* Querformat mit zwei Spalten: Antworten und Tasten bleiben beim Scrollen der Erklärung stehen (Klasse setzt _rahmen.js, nur wenn sie ins Bild passen) */
+.gy-side.is-stick { position: sticky; top: 4px; }
+/* nach der Auflösung gibt es nichts mehr abzugeben und nichts mehr zu verteilen */
+.gy-wrap.is-miss .gy-go, .gy-wrap.is-miss .gy-match > .gy-tiles, .gy-wrap.is-miss .gy-order > .gy-tiles, .gy-wrap.is-miss .gy-bank { display: none; }
+.gy-q { font-size: clamp(1.3rem, 5.2vmin, 2.1rem); line-height: 1.35; overflow-wrap: anywhere; }
+.gy-q.is-long { font-size: clamp(1.15rem, 4.4vmin, 1.6rem); line-height: 1.4; }
+.gy-q.is-xlong { font-size: clamp(1.05rem, 3.8vmin, 1.3rem); line-height: 1.45; }
+.gy-fb { min-height: 0; }
+.gy-fb:empty { display: none; }
+.gy-fb.is-miss { text-align: left; }
+
+/* gestapelter Bruch */
+.gy-frac { display: inline-flex; flex-direction: column; align-items: stretch; vertical-align: middle; text-align: center; line-height: 1.1; font-size: 0.82em; margin: 0 0.12em; }
+.gy-frac > span { display: block; min-width: 1.1em; padding: 0 0.2em; }
+.gy-frac > .gy-num { border-bottom: 0.12em solid currentColor; }
+
+/* Zeichnungen */
+.gy-pic, .gy-tap { width: min(100%, 520px); justify-self: center; }
+.gy-pic svg, .gy-tap svg { display: block; width: 100%; height: auto; max-height: 46vh; margin: 0 auto; }
+.gy-itpic svg { display: block; width: 72px; max-width: 100%; height: auto; max-height: 72px; margin: 0 auto; }
+.gy-ittext { display: inline-block; }
+
+/* ---------- gemeinsame Knöpfe ---------- */
+.gy-opt, .gy-tile, .gy-chipbtn, .gy-slot, .gy-row, .gy-go, button.gy-gap, .gy-key, .gy-unit, .gy-field {
+  font: inherit; color: var(--ink, #2b2d42); cursor: pointer; touch-action: manipulation; -webkit-tap-highlight-color: transparent; -webkit-user-select: none; user-select: none;
+}
+.gy-opt, .gy-tile, .gy-chipbtn {
+  min-height: 52px; min-width: 56px; padding: 6px 14px; border: 3px solid var(--line, #e4e7f2); border-radius: 16px; background: var(--card, #fff);
+  font-size: 1.15rem; font-weight: 700; line-height: 1.3; overflow-wrap: anywhere; box-shadow: var(--shadow-press, 0 2px 0 rgba(43, 45, 66, 0.14));
+}
+.gy-go {
+  min-height: 52px; min-width: min(160px, 100%); border: 0; border-radius: 16px; background: var(--ok, #22b26b); color: #fff; font-size: 1.2rem; font-weight: 800;
+}
+.gy-go:disabled { opacity: 0.45; cursor: default; }
+.gy-opt:disabled, .gy-tile:disabled, .gy-chipbtn:disabled, button.gy-gap:disabled, .gy-row:disabled, .gy-slot:disabled { cursor: default; }
+.gy-opt.is-sel { border-color: var(--area, #4a90e2); background: var(--area-soft, #e3efff); }
+.gy-opt.is-out { opacity: 0.35; text-decoration: line-through; }
+.gy-opt.is-bad, .gy-slot.is-bad, .gy-row.is-bad, .gy-gap.is-bad { border-color: #d9486e; background: var(--soft-wrong-bg, #fff1e3); }
+.gy-opt.is-right { border-color: var(--ok, #22b26b); background: #e3f7ec; }
+.gy-place { color: var(--ink-soft, #5c6080); font-weight: 700; }
+
+/* ---------- Auswahl ---------- */
+.gy-choice, .gy-order, .gy-match, .gy-clozewrap { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; width: 100%; justify-items: center; }
+.gy-hint { font-size: 0.9rem; color: var(--ink-soft, #5c6080); }
+.gy-opts { display: grid; grid-template-columns: repeat(auto-fit, minmax(96px, 1fr)); gap: 10px; width: 100%; }
+.gy-opts.is-long { grid-template-columns: minmax(0, 1fr); }
+
+/* ---------- Ordnen ---------- */
+.gy-slots, .gy-tiles { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; width: 100%; }
+.gy-slot { min-height: 56px; min-width: 62px; max-width: 100%; padding: 4px 10px; border: 3px dashed var(--line, #c9cde0); border-radius: 14px; background: transparent; font-size: 1.1rem; font-weight: 700; overflow-wrap: anywhere; }
+.gy-slot.is-filled { border-style: solid; background: var(--card, #fff); }
+.gy-slots.is-solution .gy-slot { border-color: var(--ok, #22b26b); background: #e3f7ec; }
+.gy-tile.is-used { visibility: hidden; }
+.gy-ends { display: flex; align-items: center; gap: 8px; width: 100%; font-size: 0.85rem; color: var(--ink-soft, #5c6080); }
+.gy-endline { flex: 1; border-top: 2px solid var(--line, #c9cde0); }
+
+/* ---------- Zuordnen ---------- */
+.gy-rows { display: grid; gap: 8px; width: 100%; }
+.gy-row {
+  display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); gap: 8px; align-items: center; min-height: 56px; padding: 6px 10px;
+  border: 3px solid var(--line, #e4e7f2); border-radius: 16px; background: var(--card, #fff); font-size: 1.05rem; font-weight: 700; text-align: center; overflow-wrap: anywhere;
+}
+.gy-row.is-cur { border-color: var(--area, #4a90e2); box-shadow: 0 0 0 3px rgba(74, 144, 226, 0.25); }
+.gy-mslot { display: block; min-height: 32px; padding: 2px 6px; border: 2px dashed var(--line, #c9cde0); border-radius: 10px; }
+.gy-mslot.is-filled { border-style: solid; background: var(--area-soft, #e3efff); }
+.gy-rows.is-solution .gy-row { border-color: var(--ok, #22b26b); }
+.gy-chipbtn.is-used { opacity: 0.3; }
+
+/* ---------- Antippen im Bild ---------- */
+.gy-tap [data-hit] { cursor: pointer; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+.gy-tap.is-locked [data-hit] { cursor: default; }
+.gy-tap [data-hit]:focus { outline: none; }
+.gy-tap [data-hit]:focus-visible { outline: 3px solid var(--area, #4a90e2); }
+.gy-tap rect.is-sel, .gy-tap circle.is-sel, .gy-tap ellipse.is-sel, .gy-tap path.is-sel, .gy-tap polygon.is-sel, .gy-tap line.is-sel,
+.gy-tap g.is-sel rect, .gy-tap g.is-sel circle, .gy-tap g.is-sel ellipse, .gy-tap g.is-sel path, .gy-tap g.is-sel polygon, .gy-tap g.is-sel line {
+  stroke: #2f6fc2; stroke-width: 4px; vector-effect: non-scaling-stroke;
+}
+.gy-tap rect.is-bad, .gy-tap circle.is-bad, .gy-tap ellipse.is-bad, .gy-tap path.is-bad, .gy-tap polygon.is-bad, .gy-tap line.is-bad,
+.gy-tap g.is-bad rect, .gy-tap g.is-bad circle, .gy-tap g.is-bad ellipse, .gy-tap g.is-bad path, .gy-tap g.is-bad polygon, .gy-tap g.is-bad line {
+  stroke: #d9486e; stroke-width: 4px; stroke-dasharray: 7 5; vector-effect: non-scaling-stroke;
+}
+.gy-tap rect.is-right, .gy-tap circle.is-right, .gy-tap ellipse.is-right, .gy-tap path.is-right, .gy-tap polygon.is-right, .gy-tap line.is-right,
+.gy-tap g.is-right rect, .gy-tap g.is-right circle, .gy-tap g.is-right ellipse, .gy-tap g.is-right path, .gy-tap g.is-right polygon, .gy-tap g.is-right line {
+  stroke: #148a50; stroke-width: 5px; vector-effect: non-scaling-stroke;
+}
+/* aufgelöste Fehlersuche: die falsche Stelle */
+.gy-tap g.is-flag rect { stroke: #d9480f; stroke-width: 5px; fill: #ffe8d6; vector-effect: non-scaling-stroke; }
+
+/* ---------- Lückentext ---------- */
+.gy-cloze { width: 100%; background: var(--card, #fff); border-radius: 18px; padding: 10px 14px; font-size: 1.15rem; line-height: 2.9; color: var(--ink, #2b2d42); box-shadow: var(--shadow-press, 0 2px 0 rgba(43, 45, 66, 0.14)); }
+.gy-gap {
+  display: inline-block; overflow-wrap: anywhere; min-width: 4.5em; max-width: 100%; min-height: 44px; margin: 0 4px; padding: 2px 10px; vertical-align: middle; text-align: center;
+  border: 3px dashed var(--line, #c9cde0); border-radius: 12px; background: transparent; font-weight: 800; line-height: 1.3;
+}
+input.gy-gap { font: inherit; font-size: max(16px, 1em); font-weight: 800; line-height: 1.3; color: var(--ink, #2b2d42); border-style: solid; }
+.gy-gap.is-filled { border-style: solid; background: var(--area-soft, #e3efff); }
+.gy-gap.is-cur { border-color: var(--area, #4a90e2); box-shadow: 0 0 0 3px rgba(74, 144, 226, 0.25); }
+.gy-cloze.is-solution .gy-gap { border-color: var(--ok, #22b26b); background: #e3f7ec; }
+.gy-bank:empty { display: none; }
+
+/* ---------- Zahlenfeld ---------- */
+.gy-pad { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; width: min(100%, 340px); margin: 0 auto; -webkit-touch-callout: none; }
+.gy-pad.is-locked { opacity: 0.55; pointer-events: none; }
+.gy-fields { display: flex; gap: 8px; }
+.gy-field {
+  flex: 1; min-width: 0; min-height: 56px; display: flex; flex-direction: column; align-items: center; justify-content: center;
+  border: 3px solid var(--line, #e4e7f2); border-radius: 16px; background: var(--card, #fff); padding: 4px 8px;
+}
+.gy-field.on { border-color: var(--area, #4a90e2); box-shadow: 0 0 0 3px rgba(74, 144, 226, 0.25); }
+.gy-field-label { font-size: 0.8rem; color: var(--ink-soft, #5c6080); line-height: 1.1; }
+.gy-field-row { display: flex; align-items: center; justify-content: center; gap: 8px; max-width: 100%; min-height: 1.3em; font-size: clamp(1.5rem, 5.5vmin, 2rem); font-weight: 800; font-variant-numeric: tabular-nums; }
+.gy-field-val { min-width: 0; overflow-wrap: anywhere; line-height: 1.2; }
+.gy-field-unit { color: var(--ink-soft, #5c6080); font-size: 0.7em; }
+.gy-field-unit.is-empty { opacity: 0.5; }
+.gy-val .gy-whole { margin-right: 0.2em; vertical-align: middle; }
+.gy-val .gy-frac > span.is-empty { height: 1.05em; min-width: 1.2em; background: var(--area-soft, #e3efff); border-radius: 4px; margin: 1px 0; }
+.gy-units { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; }
+.gy-units[hidden] { display: none; }
+.gy-unit { min-height: 44px; min-width: 52px; padding: 0 10px; border: 3px solid var(--line, #e4e7f2); border-radius: 12px; background: var(--card, #fff); font-weight: 800; }
+.gy-unit.is-sel { border-color: var(--area, #4a90e2); background: var(--area-soft, #e3efff); }
+.gy-keys { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
+.gy-key {
+  min-height: 52px; min-width: 0; padding: 0; border: 0; border-radius: 14px; background: var(--card, #fff); font-size: 1.45rem; font-weight: 800;
+  display: flex; align-items: center; justify-content: center; box-shadow: var(--shadow-press, 0 2px 0 rgba(43, 45, 66, 0.14));
+}
+.gy-key:active { transform: translateY(1px); background: var(--area-soft, #e3efff); }
+.gy-key.is-back { background: var(--soft-wrong-bg, #fff1e3); }
+.gy-key.is-sign, .gy-key.is-comma, .gy-key.is-frac, .gy-key.is-mixed { background: var(--sand, #fff4dc); }
+.gy-key.is-mixed { font-size: 0.85rem; }
+.gy-key.is-ok { background: var(--ok, #22b26b); color: #fff; }
+.gy-key:disabled { opacity: 0.35; cursor: default; }
+.gy-key.is-empty { background: transparent; box-shadow: none; cursor: default; }
+.gy-fracicon { display: inline-flex; flex-direction: column; align-items: center; gap: 3px; }
+.gy-fracicon i { display: block; width: 13px; height: 13px; border: 2px solid currentColor; border-radius: 3px; }
+.gy-fracicon i:first-child { position: relative; margin-bottom: 4px; }
+.gy-fracicon i:first-child::after { content: ''; position: absolute; left: -6px; right: -6px; bottom: -7px; border-top: 3px solid currentColor; }
+.gy-wrap.is-miss .gy-pad { display: none; }
+
+/* ---------- Erklärkarte ---------- */
+.gy-card {
+  display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; width: min(100% - 24px, 600px); margin: auto; padding: 16px 18px; border-radius: 20px;
+  background: var(--card, #fff); color: var(--ink, #2b2d42); font-size: 1.08rem; line-height: 1.45; box-shadow: var(--shadow-press, 0 2px 0 rgba(43, 45, 66, 0.14));
+}
+.gy-card p { margin: 0; }
+.gy-card-title { margin: 0; text-align: center; font-size: clamp(1.2rem, 4.5vmin, 1.7rem); }
+.gy-example { background: var(--sand, #fff4dc); border-radius: 12px; padding: 8px 14px; font-weight: 700; text-align: center; font-variant-numeric: tabular-nums; }
+.gy-card-actions { position: sticky; bottom: env(safe-area-inset-bottom); display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 12px; padding: 4px 0; background: var(--card, #fff); }
+
+/* Handys (schmal oder niedrig): Flo und seine Sprechblase liegen sonst über Text und Tasten. Ab Tablet-Breite bleibt er. */
+@media (max-width: 759px), (max-height: 500px) {
+  body.gy-run .mascot, body.gy-run .bubble { visibility: hidden; pointer-events: none; }
+}
+
+/* ---------- Querformat: Antworten (Auswahl, Zahlenfeld) rechts neben der Frage. Bilder, Reihen und Lückentexte brauchen die volle Breite. ---------- */
+@media (orientation: landscape) and (max-height: 820px) {
+  .gy-wrap.is-input, .gy-wrap.is-choice { grid-template-columns: minmax(0, 1fr) minmax(min(212px, 48%), min(330px, 48%)); grid-template-areas: 'head head' 'main side'; gap: 8px 18px; align-items: start; }
+  .gy-wrap.is-input > .gy-main, .gy-wrap.is-input > .gy-side, .gy-wrap.is-choice > .gy-main, .gy-wrap.is-choice > .gy-side { width: 100%; }
+}
+/* niedriges Querformat: die Kopfzeile nur über der Frage, damit das Zahlenfeld ganz oben beginnt; auf breiten Geräten steht „Fertig“ daneben */
+@media (orientation: landscape) and (max-height: 500px) {
+  .gy-wrap.is-input, .gy-wrap.is-choice { grid-template-areas: 'head side' 'main side'; grid-template-rows: auto 1fr; }
+}
+@media (orientation: landscape) and (max-height: 500px) and (min-width: 760px) {
+  .gy-wrap.is-order, .gy-wrap.is-match, .gy-wrap.is-tap, .gy-wrap.is-cloze { grid-template-columns: minmax(0, 1fr) minmax(150px, 170px); grid-template-areas: 'head head' 'main side'; gap: 8px 14px; align-items: start; }
+  .gy-wrap.is-order > .gy-main, .gy-wrap.is-match > .gy-main, .gy-wrap.is-tap > .gy-main, .gy-wrap.is-cloze > .gy-main { width: 100%; }
+}
+@media (orientation: portrait) and (max-height: 720px) {
+  .gy-wrap { gap: 6px; padding-top: 0; }
+  .gy-main, .gy-side { gap: 6px; }
+  .gy-q { font-size: 1.15rem; line-height: 1.3; padding: 8px 12px; }
+  .gy-q.is-long, .gy-q.is-xlong { font-size: 1.05rem; line-height: 1.35; }
+  .gy-pic svg, .gy-tap svg { max-height: 32vh; }
+  .gy-key { min-height: 46px; }
+  .gy-field { min-height: 48px; }
+  .gy-pad { gap: 6px; }
+}
+@media (orientation: landscape) and (max-height: 430px) {
+  .gy-wrap { padding-top: 0; }
+  .gy-q { font-size: clamp(1.05rem, 6vh, 1.5rem); padding: 6px 12px; border-radius: 14px; }
+  .gy-key { min-height: 44px; font-size: 1.25rem; border-radius: 12px; }
+  .gy-field { min-height: 44px; padding-top: 2px; padding-bottom: 2px; }
+  .gy-field-row { font-size: 1.4rem; }
+  .gy-pad, .gy-keys { gap: 5px; }
+  .gy-cloze { line-height: 2.6; font-size: 1rem; }
+}

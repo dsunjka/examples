@@ -10,7 +10,7 @@
 
   /** Bereichsfilter „stages“: Inseln (und einzelne Spiele über def.stages) mit stages: [...] sind nur in diesen Lernstufen sichtbar –
       ausgeblendet, nicht gesperrt. Ohne stages: in jeder Lernstufe sichtbar (z. B. die Malwerkstatt). Kita- und Klasse-1-Inseln gelten für
-      Vorschule und Klasse 1, die K4-Inseln für Klasse 4 (ab Klasse 5 siehe contentStage). */
+      Vorschule und Klasse 1, die K4-Inseln für Klasse 4, mathe5 für Klasse 5 (ab Klasse 5 siehe contentStage und den Elternschalter showEarlier). */
   const KITA = ['vorschule', 'klasse1'];
   const K4 = ['klasse4'];
 
@@ -197,6 +197,18 @@
         'Englisch (LehrplanPLUS Bayern, Fachlehrplan Englisch Jahrgangsstufe 3/4: Themen Freunde und Familie, Schule, Freizeit und Feste, Einkaufen; Sprachhandlungen wie begrüßen, sich vorstellen, bitten, danken, nach der Uhrzeit fragen; Hörverstehen, Leseverstehen, Schreiben als Abschreiben und Auswählen). Die Aufgaben sind durchgehend britisches Englisch (colour, Mum, have got, football). Zu jeder Aufgabe passt genau eine Antwort; Gleichklänge, mehrdeutige Wörter und amerikanische Formen werden vermieden.',
       games: [],
     },
+    mathe5: {
+      id: 'mathe5', grade: 5, stages: ['klasse5'],
+      title: 'Mathe-Sternwarte',
+      icon: '🔭',
+      deco: ['−7', '10⁶', 'km', '📐'],
+      color: '#364fc7',
+      soft: '#dbe4ff',
+      hello: 'Willkommen in der Mathe-Sternwarte! Hier rechnest du mit großen Zahlen, mit Plus und Minus und mit Größen.',
+      parent:
+        'Mathematik Klasse 5 am Gymnasium (LehrplanPLUS Bayern): Zahlen und Zahlenstrahl (große Zahlen, Runden, ganze Zahlen), Addieren und Subtrahieren (auch schriftlich und mit negativen Zahlen) und Größen (Einheiten, Dreisatz, Maßstab). Weitere Lernbereiche der Klasse 5 gibt es noch nicht.',
+      games: [],
+    },
   };
   /** Lernstufe des spielenden Kindes ('vorschule' | 'klasse1' | 'klasse4' | … | 'klasse7'). */
   const stageNow = () => { try { return LT.progress.stage(); } catch (e) { return 'vorschule'; } };
@@ -217,12 +229,17 @@
     return st;
   };
   LT.contentStage = contentStage;
+  /** Elternschalter „Frühere Jahrgänge zum Wiederholen zeigen“ (settings.showEarlier, ohne Eintrag aus). Wirkt erst ab Klasse 5 und
+      nur auf Klasse 4 und höher: Kita- und Klasse-1-Inseln kommen nie zurück. */
+  const earlierOn = () => { try { return !!LT.progress.settings().showEarlier; } catch (e) { return false; } };
   /** Gilt der Filter stages (Liste) für die Lernstufe im Bereich areaId? Ohne Liste: immer. */
   const stageOk = (stages, stage, areaId) => {
     if (!Array.isArray(stages) || !stages.length) return true;
     const st = contentStage(stage);
     if (stages.indexOf(st) >= 0) return true;
-    return !!CARRY[areaId] && LT.stages.atLeast(st, 'klasse5') && stages.indexOf('klasse4') >= 0;
+    if (!LT.stages.atLeast(st, 'klasse5')) return false;
+    if (CARRY[areaId] && stages.indexOf('klasse4') >= 0) return true;
+    return earlierOn() && stages.some((x) => LT.stages.atLeast(x, 'klasse4') && !LT.stages.atLeast(x, st));
   };
   /** Ist die Insel für die Lernstufe sichtbar? (Flos Insel 'hub' immer) */
   LT.areaShown = function (areaId, stage) {
@@ -239,6 +256,12 @@
   };
 
   LT.areaById = (id) => LT.areas.find((a) => a.id === id) || null;
+  /** Inseln in Anzeige-Reihenfolge (Karte 2D und 3D). Ab Klasse 5 steht der höchste Jahrgang vorn; darunter unverändert LT.areas. */
+  LT.orderedAreas = () => {
+    let high = false;
+    try { high = LT.progress.stageRank() >= 3; } catch (e) { high = false; }
+    return high ? LT.areas.slice().sort((a, b) => (b.grade || 0) - (a.grade || 0)) : LT.areas;
+  };
   /** Vorhandene Spiele eines Bereichs in Anzeige-Reihenfolge. */
   LT.gamesOfArea = function (areaId) {
     const a = LT.areaById(areaId);

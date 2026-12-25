@@ -1,0 +1,37 @@
+/* ==========================================================================
+   Größen-Markt 5 (js/games/gym/m5-groessen*.js): nur die Tabelle zum Ausfüllen (Aufgabentyp „gm5-tabelle“).
+   Alles andere kommt aus css/gym.css. Die Felder sind die des Zahlenfelds (.gy-field), sie stehen in den Zellen.
+   Touch zuerst: Ziele ≥ 44 px, kein Hover, keine Dauer-Animation.
+   ========================================================================== */
+.gm5-tabwrap { width: 100%; }
+table.gm5-tab {
+  width: 100%; table-layout: fixed; border-collapse: separate; border-spacing: 4px; border-radius: 16px; background: var(--card, #fff); color: var(--ink, #2b2d42);
+  box-shadow: var(--shadow-press, 0 2px 0 rgba(43, 45, 66, 0.14)); font-variant-numeric: tabular-nums;
+}
+.gm5-tab th { padding: 4px 2px; font-size: 0.95rem; line-height: 1.2; color: var(--ink-soft, #5c6080); overflow-wrap: anywhere; -webkit-hyphens: auto; hyphens: auto; }
+.gm5-tab td { padding: 4px 2px; border: 2px solid var(--line, #e4e7f2); border-radius: 12px; font-size: 1.2rem; font-weight: 800; text-align: center; overflow-wrap: anywhere; }
+.gm5-tab td.gm5-cell { height: 52px; padding: 0; border: 0; }
+.gm5-cell .gy-field { width: 100%; height: 100%; min-height: 52px; padding: 2px; border-radius: 12px; }
+.gm5-cell .gy-field-label { display: none; } /* Spalte und Zeile stehen in der Tabelle; das Feld behält seinen Namen für Vorlese-Hilfen (aria-label) */
+.gm5-cell .gy-field-row { gap: 2px; font-size: 1.2rem; }
+.gm5-tab.is-solution .gm5-cell .gy-field { border-color: var(--ok, #22b26b); background: #e3f7ec; }
+
+/* Querformat: wie beim Zahlenfeld steht es rechts neben Frage und Tabelle */
+@media (orientation: landscape) and (max-height: 820px) {
+  .gy-wrap.is-gm5-tabelle { grid-template-columns: minmax(0, 1fr) minmax(min(212px, 48%), min(330px, 48%)); grid-template-areas: 'head head' 'main side'; gap: 8px 18px; align-items: start; }
+  .gy-wrap.is-gm5-tabelle > .gy-main, .gy-wrap.is-gm5-tabelle > .gy-side { width: 100%; }
+}
+@media (orientation: landscape) and (max-height: 500px) {
+  .gy-wrap.is-gm5-tabelle { grid-template-areas: 'head side' 'main side'; grid-template-rows: auto 1fr; }
+  .gy-wrap.is-gm5-tabelle .gy-q { font-size: 1rem; line-height: 1.3; padding: 6px 10px; } /* damit die Tabelle mit ins Bild passt */
+  table.gm5-tab { border-spacing: 3px; }
+  .gm5-tab th { font-size: 0.8rem; padding: 2px; }
+  .gm5-tab td { padding: 2px; font-size: 1.05rem; }
+  .gm5-tab td.gm5-cell { height: 44px; padding: 0; }
+  .gm5-cell .gy-field { min-height: 44px; }
+  .gm5-cell .gy-field-row { font-size: 1.05rem; }
+}
+@media (orientation: portrait) and (max-height: 720px) {
+  .gm5-tab td.gm5-cell { height: 46px; }
+  .gm5-cell .gy-field { min-height: 46px; }
+}

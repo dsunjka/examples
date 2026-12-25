@@ -193,7 +193,7 @@
     const have = S.cards.count(), total = S.cards.total();
     const sum = el('div.k4s-sum',
       el('span', U.emoji('🃏'), ` ${have} / ${total} Karten`),
-      el('span', U.emoji('🏅'), ` ${S.badges.count()} / ${S.badges.list.length} Abzeichen`),
+      el('span', U.emoji('🏅'), ` ${S.badges.count()} / ${S.badges.shown().length} Abzeichen`),
       el('span', U.emoji('✨'), ` ${S.shine.balance()} Glanzpunkte`));
     content.appendChild(sum);
 
@@ -237,7 +237,7 @@
     } else if (view.tab === 'abzeichen') {
       content.appendChild(el('p.k4s-sub', 'Abzeichen bleiben für immer. Zu jedem neuen Abzeichen gibt es ein Kartenpaket.'));
       const grid = el('div.k4s-badges', { 'data-test': 'k4s-badges' });
-      S.badges.list.forEach((b) => grid.appendChild(badgeTile(b)));
+      S.badges.shown().forEach((b) => grid.appendChild(badgeTile(b)));
       content.appendChild(grid);
     } else {
       content.appendChild(el('h3.k4s-h', 'Du gegen dich'));
@@ -429,7 +429,7 @@
     const st = S.play.status();
     body.appendChild(el('div.p-kpis',
       h.kpi(`${S.cards.count()}/${S.cards.total()}`, 'Karten im Forscher-Album'),
-      h.kpi(`${S.badges.count()}/${S.badges.list.length}`, 'Abzeichen'),
+      h.kpi(`${S.badges.count()}/${S.badges.shown().length}`, 'Abzeichen'),
       h.kpi(t ? `${t.doneCount}/3` : '–', 'Tagesmissionen heute'),
       h.kpi(String(sk.cur), 'Lernstreifen (Tage)'),
       h.kpi(String(S.cnt('lr')), upper ? 'Lernrunden' : 'Lernrunden Klasse 4'),
@@ -489,9 +489,9 @@
     body.appendChild(mc);
 
     // Abzeichen
-    const bc = el('div.p-card', el('h3', `Abzeichen (${S.badges.count()} von ${S.badges.list.length})`));
+    const bc = el('div.p-card', el('h3', `Abzeichen (${S.badges.count()} von ${S.badges.shown().length})`));
     const ul = el('ul.k4s-plist');
-    S.badges.list.forEach((b) => {
+    S.badges.shown().forEach((b) => {
       const d = S.badges.earned()[b.id];
       ul.appendChild(el('li' + (S.badges.has(b.id) ? '.is-on' : ''), `${b.icon} `, el('b', b.title), ` – ${b.desc}${fmtDate(d) ? ' Geschafft am ' + fmtDate(d) + '.' : S.badges.has(b.id) ? ' Geschafft.' : ''}`));
     });

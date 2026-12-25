@@ -2,7 +2,7 @@
    LT.stages – die Lernstufen: Rang, Jahrgang, Vergleiche und Speicherform.
 
    Stufen (aufsteigend): vorschule, klasse1, klasse4, klasse5, klasse6, klasse7.
-   Wählbar in der Oberfläche sind zurzeit nur die ersten drei (SELECTABLE); Klasse 5 bis 7 kennt die App schon (Filter,
+   Wählbar in der Oberfläche sind die ersten vier (SELECTABLE, bis Klasse 5); Klasse 6 und 7 kennt die App schon (Filter,
    Freischaltung, Zusammenführen zweier Geräte), damit ein Gerät einen solchen Stand lesen kann, bevor er angeboten wird.
 
    Speicherform in profile.settings (wichtig für Geräte mit älterem App-Stand):
@@ -33,7 +33,7 @@
     IDS,
     LABEL,
     /** In der Oberfläche wählbare Stufen. */
-    SELECTABLE: ['vorschule', 'klasse1', 'klasse4'],
+    SELECTABLE: ['vorschule', 'klasse1', 'klasse4', 'klasse5'],
     known,
     /** Rang 0 bis 5; unbekannte Werte zählen als Vorschule. */
     rank: (stage) => (known(stage) ? RANK[stage] : 0),
