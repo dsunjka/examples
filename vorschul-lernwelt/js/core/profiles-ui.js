@@ -22,7 +22,7 @@
 
   /* ---------------- „Wer spielt?“ und Anlage-Formular ---------------- */
   const sigOfList = () => JSON.stringify(Pr.shown().map((e) => [e.id, e.avatar, Pr.shownName(e)]));
-  const STAGE_LABEL = { vorschule: 'Vorschule', klasse1: 'Klasse 1', klasse4: 'Klasse 4' };
+  const STAGE_LABEL = LT.stages.LABEL;
   /** „Vorschule, Pause nach 15 Min., Tageslimit 30 Min.“ – die Startvoreinstellungen zu einem Alter in Worten. */
   UI.presetText = function (age) {
     const p = Pr.presetFor(age);
@@ -427,7 +427,8 @@
       } } }, U.emoji(e.avatar));
       const ageSel = el('select.kid-age', { 'aria-label': 'Alter von ' + Pr.label(e), 'data-kid-age': e.id });
       if (!e.age) ageSel.appendChild(el('option', { value: '', selected: true }, 'Alter?'));
-      Pr.AGES.forEach((n) => ageSel.appendChild(el('option', { value: String(n), selected: e.age === n }, n + ' Jahre')));
+      // ein schon gespeichertes höheres Alter (13, 14: von einem neueren Gerät) wird angezeigt, sonst stünde dort ein falsches
+      Pr.AGES.concat(e.age > Pr.AGE_MAX ? [e.age] : []).forEach((n) => ageSel.appendChild(el('option', { value: String(n), selected: e.age === n }, n + ' Jahre')));
       ageSel.addEventListener('change', () => {
         if (!ageSel.value) return;
         Pr.setAge(e.id, Number(ageSel.value));

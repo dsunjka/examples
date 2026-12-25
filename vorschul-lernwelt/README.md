@@ -1057,6 +1057,20 @@ Sechs Fertigkeiten (Schlüssel `en…`, je 8 Stufen): 🔤 `enwort` Wörter (Bil
 - **Schrift im Test:** Die Eigenschaftstests (`tests/lib/lesetreppe-props.js`) rufen den Kern für die Schrift-Automatik ausdrücklich mit `schriftEinst: 'auto'` (`K`; `KG` ist der Kern mit seiner Vorgabe). Der Block „Aufstieg nach Können“ (`aufstiegEigenschaften`: Belege, Aufstiegsregel gegen eine unabhängige Nachrechnung, Simulation, neue Buchstaben, Prüfaufgaben, Abwechslung, Stand für Eltern) läuft mit `props.run({ nurAufstieg: true, kern })` auch gegen veränderte Fassungen des Kerns (Gegenprobe); der Block „Nur Großbuchstaben“ prüft den unveränderten Kern (alle Aufgabenarten der Stufen 1 bis 4b, viele Seeds: nie `a`–`z`, `ä`, `ö`, `ü`, `ß`; Pläne, Tandem, Aufstieg ohne Kleinform, Simulation, Check-Teil (a), Clip-Schlüssel) und mit `props.run({ nurGross: true, kern })` auch gegen veränderte Fassungen des Kerns (Gegenprobe). Die Spieltests schalten für das alte Verhalten mit `LT.progress.setSetting('lesenSchrift', 'auto')` um (und heben dafür die Vorgabe der Lernstufe `LT.schrift.nurGross` auf) und prüfen im DOM (`.lt-bst`, `.lt-v-text`, `.lt-wort`, `.lt-satz-gross`, `.lt-lk-text`, Beschriftungen „Buchstabe …“), dass in der Kinderansicht kein Kleinbuchstabe steht. Bewusste Ausnahmen: feste Anweisungen („Lies laut!“), Hinweise für Erwachsene und Untertitel gesprochener Sätze (nur auf Wunsch der Eltern sichtbar).
 - **Tests:** `node tests/lint-lesetreppe.js`; Suiten und Jobs: `data` (`lesetreppe-lint`, `lesetreppe-daten`, `laut-daten`), `unit` (`lesen-kern`, `laut-unit`), `storage` (`lesen-speichern`: Zusammenführen als Eigenschaftstest, mehrere Geräte, Kürzen auf 60 Tage und `wertTage`, Karteikasten-Erweiterung, Export/Import, zwei und drei Tabs), `games` (`lesetreppe-logik`, `lesetreppe-spielen`: jede Stufe 1 bis 4b durchgespielt, Anti-Raten, Hilfe-Leiter, Tagesgrenze, Treppenbild; `lesetreppe-tandem-logik`, `-tandem`, `-check`, `-karten`), `layout` (`lesetreppe-layout0` … `6` und `lesetreppe-tandem-layout0` … `6`: sieben Größen von 375×667 bis 1180×820 und 844×390; `lesen-eltern`, `lesen-layout`, `hoerprobe-ablauf`, `hoerprobe-layout`). Bilder zum Ansehen: Umgebungsvariable `LESETREPPE_SHOTS=<Ordner>` in den Layout-Jobs.
 
+## 🎓 Klasse 5 bis 7 – bisher nur das Grundgerüst (`js/core/stages.js`, Konzept `docs/gymnasium/KONZEPT.md`)
+
+Die App kennt die Lernstufen `klasse5`, `klasse6` und `klasse7` (Rang 3 bis 5), **bietet sie aber noch nicht an**: Im Elternbereich und beim Anlegen
+(Alter 3 bis 12) bleibt es bei Vorschule, Klasse 1 und Klasse 4, und es gibt noch keine Inhalte für diese Jahrgänge. Kommt ein solcher Stand von einem
+neueren Gerät (Konto, Sicherungsdatei), verhält sich die App wie für Klasse 4; die Stufe steht dann als zusätzlicher Eintrag in der Auswahl und bleibt
+erhalten, bis Eltern eine andere wählen. Sobald ein Jahrgang eigene Spiele hat, sieht das Kind diese sowie die Tüftler-Insel und die Malwerkstatt.
+
+- **Gespeichert** wird `settings.stage = 'klasse4'` plus `settings.jahrgang = 'klasse5' | 'klasse6' | 'klasse7'` (immer über `LT.progress.setSetting('stage', …)`
+  schreiben und über `LT.progress.stage()` / `stageRank()` lesen, nie `settings.stage` direkt vergleichen).
+- **Geräte mit älterem App-Stand** (mit Klasse 4) zeigen für ein solches Kind die Klasse-4-Welt und behalten `jahrgang` beim Speichern und Zusammenführen.
+  Grenzen: Dort lässt sich „zurück zu Klasse 4“ nicht ausdrücken (der Jahrgang bleibt; Klasse 1 oder Vorschule wirken, wählt man dort danach wieder Klasse 4, gilt der gespeicherte Jahrgang erneut); beim Jahrgang steht dort „Klasse 4“;
+  und eine App aus der Zeit vor Klasse 4 kennt die Stufe gar nicht und zeigt die Kita-Ansicht.
+- **Tests:** Jobs `stufen-daten` (Suite `data`), `stufen` (`unit`) und `stufen-speichern` (`storage`), alle in `tests/suites/stufen.js`.
+
 ## Technik
 
 Reines HTML/CSS/JavaScript ohne Build-Schritt und ohne externe Abhängigkeiten.

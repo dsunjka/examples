@@ -112,8 +112,11 @@
     Object.keys(GRANT_WITH).forEach((g) => { if (LT.games[g] && out.has(GRANT_WITH[g])) out.add(g); });
     Object.keys(GRANT_CHAPTER).forEach((g) => { if (LT.games[g] && r && r.chapterDone && r.chapterDone(GRANT_CHAPTER[g])) out.add(g); });
     if (rank() >= 1) allGames().forEach((id) => { if (isKita(areaOf(id))) out.add(id); });
-    // U8: Klasse 4 – alle Spiele der K4-Bereiche (grade:4) sind frei
-    if (rank() >= 2) allGames().forEach((id) => { if (gradeOf(id) === 4) out.add(id); });
+    // U8: ab Klasse 4 sind alle Spiele von Klasse 4 bis zum eigenen Jahrgang frei
+    if (rank() >= 2) {
+      const own = LT.stages.grade(P().stage());
+      allGames().forEach((id) => { if (gradeOf(id) >= 4 && gradeOf(id) <= own) out.add(id); });
+    }
     return out;
   }
 

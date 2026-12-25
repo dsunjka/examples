@@ -464,12 +464,20 @@
   ];
   const skillTitle = (k) => { const i = K.skillInfo ? K.skillInfo(k) : null; return i ? i.title : String(k); };
   const skillIcon = (k) => { const i = K.skillInfo ? K.skillInfo(k) : null; return i ? i.icon : '📘'; };
-  const skillKeys = () => (K.learnSkillIds ? K.learnSkillIds() : K.dojo && K.dojo.ids ? K.dojo.ids.slice() : Object.keys(peek().skills || {}));
-  /** Anzahl heute fälliger Wiederholungsaufgaben (alle Fertigkeiten). */
+  /** Gehört die Fertigkeit zu einem Spiel, das in dieser Lernstufe ausgeblendet ist? (ab Klasse 5, sobald der Jahrgang eigene Spiele hat)
+      Unter Klasse 4 wird nicht gefiltert: dort laufen keine Missionen, ein alter Klasse-4-Lernstand zählt wie bisher. */
+  const hiddenSkill = (k) => {
+    if (!S.active()) return false;
+    const m = K.skillMeta && K.skillMeta[k];
+    const game = m ? m.game : K.dojo && K.dojo.ids && K.dojo.ids.indexOf(k) >= 0 ? 'kopfrechen-dojo' : null;
+    return !!(game && LT.games && LT.games[game] && LT.gameShown && !LT.gameShown(game));
+  };
+  const skillKeys = () => (K.learnSkillIds ? K.learnSkillIds() : K.dojo && K.dojo.ids ? K.dojo.ids.slice() : Object.keys(peek().skills || {})).filter((k) => !hiddenSkill(k));
+  /** Anzahl heute fälliger Wiederholungsaufgaben (alle Fertigkeiten sichtbarer Spiele). */
   ms.dueCount = function (now = Date.now()) {
     const s = peek().skills;
     if (!isObj(s)) return 0;
-    return Object.keys(s).reduce((n, k) => { const r = s[k]; return n + (isObj(r) && Array.isArray(r.rep) && r.rep.length && num(r.due) <= now ? r.rep.length : 0); }, 0);
+    return Object.keys(s).reduce((n, k) => { const r = s[k]; return n + (!hiddenSkill(k) && isObj(r) && Array.isArray(r.rep) && r.rep.length && num(r.due) <= now ? r.rep.length : 0); }, 0);
   };
   /** Schwächste Fertigkeit: niedrigste Stufe unter den schon geübten (≥ 3 Aufgaben), bei Gleichstand die mit der geringeren Trefferquote; ohne Daten Auswahl nach Datum + Kind. */
   ms.weakest = function (day = today(), key = pkey()) {
@@ -477,7 +485,7 @@
     if (!keys.length) return null;
     const s = peek().skills || {};
     const played = keys.filter((k) => isObj(s[k]) && num(s[k].n) >= 3);
-    if (!played.length) { const dj = K.dojo && K.dojo.ids ? K.dojo.ids : keys; return dj[Math.floor(S.rng(key + '|' + day + '|b')() * dj.length)]; } // ohne Daten: eine Fertigkeit des Dojos
+    if (!played.length) { const own = K.dojo && K.dojo.ids ? K.dojo.ids.filter((k) => keys.indexOf(k) >= 0) : []; const dj = own.length ? own : keys; return dj[Math.floor(S.rng(key + '|' + day + '|b')() * dj.length)]; } // ohne Daten: eine Fertigkeit des Dojos
     const lv = (k) => Math.round(num(s[k].lv)) || 1;
     const rate = (k) => (num(s[k].n) ? num(s[k].ok) / num(s[k].n) : 1);
     played.sort((a, b) => lv(a) - lv(b) || rate(a) - rate(b) || (a < b ? -1 : 1));
@@ -507,6 +515,22 @@
       default: { const p = POOL_C.find((x) => x.t === def.t); return p ? { icon: p.icon, title: p.title, desc: p.desc.replace(/\d+/, String(def.n)) } : { icon: '✏️', title: 'Üben', desc: `Löse ${def.n} Aufgaben.` }; }
     }
   };
+  /** Stufenwechsel am selben Tag: offene Missionen, die nur noch mit ausgeblendeten Spielen erfüllbar wären, neu bestimmen (der Fortschritt bleibt). */
+  function replaceHidden(day, d) {
+    const open = (i, slot) => d.defs[i] && !(num(d.ok && d.ok[slot]) > 0);
+    const s = peek().skills || {};
+    const rev = open(0, 'a') && d.defs[0].t === 'rev' && Object.keys(s).some((k) => hiddenSkill(k) && isObj(s[k]) && Array.isArray(s[k].rep) && s[k].rep.length)
+      && ms.dueCount() < d.defs[0].n - num(d.p && d.p.a);
+    const skill = open(1, 'b') && d.defs[1].t === 'skill' && hiddenSkill(d.defs[1].k);
+    if (!rev && !skill) return false;
+    const fresh = ms.define(day);
+    const defs = d.defs.slice();
+    if (rev) defs[0] = fresh[0];
+    if (skill) defs[1] = fresh[1];
+    if (JSON.stringify(defs) === JSON.stringify(d.defs)) return false;
+    d.defs = defs;
+    return true;
+  }
   /** Tag der Missionen anlegen, wenn nötig. */
   ms.ensure = function (day = today()) {
     if (!S.active()) return null;
@@ -517,7 +541,7 @@
       const ks = Object.keys(all).sort();
       while (ks.length > S.CFG.KEEP_MISSION_DAYS) delete all[ks.shift()];
       save();
-    }
+    } else if (replaceHidden(day, d)) save();
     if (settleAll(day, d)) save(); // zwei Geräte haben je einen Teil erfüllt und wurden zusammengeführt: das Tagespaket gehört trotzdem dem Kind
     return d;
   };

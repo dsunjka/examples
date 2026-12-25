@@ -817,13 +817,14 @@
   A.schoolUnlocked = schoolUnlocked;
   /** Hat das Kind in dieser Insel schon gespielt? (Elternbereich zeigt Gespieltes auch für ausgeblendete Inseln) */
   const playedIn = (a) => LT.gamesOfArea(a.id).some((g) => (P.profile.games[g.id] || {}).rounds > 0);
-  /** Inseln gruppiert: Kita-Inseln, „Klasse 1“ und „Klasse 3/4“ (für den Elternbereich). Ausgeblendete Inseln nur, wenn schon gespielt. */
+  /** Inseln gruppiert: Kita-Inseln, „Klasse 1“, „Klasse 3/4“ und je eine Gruppe für Klasse 5 bis 7 (für den Elternbereich). Ausgeblendete Inseln nur, wenn schon gespielt. */
   function areaGroups() {
     const rel = (a) => LT.areaShown(a.id) || playedIn(a);
     return [
       { title: null, areas: LT.areas.filter((a) => !isSchool(a) && rel(a)) },
-      { title: '🎒 Klasse 1', areas: LT.areas.filter((a) => a.grade === 1 && rel(a)) },
-      { title: '🎓 Klasse 3/4', areas: LT.areas.filter((a) => a.grade >= 2 && rel(a)) },
+      { title: '🎒 Klasse 1', grade: 1, areas: LT.areas.filter((a) => a.grade === 1 && rel(a)) },
+      { title: '🎓 Klasse 3/4', grade: 4, areas: LT.areas.filter((a) => a.grade >= 2 && a.grade <= 4 && rel(a)) },
+      ...[5, 6, 7].map((n) => ({ title: `🎓 Klasse ${n}`, grade: n, areas: LT.areas.filter((a) => a.grade === n && rel(a)) })),
     ].filter((g) => g.areas.some((a) => LT.gamesOfArea(a.id).length));
   }
 
@@ -1508,7 +1509,7 @@
       ['overview', '📊 Überblick'],
       ['progress', '📈 Lernstand'],
       ['lesen', '📖 Lesen lernen'],
-      ...(k4Tab() ? [['klasse4', '🎒 Klasse 3/4']] : []),
+      ...(k4Tab() ? [['klasse4', P.stageRank() >= 3 ? `🎒 ${LT.stages.LABEL[P.stage()]}` : '🎒 Klasse 3/4']] : []),
       ['settings', '⚙️ Einstellungen'],
       ['didactics', '🎓 Pädagogik'],
       ['help', '❓ Hilfe'],
@@ -1523,7 +1524,7 @@
     ({ overview: renderOverview, progress: renderProgress, lesen: renderLesen, klasse4: renderKlasse4, settings: renderSettings, didactics: renderDidactics, help: renderHelp })[tab](body);
   };
 
-  /** Tab „Klasse 3/4“: nur für Kinder der Lernstufe Klasse 4 – oder mit schon gesammelten Karten, Abzeichen und Zeiten (nach einem Zurückstellen). */
+  /** Tab „Klasse 3/4“ (ab Klasse 5 nach dem Jahrgang benannt): nur für Kinder ab der Lernstufe Klasse 4 – oder mit schon gesammelten Karten, Abzeichen und Zeiten (nach einem Zurückstellen). */
   function k4Tab() {
     if (!LT.k4s || !LT.k4s.ui) return false;
     if (P.stageRank() >= 2) return true;
@@ -1691,7 +1692,7 @@
 
   function renderProgress(body) {
     body.appendChild(el('p.p-muted', 'Die Stufe passt sich automatisch an (≥ 80 % auf Anhieb → höher, < 50 % → leichter). Sie können sie hier auch selbst festlegen.'));
-    if (P.stageRank() >= 2) body.appendChild(el('p.p-muted', 'Klasse 4: Im Kopfrechen-Dojo passt sich die Schwierigkeit je Fertigkeit von selbst an (drei richtige Aufgaben in Folge → höher, in den ersten Aufgaben sogar zwei Stufen; zwei falsche in Folge → leichter). Fehlaufgaben kommen am nächsten Tag wieder. Die Spielstufe ist der Durchschnitt der Fertigkeiten.'));
+    if (P.stageRank() >= 2 && LT.gameShown('kopfrechen-dojo')) body.appendChild(el('p.p-muted', (P.stageRank() >= 3 ? LT.stages.LABEL[P.stage()] : 'Klasse 4') + ': Im Kopfrechen-Dojo passt sich die Schwierigkeit je Fertigkeit von selbst an (drei richtige Aufgaben in Folge → höher, in den ersten Aufgaben sogar zwei Stufen; zwei falsche in Folge → leichter). Fehlaufgaben kommen am nächsten Tag wieder. Die Spielstufe ist der Durchschnitt der Fertigkeiten.'));
     body.appendChild(
       el('details.p-card.p-details',
         el('summary', 'So passt sich die Lernwelt an Ihr Kind an'),
@@ -1718,7 +1719,9 @@
     areaGroups().forEach((grp) => {
     if (grp.title) {
       body.appendChild(el('h2.p-group-head', grp.title));
-      body.appendChild(el('p.p-muted', 'Schulstoff der ersten Klasse (Brücke von der Vorschule bis zum Ende von Klasse 1): Rechenschule, Leseschule, Sachkunde-Schule und Flos Kino mit Erklärfilmen.'));
+      body.appendChild(el('p.p-muted', grp.grade >= 5
+        ? `Schulstoff der Klasse ${grp.grade} (Gymnasium).`
+        : 'Schulstoff der ersten Klasse (Brücke von der Vorschule bis zum Ende von Klasse 1): Rechenschule, Leseschule, Sachkunde-Schule und Flos Kino mit Erklärfilmen.'));
     }
     grp.areas.forEach((a) => {
       const gs = LT.gamesOfArea(a.id);
@@ -1798,14 +1801,18 @@
 
     const stage = el('div.p-card', el('h3', '🎒 Lernstufe'));
     const stageSel = el('select', { 'aria-label': 'Lernstufe' });
-    [['vorschule', 'Vorschule (Kita)'], ['klasse1', 'Klasse 1 (Schulkind)'], ['klasse4', 'Klasse 4 (Lesekind, 9–12 Jahre)']].forEach(([v, l]) => stageSel.appendChild(el('option', { value: v, selected: (s.stage || 'vorschule') === v }, l)));
+    const STAGE_OPTION = { vorschule: 'Vorschule (Kita)', klasse1: 'Klasse 1 (Schulkind)', klasse4: 'Klasse 4 (Lesekind, 9–12 Jahre)' };
+    const curStage = P.stage();
+    // Angeboten werden nur LT.stages.SELECTABLE; eine höhere Stufe (von einem neueren Gerät) steht als zusätzlicher Eintrag da, damit die Auswahl nichts Falsches zeigt
+    const offered = LT.stages.SELECTABLE.indexOf(curStage) >= 0 ? LT.stages.SELECTABLE : LT.stages.SELECTABLE.concat(curStage);
+    offered.forEach((v) => stageSel.appendChild(el('option', { value: v, selected: curStage === v }, STAGE_OPTION[v] || LT.stages.LABEL[v])));
     stageSel.addEventListener('change', () => {
-      const before = P.stageRank();
+      const before = P.stage();
       P.setSetting('stage', stageSel.value);
       P.save(true);
       LT.ui.toast('Lernstufe gespeichert');
-      // Die 3D-Welt baut ihre Inseln beim Start (Klasse 4 hat eigene Inseln): beim Wechsel von/zu Klasse 4 neu laden
-      if (world() && (before >= 2) !== (P.stageRank() >= 2)) { LT.store.flush(); setTimeout(() => location.reload(), LT.config.test ? 250 : 1200); return; }
+      // Die 3D-Welt baut ihre Inseln beim Start (ab Klasse 4 gibt es eigene Inseln): beim Wechsel von/zu Klasse 4 und höher neu laden
+      if (world() && before !== P.stage() && (P.stageRank(before) >= 2 || P.stageRank() >= 2)) { LT.store.flush(); setTimeout(() => location.reload(), LT.config.test ? 250 : 1200); return; }
       A.showParents('settings');
     });
     stage.appendChild(row('Lernstufe', stageSel));
@@ -1815,6 +1822,7 @@
       : 'noch nicht freigeschaltet.'));
     stage.appendChild(el('p.p-muted', '„Vorschule“ (Standard): Flos Reise startet mit Teil 1; die Kita-Inseln tauchen Schritt für Schritt auf, sobald Ihr Kind sie auf der Reise kennenlernt. Die Schul-Inseln (Rechenschule, Leseschule, Sachkunde-Schule, Flos Kino) kommen erst mit Teil 2. „Klasse 1“: Alle Spiele der Kita-Inseln sind sofort frei, Flos Reise Teil 2 „Schulabenteuer“ ist freigeschaltet und der Reise-Knopf öffnet direkt Teil 2; die Schul-Inseln erscheinen mit dem Kapitel „Erster Schultag“.' + (p1 ? '' : ' Sobald Ihr Kind Flos Reise Teil 1 geschafft hat, wird Teil 2 auch ohne diese Einstellung automatisch freigeschaltet.')));
     stage.appendChild(el('p.p-muted', '„Klasse 4“ (für Lesekinder, Alter 9 bis 12): Die Kita- und Klasse-1-Inseln, Flos Reise und kleine Kinder-Hilfen (Vormachen, Wort-Einführung, Zwei-Tipp-Vorschau) sind ausgeblendet. Es erscheinen die Klasse-4-Inseln (Mathe-Arena …) und die Malwerkstatt; alle Aufgaben stehen als Text auf dem Schirm, Vorlesen geschieht nur auf Tipp, und die Schwierigkeit passt sich Fertigkeit für Fertigkeit automatisch dem Können Ihres Kindes an. Bei einem vorhandenen Kind: Knopf „Auf Lesekind-Einstellungen umstellen“ in der Karte „Lesen und Vorlesen“.'));
+    if (LT.stages.SELECTABLE.indexOf(curStage) < 0) stage.appendChild(el('p.p-muted', `„${LT.stages.LABEL[curStage]}“ lässt sich in diesem App-Stand noch nicht auswählen; die Einstellung stammt von einem Gerät oder einer Sicherung mit neuerem Stand. Gibt es hier noch keine eigenen Inhalte für diese Klasse, sieht Ihr Kind die Klasse-4-Inseln. Wählen Sie eine andere Stufe, kann „${LT.stages.LABEL[curStage]}“ auf diesem Gerät nicht wieder eingestellt werden.`));
     body.appendChild(stage);
     body.appendChild(renderReaderCard(s));
 
@@ -1937,7 +1945,8 @@
     card.appendChild(row('Vorlesen', sel));
     card.appendChild(el('p.p-muted', '„Nur auf Tipp“ ist für Kinder, die selbst lesen: Aufgaben stehen immer als Text auf dem Schirm, Flo (Tipp auf den Fuchs) und der 🔊-Knopf lesen sie auf Wunsch vor, sonst bleibt es still und es gibt keine Sprechpausen. Texte ohne Aufnahme liest die Stimme des Geräts (auf iPad/iPhone nach dem ersten Tipp).'));
     const btn = el('button.p-btn.light.p-reader-btn', { type: 'button', on: { click: () => {
-      LT.ui.ask('Die Einstellungen' + kidOf() + ' auf „Lesekind“ umstellen? Lernstufe Klasse 4, Vorlesen nur auf Tipp, Text sichtbar, Vormachen, Wort-Einführung und Zwei-Tipp-Vorschau aus, Bewegungspause nach 30 Minuten und Tageslimit 45 Minuten. Der Spielstand (Sterne, Sticker, Stufen) bleibt unverändert.', { yes: 'Umstellen' }).then((ok) => {
+      const keeps = P.stageRank() >= 3 ? `${LT.stages.LABEL[P.stage()]} (bleibt)` : 'Klasse 4';
+      LT.ui.ask('Die Einstellungen' + kidOf() + ' auf „Lesekind“ umstellen? Lernstufe ' + keeps + ', Vorlesen nur auf Tipp, Text sichtbar, Vormachen, Wort-Einführung und Zwei-Tipp-Vorschau aus, Bewegungspause nach 30 Minuten und Tageslimit 45 Minuten. Der Spielstand (Sterne, Sticker, Stufen) bleibt unverändert.', { yes: 'Umstellen' }).then((ok) => {
         if (!ok) return;
         A.applyReaderPreset();
         LT.ui.toast('Auf Lesekind-Einstellungen umgestellt', 2600, { say: false });
@@ -1950,6 +1959,7 @@
   /** Preset des Lesekindes (Pr.READER_PRESET) auf das spielende Kind anwenden: still, ohne Sammelfeier; Spielstand bleibt. */
   A.applyReaderPreset = function () {
     const pre = LT.profiles ? LT.profiles.READER_PRESET() : { stage: 'klasse4', breakMinutes: 30, dailyLimit: 45, speechMode: 'tap', showText: true, demoFirst: false, wordIntro: false, previewTap: false };
+    if (P.stageRank() > P.stageRank(pre.stage)) delete pre.stage; // ein höherer Jahrgang (ab Klasse 5) bleibt
     P.batch(() => Object.keys(pre).forEach((k) => P.setSetting(k, pre[k])));
     if (LT.unlock && LT.unlock.settleSilently) LT.unlock.settleSilently(); // unlockVersion löschen und still neu rechnen: keine Feier
     P.save(true);

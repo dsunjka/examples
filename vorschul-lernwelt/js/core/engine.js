@@ -11,8 +11,8 @@
      icon: '🍎',                 // Emoji für die Spielkarte
      levels: 4,                  // Anzahl Schwierigkeitsstufen (1..n)
      rounds: 5,                  // Aufgaben pro Runde (nur type 'tasks', Standard 5)
-     grade: 4,                   // (optional) Klassenstufe; sonst die der Insel (areas.js). Klasse 4: Insel mathe4/deutsch4/sach4 (LT.areaDefs)
-     stages: ['klasse4'],        // (optional) Lernstufen, in denen das Spiel sichtbar ist (sonst wie die Insel; LT.gameShown)
+     grade: 4,                   // (optional) Klassenstufe; sonst die der Insel (areas.js). Klasse 4: Insel mathe4/deutsch4/sach4 (LT.areaDefs); ab Klasse 4 frei bis zum eigenen Jahrgang (unlock.js)
+     stages: ['klasse4'],        // (optional) Lernstufen, in denen das Spiel sichtbar ist (sonst wie die Insel; LT.gameShown; Stufennamen und Vergleiche: js/core/stages.js)
      itemMax: 500,               // (optional) Obergrenze der gemerkten Lerninhalte (ctx.item/track), Standard 200, höchstens 500
      adaptive: 'k4',             // (optional) eigene Stufensteuerung (LT.k4): die Runde ändert die Spiel-Stufe nicht selbst, das Spiel setzt sie
      type: 'tasks',              // 'tasks' (Standard) | 'single' | 'free'

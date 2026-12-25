@@ -10,7 +10,7 @@
 
   /** Bereichsfilter „stages“: Inseln (und einzelne Spiele über def.stages) mit stages: [...] sind nur in diesen Lernstufen sichtbar –
       ausgeblendet, nicht gesperrt. Ohne stages: in jeder Lernstufe sichtbar (z. B. die Malwerkstatt). Kita- und Klasse-1-Inseln gelten für
-      Vorschule und Klasse 1, die K4-Inseln nur für Klasse 4. */
+      Vorschule und Klasse 1, die K4-Inseln für Klasse 4 (ab Klasse 5 siehe contentStage). */
   const KITA = ['vorschule', 'klasse1'];
   const K4 = ['klasse4'];
 
@@ -198,22 +198,43 @@
       games: [],
     },
   };
-  /** Lernstufe des spielenden Kindes ('vorschule' | 'klasse1' | 'klasse4'). */
-  const stageNow = () => { try { const s = LT.progress.settings().stage; return s === 'klasse1' || s === 'klasse4' ? s : 'vorschule'; } catch (e) { return 'vorschule'; } };
+  /** Lernstufe des spielenden Kindes ('vorschule' | 'klasse1' | 'klasse4' | … | 'klasse7'). */
+  const stageNow = () => { try { return LT.progress.stage(); } catch (e) { return 'vorschule'; } };
   LT.stageNow = stageNow;
-  /** Gilt der Filter stages (Liste) für die Lernstufe? Ohne Liste: immer. */
-  const stageOk = (stages, stage) => !Array.isArray(stages) || !stages.length || stages.indexOf(stage || stageNow()) >= 0;
+  /** Ab Klasse 5 bleiben diese Bereiche mit ihren Klasse-4-Spielen zusätzlich zum Jahrgang sichtbar (Tüftler-Insel, Malwerkstatt). */
+  const CARRY = { tueftler: true, werkstatt: true };
+  /** Hat irgendein Spiel die Stufe in seinem Filter (def.stages, sonst die Insel)? */
+  const hasContent = (stage) => Object.keys(LT.games || {}).some((id) => {
+    const g = LT.games[id];
+    const list = Array.isArray(g.stages) && g.stages.length ? g.stages : (LT.areaById(g.area) || {}).stages;
+    return Array.isArray(list) && list.indexOf(stage) >= 0;
+  });
+  /** Stufe, nach der gefiltert wird: die des Kindes. Gibt es für eine Stufe ab Klasse 5 noch kein eigenes Spiel, gilt die höchste darunter
+      mit Inhalt (mindestens Klasse 4) – so sieht ein Kind nie eine fast leere Karte. */
+  const contentStage = (stage) => {
+    let st = stage || stageNow();
+    while (LT.stages.atLeast(st, 'klasse5') && !hasContent(st)) st = LT.stages.below(st);
+    return st;
+  };
+  LT.contentStage = contentStage;
+  /** Gilt der Filter stages (Liste) für die Lernstufe im Bereich areaId? Ohne Liste: immer. */
+  const stageOk = (stages, stage, areaId) => {
+    if (!Array.isArray(stages) || !stages.length) return true;
+    const st = contentStage(stage);
+    if (stages.indexOf(st) >= 0) return true;
+    return !!CARRY[areaId] && LT.stages.atLeast(st, 'klasse5') && stages.indexOf('klasse4') >= 0;
+  };
   /** Ist die Insel für die Lernstufe sichtbar? (Flos Insel 'hub' immer) */
   LT.areaShown = function (areaId, stage) {
     if (areaId === 'hub') return true;
     const a = typeof areaId === 'object' ? areaId : LT.areaById(areaId);
-    return !!a && stageOk(a.stages, stage);
+    return !!a && stageOk(a.stages, stage, a.id);
   };
   /** Ist das Spiel für die Lernstufe sichtbar? (def.stages, sonst die Insel) */
   LT.gameShown = function (gameId, stage) {
     const g = typeof gameId === 'object' ? gameId : LT.games[gameId];
     if (!g) return false;
-    if (Array.isArray(g.stages) && g.stages.length) return stageOk(g.stages, stage);
+    if (Array.isArray(g.stages) && g.stages.length) return stageOk(g.stages, stage, g.area);
     return LT.areaShown(g.area, stage);
   };
 
@@ -256,7 +277,7 @@
   LT.stickerById = (id) => LT.stickers.find((s) => s.id === id) || LT.stickersK4.find((s) => s.id === id) || null;
 
   /* --------------------------------------------------------------------
-     Klasse 4: drei zusätzliche Sticker-Themen (je GENAU 8, keine Marken oder Lizenzfiguren). Sie gelten nur für die Lernstufe klasse4:
+     Klasse 4: drei zusätzliche Sticker-Themen (je GENAU 8, keine Marken oder Lizenzfiguren). Sie gelten erst ab der Lernstufe klasse4:
      LT.stickers (die 56 Sticker der Vorschule/Klasse 1) bleibt in Katalog und Reihenfolge unverändert. Für klasse4 gilt
      LT.stickersFor('klasse4'): zuerst die neuen Themen (reihum), danach die alten 56 (ein Kind der Stufe darf sie weiter sammeln).
      Das Tempo bestimmt LT.progress (Sterne je Sticker, siehe progress.js: P.starsPerSticker).
@@ -274,8 +295,8 @@
       LT.stickersK4.push({ id: `${t.id}-${i}`, e, name, theme: t.id });
     });
   }
-  /** Gilt die Lernstufe als Klasse 4 (Rang ≥ 2)? Ohne Angabe die des spielenden Kindes. */
-  const isK4 = (stage) => (stage === undefined ? (LT.progress && LT.progress.profile ? LT.progress.stageRank() >= 2 : false) : stage === 'klasse4');
+  /** Gilt die Lernstufe als Klasse 4 oder höher (Rang ≥ 2)? Ohne Angabe die des spielenden Kindes. */
+  const isK4 = (stage) => (stage === undefined ? (LT.progress && LT.progress.profile ? LT.progress.stageRank() >= 2 : false) : LT.stages.atLeast(stage, 'klasse4'));
   /** Sticker-Katalog in Freischalt-Reihenfolge für die Lernstufe: klasse4 = neue Themen, dann die 56 alten; sonst unverändert die 56. */
   LT.stickersFor = (stage) => (isK4(stage) ? LT.stickersK4.concat(LT.stickers) : LT.stickers);
   /** Themen (Albumseiten) für die Lernstufe: klasse4 = neue Themen zuerst, dann die alten sieben. */
