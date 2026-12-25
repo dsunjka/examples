@@ -114,8 +114,9 @@
       'R:.5 C4:.5 E4:.5 A4:.5 B4',
       'R:.5 E4:.5 C5:.5 B4:.5 A4:2'] }
   ].concat((window.TW_SONGS || []).map(s => Object.assign({ kind: 'song' }, s))); // js/songs.js
-  const CATS = [['klassik', 'Klassik'], ['action', 'Spannung und Action'], ['jazz', 'Jazz und Blues'], ['welt', 'Aus aller Welt'], ['volk', 'Volkslieder'], ['fest', 'Feste und Weihnachten']];
-  PIECES.forEach(p => {
+  const CATS = [['pop', 'Pop, Rock und Dance'], ['hits', 'Melodien aus Pop-Hits'], ['klassik', 'Klassik'], ['action', 'Spannung und Action'], ['jazz', 'Jazz und Blues'], ['welt', 'Aus aller Welt'], ['volk', 'Volkslieder'], ['fest', 'Feste und Weihnachten']];
+  /* Rechnet aus den Notenzeilen alles aus, was Bühne, Notenzeile und Wertung brauchen. */
+  function complete(p) {
     p.lines = p.lines.map(parse);
     p.pickup = p.pickup || 0;
     p.len = p.lines.reduce((at, l) => { l.start = at; return at + l.len; }, 0);
@@ -125,7 +126,9 @@
     p.count = ms.length;
     p.small = p.max <= 72 && !ms.some(isBlack); // geht auf einem Klavier mit 8 weißen Tasten
     p.fingers = p.max <= 67; // Fünf-Finger-Lage auf C
-  });
+    return p;
+  }
+  PIECES.forEach(complete);
 
-  window.TW = { LO, HI, isBlack, nameOf, freqOf, PIECES, CATS };
+  window.TW = { LO, HI, isBlack, nameOf, freqOf, PIECES, CATS, complete };
 })();

@@ -6,7 +6,7 @@
   let ctx = null, out = null, wet = null, micOn = false, silence = null, busyUntil = 0, meter = null;
   const cache = {}, urls = {};
   // 'web': Web Audio, geringste Verzögerung. 'media': Audio-Elemente, laufen wie Musik oder Video.
-  let route = 'web', pool = [], turn = 0, lastError = '';
+  let route = 'web', pool = [], turn = 0, lastError = '', bandTag = null, bandUrl = '';
 
   function session(mic) {
     micOn = !!mic;
@@ -30,6 +30,8 @@
       // Elemente bei einer Berührung einmal starten, danach dürfen sie jederzeit spielen
       const quiet = wav(new Float32Array(2205), 22050);
       for (let i = 0; i < 6; i++) { const e = new Audio(quiet); e.preload = 'auto'; tryPlay(e); pool.push(e); }
+      bandTag = new Audio(quiet);
+      tryPlay(bandTag);
     }
     if (!ios || micOn) { if (silence) silence.pause(); return; }
     if (!silence) { silence = new Audio(wav(new Float32Array(22050), 22050)); silence.loop = true; }
@@ -162,6 +164,28 @@
     markBusy(170);
   }
 
+  /* Fertige Tonspur (Band) zum Zeitpunkt when (performance.now) starten. Liefert die Stopp-Funktion. */
+  function track(t, when) {
+    if (route === 'media') {
+      keepAwake();
+      if (bandUrl) URL.revokeObjectURL(bandUrl);
+      bandUrl = wav(t.d.map(x => x * 0.73), t.sr); // eingerechnet, weil iOS die Lautstärke von Elementen nicht regeln lässt
+      bandTag.src = bandUrl;
+      bandTag.load();
+      const timer = setTimeout(() => tryPlay(bandTag), Math.max(0, when - performance.now()));
+      return () => { clearTimeout(timer); bandTag.pause(); };
+    }
+    if (!ac()) return () => {};
+    const buf = ctx.createBuffer(1, t.d.length, t.sr), s = ctx.createBufferSource(), g = ctx.createGain();
+    buf.getChannelData(0).set(t.d);
+    s.buffer = buf;
+    g.gain.value = 0.55;
+    s.connect(g); g.connect(out);
+    const wait = (when - performance.now()) / 1000;
+    s.start(ctx.currentTime + Math.max(0, wait), Math.max(0, -wait));
+    return () => { g.gain.setTargetAtTime(0, ctx.currentTime, 0.03); s.stop(ctx.currentTime + 0.2); };
+  }
+
   /* Für die Hörprobe: Was gibt die App gerade wirklich aus? */
   function level() {
     if (route === 'media') return pool.some(e => !e.paused && !e.ended && e.currentTime > 0) ? 0.3 : 0;
@@ -176,7 +200,7 @@
     'Stille Spur ' + (silence ? (silence.paused ? 'steht' : 'läuft') : 'keine'),
     'Fehler ' + (lastError || 'keiner'), navigator.userAgent].join(' | ');
 
-  TW.sound = { unlock() { ac(); keepAwake(); }, context: ac, session, note, prepare: m => { samples(m); }, click, level, report,
+  TW.sound = { unlock() { ac(); keepAwake(); }, context: ac, session, note, track, prepare: m => { samples(m); }, click, level, report,
     route(r) { if (r) { route = r; lastError = ''; } return route; },
     blocked: () => route === 'web' && !!ctx && ctx.state !== 'running',
     isBusy: () => performance.now() < busyUntil };

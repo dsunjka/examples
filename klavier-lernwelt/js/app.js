@@ -2,7 +2,7 @@
    Grundregel: Gelobt und gewertet wird nur, was die App wirklich geprüft hat. */
 (function () {
   'use strict';
-  const { LO, HI, isBlack, nameOf, PIECES, CATS, sound, ear, drawStaff } = window.TW;
+  const { LO, HI, isBlack, nameOf, PIECES, CATS, complete, band, sound, ear, drawStaff } = window.TW;
   const $ = id => document.getElementById(id);
   const el = (tag, cls, text) => {
     const e = document.createElement(tag);
@@ -13,7 +13,7 @@
 
   /* ---------- Speicher (nur dieser Browser) ---------- */
   const STORE = 'tastenwerk.v2';
-  const state = { mode: null, best: {}, tpl: null, pending: null, names: true, help: true, tempo: 0.75, view: 0, echo: 0, cat: 'alle', small: false };
+  const state = { mode: null, best: {}, tpl: null, pending: null, names: true, help: true, tempo: 0.75, view: 0, echo: 0, cat: 'alle', small: false, band: true, own: [] };
   try { Object.assign(state, JSON.parse(localStorage.getItem(STORE)) || {}); } catch (e) {}
   const save = () => { try { localStorage.setItem(STORE, JSON.stringify(state)); } catch (e) {} };
   ear.setTemplates(state.tpl && state.tpl.t);
@@ -131,7 +131,7 @@
   ear.on('level', v => { level = v; });
   setInterval(() => {
     const chip = $('chip');
-    const playing = !['start', 'home', 'setup', 'settings', 'sound'].includes(current);
+    const playing = !['start', 'home', 'setup', 'settings', 'sound', 'form'].includes(current);
     let cls = '', text = '';
     if (sound.blocked() && current !== 'start') { cls = 'off'; text = 'Tippen für Ton'; }
     else if (playing && state.mode === 'mic') {
@@ -261,8 +261,8 @@
       b.addEventListener('click', () => { fn(); save(); homeScroll = 0; home(); });
       return b;
     };
-    const songs = PIECES.filter(p => p.kind === 'song' && (!state.small || p.small)).sort((x, y) => x.level - y.level);
-    const cats = CATS.filter(([id]) => songs.some(p => p.cat === id));
+    const songs = PIECES.concat(state.own.map(ownPiece)).filter(p => p.kind === 'song' && (!state.small || p.small)).sort((x, y) => x.level - y.level);
+    const cats = CATS.filter(([id]) => songs.some(p => p.cat === id)).concat([['eigene', 'Eigene Songs']]);
     if (state.cat !== 'alle' && state.cat !== 'training' && !cats.some(([id]) => id === state.cat)) state.cat = 'alle';
     const bar = el('div', 'pills');
     [['alle', 'Alle ' + songs.length]].concat(cats, [['training', 'Training']]).forEach(([id, name]) => bar.appendChild(chip(name, state.cat === id, () => { state.cat = id; })));
@@ -273,8 +273,9 @@
     const pick = bar.querySelector('.on');
     bar.scrollLeft = pick.offsetLeft - bar.clientWidth / 2 + pick.offsetWidth / 2;
     const LEVEL = { 1: 'Leicht', 2: 'Mittel', 3: 'Schwer' };
-    const pieceRow = p => row(p.title, (p.kind === 'song' ? LEVEL[p.level] + ' · ' : '') + p.by + (canPlay(p) ? '' : ' · braucht mehr Tasten als eingelernt'), bestOf(p.id), () => piece(p), !canPlay(p));
-    cats.filter(([id]) => state.cat === 'alle' || state.cat === id).forEach(([id, name]) => group(name, songs.filter(p => p.cat === id).map(pieceRow)));
+    const pieceRow = p => row(p.title, (LEVEL[p.level] && p.kind === 'song' ? LEVEL[p.level] + ' · ' : '') + p.by + (canPlay(p) ? '' : ' · braucht mehr Tasten als eingelernt'), bestOf(p.id), () => piece(p), !canPlay(p));
+    cats.filter(([id]) => state.cat === 'alle' || state.cat === id).forEach(([id, name]) => group(name, songs.filter(p => p.cat === id).map(pieceRow)
+      .concat(id === 'eigene' ? [row('Neuer Song', 'Dein Lieblingslied Ton für Ton eingeben', '+', () => songForm())] : [])));
     if (state.cat !== 'alle' && state.cat !== 'training') { $('overlay').scrollTop = homeScroll; return; }
     group('Training', [
       row('Tasten finden', 'Ein Name erscheint, du triffst die Taste', bestOf('find'), () => quiz('find')),
@@ -304,12 +305,16 @@
         help.textContent = state.help ? 'Hilfe an' : 'Hilfe aus';
         help.setAttribute('aria-pressed', String(state.help));
       };
+      const group = button('', 'seg', () => { state.band = !state.band; save(); paintBand(); });
+      const paintBand = () => { group.textContent = state.band ? 'Band an' : 'Band aus'; group.setAttribute('aria-pressed', String(state.band)); };
+      paintBand();
       paint();
       controls(
         button('Anhören', '', () => listen(p)),
         button('Üben', state.best[p.id] ? '' : 'main', () => practise(p, 0)),
         button('Vorspielen', state.best[p.id] ? 'main' : '', () => perform(p)),
-        tempo, help
+        tempo, help, p.chords ? group : null,
+        p.own ? button('Bearbeiten', 'seg', () => songForm(p.own)) : null
       );
     });
   }
@@ -344,7 +349,9 @@
       fit(p.max);
       msg('Hör auf Rhythmus und Melodie.');
       controls(button('Stopp', '', () => piece(p)));
+      const mix = p.chords && state.band ? band.render(p, state.tempo) : null;
       const begin = performance.now() + 500;
+      if (mix) cleanups.push(sound.track(mix, begin));
       for (const l of p.lines) await playLine(a, p, l, state.tempo, begin);
       piece(p);
     });
@@ -446,9 +453,12 @@
       p.lines.forEach((l, li) => sounding(l).forEach(n => all.push({ m: n.m, d: n.d, i: n.i, li, at: l.start + n.at, state: '' })));
       let li = 0, cells = showStaff(p, p.lines[0]);
       // Vorzähler: ein Takt (beim 2er zwei), mit Auftakt zusätzlich der angefangene Takt
+      // Mit Mikrofon spielt die Band nicht mit: Sie würde als falscher Ton gehört
+      const mix = p.chords && state.band && state.mode !== 'mic' ? band.render(p, state.tempo) : null;
       const lead = (p.meter === 2 ? 4 : p.meter) + (p.pickup ? p.meter - p.pickup : 0);
       const t0 = performance.now() + 900 + lead * beat;
       const now = () => (performance.now() - t0) / beat;
+      if (mix) cleanups.push(sound.track(mix, t0));
       stage.bars(() => { const b = now(); return all.filter(n => n.at - b < 14 && n.at + n.d - b > 0).map(n => ({ m: n.m, at: n.at - b, len: n.d, state: n.state })); });
       let hits = 0, perfect = 0, stray = 0, combo = 0, maxCombo = 0, points = 0;
       const paint = () => { $('score').textContent = checked ? points + ' P' + (combo > 2 ? '  ' + combo + '×' : '') : ''; };
@@ -487,7 +497,7 @@
           if (before) msg(String(inBar));
           else if (counting) { counting = false; msg(''); }
           // Während das Mikrofon hört, tickt es nur im Vorzähler
-          if (before || state.mode !== 'mic') sound.click(inBar === 1);
+          if (before || (state.mode !== 'mic' && !mix)) sound.click(inBar === 1);
           $('beat').classList.toggle('odd');
         }
         const turn = x => { li = x.li; cells = showStaff(p, p.lines[li]); all.forEach(q => { if (q.li === li && q.state) cells[q.i].classList.add(q.state); }); };
@@ -799,6 +809,93 @@
       save();
       msg('Dein Klavier ist eingelernt. Ab jetzt wird jeder Ton geprüft.', 'ok');
       controls(button('Zu den Stücken', 'main', home));
+    });
+  }
+
+  /* ================= Eigene Songs ================= */
+  const CODE = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
+  const LENGTHS = [[0.5, '½'], [1, '1'], [1.5, '1½'], [2, '2'], [3, '3'], [4, '4']];
+  const tokenLen = t => Number(t.split(':')[1]);
+  /* Gespeichert wird eine flache Tonfolge. Eine Zeile umfasst zwei Takte. */
+  function ownPiece(o) {
+    const lines = [];
+    let line = [], at = 0;
+    o.tokens.forEach(t => {
+      line.push(t);
+      at += tokenLen(t);
+      if (at % (o.meter * 2) === 0 && line.some(x => x[0] !== 'R')) { lines.push(line); line = []; }
+    });
+    if (line.some(x => x[0] !== 'R') || !lines.length) lines.push(line); else lines[lines.length - 1].push(...line);
+    return complete({ id: o.id, own: o, kind: 'song', cat: 'eigene', level: 0, title: o.title, by: 'Eigener Song', bpm: o.bpm, meter: o.meter, lines: lines.map(l => l.join(' ')) });
+  }
+  function songForm(old) {
+    leave();
+    current = 'form';
+    goBack = home;
+    title(old ? 'Song bearbeiten' : 'Neuer Song');
+    msg('');
+    const o = old ? Object.assign({}, old) : { id: 'own' + Date.now(), title: '', bpm: 100, meter: 4, tokens: [] };
+    const s = el('section');
+    const field = (text, input) => { const l = el('label', 'field'); l.appendChild(el('span', '', text)); l.appendChild(input); s.appendChild(l); return input; };
+    const name = field('Wie heißt der Song?', el('input'));
+    name.type = 'text'; name.maxLength = 34; name.value = o.title; name.placeholder = 'Titel';
+    const speed = field('Tempo: ' + o.bpm + ' Schläge pro Minute', el('input'));
+    speed.type = 'range'; speed.min = 50; speed.max = 160; speed.step = 2; speed.value = o.bpm;
+    speed.addEventListener('input', () => { o.bpm = Number(speed.value); speed.previousSibling.textContent = 'Tempo: ' + o.bpm + ' Schläge pro Minute'; });
+    if (!o.tokens.length) {
+      const meter = button('Takt: ' + o.meter + '/4', '', b => { o.meter = o.meter === 4 ? 3 : 4; b.textContent = 'Takt: ' + o.meter + '/4'; });
+      s.appendChild(meter);
+    }
+    s.appendChild(button(o.tokens.length ? 'Weiter zu den Noten' : 'Noten eingeben', 'main', () => { o.title = name.value.trim() || 'Mein Song'; composer(o); }));
+    s.appendChild(el('p', 'fine', 'Tipp: Einfache Noten zu vielen Popsongs stehen in Songbüchern. Tipp nur die Melodie ein, Ton für Ton. Der Song bleibt in diesem Browser.'));
+    if (old) {
+      let sure = false;
+      s.appendChild(button('Song löschen', '', b => {
+        if (!sure) { sure = true; b.textContent = 'Wirklich löschen? Nochmal tippen'; return; }
+        state.own = state.own.filter(x => x.id !== old.id);
+        delete state.best[old.id];
+        save(); home();
+      }));
+    }
+    sheet('list').appendChild(s);
+  }
+  function composer(o) {
+    activity('composer', () => songForm(state.own.find(x => x.id === o.id)), async () => {
+      title(o.title);
+      fit(84);
+      const tokens = o.tokens.slice();
+      let len = 1;
+      const total = () => tokens.reduce((s, t) => s + tokenLen(t), 0);
+      const paint = text => {
+        if (tokens.length) {
+          const p = ownPiece({ id: o.id, title: o.title, bpm: o.bpm, meter: o.meter, tokens });
+          const l = p.lines[p.lines.length - 1], cells = showStaff(p, l);
+          markCell(cells, cells.length - 1);
+        } else $('staff').hidden = true;
+        const bar = total() % o.meter;
+        $('score').textContent = 'Takt ' + (Math.floor(total() / o.meter) + 1);
+        msg(text || (tokens.length ? (bar ? 'Noch ' + String(o.meter - bar).replace('.5', '½').replace(/^0/, '') + (o.meter - bar <= 1 ? ' Schlag' : ' Schläge') + ' in diesem Takt.' : 'Neuer Takt.') : 'Wähl die Länge und spiel den ersten Ton.'));
+        controls(
+          ...LENGTHS.filter(([v]) => v <= o.meter).map(([v, t]) => { const b = button(t, 'seg len' + (v === len ? ' on' : ''), () => { len = v; paint(); }); b.setAttribute('aria-label', 'Länge ' + t + ' Schläge'); b.setAttribute('aria-pressed', String(v === len)); return b; }),
+          button('Pause', '', () => put('R')),
+          tokens.length ? button('Zurück', '', () => { tokens.pop(); paint(); }) : null,
+          tokens.some(t => t[0] !== 'R') ? button('Fertig', 'main', () => {
+            const done = { id: o.id, title: o.title, bpm: o.bpm, meter: o.meter, tokens };
+            const i = state.own.findIndex(x => x.id === o.id);
+            if (i < 0) state.own.push(done); else { state.own[i] = done; delete state.best[o.id]; }
+            save();
+            piece(ownPiece(done));
+          }) : null
+        );
+      };
+      const put = code => {
+        if (tokens.length >= 400) return msg('Mehr als 400 Töne passen nicht in einen Song.', 'bad');
+        const room = o.meter - (total() % o.meter), fit = LENGTHS.map(x => x[0]).filter(v => v <= Math.min(len, room)).pop();
+        tokens.push(code + ':' + fit);
+        paint(fit < len ? 'Auf den Rest des Taktes gekürzt.' : '');
+      };
+      handler = m => { put(CODE[m % 12] + (Math.floor(m / 12) - 1)); return 'ok'; };
+      paint();
     });
   }
 
