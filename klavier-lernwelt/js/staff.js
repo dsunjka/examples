@@ -59,7 +59,9 @@
       const cx = x + 9;
       x += p.min + (p.weight / sum) * spare;
       if (n.m === null) {
-        if (n.d >= 2) g.appendChild(make('rect', { x: cx - 7, y: base - 2 * gap - 5, width: 14, height: 5 }));
+        const full = n.d === o.meter; // Ganztaktpause hängt an der vierten Linie, die halbe liegt auf der dritten
+        if (!full && (n.d === 3 || n.d === 1.5)) g.appendChild(make('circle', { cx: cx + 12, cy: base - 2.5 * gap, r: 2.2 }));
+        if (n.d >= 2) g.appendChild(make('rect', { x: cx - 7, y: full ? base - 3 * gap : base - 2 * gap - 5, width: 14, height: 5 }));
         else if (n.d < 1) {
           g.appendChild(make('circle', { cx: cx - 3, cy: base - 27, r: 2.4 }));
           g.appendChild(make('path', { d: 'M' + (cx - 3) + ' ' + (base - 26) + 'q5 3 8-3l-5 17', class: 'st', fill: 'none' }));

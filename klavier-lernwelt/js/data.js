@@ -43,12 +43,12 @@
       'C4 E4 D4 F4 E4 G4 F4 A4',
       'G4 B4 A4 C5 B4 D4 C4:2'] },
     /* ---- Stücke ---- */
-    { id: 'freude', kind: 'song', title: 'Ode an die Freude', by: 'Ludwig van Beethoven', level: 1, bpm: 112, meter: 4, lines: [
+    { id: 'freude', kind: 'song', cat: 'klassik', title: 'Ode an die Freude', by: 'Ludwig van Beethoven', level: 1, bpm: 112, meter: 4, lines: [
       'E4 E4 F4 G4 G4 F4 E4 D4',
       'C4 C4 D4 E4 E4:1.5 D4:.5 D4:2',
       'E4 E4 F4 G4 G4 F4 E4 D4',
       'C4 C4 D4 E4 D4:1.5 C4:.5 C4:2'] },
-    { id: 'jingle', kind: 'song', title: 'Jingle Bells', by: 'James Lord Pierpont', level: 1, bpm: 132, meter: 4, lines: [
+    { id: 'jingle', kind: 'song', cat: 'fest', title: 'Jingle Bells', by: 'James Lord Pierpont', level: 1, bpm: 132, meter: 4, lines: [
       'E4 E4 E4:2 E4 E4 E4:2',
       'E4 G4 C4:1.5 D4:.5 E4:4',
       'F4 F4 F4:1.5 F4:.5 F4 E4 E4 E4:.5 E4:.5',
@@ -57,47 +57,47 @@
       'E4 G4 C4:1.5 D4:.5 E4:4',
       'F4 F4 F4:1.5 F4:.5 F4 E4 E4 E4:.5 E4:.5',
       'G4 G4 F4 D4 C4:4'] },
-    { id: 'saints', kind: 'song', title: 'When the Saints', by: 'Traditional, New Orleans', level: 2, bpm: 144, meter: 4, lines: [
+    { id: 'saints', kind: 'song', cat: 'jazz', title: 'When the Saints', by: 'Traditional, New Orleans', level: 2, bpm: 144, meter: 4, lines: [
       'R C4 E4 F4 G4:4',
       'R C4 E4 F4 G4:4',
       'R C4 E4 F4 G4:2 E4:2 C4:2 E4:2 D4:4',
       'R E4 E4 D4 C4:3 C4 E4:2 G4 G4 G4 F4:3',
       'R:2 E4 F4 G4:2 E4:2 C4:2 D4:2 C4:4'] },
-    { id: 'weihnacht', kind: 'song', title: 'Morgen kommt der Weihnachtsmann', by: 'Melodie auch bei Mozart (KV 265)', level: 1, bpm: 116, meter: 4, lines: [
+    { id: 'weihnacht', kind: 'song', cat: 'fest', title: 'Morgen kommt der Weihnachtsmann', by: 'Melodie auch bei Mozart (KV 265)', level: 1, bpm: 116, meter: 4, lines: [
       'C4 C4 G4 G4 A4 A4 G4:2',
       'F4 F4 E4 E4 D4:2 C4:2',
       'G4 G4 F4 F4 E4 E4 D4:2',
       'G4 G4 F4 F4 E4 E4 D4:2',
       'C4 C4 G4 G4 A4 A4 G4:2',
       'F4 F4 E4 E4 D4:2 C4:2'] },
-    { id: 'sailor', kind: 'song', title: 'Drunken Sailor', by: 'Seemannslied, um 1830', level: 2, bpm: 160, meter: 4, lines: [
+    { id: 'sailor', kind: 'song', cat: 'welt', title: 'Drunken Sailor', by: 'Seemannslied, um 1830', level: 2, bpm: 160, meter: 4, lines: [
       'A4 A4:.5 A4:.5 A4 A4:.5 A4:.5 A4 D4 F4 A4',
       'G4 G4:.5 G4:.5 G4 G4:.5 G4:.5 G4 C4 E4 G4',
       'A4 A4:.5 A4:.5 A4 A4:.5 A4:.5 A4 B4 C5 D5',
       'C5 A4 G4 E4 D4:2 D4:2'] },
-    { id: 'kanon', kind: 'song', title: 'Kanon', by: 'Johann Pachelbel', level: 2, bpm: 104, meter: 4, lines: [
+    { id: 'kanon', kind: 'song', cat: 'klassik', title: 'Kanon', by: 'Johann Pachelbel', level: 2, bpm: 104, meter: 4, lines: [
       'E5:2 D5:2 C5:2 B4:2',
       'A4:2 G4:2 A4:2 B4:2',
       'C5:2 B4:2 A4:2 G4:2',
       'F4:2 E4:2 F4:2 D4:2 C4:4'] },
-    { id: 'grace', kind: 'song', title: 'Amazing Grace', by: 'Traditional', level: 2, bpm: 92, meter: 3, lines: [
+    { id: 'grace', kind: 'song', cat: 'welt', title: 'Amazing Grace', by: 'Traditional', level: 2, bpm: 92, meter: 3, lines: [
       'R:2 G4 C5:2 E5:.5 C5:.5 E5:2 D5 C5:2 A4 G4:2',
       'G4 C5:2 E5:.5 C5:.5 E5:2 D5 G5:3 R:2',
       'E5 G5:2 E5:.5 C5:.5 E5:2 D5 C5:2 A4 G4:2',
       'G4 C5:2 E5:.5 C5:.5 E5:2 D5 C5:3'] },
-    { id: 'stille', kind: 'song', title: 'Stille Nacht', by: 'Franz Xaver Gruber', level: 2, bpm: 92, meter: 3, lines: [
+    { id: 'stille', kind: 'song', cat: 'fest', title: 'Stille Nacht', by: 'Franz Xaver Gruber', level: 2, bpm: 92, meter: 3, lines: [
       'G4:1.5 A4:.5 G4 E4:3 G4:1.5 A4:.5 G4 E4:3',
       'D5:2 D5 B4:3 C5:2 C5 G4:3',
       'A4:2 A4 C5:1.5 B4:.5 A4 G4:1.5 A4:.5 G4 E4:3',
       'A4:2 A4 C5:1.5 B4:.5 A4 G4:1.5 A4:.5 G4 E4:3',
       'D5:2 D5 F5:1.5 D5:.5 B4 C5:3 E5:3',
       'C5 G4 E4 G4:1.5 F4:.5 D4 C4:3'] },
-    { id: 'sleeves', kind: 'song', title: 'Greensleeves', by: 'England, 16. Jahrhundert', level: 3, bpm: 120, meter: 3, lines: [
+    { id: 'sleeves', kind: 'song', cat: 'welt', title: 'Greensleeves', by: 'England, 16. Jahrhundert', level: 3, bpm: 120, meter: 3, lines: [
       'R:2 A4 C5:2 D5 E5:1.5 F5:.5 E5',
       'D5:2 B4 G4:1.5 A4:.5 B4 C5:2 A4 A4:1.5 G#4:.5 A4',
       'B4:2 G#4 E4:2 A4 C5:2 D5 E5:1.5 F5:.5 E5',
       'D5:2 B4 G4:1.5 A4:.5 B4 C5:1.5 B4:.5 A4 G#4:1.5 F#4:.5 G#4 A4:3'] },
-    { id: 'bergkoenig', kind: 'song', title: 'In der Halle des Bergkönigs', by: 'Edvard Grieg', level: 3, bpm: 104, meter: 4, lines: [
+    { id: 'bergkoenig', kind: 'song', cat: 'action', title: 'In der Halle des Bergkönigs', by: 'Edvard Grieg', level: 3, bpm: 104, meter: 4, lines: [
       'A4:.5 B4:.5 C5:.5 D5:.5 E5:.5 C5:.5 E5',
       'D#5:.5 B4:.5 D#5 D5:.5 A#4:.5 D5',
       'A4:.5 B4:.5 C5:.5 D5:.5 E5:.5 C5:.5 E5:.5 A5:.5',
@@ -106,14 +106,15 @@
       'D#5:.5 B4:.5 D#5 D5:.5 A#4:.5 D5',
       'A4:.5 B4:.5 C5:.5 D5:.5 E5:.5 C5:.5 E5:.5 A5:.5',
       'E5:.5 C5:.5 E5:.5 A5:.5 A4:2'] },
-    { id: 'elise', kind: 'song', title: 'Für Elise', by: 'Ludwig van Beethoven', level: 3, bpm: 132, meter: 3, pickup: 1, lines: [
+    { id: 'elise', kind: 'song', cat: 'klassik', title: 'Für Elise', by: 'Ludwig van Beethoven', level: 3, bpm: 132, meter: 3, pickup: 1, lines: [
       'E5:.5 D#5:.5 E5:.5 D#5:.5 E5:.5 B4:.5 D5:.5 C5:.5 A4',
       'R:.5 C4:.5 E4:.5 A4:.5 B4',
       'R:.5 E4:.5 G#4:.5 B4:.5 C5',
       'R:.5 E4:.5 E5:.5 D#5:.5 E5:.5 D#5:.5 E5:.5 B4:.5 D5:.5 C5:.5 A4',
       'R:.5 C4:.5 E4:.5 A4:.5 B4',
       'R:.5 E4:.5 C5:.5 B4:.5 A4:2'] }
-  ];
+  ].concat((window.TW_SONGS || []).map(s => Object.assign({ kind: 'song' }, s))); // js/songs.js
+  const CATS = [['klassik', 'Klassik'], ['action', 'Spannung und Action'], ['jazz', 'Jazz und Blues'], ['welt', 'Aus aller Welt'], ['volk', 'Volkslieder'], ['fest', 'Feste und Weihnachten']];
   PIECES.forEach(p => {
     p.lines = p.lines.map(parse);
     p.pickup = p.pickup || 0;
@@ -122,8 +123,9 @@
     p.keys = [...new Set(ms)];
     p.max = Math.max(...ms);
     p.count = ms.length;
+    p.small = p.max <= 72 && !ms.some(isBlack); // geht auf einem Klavier mit 8 weißen Tasten
     p.fingers = p.max <= 67; // Fünf-Finger-Lage auf C
   });
 
-  window.TW = { LO, HI, isBlack, nameOf, freqOf, PIECES };
+  window.TW = { LO, HI, isBlack, nameOf, freqOf, PIECES, CATS };
 })();

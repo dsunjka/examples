@@ -2,7 +2,7 @@
    Grundregel: Gelobt und gewertet wird nur, was die App wirklich geprüft hat. */
 (function () {
   'use strict';
-  const { LO, HI, isBlack, nameOf, PIECES, sound, ear, drawStaff } = window.TW;
+  const { LO, HI, isBlack, nameOf, PIECES, CATS, sound, ear, drawStaff } = window.TW;
   const $ = id => document.getElementById(id);
   const el = (tag, cls, text) => {
     const e = document.createElement(tag);
@@ -13,7 +13,7 @@
 
   /* ---------- Speicher (nur dieser Browser) ---------- */
   const STORE = 'tastenwerk.v2';
-  const state = { mode: null, best: {}, tpl: null, pending: null, names: true, help: true, tempo: 0.75, view: 0, echo: 0 };
+  const state = { mode: null, best: {}, tpl: null, pending: null, names: true, help: true, tempo: 0.75, view: 0, echo: 0, cat: 'alle', small: false };
   try { Object.assign(state, JSON.parse(localStorage.getItem(STORE)) || {}); } catch (e) {}
   const save = () => { try { localStorage.setItem(STORE, JSON.stringify(state)); } catch (e) {} };
   ear.setTemplates(state.tpl && state.tpl.t);
@@ -228,6 +228,7 @@
   const canPlay = p => state.mode !== 'mic' || !state.tpl || p.keys.every(k => state.tpl.midi.includes(k));
   const starText = n => '★★★'.slice(0, n) + '☆☆☆'.slice(n);
 
+  let homeScroll = 0; // nach einem Stück wieder an derselben Stelle der Liste
   function home() {
     leave();
     current = 'home';
@@ -243,7 +244,7 @@
       t.appendChild(el('small', '', sub));
       b.appendChild(t);
       b.appendChild(el('span', 'rs', right));
-      b.addEventListener('click', () => { sound.unlock(); fn(); });
+      b.addEventListener('click', () => { homeScroll = $('overlay').scrollTop; sound.unlock(); fn(); });
       return b;
     };
     const bestOf = id => { const s = state.best[id]; return s ? starText(s.stars) + '  ' + s.acc + ' %' : ''; };
@@ -253,9 +254,28 @@
       rows.forEach(r => g.appendChild(r));
       c.appendChild(g);
     };
-    const pieceRow = p => row(p.title, p.by + (canPlay(p) ? '' : ' · braucht mehr Tasten als eingelernt'), bestOf(p.id), () => piece(p), !canPlay(p));
-    const LEVEL = { 1: 'Stücke: Einstieg', 2: 'Stücke: Mittel', 3: 'Stücke: Profi' };
-    [1, 2, 3].forEach(l => group(LEVEL[l], PIECES.filter(p => p.kind === 'song' && p.level === l).map(pieceRow)));
+    const chip = (text, on, fn) => {
+      const b = el('button', 'pill' + (on ? ' on' : ''), text);
+      b.type = 'button';
+      b.setAttribute('aria-pressed', String(on));
+      b.addEventListener('click', () => { fn(); save(); homeScroll = 0; home(); });
+      return b;
+    };
+    const songs = PIECES.filter(p => p.kind === 'song' && (!state.small || p.small)).sort((x, y) => x.level - y.level);
+    const cats = CATS.filter(([id]) => songs.some(p => p.cat === id));
+    if (state.cat !== 'alle' && state.cat !== 'training' && !cats.some(([id]) => id === state.cat)) state.cat = 'alle';
+    const bar = el('div', 'pills');
+    [['alle', 'Alle ' + songs.length]].concat(cats, [['training', 'Training']]).forEach(([id, name]) => bar.appendChild(chip(name, state.cat === id, () => { state.cat = id; })));
+    const only = el('div', 'pills');
+    only.appendChild(chip('Nur für 8 weiße Tasten', state.small, () => { state.small = !state.small; }));
+    c.before(bar);
+    if (state.cat !== 'training') c.before(only);
+    const pick = bar.querySelector('.on');
+    bar.scrollLeft = pick.offsetLeft - bar.clientWidth / 2 + pick.offsetWidth / 2;
+    const LEVEL = { 1: 'Leicht', 2: 'Mittel', 3: 'Schwer' };
+    const pieceRow = p => row(p.title, (p.kind === 'song' ? LEVEL[p.level] + ' · ' : '') + p.by + (canPlay(p) ? '' : ' · braucht mehr Tasten als eingelernt'), bestOf(p.id), () => piece(p), !canPlay(p));
+    cats.filter(([id]) => state.cat === 'alle' || state.cat === id).forEach(([id, name]) => group(name, songs.filter(p => p.cat === id).map(pieceRow)));
+    if (state.cat !== 'alle' && state.cat !== 'training') { $('overlay').scrollTop = homeScroll; return; }
     group('Training', [
       row('Tasten finden', 'Ein Name erscheint, du triffst die Taste', bestOf('find'), () => quiz('find')),
       row('Noten lesen: C bis G', 'Von der Notenzeile auf die Taste', bestOf('read1'), () => quiz('read1')),
@@ -263,6 +283,7 @@
       row('Nach Gehör', 'Nur hören, dann nachspielen. Jede Runde ein Ton mehr', state.echo ? 'Rekord ' + state.echo : '', echo)
     ].concat(PIECES.filter(p => p.kind === 'drill').map(pieceRow)));
     group('Frei spielen', [row('Studio', 'Spielen, aufnehmen, anhören', '', studio)]);
+    $('overlay').scrollTop = homeScroll;
   }
 
   /* ================= Stück ================= */
@@ -424,7 +445,8 @@
       const all = [];
       p.lines.forEach((l, li) => sounding(l).forEach(n => all.push({ m: n.m, d: n.d, i: n.i, li, at: l.start + n.at, state: '' })));
       let li = 0, cells = showStaff(p, p.lines[0]);
-      const lead = p.pickup ? 2 * p.meter - p.pickup : p.meter; // mit Auftakt: ein Takt und bis zum Auftakt
+      // Vorzähler: ein Takt (beim 2er zwei), mit Auftakt zusätzlich der angefangene Takt
+      const lead = (p.meter === 2 ? 4 : p.meter) + (p.pickup ? p.meter - p.pickup : 0);
       const t0 = performance.now() + 900 + lead * beat;
       const now = () => (performance.now() - t0) / beat;
       stage.bars(() => { const b = now(); return all.filter(n => n.at - b < 14 && n.at + n.d - b > 0).map(n => ({ m: n.m, at: n.at - b, len: n.d, state: n.state })); });
@@ -455,15 +477,17 @@
       };
       controls(button('Abbrechen', '', () => piece(p)));
       paint();
-      let idx = -1, pulse = -lead - 1;
+      let idx = -1, counting = true, pulse = Math.round(-lead - p.pickup) - 1; // pulse zählt ab dem ersten vollen Takt
       while (now() < p.len + 0.5) {
         const b = now();
-        if (Math.floor(b) > pulse && b >= -lead) {
-          pulse = Math.floor(b);
-          if (pulse < 0) msg(String((pulse - p.pickup + 4 * p.meter) % p.meter + 1));
-          else if (pulse === 0) msg('');
+        const q = Math.floor(b - p.pickup + 1e-6);
+        if (q > pulse && b >= -lead) {
+          pulse = q;
+          const inBar = ((q % p.meter) + p.meter) % p.meter + 1, before = q + p.pickup < -1e-6;
+          if (before) msg(String(inBar));
+          else if (counting) { counting = false; msg(''); }
           // Während das Mikrofon hört, tickt es nur im Vorzähler
-          if (pulse < 0 || state.mode !== 'mic') sound.click((pulse - p.pickup + p.meter * 4) % p.meter === 0);
+          if (before || state.mode !== 'mic') sound.click(inBar === 1);
           $('beat').classList.toggle('odd');
         }
         const turn = x => { li = x.li; cells = showStaff(p, p.lines[li]); all.forEach(q => { if (q.li === li && q.state) cells[q.i].classList.add(q.state); }); };
