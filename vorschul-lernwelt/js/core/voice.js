@@ -96,7 +96,7 @@
       `${(V.info && V.info.count) || 0} Aufnahmen`,
       `${loaded}/${(V.info && V.info.packs && V.info.packs.length) || 0} Pakete geladen`,
       `vorgelesen: ${st.rec} Aufnahme (davon ${st.joined || 0} zusammengesetzt), ${st.dev} Gerätestimme`,
-      `Audio: ${ctx ? ctx.state : 'nicht verfügbar'}`,
+      LT.sfx && LT.sfx.status ? LT.sfx.status() : `Audio: ${ctx ? ctx.state : 'nicht verfügbar'}`,
     ];
     if (!V.enabled) parts.unshift('AUS (Gerätestimme gewählt)');
     if (st.errors.length) parts.push('Ladefehler: ' + st.errors.join(', '));
@@ -290,11 +290,19 @@
         src.buffer = buf;
         src.connect(ctx.destination);
         let done = false;
-        const finish = () => { if (done) return; done = true; clearTimeout(t); if (current && current.src === src) current = null; resolve(true); };
-        src.onended = finish;
-        const t = setTimeout(finish, buf.duration * 1000 + 800); // Sicherheitsnetz
+        const finish = (ok) => { if (done) return; done = true; clearTimeout(t); if (current && current.src === src) current = null; resolve(ok !== false); };
+        src.onended = () => finish();
+        const t = setTimeout(() => finish(), buf.duration * 1000 + 800); // Sicherheitsnetz
         current = { src, finish };
         src.start();
+        // Uhr des Contexts steht (iOS-Hänger): nichts zu hören → Gerätestimme übernimmt sofort
+        if (LT.sfx.pruefe) LT.sfx.pruefe().then((ok) => {
+          if (ok || done) return;
+          src.onended = null;
+          try { src.stop(); } catch (e) { /* egal */ } // sonst spielt sie nach der Heilung über die Gerätestimme
+          try { src.disconnect(); } catch (e) { /* egal */ }
+          finish(false);
+        });
       });
     } catch (e) {
       return false;

@@ -1872,6 +1872,19 @@
     voice.appendChild(row('Sprechtempo', rate, rateLabel));
     voice.appendChild(row('Vorlesen', toggle(s.speech, (v) => P.setSetting('speech', v))));
     voice.appendChild(row('Geräusche', toggle(s.sound, (v) => P.setSetting('sound', v))));
+    // Hörprobe: zeigt, ob der Ton am Gerät ankommt (Stummschalter, Lautstärke, Kopfhörer) und in welchem Zustand die App ist
+    const tonLine = el('p.p-muted.p-ton', { 'aria-live': 'polite', style: 'font-size:13px;margin:4px 0 8px' }, 'Spielt vier helle Töne und danach zwei tiefe Pieptöne.');
+    const tonBtn = el('button.p-btn.light', { type: 'button', on: { click: () => {
+      if (!LT.sfx.enabled) { tonLine.textContent = 'Die Geräusche sind ausgeschaltet (Schalter „Geräusche“ darüber).'; return; }
+      tonBtn.disabled = true;
+      tonLine.textContent = 'Erst vier helle Töne, dann zwei tiefe Pieptöne …';
+      LT.sfx.hoerprobe().then(({ zustand, kanalFehlt }) => {
+        tonBtn.disabled = false;
+        tonLine.textContent = (kanalFehlt ? 'Achtung: Im Lautlos-Modus bleibt die Lernwelt auf diesem Gerät stumm. ' : '') + 'Nichts gehört? Lautstärke hochdrehen, Bluetooth-Kopfhörer trennen, Lautlos-Modus ausschalten. Für die Fehlersuche: ' + zustand;
+      });
+    } } }, '🔊 Ton testen');
+    voice.appendChild(row('Hörprobe', tonBtn));
+    voice.appendChild(tonLine);
     voice.appendChild(row('Text in Sprechblase zeigen', toggle(s.showText, (v) => P.setSetting('showText', v))));
     if (natural) voice.appendChild(el('p.p-muted', `Flos Stimme wurde vorab mit dem neuronalen Sprachmodell ${(V.info && V.info.model) || 'Pocket TTS'} aufgenommen (${(V.info && V.info.count) || 'tausende'} Sätze) und funktioniert auch ohne Internet. Das Sprechtempo gilt nur für Gerätestimmen. Sätze ohne Aufnahme liest die Gerätestimme vor.`));
     voice.appendChild(el('p.p-muted', 'Tipp für Gerätestimmen: Die natürlichsten bieten meist Microsoft Edge („Katja Online“, „Seraphina“) und Google Chrome („Google Deutsch“). Auf iPad/iPhone: Einstellungen → Bedienungshilfen → Gesprochene Inhalte → Stimmen → Deutsch → „Anna (Erweitert)“ laden.'));
