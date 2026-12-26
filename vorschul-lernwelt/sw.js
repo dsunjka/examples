@@ -6,7 +6,7 @@
    Alle Kopien kommen mit cache:'reload' (install) bzw. 'no-cache' (Fetch).
    three.js wird erst zur Laufzeit nachgeladen und steht darum in BASE.
    ========================================================================== */
-const CACHE = 'lernwelt-v35'; // v35: Klasse 5 wählbar, Insel Mathe-Sternwarte mit den Stationen Zahlen und Zahlenstrahl, Plus und Minus, Größen-Markt 5; Anlaut: die richtige Kachel ist nie das einzige neue Wort
+const CACHE = 'lernwelt-v36'; // v36: Ton auf iPhone/iPad auch bei Stummschalter (Medienkanal), Hänger werden erkannt; v35: Klasse 5 wählbar, Insel Mathe-Sternwarte mit den Stationen Zahlen und Zahlenstrahl, Plus und Minus, Größen-Markt 5; Anlaut: die richtige Kachel ist nie das einzige neue Wort
 const MEDIA = 'lernwelt-media-v2'; // Erklärfilme (videos/*): erst beim ersten Ansehen gespeichert, bleibt über Versionen erhalten (neu gerenderte Filme: siehe revalidateMedia)
 const BASE = [
   './', './index.html', './manifest.webmanifest', './assets/icon.svg', './assets/icon-192.png', './assets/icon-512.png',

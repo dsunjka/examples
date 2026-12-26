@@ -177,6 +177,12 @@
         current = { src, finish };
         if (opts.onStart) { try { opts.onStart(buf.duration); } catch (e) { /* Aufrufer darf den Ton nicht stören */ } }
         src.start();
+        if (LT.sfx.pruefe) LT.sfx.pruefe().then((ok) => { // iOS-Hänger (sound.js): nicht verspätet nachklingen lassen
+          if (ok || done) return;
+          src.onended = null;
+          try { src.stop(); } catch (e) { /* egal */ }
+          finish();
+        });
       });
     } catch (e) {
       return false;

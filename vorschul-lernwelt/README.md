@@ -1116,7 +1116,9 @@ vorschul-lernwelt/
 │   ├── storage.js          localStorage mit Fallback
 │   ├── speech.js           Vorlesen: natürliche Aufnahmen, sonst Web Speech API
 │   ├── voice.js            Aufnahmen finden, nachladen, abspielen (Web Audio)
-│   ├── sound.js            Synthetische Geräusche (Web Audio API)
+│   ├── sound.js            Synthetische Geräusche (Web Audio API); iPhone/iPad: stumme <audio>-Schleife,
+│   │                       damit Stimme und Geräusche auch im Lautlos-Modus zu hören sind (audioSession wirkt eingebettet nicht),
+│   │                       Neustart bei hängendem AudioContext; „Ton testen“ im Elternbereich (Stimme & Ton)
 │   ├── progress.js         Lernstand, adaptive Stufen, Sterne, Sticker, Zeit
 │   ├── ui.js               Maskottchen Flo, Sprechblase, Lob, Effekte, Kacheln
 │   ├── areas.js            Lernwelten, Spielreihenfolge, Sticker
