@@ -65,7 +65,8 @@
 /* ---------- Auswahl ---------- */
 .gy-choice, .gy-order, .gy-match, .gy-clozewrap { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; width: 100%; justify-items: center; }
 .gy-hint { font-size: 0.9rem; color: var(--ink-soft, #5c6080); }
-.gy-opts { display: grid; grid-template-columns: repeat(auto-fit, minmax(96px, 1fr)); gap: 10px; width: 100%; }
+/* --gy-wort setzt _typen.js: So breit ist das längste Wort der Antworten samt Rand. Es passen nur so viele Knöpfe nebeneinander, dass kein Wort zerreißt. */
+.gy-opts { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, max(96px, var(--gy-wort, 96px))), 1fr)); gap: 10px; width: 100%; }
 .gy-opts.is-long { grid-template-columns: minmax(0, 1fr); }
 
 /* ---------- Ordnen ---------- */
@@ -85,6 +86,10 @@
 }
 .gy-row.is-cur { border-color: var(--area, #4a90e2); box-shadow: 0 0 0 3px rgba(74, 144, 226, 0.25); }
 .gy-mslot { display: block; min-height: 32px; padding: 2px 6px; border: 2px dashed var(--line, #c9cde0); border-radius: 10px; }
+/* lange Wörter: Mindestbreiten aus _typen.js; auf schmalen Telefonen steht die Antwort sonst eine Zeile tiefer */
+.gy-rows.is-breit .gy-row { display: flex; flex-wrap: wrap; }
+.gy-rows.is-breit .gy-mleft { flex: 1 1 var(--gy-lb); min-width: 0; }
+.gy-rows.is-breit .gy-mslot { flex: 1 1 var(--gy-rb); min-width: 0; }
 .gy-mslot.is-filled { border-style: solid; background: var(--area-soft, #e3efff); }
 .gy-rows.is-solution .gy-row { border-color: var(--ok, #22b26b); }
 .gy-chipbtn.is-used { opacity: 0.3; }

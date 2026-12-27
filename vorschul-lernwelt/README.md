@@ -1099,10 +1099,10 @@ Sechs Fertigkeiten (Schlüssel `en…`, je 8 Stufen): 🔤 `enwort` Wörter (Bil
 - **Schrift im Test:** Die Eigenschaftstests (`tests/lib/lesetreppe-props.js`) rufen den Kern für die Schrift-Automatik ausdrücklich mit `schriftEinst: 'auto'` (`K`; `KG` ist der Kern mit seiner Vorgabe). Der Block „Aufstieg nach Können“ (`aufstiegEigenschaften`: Belege, Aufstiegsregel gegen eine unabhängige Nachrechnung, Simulation, neue Buchstaben, Prüfaufgaben, Abwechslung, Stand für Eltern) läuft mit `props.run({ nurAufstieg: true, kern })` auch gegen veränderte Fassungen des Kerns (Gegenprobe); der Block „Nur Großbuchstaben“ prüft den unveränderten Kern (alle Aufgabenarten der Stufen 1 bis 4b, viele Seeds: nie `a`–`z`, `ä`, `ö`, `ü`, `ß`; Pläne, Tandem, Aufstieg ohne Kleinform, Simulation, Check-Teil (a), Clip-Schlüssel) und mit `props.run({ nurGross: true, kern })` auch gegen veränderte Fassungen des Kerns (Gegenprobe). Die Spieltests schalten für das alte Verhalten mit `LT.progress.setSetting('lesenSchrift', 'auto')` um (und heben dafür die Vorgabe der Lernstufe `LT.schrift.nurGross` auf) und prüfen im DOM (`.lt-bst`, `.lt-v-text`, `.lt-wort`, `.lt-satz-gross`, `.lt-lk-text`, Beschriftungen „Buchstabe …“), dass in der Kinderansicht kein Kleinbuchstabe steht. Bewusste Ausnahmen: feste Anweisungen („Lies laut!“), Hinweise für Erwachsene und Untertitel gesprochener Sätze (nur auf Wunsch der Eltern sichtbar).
 - **Tests:** `node tests/lint-lesetreppe.js`; Suiten und Jobs: `data` (`lesetreppe-lint`, `lesetreppe-daten`, `laut-daten`), `unit` (`lesen-kern`, `laut-unit`), `storage` (`lesen-speichern`: Zusammenführen als Eigenschaftstest, mehrere Geräte, Kürzen auf 60 Tage und `wertTage`, Karteikasten-Erweiterung, Export/Import, zwei und drei Tabs), `games` (`lesetreppe-logik`, `lesetreppe-spielen`: jede Stufe 1 bis 4b durchgespielt, Anti-Raten, Hilfe-Leiter, Tagesgrenze, Treppenbild; `lesetreppe-tandem-logik`, `-tandem`, `-check`, `-karten`), `layout` (`lesetreppe-layout0` … `6` und `lesetreppe-tandem-layout0` … `6`: sieben Größen von 375×667 bis 1180×820 und 844×390; `lesen-eltern`, `lesen-layout`, `hoerprobe-ablauf`, `hoerprobe-layout`). Bilder zum Ansehen: Umgebungsvariable `LESETREPPE_SHOTS=<Ordner>` in den Layout-Jobs.
 
-## 🎓 Klasse 5 – Mathe-Sternwarte (Lernstufe `klasse5`, Konzept `docs/gymnasium/KONZEPT.md`)
+## 🎓 Klasse 5 – Mathe-Sternwarte und Deutsch-Bibliothek (Lernstufe `klasse5`, Konzept `docs/gymnasium/KONZEPT.md`)
 
-Im Elternbereich (Einstellungen, „Lernstufe“) lässt sich **Klasse 5** (Gymnasium, Bayern) wählen. Bisher gibt es dafür **nur Mathematik**: die Insel
-**Mathe-Sternwarte** (`mathe5`, 2D-Karte und 3D) mit drei Stationen. Die Tüftler-Insel und die Malwerkstatt bleiben. Klasse 6 und 7 kennt die App
+Im Elternbereich (Einstellungen, „Lernstufe“) lässt sich **Klasse 5** (Gymnasium, Bayern) wählen. Bisher gibt es dafür **Mathematik und Deutsch**: die Inseln
+**Mathe-Sternwarte** (`mathe5`) mit drei und **Deutsch-Bibliothek** (`deutsch5`) mit vier Stationen, beide als 2D-Karte und in 3D. Die Tüftler-Insel und die Malwerkstatt bleiben. Klasse 6 und 7 kennt die App
 (Filter, Freischaltung, Zusammenführen), bietet sie aber noch nicht an. Beim Anlegen eines Kindes ändert sich nichts: Alter 3 bis 12, 9 bis 12 beginnt
 mit den Klasse-4-Einstellungen; die Klasse 5 wählen die Eltern selbst.
 
@@ -1111,14 +1111,29 @@ mit den Klasse-4-Einstellungen; die Klasse 5 wählen die Eltern selbst.
 | Zahlen und Zahlenstrahl (`m5-zahlen`) | große Zahlen und Stellenwerte, Zahlenstrahl mit Lupe, Runden, Ordnen, ganze Zahlen und Betrag | `zahlen-strahl.js`, `zahlen.js`, `css/gym-zahlen.css` | `node tests/lint-gym.js --station=m5-zahlen --datei=js/games/gym/zahlen-strahl.js,js/games/gym/zahlen.js` |
 | Plus und Minus (`m5-strich`) | Rechenstrecke, schriftlich (Abziehverfahren), negative Zahlen, Klammern, Gleichungen, Rechengesetze, Überschlag | `m5-strich-tasks.js`, `m5-strich.js`, `css/gym-m5-strich.css` | `node tests/lint-m5-strich.js` |
 | Größen-Markt 5 (`m5-groessen`) | Länge, Masse, Zeit, Geld, Schätzen, Dreisatz, Maßstab | `m5-groessen-ui.js`, `m5-groessen.js`, `css/gym-m5-groessen.css` | `node tests/lint-m5-groessen.js [--n=1000]` |
+| Wortarten-Sortierer (`d5-wort`) | Wortarten im Satz und in Körben, Deklination, Steigerung, fünf Tempora, Konjunktion und Subjunktion, Wortbildung, Synonyme, Antonyme, Homonyme | `d5-wort-daten.js`, `d5-wort-daten2.js`, `d5-wort-tasks.js`, `d5-wort.js`, `css/gym-d5-wort.css` | `node tests/lint-d5-wort.js [--n=…]` |
+| Satzglied-Werkstatt (`d5-satz`) | Umstellprobe, Prädikat, Subjekt, Dativ- und Akkusativobjekt, Adverbiale (Ort, Zeit, Art, Grund), Satzarten, Haupt- und Nebensatz | `d5-satz-daten.js`, `d5-satz-tasks.js`, `d5-satz.js`, `css/gym-d5-satz.css` | `node tests/lint-d5-satz.js [--n=…]` |
+| Rechtschreib-Detektiv 5 (`d5-recht`) | Dehnung, Schärfung, s-Laute, groß und klein, gleich klingende Wörter, Silbentrennung, Strategien und Fehlertexte, Diktat mit Gerätestimme (ohne Stimme: ansehen, verdecken, schreiben) | `d5-recht-daten.js`, `d5-recht-texte.js`, `d5-recht-tasks.js`, `d5-recht.js`, `css/gym-d5-recht.css` | `node tests/lint-d5-recht.js` |
+| Zeichen-Setzer (`d5-zeichen`) | Satzschlusszeichen, wörtliche Rede, Komma bei Aufzählung und Nebensatz, Sinnunterschied durch Zeichen, alles gemischt | `d5-zeichen-daten.js`, `d5-zeichen-tasks.js`, `d5-zeichen.js`, `css/gym-d5-zeichen.css` | `node tests/lint-d5-zeichen.js [--n=…]` |
 
 - **Frühere Jahrgänge zum Wiederholen zeigen** (Schalter im Elternbereich, ab Klasse 5, **Standard aus**; `settings.showEarlier`): zeigt zusätzlich die
-  Klasse-4-Inseln. Kita- und Klasse-1-Inseln kommen nicht zurück. Solange Deutsch, Englisch und Sachfächer der Klasse 5 fehlen, ist der Schalter
+  Klasse-4-Inseln. Kita- und Klasse-1-Inseln kommen nicht zurück. Solange Englisch und Sachfächer der Klasse 5 fehlen, ist der Schalter
   sinnvoll; das Konzept (Paket P1) sah ihn als Vorgabe „an“ vor.
 - **Vorlesen:** Ab Klasse 5 wirkt der Lesemodus „automatisch“ wie „nur auf Tipp“ (`LT.progress.speechMode()`); der gespeicherte Wert bleibt, zurück in
   Klasse 4 gilt er wieder. Die Stationen lesen nur auf Antippen und nur mit der Stimme des Geräts. Neue Aufnahmen gibt es nicht.
-- **Sammeln:** Sterne, Sticker, Karten und Tagesmissionen wie in Klasse 4 (Missionen nur zu sichtbaren Spielen); zusätzlich drei Abzeichen
-  (`LT.k4s.badges.k5`: Zahlenforscher, Plus-Minus-Profi, Größen-Profi), sichtbar ab Klasse 5 oder wenn geschafft.
+- **Deutsch: handgeschriebene Daten.** Alle Sätze und Texte sind selbst geschrieben; jede Station hat neben dem Lint einen zweiten, unabhängigen Prüfer
+  (`tests/lib/d5-*-props.js`, teils mit `d5-*-regeln.js`), der die Lösung mit eigenen Regeln nachrechnet. Ob ein Satz natürlich klingt oder ein Synonym wirklich passt, prüft
+  nur das Gegenlesen. Zweifelsfälle (Präpositionalobjekt oder Adverbiale, freigestellte Kommas …) kommen nicht vor. `d5-wort` liest `verben-daten.js`, `d5-recht` liest
+  `fehler-daten.js` aus Klasse 4; beide stehen in `index.html` weiter oben. Nach Änderungen an den Wörtern von `d5-recht` den Lint einmal mit `--woerter` laufen lassen (braucht hunspell de_DE und pyphen).
+- **3D:** `mathe5` nutzt das Thema `weltall`, `deutsch5` den Büchergarten (`buecherei`, in Klasse 5 sonst nirgends zu sehen). Auf der Weltkarte steht für `deutsch5` ein eigener Bau
+  (`js/world3d/islands/deutsch5.js`: Bibliothek mit Kuppel, Schreibfeder, Bücherstapel, drei fliegende Bücher; 8297 Dreiecke, 6 Netze, Budget 10 000 und 12). Neue Gegenstände am Weg: ✂️ und ✒️ (`sinnbilder.js`).
+- **Sammeln:** Sterne, Sticker, Karten und Tagesmissionen wie in Klasse 4 (Missionen nur zu sichtbaren Spielen); zusätzlich ein Abzeichen je Station
+  (`LT.k4s.badges.k5`: Zahlenforscher, Plus-Minus-Profi, Größen-Profi, Wortarten-Kenner, Satzglied-Profi, Rechtschreib-Profi, Komma-Meister), sichtbar ab Klasse 5 oder wenn
+  geschafft. Neue Sticker gibt es nicht (sie dürften nur hinten an `LT.stickersK4`, Konzept 8.3). Eine Mission zu einer Fertigkeit nennt die Station dazu
+  (auch in Klasse 4); „hier ist noch am meisten Luft nach oben“ steht nur dabei, wenn das Kind die Fertigkeit schon geübt hat (ab drei Aufgaben).
+- **Mathe und Deutsch im Wechsel** (gilt ab Klasse 5 für alle Fächer mit eigener Insel des Jahrgangs, darunter ändert sich nichts): Die Mission „Stärken“ wechselt täglich das Fach und
+  nimmt darin die schwächste geübte Fertigkeit, ohne Lernstand eine des Jahrgangs (`fachDesTages` in `_sammeln.js`). „Lernrunde starten“ nimmt nach den fälligen Wiederholungen das Fach mit weniger
+  gespielten Runden. Das Tagesabenteuer zieht zuerst je ein Spiel aus den Inseln des Jahrgangs, dann etwas Drittes.
 - **Gespeichert** wird `settings.stage = 'klasse4'` plus `settings.jahrgang = 'klasse5' | 'klasse6' | 'klasse7'` (immer über `LT.progress.setSetting('stage', …)`
   schreiben und über `LT.progress.stage()` / `stageRank()` lesen, nie `settings.stage` direkt vergleichen).
 - **Geräte mit älterem App-Stand** (mit Klasse 4) zeigen für ein solches Kind die Klasse-4-Welt und behalten `jahrgang` beim Speichern und Zusammenführen.
@@ -1126,16 +1141,18 @@ mit den Klasse-4-Einstellungen; die Klasse 5 wählen die Eltern selbst.
   und eine App aus der Zeit vor Klasse 4 kennt die Stufe gar nicht und zeigt die Kita-Ansicht.
 - **Höhere Stufe ohne eigene Spiele** (Klasse 6, 7 von einem neueren Gerät): Es gilt die höchste Klasse darunter mit Inhalt.
 - **Tests:** Jobs `stufen-daten` (Suite `data`), `stufen` (`unit`) und `stufen-speichern` (`storage`) in `tests/suites/stufen.js`; `klasse5` (Suite `unit`,
-  `tests/suites/klasse5.js`: Auswahl, Insel, Schalter, Vorlesen, Abzeichen, Missionen, unter Klasse 5 nichts sichtbar).
+  `tests/suites/klasse5.js`: Auswahl, Insel, Schalter, Vorlesen, Abzeichen, Missionen und Fächerwechsel, unter Klasse 5 nichts sichtbar); die 3D-Inseln der Klasse 5
+  im Job `inseln3d` (Suite `3d`). `sw.js`: Cache `lernwelt-v39` (die Dateiliste kommt aus `index.html`).
 
 ### Stationsrahmen (`js/games/gym/`, `css/gym.css`)
 
 Gemeinsames Gerüst für die Lernstationen ab Klasse 5: eine Runde zu 8 Aufgaben mit überspringbarer Erklärkarte, Erklärung nach jedem Fehler und
 Wiederholung am Folgetag (Modell `LT.k4`); Aufgabentypen Auswahl, Ordnen, Zuordnen, Antippen im Bild, Eingabe und Lückentext; Zahlenfeld mit Minus,
 Komma, Einheit, Bruch und gemischter Zahl; exaktes Rechnen mit Brüchen statt Gleitkommazahlen. Eine Station besteht aus Daten und Erzeugern
-(`LT.gym.station({...})`); die Schnittstelle steht im Kopf von `js/games/gym/_rahmen.js`, eine lauffähige Vorlage in `tests/lib/gym-beispiel.js`.
+(`LT.gym.station({...})`); Antwortknöpfe und Zuordnungen richten ihre Spalten nach dem längsten Wort (`LT.gym.wortbreite` in `_typen.js`), damit kein Wort
+mitten im Wort umbricht; die Schnittstelle steht im Kopf von `js/games/gym/_rahmen.js`, eine lauffähige Vorlage in `tests/lib/gym-beispiel.js`.
 **Tests:** Suite `gym`: der Rahmen mit der Beispiel-Station (`gym-…`, `tests/suites/gym.js`) und je Station die Teile `logik`, `spielen`, `layout0` bis
-`layout6` (`gym-zahlen-…`, `m5-strich-…`, `gym-m5-groessen-…`); dazu spielt die Suite `games` jede Station auf jeder Stufe.
+`layout6` (`gym-zahlen-…`, `m5-strich-…`, `gym-m5-groessen-…`, `d5-wort-…`, `d5-satz-…`, `d5-recht-…`, `d5-zeichen-…`); dazu spielt die Suite `games` jede Station auf jeder Stufe.
 
 ## Technik
 

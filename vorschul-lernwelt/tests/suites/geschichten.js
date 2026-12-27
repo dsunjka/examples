@@ -489,7 +489,10 @@ const c = Array.from(x.children, (y) => y.getBoundingClientRect());
   });
   const bilder = process.env.GESCHICHTEN_SHOTS || '';
   if (!r) return [res('Layout ' + name, false)];
-  for (const [lv, vor] of [[1, ''], [2, ''], [4, 'w-pflanzen'], [5, 'w-schmetterling'], [7, 'w-pflanzen']]) {
+  const SOLL = ['szene', 'umblättern', 'ordnen3', 'ordnen4', 'ordnen5', 'ordnen6', 'danach', 'wahl3', 'wahl4', 'wahl6'];
+  const laeufe = [[1, ''], [2, ''], [4, 'w-pflanzen'], [5, 'w-schmetterling'], [7, 'w-pflanzen']];
+  for (let r = 0; r < laeufe.length; r++) {
+    const [lv, vor] = laeufe[r];
     await page.evaluate(async ([lv, vor]) => {
       const LT = window.LT, G = LT.geschichten;
       LT.progress.profile.geschichten = {};
@@ -512,11 +515,13 @@ const c = Array.from(x.children, (y) => y.getBoundingClientRect());
       if (art && bilder && !/^szene|^wahl/.test(art)) await page.screenshot({ path: path.join(bilder, `ge-${width}x${height}-${lv}-${art.split(' ')[0].replace('/', '-')}.png`) });
     }
     await page.evaluate(() => { const e = window.Q.ende(); if (e) e.remove(); });
+    // Welche Geschichten kommen, entscheidet der Zufall: Fehlt am Ende noch eine Ansicht, folgen weitere Runden (höchstens zehn)
+    if (r === laeufe.length - 1 && r < 14 && !(await page.evaluate((soll) => soll.every((x) => Object.keys(window.__arten).some((a) => a.startsWith(x))), SOLL))) laeufe.push([2 + (r % 6), '']);
   }
   const e = await page.evaluate(() => ({ fehler: window.__fehler, arten: Object.keys(window.__arten) }));
   const hat = (x) => e.arten.some((a) => a.startsWith(x));
   out.push(res(`Layout ${name}: ${e.arten.length} Ansichten ohne Überlauf, Ziele groß genug, nicht unter Flo`, !e.fehler.length, `${e.fehler.length} Fehler: ` + JSON.stringify(e.fehler.slice(0, 6))));
-  out.push(res(`Layout ${name}: Hören, Umblättern, Ordnen mit 3 bis 6 Bildern, Bild danach, Auswahl mit 3 bis 6 gesehen`, ['szene', 'umblättern', 'ordnen3', 'ordnen4', 'ordnen5', 'ordnen6', 'danach', 'wahl3', 'wahl4', 'wahl6'].every(hat), e.arten.map((a) => a.split(' ')[0]).filter((a, i, l) => l.indexOf(a) === i)));
+  out.push(res(`Layout ${name}: Hören, Umblättern, Ordnen mit 3 bis 6 Bildern, Bild danach, Auswahl mit 3 bis 6 gesehen`, SOLL.every(hat), e.arten.map((a) => a.split(' ')[0]).filter((a, i, l) => l.indexOf(a) === i)));
   return out;
 };
 

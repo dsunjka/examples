@@ -10,7 +10,7 @@
 
   /** Bereichsfilter „stages“: Inseln (und einzelne Spiele über def.stages) mit stages: [...] sind nur in diesen Lernstufen sichtbar –
       ausgeblendet, nicht gesperrt. Ohne stages: in jeder Lernstufe sichtbar (z. B. die Malwerkstatt). Kita- und Klasse-1-Inseln gelten für
-      Vorschule und Klasse 1, die K4-Inseln für Klasse 4, mathe5 für Klasse 5 (ab Klasse 5 siehe contentStage und den Elternschalter showEarlier). */
+      Vorschule und Klasse 1, die K4-Inseln für Klasse 4, mathe5 und deutsch5 für Klasse 5 (ab Klasse 5 siehe contentStage und den Elternschalter showEarlier). */
   const KITA = ['vorschule', 'klasse1'];
   const K4 = ['klasse4'];
 
@@ -208,6 +208,18 @@
       parent:
         'Mathematik Klasse 5 am Gymnasium (LehrplanPLUS Bayern): Zahlen und Zahlenstrahl (große Zahlen, Runden, ganze Zahlen), Addieren und Subtrahieren (auch schriftlich und mit negativen Zahlen) und Größen (Einheiten, Dreisatz, Maßstab). Weitere Lernbereiche der Klasse 5 gibt es noch nicht.',
       games: [],
+    },
+    deutsch5: {
+      id: 'deutsch5', grade: 5, stages: ['klasse5'],
+      title: 'Deutsch-Bibliothek',
+      icon: '🏛️',
+      deco: ['„“', '?!', 'ie', 'ß'],
+      color: '#a61e4d',
+      soft: '#ffe3ec',
+      hello: 'Willkommen in der Deutsch-Bibliothek! Hier erforschst du Wortarten, Satzglieder, Rechtschreibung und Satzzeichen.',
+      parent:
+        'Deutsch Klasse 5 am Gymnasium (LehrplanPLUS Bayern, Lernbereich „Sprachgebrauch und Sprache untersuchen und reflektieren“): Wortarten mit lateinischen Fachbegriffen, Deklination, Steigerung, Tempora und Wortbildung; Satzglieder, Satzarten, Haupt- und Nebensatz; Rechtschreibstrategien, s-Laute, Groß- und Kleinschreibung und Diktat; Satzschlusszeichen, wörtliche Rede und Komma. Aufsätze, Vorlesen und Literatur übt die App nicht, und eigene Stationen zum Leseverstehen gibt es für Klasse 5 noch nicht.',
+      games: ['d5-wort', 'd5-satz', 'd5-recht', 'd5-zeichen'],
     },
   };
   /** Lernstufe des spielenden Kindes ('vorschule' | 'klasse1' | 'klasse4' | … | 'klasse7'). */

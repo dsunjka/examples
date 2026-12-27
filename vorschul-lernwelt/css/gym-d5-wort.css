@@ -1,0 +1,118 @@
+/* ==========================================================================
+   Station „Wortarten-Sortierer“ (js/games/gym/d5-wort.js, Klassen .d5-wort-*). Ergänzt css/gym.css (nach ihr einbinden).
+   Touch zuerst: Knöpfe ≥ 44 px, kein Hover, keine Animation, Hoch- und Querformat, normale Druckschrift.
+   ========================================================================== */
+.d5-wort-view, .d5-wort-seite { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; width: 100%; justify-items: center; }
+.d5-wort-satz {
+  width: 100%; box-sizing: border-box; padding: 12px 14px; border-radius: 16px; background: var(--card, #fff); color: var(--ink, #2b2d42); font-size: 1.2rem; font-weight: 600; line-height: 1.7;
+  text-align: center; overflow-wrap: anywhere; box-shadow: var(--shadow-press, 0 2px 0 rgba(43, 45, 66, 0.14));
+}
+.d5-wort-satz.is-kurz { font-size: 1.45rem; }
+.d5-wort-satz.is-lang { font-size: 1.05rem; line-height: 1.65; text-align: left; }
+.d5-wort-mark { padding: 1px 6px; border-radius: 7px; background: #ffe9a8; color: inherit; font-weight: 800; box-shadow: inset 0 -3px 0 #e0a100; -webkit-box-decoration-break: clone; box-decoration-break: clone; }
+.d5-wort-luecke { display: inline-block; min-width: 3.2em; border-bottom: 3px solid var(--area, #4a90e2); color: var(--ink-soft, #5c6080); line-height: 1.1; }
+
+/* ---------- Antippen ---------- */
+.d5-wort-tokens { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 8px; width: 100%; box-sizing: border-box; }
+.d5-wort-tokens.is-satz { gap: 6px 5px; padding: 8px; border-radius: 16px; background: var(--card, #fff); box-shadow: var(--shadow-press, 0 2px 0 rgba(43, 45, 66, 0.14)); }
+.d5-wort-token {
+  min-height: 44px; min-width: 44px; max-width: 100%; padding: 4px 10px; border: 2px solid var(--line, #d5d9ea); border-radius: 12px; background: #fff; color: var(--ink, #2b2d42);
+  font: inherit; font-size: 1.15rem; font-weight: 700; line-height: 1.25; overflow-wrap: anywhere; cursor: pointer; touch-action: manipulation; -webkit-tap-highlight-color: transparent; -webkit-user-select: none; user-select: none;
+}
+.d5-wort-token:disabled { cursor: default; }
+.d5-wort-mitzeichen { display: inline-flex; align-items: center; max-width: 100%; }
+.d5-wort-zeichen { padding: 0 4px 0 3px; font-size: 1.4rem; font-weight: 800; }
+.d5-wort-token.is-sel { border-color: var(--area, #3a7bd5); background: var(--area-soft, #e3efff); box-shadow: inset 0 0 0 1px var(--area, #3a7bd5); }
+.d5-wort-token.is-bad { border-color: #d9486e; border-style: dashed; background: var(--soft-wrong-bg, #fff1e3); }
+.d5-wort-token.is-right { border-color: var(--ok, #22b26b); background: #e3f7ec; box-shadow: inset 0 0 0 1px var(--ok, #22b26b); }
+.d5-wort-tokens.is-karten .d5-wort-token { min-height: 52px; padding: 6px 14px; }
+.d5-wort-gruppe { display: inline-flex; max-width: 100%; padding: 5px; border-radius: 16px; background: var(--card, #fff); box-shadow: var(--shadow-press, 0 2px 0 rgba(43, 45, 66, 0.14)); }
+.d5-wort-gruppe .d5-wort-token { border-radius: 4px; }
+.d5-wort-gruppe .d5-wort-token + .d5-wort-token { margin-left: -2px; }
+.d5-wort-gruppe .d5-wort-token:first-child { border-radius: 12px 4px 4px 12px; }
+.d5-wort-gruppe .d5-wort-token:last-child { border-radius: 4px 12px 12px 4px; }
+.d5-wort-gruppe .d5-wort-token.is-sel, .d5-wort-gruppe .d5-wort-token.is-bad, .d5-wort-gruppe .d5-wort-token.is-right { position: relative; z-index: 1; }
+
+/* ---------- Wortfamilien-Baum ---------- */
+.d5-wort-baum { display: grid; grid-template-columns: minmax(0, 1fr); justify-items: center; width: 100%; max-width: 520px; }
+.d5-wort-tokens.is-baum { padding: 14px 12px; border-radius: 44px; background: #d9eec4; }
+.d5-wort-tokens.is-baum .d5-wort-token { border-radius: 4px 20px 4px 20px; border-color: #7fae55; }
+.d5-wort-tokens.is-baum .d5-wort-token.is-sel { border-color: var(--area, #3a7bd5); }
+.d5-wort-tokens.is-baum .d5-wort-token.is-bad { border-color: #d9486e; }
+.d5-wort-tokens.is-baum .d5-wort-token.is-right { border-color: var(--ok, #22b26b); }
+.d5-wort-stamm { position: relative; width: min(100%, 300px); }
+.d5-wort-stamm svg { display: block; width: 100%; height: auto; }
+.d5-wort-stammwort { position: absolute; left: 50%; bottom: 14%; transform: translateX(-50%); padding: 2px 14px; border-radius: 10px; background: #fff; border: 2px solid #a8703f; color: var(--ink, #2b2d42); font-size: 1.15rem; font-weight: 800; white-space: nowrap; }
+
+/* ---------- Körbe ---------- */
+.d5-wort-pool[hidden], .d5-wort-reihen[hidden] { display: none; }
+.d5-wort-wort { min-height: 46px; padding: 4px 12px; font-size: 1.1rem; }
+.d5-wort-wort.is-weg { display: none; }
+.d5-wort-wort.is-cur { border-color: var(--area, #3a7bd5); background: var(--area-soft, #e3efff); box-shadow: 0 0 0 3px rgba(74, 144, 226, 0.25); }
+.d5-wort-wort.is-bad:not(.is-cur) { border-color: #d9486e; background: var(--soft-wrong-bg, #fff1e3); }
+.d5-wort-koerbe { display: grid; grid-template-columns: repeat(auto-fit, minmax(134px, 1fr)); gap: 8px; width: 100%; }
+.d5-wort-korb { display: flex; flex-direction: column; min-width: 0; min-height: 62px; border: 3px solid #c99a5b; border-top-width: 5px; border-radius: 8px 8px 20px 20px; background: var(--sand, #fff4dc); overflow: hidden; cursor: pointer; }
+.d5-wort-korbkopf { min-height: 46px; width: 100%; padding: 2px 4px; border: 0; background: transparent; color: var(--ink, #2b2d42); font: inherit; font-size: 1.05rem; font-weight: 800; cursor: pointer; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+.d5-wort-korbkopf:disabled { color: var(--ink, #2b2d42); opacity: 1; cursor: default; }
+.d5-wort-inhalt { display: flex; flex-wrap: wrap; justify-content: center; gap: 5px; padding: 0 5px 6px; }
+.d5-wort-inhalt:empty { padding-bottom: 0; }
+.d5-wort-drin {
+  min-height: 44px; min-width: 44px; max-width: 100%; padding: 2px 8px; border: 2px solid var(--line, #d5d9ea); border-radius: 10px; background: #fff; color: var(--ink, #2b2d42);
+  font: inherit; font-size: 1rem; font-weight: 700; overflow-wrap: anywhere; cursor: pointer; touch-action: manipulation; -webkit-tap-highlight-color: transparent;
+}
+.d5-wort-koerbe.is-lang .d5-wort-drin { padding: 2px 5px; font-size: 0.92rem; }
+.d5-wort-drin.is-right { border-color: var(--ok, #22b26b); background: #e3f7ec; }
+
+/* ---------- Formen bauen ---------- */
+.d5-wort-vorschau.is-wort { font-size: 1.6rem; font-weight: 800; }
+.d5-wort-stueck { display: inline-block; min-width: 0.6em; padding: 0 4px; border-radius: 7px; background: var(--area-soft, #e3efff); font-weight: 800; line-height: 1.35; }
+.d5-wort-vorschau.is-wort .d5-wort-stueck { margin: 0 1px; }
+.d5-wort-stueck.is-offen { min-width: 2.4em; background: transparent; color: var(--ink-soft, #5c6080); border-bottom: 3px solid var(--area, #4a90e2); border-radius: 0; }
+.d5-wort-stueck.is-offen.is-bad { border-bottom-color: #d9486e; }
+.d5-wort-stueck.is-right { background: #e3f7ec; box-shadow: inset 0 -3px 0 var(--ok, #22b26b); }
+.d5-wort-stueck.is-leer { padding: 0; min-width: 0; }
+.d5-wort-reihen { display: grid; gap: 8px; width: 100%; }
+.d5-wort-reihe { display: grid; grid-template-columns: minmax(0, 1fr); gap: 3px; min-width: 0; }
+.d5-wort-label { text-align: center; font-size: 0.85rem; font-weight: 700; color: var(--ink-soft, #5c6080); line-height: 1.1; }
+.d5-wort-opts { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; }
+.d5-wort-teil { min-height: 46px; min-width: 56px; padding: 4px 12px; font-size: 1.1rem; }
+.d5-wort-teil.is-sel { border-color: var(--area, #3a7bd5); background: var(--area-soft, #e3efff); }
+
+/* ---------- Querformat: Antworten rechts neben Frage und Satz ---------- */
+@media (orientation: landscape) and (max-height: 820px) {
+  .gy-wrap.is-d5-wort-wahl, .gy-wrap.is-d5-wort-koerbe, .gy-wrap.is-d5-wort-teile {
+    grid-template-columns: minmax(0, 1fr) minmax(min(212px, 46%), min(400px, 48%)); grid-template-areas: 'head head' 'main side'; gap: 8px 18px; align-items: start;
+  }
+  .gy-wrap.is-d5-wort-wahl > .gy-main, .gy-wrap.is-d5-wort-wahl > .gy-side, .gy-wrap.is-d5-wort-koerbe > .gy-main, .gy-wrap.is-d5-wort-koerbe > .gy-side,
+  .gy-wrap.is-d5-wort-teile > .gy-main, .gy-wrap.is-d5-wort-teile > .gy-side { width: 100%; }
+}
+@media (orientation: landscape) and (max-height: 500px) {
+  .gy-wrap.is-d5-wort-wahl, .gy-wrap.is-d5-wort-koerbe, .gy-wrap.is-d5-wort-teile { grid-template-areas: 'head side' 'main side'; grid-template-rows: auto 1fr; }
+  .d5-wort-satz { padding: 6px 10px; font-size: 1.05rem; line-height: 1.55; }
+  .d5-wort-satz.is-kurz, .d5-wort-vorschau.is-wort { font-size: 1.3rem; }
+  .d5-wort-satz.is-lang { font-size: 0.95rem; line-height: 1.5; }
+  .d5-wort-koerbe { grid-template-columns: repeat(auto-fit, minmax(118px, 1fr)); gap: 6px; }
+  .d5-wort-korb { min-height: 50px; }
+  .d5-wort-korbkopf { padding: 2px; font-size: 0.92rem; }
+  .d5-wort-reihen { gap: 5px; }
+  .d5-wort-stamm { width: 190px; }
+}
+@media (orientation: landscape) and (max-height: 500px) and (min-width: 760px) {
+  .gy-wrap.is-d5-wort-tippen { grid-template-columns: minmax(0, 1fr) minmax(150px, 170px); grid-template-areas: 'head head' 'main side'; gap: 8px 14px; align-items: start; }
+  .gy-wrap.is-d5-wort-tippen > .gy-main { width: 100%; }
+}
+@media (orientation: portrait) and (max-height: 720px) {
+  .d5-wort-satz { padding: 8px 10px; font-size: 1.1rem; line-height: 1.6; }
+  .d5-wort-satz.is-lang { font-size: 0.98rem; line-height: 1.5; }
+  .d5-wort-view, .d5-wort-seite { gap: 6px; }
+  .d5-wort-koerbe { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+  .d5-wort-korb { min-height: 52px; }
+  .d5-wort-korbkopf { padding: 2px; font-size: 0.96rem; }
+}
+@media (orientation: portrait) and (max-width: 430px) { .d5-wort-koerbe.is-lang .d5-wort-drin { padding: 2px 3px; font-size: 0.84rem; } }
+@media (max-width: 359px) {
+  .d5-wort-koerbe.is-lang-kopf .d5-wort-korbkopf { padding: 2px 0; font-size: 0.8rem; }
+  .d5-wort-koerbe .d5-wort-korb { border-left-width: 2px; border-right-width: 2px; }
+  .d5-wort-koerbe .d5-wort-inhalt { padding: 0 2px 4px; }
+  .d5-wort-koerbe .d5-wort-drin { padding: 2px 3px; font-size: 0.86rem; -webkit-hyphens: auto; hyphens: auto; }
+}

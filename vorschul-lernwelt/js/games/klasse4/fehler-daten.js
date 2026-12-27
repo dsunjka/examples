@@ -379,7 +379,7 @@
 2 Pap[ie/i/ih]r ~ Papiere
 2 B[ie/i/ih]r ~ Biere
 2 F[ie/ih]ber ~ fiebern
-3 D[ie/i/ih]nstag ~ Dienst
+3 D[ie/i/ih]nstag
 2 K[ie/i/ih]sel ~ Kieselsteine
 2 Sp[ie/i/ih]ler ~ spielen
 3 Zw[ie/i/ih]back ~ Zwiebäcke
