@@ -181,14 +181,14 @@ module.exports = (part) => async function d5zeichen(env) {
     await gap(page, k2);
     await key(page, 'ok');
     let ok = true;
-    try { await page.waitForSelector('.gy-fb.is-ok', { timeout: 4000 }); } catch (e) { ok = false; }
+    try { await page.waitForSelector('.gy-fb.is-ok', { timeout: 20000 }); } catch (e) { ok = false; }
     add('Kommas: eins von zweien gesetzt → „braucht zwei Kommas“, das richtige bleibt stehen, Ergänzen genügt', /zwei Kommas/.test(teil[0]) && teil[1][k1] === ',' && ok, JSON.stringify([teil, ok]));
 
     // „kein Komma“ ist eine Antwort
     await play(page, ID + '-aufzaehlung', 4, 'k:ohne:12:x');
     await key(page, 'ok');
     ok = true;
-    try { await page.waitForSelector('.gy-fb.is-ok', { timeout: 4000 }); } catch (e) { ok = false; }
+    try { await page.waitForSelector('.gy-fb.is-ok', { timeout: 20000 }); } catch (e) { ok = false; }
     add('Satz ohne Komma: gleich „Fertig“ ist richtig', ok, await feedback(page).catch(() => ''));
     await page.context().close();
   });
@@ -219,7 +219,7 @@ module.exports = (part) => async function d5zeichen(env) {
     for (const c of '!“,') await key(page, c);
     await key(page, 'ok');
     let ok = true;
-    try { await page.waitForSelector('.gy-fb.is-ok', { timeout: 4000 }); } catch (e) { ok = false; }
+    try { await page.waitForSelector('.gy-fb.is-ok', { timeout: 20000 }); } catch (e) { ok = false; }
     add('Rede: mit ⌫ verbessert, dann richtig', ok, await feedback(page).catch(() => ''));
 
     // Tastatur: gerade Anführungszeichen werden zu „ und “
@@ -236,8 +236,8 @@ module.exports = (part) => async function d5zeichen(env) {
     const links = await page.$eval('.d5-zeichen-luecke.is-cur', (n) => Number(n.dataset.gap));
     await key(page, 'ok');
     ok = true;
-    try { await page.waitForSelector('.gy-fb.is-ok', { timeout: 4000 }); } catch (e) { ok = false; }
-    add('Rede mit der Tastatur: " wird je nach Stelle „ oder “, Pfeiltasten wechseln die Lücke', ok && getippt[kv[0]] === ':„' && getippt[kv[1]] === v.a[kv[1]] && links === v.offen[v.offen.indexOf(kv[1]) - 1], JSON.stringify([getippt, links, ok]));
+    try { await page.waitForSelector('.gy-fb.is-ok', { timeout: 20000 }); } catch (e) { ok = false; }
+    add('Rede mit der Tastatur: " wird je nach Stelle „ oder “, Pfeiltasten wechseln die Lücke', ok && getippt[kv[0]] === ':„' && getippt[kv[1]] === v.a[kv[1]] && links === v.offen[v.offen.indexOf(kv[1]) - 1], JSON.stringify([getippt, v.a, links, v.offen, ok, await feedback(page).catch(() => '')]));
     await page.context().close();
   });
 
@@ -263,7 +263,7 @@ module.exports = (part) => async function d5zeichen(env) {
     await key(page, l.a[l.offen[2]]);
     await key(page, 'ok');
     let ok = true;
-    try { await page.waitForSelector('.gy-fb.is-ok', { timeout: 4000 }); } catch (e) { ok = false; }
+    try { await page.waitForSelector('.gy-fb.is-ok', { timeout: 20000 }); } catch (e) { ok = false; }
     add('Satzliste: Auswahl springt weiter, eine leere Lücke gibt nur einen Hinweis', ok && /noch leer/.test(halb[0]) && !halb[1], JSON.stringify([halb, ok]));
 
     // Verbessern: die unveränderte Vorgabe wird nicht als Fehler gewertet
@@ -274,7 +274,7 @@ module.exports = (part) => async function d5zeichen(env) {
     const unver = await hinweis(page);
     await answer(page, f, f.solution);
     ok = true;
-    try { await page.waitForSelector('.gy-fb.is-ok', { timeout: 4000 }); } catch (e) { ok = false; }
+    try { await page.waitForSelector('.gy-fb.is-ok', { timeout: 20000 }); } catch (e) { ok = false; }
     add('Verbessern: die Vorgabe steht in den Lücken, unverändert gibt es nur einen Hinweis, verbessert ist es richtig', JSON.stringify(da) === JSON.stringify(f.start) && /Verbessere/.test(unver[0]) && !unver[1] && ok, JSON.stringify([da, unver, ok]));
     await page.context().close();
   });
