@@ -160,7 +160,7 @@ module.exports = async function profilesStart(env) {
     await page.fill('[data-new-kid=name]', 'Ben');
     await page.click('.nk-avatars [data-avatar="🐯"]');
     await page.click('[data-age="7"]');
-    await page.evaluate(() => { window.__before = 1; });
+    await page.evaluate(() => { window.__before = 1; window.addEventListener('lt:kind', () => { window.__before = 0; }, { once: true }); /* Wechsel ohne Neuladen */ });
     await page.click('[data-new-kid=done]');
     const askShown = await page.evaluate(() => !!document.querySelector('.overlay.ask'));
     await reloadedApp(page);
@@ -184,7 +184,7 @@ module.exports = async function profilesStart(env) {
     await page.waitForSelector('.newkid');
     await page.fill('[data-new-kid=name]', 'Ben');
     await page.click('[data-age="5"]');
-    await page.evaluate(() => { window.__before = 1; const b = document.querySelector('[data-new-kid=done]'); b.click(); b.click(); b.click(); });
+    await page.evaluate(() => { window.__before = 1; window.addEventListener('lt:kind', () => { window.__before = 0; }, { once: true }); /* Wechsel ohne Neuladen */ const b = document.querySelector('[data-new-kid=done]'); b.click(); b.click(); b.click(); });
     await reloadedApp(page);
     const n = await page.evaluate(() => LT.profiles.count());
     add('mehrfaches schnelles „Fertig“ legt nur ein Kind an', n === 2, String(n));
@@ -469,7 +469,7 @@ module.exports = async function profilesStart(env) {
       await page.fill('[data-new-kid=name]', 'Zoe');
       await page.click('.nk-avatars [data-avatar="🐼"]');
       await page.click('[data-age="6"]');
-      await page.evaluate(() => { window.__before = 1; });
+      await page.evaluate(() => { window.__before = 1; window.addEventListener('lt:kind', () => { window.__before = 0; }, { once: true }); /* Wechsel ohne Neuladen */ });
       await page.click('[data-new-kid=done]');
       await page.waitForFunction(() => !window.__before && window.LT && window.LT.profiles && window.LT.profiles.accountState() === 'read', null, { timeout: 45000 }); // nach dem Neuladen: Konto-Lesung der neuen Sitzung
       await page.waitForTimeout(500);
@@ -513,33 +513,112 @@ module.exports = async function profilesStart(env) {
       await page.context().close();
     }
 
-    // 6) Befund „Tipp auf Ben bei laufendem Import“: Wartebildschirm bis zum Neuladen, nie Auswahl vor dem Import; danach spielt Ben mit eigenem Stand
-    for (const lat of [300, 1500]) {
-      const page = await fresh({ seed: await seedAcc(), stub: { latency: lat }, waitMs: 30000, cfg: { reload: true }, persist: true });
-      const w = await page.evaluate(() => ({ wait: !!document.querySelector('[data-who-wait]'), cards: document.querySelectorAll('.who-card').length }));
-      await page.waitForFunction(() => sessionStorage.getItem('__load') === '1' && window.__srv, null, { timeout: 5000 });
-      // der erste Seitenlauf endet im Import-Neuladen; die Auswahl erscheint erst danach (zweiter Seitenlauf)
-      await page.waitForFunction(() => sessionStorage.getItem('__load') === '2' && document.querySelector('.who-card'), null, { timeout: 40000 });
-      const before = await page.evaluate(() => ({ cards1: sessionStorage.getItem('__cards1'), stars: LT.progress.profile.stars, name: LT.progress.profile.name, active: LT.profiles.activeId(), srvStars: (window.__srv['data/users/u1/state'] || {}).stars }));
-      add(`Zweitgerät, Konto mit Anna + Ben, ${lat} ms Latenz: der Wartebildschirm trägt bis zum Import-Neuladen, die Auswahl war im ersten Lauf nie zu sehen (kein Flackern)`, w.wait && !w.cards && before.cards1 === null && before.stars === 180 && before.name === 'Anna', JSON.stringify([w, before]));
-      await page.click('.who-card[data-profile="pk2"]');
-      await page.waitForFunction(() => sessionStorage.getItem('__load') === '3' && window.LT && window.LT.app && document.querySelector('#app').children.length, null, { timeout: 20000 });
-      await page.waitForTimeout(lat * 4 + 1500);
-      const r = await page.evaluate(() => ({ load: sessionStorage.getItem('__load'), active: LT.profiles.activeId(), name: LT.progress.profile.name, stars: LT.progress.profile.stars, screen: LT.app.screen, annaLocal: (LT.store.getFor('p1', 'profile', null) || {}).stars, srvStars: (window.__srv['data/users/u1/state'] || {}).stars, srvList: window.__srv['data/users/u1/profiles'].list.map((e) => e.id + ':' + e.name).join() }));
-      add(`… Tipp auf Ben ⇒ nach dem Neuladen spielt Ben mit eigenem Stand (0 Sterne, nicht Annas 180); Annas Stand lokal und im Konto unverändert (${lat} ms)`, r.active === 'pk2' && r.name === 'Ben' && r.stars === 0 && r.screen !== 'who' && r.annaLocal === 180 && r.srvStars === 180 && r.srvList === 'p1:Anna,pk2:Ben', JSON.stringify(r));
+    // 6) Zweitgerät, zwei Kinder im Konto: Wartebildschirm, Auswahl, Tipp auf ein Kind – alles in EINEM Seitenlauf; jedes Kind bekommt seinen Stand
+    for (const lat of [300, 1200]) for (const id of ['p1', 'pk2']) {
+      const page = await fresh({ seed: await seedAcc(), stub: { latency: lat }, waitMs: 30000, cfg: { reload: true, timeoutMs: 15000 }, persist: true });
+      const w = await page.evaluate(() => ({ wait: !!document.querySelector('[data-who-wait]'), cards: document.querySelectorAll('.who-card').length })); // langsame Prüfumgebung: die Auswahl kann schon stehen
+      await page.waitForSelector('.who-card', { timeout: 20000 });
+      const vor = await page.evaluate(() => ({ stars: LT.progress.profile.stars, reads: window.__log.filter((x) => /\/(pk2\.)?state$/.test(x.path)).length }));
+      await page.click(`.who-card[data-profile="${id}"]`);
+      await page.waitForFunction(() => LT.app.screen === 'home', null, { timeout: 30000 });
+      const r = await page.evaluate(() => ({ load: sessionStorage.getItem('__load'), active: LT.profiles.activeId(), name: LT.progress.profile.name, stars: LT.progress.profile.stars, srvStars: (window.__srv['data/users/u1/state'] || {}).stars, srvList: window.__srv['data/users/u1/profiles'].list.map((e) => e.id + ':' + e.name).join() }));
+      const soll = id === 'p1' ? ['Anna', 180] : ['Ben', 0];
+      add(`Zweitgerät, ${lat} ms Latenz, Tipp auf ${soll[0]}: erst warten, dann Auswahl; bis zur Wahl wird kein Stand geladen; danach steht die Weltkarte gleich mit dem richtigen Stand (${soll[1]} Sterne), ohne Neuladen`, (w.wait !== w.cards > 0) && vor.stars === 0 && vor.reads === 0 && r.load === '1' && r.active === id && r.name === soll[0] && r.stars === soll[1] && r.srvStars === 180 && r.srvList === 'p1:Anna,pk2:Ben', JSON.stringify([w, vor, r]));
       await page.context().close();
     }
-    // 6b) Zeitlimit kürzer als der Import: die Auswahl erscheint mitten im Import; ein Tipp auf Ben darf nie als Anna enden
-    {
-      const page = await fresh({ seed: await seedAcc(), stub: { latency: 1500 }, waitMs: 300, cfg: { reload: true }, persist: true });
-      await page.waitForSelector('.who-card', { timeout: 20000 }); // zuerst Formular (Liste fehlt), dann die Auswahl, sobald die Liste da ist
-      const mid = await page.evaluate(() => ({ state: LT.profiles.accountState(), stars: LT.progress.profile.stars, load: sessionStorage.getItem('__load') }));
+    // 6a) Wechsel mitten im Abgleich, viele Male in zufälligen Abständen: nie landet etwas beim falschen Kind (lokal und im Konto)
+    for (const lat of [20, 250]) {
+      const page = await fresh({ seed: {}, stub: { latency: lat }, waitMs: 3000, cfg: { reload: true, timeoutMs: 8000 }, persist: true, local: {
+        profile: profileWith(100, 5000, { name: 'Anna' }), 'p:pk2:profile': profileWith(1000, 5000, { name: 'Ben' }),
+        profiles: registry([entry('p1', 'Anna', '🦊', 0, 5), entry('pk2', 'Ben', '🐻', 10, 10)]) } });
+      await page.waitForSelector('.who-card', { timeout: 20000 });
       await page.click('.who-card[data-profile="pk2"]');
-      const at = await page.evaluate(() => ({ active: LT.store.get('profileActive', null), picked: sessionStorage.getItem('lt-picked') }));
-      await page.waitForFunction(() => Number(sessionStorage.getItem('__load')) >= 2 && window.LT && window.LT.app && document.querySelector('#app').children.length, null, { timeout: 30000 });
-      await page.waitForTimeout(7000);
-      const r = await page.evaluate(() => ({ load: sessionStorage.getItem('__load'), active: LT.profiles.activeId(), name: LT.progress.profile.name, stars: LT.progress.profile.stars, annaLocal: (LT.store.getFor('p1', 'profile', null) || {}).stars, srvStars: (window.__srv['data/users/u1/state'] || {}).stars }));
-      add('Auswahl mitten im Import (Zeitlimit kurz): der Tipp merkt Ben sofort (profileActive vor dem Warten aufs Konto), nach dem Import-Neuladen spielt Ben, nicht Anna', mid.state === 'pending' && at.active === 'pk2' && at.picked === '1' && r.active === 'pk2' && r.name === 'Ben' && r.stars === 0 && r.annaLocal === 180 && r.srvStars === 180, JSON.stringify([mid, at, r]));
+      await page.waitForFunction(() => LT.app.screen === 'home', null, { timeout: 20000 });
+      const r = await page.evaluate(async (l) => {
+        const warte = (ms) => new Promise((x) => setTimeout(x, ms));
+        const soll = { p1: 100, pk2: 1000 }, falsch = [];
+        let seed = 7 + l;
+        const zufall = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
+        const pruef = (wo) => Object.keys(window.__srv).forEach((k) => {
+          const m = k.match(/u1\/(?:(pk2)\.)?(state|core\/d\/.+)$/);
+          if (!m) return;
+          const n = Number(window.__srv[k].stars != null ? window.__srv[k].stars : window.__srv[k].s);
+          if (m[1] ? n < 1000 : n >= 1000) falsch.push(wo + ' ' + k + '=' + n);
+        });
+        for (let i = 0; i < 14; i++) {
+          const id = LT.profiles.activeId();
+          LT.progress.addStars(1); soll[id]++;
+          await warte(zufall() * (l * 5 + 200));
+          const p = LT.profiles.switchTo(id === 'p1' ? 'pk2' : 'p1', { cloudWaitMs: zufall() < 0.5 ? 0 : 400 });
+          if (zufall() < 0.3) LT.profiles.switchTo(id); // Doppeltipp auf das andere Kind: zählt nicht
+          await p;
+          if (LT.progress.profile.name !== (LT.profiles.activeId() === 'p1' ? 'Anna' : 'Ben')) falsch.push('Name ' + i);
+          pruef('Runde ' + i);
+        }
+        for (const id of ['p1', 'pk2']) { await LT.profiles.switchTo(id); for (let i = 0; i < 40 && LT.cloud.status().phase !== 'ok'; i++) await warte(200); await LT.cloud.saveNow(); await warte(l * 4 + 300); }
+        pruef('Ende');
+        const S = LT.store, st = (id) => (S.getFor(id, 'profile', {}) || {}).stars;
+        return { falsch, soll, lokal: { p1: st('p1'), pk2: st('pk2') }, konto: { p1: (window.__srv['data/users/u1/state'] || {}).stars, pk2: (window.__srv['data/users/u1/pk2.state'] || {}).stars }, load: sessionStorage.getItem('__load'), overlap: window.__stub.overlap };
+      }, lat);
+      add(`14 Wechsel in zufälligen Abständen mitten im Abgleich (${lat} ms Latenz): jeder Stern bleibt bei seinem Kind, lokal und im Konto, ohne Neuladen`, !r.falsch.length && JSON.stringify(r.lokal) === JSON.stringify(r.soll) && JSON.stringify(r.konto) === JSON.stringify(r.soll) && r.load === '1' && !r.overlap, JSON.stringify(r));
+      await page.context().close();
+    }
+    // 6b) Zeitlimit kürzer als die Lesung: erst das Formular, dann die Auswahl; ein sofortiger Tipp auf Ben endet nie als Anna
+    {
+      const page = await fresh({ seed: await seedAcc(), stub: { latency: 1500 }, waitMs: 300, cfg: { reload: true, timeoutMs: 15000 }, persist: true });
+      await page.waitForSelector('.who-card', { timeout: 20000 }); // zuerst Formular (Liste fehlt), dann die Auswahl, sobald die Liste da ist
+      await page.click('.who-card[data-profile="pk2"]');
+      await page.waitForFunction(() => LT.app.screen === 'home', null, { timeout: 20000 });
+      await page.waitForTimeout(6000);
+      const r = await page.evaluate(() => ({ load: sessionStorage.getItem('__load'), picked: sessionStorage.getItem('lt-picked'), active: LT.profiles.activeId(), name: LT.progress.profile.name, stars: LT.progress.profile.stars, srvStars: (window.__srv['data/users/u1/state'] || {}).stars }));
+      add('Auswahl gleich nach der Kinderliste (Zeitlimit kurz), sofort auf Ben getippt: Ben spielt mit eigenem Stand, Annas Konto-Stand bleibt', r.load === '1' && r.picked === '1' && r.active === 'pk2' && r.name === 'Ben' && r.stars === 0 && r.srvStars === 180, JSON.stringify(r));
+      await page.context().close();
+    }
+    // 6b2) Tipp genau dann, wenn noch ein Neben-Abgleich läuft (App war kurz verborgen): der Start-Abgleich darf nicht verloren gehen
+    for (const id of ['p1', 'pk2']) {
+      const page = await fresh({ seed: await seedAcc(), stub: { latency: 400 }, waitMs: 6000, cfg: { reload: true, timeoutMs: 15000 }, persist: true });
+      await page.waitForSelector('.who-card', { timeout: 20000 });
+      await page.waitForFunction(() => LT.cloud.status().phase === 'ok', null, { timeout: 15000 });
+      await page.evaluate((k) => { LT.cloud.syncNow ? LT.cloud.syncNow() : LT.cloud.saveNow(); setTimeout(() => document.querySelector(`.who-card[data-profile="${k}"]`).click(), 60); window.__t = performance.now(); }, id);
+      await page.waitForFunction(() => LT.app.screen === 'home', null, { timeout: 20000 });
+      const r = await page.evaluate(() => ({ ms: Math.round(performance.now() - window.__t), stars: LT.progress.profile.stars, name: LT.progress.profile.name, state: LT.profiles.accountState() }));
+      add(`Tipp auf ${id} während eines laufenden Abgleichs: der Stand kommt trotzdem sofort`, r.ms < 5500 && r.stars === (id === 'p1' ? 180 : 0) && r.name === (id === 'p1' ? 'Anna' : 'Ben') && r.state === 'read', JSON.stringify(r));
+      await page.context().close();
+    }
+    // 6b3) Konto-Stand trifft ein, während auf der Karte ein Dialog offen ist: der Dialog bleibt, die Karte wird danach erneuert
+    {
+      const page = await watched({ local: { profile: kid(5, { name: 'Mia' }) } });
+      const r = await page.evaluate(async () => {
+        const warte = (ms) => new Promise((x) => setTimeout(x, ms));
+        LT.app.showHome(); await warte(600);
+        const karte = document.querySelector('#app > .screen');
+        const ov = document.createElement('div'); ov.className = 'overlay'; document.body.appendChild(ov);
+        LT.app.karteErneuern(); await warte(900);
+        const offen = ov.isConnected && karte.isConnected;
+        ov.remove(); await warte(900);
+        return { offen, neu: !karte.isConnected && LT.app.screen === 'home' };
+      });
+      add('Weltkarte wird nie unter einem offenen Dialog neu aufgebaut, sondern danach', r.offen && r.neu, JSON.stringify(r));
+      await page.context().close();
+    }
+    // 6d) Misslingt der Wechsel in der Seite, lädt sie neu – und dann spielt das gewählte Kind
+    {
+      const page = await watched({ local: { profile: kid(5, { name: 'Mia' }), 'p:pk1:profile': kid(9, { name: 'Ben' }), profiles: registry([entry('p1', 'Mia', '🦊', 0), entry('pk1', 'Ben', '🐻', 10)]) }, picked: true });
+      await page.evaluate(() => { window.__alt = 1; console.warn = () => {}; /* die Meldung ist hier gewollt */ LT.app.inselnBereit = () => Promise.reject(new Error('Probe')); LT.profiles.switchTo('pk1'); }).catch(() => {});
+      await page.waitForFunction(() => !window.__alt && window.LT && LT.app && LT.app.screen === 'home', null, { timeout: 15000 });
+      const r = await page.evaluate(() => ({ active: LT.profiles.activeId(), stars: LT.progress.profile.stars, mia: LT.store.getFor('p1', 'profile', {}).stars }));
+      add('Notweg: schlägt der Wechsel fehl, lädt die Seite neu und das gewählte Kind spielt mit seinem Stand', r.active === 'pk1' && r.stars === 9 && r.mia === 5, JSON.stringify(r));
+      await page.context().close();
+    }
+    // 6e) Beim Wechsel im Betrieb zurückgesetzt: Lernstufe, Aussehen, Reise-Stand und Zeit gehören zum neuen Kind
+    {
+      const page = await watched({ local: { profile: kid(5, { name: 'Mia' }), reise: { done: { s1: 1 }, chests: {}, intros: {}, tries: {} }, 'p:pk1:profile': kid(9, { name: 'Ben', settings: { stage: 'klasse4', speechMode: 'tap', showText: true, sound: false } }), profiles: registry([entry('p1', 'Mia', '🦊', 0), entry('pk1', 'Ben', '🐻', 10)]) }, picked: true });
+      const lies = () => page.evaluate(() => ({ stage: LT.progress.stage(), k4: document.body.classList.contains('stage-k4'), gross: document.body.classList.contains('schrift-gross'), tap: document.body.classList.contains('speech-tap'), ton: LT.sfx.enabled, reise: Object.keys((LT.store.get('reise', {}) || {}).done || {}).join(), stars: document.querySelector('.home') ? document.querySelector('.home .star-counter, .home .stars') && document.querySelector('.home .star-counter, .home .stars').textContent.trim() : null }));
+      await page.evaluate(() => LT.profiles.switchTo('pk1'));
+      const b = await lies();
+      await page.evaluate(() => LT.profiles.switchTo('p1'));
+      const m = await lies();
+      add('Wechsel in der Seite: Lernstufe, Schrift, Vorlesen auf Tipp, Ton und Reise-Stand sind sofort die des neuen Kindes, hin und zurück', b.stage === 'klasse4' && b.k4 && !b.gross && b.tap && b.ton === false && b.reise === '' && m.stage === 'vorschule' && !m.k4 && m.gross && !m.tap && m.ton && m.reise === 's1', JSON.stringify([b, m]));
       await page.context().close();
     }
     // 6c) switchTo selbst: die Wahl steht schon vor dem Warten aufs Konto fest (kein Zustand, in dem sie bei einem Neuladen verloren geht)

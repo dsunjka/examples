@@ -51,7 +51,7 @@ module.exports = async function profilesUi(env) {
     const page = await open(env, { local: { profile: kid(7), profiles: reg(3) } });
     const act = await page.evaluate(() => ({ screen: LT.app.screen, active: LT.profiles.activeId(), picker: LT.profiles.needPicker() }));
     add('mehrere Kinder, Gerät nicht fest: „Wer spielt?“ erscheint beim Start (Testmodus: statt Weltkarte)', act.screen === 'who' && act.picker, JSON.stringify(act));
-    await page.evaluate(() => { window.__before = 1; });
+    await page.evaluate(() => { window.__before = 1; window.addEventListener('lt:kind', () => { window.__before = 0; }, { once: true }); /* Wechsel ohne Neuladen */ });
     await page.click('.who-card[data-profile="pk2"]');
     await page.waitForFunction(() => !window.__before && window.LT && window.LT.app && document.querySelector('#app').children.length, null, { timeout: 8000 });
     const r = await page.evaluate(() => ({ screen: LT.app.screen, active: LT.profiles.activeId(), picker: LT.profiles.needPicker(), stars: LT.progress.profile.stars, name: LT.progress.profile.name }));
@@ -204,7 +204,7 @@ module.exports = async function profilesUi(env) {
     add('Elternbereich zeigt die Geräte-Zuordnung (nicht fest → fragt beim Start)', /nicht fest/.test(info) && /Wer spielt/.test(info), info.slice(-250));
     await page.selectOption('[data-bind]', 'pk1');
     await page.waitForSelector('.overlay.ask');
-    await page.evaluate(() => { window.__before = 1; });
+    await page.evaluate(() => { window.__before = 1; window.addEventListener('lt:kind', () => { window.__before = 0; }, { once: true }); /* Wechsel ohne Neuladen */ });
     await page.evaluate(() => Array.from(document.querySelectorAll('.overlay.ask .p-btn')).find((b) => b.textContent === 'Festlegen').click());
     await page.waitForFunction(() => !window.__before && window.LT && window.LT.app && document.querySelector('#app').children.length, null, { timeout: 8000 });
     const r = await page.evaluate(() => ({ bound: LT.profiles.bound(), active: LT.profiles.activeId(), stars: LT.progress.profile.stars }));
@@ -215,7 +215,7 @@ module.exports = async function profilesUi(env) {
     // Wechsel zu einem anderen Kind aus dem Elternbereich
     await page.click('[data-kid-switch="p1"]');
     await page.waitForSelector('.overlay.ask');
-    await page.evaluate(() => { window.__before = 1; });
+    await page.evaluate(() => { window.__before = 1; window.addEventListener('lt:kind', () => { window.__before = 0; }, { once: true }); /* Wechsel ohne Neuladen */ });
     await page.evaluate(() => Array.from(document.querySelectorAll('.overlay.ask .p-btn')).find((b) => b.textContent === 'Wechseln').click());
     await page.waitForFunction(() => !window.__before && window.LT && window.LT.app && document.querySelector('#app').children.length, null, { timeout: 8000 });
     const r2 = await page.evaluate(() => ({ active: LT.profiles.activeId(), stars: LT.progress.profile.stars, bound: LT.profiles.bound() }));
@@ -333,7 +333,7 @@ module.exports = async function profilesUi(env) {
     await page.click('[data-kid-pick="pk1"]');
     await page.waitForSelector('.overlay.ask:has-text("wechseln")');
     const q = await page.evaluate(() => document.querySelector('.overlay.ask .ask-text').textContent);
-    await page.evaluate(() => { window.__before = 1; });
+    await page.evaluate(() => { window.__before = 1; window.addEventListener('lt:kind', () => { window.__before = 0; }, { once: true }); /* Wechsel ohne Neuladen */ });
     await page.evaluate(() => Array.from(document.querySelectorAll('.overlay.ask .p-btn')).find((b) => b.textContent === 'Wechseln').click());
     await page.waitForFunction(() => !window.__before && window.LT && window.LT.app && document.querySelector('#app').children.length, null, { timeout: 8000 });
     const r = await page.evaluate(() => ({ active: LT.profiles.activeId(), stars: LT.progress.profile.stars }));

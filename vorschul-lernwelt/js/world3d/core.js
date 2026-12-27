@@ -1820,7 +1820,15 @@
     } catch (e) { return false; }
   }
 
-  function init(T) {
+  /** Kurz Luft holen: der Aufbau gibt den Hauptfaden zwischendurch frei, damit Antippen und Animationen flüssig bleiben. */
+  const luft = () => new Promise((r) => setTimeout(r, 0));
+  /** Aufzubauende Inseln des spielenden Kindes: nur die seiner Lernstufe (LT.areaShown) */
+  const inselListe = () => ((LT.orderedAreas ? LT.orderedAreas() : LT.areas) || []).filter((a) => ((LT.gamesOfArea ? LT.gamesOfArea(a.id).length : (a.games || []).length) || a.id === 'kino') && (!LT.areaShown || LT.areaShown(a)));
+  const inselKennung = (areas) => areas.map((a) => a.id).join();
+  let gebaut = null; // Kennung der gebauten Inseln
+  let tausch = null; // laufender Insel-Tausch
+
+  async function init(T) {
     W.THREE = T;
     W.smoothShadows = smoothShadows(T);
     W.reducedMotion = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
@@ -1863,7 +1871,9 @@
     W.lights = { hemi, sun, amb };
     // Bausatz, Umgebung, Inseln
     if (REG.kit) { try { W.kit = REG.kit(W); } catch (e) { console.error('w3d kit', e); } }
+    await luft();
     REG.env.forEach((fn) => { try { fn(W); } catch (e) { console.error('w3d env', e); } });
+    await luft();
     // Umgebungs-Reflexe kommen aus env.js (eigener Himmel). Nur ohne env (oder wenn
     // es keine liefern konnte) neutrale Raum-Reflexe – spart sonst Startzeit.
     if (!scene.environment) {
@@ -1874,15 +1884,34 @@
         pmrem.dispose();
       } catch (e) { /* ohne Reflexe */ }
     }
-    // Lernstufe: nur die Inseln der Stufe (Klasse 4 ohne Kita-/Klasse-1-Inseln und Kino, LT.areaShown); ein Stufenwechsel lädt neu (app.js)
-    const areas = ((LT.orderedAreas ? LT.orderedAreas() : LT.areas) || []).filter((a) => ((LT.gamesOfArea ? LT.gamesOfArea(a.id).length : (a.games || []).length) || a.id === 'kino') && (!LT.areaShown || LT.areaShown(a)));
-    const pos = layoutPositions(areas);
-    const all = [{ id: 'hub', color: '#ff8a3d', title: 'Flos Insel' }].concat(areas);
+    // Wechselt während des Aufbaus das Kind (andere Lernstufe), stimmt die Liste nicht mehr: W.neueInseln gleicht das am Ende an
+    const areas = inselListe();
+    gebaut = inselKennung(areas);
+    await baueInseln([{ id: 'hub', color: '#ff8a3d', title: 'Flos Insel' }].concat(areas), layoutPositions(areas));
+    if (REG.flo) { try { W.flo = REG.flo(W); } catch (e) { console.error('w3d flo', e); } }
+    await luft();
+    if (REG.fx) { try { W.fx = REG.fx(W); } catch (e) { console.error('w3d fx', e); } }
+    REG.ready.forEach((fn) => { try { fn(W); } catch (e) { console.error('w3d ready', e); } });
+    await luft();
+    W.compiling = true; // erstes Bild erst nach dem Übersetzen der Shader (aufwaermen)
+    fertigstellen();
+    if (inselKennung(inselListe()) !== gebaut) { tausch = tauscheInseln(); try { await tausch; } finally { tausch = null; } }
+    return aufwaermen();
+  }
+
+  /** Inseln bauen und in die Szene stellen (zwischen zwei Inseln darf der Browser antworten). */
+  async function baueInseln(all, pos) {
+    const T = W.THREE, scene = W.scene;
     const box = new T.Box3();
-    all.forEach((a) => {
-      let built = null;
+    let seit = performance.now();
+    for (const a of all) {
+      if (performance.now() - seit > 24) { await luft(); seit = performance.now(); }
+      let built = null, stopps = [];
       const b = REG.island[a.id];
-      try { built = b ? b(W, a) : null; } catch (e) { console.error('w3d island ' + a.id, e); }
+      try {
+        const m = b && W.kit && W.kit.merken ? W.kit.merken(() => b(W, a)) : { wert: b ? b(W, a) : null, stopps };
+        built = m.wert; stopps = m.stopps;
+      } catch (e) { console.error('w3d island ' + a.id, e); }
       if (!built || !built.group) built = defaultIsland(T, a);
       const g = built.group;
       g.name = 'island-' + a.id;
@@ -1892,7 +1921,7 @@
       g.traverse((o) => { if (o.isMesh) { if (o.castShadow === undefined) o.castShadow = true; } });
       scene.add(g);
       const anchors = Object.assign({ label: new T.Vector3(0, 5, 0), focus: new T.Vector3(0, 1.5, 0) }, built.anchors || {});
-      const I = { id: a.id, area: a, group: g, anchors, pos: g.position.clone() };
+      const I = { id: a.id, area: a, group: g, anchors, pos: g.position.clone(), stopps };
       // Umriss für die Kamera (Einpassen): Uferradius und Höhe aus der genauen
       // Bounding-Box – vor der Drehung gemessen (gedreht wäre die Box zu groß)
       try {
@@ -1916,11 +1945,78 @@
         if (LT.app && LT.app.onIslandTap) return LT.app.onIslandTap(a.id);
         if (a.id !== 'hub' && LT.app && LT.app.screen === 'home') { if (LT.sfx) LT.sfx.play('click'); LT.app.showArea(a.id); }
       });
-    });
-    if (REG.flo) { try { W.flo = REG.flo(W); } catch (e) { console.error('w3d flo', e); } }
-    if (REG.fx) { try { W.fx = REG.fx(W); } catch (e) { console.error('w3d fx', e); } }
-    REG.ready.forEach((fn) => { try { fn(W); } catch (e) { console.error('w3d ready', e); } });
+    }
+  }
 
+  /**
+   * Andere Inseln für ein anderes Kind oder eine andere Lernstufe: Flos Insel, Meer, Himmel und Flo bleiben, nur die Lerninseln werden
+   * getauscht. Aufrufen, während ein Bildschirm ohne Insel-Schilder steht. → Promise (true: getauscht, false: es waren schon die richtigen)
+   */
+  W.inselnPassen = () => !!W.started && !tausch && inselKennung(inselListe()) === gebaut;
+  W.neueInseln = function () {
+    if (!W.enabled || !W.ready) return Promise.resolve(false);
+    if (!W.started) return W.ready.then((ok) => (ok ? W.neueInseln() : false));
+    if (tausch) return tausch.then(() => W.neueInseln());
+    if (inselKennung(inselListe()) === gebaut) { W.syncIslands(); return Promise.resolve(false); }
+    tausch = tauscheInseln().then((r) => { tausch = null; return r; }, (e) => { tausch = null; throw e; });
+    return tausch;
+  };
+  async function tauscheInseln() {
+    if (celeb.cur) celeb.cur.finish(false);
+    endPeek(true);
+    const areas = inselListe();
+    gebaut = inselKennung(areas);
+    const alte = [];
+    for (const id of Object.keys(W.islands)) {
+      if (id === 'hub') continue;
+      const I = W.islands[id];
+      if (I.anim) { I.anim.cancel(); I.anim = null; }
+      veilOf(I, false);
+      if (I.veil) { W.scene.remove(I.veil); I.veil.geometry.dispose(); I.veil.material.dispose(); I.veil = null; }
+      (I.stopps || []).forEach((f) => f());
+      delete W.islands[id];
+      const n = pickables.indexOf(I.group);
+      if (n >= 0) pickables.splice(n, 1);
+      W.scene.remove(I.group);
+      alte.push(I.group);
+      // Nur Geometrien, die niemand sonst benutzt, gehen sofort zurück (geteilte lädt three.js bei Bedarf von selbst neu hoch)
+      I.group.traverse((o) => { if (o.geometry && !o.geometry.userData.shared) o.geometry.dispose(); if (o.isInstancedMesh || o.isBatchedMesh) o.dispose(); if (o.isSkinnedMesh && o.skeleton) o.skeleton.dispose(); });
+    }
+    if (W.kit && W.kit.wiesenAufraeumen) W.kit.wiesenAufraeumen();
+    materialienFreigeben(alte);
+    Object.keys(pendingStates).forEach((id) => { delete pendingStates[id]; });
+    await luft();
+    await baueInseln(areas, layoutPositions(areas));
+    W.syncIslands();
+    worldChanged();
+    return true;
+  }
+
+  /** Alle Materialien und Texturen unter root sammeln */
+  function stoffe(root, mats, texs) {
+    const tex = (v) => { if (v && v.isTexture) texs.add(v); };
+    root.traverse((o) => {
+      [o.material, o.customDepthMaterial, o.customDistanceMaterial].forEach((x) => (Array.isArray(x) ? x : [x]).forEach((m) => {
+        if (!m || mats.has(m)) return;
+        mats.add(m);
+        Object.keys(m).forEach((k) => tex(m[k]));
+        if (m.uniforms) Object.keys(m.uniforms).forEach((k) => tex(m.uniforms[k] && m.uniforms[k].value));
+      }));
+    });
+  }
+  /** Grafikspeicher abgebauter Inseln zurückgeben; was die Szene noch benutzt, bleibt (Wiederverwendetes lädt three.js von selbst neu hoch). */
+  function materialienFreigeben(gruppen) {
+    const mats = new Set(), texs = new Set(), mBleibt = new Set(), tBleibt = new Set();
+    gruppen.forEach((g) => stoffe(g, mats, texs));
+    stoffe(W.scene, mBleibt, tBleibt);
+    if (W.scene.environment) tBleibt.add(W.scene.environment);
+    mats.forEach((m) => { if (!mBleibt.has(m)) m.dispose(); });
+    texs.forEach((t) => { if (!tBleibt.has(t) && !t.isRenderTargetTexture) t.dispose(); });
+  }
+
+  /** Letzter Schritt des Aufbaus: Ereignisse, Zustände, erster Ort */
+  function fertigstellen() {
+    const canvas = W.canvas;
     applyQuality();
     window.addEventListener('resize', () => {
       applyQuality();
@@ -1959,6 +2055,9 @@
     Object.keys(pendingStates).forEach((id) => W.setIslandState(id, pendingStates[id]));
     const p0 = rig.pending || { place: W.place || 'splash', opts: {} };
     W.go(p0.place, Object.assign({}, p0.opts, { instant: true }));
+  }
+  function aufwaermen() {
+    const renderer = W.renderer, scene = W.scene, camera = W.camera;
     // Shader vorab übersetzen (mit KHR_parallel_shader_compile ohne Ruckeln), erst dann rendern
     let warm = null;
     try {

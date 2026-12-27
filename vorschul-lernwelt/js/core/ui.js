@@ -252,6 +252,7 @@
       screen.appendChild(topbar);
     }
     root.appendChild(screen);
+    if (window.LT_LADER) window.LT_LADER.weg(!!LT.config.test); // Ladebild (index.html) macht dem ersten Bildschirm Platz
     if (LT.w3d && place !== null) LT.w3d.go(place === undefined ? 'sky' : place, frame ? { frame, live: !!live } : {});
     // Fokus an den Anfang des neuen Bildschirms (Tastatur, Vorleser) – sonst fiele er auf body.
     // Erst nach dem Aufbau (Mikroaufgabe) und nur, wenn der Bildschirm nicht selbst fokussiert.

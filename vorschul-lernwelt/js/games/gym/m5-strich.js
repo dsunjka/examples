@@ -140,13 +140,15 @@
     });
     const back = button('.gy-tool.gs-back', '↶ Zurück', () => { if (locked || !jumps.length) return; jumps.pop(); paint(); }, { 'data-act': 'back' });
     const done = button('.gy-go', 'Fertig', () => { if (!locked && jumps.length) api.submit(jumps.slice()); }, { 'data-act': 'done' });
+    // lange Zahlen kleiner, sonst ragen sie auf schmalen Bildschirmen über ihren Halt hinaus
+    const halt = (n) => { const x = F(n); return el('span.gs-stop' + (x.length > 5 ? '.is-long' : ''), x); };
     function paint() {
       U.clear(line);
       let at = t.start;
-      line.appendChild(el('span.gs-hop.is-start', el('span.gs-arc'), el('span.gs-stop', F(at))));
+      line.appendChild(el('span.gs-hop.is-start', el('span.gs-arc'), halt(at)));
       jumps.forEach((j) => {
         at += j;
-        line.appendChild(el('span.gs-hop', el('span.gs-jlabel', signed(j)), arcSvg(j, t.steps[0]), el('span.gs-stop', F(at))));
+        line.appendChild(el('span.gs-hop', el('span.gs-jlabel', signed(j)), arcSvg(j, t.steps[0]), halt(at)));
       });
       line.classList.toggle('is-back', jumps[0] < 0); // erster Sprung nach links: die Kette beginnt rechts, wie auf dem Zahlenstrahl
       line.classList.toggle('is-solution', solved);

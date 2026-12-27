@@ -261,6 +261,14 @@
     saveTimer = null;
     if (had && profile) persist();
   };
+  /** Vor einem Kinderwechsel: Offenes für das bisherige Kind schreiben und den Arbeitsstand loslassen (danach LT.store.useProfile und P.load). */
+  P.entlade = function () {
+    P.flush();
+    releaseRoundLock();
+    batching = 0;
+    batchDirty = false;
+    profile = null;
+  };
   Object.defineProperty(P, 'profile', { get: () => profile || P.load() });
   P.settings = () => P.profile.settings;
   P.setSetting = (k, v) => {

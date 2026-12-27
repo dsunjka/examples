@@ -51,7 +51,8 @@
     return seq;
   }
 
-  let introduced = false; // Tiere einmal pro Sitzung vorstellen
+  let introduced = false; // Tiere einmal pro Sitzung und Kind vorstellen
+  window.addEventListener('lt:kind', () => { introduced = false; });
 
   LT.registerGame({
     id: 'toene-merken',

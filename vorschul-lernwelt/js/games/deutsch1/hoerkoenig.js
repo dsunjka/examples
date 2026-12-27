@@ -368,6 +368,13 @@ Messer|🔪|e|K
     if (!LT.vocab.enabled()) return pool.slice(0, n);
     // das Ausgangswort selbst ist oft ein gewollter Ablenker („Das ist noch …“): bleibt dabei, zählt aber als feste Karte
     const keep = src && pool.slice(0, n).includes(src) ? [src] : [];
+    const neu = (w) => LT.vocab.unmet(pObj(w));
+    // Lösung neu, aber alle Ablenker schon bekannt: ein weiteres neues Bild anbieten, sonst verrät die Einführung die Lösung
+    if (neu(res) && !pool.some((w) => w !== src && neu(w))) {
+      const nah = (a, b) => a.slice(0, 3) === b.slice(0, 3) || (a.length === b.length && [...a].filter((c, i) => c.toLowerCase() !== b[i].toLowerCase()).length < 2);
+      const mehr = Object.keys(PIC).filter((w) => w !== res && w !== src && !pool.includes(w) && !nah(w, res) && !(src && nah(w, src)) && neu(w));
+      if (mehr.length) pool = pool.concat(U.pick(mehr));
+    }
     const got = LT.vocab.steer(pObj(res), pool.filter((w) => w !== src).map(pObj), n - keep.length, { fixed: src ? [pObj(src)] : [] }).map((x) => x.w);
     return got.concat(keep);
   }

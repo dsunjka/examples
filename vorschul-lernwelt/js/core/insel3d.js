@@ -24,6 +24,7 @@
   };
   /** Flos Station je Insel (nur für diese Sitzung): das zuletzt angetippte bzw. gespielte Spiel */
   const zuletzt = {};
+  window.addEventListener('lt:kind', () => Object.keys(zuletzt).forEach((k) => { delete zuletzt[k]; }));
   const W3 = () => LT.w3d;
 
   /* Geht der WebGL-Kontext der offenen Insel verloren und kommt nicht gleich wieder, stünde die

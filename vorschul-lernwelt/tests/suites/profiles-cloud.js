@@ -236,7 +236,7 @@ module.exports = async function profilesCloud(env) {
     const held = await b.evaluate(() => LT.cloud.stats.held || 0);
     add('Zweitgerät vor der Wahl: die Änderung wird zurückgehalten (nicht verworfen)', held >= 1, String(held));
     // Kind 2 tippt sein Tier: Neuladen als Kind 2, es hängt nichts an Kind 1
-    await b.evaluate(() => { window.__before = 1; });
+    await b.evaluate(() => { window.__before = 1; window.addEventListener('lt:kind', () => { window.__before = 0; }, { once: true }); /* Wechsel ohne Neuladen */ });
     await b.click('.who-card[data-profile="pk2"]');
     await b.waitForFunction(() => !window.__before && window.LT && window.LT.app && document.querySelector('#app').children.length, null, { timeout: 8000 });
     const r2 = await b.evaluate(() => ({ active: LT.profiles.activeId(), stars: LT.progress.profile.stars, picker: LT.profiles.needPicker(), screen: LT.app.screen }));

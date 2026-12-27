@@ -419,7 +419,7 @@ beim Anlegen) und ändert die App spürbar:
   999 999 999 `LT.k4.words(n)`, Tausenderpunkt `LT.k4.fmt(n)`, Lint-Helfer `LT.k4.lint`, `def.adaptive: 'k4'`, `def.itemMax` (bis 500), `ctx.round`
   (gemeinsamer Zustand einer Runde), `def.grade: 4`, `def.stages`. Klasse-4-Inseln stehen in `LT.areaDefs` (`mathe4`, `deutsch4`, `sach4`) und werden mit ihrem ersten Spiel
   angemeldet (eine Insel ohne Spiel gibt es nicht); `LT.areaShown`/`LT.gameShown` filtern nach Lernstufe, die 3D-Karte baut nur die Inseln der Stufe
-  (ein Stufenwechsel lädt die Seite neu).
+  (ein Stufenwechsel tauscht die Inseln in der laufenden Seite).
 - **🥋 Kopfrechen-Dojo (Mathe-Arena, Pilot):** acht Fertigkeiten mit je acht Stufen nach dem LehrplanPLUS Bayern (Jahrgangsstufe 4): *Einmaleins* (samt Umkehraufgaben, Zehner,
   Hunderter, zwei- und dreistellig mal einstellig), *Teilen* (Umkehraufgaben, Zehner, Hunderter, durch Zehnerzahlen), *Teilen mit Rest* („47 : 6 = 7 Rest 5“, zwei Felder),
   *Rechentricks* (Vertauschen, Verbinden, Verteilen, Punkt vor Strich, Klammern), *Runden und Überschlag*, *Stellenwerte*, *Zahlenraum bis 1 Million* (Zahlwörter, Nachbarn,
@@ -1311,15 +1311,17 @@ mit ✓ und dem Namen; beim Anlegen, Ändern und Vereinigen bekommt ein Duplikat
 Kind behält seins). Das Kind selbst kann nichts anlegen oder löschen.
 
 **Start: „Wer spielt?“ bei jedem Start (`LT.profiles.startMode()`)**
-Nach dem Titelbild (der Tipp darauf schaltet Ton und Stimme frei) gibt es drei Fälle:
+Zuerst steht sofort das **Ladebild** (`#lader` in `index.html`, vor den Stylesheets: Flo, Schriftzug, Balken; Marken `LT_LADER.auf(…)`
+zwischen den Skripten; nach 25 s oder bei einer fehlenden Datei der Knopf „Noch einmal versuchen“). Es verschwindet mit dem ersten
+`LT.ui.screen()`. Danach gibt es drei Fälle:
 - **`pick` (Normalfall, auch mit nur einem Kind):** „Wer spielt?“ (Flo: „Wer spielt heute?“) mit den vorhandenen Kindern als
   große Tierbilder (≥ 96 px, Name klein darunter) und einer gleich großen Kachel **„➕ Neu“** (gestrichelter Rahmen, ohne
-  Ansage). Ein Kind antippen startet es (dasselbe wie zuletzt: ohne Neuladen; ein anderes: sichern + Neuladen, danach wieder
-  Titelbild). Bei sechs Kindern entfällt „➕ Neu“.
+  Ansage). Dies ist gleich der **erste Bildschirm** (kein Titelbild davor): Der Tipp auf das Tier
+  schaltet Ton und Stimme frei und startet das Kind. Flo fragt hier erst auf Tipp auf 🔊, vorher erlaubt der Browser keinen Ton. Bei sechs Kindern entfällt „➕ Neu“.
 - **„➕ Neu“** ist durch die **Eltern-Schranke** geschützt (ein Kind kann keinen Namen tippen und keine Zufallsprofile
   anlegen). Danach das Anlage-Formular `UI.showForm`: **Tierbild** (vergebene gesperrt), **Name** (Pflicht, ≤ 20 Zeichen,
   Schrift ≥ 16 px gegen iOS-Zoom), **Alter** (große Zahlenknöpfe 3 bis 12, Pflicht). „Fertig“ legt das Kind an und startet es
-  sofort (Wechsel + Neuladen, keine Zusatzfrage), „Abbrechen“ führt zurück zur Auswahl. Fehlt Name oder Alter, steht ein
+  sofort (keine Zusatzfrage), „Abbrechen“ führt zurück zur Auswahl. Fehlt Name oder Alter, steht ein
   Hinweis unter dem Formular (der Knopf bleibt antippbar). Bei offener Tastatur bleibt unter der Karte Platz (Klasse `kb`: `margin-bottom: 55vh` an der Karte, nicht als Innenabstand des Scrollbereichs –
   sonst klebte die Aktionsleiste mitten auf dem Schirm), das Feld wird ohne Weichscrollen nur soweit nötig sichtbar gemacht
   (`scrollIntoView({ block: 'nearest' })`, `scroll-margin` lässt die Leiste frei), Enter schließt die Tastatur.
@@ -1328,10 +1330,10 @@ Nach dem Titelbild (der Tipp darauf schaltet Ton und Stimme frei) gibt es drei F
   zuerst die erste Konto-Lesung ab (`LT.cloud.registryState()`: `none`/`pending`/`read`/`failed`, höchstens 4 s,
   `LT.profiles.WAIT_MS`); er endet nur mit dem Ende der Lesung (`lt:cloudreg`) oder dem Zeitlimit, nicht schon bei der Kinderliste
   (danach folgt noch der Stand-Abgleich). Das gilt auch für ein frisches Gerät, dessen Liste schon da ist (`LT.profiles.waitForAccount()`:
-  Lesung offen und noch nie gespielt): spielt der Start-Abgleich den Konto-Stand von `p1` ein, lädt die Seite neu und die Lesung bleibt bis
-  dahin `pending` – die Auswahl erscheint erst nach dem Neuladen (kein Flackern, kein Tipp auf einen laufenden Import). Zusätzlich hält
-  `LT.profiles.switchTo()` die Wahl sofort fest (`profileActive` vor dem Warten aufs Konto): auch bei einem Tipp mitten im Import spielt nach
-  dem Neuladen das gewählte Kind (nie als ein anderes Kind weiterspielen). Liegen im Konto schon Kinder, folgt die Auswahl, nie das Formular. Läuft die Lesung nach dem Zeitlimit
+  Lesung offen und noch nie gespielt). Bei mehreren Kindern liest der Start zuerst nur die Kinderliste (Ergebnis `'wahl'`); der Stand folgt
+  für das gewählte Kind nach dem Tipp (`LT.cloud.kidStart`). Hat es auf diesem Gerät noch keinen Stand, wartet der Übergang (sein Tier mit
+  hüpfenden Punkten) höchstens 8 s darauf. Der Import beim Start lädt die Seite nicht neu (Ausnahme: der Stand verlangt 3D an/aus anders).
+  Zusätzlich hält `LT.profiles.switchTo()` die Wahl sofort fest (`profileActive`). Liegen im Konto schon Kinder, folgt die Auswahl, nie das Formular. Läuft die Lesung nach dem Zeitlimit
   noch (oder ist sie fehlgeschlagen), erscheint das Formular trotzdem, aber „Fertig“ füllt dann **nicht** `p1`, sondern legt ein
   neues Kind mit eigener Id an (`LT.profiles.canFillFirst()`): so überschreibt ein frisches Zweitgerät nie die Identität eines
   Kindes aus dem Konto. Ohne Konto oder nach erfolgreicher Lesung füllt „Fertig“ `p1`. Ein Profil, dessen Einstellungen schon
@@ -1349,11 +1351,7 @@ Nach dem Titelbild (der Tipp darauf schaltet Ton und Stimme frei) gibt es drei F
   dieser Sitzung wurde schon gewählt (auch nach Neuladen).
 - **Testmodus:** `?test` bleibt unberührt (Auswahl nur bei mehreren Kindern, `?profile=<id>` wie bisher); der
   Test-Schalter **`&picker=1`** zeigt den echten Start auch bei einem Kind (Auswahl bzw. Erststart-Formular).
-- **Warum doppeltes Titelbild bleibt:** „Wer spielt?“ kommt NACH dem Titelbild, weil erst dessen Tipp Ton und Stimme
-  freischaltet (Flo spricht die Frage). Nach einem Wechsel/der Anlage lädt die Seite neu (Namensraum der Schlüssel, nie live
-  umbauen) – ein neues Dokument braucht auf iOS wieder einen Tipp für Ton, ein Überspringen des Titelbilds wäre ohne Ton
-  riskant. Dasselbe Kind wie zuletzt (Normalfall) braucht kein Neuladen, es gibt also nur das eine Titelbild; der Erststart
-  braucht ebenfalls keins.
+- **Titelbild nur noch, wenn es nichts zu wählen gibt** (Gerät fest zugeordnet, Erststart, in dieser Sitzung schon gewählt).
 
 **Alter → Startvoreinstellungen** (`Pr.AGE_PRESETS`, `Pr.presetFor(age)`; Registry-Feld `age`, Konto-Dokument `profiles` und
 Merge inklusive; ein bekanntes Alter geht beim Vereinigen nie verloren). Gilt nur für **neue** Kinder: beim ersten Laden ihres
@@ -1378,12 +1376,10 @@ Stufen-Prüfungen der App laufen über den Rang). Bis Alter 8 bleibt „Sprechbl
 Text sichtbar, Vorlesen nur auf Tipp und die Kinderhilfen (Vormachen, Wort-Einführung, Zwei-Tipp-Vorschau) aus (siehe „Klasse 4“).
 
 **Hinweise für Eltern**
-- **Geschwister können sich umentscheiden:** Wer nach „Wer spielt?“ ein anderes Tier antippt, wechselt (Neuladen). Damit
+- **Geschwister können sich umentscheiden:** Wer nach „Wer spielt?“ ein anderes Tier antippt, wechselt. Damit
   sich niemand versehentlich in den Spielstand des anderen spielt, kann man bei Geräten, die immer einem Kind
   gehören, **„Dieses Gerät gehört fest: <Kind>“** (Elternbereich → Einstellungen → Kinder) bewusst einschalten. Dann startet das Gerät
   ohne Nachfrage mit diesem Kind (hebt „beim Start immer fragen“ für dieses Gerät auf; Standard: „Niemand“).
-- **Nach jedem Wechsel lädt die Lernwelt neu und zeigt wieder das Titelbild** (nötig, damit der Browser Ton erlaubt:
-  Ton startet erst nach einem Tipp). Das Kind tippt also einmal mehr.
 - **Neues Kind:** Lernstufe und Tageslimit gelten **je Kind** (Einstellungen liegen im Spielstand des Kindes). Mit Alter
   (Auswahl-Formular immer, in der Karte „Kinder“ optional) sind sie aus der Tabelle oben vorbelegt. Ohne Alter erinnert
   die Karte „Kinder“ (bis „Erledigt“): „Lernstufe/Tageslimit für <Kind> prüfen“ – erst zu dem Kind wechseln, dann einstellen.
@@ -1403,8 +1399,12 @@ Text sichtbar, Vorlesen nur auf Tipp und die Kinderhilfen (Vormachen, Wort-Einf�
   **schreibt `LT.cloud` nichts** (`Pr.ambiguous()` → `unconfirmedKid`, Zähler `stats.held`): Der Stand von Kind 1 im Konto
   bleibt unberührt, zurückgehaltene Änderungen werden nach der Wahl (`lt:picked`) nachgeholt. Lesen/Importieren (Startschutz)
   bleibt erlaubt. Offen: Was ein Kind in dieser Zeit im Spiel lokal als `p1` gesammelt hat, bleibt lokal bei `p1`.
-- **Wechsel:** erst speichern (und, mit Konto, kurz ins Konto sichern, höchstens 3 s warten), dann das aktive
-  Profil merken und die Seite **neu laden** – nie live umbauen.
+- **Wechsel ohne Neuladen (`LT.app.wechsleKind`), Reihenfolge ist Pflicht:** Offenes schreiben (und, wenn gespielt wurde, höchstens 3 s ins
+  Konto sichern) → `LT.cloud.halt()` bricht jeden laufenden Abgleich ab und wartet, bis nichts mehr läuft → `LT.progress.entlade()` →
+  `LT.store.useProfile(id)` → Stand laden → `LT.cloud.kidStart()` → Inseln tauschen (`LT.w3d.neueInseln`, nur bei anderer Lernstufe;
+  Grafikspeicher der alten Inseln wird freigegeben) → Weltkarte → Ereignis **`lt:kind`**. Wer im Modul etwas **je Kind** merkt
+  (z. B. „schon vorgestellt“), muss es bei `lt:kind` zurücksetzen. Misslingt ein Schritt oder braucht das Kind eine andere
+  Grafik-Einstellung, lädt die Seite als Notweg neu und startet das gewählte Kind.
 - **Schlüssel (zentral in `LT.store`, kein Spiel kennt das Schema):** `p1` nutzt die bisherigen unpräfixierten
   Schlüssel (`profile`, `reise`, `reise-schule`, `wissenKarten`, `ausmalen-*`, `nlHints`, `cloudSync` …), jedes weitere
   Profil `p:<id>:<schlüssel>` für ALLE. Geräteweit (immer unpräfixiert, nie im Konto): `voiceName`,

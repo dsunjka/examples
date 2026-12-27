@@ -144,7 +144,7 @@ module.exports = async function cloud(env, { boot }) {
     await b.context().close();
   }
 
-  // ---------- Import mit echtem Neuladen: genau einmal, Marker verhindert Schleife
+  // ---------- Import beim Start: ohne Neuladen; ein alter Marker (von einem Neuladen aus dem Elternbereich) stört nicht
   {
     const ctx = await env.newContext();
     const page = await ctx.newPage();
@@ -155,7 +155,7 @@ module.exports = async function cloud(env, { boot }) {
     await page.goto(env.url('/index.html?test&cloud=stub'));
     await page.waitForFunction(() => window.LT && window.LT.progress && window.LT.progress.profile.stars === 209 && window.LT.cloud.status().phase === 'ok', null, { timeout: 15000 }).catch(() => {});
     await page.waitForTimeout(1500);
-    add('Import mit Neuladen: genau ein Neuladen, danach Stand da und im Abgleich', loads === 2 && (await stars(page)) === 209 && (await phase(page)) === 'ok', `loads ${loads}, stars ${await stars(page)}`);
+    add('Import beim Start: kein Neuladen (kein zweites Titelbild), der Stand ist da und im Abgleich', loads === 1 && (await stars(page)) === 209 && (await phase(page)) === 'ok', `loads ${loads}, stars ${await stars(page)}`);
     await ctx.close();
     // Marker schon gesetzt (z. B. Speicher wurde nach dem Neuladen wieder verworfen) → kein zweites Neuladen, aber Import
     const ctx2 = await env.newContext();

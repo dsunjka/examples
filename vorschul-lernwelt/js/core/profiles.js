@@ -23,8 +23,8 @@
    Ohne gespeicherte Liste gibt es genau ein Profil 'p1' (virtuell, nichts wird geschrieben:
    Bestandsnutzer merken nichts).
 
-   Wechsel: nie live umbauen. switchTo() merkt das Profil SOFORT (profileActive; ein laufender Import-Neuladen des Start-Abgleichs
-   darf die Wahl nie verlieren), sichert und lädt die Seite neu.
+   Wechsel: LT.app.wechsleKind (Konto anhalten, Namensraum umschalten, Stand laden, Inseln tauschen); Neuladen nur als
+   Notweg. switchTo() merkt das Profil SOFORT (profileActive): auch nach dem Notweg spielt das gewählte Kind.
 
    Start („Wer spielt?“ bei JEDEM Start, siehe startMode()):
      'play'  – Gerät fest einem Kind zugeordnet (Ausnahme, Standard aus), oder in dieser Sitzung schon gewählt
@@ -583,12 +583,27 @@
    * Die Wahl wird SOFORT festgehalten (profileActive, vor dem Warten aufs Konto): läuft gerade der Start-Abgleich und spielt einen
    * Konto-Stand ein, lädt die Seite von dort aus neu – dann muss das gewählte Kind spielen, nicht das bisherige (nie vermischen).
    */
+  let wechselt = null; // laufender Wechsel
   Pr.switchTo = function (id, opts) {
     opts = opts || {};
     if (!Pr.get(id)) return Promise.reject(new Error('Profil unbekannt'));
+    if (wechselt) return wechselt; // zweiter Tipp während des Wechsels
     try { if (LT.progress && LT.progress.flush) LT.progress.flush(); } catch (e) { /* egal */ }
+    if (id === S.profile()) { Pr.markPicked(); Pr.lastSwitch = id; return Promise.resolve(false); }
+    // Regelfall: in der laufenden Seite wechseln (kein zweites Titelbild, Ton bleibt freigeschaltet). Misslingt das, lädt die Seite neu.
+    if (opts.reload !== false && LT.app && LT.app.wechsleKind) {
+      S.set('profileActive', id);
+      Pr.lastSwitch = id;
+      wechselt = LT.app.wechsleKind(id, opts).then(() => true, (e) => {
+        console.warn('Kinderwechsel: lade neu', e);
+        S.set('profileActive', id);
+        Pr.markPicked();
+        const neu = () => { try { location.reload(); } catch (x) { /* egal */ } return true; };
+        return Promise.resolve(S.flush ? S.flush() : null).then(neu, neu);
+      }).then((r) => { wechselt = null; return r; });
+      return wechselt;
+    }
     Pr.markPicked();
-    if (id === S.profile()) { Pr.lastSwitch = id; return Promise.resolve(false); }
     S.set('profileActive', id);
     Pr.lastSwitch = id;
     const go = () => {

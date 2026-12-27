@@ -33,24 +33,31 @@
 
   /**
    * Start: „Wer spielt?“ (bei JEDEM Start, auch mit nur einem Kind) bzw. beim Erststart das Anlage-Formular.
-   * next() läuft, wenn ein Kind gewählt ist, das schon spielt (kein Neuladen nötig).
+   * next() läuft, wenn das Kind gewählt ist, das schon geladen ist; ein anderes Kind lädt LT.app.wechsleKind und öffnet selbst die Weltkarte.
+   * opts.start: erster Bildschirm der App (ersetzt das Titelbild): mit Flo und Schriftzug; Flo fragt erst auf Tipp, vorher erlaubt der Browser keinen Ton.
    */
   UI.showWho = function (next, opts) {
     // Mit Konto zuerst die erste Konto-Lesung abwarten (kurz, mit Zeitlimit): ein frisches Zweitgerät kennt die Kinder noch nicht
     // (Erststart) bzw. bekommt gleich den Stand von p1 aus dem Konto eingespielt (Neuladen). Nur der erste Aufruf wartet (opts.waited).
-    if (!(opts && opts.waited) && Pr.waitForAccount()) return UI.showWait(next);
+    if (!(opts && opts.waited) && Pr.waitForAccount()) return UI.showWait(next, opts);
     if (Pr.firstRun()) return UI.showForm(next, { first: true });
     const A = LT.app;
+    const start = !!(opts && opts.start);
     A.screen = 'who';
-    const { screen } = LT.ui.screen({ className: 'who-screen', place: 'sky' });
+    const { screen } = LT.ui.screen({ className: 'who-screen' + (start ? ' who-start' : ''), place: 'sky' });
     screen.style.setProperty('--area', '#ff8a3d');
     LT.schrift.geteilt(screen);
     LT.ui.setMascot({ hidden: true });
+    let gewaehlt = false;
     const say = () => LT.speech.say((A.SAY && A.SAY.WHO) || 'Wer spielt heute?');
     const pick = (id) => {
+      if (gewaehlt) return; // zweiter Tipp, während das Kind lädt
+      gewaehlt = true;
+      A.tonAn();
+      LT.speech.stop();
       LT.sfx.play('pop');
-      Pr.markPicked();
-      if (id === Pr.activeId()) { A.screen = null; next(); return; }
+      current = null;
+      if (id === Pr.activeId()) { A.starteKind(next); return; }
       Pr.switchTo(id).catch(() => { A.screen = null; next(); });
     };
     const cards = Pr.shown().map((e) => { // ohne Platzhalter-p1 (nie gespielt, unbenannt): kein namenloses Geisterkind in der Auswahl
@@ -72,9 +79,26 @@
       }, el('span.who-animal.who-plus', { 'aria-hidden': 'true' }), el('span.who-name', 'Neu'))); // Plus per CSS in Akzentfarbe (das ➕-Emoji wirkt auf manchen Geräten grau)
     }
     const again = el('button.who-ear', { type: 'button', 'aria-label': 'Nochmal anhören', title: 'Nochmal anhören', on: { click: say } }, U.emoji('🔊'));
-    screen.appendChild(el('div.who', el('div.who-head', el('h1', 'Wer spielt?'), again), el('div.who-grid.n' + cards.length, ...cards)));
-    current = { kind: 'who', next, sig: sigOfList(), rerender: () => UI.showWho(next, { quiet: true, waited: true }) };
-    if (!(opts && opts.quiet)) setTimeout(say, 250);
+    const kopf = start ? el('div.who-titel', el('div.who-flo', { html: LT.ui.floSVG(), 'aria-hidden': 'true' }), el('p.who-app', 'Lernwelt mit Flo')) : null;
+    screen.appendChild(el('div.who', kopf, el('div.who-head', el('h1', 'Wer spielt?'), again), el('div.who-grid.n' + cards.length, ...cards)));
+    current = { kind: 'who', next, sig: sigOfList(), rerender: () => UI.showWho(next, { quiet: true, waited: true, start }) };
+    if (!start && !(opts && opts.quiet)) setTimeout(say, 250);
+  };
+  /**
+   * Übergang, während das gewählte Kind lädt: sein Tier groß, darunter die hüpfenden Punkte. Erscheint weich erst nach einem kurzen
+   * Moment (css), ein schneller Wechsel zeigt also nichts Flackerndes.
+   */
+  UI.showWechsel = function (id) {
+    const A = LT.app, e = Pr.get(id) || Pr.active();
+    current = null;
+    A.screen = 'who';
+    const { screen } = LT.ui.screen({ className: 'who-screen', place: 'sky' });
+    screen.style.setProperty('--area', '#ff8a3d');
+    LT.schrift.geteilt(screen);
+    LT.ui.setMascot({ hidden: true });
+    screen.appendChild(el('div.who.who-wechsel', { 'data-who-wechsel': id, role: 'status', 'aria-label': 'Die Lernwelt wird vorbereitet' },
+      el('div.who-tier', U.emoji(e.avatar)),
+      el('div.wait-dots', { 'aria-hidden': 'true' }, el('i'), el('i'), el('i'))));
   };
   /**
    * Erststart mit Konto, erste Konto-Lesung läuft noch: kurzer Wartebildschirm („Einen Moment …“) statt des Formulars.
@@ -86,7 +110,7 @@
    * Der Bildschirm heißt weiter 'who' (LT.cloud darf in dieser Phase nachladen, siehe idleScreen).
    * Hüpfender Punkt als Lebenszeichen (nicht bei „Bewegung reduzieren“), heller Kartengrund mit dunkler Schrift.
    */
-  UI.showWait = function (next) {
+  UI.showWait = function (next, opts) {
     const A = LT.app;
     A.screen = 'who';
     const { screen } = LT.ui.screen({ className: 'who-screen', place: 'sky' });
@@ -99,7 +123,7 @@
       clearTimeout(timer);
       if (current !== me || A.screen !== 'who') return;
       current = null;
-      UI.showWho(next, { waited: true });
+      UI.showWho(next, { waited: true, start: !!(opts && opts.start) });
     };
     me.resume = resume;
     screen.appendChild(el('div.who', { 'data-who-wait': '1' },
@@ -125,7 +149,7 @@
   /**
    * Anlage-Formular: Tierbild (vergebene Tiere gesperrt), Name, Alter (3 bis 10, Pflicht), „Fertig“.
    * opts.first: Erststart (keine Elternschranke davor, „Später“ behält das unbenannte Standardprofil und das Kind spielt sofort);
-   * sonst: aus der Auswahl hinter der Elternschranke – „Fertig“ legt das Kind an und startet es sofort (Wechsel + Neuladen),
+   * sonst: aus der Auswahl hinter der Elternschranke – „Fertig“ legt das Kind an und startet es sofort,
    * „Abbrechen“ führt zurück zur Auswahl.
    */
   UI.showForm = function (next, opts) {
@@ -194,15 +218,16 @@
       if (first && Pr.canFillFirst()) {
         Pr.setupFirst(name, avatar, age);
         Pr.markPicked();
-        A.screen = null;
         current = null;
-        next();
+        UI.showWechsel(Pr.activeId());
+        const weiter = () => { A.screen = null; next(); };
+        A.inselnBereit().then(weiter, weiter); // ältere Kinder haben andere Inseln
         return;
       }
       let e;
       try { e = Pr.create(name, avatar, age); } catch (x) { lock(false); msg.textContent = String(x.message || x); return; }
       done.textContent = '⏳';
-      Pr.switchTo(e.id).catch(() => { A.screen = null; current = null; next(); }); // Wechsel = sichern + Neuladen; das neue Kind startet sofort
+      Pr.switchTo(e.id, { neu: true }).catch(() => { A.screen = null; current = null; next(); }); // das neue Kind startet sofort
     };
     done.addEventListener('click', submit);
     nameIn.addEventListener('keydown', (ev) => { if (ev.key === 'Enter') { ev.preventDefault(); nameIn.blur(); } });
@@ -314,7 +339,7 @@
   }
   /** Wechsel zu einem Kind mit Rückfrage (Eltern). */
   function confirmSwitch(e) {
-    return LT.ui.ask('Zu ' + UI.tag(e) + ' wechseln? Der Spielstand von ' + UI.tag(Pr.active()) + ' wird gesichert und die Lernwelt lädt neu (danach erscheint wieder das Titelbild).', { yes: 'Wechseln' }).then((ok) => { if (ok) Pr.switchTo(e.id); return ok; });
+    return LT.ui.ask('Zu ' + UI.tag(e) + ' wechseln? Der Spielstand von ' + UI.tag(Pr.active()) + ' wird vorher gesichert.', { yes: 'Wechseln' }).then((ok) => { if (ok) Pr.switchTo(e.id); return ok; });
   }
   /** Kind zum Wechseln auswählen (Kopfzeile im Elternbereich). */
   UI.pickKid = function () {
@@ -459,7 +484,7 @@
         if (!id) { Pr.bind(null); toast('Dieses Gerät fragt beim Start wieder „Wer spielt?“'); redraw(); return; }
         const e = Pr.get(id);
         const move = id !== activeId;
-        LT.ui.ask('Dieses Gerät gehört fest zu ' + UI.tag(e) + '. Es startet dann immer direkt mit diesem Kind' + (move ? ' (die Lernwelt lädt jetzt neu).' : '.') + ' Damit entfällt „Wer spielt?“ beim Start: Die Regel „immer fragen“ gilt für dieses Gerät nicht mehr.', { yes: 'Festlegen' }).then((ok) => {
+        LT.ui.ask('Dieses Gerät gehört fest zu ' + UI.tag(e) + '. Es startet dann immer direkt mit diesem Kind' + (move ? ' (und wechselt jetzt zu diesem Kind).' : '.') + ' Damit entfällt „Wer spielt?“ beim Start: Die Regel „immer fragen“ gilt für dieses Gerät nicht mehr.', { yes: 'Festlegen' }).then((ok) => {
           if (!ok) { redraw(); return; }
           Pr.bind(id);
           if (move) Pr.switchTo(id); else { toast('Gerät gehört jetzt fest zu ' + Pr.label(e)); redraw(); }
@@ -493,7 +518,7 @@
         const go = await LT.ui.ask('Jetzt zu ' + Pr.label(e) + ' wechseln? (Der Spielstand von ' + Pr.label(Pr.active()) + ' wird vorher gesichert.) ' + (e.age
           ? 'Lernstufe und Tageslimit sind passend zum Alter (' + UI.presetText(e.age) + ') vorbereitet; im Elternbereich weiter änderbar.'
           : 'Lernstufe und Tageslimit gelten je Kind: Danach können Sie sie für ' + Pr.label(e) + ' prüfen.'), { yes: 'Wechseln', no: 'Später' });
-        if (go) Pr.switchTo(e.id); else { Pr.markPicked(); redraw(); } // „Später“: das Kind, das jetzt spielt, bleibt dran (kein „Wer spielt?“ gleich danach)
+        if (go) Pr.switchTo(e.id, { neu: true }); else { Pr.markPicked(); redraw(); } // „Später“: das Kind, das jetzt spielt, bleibt dran (kein „Wer spielt?“ gleich danach)
       } } }, '➕ Kind hinzufügen');
       card.appendChild(el('div.p-row.kid-new', avBtn, nameIn, ageIn, add));
     } else {

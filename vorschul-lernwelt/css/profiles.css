@@ -227,3 +227,18 @@
 .kid-hint { margin: 8px 0; padding: 8px 12px; border-radius: 12px; background: #e8f3ff; border: 1px solid #b9d9fb; }
 .kid-hint p { margin: 0 0 6px; }
 .kid-overflow { margin: 8px 0; padding: 8px 12px; border-radius: 12px; background: #fff3d6; border: 1px solid #f0cf85; }
+
+/* ---------- „Wer spielt?“ als erster Bildschirm (ersetzt das Titelbild) ---------- */
+.who-titel { display: flex; align-items: center; gap: 12px; }
+.who-flo { width: clamp(72px, 16vmin, 130px); height: clamp(72px, 16vmin, 130px); animation: float 3s ease-in-out infinite; }
+.who-flo svg { width: 100%; height: 100%; display: block; }
+.who-app { margin: 0; font-family: var(--font-display, inherit); font-weight: 700; font-size: clamp(24px, 6vmin, 46px); line-height: 1.1; color: #2b2d42; }
+
+/* ---------- Übergang beim Laden eines Kindes ---------- */
+.who-wechsel { justify-content: center; gap: 22px; animation: who-da .35s .12s ease-out both; }
+.who-tier { font-size: clamp(120px, 34vmin, 240px); line-height: 1.05; animation: float 2.2s ease-in-out infinite; }
+.who-tier .emoji { font-size: 1em; }
+.who-wechsel .wait-dots i { width: 20px; height: 20px; }
+@keyframes who-da { from { opacity: 0; transform: scale(.94); } to { opacity: 1; transform: none; } }
+@media (max-height: 480px) { .who-titel { display: none; } }
+@media (prefers-reduced-motion: reduce) { .who-flo, .who-tier, .who-wechsel { animation: none; } }
