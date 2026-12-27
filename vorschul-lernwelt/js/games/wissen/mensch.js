@@ -4,7 +4,8 @@
      w-koerper-innen  Reise in den Körper (Herz, Lunge, Knochen, Muskeln, Magen)
      w-gesund         Gesund und fit (essen, trinken, Zähne, Hände, Bewegung, Schlaf)
      w-helfer         Helfer im Notfall (Feuerwehr, Polizei, Ärztin, Notruf)
-   Datenformat: siehe js/games/wissen/_shared.js (LT.wissen.addUnit).
+   Datenformat: siehe js/games/wissen/_shared.js (LT.wissen.addUnit). hoer: [Szene, 'Stelle'] = diese Frage beantwortet die Geschichte
+   wörtlich dort; nur solche Fragen stellt die ruhige Übung „Geschichten“ (js/games/denken2/geschichten.js).
    Alle gesprochenen Sätze sind feste Strings (vorab aufgenommene Stimme).
    ========================================================================== */
 (function () {
@@ -52,15 +53,15 @@
     ],
     quiz: [
       // Stufe 1 – Grundwissen
-      { level: 1, q: 'Womit hörst du?', answers: [['👂', 'Mit den Ohren'], ['👀', 'Mit den Augen'], ['👃', 'Mit der Nase']], correct: 0,
+      { level: 1, q: 'Womit hörst du?', answers: [['👂', 'Mit den Ohren'], ['👀', 'Mit den Augen'], ['👃', 'Mit der Nase']], correct: 0, hoer: [1, 'Mit den Ohren hören wir'],
         why: 'Genau! Mit den Ohren hören wir Geräusche, Musik und Stimmen.' },
-      { level: 1, q: 'Womit riechst du an einer Blume?', answers: [['👅', 'Mit der Zunge'], ['👃', 'Mit der Nase'], ['👂', 'Mit den Ohren']], correct: 1,
+      { level: 1, q: 'Womit riechst du an einer Blume?', answers: [['👅', 'Mit der Zunge'], ['👃', 'Mit der Nase'], ['👂', 'Mit den Ohren']], correct: 1, hoer: [2, 'Mit der Nase riechen wir'],
         why: 'Richtig! Die Nase riecht, wie gut die Blume duftet.' },
-      { level: 1, q: 'Womit siehst du die Farben vom Regenbogen?', answers: [['👂', 'Mit den Ohren'], ['👅', 'Mit der Zunge'], ['👀', 'Mit den Augen']], correct: 2,
+      { level: 1, q: 'Womit siehst du die Farben vom Regenbogen?', answers: [['👂', 'Mit den Ohren'], ['👅', 'Mit der Zunge'], ['👀', 'Mit den Augen']], correct: 2, hoer: [0, 'Mit den Augen sehen wir'],
         why: 'Super! Die Augen sehen Farben und Formen.' },
-      { level: 1, q: 'Womit schmeckst du, ob ein Eis süß ist?', answers: [['👅', 'Mit der Zunge'], ['👀', 'Mit den Augen'], ['✋', 'Mit der Hand']], correct: 0,
+      { level: 1, q: 'Womit schmeckst du, ob ein Eis süß ist?', answers: [['👅', 'Mit der Zunge'], ['👀', 'Mit den Augen'], ['✋', 'Mit der Hand']], correct: 0, hoer: [3, 'Mit der Zunge schmecken wir'],
         why: 'Genau! Die Zunge schmeckt, ob etwas süß ist.' },
-      { level: 1, q: 'Womit fühlst du, dass ein Teddy weich ist?', answers: [['👃', 'Mit der Nase'], ['✋', 'Mit der Haut'], ['👂', 'Mit den Ohren']], correct: 1,
+      { level: 1, q: 'Womit fühlst du, dass ein Teddy weich ist?', answers: [['👃', 'Mit der Nase'], ['✋', 'Mit der Haut'], ['👂', 'Mit den Ohren']], correct: 1, hoer: [4, 'Mit der Haut fühlen wir'],
         why: 'Richtig! Die Haut fühlt, ob etwas weich, hart, warm oder kalt ist.' },
       // Stufe 2 – vertieft
       { level: 2, q: 'Was schmeckt salzig?', answers: [['🍓', 'Eine Erdbeere'], ['🥨', 'Eine Brezel'], ['🍯', 'Honig']], correct: 1,
@@ -138,18 +139,18 @@
     ],
     quiz: [
       // Stufe 1 – Grundwissen
-      { level: 1, q: 'Was pumpt das Blut durch deinen Körper?', answers: [['🫀', 'Das Herz'], ['🦴', 'Ein Knochen'], ['🫁', 'Die Lunge']], correct: 0,
+      { level: 1, q: 'Was pumpt das Blut durch deinen Körper?', answers: [['🫀', 'Das Herz'], ['🦴', 'Ein Knochen'], ['🫁', 'Die Lunge']], correct: 0, hoer: [0, 'pumpt Blut durch deinen ganzen Körper'],
         why: 'Genau! Das Herz pumpt das Blut bis in die Zehenspitzen.' },
-      { level: 1, q: 'Was füllt sich beim Einatmen mit Luft?', answers: [['🫀', 'Das Herz'], ['🫁', 'Die Lunge'], ['🦶', 'Der Fuß']], correct: 1,
+      { level: 1, q: 'Was füllt sich beim Einatmen mit Luft?', answers: [['🫀', 'Das Herz'], ['🫁', 'Die Lunge'], ['🦶', 'Der Fuß']], correct: 1, hoer: [1, 'Wenn du einatmest, füllt sie sich mit Luft'],
         why: 'Richtig! Die Lunge füllt sich mit Luft wie ein Ballon.' },
-      { level: 1, q: 'Was hält deinen Körper aufrecht wie ein Gerüst?', answers: [['🩸', 'Das Blut'], ['💨', 'Die Luft'], ['🦴', 'Die Knochen']], correct: 2,
+      { level: 1, q: 'Was hält deinen Körper aufrecht wie ein Gerüst?', answers: [['🩸', 'Das Blut'], ['💨', 'Die Luft'], ['🦴', 'Die Knochen']], correct: 2, hoer: [2, 'Es hält deinen Körper aufrecht'],
         why: 'Super! Alle Knochen zusammen heißen Skelett. Das Skelett trägt deinen Körper.' },
-      { level: 1, q: 'Was bewegt deine Arme und Beine?', answers: [['💪', 'Die Muskeln'], ['🫁', 'Die Lunge'], ['👃', 'Die Nase']], correct: 0,
+      { level: 1, q: 'Was bewegt deine Arme und Beine?', answers: [['💪', 'Die Muskeln'], ['🫁', 'Die Lunge'], ['👃', 'Die Nase']], correct: 0, hoer: [3, 'Muskeln bewegen deine Knochen'],
         why: 'Genau! Muskeln ziehen an den Knochen. So kannst du dich bewegen.' },
-      { level: 1, q: 'Was macht dein Magen mit dem Essen?', answers: [['❄️', 'Er friert es ein'], ['🥣', 'Er macht einen Brei daraus'], ['🎈', 'Er bläst es auf']], correct: 1,
+      { level: 1, q: 'Was macht dein Magen mit dem Essen?', answers: [['❄️', 'Er friert es ein'], ['🥣', 'Er macht einen Brei daraus'], ['🎈', 'Er bläst es auf']], correct: 1, hoer: [4, 'Im Magen wird es zu einem weichen Brei'],
         why: 'Richtig! Der Magen mischt das Essen mit Magensaft zu einem weichen Brei.' },
       // Stufe 2 – vertieft
-      { level: 2, q: 'Woraus ist dein Herz?', answers: [['🦴', 'Aus Knochen'], ['💪', 'Aus Muskel'], ['🪨', 'Aus Stein']], correct: 1,
+      { level: 2, q: 'Woraus ist dein Herz?', answers: [['🦴', 'Aus Knochen'], ['💪', 'Aus Muskel'], ['🪨', 'Aus Stein']], correct: 1, hoer: [0, 'Es ist ein starker Muskel'],
         why: 'Genau! Das Herz ist ein Muskel. Er arbeitet dein ganzes Leben lang ohne Pause.' },
       { level: 2, q: 'Warum schlägt dein Herz beim Rennen schneller?', answers: [['🏃', 'Die Muskeln brauchen mehr Blut'], ['😴', 'Das Herz wird müde'], ['🎶', 'Das Herz will tanzen']], correct: 0,
         why: 'Richtig! Beim Rennen brauchen die Muskeln mehr Sauerstoff. Das Herz pumpt darum schneller.' },
@@ -224,24 +225,24 @@
     ],
     quiz: [
       // Stufe 1 – Grundwissen
-      { level: 1, q: 'Was ist das beste Getränk gegen Durst?', answers: [['🥤', 'Limonade'], ['💧', 'Wasser'], ['☕', 'Kaffee']], correct: 1,
+      { level: 1, q: 'Was ist das beste Getränk gegen Durst?', answers: [['🥤', 'Limonade'], ['💧', 'Wasser'], ['☕', 'Kaffee']], correct: 1, hoer: [1, 'Wasser ist das beste Getränk gegen Durst'],
         why: 'Genau! Wasser löscht den Durst und hat keinen Zucker.' },
       { level: 1, q: 'Womit putzt du deine Zähne?', answers: [['🪥', 'Mit der Zahnbürste'], ['🍴', 'Mit der Gabel'], ['🖌️', 'Mit dem Pinsel']], correct: 0,
         why: 'Richtig! Mit der Zahnbürste und einem kleinen Klecks Zahnpasta.' },
-      { level: 1, q: 'Was machst du vor dem Essen?', answers: [['🛏️', 'Ins Bett gehen'], ['🎨', 'Malen'], ['🧼', 'Hände waschen']], correct: 2,
+      { level: 1, q: 'Was machst du vor dem Essen?', answers: [['🛏️', 'Ins Bett gehen'], ['🎨', 'Malen'], ['🧼', 'Hände waschen']], correct: 2, hoer: [3, 'Vor dem Essen und nach der Toilette wäschst du die Hände'],
         why: 'Super! Saubere Hände bringen keine Keime ans Essen.' },
       { level: 1, q: 'Was ist ein gesunder Snack?', answers: [['🍎', 'Ein Apfel'], ['🍭', 'Ein Lutscher'], ['🍟', 'Pommes']], correct: 0,
         why: 'Genau! Obst hat viele Vitamine. Süßigkeiten gibt es nur ab und zu.' },
-      { level: 1, q: 'Was braucht dein Körper in der Nacht?', answers: [['📺', 'Fernsehen'], ['😴', 'Schlaf'], ['🍫', 'Schokolade']], correct: 1,
+      { level: 1, q: 'Was braucht dein Körper in der Nacht?', answers: [['📺', 'Fernsehen'], ['😴', 'Schlaf'], ['🍫', 'Schokolade']], correct: 1, hoer: [5, 'Im Schlaf ruht sich dein Körper aus'],
         why: 'Richtig! Im Schlaf ruht sich dein Körper aus.' },
       // Stufe 2 – vertieft
       { level: 2, q: 'Wie lange putzt du deine Zähne?', answers: [['1️⃣', 'Eine Sekunde'], ['2️⃣', 'Zwei Minuten'], ['🔟', 'Zehn Sekunden']], correct: 1,
         why: 'Genau! Zwei Minuten lang, morgens und abends. Dann wird jeder Zahn sauber.' },
-      { level: 2, q: 'Warum wäschst du die Hände mit Seife?', answers: [['🦠', 'Seife wäscht Keime ab'], ['🌈', 'Damit sie bunt werden'], ['❄️', 'Damit sie kalt werden']], correct: 0,
+      { level: 2, q: 'Warum wäschst du die Hände mit Seife?', answers: [['🦠', 'Seife wäscht Keime ab'], ['🌈', 'Damit sie bunt werden'], ['❄️', 'Damit sie kalt werden']], correct: 0, hoer: [3, 'Seife wäscht winzige Keime ab'],
         why: 'Richtig! Keime sind so winzig, dass man sie nicht sehen kann. Seife und Wasser spülen sie weg.' },
       { level: 2, q: 'Warum ist viel Zucker nicht gut für die Zähne?', answers: [['🧊', 'Zucker macht die Zähne kalt'], ['🎨', 'Zucker malt die Zähne an'], ['🦠', 'Winzige Bakterien machen daraus Säure']], correct: 2,
         why: 'Genau! Die Säure schadet den Zähnen. Darum ist Zähneputzen so wichtig.' },
-      { level: 2, q: 'Was passiert, während du schläfst?', answers: [['🌱', 'Dein Körper erholt sich und wächst'], ['🏃', 'Du rennst ganz schnell'], ['🍽️', 'Dein Bauch isst ein Brot']], correct: 0,
+      { level: 2, q: 'Was passiert, während du schläfst?', answers: [['🌱', 'Dein Körper erholt sich und wächst'], ['🏃', 'Du rennst ganz schnell'], ['🍽️', 'Dein Bauch isst ein Brot']], correct: 0, hoer: [5, 'ruht sich dein Körper aus, und du wächst'],
         why: 'Richtig! Im Schlaf wächst du. Und dein Gehirn ordnet, was du gelernt hast.' },
       { level: 2, q: 'Wie viel Obst und Gemüse ist gut für einen Tag?', answers: [['☝️', 'Ein winziges Stückchen'], ['🖐️', 'Fünf Hände voll'], ['🚫', 'Gar keins']], correct: 1,
         why: 'Genau! Eine Portion passt in deine Hand. Fünf Portionen am Tag sind super.' },
@@ -310,9 +311,9 @@
     ],
     quiz: [
       // Stufe 1 – Grundwissen
-      { level: 1, q: 'Wer löscht ein Feuer?', answers: [['👩‍🍳', 'Die Köchin'], ['🚒', 'Die Feuerwehr'], ['📬', 'Die Post']], correct: 1,
+      { level: 1, q: 'Wer löscht ein Feuer?', answers: [['👩‍🍳', 'Die Köchin'], ['🚒', 'Die Feuerwehr'], ['📬', 'Die Post']], correct: 1, hoer: [0, 'Die Feuerwehr löscht Brände'],
         why: 'Genau! Die Feuerwehr löscht Feuer mit Wasser und Schaum.' },
-      { level: 1, q: 'Zu wem gehst du, wenn du krank bist?', answers: [['👩‍⚕️', 'Zur Ärztin'], ['👩‍🚒', 'Zur Feuerwehr'], ['👨‍🌾', 'Zum Bauern']], correct: 0,
+      { level: 1, q: 'Zu wem gehst du, wenn du krank bist?', answers: [['👩‍⚕️', 'Zur Ärztin'], ['👩‍🚒', 'Zur Feuerwehr'], ['👨‍🌾', 'Zum Bauern']], correct: 0, hoer: [2, 'Sie hilft, wenn jemand krank oder verletzt ist'],
         why: 'Richtig! Ärztinnen und Ärzte helfen dir, wieder gesund zu werden.' },
       { level: 1, q: 'Wann rufst du die eins-eins-zwei an?', answers: [['🍦', 'Wenn ich ein Eis möchte'], ['🧸', 'Wenn ich spielen will'], ['🔥', 'Wenn es brennt']], correct: 2,
         why: 'Genau! Wenn es brennt, holst du zuerst einen Erwachsenen. Die eins-eins-zwei ist der Notruf für Feuerwehr und Krankenwagen.' },
@@ -323,13 +324,13 @@
       // Stufe 2 – vertieft
       { level: 2, q: 'Ein Auto mit Blaulicht und Sirene kommt. Was machen die anderen Autos?', answers: [['🚗', 'Sie machen Platz'], ['🏁', 'Sie fahren um die Wette'], ['🎺', 'Sie hupen laut']], correct: 0,
         why: 'Genau! So kommen die Helfer schnell zu dem Menschen, der Hilfe braucht.' },
-      { level: 2, q: 'Was sagst du am Telefon beim Notruf?', answers: [['🎵', 'Ein Lied'], ['🏠', 'Wer ich bin, wo ich bin und was passiert ist'], ['🍕', 'Was ich essen möchte']], correct: 1,
+      { level: 2, q: 'Was sagst du am Telefon beim Notruf?', answers: [['🎵', 'Ein Lied'], ['🏠', 'Wer ich bin, wo ich bin und was passiert ist'], ['🍕', 'Was ich essen möchte']], correct: 1, hoer: [5, 'wer du bist, wo du bist und was passiert ist'],
         why: 'Richtig! Dann wissen die Helfer, wohin sie fahren müssen.' },
       { level: 2, q: 'Was macht die Ärztin mit dem Stethoskop?', answers: [['📏', 'Sie misst, wie groß du bist'], ['✂️', 'Sie schneidet Haare'], ['👂', 'Sie hört Herz und Lunge ab']], correct: 2,
         why: 'Genau! Sie hört, wie dein Herz schlägt und wie du atmest.' },
-      { level: 2, q: 'Was macht die Feuerwehr noch, außer Feuer zu löschen?', answers: [['🐱', 'Sie rettet auch Tiere'], ['🎂', 'Sie backt Kuchen'], ['✉️', 'Sie bringt Briefe']], correct: 0,
+      { level: 2, q: 'Was macht die Feuerwehr noch, außer Feuer zu löschen?', answers: [['🐱', 'Sie rettet auch Tiere'], ['🎂', 'Sie backt Kuchen'], ['✉️', 'Sie bringt Briefe']], correct: 0, hoer: [0, 'rettet Menschen und Tiere'],
         why: 'Richtig! Die Feuerwehr hilft auch bei Unfällen und Hochwasser. Manchmal holt sie eine Katze vom Baum.' },
-      { level: 2, q: 'Wann legst du beim Notruf auf?', answers: [['🏃', 'Sofort, ganz schnell'], ['🗣️', 'Wenn die Person am Telefon es sagt'], ['🥱', 'Wenn mir langweilig ist']], correct: 1,
+      { level: 2, q: 'Wann legst du beim Notruf auf?', answers: [['🏃', 'Sofort, ganz schnell'], ['🗣️', 'Wenn die Person am Telefon es sagt'], ['🥱', 'Wenn mir langweilig ist']], correct: 1, hoer: [5, 'wenn die Person am Telefon es sagt'],
         why: 'Genau! Die Person am Telefon hat vielleicht noch Fragen. Darum bleibst du dran.' },
       // Stufe 3 – Experte, Denk- und Transferfragen
       { level: 3, q: 'Du siehst Rauch aus einem Fenster kommen. Was tust du zuerst?', answers: [['🧑', 'Einem Erwachsenen Bescheid sagen'], ['🧸', 'Einfach weiterspielen'], ['🙈', 'Nichts sagen']], correct: 0,

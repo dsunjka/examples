@@ -571,3 +571,12 @@ body.w3d .album-screen > .content { background: rgba(255, 255, 255, 0.5); }
   .w3d-map .area-card { --sign-icon: 40px; max-width: 170px; padding: 3px 10px 3px 3px; column-gap: 6px; }
   .w3d-map .area-card .area-title { font-size: 11px; }
 }
+/* Sehr schmal (320 px): alle drei Stationen und die Kiste bleiben im Bild */
+@media (max-width: 359px) and (orientation: portrait) {
+  .screen.is-map .daily { padding: 6px; gap: 2px; }
+  .screen.is-map .daily .daily-title { font-size: 16px; gap: 0; }
+  .screen.is-map .daily .stations { gap: 1px; }
+  .screen.is-map .daily .station { width: 46px; height: 46px; font-size: 24px; }
+  .screen.is-map .daily .station-arrow { font-size: 12px; }
+  .screen.is-map .daily .chest { font-size: 32px; }
+}

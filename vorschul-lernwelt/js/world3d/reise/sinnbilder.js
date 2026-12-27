@@ -689,6 +689,21 @@
         offenesBuch(l, 0.62, 0.45, '#2e7fd8');
         [['A', '#ff5fa8', -0.8, 1.4], ['B', '#2e9bff', 0.05, 1.85], ['C', '#22b05a', 0.82, 1.45]].forEach(([c, f, x, y], i) => { const s = schild(schrift(c, '#ffffff', f), 0.68); s.position.set(x, y, 0.1); g.add(s); schwebe(s, 0.14, 1.8, i * 2.1); });
       },
+      '🧭'(g, l) {
+        // Kompass auf einem Buch: schräg zum Kind geneigt, die Nadel pendelt ruhig
+        offenesBuch(l, 0.16, 0.2, '#2e7fd8');
+        const k = new T.Group();
+        const t = [setze(zylinder(0.86, 0.86, 0.22, 32, '#e0a52a'), [0, -0.11, 0]), setze(zylinder(0.72, 0.72, 0.03, 32, '#fffdf6'), [0, 0.11, 0]), setze(faerbe(flach(new T.TorusGeometry(0.15, 0.045, 8, 20)), '#e0a52a'), [0, 0, -1.0], [Math.PI / 2, 0, 0])];
+        for (let i = 0; i < 8; i++) { const w = (i / 8) * TAU, r = 0.6; t.push(setze(kiste(0.05, 0.03, i % 2 ? 0.1 : 0.18, i ? '#3b4a6b' : '#e8303a', 0), [Math.sin(w) * r, 0.15, -Math.cos(w) * r], [0, -w, 0])); }
+        k.add(netz(fuege(t), glanz, { schatten: true }));
+        const nadel = netz(fuege([setze(kegel(0.11, 0.46, 4, '#e8303a'), [0, 0, 0], [-Math.PI / 2, 0, 0]), setze(kegel(0.11, 0.46, 4, '#3b4a6b'), [0, 0, 0], [Math.PI / 2, 0, 0]), setze(kugel(0.09, '#e0a52a', 12), [0, 0.03, 0])]), glanz);
+        nadel.position.y = 0.21;
+        k.add(nadel);
+        k.position.set(0, 1.32, 0.05);
+        k.rotation.x = 1.05;
+        g.add(k);
+        api.animiere((dt, z) => { nadel.rotation.y = -0.5 + (still ? 0 : Math.sin(z * 0.9) * 0.18); });
+      },
       '🕐'(g, l) { uhr(g, l, false); },
       '⏰'(g, l) { uhr(g, l, true); },
       '🔟'(g, l) {

@@ -594,7 +594,7 @@ body:not(.w3d) .splash .flo-big::after {
   font-family: var(--font-display);
 }
 .station-arrow { color: #d18a00; text-shadow: 0 2px 0 rgba(255, 255, 255, 0.7); }
-.daily .chest { filter: drop-shadow(0 6px 6px rgba(120, 80, 0, 0.3)); cursor: pointer; }
+.daily .chest { display: inline-flex; align-items: center; justify-content: center; min-width: 44px; min-height: 44px; filter: drop-shadow(0 6px 6px rgba(120, 80, 0, 0.3)); cursor: pointer; }
 
 /* ==========================================================================
    Insel-Seite

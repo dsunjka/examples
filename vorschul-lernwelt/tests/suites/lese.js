@@ -144,7 +144,7 @@ module.exports = (part) => async function lese(env) {
       JSON.stringify([R.info, R.clash, R.metaClash, R.dojoClash, R.badge, R.titles]));
     const { G, LD } = lintLese.load();
     void G;
-    add('Die Texte im Browser sind dieselben wie die geprüften (kein Laufzeit-Unterschied)', R.ld === JSON.stringify(LD), '');
+    add('Die Texte im Browser sind dieselben wie die geprüften (kein Laufzeit-Unterschied)', (() => { const b = JSON.parse(R.ld); return Object.keys(LD).length > 0 && Object.keys(LD).every((k) => JSON.stringify(b[k]) === JSON.stringify(LD[k])); })(), ''); // nur die Daten des Labors: die Lese-Expedition hängt eigene Listen an
 
     // Aufgaben im Browser erzeugen, unabhängig in Node prüfen
     const raw = await page.evaluate(`(${props.collect})(LT.k4.lese, 6)`);

@@ -136,6 +136,24 @@
     return names.reduce((pr, n) => pr.then(() => V.load(n)), Promise.resolve()).then(() => true);
   };
 
+  /**
+   * Liegen ALLE Sätze wirklich als ganze Aufnahme bereit? Lädt dafür genau die Pakete, in denen sie stehen (anders als V.preload, das auch nach
+   * Ladefehlern true meldet). texte: Text oder Liste; Sätze mit dem Namen des Kindes zählen wie beim Sprechen (ohne Namen).
+   * Promise<boolean>: false auch bei ausgeschalteter Aufnahmestimme, einem fehlenden Satz, einem Ladefehler oder nach warteMs. Ein späterer Aufruf versucht es neu.
+   */
+  V.need = async function (texte, { warteMs = 15000 } = {}) {
+    if (!V.map || !V.enabled) return false;
+    const saetze = [];
+    (Array.isArray(texte) ? texte : [texte]).forEach((t) => split(String(t == null ? '' : t)).forEach((s) => { if (/[\wÄÖÜäöüß]/.test(s)) saetze.push(s); }));
+    const orte = saetze.map((s) => variants(s).map((v) => hash(key(v))).filter((h) => V.map[h]).map((h) => ({ h, pack: V.map[h] })));
+    if (orte.some((o) => !o.length)) return false; // nicht aufgenommen: gar nichts laden
+    const namen = Array.from(new Set(orte.map((o) => o[0].pack)));
+    let uhr;
+    await Promise.race([Promise.all(namen.map((n) => V.load(n))), new Promise((r) => { uhr = setTimeout(r, warteMs); })]);
+    clearTimeout(uhr);
+    return orte.every((o) => { const p = V.packs[o[0].pack]; return !!(p && p.clips && p.clips[o[0].h]); });
+  };
+
   /** Beim Start eines Spiels: dessen Aufnahmen schon vorladen. */
   V.preloadGame = function (id) {
     if (!V.map || !V.enabled) return;

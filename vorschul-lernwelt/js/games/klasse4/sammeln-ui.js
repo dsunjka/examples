@@ -268,11 +268,12 @@
     const pct = n ? Math.round((Math.min(p, n) / n) * 100) : 0;
     return el('span.k4m-bar', { 'aria-hidden': 'true' }, el('i', { style: { width: pct + '%' } }));
   }
+  const lang = (m) => m.defs.some((d) => d.t === 'lang'); // längere Sache dabei: keine Belohnung vorher ankündigen
   /** Eine Mission als Zeile (im Detail-Overlay). */
   function missionRow(m) {
     const kids = m.defs.map((d, i) => el('div.k4m-def', el('span.k4m-ico', U.emoji(d.icon)), el('span.k4m-txt', el('b', (i ? 'oder: ' : '') + d.title), el('span', d.desc)), el('span.k4m-prog', `${d.p}/${d.n}`), ring(d.p, d.n)));
     return el('div.k4m' + (m.done ? '.is-done' : ''), { 'data-slot': m.slot },
-      el('div.k4m-head', el('b', m.slot === 'c' ? 'Zur Wahl: eine von zwei' : m.slot === 'a' ? 'Auffrischer' : 'Stärken'), el('span.k4m-rew', m.done ? '✔️ geschafft' : `+${m.shine} ✨`)),
+      el('div.k4m-head', el('b', m.slot === 'c' ? 'Zur Wahl: eine von zwei' : m.slot === 'a' ? 'Auffrischer' : 'Stärken'), el('span.k4m-rew', m.done ? '✔️ geschafft' : lang(m) ? '' : `+${m.shine} ✨`)),
       ...kids);
   }
   /** Overlay mit den drei Missionen und dem Lernstreifen. */
@@ -283,13 +284,13 @@
     const pend = S.cards.pending();
     const close = () => ov.remove();
     const rows = t.list.map(missionRow);
-    const reward = t.all ? 'Alle drei geschafft – das Kartenpaket des Tages gehört dir.' : 'Alle drei geschafft? Dann gibt es ein Kartenpaket.';
+    const reward = t.all ? 'Alle drei geschafft – das Kartenpaket des Tages gehört dir.' : t.list.some(lang) ? '' : 'Alle drei geschafft? Dann gibt es ein Kartenpaket.';
     const acts = el('div.actions');
     if (pend.length) acts.appendChild(LT.ui.button(`Kartenpaket öffnen`, () => { ov.remove(); UI.openPack(pend[0], { onClose: () => { if (A().screen === 'home') A().showHome(); } }); }, { icon: '🎁', cls: 'btn-primary' }));
     acts.appendChild(LT.ui.button('Schließen', close, { icon: '✔️', cls: pend.length ? '' : 'btn-primary' }));
     const ov = LT.ui.overlay([
       el('h2', 'Heute dran'),
-      el('p.k4s-sub', `${t.doneCount} von 3 geschafft. ${reward}`),
+      el('p.k4s-sub', `${t.doneCount} von 3 geschafft. ${reward}`.trim()),
       el('div.k4m-list', ...rows),
       el('p.k4s-foot', sk.cur ? `Lernstreifen: ${sk.cur} ${plural(sk.cur, 'Tag', 'Tage')} – ein freier Tag dazwischen ist erlaubt.` : 'Der Lernstreifen beginnt mit dem ersten Lerntag. Ein freier Tag dazwischen ist erlaubt.'),
       acts,

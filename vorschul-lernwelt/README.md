@@ -2,7 +2,7 @@
 
 Eine umfangreiche, kindgerechte Lern-App für Kinder im letzten Kindergartenjahr (5–6 Jahre)
 bis zum Ende der ersten Klasse, die **ohne Lesefähigkeit** bedienbar ist: Alle Aufgaben liest Flo, der Fuchs, vor.
-In sieben Lernwelten gibt es **36 Lernspiele und 12 Wissensreisen** mit jeweils mehreren
+In sieben Lernwelten gibt es **38 Lernspiele und 12 Wissensreisen** mit jeweils mehreren
 Schwierigkeitsstufen, die sich automatisch an das Kind anpassen. **Flos Reise** führt
 Schritt für Schritt über einen Lernpfad mit acht Kapitel-Orten, im **Forscherbuch** sammelt
 das Kind Wissenskarten. Für Schulkinder gibt es **drei Schul-Inseln mit 20 weiteren Spielen**,
@@ -139,12 +139,12 @@ vor – und erscheint dann mit einer kleinen Feier.
 
 - **Spiel frei**, sobald es einmal gespielt wurde oder seine Reise-Station geschafft ist.
   Freigeschaltetes wird nie wieder weggenommen. Sonderfälle ohne Station: *Körper* kommt mit
-  *Gefühle*, *Ausmalen* mit dem geschafften Zauberwald.
+  *Gefühle*, *Geschichten* mit *Was passiert zuerst?*, *Ausmalen* mit dem geschafften Zauberwald.
 - **Insel offen**, sobald eins ihrer Spiele frei ist (Flos Insel immer). Davor liegt höchstens
   **eine Nebelinsel**: die Insel, auf der die Reise als Nächstes etwas Neues zeigt. Sie öffnet nicht.
 - **Verteilung:** Der Zauberwald öffnet nacheinander alle sieben Kita-Inseln (9 Spiele plus
-  Körper und Ausmalen), danach kommen pro Kapitel 1 bis 8 Spiele dazu (Teil 1: 48 Spiele). Die
-  Schul-Inseln und das Kino erscheinen mit Teil 2 ab „Erster Schultag“; nach Teil 2 sind alle 80 frei.
+  Körper und Ausmalen), danach kommen pro Kapitel 1 bis 9 Spiele dazu (Teil 1: 51 Spiele). Die
+  Schul-Inseln und das Kino erscheinen mit Teil 2 ab „Erster Schultag“; nach Teil 2 sind alle 82 frei.
 - **Tagesabenteuer** erst ab drei offenen Inseln; der Reiter „Teil 2“ erscheint für die
   Vorschul-Stufe erst nach Teil 1.
 - **Stufen im freien Spiel:** Bei Spielen, die in der Reise auf mehreren Stufen vorkommen
@@ -213,6 +213,8 @@ vor – und erscheint dann mit einer kleinen Feier.
 | 🎞️ Was passiert zuerst? | Zeitlich-logische Reihenfolgen, Erzählen |
 | 🎹 Flos Klangspiel | Auditives Arbeitsgedächtnis (Tonfolgen nachspielen) |
 | 🧩 Bilder-Sudoku | Logisches Schließen |
+| 🔍 Suchen | Ruhige Übung: sorgfältig und geordnet suchen, selbst entscheiden, wann alles gefunden ist |
+| 📖 Geschichten | Ruhige Übung: ein bis drei Geschichten am Stück hören, danach ordnen und Fragen beantworten |
 
 ### 🌍 Entdecker-Welt – Sachwissen & Orientierung
 | Spiel | Was geübt wird |
@@ -342,7 +344,8 @@ an gut belegten Erkenntnissen der Lernforschung:
 9. **Exekutive Funktionen** (Arbeitsgedächtnis, kognitive Flexibilität, Inhibition) werden auf
    der Denk-Insel spielerisch trainiert – sie sagen den Schulerfolg nachweislich vorher.
 10. **Verteiltes, ausgewogenes Üben.** Das *Tagesabenteuer* schlägt täglich drei Spiele aus
-   verschiedenen Welten vor und bevorzugt Neues sowie Spiele mit Übungsbedarf.
+   verschiedenen Welten vor und bevorzugt Neues sowie Spiele mit Übungsbedarf. An 2 bis 4 Tagen je Woche
+   ist eines davon etwas Längeres, das das Kind auslassen darf (siehe „Ruhige Übungen“).
 11. **Mastery-Lernpfad und Spiralcurriculum (Bruner).** *Flos Reise* ordnet die Spiele so,
     dass Fähigkeiten aufeinander aufbauen: Erst wenn eine Station geschafft ist (60 % auf Anhieb
     oder zwei Runden), öffnet sich die nächste. Inhalte kehren in späteren Kapiteln auf höherer Stufe wieder (Wiederholen mit
@@ -405,6 +408,7 @@ beim Anlegen) und ändert die App spürbar:
   **Das Limit gilt auch im Spiel:** Aufgabenspiele (Dojo …) laufen bis zum Rundenende, danach greift das Tor – **„Nochmal“** geht wie jeder Spielstart durch `A.gate`
   (Limit, Bewegungspause), nicht mehr daran vorbei. Freie und einmalige Spiele (Malen, Memory, Filme) haben kein Rundenende: nach Ablauf kommt ein ruhiger Hinweis und nach
   einer Gnadenfrist (`A.graceSeconds`, 30 s) wird das Spiel sanft beendet (gemalte Flächen sind schon gespeichert), dann Limit-Bildschirm bzw. Bewegungspause.
+  Ruhige Übungen (`def.ruhig`) dürfen höchstens 5 Minuten überziehen (`A.ruhigUeberzug`), siehe „Ruhige Übungen“.
   **Tageszeit mehrerer Geräte:** `profile.dailyDev[Tag][Schreiber]` zählt die Sekunden je Tab/Gerät; beim Zusammenführen (`LT.merge`) gilt je Schreiber das Maximum und die
   Tageszeit ist die **Summe** (iPad 40 + iPhone 45 Minuten = 85, nicht 45). Der Testmodus `?test` gilt nur auf `localhost`, `127.0.0.1`, `[::1]` und `file:` – auf einer gehosteten Adresse
   ist er wirkungslos (sonst käme das Kind mit angehängtem „?test“ an Limit und Sperren vorbei).
@@ -863,6 +867,30 @@ Sieben Fertigkeiten (Schlüssel `ls…`, je 8 Stufen): 🔍 `lsinfo` Information
   Alle 55 Texte und 236 Fragen wurden zusätzlich Satz für Satz von Hand gegengelesen (Eindeutigkeit der Antworten, Fakten, Geschlecht der Erzählstimme in Fragen, Beispiele wie „zwei Linienbusse“ ohne feste Länge wurden entfernt, ein fehlender Faltschritt der Papierflieger-Anleitung ergänzt, kein Datum mit falschem Wochentag); auch das ersetzt keine Lehrkraft.
   Die Quellenzuordnung im Faktenblatt unten ist grob (Fundstellen der Websuche je Thema, Seiten nicht archiviert); eine Stichprobe durch einen Menschen steht aus.
 
+#### 🧭 Lese-Expedition: drei bis fünf Texte zu einem Thema (`js/games/klasse4/lese-expedition-daten.js`, `lese-expedition-tasks.js`, `lese-expedition.js`, `css/k4-expedition.css`, `js/world3d/islands/kompass.js`)
+
+Ruhige Übung `lese-expedition` (Klasse 4, Insel `deutsch4`, 8 Stufen, feste Stufe je Runde, Zwischenstand bis zum Ende des nächsten Tages, siehe „Ruhige Übungen“). Ablauf: Thema aus drei wählen → **Plan** wählen („Wenn ich etwas nicht verstehe, lese ich den Satz noch einmal“) →
+Text lesen (daneben steht **keine** Frage) → Fragen mit „Im Text nachschauen“ → nach jedem Text ist der Stand gesichert → „Hat dein Plan geholfen?“ → Abschlusskarte. Flo ist dabei ausgeblendet; „Weiter“ gibt es nur auf Tipp, keine Uhr, keine Effekte.
+
+| Stufe | Texte | Fragen je Text (gesamt) | Verbindungsfragen | Fragen kommen | Dauer (gerechnet) |
+|---|---|---|---|---|---|
+| 1 / 2 | 3 | 12 / 13 | 0 | nach jedem Text | 6–7 / 7–8 min |
+| 3 / 4 | 3 / 4 | 13 | 1 | nach jedem Text | 7–8 / 8–9 min |
+| 5 / 6 | 4 | 13 / 14 | 2 | nach **allen** Texten | 8–10 / 9–10 min |
+| 7 / 8 | 4 / 5 | 15 / 17 | 3 | nach allen Texten, dazu „Tippe den Satz“ | 10–11 / 12–14 min |
+
+- **Dauer:** 110 Wörter je Minute plus 15 s (Antwort wählen) bis 20 s (Satz suchen, ordnen, verbinden) je Frage; `X.minuten` rechnet jede Zusammenstellung, der Lint verlangt 6 bis 18 Minuten. Das ist geschätzt, nicht mit Kindern gemessen: Wer langsamer liest oder nachschaut, braucht länger.
+- **Texte:** die 55 Texte des Lese-Labors und 18 neue Texte der oberen Textstufen (`LD.EXP`, 104 Fragen), geordnet in 11 Themen. Die neuen Texte stehen getrennt: Auswahl, Stufen und Reihenfolge im Lese-Labor bleiben, wie sie waren.
+- **Verbindungsfragen (95, `LD.LINKS`):** Die Antwort braucht zwei Texte. Jede nennt je Text eine Belegstelle und für jede Antwort, was in welchem Text steht oder nicht steht; der unabhängige Prüfer (`tests/lib/expedition-regeln.js`) rechnet das am Text nach (richtig nur, was in **beiden** gedeckt ist).
+- **Ungelesenes zuerst:** `profile.k4.lx.r[Text] = Zeitpunkt`, auch für Texte aus dem Lese-Labor. Nach 8 Wochen gilt ein Text wieder als frei. Zusammenführen zweier Geräte: Vereinigung, spätester Zeitpunkt. Reicht Ungelesenes auf einer Stufe nicht, sinkt die höchste mögliche Stufe; ist alles gelesen, sagt das Spiel es und bietet Bekanntes an.
+  Ohne Wiederholung reicht der Vorrat je nach Stufe für mindestens 4 (Stufe 7 und 8) bis etwa 10 (Stufe 2) Expeditionen hintereinander.
+- **Fehlerführung:** Erster Fehler → der Text klappt auf, der Absatz ist markiert, noch ein Versuch. Zweiter Fehler → Lösung mit der Stelle im Text. Nachschauen zählt nie als Fehler. Der Text öffnet sich dort, wo das Kind zuletzt gelesen hat.
+- **Aufstieg:** über den Anteil gleich richtiger Fragen der ganzen Runde (ab 80 % eine Stufe höher, unter 50 % eine tiefer). Startstufe: Mittel der Lesefertigkeiten minus 1.
+- **Meldung an die Lesefertigkeiten (`X.melde`):** nur der erste Versuch; „richtig“ zählt nur bei Fragen, die mindestens so schwer sind wie der Stand des Kindes, „falsch“ nur bei höchstens so schweren. Verbindungsfragen werden nicht gemeldet.
+- **3D:** Station mit großem Kompass (`js/world3d/reise/sinnbilder.js`), auf der Weltkarte ein kleiner Kompass (`kompass.js`, Platz gemessen).
+- **Tests:** `node tests/lint-expedition.js` (Texte, Fragen, Themen, Verbindungsfragen, Dauer jeder Stufe); Suite `klasse4`, Jobs `expedition-logik`, `-spielen0`, `-spielen1`, `-ablauf`, `-welt`, `-layout0` … `-layout6`.
+- **Bekannte Grenzen:** nur in Chromium geprüft, kein echtes iPad/iPhone. Texte und Fragen wurden maschinell und von Hand gegengelesen, nicht von einer Lehrkraft und nicht mit einem Kind erprobt.
+
 **Faktenblatt der Sachtexte** (nur Aussagen, die in den Texten und Fragen vorkommen; im Zweifel wurde die Aussage weggelassen, z. B. genaue Gewichte oder strittige Zahlen):
 
 | Nr. | Text | Geprüfte Aussagen | Quellen (Themen-Recherche) |
@@ -882,6 +910,20 @@ Sieben Fertigkeiten (Schlüssel `ls…`, je 8 Stufen): 🔍 `lsinfo` Information
 | F13 | Der Notruf 112 | kostenlos, gilt in vielen Ländern Europas; Leitstelle von Feuerwehr und Rettungsdienst; fünf W-Fragen (Wo, Was, Wie viele, Welche, Warten); Missbrauch verboten | Feuerwehr Heidelberg, vfdb, bayern.de |
 | F14 | Die Sonne | ein Stern; Erde rund 150 Millionen km entfernt; Licht braucht etwa acht Minuten; gibt Licht und Wärme; nie direkt hineinschauen | DLR, ESA |
 | F15 | Die Kartoffel | stammt aus den Anden (Südamerika); im 16. Jahrhundert nach Europa; zuerst Zierpflanze, im 18. Jahrhundert in Deutschland wichtiges Nahrungsmittel; Knolle wächst unter der Erde; grüne Stellen enthalten Solanin (Giftstoff) | BfR, LfL Bayern |
+| F16 | Lachse (Expedition) | schlüpfen im Süßwasser, wandern ins Meer, kehren zum Laichen zurück; finden den Heimatfluss vor allem am Geruch; Weibchen schlägt eine Laichgrube in den Kies; Fettreserven, auf der Wanderung kaum Nahrung; Wehre, Fischtreppen | TÜV Nord Explore, wissen.de, lernhelfer (nachgeschlagen; „frisst fast nichts“ dort nur indirekt) |
+| F17 | Igel (Expedition) | mehrere tausend Stacheln; dämmerungs- und nachtaktiv, frisst Insekten und Würmer; Winterschlaf etwa ab November, Herz nur wenige Schläge je Minute; Milch macht Durchfall; Laubhaufen als Unterschlupf | NABU (nachgeschlagen; Stachelzahl Allgemeinwissen) |
+| F18 | Weißstorch (Expedition) | zieht wegen des Nahrungsangebots nach Afrika; segelt mit warmen Aufwinden, die über dem Meer fehlen, daher Umweg über Meerengen; klappert mit dem Schnabel; nutzt Nester mehrfach | NABU, planet-wissen (nachgeschlagen; Klappern Allgemeinwissen) |
+| F19 | Fledermäuse (Expedition) | Säugetiere, einzige mit aktivem Flug; Flughaut zwischen den Fingern; Echo-Ortung; Winterschlaf in Höhlen und Kellern, Stören kostet Fettvorrat | Allgemeinwissen, nicht eigens nachgeschlagen |
+| F20 | Watt (Expedition) | zweimal am Tag Ebbe und Flut, etwa sechs Stunden je Richtung; Mond als Hauptursache; Wattwurm, Zugvögel; Weltnaturerbe seit 2009; Gefahr durch volllaufende Rinnen | Allgemeinwissen, nicht eigens nachgeschlagen |
+| F21 | Vulkane (Expedition) | Magma unter, Lava über der Erde, etwa 1000 °C; Vesuv 79 n. Chr., Pompeji; Asche wird fruchtbarer Boden; letzter großer Ausbruch in der Eifel (Laacher See) vor etwa 13 000 Jahren | Uni Mainz, ingenieur.de (Eifel nachgeschlagen; sonst Allgemeinwissen) |
+| F22 | Wasserkreislauf (Expedition) | Verdunsten, Abkühlen zu Tröpfchen, Wolken, Regen, Versickern, Grundwasser, Rückfluss ins Meer | Allgemeinwissen, nicht eigens nachgeschlagen |
+| F23 | Gewitter (Expedition) | Aufladung durch reibende Eisteilchen und Tropfen; Donner durch schlagartig erhitzte Luft; Sekunden durch drei = Kilometer; Haus und geschlossenes Auto schützen, nicht unter Bäume, aus dem Wasser | Allgemeinwissen, nicht eigens nachgeschlagen |
+| F24 | Louis Braille (Expedition) | *1809 in Frankreich; Verletzung in der Werkstatt des Vaters, Entzündung, blind; Schule in Paris mit etwa zehn Jahren; Punkt-Geheimschrift eines Offiziers (Barbier); eigene Schrift als Jugendlicher (Quellen: 15 oder 16 Jahre, darum keine Zahl im Text), höchstens sechs Punkte | planet-wissen, history.com (nachgeschlagen) |
+| F25 | Buchdruck (Expedition) | Gutenberg, Mainz, um 1450; einzelne Buchstaben aus Metall, Presse; etwa 180 Bibeln; in Ostasien vorher Druck mit Holztafeln | lernhelfer, mainz.de (nachgeschlagen; Ostasien Allgemeinwissen) |
+| F26 | Heißluftballon (Expedition) | Brüder Montgolfier; September 1783 Schaf, Ente, Hahn, etwa acht Minuten; November 1783 erster freier Flug mit zwei Männern über Paris, rund 25 Minuten; Ballon treibt mit dem Wind | Château de Versailles, history.com (nachgeschlagen) |
+| F27 | Kakao (Expedition) | Kakaobaum braucht es warm und feucht, Früchte am Stamm; meiste Anbauflächen in Westafrika; Gären, Trocknen, Rösten, Mahlen; Maya und Azteken: bitteres Getränk, Bohnen als Zahlungsmittel | planet-wissen, lernhelfer, wissen.de (nachgeschlagen) |
+| F28 | Herz (Expedition) | Muskel, etwa faustgroß; in Ruhe etwa 70 Schläge je Minute (Kinder mehr), rund 100 000 am Tag; Sauerstoff aus der Lunge; Puls am Handgelenk; Training macht es kräftiger | Allgemeinwissen, nicht eigens nachgeschlagen |
+| F29 | Schlaf (Expedition) | Schulkinder etwa neun bis elf Stunden; Wachstumshormon, Abwehr; Gehirn festigt Gelerntes; lebhafte Träume bei schnellen Augenbewegungen | Apotheken Umschau, AOK, SRF (nachgeschlagen; andere nennen 9 bis 12 Stunden) |
 
 Lehrplan: lehrplanplus.bayern.de/fachlehrplan/grundschule/4/deutsch, Lernbereich 2 „Lesen – mit Texten und weiteren Medien umgehen“ (Jahrgangsstufen 3/4).
 
@@ -1120,6 +1162,7 @@ vorschul-lernwelt/
 │   │                       damit Stimme und Geräusche auch im Lautlos-Modus zu hören sind (audioSession wirkt eingebettet nicht),
 │   │                       Neustart bei hängendem AudioContext; „Ton testen“ im Elternbereich (Stimme & Ton)
 │   ├── progress.js         Lernstand, adaptive Stufen, Sterne, Sticker, Zeit
+│   ├── fokus.js            Ruhige Übungen: Beobachtung für die Eltern (profile.fokus), Zwischenstand, „Weitermachen?“
 │   ├── ui.js               Maskottchen Flo, Sprechblase, Lob, Effekte, Kacheln
 │   ├── areas.js            Lernwelten, Spielreihenfolge, Sticker
 │   ├── engine.js           Spiel-Schnittstelle & Rundenablauf  ← hier dokumentiert
@@ -1142,6 +1185,115 @@ vorschul-lernwelt/
    Soll das Spiel auf Flos Reise vorkommen, `[id, stufe]` in `js/core/reise.js` beim passenden
    Kapitel ergänzen (fehlende Spiele werden dort automatisch übersprungen).
 3. Testen: `node tests/smoke.js --game=<id> --repeat=3`, danach einmal alles: `node tests/smoke.js --quiet`.
+
+### Ruhige Übungen (`ruhig: true`, Fundament für „Dranbleiben“)
+Warum es sie gibt und welche Regeln gelten, steht in `docs/konzentration/KONZEPT.md`. Alles hier wirkt **nur** in Spielen, die es per Schalter wollen;
+alle anderen verhalten sich unverändert. Code: `js/core/engine.js`, `js/core/fokus.js`, `css/fokus.css`; Tests: `node tests/smoke.js --suite=unit --job=fokus`
+und `--suite=3d --job=fokus3d`.
+
+```js
+LT.registerGame({
+  id: 'suchen', area: 'denken', title: 'Suchen', icon: '🔍', levels: 8, type: 'tasks', noDemo: true, parent: { … },
+  ruhig: true,               // Regeln unten
+  festeStufe: true,          // keine Knobel- oder leichtere Aufgabe mitten in der Runde (ctx.taskLevel === ctx.level, ctx.flow === 0)
+  roundsFor: (stufe) => 5,   // Aufgaben je Runde; nie def.rounds lesen, sondern ctx.total
+  punkte: 6,                 // (optional) höchstens so viele Punkte oben und im Dialog: Bei langen Runden steht einer für mehrere Aufgaben
+  geht: () => true,          // (optional) kann die Übung gerade laufen (z. B. Aufnahmestimme an)? Sonst kein Vorschlag im Tagesabenteuer
+  geschafft: (stand) => 1, standText: (stand) => 'Einer von 4 Texten ist fertig.', // (optional) Fortschritt im Dialog „Weitermachen?“ (sonst fertige Aufgaben)
+  startLevel: () => 1,       // Stufe beim allerersten Start (z. B. aus einer anderen Fertigkeit)
+  levelCap: () => 8,         // höchste Stufe, für die es gerade Inhalte gibt
+  dauer: (stufe) => 6,       // Minuten einer GANZEN Runde, am fertigen Spiel gemessen
+  weitermachen: true,        // Zwischenstand und „Weitermachen?“
+  standOk: (stand) => true,  // (optional) passen gemerkte Inhalte noch? stand.runde = ctx.round, stand.daten = ctx.merke(…)
+  lob: (result) => 'Satz.',  // (optional) sachliches Lob am Ende, muss ganz aufgenommen sein
+  fokus: { einheit: 'Dinge je Blatt' }, // (optional) Einheit von menge auf der Elternkarte
+  async task(ctx) {
+    const blatt = ctx.stand || neuesBlatt(ctx);              // nach „Weiter“: das Angefangene, sonst null
+    ctx.vorEnde(() => ctx.merke(blatt));                     // Zurück oder Zeitlimit: Angefangenes ablegen (reines JSON)
+    …
+    ctx.setQuote(gefunden / ziele);
+    ctx.beobachte({ gefunden, gesamt: ziele, fehltipps, nachFertig, menge: anzahlDinge });
+  },
+});
+```
+
+- **Ruhig.** `ctx.correct(node)` markiert nur das Ding selbst (Kachel `is-correct`, sonst `ist-gefunden`: grüner Rand), ohne Ton, Stern-Flug, Jubel und Lob;
+  gesprochen wird nur ein ausdrücklich mitgegebenes `say`. `ctx.wrong(node)` hat keinen Ton und kein Wackeln (`ist-daneben`); ein Kind unter Klasse 4 hört **sofort**
+  `say` oder, wenn keines da ist, die Anweisung noch einmal (`ctx.instruct`/`setInstruction` muss also gesetzt sein). Beim Antippen vieler Dinge `ctx.correct` nicht abwarten
+  (oder `{ pause: 0 }`). `ctx.hint` leuchtet wie überall. Eigene `ctx.sfx`-, `flyStar`- oder `cheer`-Aufrufe unterdrückt niemand: weglassen.
+- **Nichts nebenbei.** Solange die Übung läuft, trägt `body` die Klasse `in-ruhe`: 3D-Welt und 3D-Flo zeichnen keine neuen Bilder (Flos Maul bewegt sich beim Sprechen), der 2D-Flo
+  steht, Dauerbewegungen im Spielbildschirm laufen höchstens einmal ab. Beim Ende und bei jedem Abbruch entfernt die Engine die Klasse.
+- **Ende.** Ein leiser Ton, höchstens 24 Konfettiteile (bei „Bewegung reduzieren“ keine), „Geschafft!“ und ein sachlicher Satz, „Nochmal“ und „Zur Insel“ gleich groß und gleich gefärbt.
+- **Wertung.** `ctx.setQuote(0..1)` (letzter Aufruf zählt) gilt statt „kein Fehltipp“ überall: Punkt oben, „auf Anhieb“ ab 0,8, `recordTask`, Journal, Teilrunde, Sterne und Aufstieg
+  (Runde = Mittel der Anteile; ab 0,8 eine Stufe höher, unter 0,5 eine tiefer). Teilrunden zählen ab einem Viertel der
+  Aufgaben (mindestens 1), auch nach hartem Beenden. Gewertet wird die **gespielte** Stufe: Liegt sie unter der gespeicherten (`levelCap`, Fortsetzung), bleiben die gespeicherte Stufe und die
+  Krone unberührt.
+- **Zwischenstand** (`weitermachen: true`, nur `type: 'tasks'`): Die Engine speichert nach jeder Aufgabe Stufe, Ergebnisse, Beobachtung und `ctx.round` (darf dann nur JSON-Daten enthalten) und
+  fragt beim nächsten Start „Weitermachen?“: ▶️ „Weiter“ groß und grün, 🔁 „Von vorn“ kleiner; vor dem Lesealter wird beides angesagt (`F.SATZ_WEITER…`). Gültig bis zum Ende des nächsten
+  Kalendertags, je Kind, nur auf diesem Gerät, auch wenn die Runde heute eine andere Länge hätte. Sterne gibt es nie doppelt, weder nach „Weiter“ noch nach „Von vorn“. Der alte Stand bleibt nach
+  „Von vorn“, bis in der neuen Runde etwas geschafft ist. In `ctx.vorEnde` nur merken, wenn das Kind schon etwas getan hat.
+  Direkt: `LT.fokus.zwischenstand.speichern(spiel, daten) / lesen(spiel) / verwerfen(spiel)`.
+- **Beobachtung.** Je Runde schreibt die Engine selbst einen Eintrag (`LT.fokus.eintrag`) nach `profile.fokus.r["<Gerät>-<Start>"] = { g, lv, s, gf, gs, x, nf, me, q, e, z, m }` (Felder: Kopf von
+  `fokus.js`), in derselben Speicherung wie die Runde; auch bei Abbruch, dann `e: 0` (durch das Zeitlimit zusätzlich `z: 1`). Nur kurz hineingeschaut (keine Aufgabe, unter 30 s) zählt nicht. Eine
+  fortgesetzte Runde bleibt EIN Eintrag. Die Dauer zählt nur, solange die App zu sehen ist. 40 je Spiel, dazu eigens 12 Vergleichsrunden, Vereinigung: `LT.merge.mergeFokus`; Konto, Export und Sicherungsdatei nehmen
+  `profile.fokus` mit. Für die Elternkarte: `LT.fokus.auswertung()` (letzte 4 Wochen begonnen/beendet, längste Dauer, Menge früher/heute, Quote ab 5 Runden derselben Stufe, unter 15 Punkten
+  `'gleich'`) und `LT.fokus.saetze()`. Dem Kind nie zeigen. Vergleichsrunde: `LT.app.startGame(id, { level, messung: true })` (Stufe bleibt, `m: 1`, kein Zwischenstand).
+- **Aufnahmen.** `await LT.voice.need([sätze])` lädt genau die nötigen Pakete und ist nur dann `true`, wenn jeder Satz als ganze Aufnahme bereitliegt (höchstens 15 s, `{ warteMs }`). Vor
+  Übungen aufrufen, die ohne Aufnahme keinen Sinn haben; bei `false` etwas anderes anbieten. (`LT.voice.preload` meldet auch nach Fehlern `true`.)
+- **Zeit.** Während der Übung kommt kein Zeit- und kein Pausenhinweis, erst am Rundenende. Über das Tageslimit hinaus läuft sie höchstens 5 Minuten, dann ist Schluss und der Zwischenstand
+  bleibt. Reicht die Restzeit nicht für `dauer(stufe)`, startet die Runde still mit weniger Aufgaben (`A.kurzeRunde`, `ctx.total`); unter der halben Länge ändert sie die Stufe nicht.
+- **Klasse 4.** Ruhige Übungen erzeugen keine Serie, keinen Rekord und keine Zusatzanzeige am Rundenende. Als Lernrunde für die Spielmarken zählen sie nach Dauer: je rund 4 Minuten
+  eine, mindestens 1, höchstens 4 (`LT.k4s.rundenWert`); bei einer fortgesetzten Runde zählen alle Stücke zusammen. `LT.k4.report` wie sonst aufrufen, wenn eine Aufgabe zu einer Fertigkeit gehört.
+- **Platz im Tagesabenteuer.** `LT.fokus.vorschlag({ offen, verlauf, jetzt })` → `{ spiel, erlaubt, eben }`: an 2 bis 4 von 7 Tagen eine längere Station, immer die erste von dreien,
+  höchstens eine je Tag, nie zweimal hintereinander dieselbe Art. Wissensreise, Lese-Treppe, Punkte verbinden und Nachspuren zählen mit. Ein Kind, das jeden Tag die Lese-Treppe
+  übt, bekommt trotzdem etwa 2 Vorschläge je Woche, dann nur „Suchen“ oder „Geschichten“. Auf der höchsten Stufe oder ohne neue Geschichten höchstens alle 14 Tage
+  (`def.fokus.neues(stufe)` meldet, ob es noch Neues gibt). Die Station darf offen bleiben: Mit den beiden anderen ist die Schatzkiste bereit. Die Kiste steht an diesen Tagen
+  vorher nicht auf der Karte und feiert mit höchstens 24 Teilen. Am Tag, an dem Flo das Tagesabenteuer vorstellt, kommt keine längere Station.
+  Gespeichert in `profile.adventure`: `lang` (Spiel) und `v` (`["JJJJ-MM-TT spiel", …]`, 14 jüngste, Vereinigung in `mergeAdventure`).
+- **Platz in den Missionen (Klasse 4).** `LT.k4s.missions.langHeute(tag)`: an höchstens 2 von 7 Tagen steht die Lese-Expedition als eine von zwei Möglichkeiten in Mission C
+  (`{ t: 'lang', g, n: 1 }`). Belohnung wie sonst, aber an diesen Tagen nicht vorher angekündigt. In Klasse 5 nicht.
+- **Vergleichsrunde (nur „Suchen“).** `LT.fokus.vergleichHeute('suchen')` → `{ stufe }` oder `null`: alle vier Wochen zwei Runden an zwei Tagen auf derselben Stufe mit neuen Bildern, frühestens nach
+  drei gewöhnlichen Runden. Sie startet still in `LT.app.startGame` (nicht aus der Reise, nicht bei knapper Restzeit); „Nochmal“ ist wieder eine gewöhnliche Runde. Nach zwei
+  abgebrochenen ruht sie zwei Wochen. `LT.fokus.vergleich()` vergleicht nur gleiche Stufe und gleich volle Blätter; unter 20 Punkten Unterschied heißt es `'gleich'`.
+  Schalter `settings.vergleich` (Standard an). Im Testmodus aus, außer mit `LT.fokus.vergleichImTest = true`.
+- **Elternkarte „Dranbleiben“** (Elternbereich → Lernstand, `renderDranbleiben` in `app.js`): zu Ende gebrachte Übungen der letzten 4 Wochen, längste am Stück, Menge früher und heute,
+  Schalter und Ergebnis der Vergleichsrunde. Keine Diagnosewörter, kein Gesamtwert.
+- **Tests zum Zusammenspiel:** `node tests/smoke.js --suite=unit --job=dranbleiben-plan,dranbleiben-frei,dranbleiben-karte` und `--suite=layout --job=dranbleiben-layout`
+  (Wochen mit gestellter Uhr, Freischaltung in Vorschule, Klasse 1 und Klasse 4, Bestandskinder, Karte in sechs Größen).
+- **Texte.** Vorschule: nur ganz aufgenommene Sätze (`node tools/voice-check.js "Satz"`), sonst weglassen. Neue Pflichtsätze in `tests/voice-required.json` eintragen.
+
+#### „Suchen“ 🔍 (6 Jahre, Denk-Insel, `js/games/denken1/suchen.js`)
+Großes Suchblatt, 8 Stufen (15 bis 48 Dinge, 5 bis 12 gesuchte), Formen und Bilder im Wechsel. Oben (im Querformat links) die Zielkarte, unten der grüne Haken: Das Kind entscheidet selbst,
+wann es fertig ist. Kommt mit der Formen-Welt frei (`GRANT_WITH`).
+- **Ablauf je Blatt:** suchen → Haken → „Was fehlt noch?“ (Blatthälfte hinterlegt, Lupe geht die Reihen ab, Nachfunde zählen halb) → Haken → der Rest leuchtet und zählt nicht.
+  Anteil = (Funde + halbe Nachfunde) / (Ziele + Fehltipps vor dem Haken). Fehltipp: kurzes Wackeln, eine Sekunde blass, „Das ist ein Quadrat. Finde alle Kreise.“
+  Alle möglichen Rückmeldungen des Blatts lädt `LT.suchen.lade(blatt)` vorher. Auf dem ersten Bildblatt nach dem ersten Fund „Such weiter!“.
+- **Suchweg:** Beim allerersten Blatt und beim ersten Mal auf Stufe 5 (Form und Farbe) und 7 (zwei Ziele) macht Flos Lupe das erste Ziel vor; Antippen beendet es.
+- **Eindeutig:** `FM.safeDistractors` für Formen, nie Raute und Quadrat auf einem Blatt, `MEIDE` für Bilder, die ein Kind gleich nennen könnte. Zählt nur die Form, ist die Zielkarte farblos.
+- **Menge:** Es liegen nur so viele Dinge auf dem Blatt, wie mit mindestens 44 px auf die gemessene Bühne passen (`LT.suchen.platz`); dann hat die Runde ein Blatt mehr. Im Eintrag steht die echte Menge.
+- **Dauer:** 13 Blätter auf Stufe 1, 11 auf Stufe 8, oben sechs Punkte als Etappen. Gerechnet mit 1,75 s je Fund und einzelnen Fehlern (Test `suchen-dauer`; der Aufwand je Blatt stammt
+  aus Läufen in Echtzeit): gut 3 Minuten auf Stufe 1 und 2, 4 bis 5 auf Stufe 3 bis 6, gut 5 auf Stufe 7 und 8. Nicht mit Kindern gemessen.
+- **Erzeuger** ohne Oberfläche: `LT.suchen.blatt(stufe, { art: 'form' | 'bild', platz, meide })`. Neue Bilder: `GRUPPEN` und `MEIDE` ergänzen („Das ist der …“ muss ganz aufgenommen sein).
+- **Tests:** `node tests/smoke.js --suite=unit --job=suchen-logik,suchen-spielen,suchen-dauer`, `--suite=layout --job=suchen-layout0` … `suchen-layout5` und `--game=suchen`.
+
+#### „Geschichten“ 📖 (6 Jahre, Denk-Insel, `js/games/denken2/geschichten.js`)
+Eine bis drei Geschichten am Stück hören (stehende Bilder, nichts anzutippen), erst danach Aufgaben dazu. 7 Stufen (`STUFEN`), 2 bis 4 Aufgaben je Runde. Kommt mit
+„Was passiert zuerst?“ frei (`GRANT_WITH`).
+- **Hörstoff:** 15 Bildgeschichten aus `reihenfolge.js` (`LT.d2.STORIES`, mindestens drei Bilder) und die 12 Wissensreisen, alles schon aufgenommen. Eine neue Geschichte dort braucht hier nur
+  einen Eintrag in `FELD` (Thema und Hintergrund). Zwei Geschichten desselben Themas kommen nie in dieselbe Aufgabe.
+- **Aufgaben:** ordnen nur bei echten Abläufen (Bildgeschichten, Schmetterling, Pflanze: `ABLAUF`); sonst Bild zum Satz und „Welches Bild passt dazu?“. Eine Quizfrage kommt nur dran, wenn die
+  Geschichte sie beantwortet: `hoer: [Szene, 'wörtliche Stelle']` an der Frage in `js/games/wissen/*.js` (der Test vergleicht die Stelle mit dem Szenentext). Kommen in der Geschichte Menschen
+  vor (alle außer `OHNE_MENSCHEN`), zeigt kein falsches Bild bei „Welches Bild passt dazu?“ einen Menschen; zusammenfassende Szenen (`MEHRDEUTIG`) sind nie die Lösung von „Bild zum Satz“.
+- **Antippbar** sind die Bilder, sobald der erste Satz der Frage durch ist. Bis dahin ruhen sie blass (`gs-ruht`); ein zu früher Tipp hebt 🔊 hervor, beim Ordnen den Streifen.
+- **Fehler:** sofort die passende Szene noch einmal, nach dem zweiten leuchtet das richtige Bild.
+- **Erzähler** (`LT.geschichten.erzaehler`): hält beim Ausblenden der App an und beginnt die Szene neu; Flo und 🔊 wiederholen sie (`ctx.nochmalHoeren(fn)`); kommt kein Ton, wartet ein großer
+  ▶️-Knopf. Er spricht auch im Lesemodus „nur auf Tipp“, aber nur Aufnahmen. Grundlage: `LT.speech.say` gibt `true` zurück, wenn alles zu hören war. Fehlt eine Aufnahme
+  (`LT.voice.need`), kommt eine andere Geschichte; geht gar nichts, stehen zwei andere Spiele der Insel zur Wahl.
+- **Gehörtes:** `profile.geschichten[id] = { t, n }` (zuletzt, wie oft). Neues zuerst, dann aus Wissensreise oder „Was passiert zuerst?“ Bekanntes, dann was am längsten her ist. Für die Eltern zählen
+  nur neue Geschichten als Zuhörleistung. `LT.geschichten.neue()` = Zahl der noch ganz neuen.
+- **Dauer** aus den Clip-Längen gerechnet (Job `geschichten-logik`, mit `GESCHICHTEN_DAUER=1` als Tabelle): im Mittel 5 Minuten auf Stufe 1, 6 auf Stufe 7; langsam und mit vielen Fehlern unter 9.
+- **Tests:** `node tests/smoke.js --suite=unit --job=geschichten-logik,geschichten-erzaehler,geschichten-spielen`, `--suite=layout --job=geschichten-layout0` … `geschichten-layout5` und
+  `--game=geschichten`.
 
 ### Wort-Einführung (`js/core/vocab.js`, `LT.vocab`)
 Ein Bildwort begegnet dem Kind nie zum ersten Mal in einer Abfrage: Flo stellt es vorher einmal vor
@@ -1188,7 +1340,7 @@ Gemessen (Skripte aus dem Audit, `SIGKILL` des Browsers, Konto-Stub mit 80 ms Ne
 | zwei Geräte, getrennt gespielt | Bonus-Sticker, Stationen, Karten des „Verlierers“ weg | alles da (Vereinigung) |
 | zwei Tabs | letzter Schreiber gewinnt alles | Zusammenführen vor jedem Schreiben, je Tab ein eigener Eintrag im Beitragsbuch mit genau einem Schreiber (je Schlüssel gilt das Maximum): auch bei 3–4 Tabs im dichten Takt, ohne Web-Locks und beim 17. Tab weder Verlust noch Aufblähung (getestet) |
 | Profil neu angelegt | Name, Alter, Stufe, Einstellungen erst mit der ersten Runde | sofort |
-| Runde mitten im Spiel hart beendet | ganze Runde weg | ab 3 Aufgaben Sterne gutgeschrieben (Journal; Teilrunde: halbe Sterne, aufgerundet) |
+| Runde mitten im Spiel hart beendet | ganze Runde weg | ab 3 Aufgaben Sterne gutgeschrieben (Journal; Teilrunde: halbe Sterne, aufgerundet; ruhige Übungen ab 1 Aufgabe) |
 | Aufgaben-Stand (Wiederholungsplan) | bis ≈ 1,5 s verloren | ≈ 50 ms |
 
 Die Spielzeit pro Tag (`profile.daily`) ist bewusst eine Ausnahme: sie wird nur in Abständen geschrieben und zählt nicht zum

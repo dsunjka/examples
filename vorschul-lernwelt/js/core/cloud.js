@@ -89,7 +89,7 @@
   });
   if (TEST && LT.config.cloud && typeof LT.config.cloud === 'object') Object.assign(cfg, LT.config.cloud); // Tests: window.LT = { config: { cloud: {…} } } vor dem Laden
   /** Schlüssel, die nicht ins Konto gehören (gerätebezogen) bzw. nur Verwaltung sind. */
-  const EXCLUDE = ['voiceName', 'naturalVoiceOn', 'cloudSync', 'profiles', 'profileActive', 'profileDevice', 'setupHints', 'deviceId', 'lesenHoerprobe'];
+  const EXCLUDE = ['voiceName', 'naturalVoiceOn', 'cloudSync', 'profiles', 'profileActive', 'profileDevice', 'setupHints', 'deviceId', 'lesenHoerprobe', 'fokusStand'];
   const MARK = 'lt-cloud';
 
   /** Dieser Tab wurde von einem anderen für ersetzt erklärt (Import, Zurücksetzen) und lädt neu: er schreibt weder lokal noch ins Konto. */
@@ -203,7 +203,7 @@
     const p = keys.profile;
     if (!p) return true;
     const n = (o) => (o && typeof o === 'object' ? Object.keys(o).length : 0);
-    return !(p.stars > 0 || p.bonusStickers > 0 || n(p.games) || n(p.items) || n(p.vocab) || n(p.k4 && p.k4.skills) || n(p.k4 && p.k4.cards) || n(p.k4 && p.k4.bd) || n(p.k4 && p.k4.fo) || n(p.k4 && p.k4.gallery && p.k4.gallery.rm) || n(p.k4 && p.k4.gallery && p.k4.gallery.at) || n(p.k4 && p.k4.code && p.k4.code.st) || (p.k4 && p.k4.code && p.k4.code.g > 0) || n(p.lesen && p.lesen.nachweis) || n(p.lesen && p.lesen.sicher) || (p.lesen && p.lesen.check) || (p.stickers && p.stickers.length));
+    return !(p.stars > 0 || p.bonusStickers > 0 || n(p.games) || n(p.items) || n(p.vocab) || n(p.k4 && p.k4.skills) || n(p.k4 && p.k4.cards) || n(p.k4 && p.k4.bd) || n(p.k4 && p.k4.fo) || n(p.k4 && p.k4.gallery && p.k4.gallery.rm) || n(p.k4 && p.k4.gallery && p.k4.gallery.at) || n(p.k4 && p.k4.code && p.k4.code.st) || (p.k4 && p.k4.code && p.k4.code.g > 0) || n(p.lesen && p.lesen.nachweis) || n(p.lesen && p.lesen.sicher) || (p.lesen && p.lesen.check) || n(p.fokus && p.fokus.r) || (p.stickers && p.stickers.length));
   }
   /** Forscherwelt (profile.k4.fo: { Einheit: { c: [Karten], x: [Versuche] } }): gelesene Karten + geschaffte Versuche */
   function foCount(fo) {

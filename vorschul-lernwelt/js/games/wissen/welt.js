@@ -4,7 +4,8 @@
      w-weltall  Sonne, Erde, Mond und Sterne
      w-umwelt   Unsere Umwelt schützen
      w-dinos    Die Welt der Dinosaurier
-   Datenformat: siehe js/games/wissen/_shared.js (LT.wissen.addUnit).
+   Datenformat: siehe js/games/wissen/_shared.js (LT.wissen.addUnit). hoer: [Szene, 'Stelle'] = diese Frage beantwortet die Geschichte
+   wörtlich dort; nur solche Fragen stellt die ruhige Übung „Geschichten“ (js/games/denken2/geschichten.js).
    Alle gesprochenen Sätze sind feste Strings (vorab aufgenommene Stimme).
    ========================================================================== */
 (function () {
@@ -51,18 +52,18 @@
     ],
     quiz: [
       // Stufe 1 – Grundwissen
-      { level: 1, q: 'Woher kommt der Regen?', answers: [['☁️', 'Aus einer Wolke'], ['🌳', 'Von einem Baum'], ['🌙', 'Vom Mond']], correct: 0,
+      { level: 1, q: 'Woher kommt der Regen?', answers: [['☁️', 'Aus einer Wolke'], ['🌳', 'Von einem Baum'], ['🌙', 'Vom Mond']], correct: 0, hoer: [2, 'In der Wolke werden die Tröpfchen immer größer und schwerer. Dann fallen sie als Regen herunter'],
         why: 'Genau! Der Regen fällt aus den Wolken.' },
-      { level: 1, q: 'Was fällt vom Himmel, wenn es im Winter sehr kalt ist?', answers: [['🔥', 'Feuer'], ['❄️', 'Schnee'], ['⭐', 'Sterne']], correct: 1,
+      { level: 1, q: 'Was fällt vom Himmel, wenn es im Winter sehr kalt ist?', answers: [['🔥', 'Feuer'], ['❄️', 'Schnee'], ['⭐', 'Sterne']], correct: 1, hoer: [3, 'Sie werden zu Schneeflocken und fallen herunter'],
         why: 'Richtig! Wenn es sehr kalt ist, fällt Schnee.' },
-      { level: 1, q: 'Was macht die Sonne mit dem Wasser im Meer?', answers: [['🧊', 'Sie friert es ein'], ['🎨', 'Sie malt es bunt'], ['🌡️', 'Sie wärmt es']], correct: 2,
+      { level: 1, q: 'Was macht die Sonne mit dem Wasser im Meer?', answers: [['🧊', 'Sie friert es ein'], ['🎨', 'Sie malt es bunt'], ['🌡️', 'Sie wärmt es']], correct: 2, hoer: [0, 'Die Sonne scheint warm auf das Wasser'],
         why: 'Super! Die Sonne wärmt das Wasser. Dann steigt es als Dampf nach oben.' },
       { level: 1, q: 'Was hilft dir, wenn es regnet?', answers: [['☔', 'Ein Regenschirm'], ['🕶️', 'Eine Sonnenbrille'], ['🩳', 'Eine kurze Hose']], correct: 0,
         why: 'Genau! Unter dem Regenschirm bleibst du trocken.' },
-      { level: 1, q: 'Wann kannst du einen Regenbogen sehen?', answers: [['🌑', 'Wenn es ganz dunkel ist'], ['🌦️', 'Wenn Sonne und Regen zusammen kommen'], ['🌬️', 'Wenn nur der Wind weht']], correct: 1,
+      { level: 1, q: 'Wann kannst du einen Regenbogen sehen?', answers: [['🌑', 'Wenn es ganz dunkel ist'], ['🌦️', 'Wenn Sonne und Regen zusammen kommen'], ['🌬️', 'Wenn nur der Wind weht']], correct: 1, hoer: [5, 'Scheint die Sonne, während es regnet'],
         why: 'Richtig! Für einen Regenbogen braucht man Sonnenlicht und Regentropfen.' },
       // Stufe 2 – vertieft
-      { level: 2, q: 'Wasser steigt durch Wärme als Dampf in die Luft. Wie nennt man das?', answers: [['💨', 'Verdunsten'], ['🧊', 'Einfrieren'], ['🎈', 'Platzen']], correct: 0,
+      { level: 2, q: 'Wasser steigt durch Wärme als Dampf in die Luft. Wie nennt man das?', answers: [['💨', 'Verdunsten'], ['🧊', 'Einfrieren'], ['🎈', 'Platzen']], correct: 0, hoer: [1, 'Das nennt man verdunsten'],
         why: 'Genau! Das heißt verdunsten. Den Wasserdampf kann man nicht sehen.' },
       { level: 2, q: 'Woraus besteht eine Wolke?', answers: [['🍬', 'Aus Zuckerwatte'], ['💧', 'Aus winzigen Wassertröpfchen'], ['🪶', 'Aus Federn']], correct: 1,
         why: 'Richtig! Wolken sind aus winzigen Wassertröpfchen. Ganz hoch oben auch aus kleinen Eiskristallen.' },
@@ -83,7 +84,7 @@
         why: 'Super! Der Dampf kühlt am Spiegel ab und wird zu Tröpfchen. Genauso entstehen die Wolken.' },
       { level: 3, q: 'Woher kommt das Wasser, das als Regen fällt?', answers: [['🌊', 'Aus Meeren, Seen und Flüssen'], ['🪄', 'Es wird gezaubert'], ['🌙', 'Vom Mond']], correct: 0,
         why: 'Richtig! Das Wasser reist immer im Kreis. Vielleicht war dein Regentropfen früher im Meer.' },
-      { level: 3, q: 'Warum fallen die Tropfen irgendwann aus der Wolke?', answers: [['👋', 'Die Wolke wirft sie weg'], ['⬇️', 'Sie werden zu groß und zu schwer'], ['😴', 'Die Wolke schläft ein']], correct: 1,
+      { level: 3, q: 'Warum fallen die Tropfen irgendwann aus der Wolke?', answers: [['👋', 'Die Wolke wirft sie weg'], ['⬇️', 'Sie werden zu groß und zu schwer'], ['😴', 'Die Wolke schläft ein']], correct: 1, hoer: [2, 'immer größer und schwerer'],
         why: 'Genau! Viele kleine Tröpfchen werden zu großen, schweren Tropfen. Dann fallen sie herunter.' },
     ],
     play: [
@@ -144,22 +145,22 @@
     ],
     quiz: [
       // Stufe 1 – Grundwissen
-      { level: 1, q: 'Was ist die Sonne?', answers: [['🎈', 'Ein Ballon'], ['⭐', 'Ein Stern'], ['💡', 'Eine Lampe']], correct: 1,
+      { level: 1, q: 'Was ist die Sonne?', answers: [['🎈', 'Ein Ballon'], ['⭐', 'Ein Stern'], ['💡', 'Eine Lampe']], correct: 1, hoer: [0, 'Die Sonne ist ein Stern'],
         why: 'Genau! Die Sonne ist ein Stern. Sie ist der Stern, der uns am nächsten ist.' },
-      { level: 1, q: 'Wann siehst du die Sterne am besten?', answers: [['🌃', 'In der Nacht'], ['🏙️', 'Am Tag']], correct: 0,
+      { level: 1, q: 'Wann siehst du die Sterne am besten?', answers: [['🌃', 'In der Nacht'], ['🏙️', 'Am Tag']], correct: 0, hoer: [3, 'Nachts siehst du viele Sterne'],
         why: 'Richtig! Am Tag sind die Sterne auch da. Aber die Sonne ist so hell, dass man sie nicht sieht.' },
-      { level: 1, q: 'Womit fliegen Astronauten ins Weltall?', answers: [['🚲', 'Mit dem Fahrrad'], ['🚂', 'Mit dem Zug'], ['🚀', 'Mit einer Rakete']], correct: 2,
+      { level: 1, q: 'Womit fliegen Astronauten ins Weltall?', answers: [['🚲', 'Mit dem Fahrrad'], ['🚂', 'Mit dem Zug'], ['🚀', 'Mit einer Rakete']], correct: 2, hoer: [5, 'mit einer Rakete ins Weltall'],
         why: 'Super! Nur eine Rakete ist stark genug, um bis ins Weltall zu fliegen.' },
       { level: 1, q: 'Wo wohnen wir Menschen im Weltall?', answers: [['🌍', 'Auf der Erde'], ['🌕', 'Auf dem Mond'], ['🪐', 'Auf dem Saturn']], correct: 0,
         why: 'Genau! Wir wohnen auf der Erde. Sie ist unser Zuhause im Weltall.' },
-      { level: 1, q: 'Was kreist um die Erde?', answers: [['☀️', 'Die Sonne'], ['🌕', 'Der Mond'], ['🪐', 'Der Saturn']], correct: 1,
+      { level: 1, q: 'Was kreist um die Erde?', answers: [['☀️', 'Die Sonne'], ['🌕', 'Der Mond'], ['🪐', 'Der Saturn']], correct: 1, hoer: [2, 'Der Mond kreist um die Erde'],
         why: 'Richtig! Der Mond kreist um die Erde. Und die Erde kreist um die Sonne.' },
       // Stufe 2 – vertieft
-      { level: 2, q: 'Warum wird es Nacht?', answers: [['💤', 'Die Sonne geht schlafen'], ['🌍', 'Die Erde dreht unsere Seite von der Sonne weg'], ['☁️', 'Eine Wolke deckt die Sonne zu']], correct: 1,
+      { level: 2, q: 'Warum wird es Nacht?', answers: [['💤', 'Die Sonne geht schlafen'], ['🌍', 'Die Erde dreht unsere Seite von der Sonne weg'], ['☁️', 'Eine Wolke deckt die Sonne zu']], correct: 1, hoer: [1, 'Die Erde dreht sich jeden Tag einmal um sich selbst'],
         why: 'Genau! Die Erde dreht sich. Dann zeigt unsere Seite von der Sonne weg, und es wird Nacht.' },
-      { level: 2, q: 'Warum leuchtet der Mond?', answers: [['☀️', 'Die Sonne strahlt ihn an'], ['💡', 'In ihm ist eine Lampe'], ['🔥', 'Er brennt']], correct: 0,
+      { level: 2, q: 'Warum leuchtet der Mond?', answers: [['☀️', 'Die Sonne strahlt ihn an'], ['💡', 'In ihm ist eine Lampe'], ['🔥', 'Er brennt']], correct: 0, hoer: [2, 'Die Sonne strahlt ihn an'],
         why: 'Richtig! Der Mond leuchtet nicht selbst. Er wird von der Sonne angestrahlt.' },
-      { level: 2, q: 'Wie viele Planeten kreisen um unsere Sonne?', answers: [['2️⃣', 'Zwei'], ['8️⃣', 'Acht'], ['🔟', 'Zehn']], correct: 1,
+      { level: 2, q: 'Wie viele Planeten kreisen um unsere Sonne?', answers: [['2️⃣', 'Zwei'], ['8️⃣', 'Acht'], ['🔟', 'Zehn']], correct: 1, hoer: [4, 'einer von acht Planeten'],
         why: 'Genau! Acht Planeten kreisen um die Sonne. Die Erde ist einer davon.' },
       { level: 2, q: 'Was tragen Astronauten draußen im Weltall?', answers: [['👙', 'Einen Badeanzug'], ['🧥', 'Eine Winterjacke'], ['👩‍🚀', 'Einen Raumanzug']], correct: 2,
         why: 'Richtig! Im Weltall gibt es keine Luft zum Atmen. Der Raumanzug gibt ihnen Luft und schützt sie.' },
@@ -237,18 +238,18 @@
       // Stufe 1 – Grundwissen
       { level: 1, q: 'Wohin gehört der leere Becher aus dem Park?', answers: [['🗑️', 'In den Mülleimer'], ['🌳', 'Hinter den Baum'], ['🌊', 'In den Teich']], correct: 0,
         why: 'Genau! Müll gehört in den Mülleimer, nicht in die Natur.' },
-      { level: 1, q: 'Wohin kommt die alte Zeitung?', answers: [['🟡', 'In die gelbe Tonne'], ['🔵', 'In die blaue Papiertonne'], ['🟤', 'In die Biotonne']], correct: 1,
+      { level: 1, q: 'Wohin kommt die alte Zeitung?', answers: [['🟡', 'In die gelbe Tonne'], ['🔵', 'In die blaue Papiertonne'], ['🟤', 'In die Biotonne']], correct: 1, hoer: [2, 'Papier und Pappe kommen in die blaue Papiertonne'],
         why: 'Richtig! Papier kommt in die Papiertonne. Daraus wird neues Papier.' },
-      { level: 1, q: 'Wohin kommt die Bananenschale?', answers: [['🔵', 'In die Papiertonne'], ['🟡', 'In die gelbe Tonne'], ['🟤', 'In die Biotonne']], correct: 2,
+      { level: 1, q: 'Wohin kommt die Bananenschale?', answers: [['🔵', 'In die Papiertonne'], ['🟡', 'In die gelbe Tonne'], ['🟤', 'In die Biotonne']], correct: 2, hoer: [3, 'Obstreste und Eierschalen kommen in die Biotonne'],
         why: 'Super! Obstreste kommen in die Biotonne. Daraus wird gute Erde.' },
-      { level: 1, q: 'Wohin kommt die leere Dose?', answers: [['🟡', 'In die gelbe Tonne'], ['🔵', 'In die Papiertonne'], ['🟤', 'In die Biotonne']], correct: 0,
+      { level: 1, q: 'Wohin kommt die leere Dose?', answers: [['🟡', 'In die gelbe Tonne'], ['🔵', 'In die Papiertonne'], ['🟤', 'In die Biotonne']], correct: 0, hoer: [1, 'Verpackungen aus Plastik und Metall kommen in die gelbe Tonne'],
         why: 'Genau! Verpackungen aus Metall und Plastik kommen in die gelbe Tonne.' },
-      { level: 1, q: 'Wie sparst du beim Zähneputzen Wasser?', answers: [['💦', 'Ich lasse das Wasser laufen'], ['🚰', 'Ich drehe den Hahn zu']], correct: 1,
+      { level: 1, q: 'Wie sparst du beim Zähneputzen Wasser?', answers: [['💦', 'Ich lasse das Wasser laufen'], ['🚰', 'Ich drehe den Hahn zu']], correct: 1, hoer: [5, 'Beim Zähneputzen drehen wir den Wasserhahn zu'],
         why: 'Richtig! Wenn der Hahn zu ist, fließt kein Wasser umsonst weg.' },
       // Stufe 2 – vertieft
-      { level: 2, q: 'Was bedeutet Recycling?', answers: [['♻️', 'Aus altem Müll wird etwas Neues'], ['🎨', 'Müll wird bunt angemalt'], ['🕳️', 'Müll wird versteckt']], correct: 0,
+      { level: 2, q: 'Was bedeutet Recycling?', answers: [['♻️', 'Aus altem Müll wird etwas Neues'], ['🎨', 'Müll wird bunt angemalt'], ['🕳️', 'Müll wird versteckt']], correct: 0, hoer: [4, 'Daraus wird neues Glas, das nennt man Recycling'],
         why: 'Genau! Beim Recycling werden aus alten Sachen neue Sachen gemacht.' },
-      { level: 2, q: 'Was wird aus alten Glasflaschen?', answers: [['🍞', 'Brot'], ['🍾', 'Neue Flaschen und Gläser'], ['🧸', 'Teddys']], correct: 1,
+      { level: 2, q: 'Was wird aus alten Glasflaschen?', answers: [['🍞', 'Brot'], ['🍾', 'Neue Flaschen und Gläser'], ['🧸', 'Teddys']], correct: 1, hoer: [4, 'Daraus wird neues Glas'],
         why: 'Richtig! Das alte Glas wird geschmolzen. Daraus macht man neue Flaschen und Gläser.' },
       { level: 2, q: 'Eine Plastikflasche liegt im Wald. Wie lange dauert es, bis sie verschwunden ist?', answers: [['🌙', 'Eine Nacht'], ['📅', 'Eine Woche'], ['⏳', 'Viele hundert Jahre']], correct: 2,
         why: 'Genau! Plastik zerfällt nur ganz, ganz langsam. Darum gehört es nie in die Natur.' },
@@ -326,31 +327,31 @@
     ],
     quiz: [
       // Stufe 1 – Grundwissen
-      { level: 1, q: 'Wann lebten die Dinosaurier?', answers: [['⏳', 'Vor sehr, sehr langer Zeit'], ['📅', 'Letzte Woche'], ['🌙', 'Gestern Nacht']], correct: 0,
+      { level: 1, q: 'Wann lebten die Dinosaurier?', answers: [['⏳', 'Vor sehr, sehr langer Zeit'], ['📅', 'Letzte Woche'], ['🌙', 'Gestern Nacht']], correct: 0, hoer: [0, 'Vor sehr, sehr langer Zeit lebten Dinosaurier'],
         why: 'Genau! Die Dinosaurier lebten vor sehr, sehr langer Zeit, lange vor den Menschen.' },
-      { level: 1, q: 'Was fraß ein Dinosaurier mit langem Hals?', answers: [['🐟', 'Fische'], ['🌿', 'Blätter'], ['🍕', 'Pizza']], correct: 1,
+      { level: 1, q: 'Was fraß ein Dinosaurier mit langem Hals?', answers: [['🐟', 'Fische'], ['🌿', 'Blätter'], ['🍕', 'Pizza']], correct: 1, hoer: [1, 'Mit ihrem langen Hals erreichten sie Blätter'],
         why: 'Richtig! Die Langhals-Dinosaurier waren Pflanzenfresser.' },
-      { level: 1, q: 'Welcher Dinosaurier hatte große, spitze Zähne?', answers: [['🦕', 'Der Langhals-Dinosaurier'], ['🦖', 'Der Tyrannosaurus']], correct: 1,
+      { level: 1, q: 'Welcher Dinosaurier hatte große, spitze Zähne?', answers: [['🦕', 'Der Langhals-Dinosaurier'], ['🦖', 'Der Tyrannosaurus']], correct: 1, hoer: [2, 'Der Tyrannosaurus hatte große, spitze Zähne'],
         why: 'Genau! Der Tyrannosaurus war ein Fleischfresser mit spitzen Zähnen.' },
-      { level: 1, q: 'Woraus schlüpften die Dino-Babys?', answers: [['🥚', 'Aus Eiern'], ['🌰', 'Aus Nüssen'], ['🎁', 'Aus Geschenken']], correct: 0,
+      { level: 1, q: 'Woraus schlüpften die Dino-Babys?', answers: [['🥚', 'Aus Eiern'], ['🌰', 'Aus Nüssen'], ['🎁', 'Aus Geschenken']], correct: 0, hoer: [3, 'Dino-Babys schlüpften aus Eiern'],
         why: 'Richtig! Dinosaurier legten Eier, so wie Vögel heute.' },
-      { level: 1, q: 'Was finden Forscher heute von den Dinosauriern?', answers: [['🧸', 'Kuscheltiere'], ['📸', 'Fotos'], ['🦴', 'Knochen aus Stein']], correct: 2,
+      { level: 1, q: 'Was finden Forscher heute von den Dinosauriern?', answers: [['🧸', 'Kuscheltiere'], ['📸', 'Fotos'], ['🦴', 'Knochen aus Stein']], correct: 2, hoer: [4, 'Die Knochen sind in langer Zeit zu Stein geworden'],
         why: 'Super! Forscher finden Knochen, die zu Stein geworden sind.' },
       // Stufe 2 – vertieft
-      { level: 2, q: 'Wie nennt man Knochen, die zu Stein geworden sind?', answers: [['💎', 'Edelsteine'], ['🦴', 'Fossilien'], ['🍪', 'Kekse']], correct: 1,
+      { level: 2, q: 'Wie nennt man Knochen, die zu Stein geworden sind?', answers: [['💎', 'Edelsteine'], ['🦴', 'Fossilien'], ['🍪', 'Kekse']], correct: 1, hoer: [4, 'Man nennt sie Fossilien'],
         why: 'Genau! Das sind Fossilien. Auch Fußspuren im Stein sind Fossilien.' },
       { level: 2, q: 'Womit legen Forscher die Knochen ganz vorsichtig frei?', answers: [['🖌️', 'Mit einem Pinsel'], ['🍴', 'Mit Messer und Gabel'], ['🥊', 'Mit Boxhandschuhen']], correct: 0,
         why: 'Richtig! Mit dem Pinsel fegen sie Sand und Staub ganz sanft weg.' },
-      { level: 2, q: 'Welche Tiere sind die Nachfahren der Dinosaurier?', answers: [['🐶', 'Die Hunde'], ['🐟', 'Die Fische'], ['🐦', 'Die Vögel']], correct: 2,
+      { level: 2, q: 'Welche Tiere sind die Nachfahren der Dinosaurier?', answers: [['🐶', 'Die Hunde'], ['🐟', 'Die Fische'], ['🐦', 'Die Vögel']], correct: 2, hoer: [5, 'Die Vögel sind die Nachfahren der Dinosaurier'],
         why: 'Genau! Die Vögel stammen von den Dinosauriern ab.' },
-      { level: 2, q: 'Haben Menschen und die großen Dinosaurier zusammen gelebt?', answers: [['✅', 'Ja, früher schon'], ['🚫', 'Nein, nie']], correct: 1,
+      { level: 2, q: 'Haben Menschen und die großen Dinosaurier zusammen gelebt?', answers: [['✅', 'Ja, früher schon'], ['🚫', 'Nein, nie']], correct: 1, hoer: [0, 'lange bevor es Menschen gab'],
         why: 'Richtig! Die großen Dinosaurier gab es schon lange nicht mehr, als die ersten Menschen lebten. Nur ihre Nachfahren, die Vögel, leben mit uns.' },
       { level: 2, q: 'Der Triceratops hatte drei Hörner. Was hat er gefressen?', answers: [['🌿', 'Pflanzen'], ['🍖', 'Fleisch']], correct: 0,
         why: 'Genau! Der Triceratops war ein Pflanzenfresser. Mit seinen Hörnern konnte er sich verteidigen.' },
       // Stufe 3 – Experte, Denk- und Transferfragen
       { level: 3, q: 'Ein Dinosaurier hatte flache, stumpfe Zähne. Was hat er wohl gefressen?', answers: [['🍖', 'Fleisch'], ['🌿', 'Pflanzen']], correct: 1,
         why: 'Richtig! Stumpfe Zähne zermahlen Pflanzen. Spitze Zähne sind zum Fleischfressen.' },
-      { level: 3, q: 'Warum hatten manche Dinosaurier einen so langen Hals?', answers: [['🌳', 'Um an hohe Blätter zu kommen'], ['🎤', 'Um laut zu singen'], ['🧣', 'Um einen langen Schal zu tragen']], correct: 0,
+      { level: 3, q: 'Warum hatten manche Dinosaurier einen so langen Hals?', answers: [['🌳', 'Um an hohe Blätter zu kommen'], ['🎤', 'Um laut zu singen'], ['🧣', 'Um einen langen Schal zu tragen']], correct: 0, hoer: [1, 'Mit ihrem langen Hals erreichten sie Blätter hoch oben'],
         why: 'Genau! Mit dem langen Hals kamen sie an Blätter, die andere Tiere nicht erreichten.' },
       { level: 3, q: 'Warum gibt es keine Fotos von lebenden Dinosauriern?', answers: [['🙈', 'Die Dinos waren zu schüchtern'], ['📷', 'Damals gab es keine Menschen und keine Kameras'], ['🌑', 'Es war immer dunkel']], correct: 1,
         why: 'Richtig! Darum lernen wir alles über Dinosaurier von ihren Fossilien.' },

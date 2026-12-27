@@ -36,6 +36,8 @@
     'reihenfolge': 'Hier legen wir Bilder in die richtige Reihenfolge.',
     'toene-merken': 'Hier merkst du dir Töne.',
     'bilder-sudoku': 'Hier knobeln wir mit Bildern.',
+    'geschichten': 'Hör dir die Geschichte an.',
+    'suchen': 'Schau genau hin!',
     // Entdecker-Welt
     'raumlage': 'Hier sagst du, wo etwas ist.',
     'koerper': 'Hier lernst du deinen Körper kennen.',

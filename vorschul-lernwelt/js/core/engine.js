@@ -32,6 +32,20 @@
      //   { ohneRunde: true }   – es lief nichts Wertbares (z. B. nur eine Karte): keine Runde, keine Sterne, kein Rundenende, zurück zur Insel
      //   { eigenesEnde: true } – die Runde zählt wie üblich, aber das Spiel hat schon selbst gefeiert: kein zweites Rundenende, dann zurück
      async play(ctx) { … },
+     // RUHIGE ÜBUNGEN (docs/konzentration/KONZEPT.md; ausführlich in der README, Abschnitt „Ruhige Übungen“). Ohne ruhig: true ändert sich nichts.
+     ruhig: true,                // kein Ton, Stern-Flug, Jubel oder Lob je Treffer, nichts bewegt sich nebenbei (body.in-ruhe), schlichtes Ende, Eintrag für die Eltern
+     festeStufe: true,           // keine Knobel- oder leichtere Aufgabe mitten in der Runde
+     roundsFor: (stufe) => 5,    // Aufgaben je Runde nach Stufe (sonst rounds); laufende Runde: ctx.total / session.total
+     punkte: 6,                  // höchstens so viele Punkte oben: jeder steht dann für mehrere Aufgaben (sonst einer je Aufgabe)
+     startLevel: () => 3,        // Stufe beim allerersten Start (sonst 1)
+     levelCap: () => 6,          // höchste Stufe, die gerade sinnvoll ist (sonst levels)
+     dauer: (stufe) => 8,        // ungefähre Minuten einer ganzen Runde
+     weitermachen: true,         // Zwischenstand nach jeder Aufgabe, bis zum Ende des nächsten Tages „Weitermachen?“ (ctx.round muss dann reine JSON-Daten enthalten)
+     standOk: (stand) => true,   // passt der Zwischenstand noch zu den Inhalten?
+     standText: (stand) => 'Text 1 von 4 ist fertig.', // Satz im Dialog „Weitermachen?“ für Kinder, die lesen; geschafft: (stand) => 1.5 = fertige Aufgaben (sonst stand.i)
+     geht: () => true,           // kann die Übung gerade laufen (z. B. Aufnahmestimme an)? Sonst schlägt das Tagesabenteuer sie nicht vor
+     lob: (result) => 'Satz.',   // sachliches Lob am Ende (sonst nach Sternen)
+     fokus: { einheit: 'Dinge je Blatt', neues: (stufe) => true }, // Einheit für ctx.beobachte({ menge }) auf der Elternkarte; neues: false = nichts Neues da (seltener vorschlagen)
      nurAufnahme: true,          // (optional) 🔊 und Flo sprechen die Anweisung nur als Aufnahme, nie mit der Gerätestimme (Lese-Treppe)
      geraeteStimme: true,        // (optional) 🔊 und Flo sprechen die Anweisung nur mit der Gerätestimme, nie aus Aufnahmen (Stationsrahmen Klasse 5 bis 7)
    });
@@ -45,6 +59,7 @@
      ctx.say(text)       – vorlesen (Promise)
      ctx.instruct(text)  – vorlesen UND als „Nochmal hören“-Text merken (🔊-Knopf / Flo antippen)
      ctx.setInstruction(text) – nur merken
+     ctx.nochmalHoeren(fn) – 🔊 und Flo rufen in dieser Aufgabe fn auf, statt den gemerkten Text zu sprechen (z. B. Szene von vorn, „Geschichten“)
      ctx.correct(node?, {say, praise:false}) – positives Feedback (Ton, Animation, Lob). Promise.
      ctx.wrong(node?, {say, keep})           – sanftes Feedback (keep: Kachel bleibt bedienbar), zählt Fehlversuch. Promise<Anzahl Fehler>.
      ctx.hint(node)      – Element pulsierend hervorheben (Hilfestellung)
@@ -53,6 +68,8 @@
      ctx.active          – false, sobald das Kind das Spiel verlassen hat → Schleifen/Timer beenden!
      ctx.onCleanup(fn), ctx.timeout(fn, ms), ctx.interval(fn, ms), ctx.listen(target, ev, fn)
      ctx.wrongCount      – Fehlversuche in dieser Aufgabe
+     ctx.setQuote(0..1)  – teilweise gelöst (z. B. gefunden/gesamt): gilt in der ganzen Wertung, „auf Anhieb“ ab 0,8
+     ctx.beobachte({ gefunden, gesamt, fehltipps, nachFertig, menge }), ctx.merke(daten), ctx.stand, ctx.vorEnde(fn) – ruhige Übungen (README)
      ctx.round           – Objekt, das alle Aufgaben EINER Runde teilen (leer zu Rundenbeginn; z. B. gewählte Fertigkeit)
      ctx.testSolve(fn)   – Auto-Löser für den Testmodus registrieren (für Spiele ohne ctx.choices)
 
@@ -198,13 +215,70 @@
    */
   const NO_DEMO = ['ausmalen', 'memory']; // nachspuren/punkte-verbinden: def.noDemo im Spiel
   E.NO_DEMO = NO_DEMO;
+  /* ---------------- Ruhige Übungen (def.ruhig, siehe Kopf) ---------------- */
+  /** Während einer ruhigen Aufgabe steht alles Nebenbei still: Körperklasse (css/fokus.css) und 3D-Welt/3D-Flo (LT.w3d liest dieselbe Klasse). */
+  function ruhe(on) {
+    document.body.classList.toggle('in-ruhe', !!on);
+    try { if (LT.w3d && LT.w3d.ruhe) LT.w3d.ruhe(!!on); } catch (e) { console.error(e); }
+  }
+  /** Aufgaben einer Runde auf dieser Stufe. */
+  const rundenZahl = (def, level) => (typeof def.roundsFor === 'function' && Math.round(def.roundsFor(level))) || def.rounds;
+  E.rundenZahl = rundenZahl;
+  /** … und wenn die Zeit für heute nicht mehr für alle reicht (def.dauer): still weniger. */
+  function kurz(def, level) {
+    const n = rundenZahl(def, level);
+    return def.ruhig && LT.app && LT.app.kurzeRunde ? LT.app.kurzeRunde(def, level, n) : n;
+  }
+  /** Stufe für einen Start ohne Vorgabe: gespeicherte Stufe; beim ersten Mal def.startLevel(), nie über def.levelCap(). */
+  function startStufe(def) {
+    const rec = LT.progress.game(def.id);
+    if (typeof def.startLevel === 'function' && !rec.rounds && !rec.tasks) {
+      const l = U.clamp(Math.round(def.startLevel()) || 1, 1, def.levels);
+      if (l > (rec.level || 1)) { rec.level = l; rec.maxLevelReached = Math.max(rec.maxLevelReached || 1, l); }
+    }
+    const cap = typeof def.levelCap === 'function' ? Number(def.levelCap()) || def.levels : def.levels;
+    return U.clamp(Math.min(rec.level || 1, cap), 1, def.levels);
+  }
+  E.startStufe = startStufe;
+  /** Punkte oben und im Dialog „Weitermachen?“: einer je Aufgabe, bei langen Runden (def.punkte) einer für mehrere. */
+  const punkteZahl = (def, total) => (def.punkte ? Math.min(total, def.punkte) : total);
+  E.punkteZahl = punkteZahl;
+  const punktVon = (def, total, i) => Math.floor((i * punkteZahl(def, total)) / total);
+  /** Sekunden, die diese Runde wirklich zu sehen war (App im Hintergrund oder Bildschirm aus zählt nicht). */
+  const sichtbar = (s) => Math.round((s.uhr.sum + (s.uhr.seit ? Date.now() - s.uhr.seit : 0)) / 1000);
+  const wert = (r) => (r.quote == null ? (r.firstTry ? 1 : 0) : r.quote); // Wert einer Aufgabe in der Runde, 0..1
+  /** Dauer und Beobachtung auch zwischen zwei Aufgaben ins Journal: Wird die App hart beendet, fehlt der Elternkarte sonst eine lange erste Etappe. */
+  const sichereDauer = (s) => { if (s.def.ruhig && s.laeuft && !s.finished && !s.aborted) LT.progress.rundeDauer(s.id, { sek: sichtbar(s), fk: s.fk }); };
+  /** Zwischenstand sichern (def.weitermachen): nach jeder Aufgabe und bei ctx.merke; daten = Angefangenes in der laufenden Aufgabe. */
+  function sichereStand(s, daten) {
+    sichereDauer(s);
+    if (!s.def.weitermachen || !s.laeuft || s.opts.messung || (!s.results.length && daten === undefined)) return;
+    LT.fokus.zwischenstand.speichern(s.id, { a: s.anfang, lv: s.level, n: s.total, i: s.results.length, q: s.results.map(wert), w: s.results.map((r) => r.wrong), fk: s.fk, vs: s.vs, sg: s.vorher + sichtbar(s), pa: JSON.stringify(s.params), runde: s.data, daten });
+  }
+  /** Passt ein gemerkter Stand zu diesem Start (gleiche Stufe und Station; das Spiel darf mit def.standOk ablehnen)? Seine Länge bringt er selbst mit:
+      Sie kann von der jetzigen abweichen (Gerät gedreht, Restzeit). */
+  function passenderStand(s) {
+    if (!s.def.weitermachen || s.weiter || s.opts.messung) return null;
+    const st = LT.fokus.zwischenstand.lesen(s.id);
+    if (!st) return null;
+    const lvOk = s.opts.level ? st.lv === s.level : st.lv >= 1 && st.lv <= s.def.levels;
+    let ok = lvOk && st.n >= 1 && st.i >= 0 && st.i < st.n && st.pa === JSON.stringify(s.params);
+    if (ok && typeof s.def.standOk === 'function') { try { ok = !!s.def.standOk(st); } catch (e) { console.error(e); ok = false; } }
+    return ok ? st : null;
+  }
+
   E.testDemo = false; // Testmodus: Vormachen nur, wenn ein Test es gezielt einschaltet
 
   function stopCurrent() {
     const s = E.current;
     if (!s) return;
     // Runde nicht zu Ende gespielt (Zurück, anderes Spiel, Weltkarte): ab 3 Aufgaben als Teilrunde anrechnen (Sterne, nie Stufe/Station)
-    if (!s.finished && !s.aborted && s.def && s.def.type === 'tasks') { try { LT.progress.abortRound(s.id); } catch (e) { console.error(e); } }
+    if (s.def && s.def.ruhig) {
+      if (s.laeuft && !s.finished && !s.aborted) {
+        for (const fn of s.vorEnde.splice(0)) { try { fn(); } catch (e) { console.error(e); } } // das Spiel legt Angefangenes ab (ctx.merke), erst danach wird angerechnet
+        try { LT.progress.abortRound(s.id, { sek: sichtbar(s), fk: s.fk, zeit: !!s.zeitEnde }); } catch (e) { console.error(e); }
+      }
+    } else if (!s.finished && !s.aborted && s.def && s.def.type === 'tasks') { try { LT.progress.abortRound(s.id); } catch (e) { console.error(e); } }
     s.aborted = true;
     for (const fn of s.cleanups.splice(0)) {
       try { fn(); } catch (e) { console.error(e); }
@@ -214,6 +288,8 @@
     if (LT.test) LT.test.solver = null;
   }
   E.stop = stopCurrent;
+  /** Das Zeitlimit beendet das laufende Spiel: ein Abbruch, der dem Kind nicht als Abbruch zählt (danach folgt E.stop über den Hinweis-Bildschirm). */
+  E.zeitEnde = () => { if (E.current) E.current.zeitEnde = true; };
 
   /**
    * Spiel starten.
@@ -222,9 +298,11 @@
    *         floor (Untergrenze für ctx.taskLevel, z. B. Stationsstufe: leichter heißt dann
    *         „weniger Auswahl auf derselben Stufe“, nicht „Inhalte der Stufe darunter“),
    *         preSay (einmal vor dem Spiel sprechen, z. B. Flos 🌱-Tipp; nicht bei „Nochmal“),
+   *         messung: true (ruhige Vergleichsrunde: Stufe bleibt, kein Zwischenstand, Eintrag mit m: 1; level mitgeben),
    *         demo: false (kein Vormachen), onExit(result|null), onAgain, exitLabel }
+   * weiter: Zwischenstand, mit dem die Runde fortgesetzt wird (setzt nur der Dialog „Weitermachen?“).
    */
-  E.start = function (gameId, opts = {}) {
+  E.start = function (gameId, opts = {}, weiter = null) {
     if (LT.voice) LT.voice.preloadGame(gameId);
     const def = LT.games[gameId];
     if (!def) {
@@ -232,19 +310,20 @@
       return;
     }
     stopCurrent();
-    try { if (LT.k4s) LT.k4s.onStart(def); } catch (err) { console.error(err); } // Klasse 4: Spielmarke abbuchen (Spiel/Kreativ)
+    try { if (LT.k4s && !weiter) LT.k4s.onStart(def); } catch (err) { console.error(err); } // Klasse 4: Spielmarke abbuchen (Spiel/Kreativ)
     const demo = demoWanted(def, opts);
-    const rec = LT.progress.game(gameId);
-    const level = U.clamp(opts.level || rec.level || 1, 1, def.levels);
+    LT.progress.game(gameId); // Datensatz anlegen
+    const level = U.clamp(opts.level || (weiter && weiter.lv) || startStufe(def), 1, def.levels);
     const params = opts.params && typeof opts.params === 'object' ? opts.params : {};
-    const startFlow = opts.startFlow < 0 ? -1 : 0;
+    const startFlow = opts.startFlow < 0 && !def.festeStufe ? -1 : 0;
     const floor = U.clamp(Number(opts.floor) || 1, 1, level);
     const session = {
       id: gameId,
       def,
       level,
       params,
-      cap: flowCap(def, level, params, opts),
+      cap: def.festeStufe ? level : flowCap(def, level, params, opts),
+      total: def.type === 'tasks' ? (weiter ? weiter.n : kurz(def, level)) : 0, // Aufgaben dieser Runde (überall statt def.rounds)
       aborted: false,
       cleanups: [],
       results: [],
@@ -256,6 +335,13 @@
       reviews: 0, usedKeys: [],
       instruction: '',
       startedAt: Date.now(),
+      // ruhige Übungen
+      weiter, laeuft: false, vorEnde: [], zeitEnde: false,
+      anfang: weiter ? weiter.a : Date.now(), // Start der zuerst begonnenen Runde
+      vs: weiter ? Number(weiter.vs) || 0 : 0, // Sterne aus früheren Teilrunden derselben Runde (oder einer, die von vorn beginnt)
+      vorher: weiter ? Number(weiter.sg) || 0 : 0, // Sekunden aus früheren Stücken derselben Runde
+      fk: weiter && weiter.fk ? Object.assign({}, weiter.fk) : {}, // Beobachtung (ctx.beobachte)
+      uhr: { sum: 0, seit: document.hidden ? 0 : Date.now() },
       opts,
       demoPlanned: demo,
       demo: null, // während des Vormachens: { ctx, marks, solver }
@@ -266,11 +352,12 @@
     E.verlassen = false; // true, sobald das Spiel die Runde selbst beendet hat (ohneRunde / eigenesEnde)
 
     const area = LT.areaById(def.area);
-    const total = def.type === 'tasks' ? def.rounds : 0;
+    const total = session.total;
     const dots = el('div.dots', { 'aria-hidden': 'true' });
-    for (let i = 0; i < total; i++) dots.appendChild(el('i.dot'));
-    const sayOpts = def.nurAufnahme ? { nurAufnahme: true } : def.geraeteStimme ? { device: true } : null; // Lese-Treppe: die Anweisung nie mit der Gerätestimme; Klasse 5 bis 7: nur mit ihr (speech.js)
-    const replayBtn = LT.ui.speakButton(() => session.instruction, { cls: 'replay', sayOpts });
+    for (let i = 0; i < punkteZahl(def, total); i++) dots.appendChild(el('i.dot'));
+    const sayOpts = session.sayOpts = def.nurAufnahme ? { nurAufnahme: true } : def.geraeteStimme ? { device: true } : null; // Lese-Treppe: die Anweisung nie mit der Gerätestimme; Klasse 5 bis 7: nur mit ihr (speech.js)
+    const nochmal = () => { if (!session.nochmal) return session.instruction; session.nochmal(); return ''; }; // eigenes Wiederholen (ctx.nochmalHoeren) oder der gemerkte Text
+    const replayBtn = LT.ui.speakButton(nochmal, { cls: 'replay', sayOpts });
     const { screen } = LT.ui.screen({
       area,
       className: 'game-screen game-' + gameId,
@@ -286,7 +373,13 @@
     session.stage = stage;
     session.dots = dots;
     LT.ui.setMascot({ big: false, hidden: false });
-    LT.ui.onMascotTap = () => session.instruction && LT.speech.say(session.instruction, sayOpts || undefined);
+    if (def.ruhig) {
+      ruhe(true);
+      const uhr = () => { const u = session.uhr; if (document.hidden) { if (u.seit) u.sum += Date.now() - u.seit; u.seit = 0; } else if (!u.seit) u.seit = Date.now(); if (document.hidden) sichereDauer(session); };
+      document.addEventListener('visibilitychange', uhr);
+      session.cleanups.push(() => ruhe(false), () => document.removeEventListener('visibilitychange', uhr));
+    }
+    LT.ui.onMascotTap = () => { const t = nochmal(); if (t) LT.speech.say(t, sayOpts || undefined); };
 
     run(session).catch((err) => {
       console.error('Fehler im Spiel', gameId, err);
@@ -345,8 +438,10 @@
     const def = session.def;
     let wrongCount = 0;
     let correctCount = 0;
+    let quote = null; // ctx.setQuote
     const tracked = new Map(); // key → true/false/null (null = am Ende nach „auf Anhieb“)
     const stage = session.stage;
+    session.nochmal = null;
     U.clear(stage);
     stage.className = 'stage';
     stage.removeAttribute('style');
@@ -383,6 +478,22 @@
       get wrongCount() { return wrongCount; },
       get round() { return session.data; },
       get correctCount() { return correctCount; },
+      /** Teilweise gelöste Aufgabe: 0..1 (z. B. gefunden/gesamt). Gilt statt „auf Anhieb“ in der ganzen Wertung; der letzte Aufruf zählt. */
+      setQuote(q) { const v = Number(q); quote = q == null || !isFinite(v) ? null : U.clamp(v, 0, 1); },
+      get quote() { return quote; },
+      /** Beobachtung für die Elternkarte: { gefunden, gesamt, fehltipps, nachFertig } werden über die Runde summiert, { menge } = Dinge je Aufgabe (letzter Wert). */
+      beobachte(o) {
+        if (session.demo && session.demo.ctx === ctx) return; // Vormachen zählt nicht
+        ['gefunden', 'gesamt', 'fehltipps', 'nachFertig'].forEach((k) => { if (Number(o && o[k]) > 0) session.fk[k] = (session.fk[k] || 0) + Number(o[k]); });
+        if (o && Number(o.menge) > 0) session.fk.menge = Number(o.menge);
+        if (o && o.fehltipps != null) ctx._fehltipps = true;
+      },
+      /** Zwischenstand MITTEN in der Aufgabe (def.weitermachen): reine JSON-Daten, kommen nach „Weitermachen“ als ctx.stand zurück. */
+      merke(daten) { if (!session.aborted && !(session.demo && session.demo.ctx === ctx)) sichereStand(session, daten); },
+      /** Gemerktes dieser Aufgabe nach „Weitermachen“, sonst null. */
+      stand: session.weiter && session.weiter.i === index && session.weiter.daten !== undefined ? session.weiter.daten : null,
+      /** Läuft, kurz bevor die Runde abgebrochen wird (Zurück, Zeitlimit): letzte Gelegenheit für ctx.merke. Gilt nur für diese Aufgabe. */
+      vorEnde(fn) { session.vorEnde.push(fn); },
       // Wartet; wird das Spiel verlassen, löst die Wartezeit nie mehr auf (nachfolgender Code läuft nicht weiter)
       // session.sleeping: Aufgabe führt gerade stumm etwas vor (Melodie, Merkzeit, Blitz) –
       // das Vormachen wartet dann noch, statt aufzugeben
@@ -432,6 +543,7 @@
         return ctx.say(text, opts);
       },
       setInstruction(text) { session.instruction = text; },
+      nochmalHoeren(fn) { session.nochmal = typeof fn === 'function' ? fn : null; },
       instruct(text, opts) {
         session.instruction = text;
         ctx._instructing = text; // Vormachen: Frage der Aufgabe (nicht Einführung), siehe runDemo
@@ -444,6 +556,12 @@
         const demo = !!(session.demo && session.demo.ctx === ctx && session.demo.active);
         correctCount++;
         session.stats.correct++;
+        if (def.ruhig) { // nur eine kleine Bestätigung am Ding selbst; gesprochen wird nur, was das Spiel ausdrücklich mitgibt
+          if (node && node.classList) node.classList.add(node.classList.contains('tile') ? 'is-correct' : 'ist-gefunden');
+          if (o.say) await ctx.say(o.say);
+          await U.sleep(o.pause == null ? 250 : o.pause);
+          return;
+        }
         LT.sfx.play('correct');
         LT.ui.cheer();
         if (node && node.classList) {
@@ -461,6 +579,15 @@
         if (session.aborted) return wrongCount;
         wrongCount++;
         session.stats.wrong++;
+        if (def.ruhig) { // kein Ton, kein Wackeln. Ein Kind, das nicht liest, hört sofort, was zu tun ist (say oder die Anweisung noch einmal)
+          if (node && node.classList) {
+            if (!o.keep && node.classList.contains('tile')) node.classList.add('is-wrong');
+            else LT.ui.animate(node, 'ist-daneben');
+          }
+          const t = o.say === undefined ? (LT.progress.stageRank() < 2 ? session.instruction : '') : o.say;
+          if (t) await ctx.say(t, o.say === undefined && session.sayOpts ? session.sayOpts : undefined);
+          return wrongCount;
+        }
         LT.sfx.play('wrong');
         LT.ui.think();
         if (node && node.classList) {
@@ -628,7 +755,7 @@
               try { say = fnOr(opts.explain, item, rightItem) || say; } catch (e) { console.error(e); }
             }
             const n = await ctx.wrong(t, { say });
-            if (localWrong === 1 && !opts.explain && opts.wrongSay === undefined && session.instruction && session.instruction.length <= 90 && !session.aborted) {
+            if (localWrong === 1 && !ctx.def.ruhig && !opts.explain && opts.wrongSay === undefined && session.instruction && session.instruction.length <= 90 && !session.aborted) {
               await ctx.say(session.instruction);
             }
             if (opts.onWrong) {
@@ -699,15 +826,31 @@
     }
     let score = null;
     if (def.type === 'tasks') {
-      const total = def.rounds;
-      LT.progress.beginRound(def.id, { level: session.level, total }); // Runden-Journal (S4)
+      const total = session.total;
+      const stand = passenderStand(session);
+      if (stand) {
+        const f = LT.fokus.frage(def, stand);
+        session.cleanups.push(f.zu);
+        const w = await f.wahl;
+        if (session.aborted) return;
+        if (w === 'weiter') { E.start(def.id, session.opts, stand); return; }
+        session.vs = Number(stand.vs) || 0; // „Von vorn“: schon vergebene Sterne gibt es nicht noch einmal
+        // Der alte Stand bleibt, bis in der neuen Runde etwas geschafft ist: ein Fehlgriff auf 🔁 kostet nichts
+      }
+      if (session.weiter) {
+        (session.weiter.q || []).forEach((q, k) => session.results.push({ firstTry: q >= 0.8, wrong: (session.weiter.w || [])[k] || 0, quote: q }));
+        if (session.weiter.runde && typeof session.weiter.runde === 'object') session.data = session.weiter.runde;
+        session.results.forEach((r, k) => markDot(session, k));
+      }
+      const erste = session.results.length;
+      beginne(session); // Runden-Journal (S4)
       // Erster Kontakt: Flo macht die erste Aufgabe vor (zählt nicht)
       let carry = null;
       if (session.demoPlanned) {
         carry = await runDemo(session, total);
         if (session.aborted) return;
       }
-      for (let i = 0; i < total; i++) {
+      for (let i = erste; i < total; i++) {
         if (session.aborted) return;
         updateDots(session, i);
         let ctx, taskDone, discard = false;
@@ -721,7 +864,7 @@
         } else {
           ctx = makeCtx(session, i, total);
           if (i === 0 && session.demoShown) ctx.afterDemo = true;
-          if (i === 0 && def.intro && !session.demoShown) await ctx.say(def.intro);
+          if (i === erste && def.intro && !session.demoShown) await ctx.say(def.intro);
           if (session.raised && ctx.stretch) {
             session.raised = false;
             await ctx.say(U.pickFresh('stretch-say', STRETCH_SAY, 1));
@@ -735,6 +878,8 @@
         if (discard) {
           // teilweise vorgemachte Aufgabe: keine Wertung, keine Inhalte, keine Anpassung
           session.stats = { correct: 0, wrong: 0 };
+          session.fk = {};
+          session.vorEnde = [];
           session.streakOk = 0;
           session.streakBad = 0;
           session.requeue = [];
@@ -743,25 +888,31 @@
           i--;
           continue;
         }
-        const firstTry = ctx.wrongCount === 0;
+        const quote = ctx.quote;
+        const firstTry = quote == null ? ctx.wrongCount === 0 : quote >= 0.8;
+        session.vorEnde = [];
+        if (def.ruhig && !ctx._fehltipps && ctx.wrongCount) ctx.beobachte({ fehltipps: ctx.wrongCount });
         // Inhalte + Aufgabe + Journal: EIN sofortiger Schreibvorgang nach jeder Aufgabe
         LT.progress.batch(() => {
           afterTask(session, ctx, i, total, firstTry);
-          session.results.push({ firstTry, wrong: ctx.wrongCount });
-          LT.progress.recordTask(def.id, { firstTry, wrong: ctx.wrongCount });
+          session.results.push({ firstTry, wrong: ctx.wrongCount, quote });
+          LT.progress.recordTask(def.id, { firstTry, wrong: ctx.wrongCount, quote, sek: def.ruhig ? sichtbar(session) : 0, fk: session.fk });
         });
+        if (i < total - 1) sichereStand(session);
         if (LT.test) LT.test.solver = null;
-        markDot(session, i, firstTry);
+        markDot(session, i);
         await U.sleep(300);
       }
-      score = session.results.filter((r) => r.firstTry).length / total;
+      score = session.results.reduce((s, r) => s + wert(r), 0) / total;
+      if (def.ruhig) score = Math.round(score * 1e6) / 1e6; // Summe von Anteilen: 0,8 soll 0,8 sein
     } else {
       const ctx = makeCtx(session, 0, 1);
+      if (def.ruhig) beginne(session);
       if (def.intro) await ctx.say(def.intro);
       if (session.aborted) return;
       const res = (await def.play(ctx)) || {};
       if (session.aborted) return;
-      if (res.ohneRunde) { session.finished = true; exit(session, null); return; }
+      if (res.ohneRunde) { session.finished = true; if (def.ruhig) LT.progress.dropRound(def.id); exit(session, null); return; }
       for (const [k, ok] of ctx._tracked) LT.progress.itemResult(def.id, k, ok == null ? ctx.wrongCount === 0 : ok);
       if (LT.test) LT.test.solver = null;
       if (res.eigenesEnde) session.eigenesEnde = true;
@@ -775,7 +926,12 @@
     if (session.aborted) return;
     const seconds = (Date.now() - session.startedAt) / 1000;
     session.finished = true;
-    const result = LT.progress.finishRound(def.id, { score, adaptive: def.type !== 'free', seconds });
+    // Vergleichsrunde oder nur eine Handvoll Aufgaben (kurze Restzeit): die Stufe bleibt
+    const fest = session.opts.messung || (def.ruhig && session.total > 0 && session.total < rundenZahl(def, session.level) / 2);
+    const result = LT.progress.finishRound(def.id, { level: def.ruhig ? session.level : undefined, score, adaptive: def.type !== 'free' && !fest, seconds, beob: def.ruhig ? { sek: sichtbar(session), fk: session.fk } : undefined });
+    if (def.weitermachen) LT.fokus.zwischenstand.verwerfen(def.id);
+    if (def.ruhig) { ruhe(false); result.ruhig = true; result.sek = session.vorher + sichtbar(session); if (fest) result.stufeBleibt = true; }
+    result.total = session.total;
     result.score = score;
     result.gameId = def.id;
     LT.ui.bumpStars();
@@ -783,6 +939,14 @@
     if (LT.app && LT.app.onRoundFinished) LT.app.onRoundFinished(def.id, result);
     if (session.eigenesEnde) { exit(session, result); return; }
     await showRoundEnd(session, result);
+  }
+
+  /** Runden-Journal öffnen; ruhige Übungen geben Startzeit, frühere Aufgaben und Beobachtung einer fortgesetzten Runde mit. */
+  function beginne(session) {
+    const ruhig = session.def.ruhig ? { a: session.anfang, vs: session.vs, r: session.results.map(wert), fk: Object.assign({}, session.fk) } : undefined;
+    if (ruhig && session.opts.messung) ruhig.m = 1;
+    LT.progress.beginRound(session.id, { level: session.level, total: session.total || 1, ruhig });
+    session.laeuft = true;
   }
 
   /* ------------------------------------------------------------------
@@ -1100,6 +1264,7 @@
       // falsch gelöst → in dieser Runde nochmal: nach dem Vormachen gleich als Nächstes, sonst eine Aufgabe später
       if (!good && !session.requeue.some((r) => r.key === k)) session.requeue.push({ key: k, at: i + (ctx.modelShown ? 1 : 2) });
     }
+    if (session.def.festeStufe) return; // keine Knobel- und keine leichtere Aufgabe mitten in der Runde
     if (firstTry) { session.streakOk++; session.streakBad = 0; }
     else { session.streakBad++; session.streakOk = 0; }
     if (session.streakOk >= 3 && session.flow < 1) {
@@ -1115,30 +1280,41 @@
   }
 
   function updateDots(session, i) {
-    const dots = session.dots ? Array.from(session.dots.children) : [];
-    dots.forEach((d, k) => d.classList.toggle('current', k === i));
+    const dots = session.dots ? Array.from(session.dots.children) : [], jetzt = punktVon(session.def, session.total, i);
+    dots.forEach((d, k) => d.classList.toggle('current', k === jetzt));
   }
-  function markDot(session, i, firstTry) {
-    const d = session.dots && session.dots.children[i];
-    if (d) {
-      d.classList.remove('current');
-      d.classList.add('done');
-      if (firstTry) d.classList.add('star');
-    }
+  /** Aufgabe i ist fertig: Punkt füllen, sobald alle Aufgaben fertig sind, für die er steht (mit Stern, wenn alle auf Anhieb gelöst sind). */
+  function markDot(session, i) {
+    const nr = (k) => punktVon(session.def, session.total, k), p = nr(i);
+    const d = session.dots && session.dots.children[p];
+    if (!d || (i + 1 < session.total && nr(i + 1) === p)) return;
+    d.classList.remove('current');
+    d.classList.add('done');
+    if (session.results.every((r, k) => k > i || nr(k) !== p || r.firstTry)) d.classList.add('star');
   }
 
   async function showRoundEnd(session, result) {
     const def = session.def;
     const name = LT.progress.name();
     const calm = LT.progress.stageRank() >= 2; // Klasse 4: ruhiger und kürzer (wenig Konfetti, kurze Pausen, keine leuchtenden Knöpfe)
-    LT.sfx.play('win');
-    LT.ui.confetti(result.stars === 3 ? 110 : 60); // (LT.ui.confetti zeigt in Klasse 4 nur wenige Stücke)
-    LT.ui.cheer();
+    const ruhig = !!def.ruhig; // ruhige Übung: EIN leiser Ton, höchstens 24 Konfettiteile, sachliches Lob, gleiche Knöpfe
+    if (ruhig) {
+      LT.sfx.play('star');
+      E.ruhigesKonfetti();
+    } else {
+      LT.sfx.play('win');
+      LT.ui.confetti(result.stars === 3 ? 110 : 60); // (LT.ui.confetti zeigt in Klasse 4 nur wenige Stücke)
+      LT.ui.cheer();
+    }
 
     // Freies Malen wird nicht bewertet: statt Sternen ein Malpinsel-Symbol
     const starsRow = def.type === 'free' ? el('div.round-stars.free', U.emoji('🎨'), U.emoji('🖼️'), U.emoji('✨')) : el('div.round-stars', [1, 2, 3].map(() => U.emoji('⭐')));
     let headline;
-    if (def.type === 'free') headline = 'Fertig! Wunderschön!';
+    let lob = '';
+    if (ruhig) {
+      headline = 'Geschafft!';
+      lob = (typeof def.lob === 'function' && def.lob(result)) || (result.stars >= 2 ? 'Du hast gut aufgepasst.' : 'Toll, dass du drangeblieben bist!');
+    } else if (def.type === 'free') headline = 'Fertig! Wunderschön!';
     else if (result.stars === 3) headline = name ? `Super, ${name}!` : 'Super gemacht!';
     else if (result.stars === 2) headline = 'Gut gemacht!';
     else headline = 'Toll, dass du drangeblieben bist!';
@@ -1167,6 +1343,7 @@
     const fromReise = session.opts.from === 'reise';
     // „Nochmal“ geht durch das Tor (Tageslimit, Bewegungspause) wie jeder andere Spielstart – sonst ließe sich das Limit mit „Nochmal“ umgehen
     const again = () => {
+      if (session.opts.messung && LT.app) { ov.remove(); LT.app.startGame(def.id, { from: session.opts.from }); return; } // nach der Vergleichsrunde wieder eine gewöhnliche Runde
       const go = () => { if (LT.app) LT.app.screen = 'game'; E.start(def.id, session.opts); };
       const start = () => { if (LT.app && LT.app.gate && !LT.app.gate(go)) return; go(); };
       ov.remove();
@@ -1174,20 +1351,21 @@
       if (LT.k4s && LT.k4s.play.blocked(def) && LT.k4s.ui) { LT.k4s.ui.playHint(def, { go: start, later: () => exit(session, result) }); return; }
       start();
     };
-    const againBtn = LT.ui.button('Nochmal', again, { icon: '🔁', cls: 'btn-primary round-again', big: true });
+    const againBtn = LT.ui.button('Nochmal', again, { icon: '🔁', cls: ruhig ? 'round-again' : 'btn-primary round-again', big: true });
     const backBtn = LT.ui.button(fromReise ? 'Zur Reise' : 'Zur Insel', () => { ov.remove(); exit(session, result); }, { icon: fromReise ? '🗺️' : '🏝️', cls: 'round-back', big: true });
     againBtn.setAttribute('aria-label', 'Nochmal spielen');
     backBtn.setAttribute('aria-label', fromReise ? 'Zurück zur Reise' : 'Zurück zur Insel');
-    const extras = calm && LT.k4s && LT.k4s.ui ? LT.k4s.ui.roundExtras() : null; // neue Rekorde, Abzeichen, Missionen, Kartenpakete
+    const extras = calm && !ruhig && LT.k4s && LT.k4s.ui ? LT.k4s.ui.roundExtras() : null; // neue Rekorde, Abzeichen, Missionen, Kartenpakete
     const panel = [
       el('h2', headline),
+      lob && calm ? el('div.round-lob', lob) : null, // wer liest, bekommt das Lob auch geschrieben
       starsRow,
       ...lines,
       stickerBox,
       extras,
       el('div.actions', againBtn, backBtn),
     ];
-    const ov = LT.ui.overlay(panel, { className: 'round-end' });
+    const ov = LT.ui.overlay(panel, { className: ruhig ? 'round-end.ruhig' : 'round-end' });
     ov.dataset.test = 'round-end';
     // Kein vorfokussierter Knopf: das Kind soll nicht „Nochmal“ markiert sehen, bevor Flo
     // beide Knöpfe erklärt hat. Der Tastaturfokus bleibt im Dialog (auf dem Panel).
@@ -1199,20 +1377,21 @@
     }
     const stars = starsRow.querySelectorAll('.emoji');
     if (def.type === 'free') starsRow.querySelectorAll('.emoji').forEach((s) => s.classList.add('on'));
+    else if (ruhig) for (let i = 0; i < result.stars; i++) stars[i].classList.add('on');
     else for (let i = 0; i < result.stars; i++) {
       await U.sleep(calm ? 160 : 350);
       stars[i].classList.add('on');
       LT.sfx.play('star');
     }
-    if (newPip) {
+    if (newPip && !ruhig) {
       newPip.classList.add('is-new');
       if (!reducedMotion() && newPip.animate) {
         try { newPip.animate([{ transform: 'scale(0.4)', opacity: 0.3 }, { transform: 'scale(1.7)', opacity: 1, offset: 0.6 }, { transform: 'scale(1)', opacity: 1 }], { duration: 900, easing: 'ease-out' }); } catch (e) { /* egal */ }
       }
     }
-    let speech = headline + (result.stars === 3 && def.type !== 'free' ? ' Drei Sterne!' : '');
+    let speech = ruhig ? headline + ' ' + lob : headline + (result.stars === 3 && def.type !== 'free' ? ' Drei Sterne!' : '');
     if (result.levelChange > 0) {
-      LT.sfx.play('levelup');
+      if (!ruhig) LT.sfx.play('levelup');
       speech += ' Jetzt wird es ein bisschen kniffliger!';
     } else if (result.levelChange < 0) {
       speech += ' Wir üben das nochmal etwas leichter.';
@@ -1222,7 +1401,7 @@
       if (st) {
         stickerBox.appendChild(el('p', 'Neuer Sticker für dein Album:'));
         stickerBox.appendChild(el('span.sticker-reveal.emoji', st.e));
-        LT.sfx.play('sticker');
+        if (!ruhig) LT.sfx.play('sticker');
         speech += ` Du hast einen neuen Sticker bekommen: ${st.name}!`;
       }
     }
@@ -1240,6 +1419,11 @@
     await LT.speech.say(fromReise ? E.ROUND_SAY.backReise : E.ROUND_SAY.back);
     glow(backBtn, false);
   }
+  /* Konfetti am Ende einer ruhigen Übung: höchstens 24 Teile. In der 3D-Welt kommen zu n Papierstücken noch Folien, Bänder, Sterne und Glitzer dazu
+     (fx.js), 10 ergeben dort zusammen höchstens 24. */
+  E.RUHIG_KONFETTI = 24;
+  E.RUHIG_KONFETTI_3D = 10;
+  E.ruhigesKonfetti = () => { if (!reducedMotion()) LT.ui.confetti(document.body.classList.contains('w3d-live') ? E.RUHIG_KONFETTI_3D : E.RUHIG_KONFETTI); };
   /** Feste Sätze am Rundenende (Paket D nimmt sie auf). */
   E.ROUND_SAY = {
     again: 'Nochmal spielen? Dann tipp auf die Pfeile.',
@@ -1259,7 +1443,7 @@
       /** ctx-Werte der laufenden Runde (Stufe, Obergrenze, params) */
       session() {
         const s = E.current;
-        return s ? { id: s.id, level: s.level, cap: s.cap, params: s.params, flow: s.flow, floor: s.floor, demo: !!s.demo, demoPlanned: !!s.demoPlanned, demoShown: !!s.demoShown, demoDone: !!s.demoDone, results: s.results.length } : null;
+        return s ? { id: s.id, level: s.level, cap: s.cap, params: s.params, flow: s.flow, floor: s.floor, demo: !!s.demo, demoPlanned: !!s.demoPlanned, demoShown: !!s.demoShown, demoDone: !!s.demoDone, results: s.results.length, total: s.total, fk: s.fk, ruhig: !!s.def.ruhig } : null;
       },
       /** Vormachen im Testmodus gezielt ein-/ausschalten (Standard aus). */
       demo(on) { E.testDemo = !!on; return E.testDemo; },

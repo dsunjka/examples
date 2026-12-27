@@ -1,0 +1,125 @@
+/* ==========================================================================
+   Lese-Expedition (Klasse 4): Themen- und Planwahl, Lesen ohne Ablenkung, Fragen mit zugeklapptem Text, Abschlusskarte.
+   Baut auf css/k4.css (.k4-pick, .k4-next, .k4-fb) und css/k4-lese.css (.ls-…: Text, Antworten, Reihenfolge) auf. Ziele ≥ 44 px, keine Dauer-Bewegung.
+   ========================================================================== */
+
+/* ---------- Thema und Plan wählen ---------- */
+.lx-wahl { margin: auto; padding-bottom: calc(24px + env(safe-area-inset-bottom)); }
+.lx-hinweis { margin: 0; padding: 10px 14px; border-radius: 14px; background: var(--sand, #fff4dc); color: var(--ink, #2b2d42); font-size: 1rem; line-height: 1.4; }
+.lx-karten { display: grid; gap: 12px; grid-template-columns: minmax(0, 1fr); }
+.lx-karte {
+  display: flex; align-items: center; gap: 14px; min-height: 84px; padding: 12px 16px; border: 3px solid transparent; border-radius: 20px; background: var(--card, #fff);
+  color: var(--ink, #2b2d42); font: inherit; text-align: left; cursor: pointer; touch-action: manipulation; -webkit-tap-highlight-color: transparent;
+  box-shadow: var(--shadow-press, 0 2px 0 rgba(43, 45, 66, 0.14));
+}
+.lx-karte:active { border-color: var(--area, #4a90e2); background: var(--area-soft, #e3efff); }
+.lx-karte .emoji { flex: none; font-size: 2.6rem; line-height: 1; }
+.lx-karte-t { display: grid; gap: 3px; min-width: 0; line-height: 1.3; font-size: 1.02rem; overflow-wrap: anywhere; }
+.lx-karte-t b { font-size: 1.2rem; }
+.lx-karte-t small { color: var(--ink-soft, #5c6080); font-size: 0.9rem; font-weight: 700; }
+.lx-karten.is-plan .lx-karte-t b { font-size: 1.1rem; }
+
+/* ---------- Kopfzeile: nur, wo man gerade ist ---------- */
+.lx-kopf { display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: center; justify-content: center; width: 100%; font-size: 0.98rem; font-weight: 700; line-height: 1.3; color: var(--ink-soft, #5c6080); text-align: center; }
+.lx-nr { background: var(--area-soft, #e3efff); border-radius: 999px; padding: 2px 10px; font-size: 0.88rem; white-space: nowrap; }
+
+/* ---------- Lesen: der Text rollt mit der Seite, nichts steht daneben ---------- */
+.lx-lesen { max-width: 720px; gap: 12px; padding-bottom: calc(24px + env(safe-area-inset-bottom)); }
+.ls-text.lx-seite { position: relative; top: auto; max-height: none; overflow: visible; }
+.lx-seite .ls-sheet { padding: 16px 20px 18px; }
+.lx-seite .ls-title { font-size: 1.35rem; margin-bottom: 10px; }
+.lx-seite .ls-p { font-size: 1.18rem; line-height: 1.65; margin-bottom: 14px; padding-left: 6px; border-left: 0; }
+.lx-seite .ls-pn { display: none; }
+.lx-fertig { justify-self: center; padding: 8px 22px; }
+
+/* ---------- Fragen: Text zugeklappt oder offen ---------- */
+.lx-frage .ls-split { max-width: 720px; margin: 0 auto; }
+.lx-frage.is-offen .ls-split { max-width: none; }
+.lx-buch { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; min-width: 0; }
+.lx-buch[hidden], .lx-buch .ls-text[hidden] { display: none; }
+.lx-schau {
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px; justify-self: center; min-height: 46px; padding: 6px 18px; border: 2px solid var(--area, #4a90e2);
+  border-radius: 999px; background: var(--area-soft, #e3efff); color: var(--ink, #2b2d42); font: inherit; font-size: 1rem; font-weight: 700; cursor: pointer; touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+.lx-schau .emoji { font-size: 1.3rem; line-height: 1; }
+.lx-reiter { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+.lx-reit {
+  min-height: 46px; padding: 4px 8px; border: 2px solid var(--line, #d2d6e8); border-radius: 14px; background: var(--card, #fff); color: var(--ink, #2b2d42); font: inherit; font-size: 0.95rem;
+  font-weight: 700; line-height: 1.2; cursor: pointer; touch-action: manipulation; -webkit-tap-highlight-color: transparent; overflow-wrap: anywhere;
+}
+.lx-reit.on { border-color: var(--area, #4a90e2); background: var(--area-soft, #e3efff); box-shadow: inset 0 -4px 0 var(--area, #4a90e2); }
+.lx-beleg { display: block; margin-top: 4px; font-weight: 600; color: var(--ink, #2b2d42); }
+.lx-beleg small { font-size: 0.88rem; color: var(--ink-soft, #5c6080); font-weight: 700; }
+body.in-ruhe .lx-frage .ist-gefunden { outline-offset: 1px; }
+.lx-frage .ls-opt.is-right.ist-gefunden { outline: 0; } /* der Rand der Antwort ist schon grün */
+body.in-ruhe .lx-frage .ls-opt.ist-daneben { outline-width: 2px; outline-offset: -2px; } /* kurz gestrichelt, ohne die Nachbarn zu überdecken */
+@media (orientation: portrait) { .lx-frage { padding-bottom: calc(24px + env(safe-area-inset-bottom)); } }
+
+/* Hinweis nach dem ersten Fehler: direkt über dem Text */
+.ls-wrap .k4-fb.lx-tipp { box-sizing: border-box; margin: 0; padding: 6px 12px; line-height: 1.35; }
+
+/* ---------- Rückblick und Abschlusskarte ---------- */
+.lx-plan { display: flex; align-items: center; gap: 12px; padding: 12px 16px; border-radius: 16px; background: var(--area-soft, #e3efff); color: var(--ink, #2b2d42); font-size: 1.08rem; line-height: 1.4; }
+.lx-plan .emoji { flex: none; font-size: 2rem; }
+.lx-antworten { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.lx-antwort {
+  min-height: 64px; padding: 8px 10px; border: 3px solid transparent; border-radius: 18px; background: var(--card, #fff); color: var(--ink, #2b2d42); font: inherit; font-size: 1.12rem; font-weight: 800;
+  line-height: 1.2; cursor: pointer; touch-action: manipulation; -webkit-tap-highlight-color: transparent; box-shadow: var(--shadow-press, 0 2px 0 rgba(43, 45, 66, 0.14));
+}
+.lx-antwort:active { border-color: var(--area, #4a90e2); background: var(--area-soft, #e3efff); }
+.lx-abschluss { display: grid; gap: 12px; padding: 16px 20px 18px; border: 3px solid var(--area, #4a90e2); border-radius: 22px; background: #fffdf6; color: var(--ink, #2b2d42); }
+.lx-ab-kopf { display: flex; align-items: center; gap: 14px; padding-bottom: 10px; border-bottom: 2px dashed var(--line, #d2d6e8); }
+.lx-ab-kopf .emoji { flex: none; font-size: 2.8rem; line-height: 1; }
+.lx-ab-kopf small { color: var(--ink-soft, #5c6080); font-size: 0.92rem; font-weight: 700; }
+.lx-ab-kopf h2 { margin: 0; font-size: 1.45rem; line-height: 1.2; }
+.lx-ab-texte { display: grid; gap: 5px; margin: 0; padding: 0; list-style: none; font-size: 1.05rem; line-height: 1.35; }
+.lx-ab-texte li { display: flex; gap: 10px; align-items: baseline; }
+.lx-haken { flex: none; color: var(--ok-dark, #15803d); font-weight: 900; }
+.lx-ab-zahl, .lx-ab-plan { margin: 0; font-size: 1.05rem; line-height: 1.4; }
+.lx-ab-plan { display: flex; gap: 10px; align-items: flex-start; padding: 10px 12px; border-radius: 14px; background: var(--area-soft, #e3efff); }
+.lx-ab-plan .emoji { flex: none; font-size: 1.4rem; line-height: 1.2; }
+
+/* Flo ist in dieser Übung ausgeblendet: Seine Spalte im niedrigen Querformat gehört dem Text */
+@media (orientation: landscape) { .game-lese-expedition.game-screen > .stage { padding-left: max(10px, env(safe-area-inset-left)); } }
+/* css/k4.css setzt „Weiter“ im Querformat in eine zweite Spalte: hier steht es immer darunter */
+.lx-wahl > .k4-next, .lx-lesen > .k4-next, .lx-frage .k4-next { grid-column: auto; grid-row: auto; justify-self: center; align-self: auto; }
+
+/* ---------- Querformat und kleine Geräte ---------- */
+@media (orientation: landscape) and (max-height: 820px) {
+  .lx-frage:not(.is-offen) .ls-split { grid-template-columns: minmax(0, 1fr); }
+  .lx-frage:not(.is-offen) .ls-side { position: static; max-height: none; overflow: visible; }
+  /* links Reiter, Hinweis und Text (der Text bekommt den Rest der Höhe), rechts Frage und Antworten */
+  .lx-buch { position: sticky; top: 0; display: flex; flex-direction: column; max-height: calc(100vh - 170px); max-height: calc(100dvh - 170px); }
+  .lx-buch > * { flex: none; }
+  .lx-buch .ls-text { position: relative; flex: 0 1 auto; min-height: 0; max-height: none; }
+  .lx-frage .ls-side { max-height: calc(100vh - 170px); max-height: calc(100dvh - 170px); }
+}
+@media (orientation: landscape) and (min-width: 600px) {
+  .lx-karten.n2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .lx-karten.n3, .lx-karten.is-plan { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .lx-karten.n2 .lx-karte, .lx-karten.n3 .lx-karte, .lx-karten.is-plan .lx-karte { flex-direction: column; justify-content: flex-start; text-align: center; padding: 14px 10px; }
+  .lx-karten .lx-karte-t { justify-items: center; }
+}
+@media (orientation: landscape) and (max-height: 430px) {
+  .lx-wahl { gap: 8px; padding-top: 2px; padding-bottom: 6px; }
+  .lx-karten { gap: 8px; }
+  .lx-karten.n2 .lx-karte, .lx-karten.n3 .lx-karte, .lx-karten.is-plan .lx-karte { gap: 6px; padding: 8px; }
+  .lx-karte .emoji { font-size: 1.9rem; }
+  .lx-karte-t { font-size: 0.95rem; }
+  .lx-karte-t b, .lx-karten.is-plan .lx-karte-t b { font-size: 1.02rem; }
+  .lx-kopf { font-size: 0.88rem; }
+  .lx-schau { min-height: 44px; padding: 4px 14px; }
+  .lx-reit { min-height: 44px; font-size: 0.88rem; }
+  .lx-buch, .lx-frage .ls-side { max-height: calc(100vh - 100px); max-height: calc(100dvh - 100px); }
+  .lx-abschluss { gap: 8px; padding: 10px 14px; }
+  .lx-antwort { min-height: 52px; }
+}
+@media (max-width: 380px) {
+  .lx-seite .ls-sheet { padding: 12px 12px 14px; }
+  .lx-karte { padding: 10px 12px; gap: 10px; }
+  .lx-karte .emoji { font-size: 2.2rem; }
+  .lx-antworten { gap: 6px; }
+  .lx-antwort { padding: 8px 2px; font-size: 1rem; }
+  .lx-abschluss { padding: 12px 14px; }
+}

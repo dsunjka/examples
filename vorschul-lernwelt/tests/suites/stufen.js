@@ -121,7 +121,7 @@ async function unit(env, { boot }) {
     const m5 = K.missions.ensure(day).defs;
     add('Stufenwechsel am selben Tag: offene Missionen zu ausgeblendeten Spielen werden ersetzt, der Rest bleibt',
       m4[0].t === 'rev' && m4[1].t === 'skill' && m4[1].k === sk && m5[0].t === 'round' && !(m5[1].t === 'skill' && LT.k4.dojo.ids.indexOf(m5[1].k) >= 0)
-        && JSON.stringify(m5.slice(2)) === JSON.stringify(m4.slice(2)), JSON.stringify([m4, m5]));
+        && JSON.stringify(m5[2]) === JSON.stringify(m4[2]) && m4[3].t === 'lang' && m5[3].t !== 'lang' && m5[3].t !== m5[2].t, JSON.stringify([m4, m5])); // die Lese-Expedition gibt es nur in Klasse 4
     add('„Lernrunde starten“ findet auch ohne adaptives Spiel ein sichtbares Lernspiel', K.ui.learnGame() === 'probe5-spiel', String(K.ui.learnGame()));
     P.setSetting('stage', 'vorschule');
     P.profile.k4 = { v: 1, skills: { [sk]: { lv: 1, n: 5, ok: 0, rep: [{}], due: 0 } } };

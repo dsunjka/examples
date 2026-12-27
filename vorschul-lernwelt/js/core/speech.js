@@ -150,6 +150,7 @@
    * opts: { rate, pitch, interrupt (Standard true), silent (nur Sprechblase),
    *         force (ausdrücklicher Wunsch: auch im Lesemodus 'tap'), device (nur Gerätestimme, keine Aufnahmen),
    *         nurAufnahme (nie die Gerätestimme: fehlt das Stimmpaket oder die Aufnahme, bleibt es stumm; Lese-Treppe) }
+   * Rückgabe: true, wenn alles bis zum Ende zu hören war; false bei Unterbrechung oder ohne Ton (Erzähler der „Geschichten“).
    */
   S.say = async function (text, opts = {}) {
     text = String(text == null ? '' : text).replace(/\s+/g, ' ').trim();
@@ -159,11 +160,13 @@
     if (S.supported && !S.voices.length) loadVoices(); // iOS: Stimmenliste kommt erst spät
     const token = ++S._token;
     S.speaking = true;
+    let ganz = true;
     emit('start', text);
     try {
       if (LT.config.test) {
         await new Promise((r) => setTimeout(r, 5));
       } else if (!S.enabled || opts.silent || (!S.supported && !(!opts.device && LT.voice && LT.voice.available()))) {
+        ganz = !!opts.silent;
         await new Promise((r) => setTimeout(r, S.enabled && S.supported ? 300 : Math.min(2500, 500 + text.length * 30)));
       } else {
         if (opts.interrupt !== false) {
@@ -196,22 +199,23 @@
               V.stats.dev++;
               V.stats.missing.push(sentence + (clip ? ' (Abspielfehler)' : ''));
               if (V.stats.missing.length > 20) V.stats.missing.shift();
-              if (S.supported && !opts.nurAufnahme) await speakOne(sentence, opts, token);
+              if (!S.supported || opts.nurAufnahme || !(await speakOne(sentence, opts, token))) ganz = false;
             }
           }
         } else if (S.supported && !opts.nurAufnahme) {
           for (const part of chunks(text)) {
             if (token !== S._token) break;
-            await speakOne(part, opts, token);
+            if (!(await speakOne(part, opts, token))) ganz = false;
           }
-        }
+        } else ganz = false;
       }
     } finally {
       if (token === S._token) {
         S.speaking = false;
         emit('end', text);
-      }
+      } else ganz = false;
     }
+    return ganz;
   };
 
   /** Gibt es eine englische Stimme? (S._enTest: Tests simulieren eine) */

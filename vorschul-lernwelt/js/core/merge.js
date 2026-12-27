@@ -30,6 +30,9 @@
                                      hinweg gemischt), sicher/seit/klein/kleinVoll/schatz der frühere Zeitpunkt, teilung (z, tag) das Maximum,
                                      check.maxStart das Höhere; nachweis/kleinProbe behalten je Stufe die 60 jüngsten Tage (Konzept 6.4); wertTage (Feld früherer
                                     Fassungen) wird vereinigt und nie gekürzt; Belege (nachweis…b) und gezeigt: je Zahl Maximum
+     Ruhige Übungen (profile.fokus)  eigene Regel (mergeFokus): Einträge r[<Gerät>-<Start>] vereinigt; steht derselbe auf beiden Seiten, gilt „beendet“ vor
+                                     „abgebrochen“, dann der längere; je Spiel die 40 jüngsten nach Startzeit, dazu eigens die 12 jüngsten Vergleichsrunden (m).
+                                     a[spiel] (erste beendete Runde): die früheste
      alles andere (unbekannte Felder) Zahlen Maximum, Wahrheitswerte ODER, Listen Vereinigung, Objekte rekursiv
 
    STERNE-MODELL (Entscheidung): Beitragsbuch je Gerät (profile.led.stars = { b, d: { <Geräte-Id>: Sterne } }).
@@ -353,9 +356,17 @@
     });
     return Array.from(m.keys()).sort().map((c) => m.get(c));
   }
+  /** Tagesabenteuer: die Auswahl nach mergeTag; v ('JJJJ-MM-TT Spiel', an welchen Tagen etwas Längeres dabei war) ist für sich eine Vereinigung, die 14 jüngsten. */
   function mergeAdventure(a, b) {
     if (!isObj(a)) return isObj(b) ? b : a === undefined ? b : a;
     if (!isObj(b)) return a;
+    const ohneV = (x) => { const o = Object.assign({}, x); delete o.v; return o; };
+    const v = Array.from(new Set([a, b].reduce((l, x) => l.concat(Array.isArray(x.v) ? x.v.map(String) : []), []))).sort().slice(-14);
+    const out = Object.assign({}, mergeTag(ohneV(a), ohneV(b)));
+    if (v.length) out.v = v;
+    return out;
+  }
+  function mergeTag(a, b) {
     const da = String(a.date || ''), db = String(b.date || '');
     if (da !== db) return da > db ? a : b;
     const done = [];
@@ -365,7 +376,10 @@
     const cnt = (x) => (x.done || []).filter(Boolean).length + (x.rewarded ? 100 : 0);
     if (!sameGames) { const c = cmpNum(cnt(a), cnt(b)) || cmpStr(canon(a), canon(b)); return c >= 0 ? a : b; }
     for (let i = 0; i < n; i++) done.push(!!((a.done || [])[i] || (b.done || [])[i]));
-    return Object.assign({}, a, { done, rewarded: !!(a.rewarded || b.rewarded) });
+    const out = Object.assign({}, a, { done, rewarded: !!(a.rewarded || b.rewarded) });
+    const lang = [a.lang, b.lang].filter(Boolean).map(String).sort().pop(); // die längere Station (gleiche Auswahl: praktisch immer dieselbe)
+    if (lang) out.lang = lang; else delete out.lang;
+    return out;
   }
   function mergeOnce(a, b) { // { art: { date, ids: [] } }
     const out = {};
@@ -387,6 +401,49 @@
     return out;
   }
   const minNonEmpty = (x, y) => (x && y ? Math.min(x, y) : x || y || 0);
+
+  /* ---------------- Ruhige Übungen (profile.fokus, siehe js/core/fokus.js) ---------------- */
+  /** Höchstzahl der Einträge je Spiel (auch in LT.fokus). */
+  M.FOKUS_MAX = 40;
+  M.FOKUS_MAX_VERGLEICH = 12; // Vergleichsrunden (m) zählen für sich: Häufiges Spielen verdrängt sie nicht, sonst fehlte nach vier Wochen der frühere Wert
+  const fokusGruppe = (e) => e.g + (num(e.m) ? '|m' : '');
+  const fokusGrenze = (e) => (num(e.m) ? M.FOKUS_MAX_VERGLEICH : M.FOKUS_MAX);
+  /** Startzeit eines Eintrags: steht im Schlüssel (<Gerät>-<Start>), damit beide Seiten sie nie verschieden sehen. */
+  const fokusStart = (k) => num(String(k).slice(String(k).lastIndexOf('-') + 1));
+  const fokusOk = (e) => isObj(e) && typeof e.g === 'string' && !!e.g;
+  /** Einträge je Spiel auf die jüngsten kürzen (nach Startzeit, bei Gleichstand nach Schlüssel; rein). */
+  function capFokus(r) {
+    const byGame = new Map();
+    keysOf(r).filter((k) => fokusOk(r[k])).forEach((k) => { const g = fokusGruppe(r[k]); if (!byGame.has(g)) byGame.set(g, []); byGame.get(g).push(k); });
+    const out = {};
+    byGame.forEach((ks) => ks.sort((x, y) => cmpNum(fokusStart(y), fokusStart(x)) || cmpStr(x, y)).slice(0, fokusGrenze(r[ks[0]])).forEach((k) => put(out, k, r[k])));
+    return out;
+  }
+  M.capFokus = capFokus;
+  /** Derselbe Eintrag auf beiden Seiten: ganz oder gar nicht (keine Mischung) – beendet vor abgebrochen, dann der längere, dann der Inhalt. */
+  const fokusRang = (x, y) => cmpNum(num(x.e), num(y.e)) || cmpNum(num(x.s), num(y.s)) || cmpStr(canon(x), canon(y));
+  function mergeFokus(a, b) {
+    if (!isObj(a) && !isObj(b)) return undefined;
+    a = isObj(a) ? a : {}; b = isObj(b) ? b : {};
+    const out = {};
+    union(a, b).forEach((k) => { if (k !== 'r' && k !== 'a') put(out, k, deep(a[k], b[k])); }); // Felder späterer Fassungen
+    const r = {};
+    union(a.r, b.r).forEach((k) => {
+      const x = isObj(a.r) ? a.r[k] : null, y = isObj(b.r) ? b.r[k] : null;
+      if (!fokusOk(x)) { if (fokusOk(y)) put(r, k, y); return; }
+      put(r, k, !fokusOk(y) || fokusRang(x, y) >= 0 ? x : y);
+    });
+    out.r = capFokus(r);
+    const first = {};
+    union(a.a, b.a).forEach((g) => {
+      const x = isObj(a.a) ? a.a[g] : null, y = isObj(b.a) ? b.a[g] : null;
+      if (!isObj(x)) { if (isObj(y)) put(first, g, y); return; }
+      put(first, g, !isObj(y) || (cmpNum(num(x.t), num(y.t)) || cmpStr(canon(x), canon(y))) <= 0 ? x : y);
+    });
+    if (Object.keys(first).length) out.a = first;
+    return clone(out);
+  }
+  M.mergeFokus = mergeFokus;
 
   /** Enthält die Galerie m alles von q (Arbeiten, gefärbte Flächen, nicht zurückgenommene oder gelöschte Striche)? */
   function galleryCovers(m, q) {
@@ -826,6 +883,7 @@
     if (has(a, 'unlockQueue') || has(b, 'unlockQueue')) out.unlockQueue = mergeQueue(a.unlockQueue, b.unlockQueue, out.unlockSeen);
     if (has(a, 'k4') || has(b, 'k4')) out.k4 = mergeK4(a.k4, b.k4);
     if (has(a, 'lesen') || has(b, 'lesen')) { const l = mergeLesen(a.lesen, b.lesen, o); if (l === undefined) delete out.lesen; else out.lesen = l; }
+    if (has(a, 'fokus') || has(b, 'fokus')) { const f = mergeFokus(a.fokus, b.fokus); if (f === undefined) delete out.fokus; else out.fokus = f; }
     // Runden-Journal
     if (has(a, 'round') || has(b, 'round')) { const r = mergeRound(a.round, b.round); if (r === undefined) delete out.round; else out.round = r; }
     return out;
@@ -1175,6 +1233,11 @@
         for (const st of keysOf(q.lesen.teilung)) { if (!isObj(pl.teilung) || !isObj(pl.teilung[st]) || !geq(pl.teilung[st].z, q.lesen.teilung[st] && q.lesen.teilung[st].z)) return false; }
         if (isObj(q.lesen.check) && q.lesen.check.maxStart && !(isObj(pl.check) && pl.check.maxStart && lesenRang(pl.check.maxStart) >= lesenRang(q.lesen.check.maxStart))) return false;
         if (q.lesen.klein && !pl.klein) return false;
+      }
+      if (isObj(q.fokus)) { // Ruhige Übungen: fehlen darf ein Eintrag nur, wenn die Obergrenze seines Spiels erreicht ist
+        const r = isObj(p.fokus) && isObj(p.fokus.r) ? p.fokus.r : {}, voll = {};
+        keysOf(r).forEach((k) => { if (fokusOk(r[k])) voll[fokusGruppe(r[k])] = (voll[fokusGruppe(r[k])] || 0) + 1; });
+        if (keysOf(q.fokus.r).some((k) => fokusOk(q.fokus.r[k]) && !(has(r, k) ? num(r[k].e) >= num(q.fokus.r[k].e) : voll[fokusGruppe(q.fokus.r[k])] >= fokusGrenze(q.fokus.r[k])))) return false;
       }
       if (isObj(q.vocab) && keysOf(p.vocab).length < limitOf(null, 'vocabMax', 'VOCAB_MAX', 1500) && !subset(q.vocab, p.vocab)) return false;
       if (isObj(q.items)) {

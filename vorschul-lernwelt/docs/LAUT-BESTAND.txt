@@ -1,4 +1,4 @@
-Bestandsliste Lese-Treppe (nur lesend), Stand 2026-12-19, Verzeichnis mit 46013 Einträgen
+Bestandsliste Lese-Treppe (nur lesend), Stand 2026-12-27, Verzeichnis mit 46013 Einträgen
 
 Zusammenfassung (vorhanden = eigene ganze Aufnahme für genau diesen Text; Status laut LT.lesenAudio.STATUS;
 „Varianten“ = weitere vorhandene Schreibweisen, die nicht gebraucht werden, aber trotzdem in die Hörprobe kommen):
@@ -1149,5 +1149,12 @@ Zusammenfassung (vorhanden = eigene ganze Aufnahme für genau diesen Text; Statu
   [ganz App] Super! Jetzt geht es weiter.
   [ganz App] Nochmal spielen? Dann tipp auf die Pfeile.
   [ganz App] Tippe auf den grünen Haken.
+  [ganz App] Geschafft!
+  [ganz App] Hör dir die Geschichte an.
+  [ganz App] Hör noch einmal genau hin.
+  [ganz App] Fertig ist der leckere Kuchen!
+  [ganz App] Schau genau hin!
+  [ganz App] Schau nochmal genau hin.
+  [ganz App] Tippe auf die Schatzkiste!
   nur aus Teilen zusammensetzbar: Lies laut! | Lies mit! | Lies das Wort! | Lies die Silbe! | Sprich mir nach. | Sprich mit! | Zieh den Finger nach unten. | Noch einmal! | Noch einmal. | Versuch es noch einmal. | Komm, wir üben! | Wir lesen zusammen. | Was hörst du? | Welcher Laut ist das? | Tippe auf das richtige Bild. | Wo ist das Wort? | Mach mit! | Das war richtig! | Das hast du toll gemacht! | Das war schwer. | Jetzt bist du dran. | Jetzt lese ich. | Ich lese vor. | Das gibt es nicht. | Ist das Wort echt? | Fertig gelesen? | Bist du fertig? | Das reicht für heute. | Bis morgen! | Hör zu: Mmmaaa. | Zieh die Laute zusammen. | Zusammen sprechen wir die Silbe.
   fehlen (Kandidaten für AP10): Fahr mit dem Finger unter den Buchstaben entlang. | Fahr mit dem Finger die Rutsche entlang. | Los geht's! | Weiter geht's! | Das ist ein Quatschwort.

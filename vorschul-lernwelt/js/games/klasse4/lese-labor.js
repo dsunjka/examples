@@ -165,6 +165,7 @@
   // für die Tests (Folgefragen verraten sich nicht)
   G.nextTask = nextTask;
   G.conflicts = conflicts;
+  G.textView = textView; // auch für die Lese-Expedition
 
   async function task(ctx) {
     const R = ctx.round;
@@ -384,6 +385,7 @@
     R.asked.push(sig(t));
     if (sameText) R.cur.n++; else { R.cur = { t: t.p.t, n: 1 }; R.asked = [sig(t)]; R.recentTexts.push(t.p.t); if (R.recentTexts.length > 6) R.recentTexts.shift(); }
     R.step = (R.step || 0) + 1;
+    if (K.expedition) K.expedition.merkeGelesen(t.p.t); // die Lese-Expedition nimmt Ungelesenes zuerst
     if (rep.change > 0 && rep.newMax && ctx.active) LT.ui.toast(`Stufe ${rep.lv} in „${def.title}“`, 1800, { say: false });
   }
 

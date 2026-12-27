@@ -1,0 +1,64 @@
+/* ==========================================================================
+   Ruhige Übungen (def.ruhig, js/core/engine.js und js/core/fokus.js)
+   body.in-ruhe gilt nur, solange eine ruhige Aufgabe läuft: Nichts bewegt sich nebenbei. Hilfen nach Fehlern leuchten weiter.
+   ========================================================================== */
+/* Dauerbewegungen laufen höchstens einmal ab (kurze Rückmeldungen eines Spiels bleiben möglich) */
+body.in-ruhe .game-screen :not(.is-hint, .hint-glow, .demo-target),
+body.in-ruhe .game-screen :not(.is-hint, .hint-glow, .demo-target)::before,
+body.in-ruhe .game-screen :not(.is-hint, .hint-glow, .demo-target)::after { animation-iteration-count: 1 !important; }
+/* 2D-Flo steht still, nur der Mund geht beim Sprechen; die Schallwellen daneben entfallen */
+body.in-ruhe .mascot,
+body.in-ruhe .mascot :is(.eye, .tail) { animation: none; }
+body.in-ruhe .mascot-waves { display: none !important; }
+
+/* Bestätigung am Ding selbst: grüner Rand mit Haken, ohne Hüpfen; daneben getippt: kurz ein grauer Rand, ohne Wackeln */
+body.in-ruhe .tile.is-correct { animation: none; }
+body.in-ruhe .tile.is-wrong { animation: none; }
+body.in-ruhe .ist-gefunden { outline: 4px solid var(--ok); outline-offset: 2px; border-radius: 18px; }
+body.in-ruhe .ist-daneben { outline: 4px dashed var(--ink-soft); outline-offset: 2px; border-radius: 18px; }
+
+/* ---------- Ende einer ruhigen Übung: beide Knöpfe gleich groß und gleich gefärbt, nichts dreht sich ---------- */
+.round-end.ruhig .round-stars::before { animation: none; }
+.round-end.ruhig .round-stars .emoji { transition: none; }
+.round-end.ruhig .panel > h2:first-child { transform: none; }
+.round-end.ruhig .round-lob { font-family: var(--font-ui); font-size: clamp(17px, 2.6vmin, 22px); font-weight: 700; color: var(--ink-soft); margin: 4px 0 0; }
+.round-end.ruhig .actions { display: grid; grid-template-columns: repeat(2, minmax(0, 270px)); justify-content: center; }
+.round-end.ruhig .actions .btn { width: 100%; min-width: 0; padding-left: 12px; padding-right: 12px; font-size: clamp(18px, 3.6vmin, 30px); }
+
+/* ---------- „Weitermachen?“ ---------- */
+.weitermachen .panel { max-width: 600px; }
+.weitermachen .wm-bild { font-size: clamp(64px, 16vmin, 120px); line-height: 1.1; margin: 6px 0; }
+.weitermachen .wm-punkte { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin: 8px 0; }
+.weitermachen .wm-punkte i { width: 20px; height: 20px; border-radius: 50%; background: #e4e8f4; box-shadow: inset 0 0 0 2px #cdd4e8; }
+.weitermachen .wm-punkte i.on { background: var(--ok); box-shadow: none; }
+.weitermachen .wm-text { font-family: var(--font-ui); font-size: 17px; color: var(--ink-soft); margin: 6px 0 0; }
+/* Weiter groß und grün, Von vorn darunter kleiner; quer nebeneinander (Weiter breiter) */
+.weitermachen .actions { display: grid; grid-template-columns: minmax(0, 340px); justify-content: center; justify-items: center; gap: 16px; }
+.weitermachen .wm-weiter { width: 100%; }
+.weitermachen .wm-neu { min-height: 52px; padding: 8px 22px; font-size: clamp(16px, 2.8vmin, 21px); }
+.weitermachen .actions .wm-jetzt { outline: 6px solid var(--gold); outline-offset: 4px; }
+
+/* ---------- Elternkarte „Dranbleiben“ ---------- */
+.p-dran-kern { margin: 12px 0; padding: 12px 16px; border-radius: 14px; background: #eef3ff; border-left: 4px solid #4a90e2; }
+.p-dran-kern p { margin: 4px 0; font-size: 17px; font-weight: 600; line-height: 1.4; }
+.p-dran-liste { list-style: none; margin: 0; padding: 0; }
+.p-dran-liste li { display: flex; gap: 12px; align-items: flex-start; padding: 10px 0; border-bottom: 1px solid var(--line); }
+.p-dran-liste li > .emoji { flex: 0 0 34px; font-size: 26px; line-height: 1.15; text-align: center; }
+.p-dran-liste li > div { min-width: 0; }
+.p-dran-liste li span:not(.emoji) { display: block; color: var(--ink-soft); font-size: 15px; line-height: 1.4; }
+.p-dran-vergleich { margin-top: 12px; }
+.p-dran-vergleich p { margin: 4px 0 8px; }
+.p-dran .p-dran-schluss { margin: 12px 0 0; font-weight: 600; }
+
+@media (max-width: 430px) {
+  .round-end.ruhig .round-level-pips { gap: 5px !important; }
+  .round-end.ruhig .round-level-pips i { width: 14px !important; height: 14px !important; }
+  .round-end.ruhig .actions .btn { flex-direction: column; gap: 2px; padding: 10px 6px; font-size: 18px; }
+}
+@media (max-height: 520px) and (orientation: landscape) {
+  .weitermachen .panel { padding: 12px 24px 14px; }
+  .weitermachen .wm-bild { font-size: clamp(44px, 15vh, 64px); margin: 2px 0; }
+  .weitermachen .wm-punkte { margin: 4px 0; }
+  .weitermachen .panel .actions { margin-top: 10px; grid-template-columns: minmax(0, 280px) auto; align-items: center; gap: 22px; }
+  .weitermachen .wm-weiter { min-height: 60px; padding: 8px 20px; }
+}

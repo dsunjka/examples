@@ -3,6 +3,7 @@
    d1-   gemeinsame Bausteine (Silhouette, Spiegelung)
    mem-  Memory          pn-  Was passt nicht?
    sch-  Schatten-Rätsel wf-  Was fehlt? (Kim-Spiel)
+   su-   Suchen (ruhige Übung)
    ========================================================================== */
 
 /* ---------- Platz für Flos Sprechblase unten freihalten ---------- */
@@ -347,3 +348,113 @@
   .pn-choices.n5 .tile.large { --tile: min(40vw, 19vh, 230px); }
   .sch-choices .tile.large { --tile: min(40vw, 23vh, 260px); }
 }
+
+/* ==========================================================================
+   SUCHEN (ruhige Übung, js/games/denken1/suchen.js)
+   Hochkant: Zielkarte oben, Blatt, Haken unten neben Flo. Quer: Karte links über Flo, Haken rechts – das Blatt bekommt die ganze Höhe.
+   ========================================================================== */
+.game-suchen > .stage.su-stage { padding: 10px max(10px, env(safe-area-inset-right)) max(10px, env(safe-area-inset-bottom)) max(10px, env(safe-area-inset-left)); overflow: hidden; }
+/* Die Anweisung kommt gesprochen; eine Sprechblase läge auf dem Blatt */
+body:has(.game-suchen) .bubble { display: none; }
+/* bis zu 18 Blätter: kleine Punkte, auf dem Handy zwei Reihen */
+.game-suchen { --dot-size: clamp(9px, 1.5vmin, 15px); }
+.game-suchen .dots { flex-wrap: wrap; justify-content: center; gap: 4px; max-width: 126px; }
+@media (min-width: 600px) { .game-suchen .dots { flex-wrap: nowrap; max-width: none; } }
+.game-suchen .dot { border-width: 2px; }
+
+.su-buehne { flex: 1; align-self: stretch; min-height: 0; min-width: 0; display: flex; flex-direction: column; gap: clamp(6px, 1.2vmin, 14px); --karte: clamp(62px, 13vmin, 124px); --knopf: clamp(68px, 11vmin, 108px); }
+.su-karten { flex: 0 0 auto; min-height: var(--karte); display: flex; justify-content: center; align-items: center; gap: clamp(16px, 2.4vmin, 26px); }
+.su-karte {
+  appearance: none; border: 0; cursor: pointer; position: relative; padding: 0;
+  width: calc(var(--karte) * 1.25); height: var(--karte);
+  display: flex; align-items: center; justify-content: center;
+  border-radius: calc(var(--karte) * 0.24);
+  background: linear-gradient(180deg, #fff 40%, #eefbfd 100%);
+  box-shadow: inset 0 0 0 4px var(--area), 0 4px 0 #1597aa, 0 10px 16px -8px rgba(29, 37, 80, 0.45);
+  font-size: calc(var(--karte) * 0.62); line-height: 1;
+  transition: transform 0.25s ease, box-shadow 0.25s ease;
+}
+.su-karte .su-form { width: calc(var(--karte) * 0.66); height: calc(var(--karte) * 0.66); display: block; }
+.su-karte .su-farblos * { stroke: #3a4068; stroke-width: 6; }
+.su-karte.su-jetzt { transform: scale(1.12); box-shadow: inset 0 0 0 5px var(--gold), 0 4px 0 #d99a00, 0 12px 18px -8px rgba(29, 37, 80, 0.5); z-index: 1; }
+.su-karte .su-haken-bild { position: absolute; right: -9px; bottom: -9px; width: calc(var(--karte) * 0.46); height: calc(var(--karte) * 0.46); padding: 3px; border-radius: 50%; background: var(--ok); color: #fff; box-shadow: 0 0 0 3px #fff; opacity: 0; transform: scale(0.5); transition: opacity 0.2s, transform 0.2s; }
+.su-karten.su-fertig .su-haken-bild { opacity: 1; transform: none; }
+
+.su-feld { flex: 1; min-height: 0; min-width: 0; padding: 5px; display: flex; align-items: center; justify-content: center; }
+.su-feld.su-eng { overflow-y: auto; align-items: flex-start; }
+.su-papier {
+  position: relative; display: grid; box-sizing: content-box;
+  grid-template-columns: repeat(var(--sp, 4), var(--fw, 60px)); grid-auto-rows: var(--fh, 60px);
+  background: #fff; border-radius: clamp(14px, 2.4vmin, 28px); overflow: hidden;
+  box-shadow: 0 0 0 4px #fff, 0 0 0 5px var(--edge), 0 6px 0 5px var(--edge-dark), 0 18px 28px -10px rgba(29, 37, 80, 0.45);
+}
+.su-reihe { background: #fff; transition: background 0.3s ease; }
+.su-reihe.odd { background: #eef6fb; }
+.su-reihe.su-hier { background: #fff3c9; }
+.su-reihe.su-hier.odd { background: #ffecae; }
+.su-reihe.su-blick { background: #cdf0f6; }
+
+.su-ding {
+  appearance: none; border: 0; background: none; cursor: pointer; position: relative; padding: 0; margin: 0;
+  display: flex; align-items: center; justify-content: center; min-width: 0; min-height: 0;
+  touch-action: manipulation; -webkit-tap-highlight-color: transparent; transition: opacity 0.25s ease;
+}
+/* --g: Größe 0..1; auf kleinen Feldern bleibt auch das Kleinste gut erkennbar */
+.su-bild { --k: calc(0.56 + 0.22 * var(--g, 1)); display: flex; align-items: center; justify-content: center; width: calc(var(--s) * var(--k)); height: calc(var(--s) * var(--k)); font-size: calc(var(--s) * var(--k) * 0.92); line-height: 1; pointer-events: none; }
+.su-bild .su-form { width: 100%; height: 100%; display: block; overflow: visible; }
+.su-ok { position: absolute; right: 3%; bottom: 3%; width: calc(var(--s) * 0.4); height: calc(var(--s) * 0.4); max-width: 44px; max-height: 44px; border-radius: 50%; background: var(--ok); color: #fff; box-shadow: 0 0 0 2px #fff; opacity: 0; pointer-events: none; }
+.su-haken-bild { display: block; width: 100%; height: 100%; }
+/* gefunden: ruhiger Haken und zartes Feld, das Ding bleibt sichtbar */
+body.in-ruhe .su-ding.ist-gefunden { outline: none; border-radius: 0; background: radial-gradient(closest-side, rgba(47, 190, 120, 0.3) 78%, rgba(47, 190, 120, 0) 80%); cursor: default; }
+.su-ding.ist-gefunden .su-ok { opacity: 1; }
+.su-papier.su-bestaetigt .su-ding.ist-gefunden { background: radial-gradient(closest-side, rgba(47, 190, 120, 0.62) 84%, rgba(47, 190, 120, 0) 86%); }
+/* daneben: kurz wackeln, etwa eine Sekunde blass */
+body.in-ruhe .su-ding.ist-daneben { outline: none; border-radius: 0; }
+.su-ding.ist-daneben .su-bild { animation: su-daneben 1.15s ease-out both; }
+@keyframes su-daneben {
+  0% { transform: none; opacity: 1; filter: none; }
+  8% { transform: translateX(-12%); opacity: 0.3; filter: grayscale(1); }
+  20% { transform: translateX(12%); }
+  32% { transform: translateX(-8%); }
+  42%, 88% { transform: none; opacity: 0.3; filter: grayscale(1); }
+  100% { transform: none; opacity: 1; filter: none; }
+}
+/* gezeigt: „Schau, hier!“ */
+.su-ding.hint-glow { outline: none; box-shadow: none; border-radius: 0; animation: none; background: radial-gradient(closest-side, #ffd84a 76%, rgba(255, 216, 74, 0) 80%); }
+.su-ding.hint-glow .su-bild { animation: tile-hint 1.1s ease-in-out infinite; }
+.su-papier.su-zu .su-ding:not(.ist-gefunden) { opacity: 0.45; }
+
+.su-lupe { position: absolute; left: 0; top: 0; width: 0; height: 0; display: flex; align-items: center; justify-content: center; font-size: calc(var(--s) * 0.95); line-height: 1; pointer-events: none; z-index: 3; transition: transform 0s linear; filter: drop-shadow(0 4px 4px rgba(29, 37, 80, 0.4)); }
+
+.su-fuss { flex: 0 0 auto; display: flex; justify-content: center; align-items: center; min-height: var(--knopf); }
+.su-haken {
+  appearance: none; border: 0; cursor: pointer; padding: calc(var(--knopf) * 0.14);
+  width: calc(var(--knopf) * 1.5); height: calc(var(--knopf) - 6px); margin-bottom: 6px;
+  border-radius: calc(var(--knopf) * 0.36); color: #fff;
+  background: linear-gradient(180deg, #46d389 0%, #22b26b 60%, #1a9c5c 100%);
+  box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.45), 0 6px 0 #147a47, 0 14px 20px -8px rgba(29, 37, 80, 0.5);
+  touch-action: manipulation; transition: transform 0.1s, box-shadow 0.25s;
+}
+.su-haken:active { transform: translateY(4px); box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.45), 0 2px 0 #147a47; }
+.su-haken.su-jetzt { transform: scale(1.1); box-shadow: 0 0 0 6px var(--gold), 0 6px 0 5px #147a47; }
+
+@media (max-width: 430px) {
+  .game-suchen > .stage.su-stage { padding: 8px 2px max(8px, env(safe-area-inset-bottom)); }
+}
+@media (orientation: landscape) {
+  .su-buehne { display: grid; grid-template-columns: var(--seite) minmax(0, 1fr) var(--knopf); grid-template-rows: minmax(0, 1fr); --seite: clamp(82px, 15vmin, 140px); --karte: clamp(60px, 13vmin, 112px); --knopf: clamp(66px, 12vmin, 104px); }
+  .su-karten { flex-direction: column; justify-content: flex-start; padding-top: 6px; }
+  .su-karte { width: calc(var(--karte) * 1.2); }
+  .su-fuss { align-items: flex-end; }
+  .su-haken { width: 100%; height: calc(var(--knopf) * 1.15); }
+}
+@media (max-height: 520px) and (orientation: landscape) {
+  .game-suchen > .stage.su-stage { padding: 4px max(8px, env(safe-area-inset-right)) max(4px, env(safe-area-inset-bottom)) max(8px, env(safe-area-inset-left)); }
+  .su-karten { gap: 8px; padding-top: 2px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .su-ding.ist-daneben .su-bild { animation: su-blass 1.15s step-end both; }
+  .su-ding.hint-glow .su-bild { animation: none; }
+  .su-karte, .su-haken, .su-karte .su-haken-bild, .su-reihe { transition: none; }
+}
+@keyframes su-blass { 0%, 88% { opacity: 0.3; filter: grayscale(1); } 100% { opacity: 1; filter: none; } }
