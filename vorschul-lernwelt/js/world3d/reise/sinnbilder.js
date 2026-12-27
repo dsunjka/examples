@@ -635,6 +635,45 @@
         l.push(setze(kugel(0.22, '#3fa9ff', 14), [0.62, 0.48, 0]), setze(kiste(0.3, 0.3, 0.3, '#8b5cf6', 0.05), [0.88, 0.48, 0.05], [0, 0.5, 0]));
         apfel(l, 0, 0.18, 0.6, 0.2, '#e8303a');
       },
+      '✂️'(g, l) {
+        // Schere über einem Satzstreifen: drei Satzglieder, dazwischen Schnitte
+        l.push(setze(kiste(2.5, 0.12, 0.9, '#8a5a32', 0.04), [0, 0.06, 0.2]));
+        [[-0.83, 0.62, '#3fa9ff'], [0, 0.72, '#ff7a90'], [0.85, 0.66, '#4fc75a']].forEach(([x, b, f], i) => {
+          l.push(setze(kiste(b, 0.16, 0.56, '#fff8e8', 0.03), [x, 0.2, 0.25], [0, i === 1 ? 0.05 : -0.03, 0]));
+          l.push(setze(kiste(b * 0.72, 0.03, 0.12, f, 0.01), [x, 0.295, 0.25], [0, i === 1 ? 0.05 : -0.03, 0]));
+        });
+        const schere = [];
+        [-1, 1].forEach((s) => {
+          schere.push(setze(kegel(0.13, 0.95, 4, '#dfe6f2'), [0, 0, s * 0.03], [0, 0, Math.PI + s * 0.24], [1, 1, 0.4]));
+          schere.push(setze(faerbe(flach(new T.TorusGeometry(0.25, 0.085, 8, 22)), s > 0 ? '#e8453c' : '#c92a5a'), [s * 0.3, 0.68, s * 0.03]));
+          schere.push(rohr([[0, 0, s * 0.03], [s * 0.2, 0.45, s * 0.03]], 0.08, s > 0 ? '#e8453c' : '#c92a5a', 4, 8));
+        });
+        schere.push(setze(kugel(0.1, '#ffd23f', 10), [0, 0, 0.07], [0, 0, 0], [1, 1, 0.6]));
+        const m = netz(fuege(schere), glanz, { schatten: true });
+        m.position.set(-0.42, 1.28, 0.25);
+        m.rotation.z = 0.1;
+        g.add(m);
+        schwebe(m, 0.07, 1.8);
+      },
+      '✒️'(g, l) {
+        // Tintenfass mit Schreibfeder, daneben ein Blatt; darüber die Zeichen, um die es geht
+        l.push(setze(kiste(1.5, 0.06, 1.05, '#fff8e8', 0.02), [0.35, 0.05, 0.25], [0, -0.18, 0]));
+        for (let i = 0; i < 3; i++) l.push(setze(kiste(0.95 - i * 0.18, 0.02, 0.06, '#7b88b8', 0), [0.42 - i * 0.09, 0.09, 0.08 + i * 0.22], [0, -0.18, 0]));
+        l.push(setze(zylinder(0.4, 0.46, 0.42, 18, '#2f3a78'), [-0.62, 0, -0.1]));
+        l.push(setze(zylinder(0.24, 0.32, 0.16, 18, '#46539c'), [-0.62, 0.42, -0.1]));
+        l.push(setze(zylinder(0.27, 0.27, 0.07, 18, '#ffd23f'), [-0.62, 0.57, -0.1]));
+        l.push(rohr([[-0.62, 0.35, -0.1], [-0.42, 1.15, -0.1], [-0.02, 2.0, -0.1]], 0.035, '#fff8e8', 10, 6));
+        for (let i = 0; i < 7; i++) { // Federfahne: schmale Blättchen entlang des Kiels
+          const u = i / 6, x = -0.44 + u * 0.4, y = 1.1 + u * 0.82, w = 0.2 + Math.sin(u * Math.PI) * 0.2;
+          [-1, 1].forEach((s) => l.push(setze(kugel(w, i % 2 ? '#e8527c' : '#f0769a', 10), [x + s * w * 0.55, y - s * 0.05, -0.1], [0, 0, 0.35 + s * 0.45], [1, 0.42, 0.16])));
+        }
+        [['!', 0.62, 1.35, 0.7, '#2e7fd8'], ['?', 1.02, 0.78, 0.75, '#22a05a']].forEach(([c, x, y, k, f], i) => {
+          const s = schild(schrift(c, '#ffffff', f), k);
+          s.position.set(x, y, 0.3);
+          g.add(s);
+          schwebe(s, 0.08, 1.7, i * 1.9);
+        });
+      },
       '🚦'(g, l) {
         l.push(setze(zylinder(0.09, 0.11, 0.9, 10, '#5a6078'), [-0.45, 0, -0.1]));
         l.push(setze(kiste(0.55, 1.25, 0.4, '#2e3450', 0.14), [-0.45, 1.4, -0.1]));

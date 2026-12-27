@@ -367,7 +367,7 @@ module.exports = async function reise3d(env) {
 
 /* ------------------------------------------------------------------ Spielinseln */
 /**
- * Spielinseln als 3D-Wanderung (js/core/insel3d.js), beide Lernstufen: jede Insel erscheint in 3D
+ * Spielinseln als 3D-Wanderung (js/core/insel3d.js), Vorschule, Klasse 4 und Klasse 5: jede Insel erscheint in 3D
  * ohne Kartenraster, bleibt im Budget, jede Station ist über die Pfeile erreichbar und startet nach
  * zweimal Tippen ihr Spiel – auch von weiter weg, zweimal auf dieselbe Stelle; zurück steht Flo
  * dort. Der 👆 kommt erst, wenn das Schild zu sehen ist. Ohne 3D (auch: WebGL-Kontext weg) gilt
@@ -429,13 +429,13 @@ module.exports.inseln = async function inseln3d(env) {
   const gesehen = new Set(), ohne = [], raster = [], zuViel = [], fehlt = [], falsch = [], zurueck = [], kopf = [], geschenk = [], schief = [];
   const jede = []; // [{ stufe, id }] für das Budget im großen Bild
   let max = [0, 0], spieleZahl = 0;
-  for (const stufe of ['vorschule', 'klasse4']) {
+  for (const stufe of ['vorschule', 'klasse4', 'klasse5']) {
     const inseln = await page.evaluate((stufe) => {
       LT.progress.settings().stage = stufe;
       return LT.areas.filter((a) => a.id !== 'kino' && LT.areaShown(a.id)).map((a) => ({ id: a.id, spiele: LT.shownGamesOfArea(a.id).map((g) => g.id) }));
     }, stufe);
     for (const { id, spiele } of inseln) {
-      // Inseln, die es in beiden Stufen mit denselben Spielen gibt, nur einmal
+      // Inseln, die es in mehreren Stufen mit denselben Spielen gibt, nur einmal
       const schluessel = id + ':' + spiele.join(',');
       if (gesehen.has(schluessel)) continue;
       gesehen.add(schluessel);
@@ -501,7 +501,7 @@ module.exports.inseln = async function inseln3d(env) {
       }
     }
   }
-  add(`jede Insel beider Lernstufen erscheint in 3D (${gesehen.size})`, !ohne.length && gesehen.size >= 15, 'ohne 3D: ' + ohne.join(', '));
+  add(`jede Insel der drei Lernstufen erscheint in 3D (${gesehen.size})`, !ohne.length && gesehen.size >= 17, 'ohne 3D: ' + ohne.join(', '));
   add('je Spiel eine Station mit seiner Karte als Schild', !fehlt.length, fehlt.slice(0, 5).join(' | '));
   add('jedes Spiel hat seinen eigenen Gegenstand am Weg', !geschenk.length, geschenk.join(' | '));
   add('kein Kartenraster, keine Kiste, kein Tor, Flo nur in der Szene', !raster.length, raster.slice(0, 3).join(' | '));

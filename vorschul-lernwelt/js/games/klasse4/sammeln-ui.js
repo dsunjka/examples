@@ -376,7 +376,8 @@
     return ov;
   };
   /** Das Lernspiel für „Lernrunde starten“: unter den Klasse-4-Lernspielen (alle Aufgabenspiele der Stufe mit Fertigkeiten, z. B. Kopfrechen-Dojo, Satz-Werkstatt, Kartenmeister, Fahrrad-Profi, English Corner)
-      zuerst das mit den meisten fälligen Wiederholungen, bei Gleichstand das weniger gespielte (so wechseln die Spiele ab); frisch: das Dojo. */
+      zuerst das mit den meisten fälligen Wiederholungen, bei Gleichstand das weniger gespielte (so wechseln die Spiele ab); frisch: das Dojo.
+      Ab Klasse 5 zählen bei Gleichstand zuerst die Runden des ganzen Fachs: So wechseln sich Mathe und Deutsch ab. Im Fach steht der eigene Jahrgang vorn. */
   UI.learnGame = function () {
     const K = LT.k4, games = LT.games || {};
     const list = Object.keys(games).map((id) => games[id]).filter((g) => g && g.adaptive === 'k4' && g.grade >= 4 && (g.kind || 'lern') === 'lern' && g.skillKeys && g.skillKeys.length
@@ -392,8 +393,17 @@
       try { rounds = (LT.progress.game(g.id) || {}).rounds || 0; } catch (e) { rounds = 0; }
       return { due, rounds };
     };
+    const upper = LT.progress.stageRank() >= 3, fach = {};
+    if (upper) {
+      list.forEach((g) => { const f = S.fachVon(g.area); fach[f] = (fach[f] || 0) + score(g).rounds; });
+      list.sort((a, b) => b.grade - a.grade);
+    }
     let best = null, bs = null;
-    list.forEach((g) => { const sc = score(g); if (!best || sc.due > bs.due || (sc.due === bs.due && sc.rounds < bs.rounds)) { best = g; bs = sc; } });
+    list.forEach((g) => {
+      const sc = score(g), name = upper ? S.fachVon(g.area) : '';
+      sc.fach = name; sc.sum = fach[name] || 0;
+      if (!best || sc.due > bs.due || (sc.due === bs.due && (sc.sum < bs.sum || (sc.fach === bs.fach && sc.rounds < bs.rounds)))) { best = g; bs = sc; }
+    });
     return best.id;
   };
   /** „Lernrunde starten“ startet wirklich eine Lernrunde (UI.learnGame), nicht nur die Karte. */

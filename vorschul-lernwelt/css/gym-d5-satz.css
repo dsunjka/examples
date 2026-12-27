@@ -1,0 +1,103 @@
+/* ==========================================================================
+   Station „Satzglied-Werkstatt“ (js/games/gym/d5-satz.js, Klassen .d5-satz-*). Ergänzt css/gym.css (nach ihr einbinden).
+   Touch zuerst: Ziele ≥ 44 px, kein Hover, keine Dauer-Animation. Die Farben der Satzglieder (wie in Klasse 4) erscheinen erst mit der Lösung.
+   ========================================================================== */
+.d5-satz-view, .d5-satz-side { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; width: 100%; justify-items: center; }
+.d5-satz-view > .gy-hint, .d5-satz-side > .gy-hint { margin: 0; text-align: center; }
+.d5-satz-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; width: 100%; }
+.d5-satz-actions .gy-tool { min-height: 48px; }
+.d5-satz-actions .gy-tool:disabled { opacity: 0.45; cursor: default; }
+.d5-satz-actions .d5-satz-pfeil { min-width: 64px; justify-content: center; font-size: 1.2rem; }
+/* nach der Auflösung gibt es nichts mehr zu schieben und zu benennen */
+.gy-wrap.is-miss .d5-satz-side, .gy-wrap.is-miss .d5-satz-actions { display: none; }
+
+.d5-satz-w, .d5-satz-b, .d5-satz-g {
+  font: inherit; color: var(--ink, #2b2d42); cursor: pointer; touch-action: manipulation; -webkit-tap-highlight-color: transparent; -webkit-touch-callout: none; -webkit-user-select: none; user-select: none;
+}
+
+/* ---------- Satz aus Wörtern (antippen, zerschneiden) ---------- */
+.d5-satz-text {
+  display: flex; flex-wrap: wrap; justify-content: center; gap: 8px 6px; width: 100%; padding: 12px 10px; border-radius: 18px; background: var(--card, #fff);
+  box-shadow: var(--shadow-press, 0 2px 0 rgba(43, 45, 66, 0.14));
+}
+.d5-satz-pair { display: inline-flex; align-items: center; max-width: 100%; }
+.d5-satz-z { font-size: 1.5rem; font-weight: 800; padding-left: 2px; }
+.d5-satz-w {
+  min-height: 48px; min-width: 44px; padding: 4px 9px; border: 2px solid var(--line, #e4e7f2); border-radius: 12px; background: transparent; font-size: 1.2rem; font-weight: 700; line-height: 1.2; overflow-wrap: anywhere;
+}
+.d5-satz-w:disabled, .d5-satz-b:disabled, .d5-satz-g:disabled { cursor: default; }
+.d5-satz-w.is-sel { border-color: #2f6fc2; background: var(--area-soft, #e3efff); box-shadow: inset 0 -4px 0 #2f6fc2; }
+.d5-satz-w.is-bad { border-color: #d9486e; border-style: dashed; background: var(--soft-wrong-bg, #fff1e3); }
+.d5-satz-w.is-right { border-color: #148a50; background: #e3f7ec; box-shadow: inset 0 -4px 0 #148a50; }
+/* Schnitt: senkrechter Strich vor dem Wort; der Platz ist immer da, damit beim Schneiden nichts springt */
+.d5-satz-cut { flex: 0 0 auto; width: 4px; height: 44px; margin: 0 5px 0 1px; border-radius: 3px; background: transparent; }
+.d5-satz-cut.on { background: #2b2d42; }
+.d5-satz-cut.is-bad { background: #d9486e; }
+.is-schnitt.d5-satz-text { gap: 8px 2px; }
+.d5-satz-w.is-even { background: #eef4ff; }
+.d5-satz-w.is-odd { background: #fff4dc; }
+
+/* ---------- Satzglieder verschieben ---------- */
+.d5-satz-row { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; width: 100%; }
+.d5-satz-b {
+  min-height: 52px; min-width: 52px; max-width: 100%; padding: 6px 12px; border: 3px solid var(--line, #c9cde0); border-radius: 14px; background: var(--card, #fff); font-size: 1.15rem; font-weight: 700; line-height: 1.25;
+  overflow-wrap: anywhere; box-shadow: var(--shadow-press, 0 2px 0 rgba(43, 45, 66, 0.14));
+}
+/* css/k4.css setzt für alle Knöpfe „manipulation“: ohne die stärkere Regel bräche der Browser das Ziehen mit dem Finger ab */
+body .d5-satz-row > button.d5-satz-b { touch-action: none; }
+.d5-satz-b.is-cur { border-color: #2f6fc2; background: var(--area-soft, #e3efff); }
+.d5-satz-b.is-drag { box-shadow: 0 6px 16px rgba(43, 45, 66, 0.35); }
+.d5-satz-satz { margin: 0; padding: 6px 12px; border-radius: 12px; background: var(--sand, #fff4dc); font-size: 1.1rem; font-weight: 700; line-height: 1.35; overflow-wrap: anywhere; }
+
+/* ---------- Satzglieder benennen ---------- */
+.d5-satz-gl { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; width: 100%; }
+.d5-satz-g {
+  display: inline-grid; gap: 2px; justify-items: center; align-content: center; min-height: 60px; min-width: 64px; max-width: 100%; padding: 6px 10px; border: 3px solid var(--line, #c9cde0); border-radius: 14px; background: var(--card, #fff);
+  box-shadow: var(--shadow-press, 0 2px 0 rgba(43, 45, 66, 0.14));
+}
+.d5-satz-gltext { font-size: 1.12rem; font-weight: 700; line-height: 1.25; overflow-wrap: anywhere; }
+.d5-satz-name { min-height: 1.3em; font-size: 0.88rem; font-weight: 700; color: var(--ink-soft, #5c6080); overflow-wrap: anywhere; }
+.d5-satz-g.is-cur { border-color: #2f6fc2; box-shadow: 0 0 0 3px rgba(47, 111, 194, 0.28); }
+.d5-satz-g.is-bad { border-color: #d9486e; border-style: dashed; background: var(--soft-wrong-bg, #fff1e3); }
+.d5-satz-g.is-fest { border-style: dotted; box-shadow: none; opacity: 0.8; }
+.d5-satz-pal { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; width: 100%; }
+.d5-satz-n { display: grid; justify-items: center; align-content: center; min-height: 50px; padding: 3px 4px; font-size: 1rem; line-height: 1.15; overflow-wrap: anywhere; }
+.d5-satz-n small { font-size: 0.8rem; font-weight: 600; color: var(--ink-soft, #5c6080); }
+
+/* „Temporaladverbiale“ passt auf schmalen Knöpfen nicht in eine Zeile: Trennung nur an der weichen Trennstelle */
+.d5-satz-n > span { overflow-wrap: normal; -webkit-hyphens: manual; hyphens: manual; }
+
+/* Zuordnen (Rahmen): lange Fachbegriffe an der Silbe trennen, wo das Gerät es kann */
+.game-d5-satz .gy-mslot { -webkit-hyphens: auto; hyphens: auto; font-size: 0.98rem; }
+
+/* ---------- Farben mit der Lösung ---------- */
+.d5-satz-rS { border-color: #3b82f6; background: #dbeafe; }
+.d5-satz-rP { border-color: #e05252; background: #fde2e2; }
+.d5-satz-rD { border-color: #22a559; background: #d9f5e3; }
+.d5-satz-rA { border-color: #d79a06; background: #fdf0c4; }
+.d5-satz-rL, .d5-satz-rT, .d5-satz-rM, .d5-satz-rK { border-color: #14a89a; background: #cdf4ef; }
+.d5-satz-rN, .d5-satz-rW, .d5-satz-rH { border-color: #7c5cd6; background: #ebe5fb; }
+
+/* ---------- Querformat: Knöpfe rechts neben dem Satz ---------- */
+@media (orientation: landscape) and (max-height: 820px) {
+  .gy-wrap.is-d5-satz-umstellen, .gy-wrap.is-d5-satz-namen {
+    grid-template-columns: minmax(0, 1fr) minmax(min(230px, 42%), min(330px, 44%)); grid-template-areas: 'head head' 'main side'; gap: 8px 16px; align-items: start;
+  }
+  .gy-wrap.is-d5-satz-umstellen > .gy-main, .gy-wrap.is-d5-satz-umstellen > .gy-side, .gy-wrap.is-d5-satz-namen > .gy-main, .gy-wrap.is-d5-satz-namen > .gy-side { width: 100%; }
+}
+@media (orientation: landscape) and (max-height: 500px) {
+  .gy-wrap.is-d5-satz-umstellen, .gy-wrap.is-d5-satz-namen { grid-template-areas: 'head side' 'main side'; grid-template-rows: auto 1fr; }
+  /* css/gym.css blendet Flo hier während der Aufgaben aus (body.gy-run; in der Auswahl steht er noch da): der freigehaltene Rand links gehört dem Satz */
+  body.gy-run .game-d5-satz.game-screen > .stage { padding-left: max(10px, env(safe-area-inset-left)); }
+  .d5-satz-n { min-height: 46px; font-size: 0.92rem; }
+  .d5-satz-w { min-height: 44px; font-size: 1.1rem; }
+  .d5-satz-text { padding: 8px; gap: 6px; }
+}
+@media (orientation: portrait) and (max-height: 720px) {
+  .d5-satz-w { min-height: 44px; font-size: 1.1rem; padding: 3px 7px; }
+  .d5-satz-text { padding: 8px 6px; gap: 6px 5px; }
+  .d5-satz-g { min-height: 54px; padding: 4px 8px; }
+  .d5-satz-gltext { font-size: 1.02rem; }
+  .d5-satz-n { min-height: 46px; font-size: 0.95rem; }
+  .d5-satz-pal { gap: 6px; }
+}

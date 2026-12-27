@@ -439,6 +439,10 @@
     ['m5zahlen', '🔭', 'Zahlenforscher', 'Alle Fertigkeiten der Station „Zahlen und Zahlenstrahl“ geübt (je mindestens 5 Aufgaben).', () => stationDone('m5-zahlen')],
     ['m5strich', '➕', 'Plus-Minus-Profi', 'Alle Fertigkeiten der Station „Plus und Minus“ geübt (je mindestens 5 Aufgaben).', () => stationDone('m5-strich')],
     ['m5groessen', '⚖️', 'Größen-Profi', 'Alle Fertigkeiten des Größen-Markts 5 geübt (je mindestens 5 Aufgaben).', () => stationDone('m5-groessen')],
+    ['d5wort', '🧺', 'Wortarten-Kenner', 'Alle Fertigkeiten des Wortarten-Sortierers geübt (je mindestens 5 Aufgaben).', () => stationDone('d5-wort')],
+    ['d5satz', '✂️', 'Satzglied-Profi', 'Alle Fertigkeiten der Satzglied-Werkstatt geübt (je mindestens 5 Aufgaben).', () => stationDone('d5-satz')],
+    ['d5recht', '🔍', 'Rechtschreib-Profi', 'Alle Fertigkeiten des Rechtschreib-Detektivs 5 geübt (je mindestens 5 Aufgaben).', () => stationDone('d5-recht')],
+    ['d5zeichen', '✒️', 'Komma-Meister', 'Alle Fertigkeiten des Zeichen-Setzers geübt (je mindestens 5 Aufgaben).', () => stationDone('d5-zeichen')],
   ].map(([id, icon, title, desc, test]) => ({ id, icon, title, desc, test }));
   const every = () => badges.list.concat(badges.k5);
   /** Die Abzeichen, die dieses Kind sieht. */
@@ -484,12 +488,13 @@
   ];
   const skillTitle = (k) => { const i = K.skillInfo ? K.skillInfo(k) : null; return i ? i.title : String(k); };
   const skillIcon = (k) => { const i = K.skillInfo ? K.skillInfo(k) : null; return i ? i.icon : '📘'; };
+  /** Spiel, zu dem die Fertigkeit gehört (das Dojo führt sein eigenes Verzeichnis), sonst null. */
+  const gameOfSkill = (k) => { const m = K.skillMeta && K.skillMeta[k]; return m ? m.game : K.dojo && K.dojo.ids && K.dojo.ids.indexOf(k) >= 0 ? 'kopfrechen-dojo' : null; };
   /** Gehört die Fertigkeit zu einem Spiel, das in dieser Lernstufe ausgeblendet ist? (ab Klasse 5, sobald der Jahrgang eigene Spiele hat)
       Unter Klasse 4 wird nicht gefiltert: dort laufen keine Missionen, ein alter Klasse-4-Lernstand zählt wie bisher. */
   const hiddenSkill = (k) => {
     if (!S.active()) return false;
-    const m = K.skillMeta && K.skillMeta[k];
-    const game = m ? m.game : K.dojo && K.dojo.ids && K.dojo.ids.indexOf(k) >= 0 ? 'kopfrechen-dojo' : null;
+    const game = gameOfSkill(k);
     return !!(game && LT.games && LT.games[game] && LT.gameShown && !LT.gameShown(game));
   };
   const skillKeys = () => (K.learnSkillIds ? K.learnSkillIds() : K.dojo && K.dojo.ids ? K.dojo.ids.slice() : Object.keys(peek().skills || {})).filter((k) => !hiddenSkill(k));
@@ -499,13 +504,26 @@
     if (!isObj(s)) return 0;
     return Object.keys(s).reduce((n, k) => { const r = s[k]; return n + (!hiddenSkill(k) && isObj(r) && Array.isArray(r.rep) && r.rep.length && num(r.due) <= now ? r.rep.length : 0); }, 0);
   };
-  /** Schwächste Fertigkeit: niedrigste Stufe unter den schon geübten (≥ 3 Aufgaben), bei Gleichstand die mit der geringeren Trefferquote; ohne Daten Auswahl nach Datum + Kind. */
+  /** Ab Klasse 5 wechselt die Mission „Stärken“ von Tag zu Tag das Fach (Mathe, Deutsch …). → { keys: die sichtbaren Fertigkeiten des Fachs, das an diesem
+      Tag dran ist (mit „Frühere Jahrgänge“ auch die älteren Klassen desselben Fachs), neu: davon die des eigenen Jahrgangs, falls noch nichts geübt ist }.
+      Bis Klasse 4 und ohne eigene Insel des Jahrgangs bleiben alle Fertigkeiten; „neu“ sind dann die des Dojos. */
+  const fachVon = (S.fachVon = (area) => String(area || '').replace(/\d+$/, '')); // auch für „Lernrunde starten“ (sammeln-ui.js)
+  function fachDesTages(keys, day) {
+    const areaOf = (k) => { const g = LT.games && LT.games[gameOfSkill(k)]; return g ? g.area : ''; };
+    let own = [];
+    try { if (LT.progress.stageRank() >= 3) { const n = LT.stages.grade(LT.contentStage()); own = LT.areas.filter((a) => a.grade === n && n >= 5 && keys.some((k) => areaOf(k) === a.id)).map((a) => a.id); } } catch (e) { own = []; }
+    if (!own.length) return { keys, neu: K.dojo && K.dojo.ids ? K.dojo.ids.filter((k) => keys.indexOf(k) >= 0) : [] };
+    const id = own[((dayNum(day) % own.length) + own.length) % own.length];
+    return { keys: keys.filter((k) => fachVon(areaOf(k)) === fachVon(id)), neu: keys.filter((k) => areaOf(k) === id) };
+  }
+  /** Schwächste Fertigkeit: niedrigste Stufe unter den schon geübten (≥ 3 Aufgaben), bei Gleichstand die mit der geringeren Trefferquote; ohne Daten Auswahl nach Datum + Kind.
+      Ab Klasse 5 nur aus dem Fach des Tages (fachDesTages). */
   ms.weakest = function (day = today(), key = pkey()) {
-    const keys = skillKeys();
+    const { keys, neu } = fachDesTages(skillKeys(), day);
     if (!keys.length) return null;
     const s = peek().skills || {};
     const played = keys.filter((k) => isObj(s[k]) && num(s[k].n) >= 3);
-    if (!played.length) { const own = K.dojo && K.dojo.ids ? K.dojo.ids.filter((k) => keys.indexOf(k) >= 0) : []; const dj = own.length ? own : keys; return dj[Math.floor(S.rng(key + '|' + day + '|b')() * dj.length)]; } // ohne Daten: eine Fertigkeit des Dojos
+    if (!played.length) { const dj = neu.length ? neu : keys; return dj[Math.floor(S.rng(key + '|' + day + '|b')() * dj.length)]; } // ohne Daten: eine Fertigkeit des Dojos bzw. des Jahrgangs
     const lv = (k) => Math.round(num(s[k].lv)) || 1;
     const rate = (k) => (num(s[k].n) ? num(s[k].ok) / num(s[k].n) : 1);
     played.sort((a, b) => lv(a) - lv(b) || rate(a) - rate(b) || (a < b ? -1 : 1));
@@ -547,7 +565,11 @@
       case 'rev': return { icon: '🔄', title: 'Auffrischer', desc: `Wiederhole ${def.n} ${def.n === 1 ? 'Aufgabe' : 'Aufgaben'} von früheren Fehlern („Gemischt“ in einem Lernspiel bringt sie zuerst).` };
       case 'round': return { icon: '📘', title: 'Lernrunde', desc: 'Schließe eine Lernrunde ab. Es sind keine Fehler zum Wiederholen fällig.' };
       case 'lang': { const g = LT.games[def.g] || {}; return { icon: g.icon || '🧭', title: g.title || 'Lange Runde', desc: 'Bring eine Lese-Expedition zu Ende. Du kannst zwischendurch aufhören und bis morgen weitermachen.' }; }
-      case 'skill': return { icon: skillIcon(def.k), title: 'Stärken', desc: `Löse ${def.n} Aufgaben in „${skillTitle(def.k)}“ – hier ist noch am meisten Luft nach oben.` };
+      case 'skill': {
+        const g = LT.games && LT.games[gameOfSkill(def.k)], r = (peek().skills || {})[def.k]; // wo die Fertigkeit zu finden ist: zwei Stationen können ähnliche haben
+        const geuebt = isObj(r) && num(r.n) >= 3; // „Luft nach oben“ stimmt nur, wenn es schon Ergebnisse gibt
+        return { icon: skillIcon(def.k), title: 'Stärken', desc: `Löse ${def.n} Aufgaben in „${skillTitle(def.k)}“${g ? ` (${g.title})` : ''}${geuebt ? ' – hier ist noch am meisten Luft nach oben' : ''}.` };
+      }
       default: { const p = POOL_C.find((x) => x.t === def.t); return p ? { icon: p.icon, title: p.title, desc: p.desc.replace(/\d+/, String(def.n)) } : { icon: '✏️', title: 'Üben', desc: `Löse ${def.n} Aufgaben.` }; }
     }
   };

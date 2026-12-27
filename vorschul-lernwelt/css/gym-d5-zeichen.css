@@ -1,0 +1,83 @@
+/* ==========================================================================
+   Station „Zeichen-Setzer“ (js/games/gym/d5-zeichen.js, Klassen .d5-zeichen-*). Ergänzt css/gym.css (nach ihr einbinden); Tasten sehen aus
+   wie dort (.gy-key). Touch zuerst: Lücken und Tasten ≥ 44 px auch auf 320 px Breite, kein Hover, keine Animation, Hoch- und Querformat.
+   ========================================================================== */
+/* ---------- Text: jedes Stück ist ein Wort mit der Lücke danach und bricht nur als Ganzes um ---------- */
+.d5-zeichen-text {
+  display: flex; flex-wrap: wrap; justify-content: flex-start; align-items: center; row-gap: 2px; width: 100%; box-sizing: border-box; padding: 6px 12px; border-radius: 16px;
+  background: var(--card, #fff); color: var(--ink, #2b2d42); box-shadow: var(--shadow-press, 0 2px 0 rgba(43, 45, 66, 0.14)); font-size: 1.25rem; line-height: 1.2; text-align: left;
+  -webkit-user-select: none; user-select: none; -webkit-touch-callout: none;
+}
+.d5-zeichen-text.is-lang { font-size: 1.12rem; }
+.d5-zeichen-teil { display: inline-flex; align-items: center; min-height: 44px; margin-right: 4px; white-space: nowrap; }
+.d5-zeichen-wort { min-width: 18px; text-align: center; font-weight: 600; pointer-events: none; }
+.d5-zeichen-fest { margin-left: 1px; font-weight: 800; pointer-events: none; }
+.d5-zeichen-umbruch { flex: 0 0 100%; height: 0; border-top: 2px solid var(--line, #e4e7f2); }
+
+/* Die Lücke ist 44 px breit zum Antippen, zu sehen ist nur der schmale Strich in der Mitte: Ihre Ränder liegen unter den Wörtern daneben. */
+.d5-zeichen-luecke {
+  position: relative; z-index: 0; flex: 0 0 auto; min-width: 44px; height: 44px; margin: 0 -8px; padding: 0 9px; border: 0; background: transparent; color: #1d4f9c;
+  font: inherit; font-size: 1.55rem; font-weight: 800; line-height: 44px; text-align: center; cursor: pointer; touch-action: manipulation; -webkit-tap-highlight-color: transparent;
+}
+.d5-zeichen-luecke::before {
+  content: ''; position: absolute; z-index: -1; left: 50%; top: 7px; bottom: 7px; width: 16px; box-sizing: border-box; transform: translateX(-50%); border: 2px dashed #9aa3c4; border-radius: 7px; background: #fff;
+}
+.d5-zeichen-luecke.is-filled { margin: 0 -6px; padding: 0 13px; }
+.d5-zeichen-luecke.is-filled::before { width: auto; left: 9px; right: 9px; transform: none; border: 2px solid #8fb4e8; background: var(--area-soft, #e3efff); }
+.d5-zeichen-luecke.is-cur::before { border: 3px solid var(--area, #3a7bd5); background: var(--area-soft, #e3efff); }
+.d5-zeichen-luecke.is-bad { color: #a3264a; }
+.d5-zeichen-luecke.is-bad::before { border: 3px solid #d9486e; background: var(--soft-wrong-bg, #fff1e3); }
+.d5-zeichen-luecke.is-right { color: #0f6b3c; }
+.d5-zeichen-luecke.is-right::before { border: 2px solid var(--ok, #22b26b); background: #e3f7ec; }
+.d5-zeichen-luecke:focus { outline: none; }
+.d5-zeichen-luecke:focus-visible::before { outline: 3px solid var(--area, #3a7bd5); outline-offset: 1px; }
+.d5-zeichen-luecke:disabled { cursor: default; }
+/* gelöst: leere Lücken verschwinden, der Satz ist wieder normal zu lesen */
+.d5-zeichen-text.is-solution .d5-zeichen-luecke:not(.is-filled) { display: none; }
+.d5-zeichen-text.is-solution .d5-zeichen-teil { margin-right: 8px; }
+
+/* ---------- Tasten ---------- */
+.d5-zeichen-tasten { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; width: min(100%, 340px); margin: 0 auto; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+.d5-zeichen-tasten.is-vier { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.d5-zeichen-tasten .gy-key { min-height: 48px; font-size: 1.7rem; }
+.d5-zeichen-tasten .gy-key.d5-zeichen-gaense { flex-direction: column; line-height: 1; }
+.d5-zeichen-gaense small { font-size: 0.8rem; font-weight: 700; color: var(--ink-soft, #5c6080); }
+.d5-zeichen-tasten .gy-key.d5-zeichen-ok { font-size: 1.15rem; }
+.d5-zeichen-ok.is-2 { grid-column: span 2; }
+.d5-zeichen-ok.is-3 { grid-column: span 3; }
+.d5-zeichen-ok.is-4 { grid-column: span 4; }
+.d5-zeichen-ok.is-5 { grid-column: 1 / -1; }
+.gy-wrap.is-miss .d5-zeichen-tasten { display: none; }
+
+/* ---------- Hochformat: Tasten bleiben bei langen Texten unten im Bild (nicht, solange eine Rückmeldung zu lesen ist) ---------- */
+@media (orientation: portrait) {
+  .gy-wrap.is-d5-zeichen-setzen > .gy-side:not(.d5-zeichen-los) { position: sticky; bottom: env(safe-area-inset-bottom); z-index: 2; }
+  .gy-wrap.is-d5-zeichen-setzen > .gy-side:not(.d5-zeichen-los) .d5-zeichen-tasten { padding: 6px; border-radius: 18px; background: rgba(214, 222, 240, 0.94); box-sizing: border-box; }
+}
+
+/* Auf Handys ist Flo ausgeblendet (css/gym.css): Sein Platz unten wird nicht gebraucht, die Tasten kleben wirklich am Rand */
+@media (orientation: portrait) and (max-width: 759px) {
+  .stage:has(> .gy-wrap.is-d5-zeichen-setzen) { --bubble-safe: 0px; }
+}
+
+/* ---------- Querformat: Tasten rechts neben dem Text ---------- */
+@media (orientation: landscape) and (max-height: 820px) {
+  .gy-wrap.is-d5-zeichen-setzen { grid-template-columns: minmax(0, 1fr) minmax(min(212px, 40%), min(300px, 40%)); grid-template-areas: 'head head' 'main side'; gap: 8px 16px; align-items: start; }
+  .gy-wrap.is-d5-zeichen-setzen > .gy-main, .gy-wrap.is-d5-zeichen-setzen > .gy-side { width: 100%; }
+  .gy-wrap.is-d5-zeichen-setzen > .gy-side { position: sticky; top: 4px; }
+}
+@media (orientation: landscape) and (max-height: 500px) {
+  .gy-wrap.is-d5-zeichen-setzen { grid-template-areas: 'head side' 'main side'; grid-template-rows: auto 1fr; }
+  .d5-zeichen-text { padding: 4px 10px; }
+}
+/* kleines Handy quer: neben dem Text ist nur Platz für vier Tasten in einer Reihe, „Fertig“ bekommt eine eigene */
+@media (orientation: landscape) and (max-width: 760px) {
+  .gy-wrap.is-d5-zeichen-setzen { grid-template-columns: minmax(0, 1fr) 200px; }
+  .d5-zeichen-tasten { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .d5-zeichen-tasten .gy-key.d5-zeichen-ok { grid-column: 1 / -1; }
+}
+/* noch schmaler: Tasten unter dem Text */
+@media (orientation: landscape) and (max-width: 599px) {
+  .gy-wrap.is-d5-zeichen-setzen { grid-template-columns: minmax(0, 1fr); grid-template-areas: 'head' 'main' 'side'; grid-template-rows: none; }
+  .gy-wrap.is-d5-zeichen-setzen > .gy-side { position: static; }
+}

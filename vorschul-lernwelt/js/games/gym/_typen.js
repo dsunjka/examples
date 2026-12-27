@@ -63,15 +63,26 @@
   const svgBad = (s) => (typeof s !== 'string' || !/^\s*<svg[\s>]/.test(s) || !/viewBox=/.test(s) || /<script|\son\w+\s*=|href\s*=\s*["']\s*(https?:|\/\/|javascript:)|<foreignObject/i.test(s) || /undefined|NaN|\[object/.test(s) ? 'SVG (nur eigenes <svg viewBox …>, ohne Skript und fremde Verweise)' : null);
   G.svgBad = svgBad;
 
+  /** Weiche Trennstelle in langen Fachbegriffen (Temporal-adverbiale, Akkusativ-objekt): sichtbar nur, wenn das Wort nicht in die Zeile passt */
+  const weich = (s) => String(s).replace(/([a-zäöü]{4})(adverbiale|objekt)(?![a-zäöü])/g, '$1\u00AD$2');
   /** Inhalt eines Eintrags auf einen Knopf setzen (Bild und/oder Text) */
   function fill(node, it) {
     U.clear(node);
     if (it.svg) { const pic = el('span.gy-itpic'); pic.innerHTML = it.svg; node.appendChild(pic); }
-    if (it.text) node.appendChild(el('span.gy-ittext', ...G.rich(it.text)));
+    if (it.text) node.appendChild(el('span.gy-ittext', ...G.rich(weich(it.text))));
     return node;
   }
   const button = (cls, attrs, on) => el('button' + cls, Object.assign({ type: 'button', on: { click: on } }, attrs || {}));
   const itemBtn = (cls, it, on, attrs) => fill(button(cls + (it.svg ? '.has-svg' : ''), Object.assign({ 'data-v': it.v }, it.label || it.svg ? { 'aria-label': it.label || it.text || it.v } : {}, attrs || {}), on), it);
+  /** Breite des breitesten Wortes in px bei Schriftgröße rem (fett): Daraus wird die Spaltenbreite, damit kein Wort mitten im Wort umbricht. */
+  let stift = null;
+  G.wortbreite = function (texte, rem = 1.15) {
+    const px = rem * (Number(getComputedStyle(document.documentElement).fontSize.replace('px', '')) || 16);
+    if (!stift) { const c = document.createElement('canvas'); stift = c.getContext && c.getContext('2d'); }
+    if (stift) stift.font = `700 ${px}px ${getComputedStyle(document.body).fontFamily}`;
+    const breit = (w) => (stift && stift.measureText ? stift.measureText(w).width : w.length * px * 0.62);
+    return Math.ceil(texte.reduce((m, s) => String(s || '').split(/\s+/).reduce((n, w) => Math.max(n, w ? breit(w) : 0), m), 0) * 1.02);
+  };
   const goButton = (on) => button('.gy-go', { disabled: true, 'data-act': 'done' }, on);
   const withText = (b, t) => { b.textContent = t; return b; };
   /** Mischen, aber nicht in der Lösungsreihenfolge stehen lassen */
@@ -123,6 +134,7 @@
       const sel = new Set();
       const long = list.some((x) => x.text.length > 22);
       const box = el('div.gy-opts' + (long ? '.is-long' : ''), { role: 'group', 'aria-label': 'Antworten' });
+      if (!long) box.style.setProperty('--gy-wort', G.wortbreite(list.map((x) => x.text)) + 38 + 'px'); // dazu Rand und Innenabstand des Knopfes
       const bs = new Map();
       list.forEach((it) => {
         const b = itemBtn('.gy-opt', it, () => {
@@ -268,6 +280,10 @@
       const bad = new Set();
       let cur = 0, locked = false;
       const rows = el('div.gy-rows');
+      // lange Wörter: Jede Seite wird mindestens so breit wie ihr längstes Wort; reicht der Platz nicht, rutscht die Antwort in die nächste Zeile
+      const seite = (list, mehr) => Math.max(60, G.wortbreite(list.map((x) => x.text), 1.05) + mehr);
+      const lb = seite(left, 4), rb = seite(right, 20);
+      if (Math.max(lb, rb) > 88) { rows.classList.add('is-breit'); rows.style.setProperty('--gy-lb', lb + 'px'); rows.style.setProperty('--gy-rb', rb + 'px'); }
       const rowEls = left.map((it, i) => {
         const slot = el('span.gy-mslot');
         const row = button('.gy-row', { 'data-left': it.v }, () => { if (locked) return; if (got[it.v] != null) delete got[it.v]; bad.delete(it.v); cur = i; paint(); });

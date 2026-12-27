@@ -78,7 +78,8 @@
    Antippen und nur mit der Gerätestimme. Missionen, Abzeichen, Rekorde wie bei den Klasse-4-Lernspielen.
 
    HILFEN: LT.gym.build(station, skill, lv, startwert, fix) → Aufgabe; LT.gym.lint(station, { n }) → { bad, count, rows };
-   LT.gym.zahl (_zahl.js); LT.gym.rich(text) / spoken(text); LT.gym.rng(startwert).
+   LT.gym.zahl (_zahl.js); LT.gym.rich(text) / spoken(text); LT.gym.rng(startwert);
+   LT.gym.wortbreite(texte, rem) → px des längsten Worts (für Spalten, in denen kein Wort zerreißen darf).
    ========================================================================== */
 (function () {
   'use strict';
