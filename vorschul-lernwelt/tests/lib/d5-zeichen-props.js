@@ -117,6 +117,8 @@ function nachrechnen(t) {
   }
   if (/^(rede|alles)-/.test(k)) {
     if (/^rede-/.test(k)) {
+      // Der zweite Satz („Es gibt Pfannkuchen“) könnte auch erzählt sein: Die Frage muss sagen, dass beide gesprochen werden
+      if ((k === 'rede-z') !== /Beide Sätze werden gesprochen/.test(t.q)) return 'Hinweis auf zwei gesprochene Sätze';
       const l = X.rede(t.words), ist = {};
       voll.forEach((g, i) => { if (g && g !== ',') ist[i] = g; });
       if (l.length !== 1) return l.length + ' Lesarten der Rede';
@@ -246,6 +248,33 @@ function nachLetztem(t, i, grund, wort) {
   }
   return false;
 }
+const zeichenAn = (t, j) => (t.fest[j] || '') + (t.a[j] || '');
+/** nächstes Zeichen vor und nach Lücke i */
+const vorigesZeichen = (t, i) => { for (let j = i - 1; j >= 0; j--) if (zeichenAn(t, j)) return zeichenAn(t, j); return ''; };
+const folgendesZeichen = (t, i) => { for (let j = i + 1; j <= t.words.length; j++) if (zeichenAn(t, j)) return zeichenAn(t, j); return ''; };
+/** Grund des letzten Kommas davor im selben Satz */
+const kommaVorher = (t, i) => { for (let j = i - 1; j > 0; j--) { const z = zeichenAn(t, j); if (/[.?!„]/.test(z)) return ''; if (z.includes(',')) return (t.grund || {})[j] || ''; } return ''; };
+/** Kam das Wort des Gegensatzes nach dem letzten Komma schon? */
+const gegenDanach = (t, i) => { for (let j = i - 1; j >= 0; j--) { if (/^(aber|sondern|doch|jedoch)$/.test(t.words[j])) return true; if (zeichenAn(t, j)) return false; } return false; };
+/** Hat der Satz um Lücke i ein Komma mit diesem Grund? */
+function imSatz(t, i, grund) {
+  let a = i - 1, b = i;
+  while (a > 0 && !/[.?!„]/.test(zeichenAn(t, a))) a--;
+  while (b < t.words.length && !/[.?!“]/.test(zeichenAn(t, b))) b++;
+  for (let j = a + 1; j < b; j++) if ((t.grund || {})[j] === grund) return true;
+  return false;
+}
+const nImSatz = (t, i) => imSatz(t, i, 'n');
+/** erstes Wort der Rede, die an Lücke i endet; ein eingeschobener Begleitsatz unterbricht sie nur */
+function redeAnfang(t, i) {
+  let j = i - 1;
+  while (j > 0 && !zeichenAn(t, j).includes('„') && !/[.?!]/.test(zeichenAn(t, j))) j--;
+  if (zeichenAn(t, j) === ',„') { j--; while (j > 0 && !zeichenAn(t, j).includes('„')) j--; }
+  const w = t.words[j];
+  return w[0].toUpperCase() + w.slice(1);
+}
+/** Zweiteilige Bindewörter werden ganz genannt */
+const bindewortGanz = (t, text) => { const w = t.words.map((x) => x.toLowerCase()), s = text.split('.')[0]; return [['sowohl', '„sowohl – als auch“'], ['weder', '„weder – noch“'], ['entweder', '„entweder – oder“']].every(([a, b]) => w.includes(a) === s.includes(b)) && ['und', 'oder', 'sowie'].every((x) => !s.includes('„' + x + '“') || w.includes(x)); };
 /** Behauptungen der Erklärung an der Stelle i nachprüfen → Fehlertext oder null */
 function erklaerung(t, given, code, text) {
   if (!text || text.length < 12 || text.length > 460 || KAPUTT.test(text) || !/[.!?“]$|\)\.$/.test(text)) return 'Text kaputt: ' + text;
@@ -255,27 +284,29 @@ function erklaerung(t, given, code, text) {
   // Genannte Wörter kommen in der Aufgabe vor (Regelwörter wie „und“ und „wie“ ausgenommen)
   const regel = /^(und|oder|wie|als|\)|, am Ende oben \(|sowie|noch|doch|aber|sondern|jedoch)$/;
   const zitate = text.replace(/\(„\)|\(“\)/g, '').match(/„[^“]+“/g) || [];
-  for (const z of zitate) { const s = z.slice(1, -1); if (!regel.test(s) && !t.words.some((w) => w.toLowerCase() === s.toLowerCase())) return 'Wort nicht in der Aufgabe: ' + z + ' in ' + text; }
+  for (const z of zitate) { const s = z.slice(1, -1); if (/^(sowohl – als auch|weder – noch|entweder – oder)$/.test(s) && s.split(/ – | /).every((x) => t.words.some((w) => w.toLowerCase() === x))) continue; if (!regel.test(s) && !t.words.some((w) => w.toLowerCase() === s.toLowerCase())) return 'Wort nicht in der Aufgabe: ' + z + ' in ' + text; }
   const need = {
     'vor-und': !soll && /^(und|oder|sowie|noch|als|bzw)$/.test(next),
     'nach-aber': !soll && /^(aber|sondern|doch|jedoch)$/.test(prev),
-    'nach-subjunktion': !soll && X.FIN && /^(weil|da|obwohl|wenn|als|während|nachdem|bevor|bis|sobald|solange|damit|falls|seit|dass|ob)$/.test(prev),
+    'nach-subjunktion': !soll && nImSatz(t, i) && /^(weil|da|obwohl|wenn|als|während|nachdem|bevor|bis|sobald|solange|damit|falls|seit|dass|ob)$/.test(prev),
     vorfeld: !Object.keys(t.a).length && !soll,
-    ohne: !Object.keys(t.a).length && !soll,
+    ohne: !Object.keys(t.a).length && !soll && bindewortGanz(t, text),
+    'gegensatz-laeuft': !soll && !gegenDanach(t, i) && kommaVorher(t, i) === 'g' && t.words.slice(i).some((w) => /^(aber|sondern|doch|jedoch)$/.test(w)),
     'nach-aufzaehlung': !soll && nachLetztem(t, i, 'a', /^(und|oder|sowie|noch)$/), 'nach-gegensatz': !soll && nachLetztem(t, i, 'g', /^(aber|sondern|doch|jedoch)$/),
-    'satz-offen': !soll, 'glied-offen': !soll && !nachLetztem(t, i, 'a', /^(und|oder|sowie|noch)$/), mitten: !soll && !nachLetztem(t, i, 'a', /^(und|oder|sowie|noch)$/) && !nachLetztem(t, i, 'g', /^(aber|sondern|doch|jedoch)$/), zuviel: !soll, 'rede-stelle': true, 'grenze-zuviel': !soll,
+    'ohne-grund': !soll && !imSatz(t, i, 'a') && !imSatz(t, i, 'n') && !imSatz(t, i, 'g'),
+    'satz-offen': !soll && nImSatz(t, i), 'glied-offen': !soll && (imSatz(t, i, 'a') || imSatz(t, i, 'g')) && !(/beginnt erst später/.test(text) && kommaVorher(t, i) === 'g') && !nachLetztem(t, i, 'a', /^(und|oder|sowie|noch)$/), mitten: !soll && !nachLetztem(t, i, 'a', /^(und|oder|sowie|noch)$/) && !nachLetztem(t, i, 'g', /^(aber|sondern|doch|jedoch)$/), zuviel: !soll, 'rede-stelle': true, 'grenze-zuviel': !soll,
     'aufzaehlung-fehlt': soll === ',' && !ist && t.grund[i] === 'a', 'gegensatz-fehlt': soll === ',' && !ist && t.grund[i] === 'g',
     'nebensatz-fehlt': soll === ',' && !ist && t.grund[i] === 'n', 'nur-eins': soll === ',' && !ist && t.grund[i] === 'n',
-    'grenze-fehlt': /^[.?!]$/.test(soll) && !ist, 'grenze-statt-komma': /^[.?!]$/.test(soll) && ist === ',',
+    'grenze-fehlt': /^[.?!]$/.test(soll) && !ist && i < t.words.length, 'schluss-am-ende': /^[.?!]$/.test(soll) && !ist && i === t.words.length && /Begleitsatz/.test(text) === /“,/.test(vorigesZeichen(t, i)), 'grenze-statt-komma': /^[.?!]$/.test(soll) && ist === ',',
     'satz-geht-weiter-komma': soll === ',' && /[.?!]/.test(ist),
     'frage-w': /\?/.test(soll), 'frage-v': /\?/.test(soll), ausruf: /!/.test(soll), aufforderung: /!/.test(soll), aussage: /\./.test(soll), indirekt: /\./.test(soll), 'begleitsatz-ende': soll === '.',
     'rede-anfang-fehlt': /„$/.test(soll) && !ist, 'rede-ende-fehlt': !ist && /“/.test(soll),
     'gaense-richtung': true, doppelpunkt: soll[0] === ':' && !ist.includes(':'), 'gaense-fehlt': (soll.includes('„') && !ist.includes('„')) || (soll.includes('“') && !ist.includes('“')),
-    'zeichen-aussen': /[.?!]“/.test(soll) && /“.*[.?!]/.test(ist), 'komma-innen': soll.includes('“,') && /,.*“/.test(ist), 'punkt-zuviel': !/[.?!]/.test(soll) && ist.includes('.'),
-    'komma-vor-begleitsatz': soll.includes('“,') && !ist.includes(','), 'nur-gaense': soll === '„' && ist.length > 1, redezeichen: /[?!.]“/.test(soll), 'redezeichen-zuviel': /^“,/.test(soll) && /[?!]/.test(ist),
+    'zeichen-aussen': /[.?!]“/.test(soll) && /“.*[.?!]/.test(ist), 'komma-innen': soll.includes('“,') && /,.*“/.test(ist), 'punkt-zuviel': !/[.?!]/.test(soll) && ist.includes('.') && folgendesZeichen(t, i) !== ',„',
+    'komma-vor-begleitsatz': soll.includes('“,') && !ist.includes(','), 'nur-gaense': soll === '„' && ist.length > 1, redezeichen: /[?!.]“/.test(soll) && (!/am Anfang/.test(text) || text.includes(`„${redeAnfang(t, i)}“ am Anfang`)), 'redezeichen-zuviel': /^“,/.test(soll) && /[?!]/.test(ist) && folgendesZeichen(t, i) !== ',„', 'rede-geht-weiter': /^“,/.test(soll) && /[.?!]/.test(ist) && folgendesZeichen(t, i) === ',„',
     'satz-geht-weiter': soll === ',„' && /[.?!]/.test(ist), 'komma-nach-begleitsatz': soll === ',„' && !ist.includes(','),
     'neuer-satz': soll === '.„' && ist.includes(','), 'punkt-nach-begleitsatz': soll === '.„' && !/[.?!]/.test(ist), 'schluss-fehlt': /[.?!]“/.test(soll) && !/[.?!]/.test(ist), 'komma-nach-rede': soll === '“' && ist.includes(','), reihenfolge: true,
-    sinn: !!t.sinn, 'sinn-stelle': !!t.sinn,
+    sinn: !!t.sinn, 'sinn-stelle': !!t.sinn && Object.keys(given).length > 0, 'sinn-leer': !!t.sinn && !Object.keys(given).length && Object.keys(t.a).length > 0,
   }[code];
   return need ? null : `Erklärung ${code} passt nicht: soll „${soll}“ ist „${ist}“ vor „${next}“: ${text}`;
 }
@@ -295,6 +326,7 @@ function fehler(G, Z, t, i0) {
     else if (t.max === 1 || (k + i0) % 4 === 0) mit(i, list[(k + i0) % list.length]);
   });
   versuche.push({ [t.offen[t.offen.length - 1]]: t.marks[0] });
+  if (t.sinn) { versuche.push({}); if (t.k === 'sinn-personen') versuche.push({ 2: ',', 3: ',' }); }
   for (const g of versuche) {
     if (J(g) === J(t.a)) continue;
     const c = G.check(t, g);
@@ -341,9 +373,9 @@ const STUFE = {
   ],
 };
 /* Fehlerarten, die beim Nachstellen vorkommen müssen */
-const CODES = ['frage-w', 'frage-v', 'ausruf', 'aufforderung', 'indirekt', 'aussage', 'begleitsatz-ende', 'grenze-zuviel', 'grenze-fehlt', 'grenze-statt-komma', 'vor-und', 'nach-aber', 'nach-subjunktion', 'vorfeld', 'ohne', 'satz-offen', 'nach-aufzaehlung', 'nach-gegensatz', 'glied-offen', 'mitten',
+const CODES = ['frage-w', 'frage-v', 'ausruf', 'aufforderung', 'indirekt', 'aussage', 'begleitsatz-ende', 'grenze-zuviel', 'grenze-fehlt', 'schluss-am-ende', 'grenze-statt-komma', 'vor-und', 'nach-aber', 'nach-subjunktion', 'vorfeld', 'ohne', 'satz-offen', 'nach-aufzaehlung', 'nach-gegensatz', 'glied-offen', 'gegensatz-laeuft', 'ohne-grund', 'mitten',
   'aufzaehlung-fehlt', 'gegensatz-fehlt', 'nebensatz-fehlt', 'nur-eins', 'rede-stelle', 'rede-anfang-fehlt', 'rede-ende-fehlt', 'gaense-richtung', 'doppelpunkt', 'gaense-fehlt', 'zeichen-aussen', 'komma-innen', 'punkt-zuviel', 'komma-vor-begleitsatz', 'redezeichen',
-  'redezeichen-zuviel', 'satz-geht-weiter', 'satz-geht-weiter-komma', 'komma-nach-begleitsatz', 'neuer-satz', 'punkt-nach-begleitsatz', 'schluss-fehlt', 'komma-nach-rede', 'nur-gaense', 'reihenfolge', 'sinn', 'sinn-stelle'];
+  'redezeichen-zuviel', 'rede-geht-weiter', 'satz-geht-weiter', 'satz-geht-weiter-komma', 'komma-nach-begleitsatz', 'neuer-satz', 'punkt-nach-begleitsatz', 'schluss-fehlt', 'komma-nach-rede', 'nur-gaense', 'reihenfolge', 'sinn', 'sinn-stelle', 'sinn-leer'];
 
 module.exports = function props(n = 300) {
   const { G, Z, D, errors } = load();
@@ -370,6 +402,7 @@ module.exports = function props(n = 300) {
         try { m = nachrechnen(t); } catch (e) { m = e.message; }
         if (m) push(at + m);
         if (KAPUTT.test([t.q, t.tip, t.sol].join(' '))) push(at + 'Text kaputt');
+        if (/(^|[.:] )Vor aber, sondern/.test(t.tip)) push(at + 'Tipp: Das Komma steht vor dem Teil mit aber, nicht immer vor dem Wort');
         if (t.start) {
           if (J(t.start) === J(t.a)) push(at + 'Vorgabe ist richtig');
           if (J(G.types[t.type].wrong(t)) === J(t.start)) push(at + 'falsche Antwort des Testmodus gleicht der Vorgabe');

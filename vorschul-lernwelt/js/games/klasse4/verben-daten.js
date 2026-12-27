@@ -386,7 +386,7 @@
   F('aufschreiben', 'die Hausaufgaben | die Zahl | das Wort');
   F('abschreiben', 'den Text | das Wort | die Sätze');
   F('nachdenken', 'über die Aufgabe | lange');
-  F('hinfallen', 'auf den Boden | in den Schnee');
+  F('hinfallen', 'auf der Treppe | beim Rennen | auf dem Eis'); // ohne Richtung (aber: in den Schnee fallen)
   F('weggehen', 'aus dem Zimmer | von hier');
   F('vorbereiten', 'das Essen | die Party | den Vortrag');
 

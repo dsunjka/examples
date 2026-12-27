@@ -94,7 +94,6 @@
 3 K[ö/öh]nig
 3 h[ö/öh]ren
 3 sp[ü/üh]ren
-4 St[u/uh/uu]dent
 3 Kr[a/ah/aa]n
 3 Sch[a/ah/aa]l
 3 N[a/ah/aa]me

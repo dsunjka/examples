@@ -109,6 +109,23 @@ function folgeOk(t, blocks, rollen) {
 }
 
 /** unabhängige Lösung → Fehlertext oder null */
+/** Frage ohne Schlusszeichen, die auch eine Aufforderung an mehrere sein könnte („Schließt das Freibad am Montag“, „Bauen wir einen Staudamm“) */
+const NUR_DRITTE = set('hat ist hilft fällt gefällt läuft hält fährt schläft spricht gibt liest trägt wächst lädt wirft bricht verrät befiehlt trifft wäscht fängt misst nimmt isst sieht lässt vergisst schmilzt');
+function auchBefehl(satz) {
+  const ws = satz.split(' '), gl = X.zerlege(ws, 'frage').glieder, v = low(ws[0]), s = gl.find((g) => g.r === 'S');
+  if (!s) return null;
+  if (/en$/.test(v)) return ['wir', 'sie'].includes(s.kopf) ? 'könnte auch eine Aufforderung sein: ' + satz : null;
+  if (!/t$/.test(v) || NUR_DRITTE.has(v) || gl.some((g) => g.r === 'A' || g.r === 'A/D')) return null;
+  return s.kopf === 'sie' || (s.faelle || []).some((f) => f[0] === 'a') ? 'könnte auch eine Aufforderung sein: ' + satz : null;
+}
+/** Verben, zu denen ein Dativ der Person passt: Dann darf kein weiblicher Genitiv danebenstehen („schreibt die Freundin meiner Schwester einen Roman“) */
+const MIT_DATIV = set('schreiben reparieren stehlen bringen holen kaufen verkaufen backen kochen malen zeigen schenken bauen öffnen vorlesen erzählen leihen pflanzen waschen putzen zeichnen erklären verraten');
+function genitivFalle(f) {
+  if (!MIT_DATIV.has(f.inf) || f.items.some((x) => x.r === 'D')) return [];
+  return [].concat(...f.items.filter((x) => x.r === 'S' || x.r === 'A').map((x) => x.alts)).filter((a) => / (der|einer|meiner|deiner|seiner|ihrer|unserer|dieser) ([a-zäöüß]+ )?[A-ZÄÖÜ]/.test(a) && !/ mit (der|einer) | aus (der|einer) /.test(a));
+}
+/** Häufigkeitsangaben („jeden Abend“, „jede Woche“) antworten auf „Wie oft?“, nicht nur auf „Wann?“ */
+const haeufig = (f) => f.items.filter((x) => x.r === 'T' && x.alts.some((a) => /^jede[nsr]? /.test(a)));
 function verify(t, stat) {
   const opts = t.type === 'choice' ? t.options.map((o) => o.v) : [];
   const exactly = (ok) => { const r = opts.filter((v) => ok(v, t.options.find((o) => o.v === v).text)), want = [].concat(t.a); return r.length === want.length && want.every((v) => r.includes(v)) ? null : `richtig wäre ${JSON.stringify(r)}, gespeichert ${JSON.stringify(want)}`; };
@@ -120,6 +137,12 @@ function verify(t, stat) {
       const gl = zerlege(t.units, t.end === '?' ? 'frage' : 'aussage');
       let g = gl.filter((x) => kurz(x.r) === ziel);
       if (!g.length) g = gl.filter((x) => x.r === 'A/D' && rolleOk('A/D', ziel));
+      if (t.end === '?') { // Frage in der Grundordnung: Verb, Subjekt, …; unbestimmtes Akkusativobjekt nicht vor dem Dativobjekt, das Ziel zuletzt
+        const f = gl.filter((x) => x.r !== 'P'), ia = f.findIndex((x) => x.r === 'A' || x.r === 'A/D'), id = f.findIndex((x) => x.r === 'D'), iw = f.findIndex((x) => x.r === 'Lw');
+        if (f[0].r !== 'S') return 'Frage ohne Subjekt gleich nach dem Verb';
+        if (id > 0 && ia > 0 && ia < id) return 'Frage: Akkusativobjekt vor dem Dativobjekt';
+        if (iw >= 0 && iw < f.length - 1) return 'Frage: Zielangabe steht nicht am Ende';
+      }
       if (ziel !== 'P' && g.length !== 1) return `${g.length} Satzglieder passen zu ${ziel}`;
       return cmp([].concat(...g.map((x) => range(x.von, x.bis))), t.a);
     }
@@ -233,10 +256,12 @@ function verify(t, stat) {
     }
     case 'satzart': case 'gegensatz': {
       const a = satzart(line(t, 0)), n = { a: ['Aussagesatz'], e: ['Entscheidungsfrage', 'Fragesatz'], w: ['Ergänzungsfrage', 'Fragesatz'], b: ['Aufforderungssatz'], r: ['Ausrufesatz'] }[a] || [];
+      if (a === 'e' && t.options.some((o) => o.text === 'Aufforderungssatz')) { const d = auchBefehl(line(t, 0)); if (d) return d; }
       return exactly((v, s) => n.includes(s));
     }
     case 'verbstelle': { const a = satzart(line(t, 0)); return exactly((v, s) => s === { a: 'an zweiter Stelle', w: 'an zweiter Stelle', e: 'an erster Stelle', b: 'an erster Stelle', r: 'an letzter Stelle' }[a]); }
     case 'absicht': {
+      if (/[„“]/.test(t.tip)) return 'Der Tipp zitiert einen Satz und verrät damit womöglich die Lösung';
       const s = zitat(t.q), form = !s.endsWith('?') ? 'ein Aussagesatz' : /^W(ann|o|ie|arum|elche[rs]?) /.test(s) ? 'eine Ergänzungsfrage' : 'eine Entscheidungsfrage';
       return cmp(form, t.right.find((r) => r.v === t.a.form).text);
     }
@@ -308,6 +333,8 @@ function alleSaetze(S) {
   const bad = [];
   let n = 0;
   S.FRAMES.forEach((f) => {
+    genitivFalle(f).forEach((a) => bad.push(`${f.id}: Genitiv sieht hier wie ein Dativobjekt aus („${a}“ mit ${f.inf})`));
+    haeufig(f).forEach((x) => bad.push(`${f.id}: „${x.alts.join('|')}“ ist eine Häufigkeitsangabe (Th)`));
     const rec = (i, parts) => {
       if (i < f.items.length) { f.items[i].alts.forEach((a) => rec(i + 1, parts.concat({ r: f.items[i].r, text: a }))); return; }
       const ok = S.ordnungen(parts);

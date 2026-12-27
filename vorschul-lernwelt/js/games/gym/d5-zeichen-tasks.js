@@ -90,9 +90,18 @@
     while (from > 0 && !ENDE.test(v[from]) && !has(v[from], '„')) from--;
     return [Math.max(0, from), i];
   }
+  /** Folgt nach Lücke i ein eingeschobener Begleitsatz, nach dem derselbe Satz der Rede weitergeht („Weißt du“, fragt Lea, „wo …“)? */
+  const einschubNach = (t, i) => { const v = voll(t); for (let j = i + 1; j < v.length; j++) if (v[j]) return v[j] === ',„'; return false; };
+  /** wie satzVor, aber über einen eingeschobenen Begleitsatz hinweg bis zum Anfang der ganzen Rede → erstes Wort */
+  function redeVon(t, i) {
+    const v = voll(t);
+    let [from] = satzVor(t, i);
+    if (v[from] === ',„') { from--; while (from > 0 && !has(v[from], '„')) from--; }
+    return from;
+  }
   /** Satzart eines richtigen Satzes, der an Lücke i endet → Schlüssel für Erklärung und Lösung */
   function satzart(t, i) {
-    const [from, to] = satzVor(t, i), v = voll(t);
+    const from = redeVon(t, i), to = i, v = voll(t);
     const z = (ENDE.exec(v[i]) || ['.'])[0];
     const first = low(t.words[from]);
     if (z === '?') return W_WORT.indexOf(first) >= 0 || W_WORT.indexOf(low(t.words[from + 1] || '')) >= 0 ? 'w' : 'e'; // auch „Seit wann“
@@ -101,9 +110,10 @@
     return 'a';
   }
   const ART = { a: 'Aussage: Punkt', ind: 'Aussage mit indirekter Frage: Punkt', w: 'Frage mit Fragewort: Fragezeichen', e: 'Frage ohne Fragewort: Fragezeichen', r: 'Ausruf: Ausrufezeichen', i: 'nachdrückliche Aufforderung: Ausrufezeichen' };
+  const nachBegleitsatz = (t, i) => { const v = voll(t); for (let j = i - 1; j >= satzVor(t, i)[0]; j--) if (has(v[j], '“,')) return true; return false; };
   function artText(t, i, g) {
-    const [from] = satzVor(t, i), w = t.words[from], art = satzart(t, i), v = voll(t);
-    for (let j = i - 1; j >= from; j--) if (has(v[j], '“,')) return ['begleitsatz-ende', 'Der Begleitsatz nennt nur, wer spricht. Am Ende des ganzen Satzes steht deshalb ein Punkt, auch wenn die Rede eine Frage oder ein Ausruf ist.'];
+    const w = t.words[redeVon(t, i)], art = satzart(t, i);
+    if (nachBegleitsatz(t, i)) return ['begleitsatz-ende', 'Der Begleitsatz nennt nur, wer spricht. Am Ende des ganzen Satzes steht deshalb ein Punkt, auch wenn die Rede eine Frage oder ein Ausruf ist.'];
     switch (art) {
       case 'w': return ['frage-w', `Der Satz mit „${cap1(w)}“ am Anfang fragt nach etwas, und das konjugierte Verb des Hauptsatzes steht nicht am Ende: Das ist ein Fragesatz.`];
       case 'e': return ['frage-v', `Im Satz mit „${cap1(w)}“ am Anfang steht das konjugierte Verb ganz vorn, und er will eine Antwort: Das ist ein Fragesatz, auch ohne Fragewort.`];
@@ -116,23 +126,50 @@
   const around = (t, i) => (i <= 0 ? 'Vor dem ersten Wort' : i >= t.words.length ? `Nach „${t.words[i - 1]}“` : `Zwischen „${t.words[i - 1]}“ und „${t.words[i]}“`);
   const gruende = (t) => Object.keys(t.grund || {}).map((k) => t.grund[k]);
 
+  /** Der Satz um Lücke i herum: [erstes Wort, letztes Wort + 1] */
+  function satzUm(t, i) {
+    const v = voll(t), [von] = satzVor(t, i);
+    let bis = i;
+    while (bis < t.words.length && !ENDE.test(v[bis]) && !has(v[bis], '“')) bis++;
+    return [von, bis];
+  }
+  /** Steht vor Lücke i eine Subjunktion, die in ihrem Satz wirklich einen Nebensatz einleitet (nicht „Da rückte Mia näher“)? */
+  function nachSubjunktion(t, i) {
+    const gr = t.grund || {}, [von, bis] = satzUm(t, i);
+    if (SUBJ.indexOf(low(t.words[i - 1] || '')) < 0) return false;
+    if (i - 1 !== von && gr[i - 1] !== 'n' && UND.indexOf(low(t.words[i - 2] || '')) < 0) return false;
+    return keys(gr).some((k) => gr[k] === 'n' && k > von && k < bis);
+  }
+  /** Bindewörter eines Satzes ohne Komma, zweiteilige ganz: „sowohl – als auch“ */
+  function bindung(all) {
+    const l = [];
+    if (all.indexOf('sowohl') >= 0) l.push('sowohl – als auch');
+    if (all.indexOf('weder') >= 0) l.push('weder – noch');
+    if (all.indexOf('entweder') >= 0) l.push('entweder – oder');
+    ['und', 'oder', 'sowie'].forEach((w) => { if (all.indexOf(w) >= 0 && !l.some((x) => x.indexOf('– ' + w) >= 0)) l.push(w); });
+    const z = l.map((x) => `„${x}“`);
+    return z.length > 1 ? `verbinden ${z.slice(0, -1).join(', ')} und ${z[z.length - 1]}` : `verbindet ${z[0] || '„und“'}`;
+  }
   function kommaZuviel(t, i) {
     const prev = low(t.words[i - 1] || ''), next = low(t.words[i] || '');
-    const all = t.words.map(low), g = gruende(t); // „noch“ verbindet nur nach „weder“
+    const [von, bis] = satzUm(t, i), all = t.words.map(low); // „noch“ verbindet nur nach „weder“
+    const g = keys(t.grund || {}).filter((k) => k > von && k < bis).map((k) => t.grund[k]); // nur Gründe aus diesem Satz, nicht aus dem ganzen Text
     if ((UND.indexOf(next) >= 0 && (next !== 'noch' || all.indexOf('weder') >= 0)) || (next === 'als' && low(t.words[i + 1] || '') === 'auch')) return ['vor-und', `Vor „${t.words[i]}“ steht hier kein Komma: Das Wort verbindet die gleichrangigen Teile schon selbst.`];
     if (GEGEN.indexOf(prev) >= 0) return ['nach-aber', `Das Komma steht nicht hinter „${t.words[i - 1]}“, sondern vor dem Teil mit dem Gegensatz.`];
-    if (SUBJ.indexOf(prev) >= 0 && g.indexOf('n') >= 0) return ['nach-subjunktion', `Das Komma steht nicht hinter der Subjunktion „${t.words[i - 1]}“: Sie gehört schon zum Nebensatz.`];
+    if (nachSubjunktion(t, i)) return ['nach-subjunktion', `Das Komma steht nicht hinter der Subjunktion „${t.words[i - 1]}“: Sie gehört schon zum Nebensatz.`];
     if (t.art === 'vorfeld') return ['vorfeld', 'Dieser Satz hat nur ein konjugiertes Verb, also gibt es keinen Nebensatz. Auch nach einem langen Satzanfang und vor einem Vergleich mit „wie“ oder „als“ steht dann kein Komma.'];
-    if (t.art === 'ohne') return ['ohne', `Hier verbindet „${all.find((w) => UND.indexOf(w) >= 0) || 'und'}“ alle Teile. Bei und, oder, sowie, sowohl – als auch, weder – noch und entweder – oder steht kein Komma.`];
+    if (t.art === 'ohne') return ['ohne', `Hier ${bindung(all)} alle Teile. Bei und, oder, sowie, sowohl – als auch, weder – noch und entweder – oder steht kein Komma.`];
     // Komma nach dem letzten Glied („Mia, Ben und Elif | bringen“) oder nach dem Teil mit dem Gegensatz („nicht Tom, sondern Elif | hat“)
-    const [von] = satzVor(t, i);
     let k = i - 1;
     while (k > von && !((t.grund || {})[k] && has(t.a[k], ','))) k--;
     const letzter = k > von ? t.grund[k] : '';
+    // „bleibt | aber kalt“: Das Komma steht vor dem Verb, der Teil mit dem Gegensatz läuft schon
+    if (letzter === 'g' && !all.slice(k, i).some((w) => GEGEN.indexOf(w) >= 0)) { const wort = all.slice(i).find((w) => GEGEN.indexOf(w) >= 0); if (wort) return ['gegensatz-laeuft', `${around(t, i)} steht kein Komma: Der Teil mit „${wort}“ beginnt schon beim Verb davor.`]; }
     if (letzter === 'g') { const wort = all.slice(k, i).find((w) => GEGEN.indexOf(w) >= 0); if (wort) return ['nach-gegensatz', `${around(t, i)} steht kein Komma: Es steht nur vor dem Teil mit „${wort}“, danach geht der Satz ohne Komma weiter.`]; }
     if (letzter === 'a') { const und = all.slice(k, i).find((w) => UND.indexOf(w) >= 0); if (und) return ['nach-aufzaehlung', `${around(t, i)} steht kein Komma: Nach „${und}“ kommt das letzte Glied der Aufzählung, und danach geht der Satz ohne Komma weiter.`]; }
+    if (!g.some((x) => 'ang'.indexOf(x) >= 0)) return ['ohne-grund', `${around(t, i)} steht kein Komma: Hier beginnt oder endet kein Nebensatz, und auch eine Aufzählung oder ein Gegensatz braucht hier keins.`];
     if (g.indexOf('n') >= 0 && g.indexOf('a') < 0) return ['satz-offen', `${around(t, i)} ist weder der Hauptsatz noch der Nebensatz zu Ende. Der Nebensatz reicht bis zu seinem konjugierten Verb.`];
-    const gegen = all.find((w) => GEGEN.indexOf(w) >= 0);
+    const gegen = all.slice(von, bis).find((w) => GEGEN.indexOf(w) >= 0);
     if (g.indexOf('n') < 0 && g.indexOf('a') < 0 && gegen) return ['glied-offen', `${around(t, i)} steht kein Komma: Der Teil mit „${gegen}“ beginnt erst später.`];
     if (g.indexOf('n') < 0) return ['glied-offen', `${around(t, i)} ist kein Glied der Aufzählung zu Ende: Ein Komma steht nur zwischen zwei Gliedern.`];
     return ['mitten', `${around(t, i)} ist weder ein Satz noch ein Glied der Aufzählung zu Ende.`];
@@ -160,6 +197,7 @@
     }
     if (!g) {
       if (w === ',') return kommaFehlt(t, i, given);
+      if (/^[.?!]$/.test(w) && i === t.words.length) return ['schluss-am-ende', 'Es fehlt noch das Schlusszeichen ganz am Ende.' + (nachBegleitsatz(t, i) ? ' Auch nach dem Begleitsatz am Schluss steht ein Punkt.' : '')];
       if (/^[.?!]$/.test(w)) return ['grenze-fehlt', 'Es fehlt noch ein Schlusszeichen: Suche die Stelle, an der ein neuer Satz mit eigenem Subjekt und eigenem Verb beginnt.'];
       if (w === '„' || w[w.length - 1] === '„') return ['rede-anfang-fehlt', 'Vor einer wörtlichen Rede fehlen noch Zeichen. Suche die Stelle, an der jemand zu sprechen beginnt.'];
       return ['rede-ende-fehlt', 'Nach einer wörtlichen Rede fehlen noch Zeichen. Suche die Stelle, an der die Rede aufhört.'];
@@ -180,6 +218,7 @@
       if (!has(g, '“')) return ['gaense-fehlt', vor + 'Hier endet die Rede, also fehlen die Anführungszeichen oben.'];
       if (gz && g.indexOf('“') < g.indexOf(gz) && gz === wz) return ['zeichen-aussen', `Das ${NAME[gz]} gehört zur Rede: Es steht vor den Anführungszeichen oben.`];
       if (has(g, ',') && g.indexOf(',') < g.indexOf('“')) return ['komma-innen', 'Das Komma gehört nicht zur Rede: Es steht hinter den Anführungszeichen oben.'];
+      if (gz && !wz && einschubNach(t, i)) return ['rede-geht-weiter', 'Der Satz der Rede ist hier noch nicht zu Ende, er geht nach dem Begleitsatz weiter. Sein Schlusszeichen steht erst ganz am Ende.'];
       if (gz === '.' && !wz) return ['punkt-zuviel', 'Folgt der Begleitsatz nach der Rede, fällt der Punkt der Rede weg. Frage- und Ausrufezeichen bleiben stehen.'];
       if (!has(g, ',')) return ['komma-vor-begleitsatz', 'Zwischen der Rede und dem folgenden Begleitsatz steht immer ein Komma, auch nach Fragezeichen und Ausrufezeichen.'];
       if (gz !== wz) return wz ? ['redezeichen', 'Prüfe das Schlusszeichen in der Rede: ' + artText(t, i, gz)[1]] : ['redezeichen-zuviel', `Die Rede teilt hier etwas mit. Vor dem Begleitsatz fällt der Punkt weg. ${gz === '!' ? 'Ein Ausrufezeichen steht nur, wenn jemand ruft, staunt oder nachdrücklich auffordert.' : 'Ein Fragezeichen steht nur nach einer Frage.'}`];
@@ -202,7 +241,7 @@
       if (!wz) return ['komma-nach-rede', 'Das Schlusszeichen steht hier schon, und nach der Rede folgt kein Begleitsatz mehr. Darum steht dort kein Komma.']; // Schlusszeichen ist vorgegeben
       if (!gz) return ['schluss-fehlt', vor + 'Die Rede ist ein ganzer Satz. Vor den Anführungszeichen oben fehlt ihr Schlusszeichen.'];
       if (g.indexOf('“') < g.indexOf(gz)) return ['zeichen-aussen', `Das ${NAME[gz]} gehört zur Rede: Es steht vor den Anführungszeichen oben.`];
-      if (gz !== wz) return ['redezeichen', 'Prüfe das Schlusszeichen in der Rede: ' + artText(t, i, gz)[1]];
+      if (gz !== wz) return ['redezeichen', 'Prüfe das Schlusszeichen in der Rede: ' + (redeVon(t, i) !== satzVor(t, i)[0] ? 'Die ganze Rede ist ein Satz, er beginnt schon vor dem Begleitsatz. ' : '') + artText(t, i, gz)[1]];
       if (has(w, '„') && !has(g, '„')) return ['gaense-fehlt', vor + 'Hier endet eine Rede und die nächste beginnt. Beide brauchen Anführungszeichen.'];
       return ['reihenfolge', vor + 'Prüfe die Reihenfolge und ob ein Zeichen zu viel ist.'];
     }
@@ -220,6 +259,7 @@
     const g = clean(given);
     if (t.sinn) {
       const s = t.sinn[keys(g).join(',')];
+      if (!s && !keys(g).length) return { code: 'sinn-leer', text: 'Hier fehlt noch ein Komma. Sprich den Satz und achte darauf, wo du eine Pause machst.' };
       return s ? { code: 'sinn', text: 'So gesetzt bedeutet der Satz: ' + s } : { code: 'sinn-stelle', text: 'So ergibt der Satz keinen klaren Sinn. Sprich ihn mit einer kurzen Pause an der Stelle des Kommas.' };
     }
     const wrong = keys(g).filter((i) => g[i] !== t.a[i]);
@@ -390,7 +430,7 @@
   const TIP = {
     a: 'Suche die Glieder der Aufzählung. Sprich „und“ zwischen die Glieder: Wo kein „und“ und kein „oder“ steht, kommt ein Komma hin.',
     g: 'Achte auf aber, sondern, doch und jedoch: Vor dem Teil mit dem Gegensatz steht ein Komma. Vor „und“ und „oder“ steht in der Aufzählung keins.',
-    k: 'Suche zuerst Glieder, die gleichrangig nebeneinanderstehen. Zwischen zwei Gliedern steht ein Komma, wenn dort kein „und“, „oder“ oder ein ähnliches Wort verbindet. Vor aber, sondern, doch und jedoch steht immer eins.',
+    k: 'Suche zuerst Glieder, die gleichrangig nebeneinanderstehen. Zwischen zwei Gliedern steht ein Komma, wenn dort kein „und“, „oder“ oder ein ähnliches Wort verbindet. Vor dem Teil mit aber, sondern, doch oder jedoch steht immer eins.',
     n: 'Suche das Wort, das den Nebensatz einleitet, und das konjugierte Verb am Ende des Nebensatzes. Dort liegt die Grenze zum Hauptsatz.',
     x: 'Zähle die konjugierten Verben. Nur wenn es ein eigenes Verb für den Nebensatz gibt, trennt ein Komma die beiden Sätze.',
     m: 'Frage dich bei jedem Komma nach dem Grund: Aufzählung, Gegensatz oder Grenze zwischen Haupt- und Nebensatz?',
@@ -468,7 +508,7 @@
   B.r = (form, idx, mode) => {
     const p = parse(redeText(form, num(idx, D[REDELISTE[form]])));
     const m = REDEMODUS[mode] || REDEMODUS.x;
-    const t = setzen(p, { k: 'rede-' + form, nimm: m.nimm, pal: m.pal, offen: 'alle', max: 3, q: m === REDEMODUS.x && REDEMODUS[mode] === undefined ? 'Hier stimmen nicht alle Zeichen. Verbessere den Satz.' : m.q, tip: mode === 'x' || /^f/.test(mode) ? TIP.r : TIP[form] || TIP.e, sol: REDEWEG[form] });
+    const t = setzen(p, { k: 'rede-' + form, nimm: m.nimm, pal: m.pal, offen: 'alle', max: 3, q: (m === REDEMODUS.x && REDEMODUS[mode] === undefined ? 'Hier stimmen nicht alle Zeichen. ' + (form === 'z' ? 'Verbessere sie.' : 'Verbessere den Satz.') : m.q) + (form === 'z' ? ' Beide Sätze werden gesprochen.' : ''), tip: mode === 'x' || /^f/.test(mode) ? TIP.r : TIP[form] || TIP.e, sol: REDEWEG[form] });
     return mitFehler(t, mode);
   };
   /* --- Frage und Antwort  d:Eintrag:v|h:v|h:[f…] --- */
@@ -597,6 +637,7 @@
     const mit = satzMit(words, [2], '.'), ohne = satzMit(words, [], '.');
     const der = (/^Meine /.test(rel) ? 'die ' : 'der ') + rel.split(' ')[1];
     const sinn = { '': `Es sind zwei Personen, denn ${der} heißt ${nm}.`, 2: `Es sind drei Personen, denn ${nm} ist nicht ${der}, sondern noch jemand.` };
+    sinn['2,3'] = 'Es sind zwei Personen, denn der Name steht als Zusatz zwischen zwei Kommas.' + (ziel === '2' ? ' Nötig sind diese Kommas hier nicht.' : '');
     const tip = 'Zähle die Personen. Ein Komma trennt zwei Glieder einer Aufzählung, also zwei verschiedene Personen.';
     if (art === 's') return sinnSetzen(words, '.', ziel === '3' ? [2] : [], sinn, `Es sollen ${ziel === '3' ? 'drei' : 'zwei'} Personen sein. Setze ein Komma nur, wenn eins nötig ist.`, tip, 'sinn-personen');
     return sinnWahl([{ v: '2', text: 'zwei Personen', why: 'Das Komma trennt zwei verschiedene Personen. ' + sinn[2] }, { v: '3', text: 'drei Personen', why: 'Ohne Komma gehört der Name zur Person davor. ' + sinn[''] }], ziel, `Wie viele Personen sind es?\n${ziel === '3' ? mit : ohne}`, tip, sinn[ziel === '3' ? 2 : ''], 'sinn-personen-wahl');
@@ -741,8 +782,8 @@
         example: ['Kim fragt: „Wer kommt mit?“', '„Ich komme mit“, sagt Ari.', '„Morgen“, sagt Ari, „komme ich mit.“'] } },
     { id: ID + '-aufzaehlung', title: 'Komma bei Aufzählung', icon: '🧺', gen: gen('aufzaehlung'), minVariety: 20,
       levels: ['drei Wörter: ein Komma', 'vier Glieder: zwei Kommas', 'Wortgruppen mit drei bis fünf Gliedern', 'mit oder ohne Komma: und, oder, sowie, sowohl – als auch, weder – noch', 'Reihen von Tätigkeiten', 'Gegensatz mit aber, sondern, doch, jedoch', 'mehrere Aufzählungen in einem Satz, Adjektivreihen', 'falsche Kommas verbessern'],
-      card: { title: 'Komma bei Aufzählung', text: ['Zwischen den Gliedern einer Aufzählung steht ein Komma. Vor „und“, „oder“ und „sowie“ steht keins.', 'Vor aber, sondern, doch und jedoch steht ein Komma, weil ein Gegensatz folgt.'],
-        example: ['Wir sehen Enten, Schwäne und Gänse.', 'Der See ist klein, aber tief.'] } },
+      card: { title: 'Komma bei Aufzählung', text: ['Zwischen den Gliedern einer Aufzählung steht ein Komma. Vor „und“, „oder“ und „sowie“ steht keins.', 'Vor dem Teil mit aber, sondern, doch oder jedoch steht ein Komma, weil ein Gegensatz folgt.'],
+        example: ['Wir sehen Enten, Schwäne und Gänse.', 'Der See ist klein, aber tief.', 'Der See ist klein, bleibt aber kalt.'] } },
     { id: ID + '-nebensatz', title: 'Komma beim Nebensatz', icon: '🚧', gen: gen('nebensatz'), minVariety: 20,
       levels: ['Nebensatz hinten, das Einleitewort ist genannt', 'Nebensatz hinten, auch mit dass und ob', 'Nebensatz vorn', 'Nebensatz oder nur ein langes Satzglied?', 'Nebensatz in der Mitte: zwei Kommas', 'zwei Nebensätze mit „und“, Sätze ohne Komma', 'zwei Nebensätze in einem Satz', 'falsche Kommas verbessern'],
       card: { title: 'Komma zwischen Haupt- und Nebensatz', text: ['Ein Nebensatz beginnt meist mit einer Subjunktion (weil, wenn, obwohl, dass, als …), und sein konjugiertes Verb steht am Ende. Ein Komma trennt ihn vom Hauptsatz.',

@@ -68,6 +68,8 @@
   const CAL = /(abend|morgen|mittag|nacht|mitternacht|tag|woche|wochen|wochenende|monaten|jahr|jahre|jahren|frühjahr|jahrhunderten|jahrzehnten|frühling|sommer|spätsommer|herbst|winter|januar|februar|märz|april|mai|juni|juli|august|september|oktober|november|dezember|uhr|minute|minuten|sekunden|stunde|stunden|ostern|zeit|mittelalter|sonnenaufgang|sonnenuntergang|dämmerung|morgendämmerung|tagesanbruch|monatsende|ende|anfang|augenblick)$/i;
   const GENIT = /^(der|einer|meiner|deiner|seiner|ihrer|unserer|eurer|dieser|aller|keiner) /; // Dativ weiblich = Genitiv
   const DAUER = /^nach .*(sekunden?|minuten?|stunden?|tagen?|wochen?|monate?n?|jahre?n?|zeit|weile|reise|suche)$/i; // „nach wenigen Minuten auf dem Sofa“
+  /** Ereignisse, Wetter, Geräusche, Fahrten: Hier kann eine Zeitangabe zum Nomen gehören („das Konzert am Abend“, „der letzte Bus um 21 Uhr“) */
+  const ZEITNOMEN = /(^| )(Schnee|Wolkenbruch|Frost|Trockenheit|Wind|Brise|Hochwasser|Erdbeben|Donner|Nebel|Dunkelheit|Eis|Duft|Geruch|Klopfen|Summen|Musik|Geräusch|Lachen|Husten|Gähnen|Rufen|Klingeln|Singen|Üben|Wettrennen|Glocken|Kirchenglocken|Schulfest|Flohmarkt|Konzert|Vorstellung|Ausstellung|Film|Führung|Rundgang|Unterricht|Spiel|Experiment|Zufall|Nachtzug|Zug|U-Bahn|Bus|Straßenbahn|Schiff|Flugzeug)( |$)/;
   /** Könnte b als Beifügung zu a gelesen werden, wenn b direkt dahinter steht? Dann ist die Zerlegung nicht eindeutig. */
   function haengt(a, b) {
     const ra = role(a.r), rb = role(b.r);
@@ -77,7 +79,7 @@
     if (GENIT.test(b.text)) return true;
     if (rb === 'L' && ra === 'T' && DAUER.test(a.text)) return true;
     if (rb === 'L' && b.r !== 'Lw') return ra === 'S' || ra === 'D' || ra === 'A' || ra === 'K' || (ra === 'T' && !CAL.test(last(a.text)));
-    if (rb === 'T' && PREP.test(b.text)) return ra === 'A' || ra === 'D' || ra === 'K';
+    if (rb === 'T' && PREP.test(b.text)) return ra === 'A' || ra === 'D' || ra === 'K' || (ra === 'S' && ZEITNOMEN.test(a.text) && !/^seit /.test(b.text)); // „der erste Schnee im Oktober“, „die laute Musik in der Nacht“
     if (rb === 'M' && /^(mit|ohne|in|auf) /.test(b.text)) return ra !== 'T';
     return false;
   }
@@ -216,7 +218,7 @@
   function tippAufgabe(z, ziel, o = {}) {
     if (!z) return null;
     const form = o.form || 'aussage';
-    const order = form === 'frage' ? alsFrage(z.order) : z.order;
+    const order = form === 'frage' ? alsFrage(z.parts) : z.order; // Frage immer aus der Grundordnung, nicht aus dem umgestellten Satz
     const { units, glieder } = zerlegt(order);
     const x = glieder.filter((y) => role(y.r) === ziel);
     if (!x.length || (ziel !== 'P' && x.length > 1)) return null;
@@ -605,12 +607,24 @@
     return H[v][art];
   }
   const SA_POOL = (f) => ['a', 'b', 'c', 'd', 'm', 'k', 'u'].includes(f.g) && f.n >= 3;
+  /** er-Formen auf -t, die nicht zugleich Befehlsform für mehrere sind (ihr helft, lauft …) */
+  const NUR_ER = /^(hat|ist|hilft|fällt|gefällt|läuft|hält|fährt|schläft|spricht|gibt|liest|trägt|wächst|lädt|wirft|bricht|verrät|befiehlt|trifft|wäscht|fängt|misst|nimmt|isst|sieht|lässt|vergisst|schmilzt)$/;
+  /** Ließe sich die Frage ohne Schlusszeichen auch als Aufforderung lesen? „Schließt das Freibad am Montag“, „Rollt eine Melone auf die Straße“, „Bauen wir einen Staudamm“ */
+  function auchBefehl(parts) {
+    const v = parts.find((p) => p.r === 'P').text, s = parts.find((p) => p.r === 'S').text;
+    if (s === 'wir' || (s === 'sie' && /en$/.test(v))) return true;
+    if (!/t$/.test(v) || NUR_ER.test(v) || parts.some((p) => p.r === 'A')) return false; // zwei Akkusativobjekte gibt es nicht
+    return !(/^(der |er$|ich$)/.test(s) || /^(ein|mein|dein|sein|unser|euer|kein) [a-zäöüß]+er /.test(s)); // eindeutig Nominativ
+  }
+  S.auchBefehl = auchBefehl;
+  const grund = (f, s) => f.items.map((x) => ({ r: x.r, text: x.r === 'S' ? s : x.alts[0] }));
   /** ein Satz ohne Schlusszeichen der Art a, e, w, b, r → { id, text, art } */
   function satzVon(R, fix, art) {
     if (art === 'a' || art === 'e') {
       // Aussagen mit „du“ oder „ihr“ könnten auch Fragen sein (Du kommst morgen?); „Schreibt Lena eine Karte“ könnte auch eine
       // Aufforderung sein (an Lena), deshalb Entscheidungsfragen nur ohne Eigennamen als Subjekt
-      const z = ziehe(R, fix, { key: 'sa', pred: SA_POOL, order: (o) => { const s = o.find((p) => p.r === 'S').text; return !['du', 'ihr'].includes(s) && !(art === 'e' && upper(s)); } });
+      const gut = (s, parts) => !['du', 'ihr'].includes(s) && !(art === 'e' && (upper(s) || auchBefehl(parts)));
+      const z = ziehe(R, fix, { key: 'sa' + art, pred: (f) => SA_POOL(f) && f.items.find((x) => x.r === 'S').alts.some((s) => gut(s, grund(f, s))), order: (o) => gut(o.find((p) => p.r === 'S').text, o) });
       if (!z) return null;
       return { id: z.fr.id, art, text: cap(text(art === 'e' ? alsFrage(z.parts) : z.order)) };
     }
@@ -689,7 +703,7 @@
       left: [{ v: 'form', text: 'Der Form nach ist der Satz …' }, { v: 'wille', text: 'Die Person will …' }],
       right: formen.map((v) => ({ v, text: 'ein' + (v === 'a' ? ' ' : 'e ') + ART[v].text })).concat([{ v: 'b', text: 'jemanden auffordern' }, { v: 'i', text: 'etwas erfahren' }]),
       a: { form: e[1], wille: e[2] }, why, reuse: false,
-      tip: 'Form und Absicht können verschieden sein: „Kannst du mir helfen?“ ist als Frage gebaut, aber als Bitte gemeint.',
+      tip: 'Bestimme zuerst nur den Bau: Womit beginnt der Satz, und wo steht die gebeugte Verbform? Überlege dann, was die Person erreichen will: eine Auskunft, oder dass jemand etwas tut oder lässt? Beides muss nicht zusammenpassen.',
       sol: `${ART[e[1]].merk} ${e[2] === 'b' ? 'Gemeint ist aber eine Aufforderung: Jemand soll etwas tun oder lassen.' : 'Die Person möchte damit etwas erfahren.'}` };
   }
 
@@ -969,7 +983,7 @@
       tipp('s4', g('u'), 'S'),
       tipp('s5', g('f'), 'S'),
       tipp('s6', (f) => ['a', 'b', 'c', 'd', 'm', 'k', 'u'].includes(f.g) && (has(f, 'A') || has(f, 'D')), 'S', { front: obj }),
-      oder(0.6, tipp('s7', g('i'), 'S'), tipp('s7f', (f) => ['a', 'b', 'c', 'd', 'm'].includes(f.g) && f.n >= 4, 'S', { form: 'frage', order: (o) => frageKlar(o) })),
+      oder(0.6, tipp('s7', g('i'), 'S'), tipp('s7f', (f) => ['a', 'b', 'c', 'd', 'm'].includes(f.g) && f.n >= 4, 'S', { form: 'frage', order: (o) => isS(o[0]) && frageKlar(o) })),
       oder(0.7, tipp('s8', (f) => f.g === 'f' && f.n >= 4, 'S', { front: notS }), tipp('s8i', (f) => f.g === 'i' && f.items.some((x) => x.r === 'S' && x.alts.some((y) => words(y).length > 3)), 'S', { order: (o) => words(o.find(isS).text).length > 3 })),
     ],
     objekt: [

@@ -137,6 +137,7 @@ function nachpruefen(env, t) {
     return eq(g.options.filter((o) => o === f), [f]) && [].concat(g.a)[0] === f && !g.options.some((o) => o !== f && [].concat(g.a).includes(o)) ? null : `eigene Form ${f}, Wahl ${g.options}`;
   }
   if (k === 'paradigma') {
+    if (/Hier sind/.test(t.tip) !== /im Plural/.test(t.q)) return 'Tipp: Hier ist / Hier sind';
     const [, art, adjf, nom] = /„(\S+) (\S+) (\S+)“/.exec(t.q), pl = /im Plural/.test(t.q), n = D.nomen.find((x) => (pl ? x.pl : x.nom) === nom && (pl || X.ART[x.g].Nominativ === art)), adj = n.adj.find((a) => adjf.startsWith(X.stamm(a)));
     for (let i = 0; i < 4; i++) { const ok = X.gruppe(n.nom, n.g, n.pl, { k: KASUS[i], plural: pl, adj }), da = t.bank.filter((b) => ok.includes(b)); if (!eq(da, [t.gaps[i].a])) return `${KASUS[i]}: eigene Formen ${ok}, im Wortspeicher ${da}`; }
     return null;
@@ -184,6 +185,8 @@ function nachpruefen(env, t) {
     const f1 = H.z(e.v1, 'Plusquamperfekt', e.p1), f2 = H.z(e.v2, 'Präteritum', e.p2);
     const s = t.text.replace('[[0]]', t.gaps[0].a), soll = `Nachdem ${e.s1} ${e.r1} ${f1.ende} ${f1.fin}, ${f2.fin} ${[e.s2, e.r2, f2.ende].filter(Boolean).join(' ')}.`;
     if (s !== soll) return `eigener Satz „${soll}“`;
+    // „sie“ ist Singular und Plural: Keine falsche Antwort darf zu einer der beiden Personen passen
+    if (hs) { const auch = t.gaps[0].options.find((o) => o !== t.gaps[0].a && subjPersonen(e.s2).some((p) => H.z(e.v2, 'Präteritum', p).fin === o)); if (auch) return `„${auch} ${e.s2}“ wäre auch richtig`; }
     return eq(t.gaps[0].options.filter((o) => o === (hs ? f2.fin : `${f1.ende} ${f1.fin}`)), [t.gaps[0].a]) ? null : 'Wahl nicht eindeutig';
   }
   if (k === 'bestimmung') {
@@ -194,6 +197,9 @@ function nachpruefen(env, t) {
     const m = /\n(\d)\. Person (\S+) (.+) von „([^“]+)“/.exec(t.q), p = Number(m[1]) + (m[2] === 'Plural' ? 3 : 0), f = H.form(m[4], m[3], p);
     const stark = m[3] === 'Präteritum' && p === 2 && H.verb(m[4]).typ === 'stark', formen = [f].concat((stark && X.kurzDu(f)) || []); // du fandest und du fandst
     if (/erfekt/.test(m[3]) && X.HABEN_SEIN.has(m[4])) return 'Hilfsverb nicht eindeutig: ' + m[4];
+    const nur = (g) => G.check(t, [g]).ok, dritte = p === 3 ? ['er', 'sie', 'es', 'er/sie/es', 'er, sie, es', 'er / sie / es', 'er sie es'] : [['ich', 'du', '', 'wir', 'ihr', 'sie'][p - 1]];
+    const nein = dritte.find((x) => !formen.every((y) => nur(`${x} ${y}`))) || (['ich', 'du', 'wir', 'ihr'].find((x) => !dritte.includes(x) && nur(`${x} ${f}`)));
+    if (nein) return `Pronomen „${nein}“ falsch bewertet`;
     return t.gaps[0].a.every((x) => formen.some((y) => x === y || x.endsWith(' ' + y))) && formen.every((y) => t.gaps[0].a.includes(y)) ? null : `eigene Formen ${formen}, angenommen ${t.gaps[0].a}`;
   }
   /* ---- Bindewörter ---- */
@@ -230,22 +236,25 @@ function nachpruefen(env, t) {
   if (k === 'suffix-adjektiv' || k === 'suffix-nomen') return t.slots[0].opts.filter((o) => G.check(t, [o]).ok).length === 1 ? null : 'nicht genau eine Lösung';
   if (k === 'ableitung') { const bad = t.worte.find((w) => { const teile = env.stuecke.has(w.text); return (t.a[w.v] === 'Zusammensetzung') !== teile; }); return bad ? `„${bad.text}“ anders eingeordnet` : null; }
   if (k === 'antonym' || k === 'synonym') { const wort = /„([^“]+)“\?$/.exec(t.q)[1]; const e = D.sinn.find((x) => x.wort === wort); return genau(t, (o) => o === (k === 'antonym' ? e.ant : e.syn)); }
-  if (k === 'wortfeld') { const titel = /„([^“]+)“/.exec(t.q)[1], f = D.felder.find((x) => x.titel === titel); const r = t.tokens.map((x, i) => (f.ja.includes(x.w) ? String(i) : null)).filter((x) => x !== null); return eq(r, t.a) ? null : 'andere Lösung'; }
+  if (k === 'wortfeld') { const titel = /„([^“]+)“/.exec(t.q)[1], f = D.felder.find((x) => x.titel === titel); const zw = t.tokens.find((x) => !f.ja.includes(x.w) && (X.ZWEITFELD[x.w] || []).includes(titel)); if (zw) return `„${zw.w}“ passt auch zu „${titel}“`; const r = t.tokens.map((x, i) => (f.ja.includes(x.w) ? String(i) : null)).filter((x) => x !== null); return eq(r, t.a) ? null : 'andere Lösung'; }
+  if (k === 'homonym-satz') { const w = /„([^“]+)“/.exec(t.q)[1], e = D.homonyme.find((x) => x.wort === w), x = optionen(t).find((o) => !e.b.includes(o.text) && (o.text.toLocaleLowerCase('de').includes(w.toLocaleLowerCase('de')) || (X.TEILMENGE[o.text] && X.TEILMENGE[o.text].has(w)))); if (x) return `„${x.text}“ passt auch zu „${w}“`; }
   if (k === 'homonym-satz') return /\[[^\]]+\]/.test(t.satz) && t.satz.match(/\[/g).length === 1 ? null : 'Wort im Satz nicht markiert';
   if (k === 'im-satz') return /\[[a-zäöüßA-ZÄÖÜ]+\]/.test(t.satz) && !/[A-ZÄÖÜ]{2}/.test(t.satz) ? null : 'Wort im Satz nicht markiert';
   // Datenaufgaben: aus dem gezeigten Text zurück zum Datensatz, dann gegen dessen Lösung (ob der Datensatz stimmt, prüft nur das Lesen)
   const anfuehrung = (/„([^“]+)“/.exec(t.q) || [])[1], luecke = (soll) => (t.gaps.length === soll.length && soll.every((a, n) => eq([].concat(t.gaps[n].a), [].concat(a))) ? null : `erwartet ${JSON.stringify(soll)}`);
-  if (k === 'homonym' || k === 'homonym-tippen') { const e = D.homonyme.filter((x) => x.b.every((b) => t.q.includes('. ' + b))); return e.length !== 1 ? 'Homonym nicht eindeutig' : k === 'homonym' ? genau(t, (o) => o === e[0].wort) : luecke([e[0].wort]); }
+  // genau diese Wörter, allein oder mit ihrem richtigen Artikel; der falsche Artikel wird abgelehnt
+  const mitArtikel = (w) => { const soll = w.concat(...w.map((x) => X.artikel(x).map((y) => `${y} ${x}`))), ist = uniq([].concat(t.gaps[0].a).map(X.lowf).map((x) => x.replace(/ (.)/, (m, c) => ' ' + c.toLocaleUpperCase('de')))).map((x) => (/ /.test(x) ? x : cap(x))); const falsch = w.find((x) => ['der', 'die', 'das'].some((y) => G.check(t, [`${y} ${x}`]).ok !== X.artikel(x).includes(y))); return eq(ist.sort(), uniq(soll).sort()) && !falsch ? null : `erwartet ${soll}, angenommen ${ist}`; };
+  if (k === 'homonym' || k === 'homonym-tippen') { const e = D.homonyme.filter((x) => x.b.every((b) => t.q.includes('. ' + b))); if (e.length !== 1) return 'Homonym nicht eindeutig'; if (e[0].b.some((b) => t.sol.includes(b + ' und '))) return 'Lösungstext: Bedeutungen mit „und“ verbunden, Komma fehlt'; return k === 'homonym' ? genau(t, (o) => o === e[0].wort) : mitArtikel([e[0].wort]); }
   if (k === 'gruppen') { const e = D.gruppen.find((x) => x.text === anfuehrung); return e ? genau(t, (o) => o === e.a) : 'Wortgruppe unbekannt'; }
   if (k === 'praefix') { const e = D.praefixe.find((x) => x.text === t.satz); return e ? genau(t, (o) => o === e.a + '-') : 'Satz unbekannt'; }
   if (k === 'reihenfolge') { const e = D.reihenfolge.find((x) => t.q === `Wie heißt ${x.text}?`); return e ? genau(t, (o) => o === e.a) : 'Umschreibung unbekannt'; }
   if (k === 'ablaut') { const e = D.ablaut.find((x) => x.text === t.text.replace('[[0]]', '___')); return e && e.verb === anfuehrung ? luecke([e.a]) : 'Satz und Verb passen nicht zusammen'; }
-  if (k === 'suffix-nomen-tippen') { const e = D.suffixNomen.filter((x) => x.von === anfuehrung); const auch = { irren: ['Irrung', 'Irrnis'], hindern: ['Hinderung'], faul: ['Fäulnis'], gesund: ['Gesundung'], sauber: ['Säuberung'], krank: ['Erkrankung'], bereit: ['Bereitung'] }[anfuehrung]; return e.length ? luecke([e.map((x) => x.stamm + x.suf).concat(auch || [])]) : 'Wort unbekannt'; }
+  if (k === 'suffix-nomen-tippen') { const e = D.suffixNomen.filter((x) => x.von === anfuehrung); const auch = { irren: ['Irrung', 'Irrnis'], hindern: ['Hinderung'], faul: ['Fäulnis'], gesund: ['Gesundung'], sauber: ['Säuberung'], krank: ['Erkrankung'], bereit: ['Bereitung'] }[anfuehrung]; return e.length ? mitArtikel(e.map((x) => x.stamm + x.suf).concat(auch || [])) : 'Wort unbekannt'; }
   if (k === 'paare') { const bad = t.worte.find((w) => { const [x, y] = w.text.split(' – '), e = D.sinn.find((z) => z.wort === x); return !e || t.a[w.v] !== (y === e.syn ? 'Synonyme' : y === e.ant ? 'Antonyme' : ''); }); return bad ? `„${bad.text}“ falsch eingeordnet` : null; }
   if (k === 'beides') { const w = t.text.split('\n').filter((_, n) => n % 2 === 0).map((x) => D.sinn.find((z) => z.wort === x)); return w.some((x) => !x) ? 'Wort unbekannt' : luecke([].concat(...w.map((x) => [x.syn, x.ant]))); }
   return 'Aufgabenart ohne Nachprüfung: ' + k + satzOhne('', '');
 }
-function subjPersonen(s) { const x = X.lowf(s); if (PERSON[x]) return PERSON[x]; return / und /.test(s) || /^(die|meine) (Zwillinge|Eltern|Piraten|Kinder|Freunde|Hunde|Katzen|Vögel|Züge|Blumen|Boote|Glocken)$/i.test(s) ? [6] : [3]; }
+function subjPersonen(s) { const x = X.lowf(s); if (PERSON[x]) return PERSON[x]; return / und /.test(s) || /^alle$|^(die|meine) (Fahrgäste|Zwillinge|Eltern|Piraten|Kinder|Freunde|Hunde|Katzen|Vögel|Züge|Blumen|Boote|Glocken)$/i.test(s) ? [6] : [3]; }
 /** Präposition, Konjunktion oder Subjunktion? Entscheidet nur nach Wortliste und Satzbau. */
 function artImSatz(tok, i) {
   const w = X.lowf(tok[i].w), m = X.moeglich(w).filter((c) => /[FKS]/.test(c));
@@ -272,13 +281,27 @@ function fehler(t) {
   return out;
 }
 const UNSAUBER = /undefined|null|NaN|\[object|\s{2}|„“|\.\.|\s[.,!?]|…\w/;
-function erklaerungen(G, t) {
+/** Behauptungen in den Erklärungen nachrechnen: Possessivpronomen „ihr Bruder“, Genitiv statt Plural, richtige Endung mit falschem Hinweis */
+function behauptung(D, t, g, e) {
+  if (/^satz-/.test(t.k) && /^„ihr“/.test(e)) {
+    const i = [].concat(g).map(Number).find((x) => !t.a.includes(String(x)) && X.lowf(t.tokens[x].w) === 'ihr'), n = t.tokens[i + 1];
+    if (n && /Personal/.test(e) === /^[A-ZÄÖÜ]/.test(n.w)) return 'Art des Pronomens „ihr“ falsch';
+  }
+  if (/^bauen-/.test(t.k) && /nur einer oder eine gemeint/.test(e)) {
+    const w = g[g.length - 1], nenn = /„([^“]+)“/.exec(t.q)[1].split(' ').pop(), n = D.nomen.find((x) => x.nom === nenn);
+    if ([n.nom, n.dat, n.akk].concat(n.gen).includes(w)) return `„${w}“ ist Singular`;
+  }
+  return null;
+}
+function erklaerungen(D, G, t) {
   let n = 0;
   for (const g of fehler(t)) {
     const r = G.check(t, g);
     if (r.ok) continue;
     const e = G.explain(t, r, g); n++;
     if (typeof e !== 'string' || e.length < 12 || e.length > 420 || UNSAUBER.test(e) || !/^[A-ZÄÖÜ„(-]/.test(e)) return { n, bad: `Erklärung zu ${JSON.stringify(g)}: ${JSON.stringify(e)}` };
+    const b = behauptung(D, t, g, e);
+    if (b) return { n, bad: `${b}: ${JSON.stringify(g)} ${JSON.stringify(e)}` };
   }
   if (!n) return { n, bad: 'kein Fehler nachstellbar' };
   for (const f of ['q', 'tip', 'sol', 'satz', 'text']) if (typeof t[f] === 'string' && UNSAUBER.test(t[f])) return { n, bad: `Text ${f}: ${t[f]}` };
@@ -305,6 +328,7 @@ function daten(env) {
   D.vergleiche.forEach((v) => { if (!D.steigern.some((s) => s.pos === v.adj)) bad.push('Vergleich ohne Adjektiv: ' + v.id); });
   D.rahmen.concat(D.rahmenPraep).forEach((r) => { const v = verlangt(r.text.replace(/\{([^/}]+)\/[^}]+\}/, '$1')); if (v !== r.k) bad.push(`Satzrahmen „${r.text}“: ${r.k}, eigene Liste ${v}`); });
   env.W.verbRahmen.concat(D.nachdem.map((e) => ({ v: env.H.verb(e.v1) })), D.nachdem.map((e) => ({ v: env.H.verb(e.v2), nurPt: true }))).forEach((r) => { if (r.nurPt) return; if ((r.v.aux === 's') !== X.mitSein(r.v.inf) || r.v.aux === 'b') bad.push(`Hilfsverb von ${r.v.inf}: ${r.v.aux}`); });
+  env.W.verbRahmen.forEach((r) => { if (r.v.pre === 'hin' && /^(auf|in) (den|die|das)( |$)|^ins( |$)/.test(r.f.rest)) bad.push(`„${r.f.rest} ${r.v.inf}“: Richtung und „hin“ doppelt`); });
   D.verben.forEach((v) => [1, 2, 3, 4, 5, 6].forEach((p) => ['pr', 'pt'].forEach((z) => { const f = X.zeit(v.inf, z === 'pr' ? 'Präsens' : 'Präteritum', p, v).fin; if (v[z][p - 1] !== f && v[z][p - 1] !== null) bad.push(`${v.inf} ${z} ${p}: ${v[z][p - 1]}, Regel ${f}`); })));
   D.familien.forEach((f) => { if (f.nein.some((x) => f.ja.includes(x))) bad.push(`Familie ${f.stamm}: Wort auf beiden Seiten`); D.familien.forEach((g) => { if (g !== f) { const x = g.ja.find((y) => f.ja.includes(y) || y.toLocaleLowerCase('de').includes(f.stamm)); if (x) bad.push(`Familie ${f.stamm}: „${x}“ steht auch bei ${g.stamm}`); } }); });
   D.felder.forEach((f) => D.felder.forEach((g) => { if (f !== g) { const x = f.ja.find((y) => g.ja.includes(y)); if (x) bad.push(`Wortfeld ${f.titel}/${g.titel}: ${x}`); } }));
@@ -338,7 +362,7 @@ module.exports = function props(n) {
       if (!t) { nulls++; continue; }
       count++; kinds[t.k] = (kinds[t.k] || 0) + 1;
       let e; try { e = nachpruefen(env, t); } catch (x) { e = 'Nachprüfung bricht ab: ' + x.message; }
-      const f = erklaerungen(G, t); nf += f.n;
+      const f = erklaerungen(env.D, G, t); nf += f.n;
       [e, f.bad].forEach((x) => { if (x && !sig.has(t.k + x)) { sig.add(t.k + x); bad.push(`${wo} ${t.k}: ${x}`); } });
     }
   });

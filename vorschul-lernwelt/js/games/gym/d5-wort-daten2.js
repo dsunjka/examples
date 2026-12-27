@@ -548,8 +548,8 @@
   D.ablaut = cells(`
     Mit einem weiten ___ überquerte das Reh den Bach. | springen | Sprung
     Der ___ nach New York dauert acht Stunden. | fliegen | Flug, Hinflug, Rückflug
-    Omas ___ kann ich kaum lesen, so klein sind die Buchstaben. | schreiben | Schrift, Handschrift
-    Die ___ mit der Achterbahn hat mir gefallen. | fahren | Fahrt
+    Oma hat eine schöne ___. | schreiben | Schrift, Handschrift
+    Die ___ mit der Achterbahn hat mir gefallen. | fahren | Fahrt, Rundfahrt, Abfahrt
     Mit einem einzigen ___ traf sie die Dose. | werfen | Wurf
     Der ___ einer Schlange kann gefährlich sein. | beißen | Biss
     Der ___ in den Daumen musste genäht werden. | schneiden | Schnitt
@@ -721,6 +721,14 @@
     das GEKOCHTE Ei | das rohe Ei | das kalte Ei, das wilde Ei, das trockene Ei
   `).map((c) => ({ id: c[0], text: c[0], a: c[1], no: c[2].split(',').map((x) => x.trim()) }));
 
+  /** Artikel der Homonyme, wenn nicht nur „der“ (für die Eingabe mit Artikel) */
+  const HOMART = {};
+  words('Bank Birne Maus Mutter Note Schale Linse Decke Fliege Karte Krone Scheibe Schlange Tafel Bremse Kapelle Nadel Zelle').forEach((w) => { HOMART[w] = ['die']; });
+  words('Schloss Blatt Tor Pflaster Gericht Horn').forEach((w) => { HOMART[w] = ['das']; });
+  words('Kiefer Leiter').forEach((w) => { HOMART[w] = ['der', 'die']; });
+  words('Tau Pony Schild').forEach((w) => { HOMART[w] = ['der', 'das']; });
+  /** Einträge, deren Bedeutungen sich überschneiden: nie als falsche Antwort beieinander (eine Nadel ist auch „Teil einer Pflanze“, eine Bremse auch „Insekt“) */
+  const HOMNAH = { Blatt: 'Nadel, Krone, Schale, Zelle, Stock, Linse, Birne, Karte, Strauß, Pass, Kiefer', Bremse: 'Fliege', Nagel: 'Nadel', Scheibe: 'Linse', Boxer: 'Rock, Läufer', Tafel: 'Schild', Karte: 'Schild, Pass', Birne: 'Linse', Kiefer: 'Krone', Flügel: 'Horn' };
   /** Homonyme: Wort | Bedeutung 1 | Bedeutung 2 | Satz zu 1 | Satz zu 2 */
   D.homonyme = cells(`
     Bank | Sitzgelegenheit im Park | Ort, an dem man Geld abhebt | Auf der Bank saßen zwei alte Männer und fütterten Tauben. | Die Bank schließt um vier Uhr, dann bleibt nur der Automat.
@@ -770,11 +778,11 @@
     Gang | schmaler Flur | Stufe beim Fahrrad | Am Ende des Ganges ist das Lehrerzimmer. | Am Berg schalte ich in einen kleinen Gang.
     Nadel | spitzes Werkzeug zum Nähen | Blatt eines Tannenbaums | Fädle den Faden in die Nadel ein. | Vom Weihnachtsbaum ist schon jede Nadel abgefallen.
     Zelle | Raum im Gefängnis | kleinster Baustein von Lebewesen | Der Dieb sitzt in seiner Zelle und wartet auf Besuch. | Unter dem Mikroskop erkennt man jede Zelle der Zwiebelhaut.
-    Satz | Wörter bis zum Punkt | weiter Sprung | Dieser Satz endet mit einem Fragezeichen. | Mit einem großen Satz sprang die Katze auf die Mauer.
+    Satz | Wörter bis zum Punkt | weiter Sprung | Der letzte Satz der Geschichte ist sehr lang. | Mit einem großen Satz sprang die Katze auf die Mauer.
     Star | Singvogel | sehr berühmte Person | Im Nistkasten brütet ein Star. | Der Star gab nach dem Konzert Autogramme.
-  `).map((c) => ({ id: c[0], wort: c[0], b: [c[1], c[2]], s: [c[3], c[4]] }));
+  `).map((c) => ({ id: c[0], wort: c[0], b: [c[1], c[2]], s: [c[3], c[4]], art: HOMART[c[0]] || ['der'], nah: words(HOMNAH[c[0]] || '') }));
 
-  /** Wortfelder: Titel | Wortart | Wörter | Felder, mit denen es Überschneidungen gibt */
+  /** Wortfelder: Titel | Wortart | Wörter | Felder, mit denen es Überschneidungen gibt (pfeffern: werfen oder würzen; schmieren: schreiben oder Brote schmieren) */
   D.felder = cells(`
     gehen | V | schlendern, rennen, schleichen, humpeln, spazieren, marschieren, trippeln, stolzieren, bummeln |
     sprechen | V | flüstern, murmeln, plaudern, stottern, tuscheln, erwidern, behaupten, berichten, brüllen | weinen, lachen
@@ -798,8 +806,8 @@
     kalt | A | eisig, frostig, kühl, frisch, winterlich, eiskalt |
     schlafen | V | schlummern, dösen, einnicken, pennen, schnarchen |
     schneiden | V | hacken, sägen, schnippeln, raspeln, hobeln, zerteilen | kochen
-    werfen | V | schleudern, schmeißen, pfeffern, katapultieren, schnippen |
-    schreiben | V | kritzeln, notieren, tippen, verfassen, unterzeichnen, schmieren |
+    werfen | V | schleudern, schmeißen, pfeffern, katapultieren, schnippen | kochen, essen, schneiden
+    schreiben | V | kritzeln, notieren, tippen, verfassen, unterzeichnen, schmieren | sprechen, essen, kochen
     kochen | V | braten, dünsten, grillen, backen, sieden, schmoren, rösten | essen, schneiden
     Fahrzeuge | N | Lastwagen, Traktor, Motorrad, Bus, Fahrrad, Straßenbahn, Kutsche, Roller |
     Möbel | N | Tisch, Stuhl, Schrank, Kommode, Regal, Sofa, Sessel, Hocker |

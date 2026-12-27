@@ -55,14 +55,26 @@
   const PRON = [
     [/^(mein|dein|sein|unser|euer|eur|ihre)/, 'Possessivpronomen'], [/^(dies|jen)/, 'Demonstrativpronomen'], [/^(jemand|niemand|man|nichts|jede)/, 'Indefinitpronomen'], [/^(wer|wem|wen)$/, 'Fragepronomen'], [/^sich$/, 'Reflexivpronomen'],
   ];
-  const pronArt = (w) => { const p = PRON.find((x) => x[0].test(low(w))); return p ? p[1] : 'Personalpronomen'; };
+  /** Reflexiv, wenn das Subjekt desselben Teilsatzes dieselbe Person ist: Wir treffen uns, ich wasche mich */
+  const RUECK = { mich: 'ich', mir: 'ich', dich: 'du', dir: 'du', uns: 'wir', euch: 'ihr' };
+  /** tok, i: Satz und Stelle des Wortes; nur so lässt sich „ihr Bruder“ (Possessivpronomen) von „ihr könnt“, „es ihr“ unterscheiden */
+  const pronArt = (w, tok, i) => {
+    const p = PRON.find((x) => x[0].test(low(w)));
+    if (p) return p[1];
+    if (low(w) === 'ihr' && tok && !tok[i].p && tok[i + 1] && /[NA]/.test(tok[i + 1].c)) return 'Possessivpronomen';
+    if (RUECK[low(w)] && tok) { let j = i - 1; while (j >= 0 && !tok[j].p) { if (low(tok[j].w) === RUECK[low(w)]) return 'Reflexivpronomen'; j--; } }
+    return 'Personalpronomen';
+  };
+  W.pronArt = pronArt;
+  /** „es“ ohne Bedeutung: es regnet, es schneit, es gibt */
+  const LEER_ES = /^(regnet|geregnet|schneit|geschneit|donnert|blitzt|gibt|gab)$/;
   const PLUSART = /^(im|am|zum|zur|beim|vom|ins|ans)$/i;
   /** Merksatz unter der Lösung */
   const MERK = { N: 'Nomen schreibt man groß, und man kann einen Artikel davorsetzen.', V: 'Verben lassen sich konjugieren. Alle Teile des Prädikats sind Verbformen.', A: 'Adjektive beschreiben, wie jemand oder etwas ist.', R: 'Artikel begleiten ein Nomen und zeigen Genus, Numerus und Kasus.', P: 'Pronomen vertreten oder begleiten ein Nomen.', F: 'Präpositionen stehen vor einem Nomen oder Pronomen und bestimmen dessen Kasus.', D: 'Adverbien sagen, wo, wann, wie oder warum etwas geschieht. Man kann sie nicht beugen.', Z: 'Numeralien nennen eine Zahl.', K: 'Konjunktionen verbinden Wörter oder gleichrangige Sätze.', S: 'Subjunktionen leiten einen Nebensatz ein. Dort steht das gebeugte Verb am Ende.' };
-  /** „w“ ist …: Begründung für eine Wortart */
-  function warum(w, c) {
+  /** „w“ ist …: Begründung für eine Wortart. tok, i: Satz und Stelle, falls das Wort in einem Satz steht */
+  function warum(w, c, tok, i) {
     if (c === '?') return `„${w}“ gehört hier nicht dazu.`;
-    if (c === 'P') { const a = pronArt(w); return a === 'Personalpronomen' ? `„${w}“ ist ein Pronomen (Personalpronomen): Es steht für eine Person oder Sache.` : `„${w}“ ist ein Pronomen (${a}).`; }
+    if (c === 'P') { const a = pronArt(w, tok, i); if (low(w) === 'es' && tok && tok.some((x) => LEER_ES.test(x.w))) return `„${w}“ ist ein Pronomen (Personalpronomen). Hier füllt es nur den Platz des Subjekts.`; return a === 'Personalpronomen' ? `„${w}“ ist ein Pronomen (Personalpronomen): Es steht für eine Person oder Sache.` : `„${w}“ ist ein Pronomen (${a}).`; }
     if (c === 'F' && PLUSART.test(w)) return `„${w}“ ist eine Präposition, die mit dem Artikel verschmolzen ist.`;
     return `„${w}“ ist ${WA[c].ein}. ${WA[c].regel}`;
   }
@@ -181,7 +193,7 @@
       say: `Tippe im Satz ${WA[c].jede} an. ${satzText(s)}`,
       explain(given, res) {
         const falsch = res.wrong.map(Number);
-        if (falsch.length) return warum(klein(s.tok[falsch[0]], falsch[0]), s.tok[falsch[0]].c) + (res.missing && falsch.length < 2 ? ' Und es fehlt noch etwas.' : '');
+        if (falsch.length) return warum(klein(s.tok[falsch[0]], falsch[0]), s.tok[falsch[0]].c, s.tok, falsch[0]) + (res.missing && falsch.length < 2 ? ' Und es fehlt noch etwas.' : '');
         if (c === 'V') return 'Es fehlt noch ein Verb. Das Prädikat kann aus zwei Teilen bestehen, und jeder Teilsatz hat ein eigenes Prädikat.';
         return res.missing === 1 ? `Es fehlt noch eines: ${WA[c].probe}` : `Es fehlen noch ${res.missing}. ${WA[c].probe}`;
       },
@@ -227,9 +239,9 @@
       satz: s.tok.map((x, i) => (ids.has('w' + i) ? `[${x.w}]` : x.w) + x.p).join(' '),
       worte: R.shuffle(w.map((x) => ({ v: x.v, text: x.text }))), koerbe: kl.filter((k) => w.some((x) => x.c === k)).map((k) => WA[k].name), a,
       tip: 'Schau auf die Aufgabe im Satz: Steht das Wort vor einem Nomen? Verbindet es Sätze? Lässt es sich beugen?',
-      sol: w.filter((x) => /[KSDF]/.test(x.c)).slice(0, 2).map((x) => warum(x.text, x.c)).join(' ') || warum(w[0].text, w[0].c),
+      sol: w.filter((x) => /[KSDF]/.test(x.c)).slice(0, 2).map((x) => warum(x.text, x.c)).join(' ') || warum(w[0].text, w[0].c, s.tok, Number(w[0].v.slice(1))),
       say: 'Bestimme die Wortarten der markierten Wörter. ' + satzText(s),
-      explain: (given, res) => warum(c[res.wrong[0]].text, c[res.wrong[0]].c),
+      explain: (given, res) => warum(c[res.wrong[0]].text, c[res.wrong[0]].c, s.tok, Number(res.wrong[0].slice(1))),
     };
   }
   /** gleiches Wort, andere Wortart */
@@ -360,6 +372,7 @@
         if (and.length) return x.rahmen.praep ? `„${voll}“ ${kannSein(and)}. ${x.rahmen.frage}` : `„${voll}“ ${kannSein(and)}. Hier fragt man aber „${cap(sag)}“`;
         if (label === 'Artikel') return `Der Artikel „${g[0]}“ passt nicht: ${x.rahmen.praep ? x.rahmen.frage : `Hier fragt man „${cap(sag)}“, das ist der ${x.k}.`}`;
         if (label === 'Adjektiv') return `Der Artikel stimmt, aber die Endung des Adjektivs nicht. ${x.form.ein ? 'Nach „ein“ zeigt manchmal das Adjektiv den Kasus.' : 'Nach dem bestimmten Artikel gibt es nur die Endungen -e und -en.'}`;
+        if (x.k !== 'Genitiv' && e.gen.includes(given[i]) && ![e.nom, e.dat, e.akk].includes(given[i])) return `Der Artikel stimmt, aber die Form des Nomens nicht. „${given[i]}“ ist Genitiv: ${x.rahmen.praep ? x.rahmen.frage : `Hier fragt man aber „${cap(sag)}“, das ist der ${x.k}.`}`;
         return `Der Artikel stimmt, aber die Form des Nomens nicht. ${x.k === 'Genitiv' && e.g !== 'f' ? 'Im Genitiv Singular bekommen männliche und sächliche Nomen meist -s oder -es, einige -n oder -en.' : e.dat !== e.nom ? `„${e.nom}“ bekommt in allen Fällen außer dem Nominativ die Endung -n oder -en.` : 'Achte darauf, dass nur einer oder eine gemeint ist.'}`;
       },
     };
@@ -458,7 +471,7 @@
     return {
       type: 'cloze', k: 'paradigma', id: idOf(e), q: `Dekliniere „${f[0].text}“ im ${num}. Eine Form kann zweimal vorkommen.`,
       text: KASUS.map((k, i) => `${k}: [[${i}]]`).join('\n'), gaps: f.map((x) => ({ a: x.text })), bank,
-      tip: `Bilde Sätze: Hier ist … / Das Alter … / Ich vertraue … / Ich sehe …${num === 'Plural' ? ' Im Dativ Plural enden fast alle Nomen auf -n.' : ''}`,
+      tip: `Bilde Sätze: Hier ${num === 'Plural' ? 'sind' : 'ist'} … / Das Alter … / Ich vertraue … / Ich sehe …${num === 'Plural' ? ' Im Dativ Plural enden fast alle Nomen auf -n.' : ''}`,
       sol: `Nach dem bestimmten Artikel hat das Adjektiv nur die Endungen -e und -en.${e.dat !== e.nom && num === 'Singular' ? ` „${e.nom}“ endet überall außer im Nominativ auf -n oder -en.` : ''}`,
       explain(given, res) { const k = KASUS[res.wrong[0]]; return `Beim ${k} stimmt es noch nicht. Frage „${FRAGE[k]}“ und achte auf Artikel, Adjektiv und Nomen.`; },
     };
@@ -695,7 +708,8 @@
     const p1 = verbform(v1, 'Plusquamperfekt', e.p1), p0 = verbform(v1, 'Perfekt', e.p1), g1 = verbform(v1, 'Präsens', e.p1), h = verbform(v2, 'Präteritum', e.p2), h0 = verbform(v2, 'Präsens', e.p2);
     if (!p1 || !g1 || !h || !h0) return null;
     const ns = `${p1.ende} ${p1.fin}`, ende = [e.r2, h.ende].filter(Boolean).join(' ');
-    const andere = e.p2 > 3 ? v2.pt[2] : v2.pt[5];
+    // „sie“ kann Singular und Plural sein: „feierte sie“ und „feierten sie“ wären beide richtig. Dann steht die ihr-Form als falsche Person zur Wahl.
+    const andere = e.s2 === 'sie' ? v2.pt[4] : e.p2 > 3 ? v2.pt[2] : v2.pt[5];
     const text = hs ? `Nachdem ${e.s1} ${e.r1} ${ns}, [[0]] ${e.s2}${ende ? ' ' + ende : ''}.` : `Nachdem ${e.s1} ${e.r1} [[0]], ${h.fin} ${e.s2}${ende ? ' ' + ende : ''}.`;
     const richtig = hs ? h.fin : ns;
     const opts = hs ? uniq([h.fin, h0.fin, andere, 'wird']).slice(0, 4) : [ns, `${p0.ende} ${p0.fin}`, (v1.pre || '') + g1.fin, `${v1.inf} ${WERDEN.pr[e.p1 - 1]}`];
@@ -729,14 +743,17 @@
     const e = eins(R, ALLEIN.filter((x) => x.v.aux !== 'b'), fix), p = R.int(1, 6), t = R.pick(['Präteritum', 'Perfekt', 'Plusquamperfekt', 'Plusquamperfekt', 'Futur I']), fo = verbform(e.v, t, p);
     if (!fo || (/erfekt/.test(t) && ZWEIFACH.test(e.v.inf))) return null;
     const kurz = kurzForm(e.v, t, p), form = (fin) => [fin, fo.ende].filter(Boolean).join(' ');
-    const mitPron = (kern) => [PRONOMEN[p - 1][0] + ' ' + kern].concat(PRONOMEN[p - 1].map((x) => x + ' ' + kern), PRONOMEN[p - 1].length > 1 ? ['er/sie/es ' + kern] : [], [kern]);
+    const mitPron = (kern) => [PRONOMEN[p - 1][0] + ' ' + kern].concat(PRONOMEN[p - 1].map((x) => x + ' ' + kern), PRONOMEN[p - 1].length > 1 ? ['er/sie/es ', 'er, sie, es ', 'er / sie / es ', 'er sie es ', 'er, sie oder es '].map((x) => x + kern) : [], [kern]);
     const a = uniq(mitPron(form(fo.fin)).concat(kurz ? mitPron(form(kurz)) : []));
     return {
       type: 'cloze', k: 'tippen-' + t, id: idOf(e), q: `Bilde die Verbform mit Pronomen:\n${bestimmt(p, t)} von „${e.v.inf}“`, text: '[[0]]', gaps: [{ a, typed: true }], tip: BAU[t],
       sol: `${e.v.inf}, ${e.v.pt[2]}${e.v.pre ? ' ' + e.v.pre : ''}, ${e.v.aux === 's' ? 'ist' : 'hat'} ${e.v.pii}. ${BAU[t]}`,
       explain(given) {
-        const g = String(given[0]).trim().toLocaleLowerCase('de').replace(/\s+/g, ' ');
-        for (const x of TEMPUS) if (x !== t) { const f = verbform(e.v, x, p); if (f && [f.fin, f.ende].filter(Boolean).join(' ').toLocaleLowerCase('de') === g.replace(/^(ich|du|er|sie|es|wir|ihr) /, '')) return `Das ist das ${x}. Gefragt ist das ${t}.`; }
+        // „er, sie, es …“ (Schreibweise im Heft) und „er/sie/es …“ wie ein einzelnes Pronomen behandeln
+        const g = String(given[0]).trim().toLocaleLowerCase('de').replace(/\s+/g, ' ').replace(/^er[ ,/]+sie([ ,/]+|,? oder )es(?= )/, 'er');
+        const ohne = g.replace(/^(ich|du|er|sie|es|wir|ihr) /, '');
+        if (ohne !== g && [form(fo.fin)].concat(kurz ? [form(kurz)] : []).some((x) => x.toLocaleLowerCase('de') === ohne)) return `Die Verbform stimmt, aber das Pronomen passt nicht zur ${PERSON[p - 1]}.`;
+        for (const x of TEMPUS) if (x !== t) { const f = verbform(e.v, x, p); if (f && [f.fin, f.ende].filter(Boolean).join(' ').toLocaleLowerCase('de') === ohne) return `Das ist das ${x}. Gefragt ist das ${t}.`; }
         for (let q = 1; q <= 6; q++) if (q !== p) { const f = verbform(e.v, t, q); if (f && g.endsWith([f.fin, f.ende].filter(Boolean).join(' ').toLocaleLowerCase('de'))) return `Das Tempus stimmt, aber gefragt ist die ${PERSON[p - 1]}.`; }
         if (fo.ende && !g.includes(fo.ende.toLocaleLowerCase('de'))) return t === 'Futur I' ? 'Am Ende muss der Infinitiv stehen.' : t === 'Präteritum' ? 'Bei diesem Verb steht der erste Teil am Ende.' : 'Das Partizip II stimmt noch nicht.';
         return t === 'Präteritum' ? 'Die Form des Präteritums stimmt noch nicht. Wird der Vokal im Stamm verändert?' : 'Prüfe das Hilfsverb.';
@@ -955,6 +972,12 @@
   }
   /** wirkliche Nomen, die mit einem anderen Suffix aus demselben Stamm entstehen: nie als falsche Antwort anbieten */
   const ANDERE = new Set(['Landschaft', 'Hinderung', 'Bereitung', 'Freiung', 'Irrung', 'Irrnis', 'Meisterung', 'Wahrung', 'Schönung', 'Gesundung']);
+  /** Schreibt das Kind den Artikel mit, zählt die Antwort auch: „das Nomen: die Freiheit“. art: richtige Artikel */
+  const mitArtikel = (wort, art) => [wort].concat(...art.map((x) => [`${x} ${wort}`, `${cap(x)} ${wort}`]));
+  const ohneArtikel = (g) => g.replace(/^(der|die|das|den|dem|des|ein|eine) (?=\S)/i, '');
+  const NUR_WORT = 'Das Nomen stimmt, der Artikel davor nicht. Es genügt, wenn du nur das Nomen schreibst.';
+  /** Genus der Nomen auf -nis: meist das, selten die */
+  const genusVon = (e) => D.genusSuffix[e.suf] || (/^(Finsternis)$/.test(e.stamm + e.suf) ? 'die' : 'das');
   /** beim Schreiben ebenso richtig */
   const AUCH = { irren: ['Irrung', 'Irrnis'], hindern: ['Hinderung'], faul: ['Fäulnis'], gesund: ['Gesundung'], sauber: ['Säuberung'], krank: ['Erkrankung'], bereit: ['Bereitung'] };
   function suffixNomen(R, fix, tippen) {
@@ -962,9 +985,9 @@
     const alle = ['heit', 'keit', 'ung', 'schaft', 'nis', 'tum'].filter((x) => x !== e.suf && !ANDERE.has(e.stamm + x));
     const basis = { type: tippen ? 'cloze' : 'd5-wort-teile', k: 'suffix-nomen' + (tippen ? '-tippen' : ''), id: idOf(e),
       tip: verb ? 'Aus Verben entstehen Nomen oft mit -ung, manchmal mit -nis oder -tum.' : 'Nach -ig und -lich steht -keit. Personen, die zusammengehören, enden oft auf -schaft. Viele kurze Adjektive bekommen -heit.',
-      sol: `${e.von} → ${D.genusSuffix[e.suf] ? D.genusSuffix[e.suf] + ' ' : ''}${wort}. Wörter mit diesem Suffix sind Nomen, man schreibt sie groß.` };
-    if (tippen) return Object.assign(basis, { q: `Bilde ein Nomen mit einem Suffix (-heit, -keit, -ung, -schaft, -nis oder -tum) aus „${e.von}“.`, text: 'das Nomen: [[0]]', gaps: [{ a: [wort].concat(AUCH[e.von] || []), typed: true, caseSensitive: true }],
-      explain: (given) => { const g = String(given[0]).trim(); if (g.toLocaleLowerCase('de') === wort.toLocaleLowerCase('de')) return 'Fast: Nomen schreibt man groß, den Rest klein.'; const s = ['heit', 'keit', 'ung', 'schaft', 'nis', 'tum'].find((x) => g.endsWith(x)); return s === e.suf ? 'Das Suffix stimmt, der Stamm noch nicht.' : s ? (g.startsWith(e.stamm) ? `Mit -${s} entsteht aus „${e.von}“ nicht das übliche Nomen. Probiere ein anderes Suffix.` : 'Beginne mit dem Stamm und hänge nur ein Suffix an.') : 'Es fehlt ein Suffix wie -heit, -keit, -ung, -schaft, -nis oder -tum.'; } });
+      sol: `${e.von} → ${genusVon(e)} ${wort}. Wörter mit diesem Suffix sind Nomen, man schreibt sie groß.` };
+    if (tippen) return Object.assign(basis, { q: `Bilde ein Nomen mit einem Suffix (-heit, -keit, -ung, -schaft, -nis oder -tum) aus „${e.von}“.`, text: 'das Nomen: [[0]]', gaps: [{ a: mitArtikel(wort, [genusVon(e)]).concat(...(AUCH[e.von] || []).map((x) => mitArtikel(x, ['die']))), typed: true, caseSensitive: true }],
+      explain: (given) => { const roh = String(given[0]).replace(/\s+/g, ' ').trim(), g = ohneArtikel(roh); if (g !== roh && [wort].concat(AUCH[e.von] || []).includes(g)) return NUR_WORT; if (g.toLocaleLowerCase('de') === wort.toLocaleLowerCase('de')) return 'Fast: Nomen schreibt man groß, den Rest klein.'; const s = ['heit', 'keit', 'ung', 'schaft', 'nis', 'tum'].find((x) => g.endsWith(x)); return s === e.suf ? 'Das Suffix stimmt, der Stamm noch nicht.' : s ? (g.startsWith(e.stamm) ? `Mit -${s} entsteht aus „${e.von}“ nicht das übliche Nomen. Probiere ein anderes Suffix.` : 'Beginne mit dem Stamm und hänge nur ein Suffix an.') : 'Es fehlt ein Suffix wie -heit, -keit, -ung, -schaft, -nis oder -tum.'; } });
     return Object.assign(basis, { wort: true, q: `Bilde aus „${e.von}“ ein${/ /.test(e.von) ? ' neues' : ''} Nomen. Welches Suffix passt?`, slots: [{ label: 'Suffix', opts: R.shuffle([e.suf].concat(R.sample(alle, 3))) }], muster: e.stamm + '{0}', a: [e.suf],
       explain: (given) => (e.suf === 'keit' && given[0] === 'heit' ? 'Nach -ig, -lich, -sam und oft nach -er steht nicht -heit.' : `„${e.stamm + given[0]}“ gibt es nicht.`) });
   }
@@ -1011,7 +1034,8 @@
       tip: 'Der Vokal im Stamm ändert sich oft. Denke an verwandte Formen, zum Beispiel an Präteritum und Partizip II.',
       sol: `Zu „${e.verb}“ gehört „${e.a[0]}“.`,
       explain(given) {
-        const g = String(given[0]).trim();
+        const roh = String(given[0]).replace(/\s+/g, ' ').trim(), g = ohneArtikel(roh);
+        if (g !== roh && e.a.includes(g)) return `Das Nomen stimmt. Schreibe nur „${g}“ in die Lücke: Vor der Lücke steht schon alles, was der Satz braucht.`;
         if (e.a.some((x) => x.toLocaleLowerCase('de') === g.toLocaleLowerCase('de'))) return 'Fast: Es ist ein Nomen, also schreibt man es am Anfang groß.';
         if (g.toLocaleLowerCase('de') === e.verb) return 'Das ist das Verb selbst. Gesucht ist ein anderes Wort aus derselben Familie, das genau in den Satz passt.';
         return 'Das passt noch nicht. Sprich das Verb in verschiedenen Formen und achte auf den Vokal.';
@@ -1075,12 +1099,14 @@
   function homonymWort(R, fix, tippen) {
     const e = eins(R, D.homonyme, fix), rest = R.sample(D.homonyme.filter((x) => x !== e), 3).map((x) => x.wort), b = R.shuffle(e.b);
     const basis = { k: 'homonym' + (tippen ? '-tippen' : ''), id: idOf(e), q: `Ein Wort, zwei Bedeutungen. Welches Homonym ist gesucht?\n1. ${b[0]}\n2. ${b[1]}`,
-      tip: 'Beginne mit der Bedeutung, zu der dir weniger Wörter einfallen. Das Wort muss zu beiden passen.', sol: `„${e.wort}“ bedeutet beides: ${b[0]} und ${b[1]}.` };
-    if (tippen) return Object.assign(basis, { type: 'cloze', text: 'das Wort: [[0]]', gaps: [{ a: e.wort, typed: true }], explain: () => 'Das Wort muss zu beiden Umschreibungen passen. Prüfe es bei beiden.' });
+      tip: 'Beginne mit der Bedeutung, zu der dir weniger Wörter einfallen. Das Wort muss zu beiden passen.', sol: `„${e.wort}“ bedeutet beides: 1. ${b[0]}; 2. ${b[1]}.` };
+    if (tippen) return Object.assign(basis, { type: 'cloze', text: 'das Wort: [[0]]', gaps: [{ a: mitArtikel(e.wort, e.art), typed: true }], explain: (given) => (ohneArtikel(String(given[0]).replace(/\s+/g, ' ').trim()).toLocaleLowerCase('de') === e.wort.toLocaleLowerCase('de') ? NUR_WORT : 'Das Wort muss zu beiden Umschreibungen passen. Prüfe es bei beiden.') });
     return Object.assign(basis, { type: 'choice', options: [e.wort].concat(rest), a: e.wort, explain: (given) => { const x = D.homonyme.find((y) => y.wort === given); return `„${given}“ hat andere Bedeutungen: ${x.b[0]}; ${x.b[1]}.`; } });
   }
+  /** Bedeutungen, die als falsche Antwort zu „wort“ taugen: nicht aus einem nahen Eintrag (Blatt – Nadel: beides Teil einer Pflanze) und ohne das Wort selbst („Tafel mit einem Hinweis“) */
+  const fremdeB = (e, x) => (x === e || x.nah.includes(e.wort) || e.nah.includes(x.wort) ? [] : x.b.filter((b) => !b.toLocaleLowerCase('de').includes(e.wort.toLocaleLowerCase('de'))));
   function homonymSatz(R, fix) {
-    const e = eins(R, D.homonyme, fix), i = R.int(0, 1), rest = R.sample(D.homonyme.filter((x) => x !== e), 2).map((x) => R.pick(x.b));
+    const e = eins(R, D.homonyme, fix), i = R.int(0, 1), rest = R.sample(D.homonyme.map((x) => fremdeB(e, x)).filter((b) => b.length), 2).map((b) => R.pick(b));
     const satz = e.s[i].replace(new RegExp(`(${e.wort}(?:e?s)?)(?![a-zäöüß])`), '[$1]');
     return {
       type: 'd5-wort-wahl', k: 'homonym-satz', id: idOf(e), q: `Was bedeutet „${e.wort}“ in diesem Satz?`, satz, options: [e.b[i], e.b[1 - i]].concat(rest), a: e.b[i],

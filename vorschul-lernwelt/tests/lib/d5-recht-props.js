@@ -91,6 +91,11 @@ function sammle(D, FD) {
 /* ---------------- Datenprüfung ---------------- */
 // Doppelkonsonant nach unbetontem Vokal: Die Regel „kurzer betonter Vokal“ erklärt diese Wörter nicht, sie sind Merkwörter
 const UNBETONT = /^(Ballett|Ballon|Porzellan|Grammatik|Kolleg|Appetit|Korrekt|Terrasse|Allee|Luftballon|Karriere|Kommission|Millionen?$|[A-ZÄÖÜ][a-zäöüß]*innen$)/;
+/** Fremdwörter mit betonter Endung: Der Vokal davor ist unbetont und kurz (Student, Piraten), die Regel „langer Vokal“ gilt dort nicht */
+const FREMDENDUNG = /(ent|enten|aten?|ant|anten|isten?|ion|ionen|tät|ell|ett|eur|ie|ier|iert|ieren|and|enz|ur|ör)$/i;
+const vorBetonung = (r, f) => { const m = FREMDENDUNG.exec(r); let i = 0; while (r[i] === f[i]) i++; return !!m && /[aeiouäöü]/i.test(r.slice(0, m.index)) && i <= m.index; };
+/** Wörter, die nur so aussehen, als wären sie verwandt */
+const NICHT_VERWANDT = { Dienstag: /Dienst\b/ };
 /** Beweiswörter müssen beweisen: hinter b, d, g steht ein Vokal (oder l, r und Vokal), zu ä und äu gehört ein Wort mit a und au */
 function belege(D, bad) {
   const pruef = (c, r, f, b, wo) => {
@@ -104,6 +109,8 @@ function belege(D, bad) {
     if (c === 'ae' && !/a/.test(z)) bad.push(`kein verwandtes Wort mit a: ${r}/${b} (${wo})`);
     if (c === 'aeu' && !/au/.test(z)) bad.push(`kein verwandtes Wort mit au: ${r}/${b} (${wo})`);
     if (c === 's' && z && z !== x && !/s[aeiouäöü]/.test(z.slice(1))) bad.push(`im Beweiswort summt kein s: ${r}/${b} (${wo})`);
+    if (c === 'l' && vorBetonung(r, f)) bad.push(`Vokal ist unbetont, also nicht lang: ${r}/${f} (${wo})`);
+    if (NICHT_VERWANDT[r] && NICHT_VERWANDT[r].test(b)) bad.push(`nicht verwandt: ${r}/${b} (${wo})`);
     if (c === 'dk' && UNBETONT.test(r)) bad.push(`Doppelkonsonant nach unbetontem Vokal: ${r} (${wo})`);
   };
   D.woerter.forEach((w) => { if (w.g === 'bdg' && w.wrongWords.every((f) => /dt$/.test(f))) bad.push('nur „dt“ als Alternative: ' + w.w); pruef(w.g, w.w, w.wrongWords[0], w.beleg || '', 'Wort'); });
@@ -114,6 +121,8 @@ function belege(D, bad) {
 /** Regelsätze der Lösung: „getrennt“ nur beim Wort selbst, ie-Beleg mit ie, Bausteine nur echte Vor- und Nachsilben */
 function regelText(sol) {
   const bad = [];
+  const fam = /(Oma|Opa|Papa|Mama): Eigenname/.exec(sol);
+  if (fam) bad.push('Nomen als Eigenname erklärt: ' + fam[1]);
   for (const m of sol.matchAll(/([A-Za-zÄÖÜäöüß]+): [^:]*?\(getrennt: ([^)]*)\)/g)) if (m[2].replace(/-/g, '') !== m[1]) bad.push(`„getrennt“ bei fremdem Wort: ${m[0]}`);
   for (const m of sol.matchAll(/schreibt man hier ie \([^)]*: ([^)]*)\)/g)) if (!/ie/i.test(m[1])) bad.push('ie-Beleg ohne ie: ' + m[0]);
   for (const m of sol.matchAll(/([A-Za-zÄÖÜäöüß]+): h wie im verwandten Wort \(([^)]*)\)/g)) if (!/[aeiouäöü]h/i.test(m[2]) || m[2] === m[1]) bad.push('h-Beleg ohne h: ' + m[0]);
@@ -169,6 +178,16 @@ function daten({ D, FD }, L, bad) {
   return { richtig: richtig.size, falsch: falsch.size };
 }
 
+/** Haben zwei Wörter einen gemeinsamen Stamm? Vergleich ohne Umlaut und Endung: mindestens vier gleiche Buchstaben am Ende oder einer der kurzen Stämme */
+const stamm = (w) => w.toLowerCase().replace(/äu/g, 'au').replace(/ä/g, 'a').replace(/ö/g, 'o').replace(/ü/g, 'u').replace(/(en|er|es|e|n)$/, '');
+const KURZ = ['zug', 'zeug', 'flug', 'rat', 'tag', 'bau'];
+function selbeFamilie(a, b) {
+  const x = stamm(a), y = stamm(b);
+  if (KURZ.some((s) => x.endsWith(s) && y.endsWith(s))) return true;
+  let n = 0;
+  while (n < x.length && x[x.length - 1 - n] === y[y.length - 1 - n]) n++;
+  return n >= 4 && !(n === 4 && x.endsWith('raum') && x.endsWith('traum') !== y.endsWith('traum')); // Raum und Traum reimen sich nur
+}
 /* ---------------- Aufgabenprüfung ---------------- */
 const esc = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 // Wörter der festen Rückmeldesätze: dass sie dort stehen, verrät nichts
@@ -225,6 +244,8 @@ module.exports = function (n = 200) {
         };
         if (!ok(type.solution(t))) nein('Lösung abgelehnt');
         regelText(t.sol).forEach(nein);
+        if (/^klang-(bedeutung|paare)$/.test(t.k) && /Lies den ganzen Satz/.test(t.tip)) nein('Tipp spricht von einem Satz, der nicht dasteht');
+        if (t.k === 'detektiv-strategie' && /mitten im Wort|letzte Buchstabe/.test(t.tip)) nein('Tipp ordnet nach der Stelle im Wort');
         if (/__/.test(t.say || '') || (t.say == null && /__/.test(t.q))) nein('Vorlesetext enthält eine Lücke');
 
         if (t.type === 'd5-recht-wahl') {
@@ -237,6 +258,7 @@ module.exports = function (n = 200) {
           if (t.k === 'klang-bedeutung' && paare.get(opt[0].toLowerCase()) !== opt[1].toLowerCase()) nein('kein Paar');
         } else if (t.type === 'match') {
           const left = t.left, right = t.right;
+          if (t.k === 'detektiv-beweis') right.forEach((r, j) => right.slice(j + 1).forEach((q) => { if (selbeFamilie(r, q)) nein(`zwei Beweiswörter derselben Familie: ${r}/${q}`); }));
           // jede einzelne Änderung macht die Antwort falsch
           left.forEach((l) => right.forEach((r) => { if (r === t.a[l]) return; const g = Object.assign({}, t.a, { [l]: r }); falsch(g, /beweis/.test(t.k) ? [t.a[l]] : []); }));
           if (/-korb$/.test(t.k) && s.id !== 'd5-recht-gross') left.forEach((l) => right.forEach((r) => { const w = l.replace('__', r); if ((r === t.a[l]) ? !gut.has(w) : !schlecht.has(w)) nein('Korb nicht eindeutig: ' + w); }));
@@ -288,7 +310,7 @@ module.exports = function (n = 200) {
             if (richtig !== t.strategie) nein(`Strategie ${t.strategie} statt ${richtig}: ${t.a}/${t.falsch}`);
             ['ableiten', 'verlaengern', 'artikel'].forEach((x) => { if (x !== richtig) falsch(Object.assign({}, sol, { strategie: x }), [t.a], 'strategie'); });
           } else if (a !== FAMILIE[s.id]) nein('Fehlerart ' + a);
-          (t.beweise || []).forEach((x) => { if (x !== t.beweis) falsch(Object.assign({}, sol, { beweis: x }), [t.a, t.beweis], 'beweis'); });
+          (t.beweise || []).forEach((x) => { if (x !== t.beweis && selbeFamilie(x, t.beweis)) nein(`falsches Beweiswort ist verwandt: ${x}/${t.beweis}`); if (x !== t.beweis) falsch(Object.assign({}, sol, { beweis: x }), [t.a, t.beweis], 'beweis'); });
           (t.wahl || [t.falsch, t.a + 'e', wechsel(t.a)]).forEach((x) => { if (x !== t.a) falsch(Object.assign({}, sol, { w: x }), [t.a], 'w'); });
         } else if (t.type === 'd5-recht-trenn') {
           const soll = L.trennung[t.w];

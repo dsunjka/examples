@@ -153,4 +153,15 @@ const kurzDu = (f) => (/[dt]est( |$)/.test(f || '') ? f.replace(/([dt])est( |$)/
 /** ohne Satz mit „haben“ und mit „sein“ möglich */
 const HABEN_SEIN = L('schwimmen klettern fahren fliegen laufen springen rennen tauchen reiten joggen');
 
-module.exports = { kurzDu, HABEN_SEIN, moeglich, bestimme, gruppe, steigere, zeit, mitSein, lowf, ART, stamm, KONJ, SUBJ, PRAEP };
+/** Artikel zu Nomen, die das Kind schreibt (eigene Liste; ohne Eintrag: der). „der/die“: beide, je nach Bedeutung */
+const GENUS = {};
+L('Bank Birne Maus Mutter Note Schale Linse Decke Fliege Karte Krone Scheibe Schlange Tafel Bremse Kapelle Nadel Zelle Finsternis Kiefer Leiter').forEach((w) => { GENUS[w] = ['die']; });
+L('Schloss Blatt Tor Pflaster Gericht Horn Erlebnis Hindernis Geheimnis Wagnis Ärgernis Tau Pony Schild').forEach((w) => { GENUS[w] = ['das']; });
+L('Kiefer Leiter Tau Schild Pony').forEach((w) => { GENUS[w].push('der'); });
+const artikel = (w) => GENUS[w] || (/(heit|keit|ung|schaft)$/.test(w) || /^(Fäulnis|Irrnis)$/.test(w) ? ['die'] : ['der']);
+/** Verben, die auch zu einem zweiten Wortfeld passen: dort nie als falsche Antwort */
+const ZWEITFELD = { pfeffern: ['kochen', 'essen'], schmieren: ['essen', 'kochen'], berichten: ['schreiben'], hacken: ['kochen'], raspeln: ['kochen'], schnippeln: ['kochen'], zerteilen: ['kochen'] };
+/** Bedeutungen, die sich überschneiden: Eine Nadel ist auch „Teil einer Pflanze“, eine Bremse auch „Insekt“ */
+const TEILMENGE = { 'Teil einer Pflanze': L('Blatt Nadel Krone Schale Zelle Stock Linse Birne Kiefer Strauß'), Insekt: L('Fliege Bremse'), 'Insekt, das sticht': L('Fliege Bremse'), Kleidungsstück: L('Rock Boxer'), 'Stück Papier': L('Blatt Karte Pass'), 'spitzer Stift aus Metall': L('Nagel Nadel'), Obst: L('Birne Linse'), 'gewölbtes Glas': L('Linse Scheibe') };
+
+module.exports = { artikel, ZWEITFELD, TEILMENGE, kurzDu, HABEN_SEIN, moeglich, bestimme, gruppe, steigere, zeit, mitSein, lowf, ART, stamm, KONJ, SUBJ, PRAEP };

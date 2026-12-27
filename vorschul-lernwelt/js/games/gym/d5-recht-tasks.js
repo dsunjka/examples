@@ -36,6 +36,7 @@
   const FAM = { dehnung: ['ie', 'h', 'aa', 'l'], schaerfung: ['dk', 'ck', 'tz', 'z', 'k'], slaute: ['ss', 'sz', 's'], gross: ['g', 'nv', 'na', 'kl'], strategie: ['ae', 'aeu', 'bdg'], klang: ['hom'] };
   // die Marke „k“ in den Sätzen (klein) heißt intern „kl“, damit sie nicht mit „k nach Konsonant“ der Schärfung zusammenfällt
   D.FAM = FAM;
+  const FAMILIENWORT = ['Oma', 'Opa', 'Papa']; // Nomen, die im Text wie Namen ohne Artikel stehen
   const NAMEN = ['Norwegen', 'Oma', 'Opa', 'Papa', 'Nordsee'];
 
   /** Ausgezeichneten Text lesen → [{ v, r, n, s, marks: [{ c, f: [falsch …], b }] }] */
@@ -81,7 +82,7 @@
     // aus der Klasse-4-Liste nur Falschschreibungen, die zur Regel der Gruppe passen (nicht a statt ä, nicht ts statt z)
     const NUR = { ae: /^e/i, aeu: /^eu/i, z: /^tz$/ };
     const GILT = /^(Bahner|[A-ZÄÖÜ]{2}.*)$/; // „Bahner“ ist ein gültiges Wort, zwei Großbuchstaben am Anfang sehen nach einem Druckfehler aus
-    const BELEG = { gratulieren: 'Gratulation', Hausaufgabe: 'Häuser' };
+    const BELEG = { gratulieren: 'Gratulation', Hausaufgabe: 'Häuser', Dienstag: '' }; // Dienstag ist nicht mit „Dienst“ verwandt
     // nicht aus der Klasse-4-Liste: Verlängern beweist das b nicht (Krebse), „dt“ wäre die einzige, künstliche Alternative (Schild, Wert, Wort)
     const OHNE = ['Krebs', 'Schild', 'Wert', 'Wort'];
     FD.all.forEach((w) => {
@@ -89,7 +90,7 @@
       const alts = w.alts.filter((x) => (!NUR[w.g] || NUR[w.g].test(x)) && !GILT.test(w.pre + x + w.suf));
       if (!alts.length) return;
       own.add(w.w);
-      D.woerter.push(Object.assign({}, w, { alts, beleg: BELEG[w.w] || w.beleg, wrongWords: alts.map((x) => w.pre + x + w.suf) }));
+      D.woerter.push(Object.assign({}, w, { alts, beleg: w.w in BELEG ? BELEG[w.w] : w.beleg, wrongWords: alts.map((x) => w.pre + x + w.suf) }));
     }); }
   D.woerter.forEach((w) => merke({ id: 'w' + w.id, wort: w }));
   const wids = (cats) => D.woerter.filter((w) => cats.includes(w.g)).map((w) => BY.get('w' + w.id));
@@ -163,9 +164,9 @@
     ie: 'Prüfe die langen Vokale: Fehlt irgendwo ein Dehnungszeichen?', h: 'Prüfe die langen Vokale: Steht ein Dehnungs-h, wo es hingehört?',
     aa: 'Prüfe die Merkwörter mit doppeltem Vokal.', l: 'Prüfe die langen Vokale: Manche brauchen gar kein Dehnungszeichen.',
     dk: 'Sprich die Wörter deutlich: Folgt auf einen kurzen betonten Vokal nur ein Konsonant?', ck: 'Achte auf den k-Laut nach kurzem Vokal.', tz: 'Achte auf den z-Laut nach kurzem Vokal.',
-    z: 'Achte auf den z-Laut nach einem Konsonanten oder Diphthong.', k: 'Achte auf den k-Laut nach einem Konsonanten.',
+    z: 'Achte auf den z-Laut nach einem Konsonanten oder Diphthong.', k: 'Achte auf den k-Laut nach einem Konsonanten oder Diphthong.',
     ss: 'Achte auf die s-Laute: kurzer oder langer Vokal davor?', sz: 'Achte auf die s-Laute: kurzer oder langer Vokal davor?', s: 'Achte auf die s-Laute: Summt das s im verlängerten Wort?',
-    ae: 'Achte auf e und ä: Gibt es ein verwandtes Wort mit a?', aeu: 'Achte auf eu und äu: Gibt es ein verwandtes Wort mit au?', bdg: 'Achte auf den letzten Laut im Wort: Verlängere!',
+    ae: 'Achte auf e und ä: Gibt es ein verwandtes Wort mit a?', aeu: 'Achte auf eu und äu: Gibt es ein verwandtes Wort mit au?', bdg: 'Achte auf b oder p, d oder t, g oder k am Ende eines Wortes oder Wortstamms: Verlängere!',
     g: 'Achte auf die Nomen: Mache die Artikelprobe.', nv: 'Auch Verben können zu Nomen werden, zum Beispiel nach „beim“ oder „das“.', na: 'Auch Adjektive können zu Nomen werden, zum Beispiel nach „etwas“ oder „nichts“.',
     kl: 'Nicht jedes großgeschriebene Wort ist ein Nomen.', hom: 'Ein Wort klingt richtig, bedeutet aber etwas anderes. Lies jeden Satz für sich.', trenn: 'Sprich die Wörter langsam in Silben.',
   };
@@ -288,13 +289,13 @@
   /* ======================= Typ: ein Wort ======================= */
   const STRATEGIEN = [
     { v: 'ableiten', text: 'Ableiten', hilft: 'Ableiten hilft bei ä oder e und bei äu oder eu: Du suchst ein verwandtes Wort mit a oder au.' },
-    { v: 'verlaengern', text: 'Verlängern', hilft: 'Verlängern hilft beim letzten Laut eines Wortes: Du bildest eine längere Form und hörst genau hin.' },
+    { v: 'verlaengern', text: 'Verlängern', hilft: 'Verlängern hilft beim letzten Laut eines Wortes oder Wortstamms: Du bildest eine längere Form und hörst genau hin.' },
     { v: 'artikel', text: 'Artikelprobe', hilft: 'Die Artikelprobe hilft bei groß oder klein: Du prüfst, ob ein Artikel davor passt.' },
   ];
   D.STRATEGIEN = STRATEGIEN;
   const stratOf = (c) => (c === 'ae' || c === 'aeu' ? 'ableiten' : c === 'bdg' ? 'verlaengern' : 'artikel');
   const stratName = (v) => STRATEGIEN.find((s) => s.v === v).text;
-  const UNKLAR = { ae: 'Unklar ist: ä oder e?', aeu: 'Unklar ist: äu oder eu?', bdg: 'Unklar ist der letzte Buchstabe.', g: 'Unklar ist: groß oder klein?', nv: 'Unklar ist: groß oder klein?' };
+  const UNKLAR = { ae: 'Unklar ist: ä oder e?', aeu: 'Unklar ist: äu oder eu?', bdg: 'Unklar ist der letzte Laut des Wortes oder Wortstamms.', g: 'Unklar ist: groß oder klein?', nv: 'Unklar ist: groß oder klein?' };
   T['d5-recht-schreib'] = {
     lint(t) {
       const bad = [];
@@ -601,7 +602,7 @@
       const { got: [e], id } = ziehe(R, D.saetze.gross, 1, fix);
       const tokens = e.toks.map(rein);
       let start = true;
-      tokens.forEach((x, i) => { if (isUp(x.r)) { x.w = low(x.r); const m = marke(e.toks[i], FAM.gross); x.c = start ? 'anfang' : m ? m.c : 'name'; } start = /[.:!?]/.test(x.n); });
+      tokens.forEach((x, i) => { if (isUp(x.r)) { x.w = low(x.r); const m = marke(e.toks[i], FAM.gross); x.c = start ? 'anfang' : m ? m.c : FAMILIENWORT.includes(x.r) ? 'g' : 'name'; } start = /[.:!?]/.test(x.n); });
       return textAufgabe({ k: 'gross-satz', id, modus: 'gross', tokens, ganz: true, q: 'In diesem Satz steht alles klein. Tippe jedes Wort an, das du großschreiben musst.', tip: GTIP + ' Und der Satzanfang?',
         sol: kurz(tokens.filter((x) => REGEL[x.c]).map((x) => regel(x.c, x.r)), 390) });
     }
@@ -629,19 +630,20 @@
 
   /* ======================= Gleich und ähnlich klingende Wörter ======================= */
   const KTIP = 'Lies den ganzen Satz und frage nach der Bedeutung. Das falsche Wort klingt fast gleich, bedeutet aber etwas anderes.';
+  const WTIP = 'Bilde mit jedem Wort einen kurzen Satz. Welche Bedeutung hat es darin?'; // hier steht noch kein Satz da
   const seitenIds = [];
   D.paare.forEach((p) => p.seiten.forEach((x, i) => seitenIds.push(merke({ id: 'b' + x.w + '/' + p.seiten[0].w, paar: p, seite: i }))));
   function klang(lv, R, fix) {
     if (lv === 1) {
       const { got: [e], R: Q, id } = ziehe(R, seitenIds, 1, fix), me = e.paar.seiten[e.seite], du = e.paar.seiten[1 - e.seite];
-      return { type: 'd5-recht-wahl', k: 'klang-bedeutung', id, q: `Welches Wort ist gemeint?\n${up(me.bed)}`, options: Q.shuffle([me.w, du.w]), a: me.w, tip: KTIP, sol: `${me.w}: ${me.bed}. ${du.w}: ${du.bed}.`, explain: () => `„${du.w}“ bedeutet: ${du.bed}.` };
+      return { type: 'd5-recht-wahl', k: 'klang-bedeutung', id, q: `Welches Wort ist gemeint?\n${up(me.bed)}`, options: Q.shuffle([me.w, du.w]), a: me.w, tip: WTIP, sol: `${me.w}: ${me.bed}. ${du.w}: ${du.bed}.`, explain: () => `„${du.w}“: ${du.bed}. Das ist hier nicht gemeint.` };
     }
     if (lv === 2) {
       const { got, R: Q, id } = ziehe(R, D.paare, 2, fix);
       const a = {}, why = {};
       got.forEach((p) => p.seiten.forEach((x, i) => { a[x.w] = x.bed; why[x.w] = `„${p.seiten[i].w}“ und „${p.seiten[1 - i].w}“ klingen gleich oder ähnlich. Vergleiche die beiden Bedeutungen.`; }));
       if (Object.keys(a).length < 4 || uniq(Object.values(a)).length < 4) return null;
-      return { type: 'match', k: 'klang-paare', id, q: 'Welche Bedeutung gehört zu welchem Wort?', left: Q.shuffle(Object.keys(a)), right: Object.values(a), reuse: false, a, why, tip: KTIP, sol: kurz(Object.keys(a).map((w) => `${w}: ${a[w]}.`), 390) };
+      return { type: 'match', k: 'klang-paare', id, q: 'Welche Bedeutung gehört zu welchem Wort?', left: Q.shuffle(Object.keys(a)), right: Object.values(a), reuse: false, a, why, tip: WTIP, sol: kurz(Object.keys(a).map((w) => `${w}: ${a[w]}.`), 390) };
     }
     const partner = (e) => { const raus = e.paar.seiten[1 - e.seite].w; return e.at === 0 ? up(raus) : raus; };
     if (lv === 3 || lv === 4) {
@@ -657,7 +659,7 @@
       const text = es.map((e, j) => e.toks.map((x, i) => {
         if (i !== e.at) return x.v + x.r + x.n;
         const me = e.paar.seiten[e.seite], du = e.paar.seiten[1 - e.seite];
-        gaps.push({ a: x.r, options: Q.shuffle([x.r, partner(e)]), caseSensitive: true, why: `„${partner(e)}“ bedeutet: ${du.bed}. Das passt nicht in diesen Satz.` });
+        gaps.push({ a: x.r, options: Q.shuffle([x.r, partner(e)]), caseSensitive: true, why: `„${partner(e)}“: ${du.bed}. Das passt nicht in diesen Satz.` });
         sol.push(`${me.w}: ${me.bed}.`);
         return x.v + `[[${j}]]` + x.n;
       }).join(' ')).join('\n');
@@ -769,6 +771,13 @@
     if (a + b === r.length || a + b === f.length) { if (b) b--; else a--; }
     return [a, b];
   };
+  /** Wortfamilien, die in den Strategiewörtern mehrfach vorkommen (ohne Umlaut geschrieben). Zwei Wörter einer Familie stehen nie in derselben Beweiswort-Aufgabe. */
+  const STAMM = ['stand', 'trag', 'schlag', 'hang', 'gang', 'fang', 'lauf', 'kauf', 'traum', 'raum', 'zug', 'zeug', 'flug', 'fahr', 'schrank', 'schwach', 'zahl', 'rat', 'halt', 'wach', 'wasch', 'bau'];
+  const familien = (w, beleg) => {
+    const x = (w + ' ' + beleg).toLowerCase().replace(/äu/g, 'au').replace(/ä/g, 'a').replace(/ü/g, 'u').replace(/traum/g, 'TRAUM');
+    const f = STAMM.filter((s) => x.includes(s === 'traum' ? 'TRAUM' : s));
+    return f.length ? f : [beleg.toLowerCase().replace(/ä/g, 'a').replace(/^(ge|be|er|ver|un)/, '').slice(0, 3)];
+  };
   const maske = (r, f) => { const [a, b] = rand(r, f); return r.slice(0, a) + '__' + r.slice(r.length - b); };
   D.maske = maske;
   const probe = (e, Q) => { const cats = e.f === 'gross' ? ['nv', 'g'] : FAM.strategie, i = Q.pick(stellen(e.toks, cats)); return { i, m: marke(e.toks[i], cats) }; };
@@ -789,15 +798,15 @@
         sol = regel(c, x.r);
       }
       const a = stratOf(c);
-      return { type: 'd5-recht-wahl', k: 'detektiv-strategie', id, q, say: 'Schau dir die Lücke an. Welche Strategie hilft dir?', options: STRATEGIEN.map((s) => ({ v: s.v, text: s.text })), shuffle: false, a, tip: 'Überlege, was unklar ist: ein Buchstabe mitten im Wort, der letzte Buchstabe oder der Anfangsbuchstabe?',
+      return { type: 'd5-recht-wahl', k: 'detektiv-strategie', id, q, say: 'Schau dir die Lücke an. Welche Strategie hilft dir?', options: STRATEGIEN.map((s) => ({ v: s.v, text: s.text })), shuffle: false, a, tip: 'Überlege, was unklar ist: ä oder e (äu oder eu)? Ein Laut wie b oder p, d oder t, g oder k? Oder groß und klein?',
         sol: `${stratName(a)}. ${sol}`, explain: (g) => STRATEGIEN.find((s) => s.v === g).hilft };
     }
     if (lv === 2) {
       const { got, R: Q, id } = ziehe(R, strategieWoerter, 4, fix);
       const a = {}, why = {};
       got.forEach((e) => { const w = e.wort, l = maske(w.w, w.wrongWords[0]); a[l] = w.beleg; why[l] = `Schau dir „${l}“ noch einmal an: Welches Wort gehört zur selben Wortfamilie?`; });
-      const kern = (s) => s.toLowerCase().replace(/ä/g, 'a').replace(/^(ge|be|er|ver|un)/, '').slice(0, 3);
-      if (Object.keys(a).length < 4 || uniq(Object.values(a).map(kern)).length < 4) return null;
+      const alle = [].concat(...got.map((e) => familien(e.wort.w, e.wort.beleg)));
+      if (Object.keys(a).length < 4 || uniq(alle).length < alle.length) return null; // jede Wortfamilie höchstens einmal
       return { type: 'match', k: 'detektiv-beweis', id, q: 'Welches Beweiswort hilft bei welcher Lücke?', left: Q.shuffle(Object.keys(a)), right: Object.values(a), reuse: false, a, why, tip: 'Ein Beweiswort ist verwandt oder eine längere Form desselben Wortes.', sol: kurz(got.map((e) => regel(e.wort.g, e.wort.w, e.wort.beleg)), 390) };
     }
     if (lv <= 5) {
@@ -807,9 +816,9 @@
       if (lv === 3) { t.wahl = Q.shuffle([r].concat(m.f)); t.q = 'Welche Strategie hilft bei der Lücke? Wähle sie und danach die richtige Schreibung.'; }
       if (lv === 4) t.q = 'Das markierte Wort ist falsch. Wähle die passende Strategie und schreibe das Wort richtig.';
       if (lv === 5) {
-        const kern = (s) => s.toLowerCase().replace(/ä/g, 'a').replace(/^(ge|be|er|ver|un|um|auf)/, '').slice(0, 3);
+        const eigen = familien(r, m.b), fremd = (x, y) => !familien(x.r, y.b).some((f) => eigen.includes(f));
         const andere = [];
-        D.saetze.strategie.forEach((s) => s.toks.forEach((x) => { const y = marke(x, FAM.strategie); if (y && kern(y.b) !== kern(m.b) && kern(x.r) !== kern(r) && (y.c === 'bdg') === (m.c === 'bdg') && !andere.includes(y.b)) andere.push(y.b); }));
+        D.saetze.strategie.forEach((s) => s.toks.forEach((x) => { const y = marke(x, FAM.strategie); if (y && fremd(x, y) && (y.c === 'bdg') === (m.c === 'bdg') && !andere.includes(y.b)) andere.push(y.b); }));
         t.beweis = m.b;
         t.beweise = Q.shuffle([m.b].concat(Q.sample(andere, 2)));
         t.q = 'Das markierte Wort ist falsch. Wähle Strategie und Beweiswort, dann schreibe es richtig.';
