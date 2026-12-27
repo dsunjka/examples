@@ -761,7 +761,14 @@ module.exports = (part) => async function lesetreppeTandem(env) {
       const sperre = (page, re) => page.evaluate((src) => { const t = LT.laut.text.bind(LT.laut); const r = new RegExp(src); LT.laut.text = (k, a) => (r.test(k + '|' + a) ? null : t(k, a)); }, re);
       let page = await oeffne();
       await sperre(page, '^s:(si|li)\\|');
-      const erg = await checkLauf(page, 'allein');
+      let erg = await checkLauf(page, 'allein');
+      // manchmal zieht der Zufall „si“/„li“ als Ablenker in alle Aufgaben von (d): dann fehlt (d) ganz und es gibt nichts zu prüfen → neuer Lauf
+      for (let n = 0; n < 4 && !erg.seen.some((s) => s.u === 'U5'); n++) {
+        await page.context().close();
+        page = await oeffne();
+        await sperre(page, '^s:(si|li)\\|');
+        erg = await checkLauf(page, 'allein');
+      }
       const v = await verlauf(page);
       const l = await lesen(page);
       const hinw = await page.evaluate(() => LT.leseTreppe.check.hinweise(LT.leseTreppe.verlauf.teile, { modus: 'allein' }));

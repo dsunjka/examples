@@ -41,6 +41,7 @@
 .gs-line.is-back .gs-jlabel, .gs-line.is-back .gs-hop:not(.is-start) .gs-arc { transform: translateX(50%); }
 .gs-arc svg { display: block; width: 100%; height: auto; }
 .gs-stop { display: block; width: 100%; border-top: 3px solid var(--ink, #2b2d42); padding-top: 2px; text-align: center; font-size: 0.95rem; font-weight: 800; }
+.gs-stop.is-long { font-size: 0.8rem; line-height: 1.45; letter-spacing: -0.02em; }
 .gs-hop.is-start .gs-stop { color: #b3400a; }
 .gs-line.is-solution { background: #e3f7ec; }
 .gs-jumps { display: grid; gap: 6px; }
