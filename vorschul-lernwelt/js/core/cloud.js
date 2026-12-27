@@ -116,6 +116,8 @@
   let retryTimer = null;
   let retryCount = 0;
   const locks = new Map(); // Dokumentpfad → laufender Schreibvorgang (Doc-Sperre)
+  let angehalten = false; // Kinderwechsel läuft: nichts lesen, nichts schreiben (C.halt … C.kidStart)
+  let wartetAufWahl = false; // Kinderliste gelesen, der Stand wartet auf die Antwort zu „Wer spielt?“
   let regKnown = null; // Signatur der Profilliste beim letzten erfolgreichen Abgleich
   /* Erste Lesung des Kontos für den Start („Wer spielt?“, siehe LT.profiles.accountState): 'pending' (läuft), 'read' (Kinderliste UND
      Stand gelesen, Entscheidung ausgeführt), 'failed' (Konto da, aber nicht lesbar/Abgleich unvollständig: ein Retry folgt), 'none' (kein Konto). */
@@ -331,11 +333,23 @@
   };
 
   /** Ein Abschnitt mit Zeitlimit; nach Ablauf gilt run.dead, und alles Weitere des Abschnitts bricht ab. */
+  const runs = new Set(); // laufende Abschnitte (C.halt bricht sie ab)
   function timed(fn) {
+    if (angehalten) { const e = new Error('angehalten'); e.code = 'halt'; return Promise.reject(e); }
     const run = { dead: false, subs: [] };
+    runs.add(run);
     run.deadP = new Promise((_, rej) => { run.kill = rej; });
     run.deadP.catch(() => {});
     return new Promise((resolve, reject) => {
+      run.halt = () => {
+        clearTimeout(to);
+        run.dead = true;
+        const he = new Error('angehalten');
+        he.code = 'halt';
+        run.kill(he);
+        run.subs.forEach((off) => { try { off(); } catch (e) { /* egal */ } });
+        reject(he);
+      };
       const to = setTimeout(() => {
         run.dead = true;
         const te = new Error('abgebrochen');
@@ -350,7 +364,7 @@
         (v) => { clearTimeout(to); run.subs.forEach((off) => { try { off(); } catch (e) { /* egal */ } }); resolve(v); },
         (e) => { clearTimeout(to); run.subs.forEach((off) => { try { off(); } catch (x) { /* egal */ } }); reject(e); }
       );
-    });
+    }).then((v) => { runs.delete(run); return v; }, (e) => { runs.delete(run); throw e; });
   }
   const alive = (run) => { if (run.dead) { const e = new Error('abgebrochen'); e.code = 'timeout'; throw e; } };
   /** Aufruf an die Datenbank; bei „unavailable“ einmal nach kurzer Pause wiederholen. */
@@ -401,11 +415,12 @@
     return job;
   }
   async function putDoc(run, name, data, p) {
+    p = p || myPid(); // festhalten: ein wartender oder wiederholter Schreibvorgang darf nach einem Kinderwechsel nie beim neuen Kind landen
     const myUid = uid;
     await locked(run, name, async () => {
       stats.writes++;
       await call({ dead: false }, () => ref(name, p).set(data)); // läuft zu Ende, auch wenn der Abschnitt abgelaufen ist
-      if (run.dead && name === 'state' && (!p || p === myPid()) && data && data.hash && uid === myUid) {
+      if (run.dead && name === 'state' && p === myPid() && data && data.hash && uid === myUid) {
         // Verspätet gelandet: der Kopf liegt jetzt im Konto – als bekannt zählen (kein zweites Schreiben desselben Stands)
         known = { hash: data.hash, sig: data.sig || '' };
         writeSync(data.hash, data.savedAt, data.sig);
@@ -415,6 +430,7 @@
     alive(run);
   }
   async function delDoc(run, name, p) {
+    p = p || myPid();
     await locked(run, name, () => call({ dead: false }, () => ref(name, p).delete()), p);
     alive(run);
   }
@@ -634,6 +650,8 @@
     if (mode === 'start') setState({ phase: 'loading', message: '' });
     if (mode !== 'reset') await regPhase();
     if (mode === 'registry') { if (state.phase === 'loading') setState({ phase: 'ok', syncedAt: Date.now() }); return state.phase; }
+    // Mehrere Kinder und noch keine Wahl: nur die Kinderliste ist gelesen. Der Stand wird erst abgeglichen, wenn feststeht, WER spielt (lt:picked / C.kidStart)
+    if ((mode === 'start' || mode === 'retry' || mode === 'live') && regOk && unconfirmedKid()) { wartetAufWahl = true; if (mode === 'live') stats.held = (stats.held || 0) + 1; setState({ phase: 'ok', syncedAt: Date.now(), message: '' }); return 'wahl'; }
     // Dieses Kind wurde (auf einem anderen Gerät) gelöscht: nichts mehr ins Konto schreiben
     if (LT.profiles && LT.profiles.isDeleted(myPid()) && !(LT.config.test && /[?&]profile=/.test(location.search))) { setState({ phase: 'ok', syncedAt: Date.now(), message: '' }); return 'ok'; }
     // „Alles zurücksetzen“ ist noch nicht im Konto angekommen (Netz weg, anderer Tab war schneller): ZUERST das Konto leeren, dann normal weiter –
@@ -955,7 +973,7 @@
     writeSync(server.meta.hash, Number(server.meta.savedAt) || 0, after.sig);
     try { if (LT.store.flush) await LT.store.flush(); } catch (e) { /* egal */ }
     setState({ phase: 'ok', syncedAt: Date.now(), message: '' });
-    relaunch();
+    relaunch(startish);
     return 'imported';
   }
 
@@ -980,9 +998,11 @@
   }
   C._relaunches = 0;
   let reloading = false; // die Seite lädt nach einem Import gerade neu (die erste Lesung gilt erst danach als abgeschlossen)
-  function relaunch() {
+  function relaunch(startish) {
     C._relaunches++;
-    if (cfg.reload && !marked()) {
+    // Beim Start nie neu laden: das Titelbild käme noch einmal. Neu geladen wird nur nach einer ausdrücklichen Handlung im Elternbereich.
+    // Einzige Ausnahme: der Konto-Stand verlangt eine andere Grafik (3D an/aus), das geht nur mit neuer Seite.
+    if ((!startish || grafikAnders()) && cfg.reload && !marked()) {
       let set = false;
       try { history.replaceState(null, '', '#' + MARK); set = location.hash.indexOf(MARK) >= 0; } catch (e) { /* egal */ }
       if (!set) { try { if (!window.name) { window.name = MARK; set = true; } } catch (e) { /* egal */ } }
@@ -990,14 +1010,18 @@
     }
     rebuild();
   }
-  /** Neu aufbauen ohne Neuladen (Notweg, wenn schon einmal neu geladen wurde). */
+  const grafikAnders = () => { try { LT.progress.load(); return !!LT.app.grafikAnders(); } catch (e) { return false; } };
+  /** Neu aufbauen ohne Neuladen. */
   function rebuild() {
     try {
       if (LT.reise && LT.reise.reloadState) LT.reise.reloadState();
       if (LT.progress) { LT.progress.applySettings(); LT.progress.syncStickers(); }
       if (LT.unlock && LT.unlock.refresh) LT.unlock.refresh();
       const A = LT.app;
-      if (A && A.showHome && A.screen !== 'parents') A.showHome();
+      // Titelbild, „Wer spielt?“ und Anlage-Formular bleiben stehen (der Tipp dort schaltet den Ton frei); sie lesen den Stand beim Weitergehen
+      if (A && (A.screen === 'splash' || A.screen === 'who' || A.screen === 'newkid')) { /* bleibt */ }
+      else if (A && A.screen === 'home' && A.karteErneuern) A.karteErneuern(); // offene Karte: leise, nie unter einem offenen Dialog
+      else if (A && A.showHome && A.screen !== 'parents') A.showHome();
       else if (A && A.showParents) A.showParents('settings');
     } catch (e) { /* egal */ }
     scheduleCore(); // der lokale Stand wurde ersetzt/zusammengeführt: das eigene Kerndokument folgt (auch ohne Neuladen)
@@ -1163,6 +1187,7 @@
   const num0 = (x) => { const v = Number(x); return isFinite(v) ? v : 0; };
   /** Kerndurchlauf einreihen (immer nur einer; Änderungen währenddessen lösen genau einen weiteren aus). force: auch während einer Pause (ausdrücklicher Wunsch). */
   function runCore(force, opts) {
+    if (angehalten) return Promise.resolve('halt');
     if (coreBusy) { coreAgain = true; return coreBusy; }
     if (!force && backingOff('core')) return Promise.resolve('wait'); // Pause läuft: bei ihrem Ende wird geprüft (retryLane)
     coreBusy = coreCycle(opts).then((r) => { succeeded('core'); return r; }, (e) => { failed(e, 'core'); return 'error'; }).then((r) => {
@@ -1174,7 +1199,7 @@
   }
   /** Kerndokument bald schreiben: kurze Wartezeit nach der letzten Änderung, aber spätestens nach coreMaxWaitMs seit der ersten. */
   function scheduleCore() {
-    if (!started || importing || backingOff('core')) return;
+    if (!started || angehalten || importing || backingOff('core')) return;
     const now = Date.now();
     if (!coreSince) coreSince = now;
     clearTimeout(coreTimer);
@@ -1212,6 +1237,7 @@
   /* ---------------- Steuerung ---------------- */
   /** Abgleich einreihen: immer nur einer gleichzeitig; Änderungen währenddessen lösen danach genau einen weiteren aus. */
   function sync(mode, arg) {
+    if (angehalten) return Promise.resolve('halt');
     if (syncing) {
       if (mode === 'import' || mode === 'reset' || mode === 'push' || mode === 'restore' || mode === 'registry') return syncing.then(() => sync(mode, arg)); // ausdrückliche Wünsche gehen nicht verloren
       if (mode === 'retry') return syncing;
@@ -1222,6 +1248,7 @@
       let res;
       if (mode === 'start' || mode === 'retry') regOk = false;
       try { res = await runSync(mode, arg); succeeded('full'); } catch (e) {
+        if (angehalten) { syncing = null; return 'halt'; } // Kinderwechsel: kein Fehler, keine Wiederholung
         const msg = e && e.code === 'timeout' ? 'keine Antwort' : e && e.code === 'revoked' ? 'Zugriff beendet' : e && e.message ? String(e.message).slice(0, 60) : 'Fehler';
         setState({ phase: 'error', message: msg });
         res = 'error';
@@ -1230,7 +1257,7 @@
       // Erste Lesung abgeschlossen? Nur ein vollständiger Start-Abgleich (Liste gelesen, Konto-Stand ohne Fehler/Halt) zählt als „gelesen“.
       // Nach einem Import mit Neuladen bleibt die Lesung „pending“: bis zum Neuladen darf keine Auswahl erscheinen oder gelten
       // (ein Tipp auf „Wer spielt?“ träfe sonst auf einen laufenden Import; siehe LT.profilesUI.showWait).
-      if ((mode === 'start' || mode === 'retry') && regState !== 'none' && !(res === 'imported' && reloading)) setReg(regOk && (res === 'ok' || res === 'imported' || res === 'none') ? 'read' : 'failed');
+      if ((mode === 'start' || mode === 'retry') && regState !== 'none' && !(res === 'imported' && reloading)) setReg(regOk && (res === 'ok' || res === 'imported' || res === 'none' || res === 'wahl') ? 'read' : 'failed');
       syncing = null;
       if (res === 'ok' && (mode === 'start' || mode === 'retry')) runCore(true, { adopt: true }); // gleich danach: die Kerndokumente des Kontos lesen (auch auf einem frischen Gerät)
       if (again && res !== 'imported') { again = false; schedule(); }
@@ -1240,7 +1267,7 @@
     return syncing;
   }
   /* Start-Abgleich wiederholen, solange das Kind frisch gestartet ist und noch nie ein Abgleich gelang (Backoff cfg.retryMs). */
-  const wantRetry = () => started && startedFresh === true && !everSynced && retryCount < (cfg.retryMs || []).length && state.phase !== 'off' && state.phase !== 'anon';
+  const wantRetry = () => started && !angehalten && !wartetAufWahl && startedFresh === true && !everSynced && retryCount < (cfg.retryMs || []).length && state.phase !== 'off' && state.phase !== 'anon';
   const idleScreen = () => { const A = LT.app, sc = A && A.screen; return !A || sc == null || sc === 'splash' || sc === 'who' || sc === 'home' || sc === 'parents'; };
   function scheduleRetry() {
     if (retryTimer || !wantRetry()) return;
@@ -1257,6 +1284,7 @@
       Aufrufbudget erschöpft (resource_exhausted) oder Konto voll (quota_exceeded): engeres Wiederholen kann nicht gelingen – längere Pause
       (cfg.budgetBackoffMs·2ⁿ, höchstens budgetMaxMs). Je Spur (core / full) getrennt. */
   function failed(e, what) {
+    if (angehalten) return;
     const lane = what === 'core' ? 'core' : 'full';
     const L = lanes[lane];
     L.failures++;
@@ -1287,7 +1315,7 @@
   /** Ganzen Stand bald abgleichen: Wartezeit nach der letzten Änderung (debounceMs), spätestens aber maxWaitMs nach der ersten
       unabgeglichenen – Dauerereignisse (Spielzeituhr, Folge von Antworten) dürfen das Sichern nicht aushungern. */
   function schedule() {
-    if (!started || importing || backingOff('full')) return;
+    if (!started || angehalten || importing || backingOff('full')) return;
     const now = Date.now();
     if (!pendingSince) pendingSince = now;
     clearTimeout(timer);
@@ -1301,7 +1329,7 @@
   }
   /** Seite wird verborgen / geschlossen: zuerst das Kerndokument in einer Anfrage (kommt fast immer an), dann – wenn noch Zeit ist – der ganze Stand. */
   function flushNow(full) {
-    if (!started || importing || state.phase === 'off' || state.phase === 'anon') return;
+    if (!started || angehalten || importing || state.phase === 'off' || state.phase === 'anon') return;
     clearTimeout(coreTimer);
     coreTimer = null;
     coreSince = 0;
@@ -1329,9 +1357,45 @@
     document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') flushNow(true); });
     window.addEventListener('pagehide', () => flushNow(false));
     window.addEventListener('online', () => { if (totalFailures() || (started && (dirty() || coreDirty()))) retryNow(); });
-    window.addEventListener('lt:picked', () => { schedule(); scheduleCore(); }); // Kind gewählt: zurückgehaltene Änderungen jetzt sichern
+    window.addEventListener('lt:picked', () => {
+      if (angehalten) return; // Wechsel läuft: C.kidStart gleicht danach ab
+      if (wartetAufWahl) { C.kidStart(); return; }
+      schedule(); scheduleCore(); // Kind gewählt: zurückgehaltene Änderungen jetzt sichern
+    });
     return sync('start').then((r) => { clearMark(); return r; });
   };
+  /* ---- Kinderwechsel ohne Neuladen (LT.app.wechsleKind) ---- */
+  /**
+   * Alles anhalten, was für das bisherige Kind noch läuft, und warten, bis es wirklich steht. Erst danach darf LT.store das Kind wechseln:
+   * jeder Ablauf liest und schreibt „das aktive Kind“ und würde sonst Stände zweier Kinder vermischen.
+   */
+  C.halt = async function () {
+    if (!started) return;
+    angehalten = true;
+    [timer, coreTimer, retryTimer].forEach((t) => clearTimeout(t));
+    timer = coreTimer = retryTimer = null;
+    ['core', 'full'].forEach((l) => { clearTimeout(lanes[l].timer); lanes[l].timer = null; lanes[l].failures = 0; });
+    while (syncing || coreBusy) {
+      Array.from(runs).forEach((r) => { if (r.halt) r.halt(); });
+      await Promise.race([Promise.all([syncing, coreBusy].map((x) => Promise.resolve(x).catch(() => null))), new Promise((r) => setTimeout(r, 50))]);
+    }
+  };
+  /** Das jetzt aktive Kind von vorn abgleichen (nach C.halt und dem Wechsel in LT.store bzw. nach der Wahl). → Ergebnis des Abgleichs */
+  C.kidStart = function () {
+    if (!started) return Promise.resolve(state.phase);
+    wartetAufWahl = false;
+    if (regState !== 'none') setReg('pending');
+    // Läuft gerade noch ein Abgleich (z. B. nach kurzem Verbergen der App), ihn erst beenden: an ihn angehängt ginge der Start-Abgleich verloren
+    return syncing || coreBusy ? C.halt().then(vonVorn) : vonVorn();
+  };
+  function vonVorn() {
+    angehalten = false;
+    startedFresh = null; everSynced = false; known = null; again = false; retryCount = 0; pendingSince = 0; reloading = false;
+    coreKnown = null; coreAgain = false; coreSince = 0; coreCycles = 0;
+    return sync('start');
+  }
+  /** Hat das spielende Kind auf diesem Gerät noch keinen eigenen Stand? (dann lohnt es sich, den Konto-Stand abzuwarten) */
+  C.frisch = () => { try { return !!localSnapshot().fresh; } catch (e) { return false; } };
   /** Knopf „Jetzt sichern“ und Kinderwechsel: erst das Kerndokument (schnell), dann der ganze Stand. */
   C.saveNow = function () {
     clearTimeout(timer);
@@ -1368,6 +1432,7 @@
     startedFresh = null; regKnown = null; everSynced = false; retryCount = 0; clearTimeout(retryTimer); retryTimer = null; locks.clear(); started = false; db = null; base = null; uid = null; known = null; syncing = null; again = false; reloading = false;
     clearTimeout(timer); timer = null; pendingSince = 0; clearTimeout(coreTimer); coreTimer = null; coreSince = 0; coreKnown = null; coreBusy = null; coreAgain = false;
     ['core', 'full'].forEach((l) => { clearTimeout(lanes[l].timer); lanes[l].timer = null; lanes[l].failures = 0; }); coreCycles = 0;
+    angehalten = false; wartetAufWahl = false; runs.clear();
     regState = 'pending'; regOk = false; setState({ phase: 'off', syncedAt: 0, message: '' });
   };
   C._decideLocal = localSnapshot;

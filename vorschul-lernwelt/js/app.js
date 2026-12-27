@@ -578,6 +578,8 @@
   /* ------------------------------------------------------------------
      Startbildschirm (wichtig: erste Berührung schaltet Ton & Stimme frei)
      ------------------------------------------------------------------ */
+  /** Ton und Stimme freischalten (nur in einer echten Berührung: Titelbild oder erstes „Wer spielt?“). */
+  A.tonAn = function () { LT.sfx.unlock(); LT.speech.unlock(); };
   A.showSplash = function () {
     A.screen = 'splash';
     // 3D: Flos Heimatinsel ist die Bühne zwischen Titel und Knopf (dort steht später der 3D-Flo)
@@ -585,8 +587,7 @@
     LT.schrift.geteilt(screen); // Titelbild sehen alle Kinder: groß, sobald eines noch klein ist
     LT.ui.setMascot({ hidden: true });
     const start = () => {
-      LT.sfx.unlock();
-      LT.speech.unlock();
+      A.tonAn();
       LT.sfx.play('pop');
       A.screen = null;
       // Bei jedem Start (auch mit einem Kind), Gerät nicht fest zugeordnet: erst „Wer spielt?“ bzw. beim Erststart das Anlage-Formular (LT.profilesUI)
@@ -873,11 +874,20 @@
   /* ------------------------------------------------------------------
      Weltkarte (Startseite)
      ------------------------------------------------------------------ */
-  A.showHome = function (fromSplash) {
+  /** Weltkarte mit neuem Stand (Konto) noch einmal aufbauen: ohne Ansage; ist ein Dialog offen (Elternschranke), erst danach. */
+  let karteUhr = null;
+  A.karteErneuern = function () {
+    clearTimeout(karteUhr);
+    if (A.screen !== 'home') return; // der nächste Besuch der Karte liest den Stand ohnehin neu
+    if (document.querySelector('.overlay')) { karteUhr = setTimeout(A.karteErneuern, 400); return; }
+    A.showHome(false, { still: true });
+  };
+  A.showHome = function (fromSplash, { still } = {}) {
     if (!gate(A.showHome)) return;
     // Mehrere Kinder, noch niemand gewählt (z. B. die Kinderliste kam erst eben aus dem Konto): erst „Wer spielt?“, nie raten
     if (LT.profiles && LT.profilesUI && LT.profiles.needPicker()) { LT.profilesUI.showWho(() => A.showHome(fromSplash)); return; }
     A.screen = 'home';
+    A.gespielt = true; // ab jetzt kann es Neues geben, das beim Kinderwechsel ins Konto soll
     LT.engine.stop();
     // Mit 3D ist die Inselwelt die Karte: Schilder über den Inseln statt Kartenraster
     const map3d = world();
@@ -932,9 +942,14 @@
         }
         // Schilder am Strand vor jeder Insel; sie weichen einander, den Wahrzeichen und Flo aus
         const opts = { shore: true, depth: true, scale: [0.82, 1.06], avoid: 'map', safe: homeSafe, obstacles: homeObstacles };
-        map.querySelectorAll('.area-card[data-area]').forEach((card) => LT.w3d.labelIsland(card.dataset.area, card, opts));
-        map.classList.add('is-ready');
-        peekIslands(map);
+        // Schilder erst anmelden, wenn die Inseln dieses Kindes stehen (nach Wechsel von Kind oder Lernstufe werden sie gerade getauscht)
+        const beschriften = () => {
+          if (!screen.isConnected) return;
+          map.querySelectorAll('.area-card[data-area]').forEach((card) => LT.w3d.labelIsland(card.dataset.area, card, opts));
+          map.classList.add('is-ready');
+          peekIslands(map);
+        };
+        if (LT.w3d.inselnPassen && LT.w3d.inselnPassen()) beschriften(); else A.weltAngleichen().then(beschriften, beschriften);
       });
     } else flat();
     // 3D: Insel-Zustände aus der Freischaltung (versteckt / Nebel / offen; Gefeiertes bleibt bis
@@ -942,7 +957,7 @@
     syncWorld();
 
     // Erst Neues feiern (höchstens 3 Einträge), dann das eine Hauptziel ansagen
-    runCelebrations(screen, () => homeAnnounce(screen, { fromSplash, fresh }));
+    runCelebrations(screen, () => homeAnnounce(screen, { fromSplash, fresh, still }));
   };
 
   /** 3D-Inseln an die Freischaltung anpassen (ohne LT.unlock bzw. ohne 3D: nichts) */
@@ -961,7 +976,7 @@
    * neuer Stand S-W1, Reise nicht fertig S-W2, Reise fertig S-W2b (Inseln wippen nacheinander),
    * Tagesabenteuer geschafft und Kiste zu: Kiste wackelt.
    */
-  function homeAnnounce(screen, { fromSplash, fresh } = {}) {
+  function homeAnnounce(screen, { fromSplash, fresh, still } = {}) {
     if (A.screen !== 'home' || !screen.isConnected) return;
     const adv = P.profile.adventure;
     const chest = screen.querySelector('.daily:not(.is-pending) .chest.open');
@@ -985,7 +1000,7 @@
     const t0 = fromSplash ? 0 : 400;
     setTimeout(() => {
       if (A.screen !== 'home' || !screen.isConnected || celebrating || LT.ui.armedKey()) return;
-      LT.ui.sayAll(lines);
+      if (!still) LT.ui.sayAll(lines);
       if (target) {
         target.classList.add('is-goal');
         // „Tipp auf mich“: der Finger zeigt auf Flo in der Reise-Karte, nicht auf ihre Mitte
@@ -1818,8 +1833,7 @@
       P.setSetting('stage', stageSel.value);
       P.save(true);
       LT.ui.toast('Lernstufe gespeichert');
-      // Die 3D-Welt baut ihre Inseln beim Start (ab Klasse 4 gibt es eigene Inseln): beim Wechsel von/zu Klasse 4 und höher neu laden
-      if (world() && before !== P.stage() && (P.stageRank(before) >= 2 || P.stageRank() >= 2)) { LT.store.flush(); setTimeout(() => location.reload(), LT.config.test ? 250 : 1200); return; }
+      if (before !== P.stage()) A.weltAngleichen(); // andere Stufe, andere Inseln
       A.showParents('settings');
     });
     stage.appendChild(row('Lernstufe', stageSel));
@@ -1828,7 +1842,7 @@
         P.setSetting('showEarlier', v);
         P.save(true);
         LT.ui.toast(v ? 'Frühere Jahrgänge werden gezeigt' : 'Frühere Jahrgänge sind ausgeblendet');
-        if (world()) { LT.store.flush(); setTimeout(() => location.reload(), LT.config.test ? 250 : 1200); return; }
+        A.weltAngleichen();
         A.showParents('settings');
       })));
     }
@@ -1981,7 +1995,8 @@
         if (!ok) return;
         A.applyReaderPreset();
         LT.ui.toast('Auf Lesekind-Einstellungen umgestellt', 2600, { say: false });
-        if (world()) { LT.store.flush(); setTimeout(() => location.reload(), LT.config.test ? 250 : 1200); } else A.showParents('settings');
+        A.weltAngleichen();
+        A.showParents('settings');
       });
     } } }, 'Auf Lesekind-Einstellungen umstellen');
     card.appendChild(el('div.p-row', btn));
@@ -2496,22 +2511,103 @@
       if (A.screen === 'home' && LT.profiles && LT.profilesUI && LT.profiles.needPicker()) LT.profilesUI.showWho(() => A.showHome());
     } catch (e) { /* egal */ }
   });
-  function boot() {
-    // Kinderprofile: aktives Profil bestimmen (Gerätebindung/zuletzt aktiv), bevor irgendein Spielstand geladen wird
-    try { if (LT.profiles) { LT.profiles.init(); if (LT.reise && LT.reise.reloadState) LT.reise.reloadState(); } } catch (e) { /* egal */ }
+  /** Den Stand des aktiven Kindes laden (Start und Kinderwechsel). */
+  function ladeKind() {
+    if (LT.reise && LT.reise.reloadState) LT.reise.reloadState();
     P.load();
-    if (LT.store.restored && LT.voice) LT.voice.enabled = LT.store.get('naturalVoiceOn', true) !== false;
     P.applySettings();
     P.syncStickers();
     P.settle();
+    A.recovered = null;
     // Runden-Journal: eine beim letzten Mal hart beendete Runde (≥ 3 Aufgaben) als Teilrunde anrechnen
     try { P.recoverRound().then((r) => { if (r && r.stars) A.recovered = r; }, () => {}); } catch (e) { /* egal */ }
+  }
+  /** 3D-Inseln an die Lernstufe des spielenden Kindes angleichen (tut nichts, wenn schon die richtigen stehen). */
+  A.weltAngleichen = function () {
+    if (!world() || !LT.w3d.neueInseln) return Promise.resolve(false);
+    return LT.w3d.neueInseln().catch((e) => { console.error('Inseln', e); return false; });
+  };
+  /** Vor der Weltkarte: die Inseln des Kindes abwarten. Lädt die 3D-Welt selbst noch (langsames Netz), nicht warten – die Karte ist auch so bedienbar. */
+  A.inselnBereit = () => (LT.w3d && LT.w3d.started ? Promise.race([A.weltAngleichen(), new Promise((r) => setTimeout(r, 4000))]) : Promise.resolve());
+  /** Verlangt die Einstellung des spielenden Kindes eine andere Grafik (3D an/aus), als die Seite gerade zeigt? */
+  let grafikStart = null;
+  A.grafikAnders = () => !!(LT.w3d && LT.w3d.ready && LT.w3d.decide() !== grafikStart);
+  /**
+   * Hat das Kind auf diesem Gerät noch keinen Stand, kurz den Konto-Stand abwarten (p = laufender Abgleich), sonst stünde die
+   * Weltkarte erst leer da und spränge dann um. Zeitlimit: danach geht es ohne weiter, der Stand kommt nach.
+   */
+  A.KONTO_MS = 8000;
+  const kontoStand = (p) => Promise.race([Promise.resolve(p).catch(() => null), new Promise((r) => setTimeout(r, LT.config.test ? LT.profiles.waitMs() : A.KONTO_MS))]);
+  /**
+   * Zu einem anderen Kind wechseln, ohne die Seite neu zu laden (kein zweites Titelbild, der Ton bleibt frei). Reihenfolge ist wichtig:
+   * Offenes des bisherigen Kindes schreiben → Konto anhalten, bis nichts mehr läuft → Namensraum umschalten → Stand laden → Konto neu
+   * beginnen → Inseln tauschen. Wirft bei jedem Fehler: LT.profiles.switchTo lädt dann neu (Notweg).
+   * opts.neu: eben angelegtes Kind (im Konto gibt es noch nichts abzuwarten). opts.cloudWaitMs: höchstens so lange auf die Sicherung warten.
+   */
+  A.wechsleKind = async function (id, opts) {
+    opts = opts || {};
+    const C = LT.cloud && LT.cloud.available && LT.cloud.available() ? LT.cloud : null;
+    const gespielt = !!A.gespielt;
+    LT.engine.stop();
+    if (pending) P.addTime(pending);
+    pending = 0;
+    if (LT.k4s && LT.k4s.flushTime) LT.k4s.flushTime();
+    P.save(true);
+    LT.profilesUI.showWechsel(id);
+    if (C && gespielt && C.saveNow) await Promise.race([C.saveNow().catch(() => null), new Promise((r) => setTimeout(r, opts.cloudWaitMs == null ? 3000 : opts.cloudWaitMs))]);
+    if (C && C.halt) await C.halt();
+    P.entlade();
+    if (LT.k4s && LT.k4s.neuesKind) LT.k4s.neuesKind();
+    LT.store.useProfile(id);
+    LT.profiles.markPicked();
+    LT.profiles.purgeTombs(); // das bisherige Kind wurde eben gelöscht: seine Daten jetzt entfernen
+    continuous = 0; breakDue = false; overGrace = 0;
+    hinted.clear(); // die Zeit-Hinweise gelten je Kind
+    A.greeted = {};
+    Object.assign(lesenUi, { i: 0, hoer: false, stufe: '' });
+    ladeKind();
+    const grafik = () => { if (A.grafikAnders()) throw new Error('andere Grafik-Einstellung'); }; // 3D an/aus gilt je Kind
+    grafik();
+    if (C && C.kidStart) {
+      const p = C.kidStart();
+      if (!opts.neu && C.frisch()) { await kontoStand(p); grafik(); }
+    }
+    await A.inselnBereit();
+    A.gespielt = false;
+    A.screen = null;
+    A.showHome(true);
+    try { window.dispatchEvent(new CustomEvent('lt:kind', { detail: id })); } catch (e) { /* egal */ }
+  };
+  /** Das schon aktive Kind wurde gewählt: wie oben, aber ohne Wechsel. */
+  A.starteKind = async function (next) {
+    const C = LT.cloud && LT.cloud.available && LT.cloud.available() ? LT.cloud : null;
+    const warten = !!C && LT.profiles.accountState() !== 'none' && C.frisch && C.frisch();
+    const p = new Promise((r) => {
+      if (!warten) { r(); return; }
+      LT.profilesUI.showWechsel(LT.profiles.activeId());
+      const f = () => { if (LT.profiles.accountPending()) return; window.removeEventListener('lt:cloudreg', f); r(); };
+      window.addEventListener('lt:cloudreg', f);
+      LT.profiles.markPicked(); // stößt den Abgleich an (LT.cloud), falls er auf die Wahl gewartet hat
+      f();
+    });
+    LT.profiles.markPicked();
+    if (warten) await kontoStand(p);
+    await A.inselnBereit();
+    A.screen = null;
+    next();
+  };
+  function boot() {
+    // Kinderprofile: aktives Profil bestimmen (Gerätebindung/zuletzt aktiv), bevor irgendein Spielstand geladen wird
+    try { if (LT.profiles) { LT.profiles.init(); } } catch (e) { /* egal */ }
+    if (LT.store.restored && LT.voice) LT.voice.enabled = LT.store.get('naturalVoiceOn', true) !== false;
+    ladeKind();
     LT.ui.initMascot();
     wrapReise();
     LT.sfx.arm(); // Ton/Stimme bei der ersten echten Geste (click/touchend) freischalten, siehe sound.js
     // 3D-Welt im Hintergrund aufbauen (nicht blockierend: die App ist sofort bedienbar)
     if (LT.w3d) {
       LT.w3d.start();
+      grafikStart = LT.w3d.enabled;
       whenWorld((ok) => { if (ok) document.body.classList.toggle('w3d-flo', !!LT.w3d.flo); });
     }
     if (LT.config.test) {
@@ -2520,8 +2616,11 @@
       startCloud(); // nur mit &cloud=stub (siehe LT.cloud.available)
       return;
     }
-    A.showSplash();
     startCloud();
+    // Steht schon fest, dass „Wer spielt?“ kommt, ist es gleich der erste Bildschirm: ein Tipp auf das Tier schaltet den Ton frei und startet.
+    // Titelbild nur, wenn es nichts zu wählen gibt (Gerät fest zugeordnet, Erststart).
+    if (LT.profiles && LT.profilesUI && LT.profiles.needPicker() && (LT.profiles.waitForAccount() || LT.profiles.startMode() === 'pick')) LT.profilesUI.showWho(() => A.showHome(true), { start: true });
+    else A.showSplash();
     if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) {
       navigator.serviceWorker.register('sw.js').catch(() => {});
     }

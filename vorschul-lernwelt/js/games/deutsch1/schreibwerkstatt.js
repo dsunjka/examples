@@ -247,6 +247,7 @@
 
   let introduced = new Set();
   let abcShown = false;
+  window.addEventListener('lt:kind', () => { abcShown = false; }); // anderes Kind: neu vorstellen
 
   LT.registerGame({
     id: 'schreibwerkstatt',

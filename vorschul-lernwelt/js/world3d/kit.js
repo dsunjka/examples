@@ -615,7 +615,10 @@
       U.time.value = t;
       updates.forEach((fn) => fn(dt, t));
     });
-    kit.onUpdate = (fn) => { updates.add(fn); return () => updates.delete(fn); };
+    let stopps = null; // Animationen, die beim Bau einer Insel entstehen (kit.merken)
+    kit.onUpdate = (fn) => { updates.add(fn); const stop = () => updates.delete(fn); if (stopps) stopps.push(stop); return stop; };
+    /** fn ausführen und alle dabei angemeldeten Animationen sammeln: { wert, stopps }. Beim Abbau der Insel ruft core.js die Stopps. */
+    kit.merken = (fn) => { stopps = []; try { const wert = fn(); return { wert, stopps }; } finally { stopps = null; } };
     const motion = () => (W.reducedMotion ? 0.12 : 1);
     function markDynamic(obj, what) {
       obj.userData.dynamic = true;
@@ -1627,6 +1630,14 @@
         meadowDensity(md, Math.round(meadowFar(d) * 20) / 20);
       }
     });
+    /** Wiesen vergessen, die nicht mehr in der Szene hängen (nach dem Abbau von Inseln) */
+    kit.wiesenAufraeumen = () => {
+      for (let i = meadows.length - 1; i >= 0; i--) {
+        let o = meadows[i].mesh;
+        while (o && o.parent) o = o.parent;
+        if (o !== W.scene) meadows.splice(i, 1);
+      }
+    };
     function meadowOf(base) {
       if (!base._meadow) base._meadow = { items: [], mesh: null, cum: [0] };
       return base._meadow;

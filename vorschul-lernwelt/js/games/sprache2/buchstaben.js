@@ -188,7 +188,8 @@
   const CONFUSE_ITEMS = itemsOf(CONFUSE);
   const CONFUSE_ITEMS_GROSS = itemsOf(CONFUSE_GROSS);
 
-  let abcIntroDone = false; // ABC-Knopf nur einmal pro Sitzung vorstellen
+  let abcIntroDone = false; // ABC-Knopf nur einmal pro Sitzung und Kind vorstellen
+  window.addEventListener('lt:kind', () => { abcIntroDone = false; });
   let blendIntroDone = false; // „Jeder Buchstabe hat einen Laut“ einmal pro Runde
 
   /* ---------------- Bausteine ---------------- */

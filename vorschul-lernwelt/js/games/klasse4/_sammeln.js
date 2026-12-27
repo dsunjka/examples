@@ -277,6 +277,8 @@
     if (kt === 'k') checkWindow(cur.def);
     if (++pend.n >= 10) S.flushTime();
   };
+  /** Kinderwechsel: Zähler im Speicher gehören dem bisherigen Kind (vorher S.flushTime()). */
+  S.neuesKind = function () { pend = { a: {}, kt: {}, n: 0 }; run = 0; windowHint = false; S.allowOnce = false; };
   S.flushTime = function () {
     if (!pend.n) return;
     const p = pend;

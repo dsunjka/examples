@@ -2714,6 +2714,7 @@ module.exports = {
       ['3d', { name: 'code3d', run: (env) => require('./code3d')(env, { boot }) }],
       ['3d', { name: 'reise3d', run: (env) => require('./reise3d')(env) }],
       ['3d', { name: 'inseln3d', run: (env) => require('./reise3d').inseln(env) }],
+      ['3d', { name: 'wechsel3d', run: (env) => require('./wechsel3d')(env) }],
       ['unit', { name: 'nichtleser', run: nichtleser }],
       ['unit', { name: 'sw', run: swUpdate }],
       ['layout', { name: 'ui-nichtleser', run: uiNichtleser }],

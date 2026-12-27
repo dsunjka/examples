@@ -38,7 +38,7 @@ async function reload(page) {
 }
 /** Aktion, die neu lädt (z. B. switchTo), ausführen und auf die neu geladene App warten. */
 async function viaReload(page, fn, arg) {
-  await page.evaluate(() => { window.__before = 1; });
+  await page.evaluate(() => { window.__before = 1; window.addEventListener('lt:kind', () => { window.__before = 0; }, { once: true }); /* Wechsel ohne Neuladen */ });
   await page.evaluate(fn, arg).catch(() => {});
   await page.waitForFunction(() => !window.__before && window.LT && window.LT.app && document.querySelector('#app') && document.querySelector('#app').children.length, null, { timeout: 8000 });
 }
