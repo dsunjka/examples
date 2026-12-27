@@ -28,6 +28,7 @@
     demoFirst: true, // Erste Aufgabe eines neuen Spiels vormachen (LT.engine, im Testmodus aus)
     unlockAll: false, // Elternschalter „Alles freischalten (mit 🌱-Hinweisen)“ (LT.unlock, im Testmodus Standard)
     wordIntro: true, // Neue Bildwörter vor der ersten Abfrage vorstellen (LT.vocab, im Testmodus aus, &words=1 an)
+    vergleich: true, // Vergleichsrunde „Suchen“ alle vier Wochen (LT.fokus.vergleichHeute; abschaltbar auf der Elternkarte „Dranbleiben“)
     previewTap: true, // „Erst vorlesen, dann starten“: 1. Tippen = Flo sagt, was es ist; 2. Tippen = los (LT.unlock.preview)
   };
 
@@ -355,7 +356,7 @@
   };
 
   /** Eine Aufgabe protokollieren. */
-  P.recordTask = function (id, { firstTry, wrong }) {
+  P.recordTask = function (id, { firstTry, wrong, quote, sek, fk }) {
     const rec = P.game(id);
     // Zähler erzwingen: ein importierter/zusammengeführter Stand mit Text oder null in einem Zähler ergäbe sonst „NaN“ oder „1undefined“ (und wäre danach nie wieder reparierbar)
     rec.tasks = (Number(rec.tasks) || 0) + 1;
@@ -363,27 +364,34 @@
     rec.wrong = (Number(rec.wrong) || 0) + (Number(wrong) || 0);
     // Runden-Journal (S4): jede Aufgabe steht sofort im Speicher – nach hartem Beenden zählt die Runde beim Neustart
     const r = P.profile.round;
-    if (r && r.id === id && !r.done) { r.r.push(firstTry ? 1 : 0); r.t = Date.now(); }
+    if (r && r.id === id && !r.done) {
+      r.r.push(quote == null ? (firstTry ? 1 : 0) : quote); // ruhige Übung mit ctx.setQuote: Anteil 0..1
+      r.t = Date.now();
+      if (r.pm) { r.sek = sek || 0; r.fk = fk || {}; } // Beobachtung bis hierher (LT.fokus), auch für das Anrechnen nach hartem Beenden
+    }
     P.save(true);
   };
 
   /**
    * Runde abschließen. score = Anteil auf Anhieb gelöster Aufgaben (0..1) oder null (freies Spiel).
+   * level (ruhige Übungen): die wirklich gespielte Stufe. War sie leichter als die gespeicherte (def.levelCap, Fortsetzung), bleibt die gespeicherte.
    * Rückgabe: { stars, levelBefore, levelAfter, levelChange, newStickers: [...] }
    */
-  P.finishRound = function (id, { score, adaptive = true, seconds = 0 }) {
+  P.finishRound = function (id, { score, level, adaptive = true, seconds = 0, beob }) {
     let out;
     // EIN Schreibvorgang für Spiel-Stand, Journal, Sterne und Sticker (statt je einem pro Schritt – bei großen Profilen spürbar)
-    P.batch(() => { out = finishRoundCore(id, score, adaptive, seconds); });
+    P.batch(() => { out = finishRoundCore(id, score, level, adaptive, seconds, beob); });
     flushMirror(); // Sicherung (IndexedDB) sofort: ein Gewinn wird nie nur im Hauptspeicher gehalten
     if (LT.unlock) LT.unlock.refresh();
     return out;
   };
-  function finishRoundCore(id, score, adaptive, seconds) {
+  function finishRoundCore(id, score, level, adaptive, seconds, beob) {
     const def = LT.games[id] || {};
     const rec = P.game(id);
     const max = def.levels || 1;
     const levelBefore = rec.level || 1;
+    const gespielt = level || levelBefore;
+    if (gespielt < levelBefore) adaptive = false;
     let stars;
     if (score == null) stars = 1;
     else stars = score >= 0.8 ? 3 : score >= 0.5 ? 2 : 1;
@@ -400,20 +408,34 @@
     if (levelAfter > levelBefore && LT.unlock && LT.unlock.levelCap) {
       levelAfter = Math.max(levelBefore, Math.min(levelAfter, LT.unlock.levelCap(id)));
     }
+    if (levelAfter > levelBefore && typeof def.levelCap === 'function') levelAfter = Math.max(levelBefore, Math.min(levelAfter, Number(def.levelCap()) || max)); // eigener Deckel des Spiels
     rec.level = levelAfter;
     rec.maxLevelReached = Math.max(rec.maxLevelReached || 1, levelAfter);
     rec.rounds++;
     rec.lastPlayed = Date.now();
     rec.seconds = (rec.seconds || 0) + Math.round(seconds);
-    rec.history.push({ t: Date.now(), level: levelBefore, score: score == null ? null : Math.round(score * 100) / 100 });
+    rec.history.push({ t: Date.now(), level: gespielt, score: score == null ? null : Math.round(score * 100) / 100 });
     if (rec.history.length > 30) rec.history.splice(0, rec.history.length - 30);
-    if (score === 1 && levelBefore === max) rec.mastered = true;
+    if (score === 1 && gespielt === max) rec.mastered = true;
     const r = P.profile.round;
-    if (r && r.id === id && !r.done) r.done = 1; // Journal: Runde regulär beendet (nicht mehr anzurechnen)
+    let schon = 0; // Sterne, die eine fortgesetzte Runde bei früheren Abbrüchen schon bekommen hat (nie doppelt)
+    if (r && r.id === id && !r.done) {
+      r.done = 1; // Journal: Runde regulär beendet (nicht mehr anzurechnen)
+      schon = Number(r.vs) || 0;
+      if (r.pm) beobachte(r, 'fertig', score, beob);
+    }
 
-    const newStickers = P.addStars(stars);
+    const newStickers = P.addStars(Math.max(0, stars - schon));
     P.save(true);
     return { stars, levelBefore, levelAfter, levelChange: levelAfter - levelBefore, newStickers };
+  }
+  /** Ruhige Übung: Eintrag für die Elternkarte aus dem Journal (läuft immer in der P.batch der Runde). */
+  function beobachte(r, ende, score, o) {
+    if (!LT.fokus) return;
+    if (o && o.sek != null) r.sek = o.sek;
+    if (o && o.fk) r.fk = o.fk;
+    if (ende !== 'fertig' && !r.r.length && !(Number(r.sek) >= LT.fokus.MIN_SEKUNDEN)) return; // nur kurz hineingeschaut
+    LT.fokus.eintrag(Object.assign({}, r.fk, { spiel: r.id, stufe: r.lv, start: r.a || r.s, dauer: r.sek, quote: score, ende, messung: r.m === 1 }));
   }
   /** Sicherungskopie (IndexedDB) sofort schreiben statt erst nach der kurzen Sammelzeit. */
   function flushMirror() { try { if (LT.store && LT.store.flush) LT.store.flush(); } catch (e) { /* egal */ } }
@@ -422,6 +444,8 @@
   /* ---------------- Runden-Journal (S4) ----------------
      profile.round = { s: Start (ms), id: Spiel, lv: Stufe, n: Aufgaben der Runde, r: [1|0 …] auf Anhieb je beendeter Aufgabe,
                        t: letzte Aufgabe, dev: Gerät, done: 1 wenn abgeschlossen oder angerechnet }.
+     Ruhige Übungen (def.ruhig) zusätzlich: pm: 1 (Teilrunde zählt ab einem Viertel der Aufgaben, siehe teilAb), r auch mit Anteilen 0..1 (ctx.setQuote),
+     a: Start der zuerst begonnenen Runde (Fortsetzung), vs: dafür schon vergebene Sterne, sek/fk: Beobachtung (LT.fokus), m: 1 Vergleichsrunde.
      Jede Aufgabe landet über recordTask sofort im Speicher. Wird die App hart beendet (oder verlässt das Kind die Runde),
      rechnet P.recoverRound / P.abortRound die angefangene Runde als TEILRUNDE an – ab 3 Aufgaben: Sterne ja (nach der
      bisherigen Trefferquote), Stufe und Reise-Station nein. Das Journal gehört dem Gerät (dev); ein zweites Gerät rechnet
@@ -439,39 +463,57 @@
   function releaseRoundLock() { if (roundLockRelease) { try { roundLockRelease(); } catch (e) { /* egal */ } roundLockRelease = null; } }
   const roundLockName = (s) => 'lt-round-' + (LT.config && LT.config.test ? 't-' : '') + LT.store.profile() + '-' + s;
   /** Beginn einer Runde (nur Spiele mit Aufgaben). */
-  P.beginRound = function (id, { level, total }) {
+  P.beginRound = function (id, { level, total, ruhig }) {
     const p = P.profile;
     p.round = { s: Date.now(), id, lv: level || 1, n: total || 0, r: [], t: 0, dev: P.deviceId(), done: 0 };
+    if (ruhig) Object.assign(p.round, { pm: 1, sek: 0, fk: {} }, ruhig); // { a, vs, r, fk, m } einer fortgesetzten Runde
     holdRoundLock(p.round);
     P.save(true);
   };
   /** Sterne einer Teilrunde: höchstens die Hälfte (aufgerundet, „lieber zu viel“) der Sterne einer vollen Runde mit derselben Trefferquote –
       ein Kind soll nicht mit Teilrunden mehr verdienen als mit ganzen. Mindestens 1 Stern. */
   P.partialStars = (full) => Math.max(1, Math.ceil(full / 2));
-  function creditPartial(r) {
+  /** Ab so vielen Aufgaben zählt eine Teilrunde. Ruhige Übungen: ein Viertel, mindestens eine – 3 bis 5 lange Etappen sind etwas anderes als 12 kurze Blätter. */
+  const teilAb = (r) => (r.pm ? Math.max(1, Math.floor((Number(r.n) || 0) / 4)) : PARTIAL_MIN);
+  function creditPartial(r, o) {
     const done = r.r.length;
     r.done = 1;
     let res = { stars: 0, newStickers: [], tasks: done };
     P.batch(() => { // ein Schreibvorgang für Journal, Spiel-Stand, Sterne und Sticker
-      if (done >= PARTIAL_MIN) {
-        const ok = r.r.filter(Boolean).length;
-        const score = ok / done;
-        const stars = P.partialStars(score >= 0.8 ? 3 : score >= 0.5 ? 2 : 1);
+      const score = done ? Math.round((r.r.reduce((s, x) => s + (Number(x) || 0), 0) / done) * 1e6) / 1e6 : null;
+      if (done >= teilAb(r)) {
+        const stars = Math.max(0, P.partialStars(score >= 0.8 ? 3 : score >= 0.5 ? 2 : 1) - (Number(r.vs) || 0));
         const rec = P.game(r.id);
         rec.lastPlayed = Math.max(rec.lastPlayed || 0, r.t || Date.now());
         res = { stars, newStickers: P.addStars(stars), tasks: done, score };
+        if (r.pm && LT.fokus) LT.fokus.zwischenstand.angerechnet(r.id, r.a || r.s, (Number(r.vs) || 0) + stars);
       }
+      if (r.pm) beobachte(r, o && o.zeit ? 'zeit' : 'abbruch', score, o);
       P.save(true);
     });
     flushMirror();
     return res;
   }
-  /** Das Kind verlässt die laufende Runde: Teilrunde anrechnen (ab 3 Aufgaben), Journal schließen. null = nichts zu tun. */
-  P.abortRound = function (id) {
+  /** Das Kind verlässt die laufende Runde: Teilrunde anrechnen (ab 3 Aufgaben, ruhige Übungen ab einem Viertel), Journal schließen. null = nichts zu tun. */
+  P.abortRound = function (id, o) {
     const r = profile && profile.round;
     releaseRoundLock();
     if (!r || r.done || r.id !== id) return null;
-    return creditPartial(r);
+    return creditPartial(r, o); // o: { sek, fk, zeit } – nur ruhige Übungen
+  };
+  /** Ruhige Übung, zwischen zwei Aufgaben: Dauer und Beobachtung bis hierher festhalten (LT.engine: Zwischenstand, App im Hintergrund). */
+  P.rundeDauer = function (id, { sek, fk }) {
+    const r = profile && profile.round;
+    if (!r || !r.pm || r.done || r.id !== id) return;
+    r.sek = sek || 0;
+    r.fk = fk || {};
+    P.save(true);
+  };
+  /** Ruhige Übung, in der nichts Wertbares lief (ohneRunde): Journal schließen, ohne etwas anzurechnen. */
+  P.dropRound = function (id) {
+    const r = profile && profile.round;
+    releaseRoundLock();
+    if (r && r.id === id && !r.done) { r.done = 1; P.save(true); }
   };
   /** Ohne Web-Locks (file://, Sandbox-Rahmen, alter Safari) weiß ein Neustart nicht, ob die Runde in einem zweiten Tab noch läuft:
       dann wird nur angerechnet, wenn die letzte Aufgabe länger her ist (Tests: kurz). */
@@ -955,6 +997,7 @@
     try { if (LT.cloud && LT.cloud.markWipe) LT.cloud.markWipe(); } catch (e) { /* egal */ }
     try { if (LT.store.markReplaced) LT.store.markReplaced(); } catch (e) { /* egal */ } // andere offene Tabs: neu laden statt ihren Stand wieder hineinzuführen
     persist(true); // Zurücksetzen gilt: nichts mit dem alten Stand zusammenführen
+    try { LT.store.remove('fokusStand'); } catch (e) { /* egal */ }
     if (LT.store.track) LT.store.track('profile');
     flushMirror(); // Spiegel (IndexedDB) sofort: ein Neuladen (zweiter Tab) darf den alten Stand nicht aus dem Spiegel zurückholen
     P.applySettings();

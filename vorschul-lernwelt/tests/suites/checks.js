@@ -1681,9 +1681,9 @@ async function unlockData(env) {
     __ul.fresh();
     const rows = [];
     ['reise', 'schule'].forEach((jid) => R.test.chapters(jid).forEach((c, i) => { const r = __ul.chapter(jid, i); rows.push([c.id, r.games.length, U.openGames().length, U.openIslands().length]); __ul.drain(); }));
-    const exp = { wald: [11, 11, 7], hof: [8, 19, 7], schloss: [3, 49, 7], start: [0, 49, 7], klasse: [7, 56, 11], ausflug: [3, 80, 11] };
+    const exp = { wald: [11, 11, 7], hof: [9, 20, 7], schloss: [3, 51, 7], start: [0, 51, 7], klasse: [7, 58, 11], ausflug: [3, 82, 11] };
     const wrong = rows.filter(([id, n, cum, isl]) => exp[id] && [n, cum, isl].join() !== exp[id].join());
-    add('Freischaltung: Verteilung je Kapitel (wald 11, hof +8 … Teil 2 bis 80)', !wrong.length && rows.every((r) => r[1] <= 11), JSON.stringify(wrong.length ? wrong : rows));
+    add('Freischaltung: Verteilung je Kapitel (wald 11, hof +9 … Teil 2 bis 82)', !wrong.length && rows.every((r) => r[1] <= 11), JSON.stringify(wrong.length ? wrong : rows));
     const st = U.stats();
     add('Freischaltung: nach beiden Teilen alle Spiele und Inseln frei', st.games === st.gamesTotal && st.islands === st.islandsTotal, JSON.stringify(st));
     __ul.fresh();
@@ -2540,6 +2540,11 @@ module.exports = {
       ...['logik', 'spielen', 'layout0', 'layout1', 'layout2', 'layout3', 'layout4', 'layout5', 'layout6'].map((p) => ['gym', { name: 'm5-strich-' + p, run: (env) => require('./m5-strich')(p)(env) }]),
       ...['logik', 'spielen', 'layout0', 'layout1', 'layout2', 'layout3', 'layout4', 'layout5', 'layout6'].map((p) => ['gym', { name: 'gym-m5-groessen-' + p, run: (env) => require('./gym-m5-groessen')(p)(env) }]),
       ['unit', { name: 'klasse5', run: (env) => require('./klasse5')(env, { boot }) }],
+      ['unit', { name: 'fokus', run: (env) => require('./fokus')(env, { boot }) }],
+      ...['logik', 'erzaehler', 'spielen'].map((p) => ['unit', { name: 'geschichten-' + p, run: (env) => require('./geschichten')(p)(env, { boot }) }]),
+      ...['plan', 'frei', 'karte'].map((p) => ['unit', { name: 'dranbleiben-' + p, run: (env) => require('./dranbleiben')(p)(env, { boot }) }]),
+      ...['logik', 'spielen', 'dauer'].map((p) => ['unit', { name: 'suchen-' + p, run: (env) => require('./suchen')(p)(env, { boot }) }]),
+      ...['layout0', 'layout1', 'layout2', 'layout3', 'layout4', 'layout5'].map((p) => ['layout', { name: 'suchen-' + p, run: (env) => require('./suchen')(p)(env, { boot }) }]),
       ['klasse4', { name: 'klasse4', run: (env) => require('./klasse4')(env, { boot }) }],
       ['klasse4', { name: 'sammeln', run: (env) => require('./sammeln')(env, { boot }) }],
       ['klasse4', { name: 'mal', run: (env) => require('./mal')(env, { boot }) }],
@@ -2652,6 +2657,7 @@ module.exports = {
       ['klasse4', { name: 'lese-layout4', run: (env) => require('./lese')('layout4')(env, { boot }) }],
       ['klasse4', { name: 'lese-layout5', run: (env) => require('./lese')('layout5')(env, { boot }) }],
       ['klasse4', { name: 'lese-layout6', run: (env) => require('./lese')('layout6')(env, { boot }) }],
+      ...['logik', 'spielen0', 'spielen1', 'ablauf', 'welt', 'layout0', 'layout1', 'layout2', 'layout3', 'layout4', 'layout5', 'layout6'].map((p) => ['klasse4', { name: 'expedition-' + p, run: (env) => require('./expedition')(p)(env) }]),
       ['klasse4', { name: 'atlas-logik', run: (env) => require('./atlas')('logik')(env, { boot }) }],
       ['klasse4', { name: 'atlas-spielen', run: (env) => require('./atlas')('spielen')(env, { boot }) }],
       ['klasse4', { name: 'atlas-welt', run: (env) => require('./atlas')('welt')(env, { boot }) }],
@@ -2715,8 +2721,11 @@ module.exports = {
       ['3d', { name: 'reise3d', run: (env) => require('./reise3d')(env) }],
       ['3d', { name: 'inseln3d', run: (env) => require('./reise3d').inseln(env) }],
       ['3d', { name: 'wechsel3d', run: (env) => require('./wechsel3d')(env) }],
+      ['3d', { name: 'fokus3d', run: (env) => require('./fokus').drei(env) }],
       ['unit', { name: 'nichtleser', run: nichtleser }],
       ['unit', { name: 'sw', run: swUpdate }],
+      ...[0, 1, 2, 3, 4, 5].map((i) => ['layout', { name: 'geschichten-layout' + i, run: (env) => require('./geschichten')('layout' + i)(env, { boot }) }]),
+      ['layout', { name: 'dranbleiben-layout', run: (env) => require('./dranbleiben')('layout')(env, { boot }) }],
       ['layout', { name: 'ui-nichtleser', run: uiNichtleser }],
       ...layoutJobs().map((j) => ['layout', j]),
       // bewusst zuletzt: die zeitempfindlichen Auswahl-Steuerungs-Prüfungen (vocab-steer-*) vertragen keine zusätzliche Last neben sich

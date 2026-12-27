@@ -202,6 +202,18 @@
       addItem({ t: tx.id, q: 'b' + qi, k: 'bel', skill: 'lsbeleg', ui: 'satz', lv: clampLv(q.l + 1), ev: it.ev.slice(), from: qi });
     });
   });
+  /* Texte der Lese-Expedition (lese-expedition-daten.js, LD.EXP): eigene Liste, damit Auswahl und Stufen des Labors unverändert bleiben. Bauen lassen sich ihre
+     Fragen wie alle anderen (auch als „Wiederholung von gestern“). */
+  const EXP = [];
+  G.EXP = [];
+  (LD.EXP || []).forEach((src) => {
+    if (TEXT_BY[src.id]) { G.dataErrors.push('doppelte Text-Kennung ' + src.id); return; }
+    const tx = prep(src);
+    TEXT_BY[tx.id] = tx;
+    G.EXP.push(tx);
+    src.q.forEach((q, qi) => { const it = itemOf(tx, qi, q); if (it) { EXP.push(it); ITEM_BY[it.t + '#' + it.q] = it; } });
+  });
+  G.expItems = EXP;
   /* Die Stufe einer Frage ergibt sich aus dem Rang ihres Schwierigkeitsmaßes (G.metric: Länge und Lesbarkeit des Textes, Zahl der Belegstellen, Frageart)
      innerhalb der Fertigkeit: acht gleich große Gruppen, Stufe 1 = leichteste. Die handgeschätzte Stufe in den Daten (q.l) dient nur dem Vergleich im Lint. */
   function calibrate() {
@@ -210,6 +222,8 @@
       list.forEach((it) => { it.est = it.lv; it.score = G.metric(build(it, 1)); });
       const order = list.slice().sort((a, b) => a.score - b.score || (a.t + a.q < b.t + b.q ? -1 : 1));
       order.forEach((it, i) => { it.lv = 1 + Math.min(MAXL - 1, Math.floor((i * MAXL) / order.length)); });
+      // Expeditions-Fragen: Stufe nach der Stelle, an der ihr Maß in dieser Reihe stünde
+      EXP.filter((it) => it.skill === sk.id).forEach((it) => { it.est = it.lv; it.score = G.metric(build(it, 1)); it.lv = 1 + Math.min(MAXL - 1, Math.floor((order.filter((o) => o.score < it.score).length * MAXL) / order.length)); });
     });
   }
   /** Verrät eine schon gestellte Frage a (Frage, Antworten, Schritte) die Antwort der Frage b zum selben Text? Dann darf b nicht danach kommen. */
@@ -229,7 +243,7 @@
     return own.length > 0 && own.every((kk) => hasKey(n, kk));
   };
   G.itemOf = (key) => ITEM_BY[key];
-  G.items = ITEMS;
+  G.items = ITEMS; // nur das Lese-Labor (Expedition: G.expItems)
   G.TEXTS = TEXTS;
   G.text = (id) => TEXT_BY[id];
   G.pool = (skill) => ITEMS.filter((it) => it.skill === skill);
@@ -253,6 +267,8 @@
     return rest;
   }
 
+  G.arrange = arrange;
+
   /* ---------------- Aufgabe bauen ---------------- */
   const TIP = {
     info: 'Lies den markierten Absatz noch einmal genau. Welche Stelle passt zur Frage?',
@@ -272,7 +288,9 @@
     sn: () => 'Was für ein Text ist das?',
     bel: () => 'Tippe den Satz, der es verrät.',
   };
-  const unitText = (tx, i) => tx.units[i].s;
+  /** Für „…“ um einen Satz aus dem Text: wörtliche Rede darin bekommt halbe Anführungszeichen (‚…‘). */
+  G.zitat = (s) => s.replace(/„/g, '‚').replace(/“/g, '‘');
+  const unitText = (tx, i) => G.zitat(tx.units[i].s);
   function evPara(tx, ev) { return Array.from(new Set(ev.map((i) => tx.units[i].pi))).sort((a, b) => a - b); }
 
   /** Kennzeichen des Textes für Gedichte, Briefe …: ein Beispiel für die Lösungskarte */

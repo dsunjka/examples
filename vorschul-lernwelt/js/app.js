@@ -47,6 +47,7 @@
     HELLO: 'Hallo! Ich bin Flo, der Fuchs. Schön, dass du da bist!',
     WHO: 'Wer spielt heute?',
     CHEST: 'Du hast alle drei Stationen geschafft! Tippe auf die Schatzkiste!',
+    CHEST2: 'Tippe auf die Schatzkiste!', // die längere Station blieb offen (sie ist freiwillig)
   };
   /** Sterne bis zum nächsten Sticker (1–4) */
   const SAY_STARS = ['Noch ein Stern bis zum nächsten Sticker.', 'Noch zwei Sterne bis zum nächsten Sticker.', 'Noch drei Sterne bis zum nächsten Sticker.', 'Noch vier Sterne bis zum nächsten Sticker.'];
@@ -377,11 +378,22 @@
      Zur Insel gehen durch A.gate). Freie und einmalige Spiele (Malen, Memory, Filme) haben kein Rundenende: nach einer Gnadenfrist
      (A.graceSeconds, Standard 30 s, mit ruhigem Hinweis) werden sie sanft beendet – gemalte Flächen sind schon gespeichert. */
   A.graceSeconds = 30;
+  /* Ruhige Übungen (def.ruhig) dürfen das Tageslimit höchstens 5 Minuten überziehen, egal welcher Art; dann ist Schluss, der Zwischenstand bleibt
+     (def.weitermachen, morgen „Weitermachen?“). Hinweise auf die Zeit kommen dort erst am Rundenende, eine fällige Bewegungspause ebenso. */
+  A.ruhigUeberzug = 300;
   let overGrace = 0;
   function enforceInGame() {
     const cur = LT.engine && LT.engine.current;
     const open = cur && cur.def && (cur.def.type !== 'tasks' || cur.freePhase) && !cur.finished && !cur.aborted; // freePhase: Aufgabenspiel in einer freien Phase ohne Rundenende (Forscherwelt: Karten lesen und Versuche, siehe forscher4.js)
     const limit = limitReached();
+    if (cur && cur.def && cur.def.ruhig && !cur.finished && !cur.aborted) {
+      overGrace = limit ? overGrace + 1 : 0;
+      if (overGrace < Math.max(1, A.ruhigUeberzug)) return;
+      overGrace = 0;
+      LT.engine.zeitEnde();
+      A.showLimit();
+      return;
+    }
     if (!open || !(limit || breakDue)) { overGrace = 0; if (!limit) remainingHint(); return; }
     overGrace++;
     if (overGrace === 1) LT.ui.toast(limit ? 'Gleich ist Schluss für heute. Mach in Ruhe fertig, dein Fortschritt bleibt gespeichert.' : 'Gleich kommt eine kleine Pause. Mach in Ruhe fertig.', 6000, { say: false });
@@ -410,6 +422,16 @@
     const s = P.settings();
     if (!s.dailyLimit || unlimitedToday()) return Infinity;
     return Math.max(0, (s.dailyLimit + extraToday()) * 60 - P.todaySeconds());
+  };
+  /**
+   * Ruhige Übung vor dem Tageslimit: so viele Aufgaben, wie laut def.dauer(stufe) (Minuten für die ganze Runde) in die Restzeit passen – still, ohne
+   * Hinweis oder Sperre. Passt nicht einmal eine, bleibt es bei einer: höchstens 5 Minuten Überzug, der Zwischenstand bleibt.
+   */
+  A.kurzeRunde = function (def, level, total) {
+    const rest = A.remainingSeconds();
+    if (!isFinite(rest) || typeof def.dauer !== 'function' || total < 2) return total;
+    const braucht = Number(def.dauer(level)) * 60;
+    return braucht > rest ? U.clamp(Math.floor((total * rest) / braucht), 1, total) : total;
   };
   function limitReached() { return A.remainingSeconds() <= 0; }
   /** Zeit freischalten (nur nach dem Elternpasswort aufrufen): minutes > 0 = zusätzliche Minuten heute, 'unlimited' = heute ohne Limit. */
@@ -611,7 +633,17 @@
   /* ------------------------------------------------------------------
      Tagesabenteuer: 3 Stationen aus verschiedenen Bereichen
      (ausgewogenes, verteiltes Üben – bevorzugt Neues und Übungsbedarf)
+
+     An 2 bis 4 Tagen je Woche ist die erste davon eine längere Sache (adv.lang, LT.fokus.vorschlag: „Suchen“, „Geschichten“, sonst Wissensreise,
+     Punkte verbinden, Nachspuren). Sie ist freiwillig: Die Schatzkiste öffnet sich auch ohne sie, und weil sie kein Preis sein soll, ist die Kiste an
+     solchen Tagen erst zu sehen, wenn sie offen ist. Klasse 4 hat ihren Platz in den Missionen (js/games/klasse4/_sammeln.js).
+     adv.v: an welchen Tagen etwas Längeres dabei war.
      ------------------------------------------------------------------ */
+  /** Kiste bereit: alle Stationen geschafft; die längere darf offen bleiben (außer sie ist die einzige). */
+  function chestReady(adv) {
+    const rest = adv.done.filter((d, i) => adv.games[i] !== adv.lang);
+    return rest.length ? rest.every(Boolean) : adv.done.every(Boolean);
+  }
   function adventure() {
     const today = U.today();
     let adv = P.profile.adventure;
@@ -644,17 +676,34 @@
       // Weich lenken: Spiele, deren Voraussetzungen (LT.reise.REQUIRES) noch fehlen, nur als Notnagel
       const ready = (g) => !all || !LT.reise || !LT.reise.ready || LT.reise.ready(g.id);
       const ordered = scored.filter(({ g }) => ready(g)).concat(scored.filter(({ g }) => !ready(g)));
-      const chosen = [];
-      const usedAreas = new Set();
+      // Längere Sache: nicht am Tag, an dem Flo das Tagesabenteuer samt Kiste erst vorstellt (S-F3)
+      const F = LT.fokus;
+      const art = (g) => (F ? F.art(g) : null);
+      const v = (adv && Array.isArray(adv.v) ? adv.v : []).filter((x) => String(x).slice(0, 10) !== today);
+      const flag = P.profile.unlocked && P.profile.unlocked.flags && P.profile.unlocked.flags.adventure;
+      const neu = !all && (queued('adventure').length > 0 || (flag && U.today(new Date(flag)) === today));
+      const plan = !F || neu || P.stageRank() >= 2 ? { spiel: null, erlaubt: P.stageRank() >= 2 }
+        : F.vorschlag({ verlauf: v, offen: (g) => LT.gameShown(g) && gameOpen(g.id) && (school || !isSchool(LT.areaById(g.area))) && (!all || !LT.reise || !LT.reise.ready || LT.reise.ready(g.id)) });
+      let lang = plan.spiel;
+      const chosen = lang ? [lang] : [];
+      const usedAreas = new Set(lang ? [LT.games[lang].area] : []);
+      const spaeter = [];
       for (const { g } of ordered) {
-        if (usedAreas.has(g.area)) continue;
-        chosen.push(g.id);
-        usedAreas.add(g.area);
         if (chosen.length === 3) break;
+        if (g.ruhig || usedAreas.has(g.area)) continue; // ruhige Übungen kommen nur über den Plan
+        if (P.stageRank() < 2 && art(g)) { // höchstens eine längere Sache am Tag, und nur, wenn die Woche noch Platz hat
+          if (lang || !plan.erlaubt || (plan.eben || []).includes(art(g))) { spaeter.push(g); continue; }
+          lang = g.id;
+          chosen.unshift(g.id);
+        } else chosen.push(g.id);
+        usedAreas.add(g.area);
       }
+      spaeter.forEach((g) => { if (chosen.length < 3 && !usedAreas.has(g.area)) { chosen.push(g.id); usedAreas.add(g.area); } }); // erst wenige Inseln offen
       // Ab Klasse 5 gibt es womöglich weniger als drei Bereiche mit Lernspielen: dann mehrere aus demselben
-      if (P.stageRank() >= 3) ordered.forEach(({ g }) => { if (chosen.length < 3 && !chosen.includes(g.id)) chosen.push(g.id); });
+      if (P.stageRank() >= 3) ordered.forEach(({ g }) => { if (chosen.length < 3 && !g.ruhig && !chosen.includes(g.id)) chosen.push(g.id); });
       adv = { date: today, games: chosen, done: chosen.map(() => false), rewarded: false };
+      if (lang) { adv.lang = lang; v.push(today + ' ' + lang); }
+      if (v.length) adv.v = v.slice(-14);
       P.profile.adventure = adv;
       P.save();
     }
@@ -682,7 +731,8 @@
     }
     const adv = P.profile.adventure;
     if (!adv || adv.date !== U.today()) return;
-    const i = adv.games.indexOf(gameId);
+    let i = adv.games.indexOf(gameId);
+    if (i < 0 && adv.lang && LT.fokus && LT.fokus.art(gameId)) i = adv.games.indexOf(adv.lang); // eine andere längere Sache zählt für die längere Station mit
     if (i >= 0 && !adv.done[i]) {
       adv.done[i] = true;
       P.save(true);
@@ -709,8 +759,9 @@
       if (score >= 0.8 && played < max) after = played + 1;
       else if (score < 0.5 && played > 1) after = played - 1;
     }
+    if (after > played && typeof def.levelCap === 'function') after = Math.max(played, Math.min(after, Number(def.levelCap()) || max));
     const base = Math.max(forced.saved, played);
-    const final = forced.saved > played ? forced.saved : after;
+    const final = forced.saved > played || result.stufeBleibt ? forced.saved : after; // stufeBleibt: Vergleichsrunde oder kurze Restzeit (LT.engine)
     rec.level = final;
     rec.maxLevelReached = Math.max(forced.savedMax, final, played);
     rec.mastered = !!(forced.savedMastered || (score === 1 && played === max));
@@ -738,8 +789,11 @@
     if (u && !u.all() && u.adventureVisible && !u.adventureVisible()) return null;
     const adv = adventure();
     if (!adv.games.length) return null;
-    const allDone = adv.done.every(Boolean);
-    const nextIdx = adv.done.indexOf(false);
+    const ready = chestReady(adv);
+    // Übersprungene längere Station: Der Ring geht zur nächsten, auf die übersprungene kommt er nicht zurück
+    const langIdx = adv.lang ? adv.games.indexOf(adv.lang) : -1;
+    const skipped = langIdx >= 0 && !adv.done[langIdx] && adv.done.some(Boolean);
+    const nextIdx = adv.done.findIndex((d, i) => !d && !(skipped && i === langIdx));
     // Genau ein Hauptziel (Prinzip 4): Solange die Reise das angesagte Ziel ist, zeigt die
     // nächste Station nur einen ruhigen Ring (.up); der goldene Puls (.next) erst danach.
     const pulse = journeyFinished();
@@ -756,17 +810,17 @@
       if (a) LT.ui.applyArea(st, a);
       stations.appendChild(st);
     });
-    const chest = el('span.chest.emoji' + (allDone && !adv.rewarded ? '.open' : ''), adv.rewarded ? '🎉' : '🎁');
+    const chest = adv.lang && !ready && !adv.rewarded ? null : el('span.chest.emoji' + (ready && !adv.rewarded ? '.open' : ''), adv.rewarded ? '🎉' : '🎁');
     // Überschrift als Symbol: ☀️ antippen sagt, was das ist (Text nur für Vorleser)
     const head = el('button.daily-title', { type: 'button', 'aria-label': 'Tagesabenteuer', on: { click: () => { LT.sfx.play('pop'); LT.speech.say(SAY.T1); } } }, U.emoji('☀️'), el('span.sr-only', 'Tagesabenteuer'));
     const box = el('div.daily' + (queued('adventure').length ? '.is-pending' : ''),
       head,
       stations,
-      el('span.station-arrow', '➜'),
+      chest ? el('span.station-arrow', '➜') : null,
       chest
     );
-    chest.addEventListener('click', () => {
-      if (allDone && !adv.rewarded) rewardAdventure();
+    if (chest) chest.addEventListener('click', () => {
+      if (ready && !adv.rewarded) rewardAdventure();
       else LT.speech.say(adv.rewarded ? 'Das Tagesabenteuer hast du heute schon geschafft! Super!' : 'Schaffe alle drei Stationen, dann öffnet sich die Schatzkiste!');
     });
     return box;
@@ -778,7 +832,7 @@
     const fresh = P.giveBonusSticker();
     P.save(true);
     LT.sfx.play('sticker');
-    LT.ui.confetti(140);
+    if (adv.lang) LT.engine.ruhigesKonfetti(); else LT.ui.confetti(140); // mit einer langen ruhigen Übung: leise Feier wie am Rundenende
     const st = fresh.length ? LT.stickerById(fresh[fresh.length - 1]) : null;
     const ov = LT.ui.overlay([
       el('h2', 'Schatzkiste geöffnet!'),
@@ -987,9 +1041,9 @@
     let target = null;
     if (fromSplash && !fresh) lines.push(SAY.HELLO);
     if (fresh && R) { lines.push(SAY.W1); target = quest; }
-    else if (chest && adv && adv.done.every(Boolean) && !adv.rewarded) {
+    else if (chest && adv && chestReady(adv) && !adv.rewarded) {
       if (fromSplash) lines.push(SAY.W2);
-      else { lines.push(SAY.CHEST); target = chest; }
+      else { lines.push(adv.done.every(Boolean) ? SAY.CHEST : SAY.CHEST2); target = chest; }
     } else if (R && !finished) { lines.push(SAY.W2); target = quest; }
     else {
       lines.push(SAY.W2b);
@@ -1371,17 +1425,22 @@
    * Spiel starten. from: 'home' | 'area' | 'reise'; level: feste Stufe (Station der Reise);
    * params: Parameter der Reise-Station (→ ctx.params im Spiel, sonst {}).
    * startFlow (−1) / floor: Reise, zweiter Versuch einer Station – Runde startet leichter,
-   * Aufgabenstufe nicht unter floor (siehe LT.engine.start).
+   * Aufgabenstufe nicht unter floor (siehe LT.engine.start). messung: ruhige Vergleichsrunde (mit level).
    */
   const LETTER_GAMES = ['buchstaben', 'anlaut', 'erstes-lesen'];
-  function startGame(id, { from, level, params, startFlow, floor } = {}) {
-    if (!gate(() => startGame(id, { from, level, params, startFlow, floor }))) return;
+  function startGame(id, { from, level, params, startFlow, floor, messung } = {}) {
+    if (!gate(() => startGame(id, { from, level, params, startFlow, floor, messung }))) return;
     const g = LT.games[id];
     if (!g) return;
     // Klasse 4, Spielanteil: ohne Spielmarke kein Spiel/Kreatives – ein ruhiger Hinweis statt eines Verbots (Elternpasswort: trotzdem)
     if (LT.k4s && LT.k4s.play.blocked(g) && LT.k4s.ui) {
       LT.k4s.ui.playHint(g, { go: () => startGame(id, { from, level, params, startFlow, floor }) });
       return;
+    }
+    // Vergleichsrunde „Suchen“ (alle vier Wochen, abschaltbar): für das Kind eine gewöhnliche Runde; nur, wenn sie ganz in die Restzeit passt
+    if (!level && !messung && from !== 'reise' && LT.fokus) {
+      const vr = LT.fokus.vergleichHeute(id);
+      if (vr && A.kurzeRunde(g, vr.stufe, 100) === 100) { level = vr.stufe; messung = true; }
     }
     A.screen = 'game';
     A.gameFrom = from || 'area';
@@ -1399,6 +1458,7 @@
     opts.params = params && typeof params === 'object' ? Object.assign({}, params) : {};
     if (startFlow < 0) opts.startFlow = -1; // Reise: zweiter Versuch startet leichter
     if (floor > 1) opts.floor = floor;
+    if (messung) opts.messung = true;
     // 🌱 im freien Spiel: Voraussetzung fehlt → Spiel startet trotzdem, Flo gibt vorher
     // einmal pro Spiel und Tag einen kurzen Tipp (LT.reise.sproutHint)
     if (opts.from === 'area' && !level && !real() && LT.reise && LT.reise.sproutHint) {
@@ -1712,6 +1772,67 @@
     return { sum, learned, due, list, name };
   }
 
+  /**
+   * Elternkarte „Dranbleiben“ (docs/konzentration/KONZEPT.md, Abschnitt 5): was in den ruhigen Übungen zu Ende gebracht wurde, je Übung eine Zeile,
+   * darunter die Vergleichsrunde mit Schalter. In Worten, ohne Ampel und Gesamtwert; das Kind sieht davon nichts.
+   */
+  function renderDranbleiben() {
+    const F = LT.fokus;
+    const spiele = F ? LT.gameOrder.map((id) => LT.games[id]).filter((g) => g && g.ruhig) : [];
+    const a = F ? F.auswertung() : null;
+    const zeigen = spiele.filter((g) => LT.gameShown(g) || a.spiele[g.id]);
+    if (!zeigen.length) return null;
+    const card = el('div.p-card.p-dran', { 'data-test': 'dranbleiben' }, el('h3', '🧭 Dranbleiben'));
+    card.appendChild(el('p', 'Hier übt Ihr Kind, bei einer Sache zu bleiben. Besser im Spiel heißt noch nicht konzentrierter im Alltag. Schlaf und Bewegung helfen der Aufmerksamkeit nachweislich mit.'));
+    card.appendChild(el('div.p-dran-kern', F.saetze(a).map((s) => el('p', s))));
+    const liste = el('ul.p-dran-liste');
+    zeigen.forEach((g) => {
+      const s = a.spiele[g.id], rec = P.profile.games[g.id], teile = [];
+      if (s && s.begonnen) teile.push(`${s.beendet} von ${s.begonnen} zu Ende gebracht`);
+      if (s && s.laengste) teile.push(`am längsten ${F.minuten(s.laengste)}`);
+      if (rec && rec.rounds) teile.push(`Stufe ${rec.level || 1} von ${g.levels}`);
+      const q = s && s.quote;
+      liste.appendChild(el('li',
+        U.emoji(g.icon),
+        el('div', el('b', g.title), el('span', teile.length ? teile.join(' · ') : s ? 'in den letzten 4 Wochen nicht gespielt' : 'noch nicht gespielt'),
+          q ? el('span', `Trefferquote auf Stufe ${q.stufe} (${q.runden} Runden): ` + (q.urteil === 'gleich' ? `etwa gleich, um ${Math.round((q.frueher + q.heute) / 2)}\u00a0%` : `${q.urteil === 'mehr' ? 'höher' : 'niedriger'} als am Anfang, ${q.heute} statt ${q.frueher}\u00a0%`)) : null)));
+    });
+    card.appendChild(liste);
+    const v = LT.games[F.VERGLEICH.spiel];
+    if (v && zeigen.includes(v)) {
+      const box = el('div.p-dran-vergleich');
+      const zeichne = () => {
+        box.textContent = '';
+        box.appendChild(row('Vergleichsrunde', toggle(P.settings().vergleich !== false, (an) => { P.setSetting('vergleich', an); P.save(true); zeichne(); })));
+        box.appendChild(el('p', vergleichText()));
+      };
+      zeichne();
+      card.appendChild(box);
+      card.appendChild(el('p.p-muted', 'Alle vier Wochen sind zwei Runden „Suchen“ gleich gebaut: gleiche Stufe, neue Bilder, an zwei verschiedenen Tagen, ohne Stufenwechsel. Für Ihr Kind sind es gewöhnliche Runden, Flo sagt nichts dazu. Unterschiede unter 20 Punkten heißen „etwa gleich“, weil einzelne Runden stark schwanken.'));
+    }
+    if (P.stageRank() < 2) card.appendChild(el('p.p-muted', 'Das Tagesabenteuer schlägt an 2 bis 4 Tagen je Woche eine längere Sache vor. Wissensreise, Lese-Treppe, Punkte verbinden und Nachspuren zählen mit. Ihr Kind darf sie auslassen, die Schatzkiste öffnet sich trotzdem.'));
+    else if (LT.gameShown('lese-expedition')) card.appendChild(el('p.p-muted', 'Die Lese-Expedition steht höchstens zweimal je Woche als eine von zwei Möglichkeiten in den Tagesmissionen, und nur, wenn es ungelesene Texte gibt.'));
+    card.appendChild(el('p.p-dran-schluss', 'Das ist kein Test und keine Diagnose. Müdigkeit, Uhrzeit und Laune zählen mit.'));
+    return card;
+  }
+  /** Stand der Vergleichsrunde in einem Satz (LT.fokus.zeitpunkte / vergleich). */
+  function vergleichText() {
+    const F = LT.fokus, V = F.VERGLEICH, l = F.zeitpunkte(), p = l[l.length - 1], v = F.vergleich();
+    const monat = (t) => new Date(t).toLocaleDateString('de-DE', { month: 'long', year: new Date(t).getFullYear() === new Date().getFullYear() ? undefined : 'numeric' });
+    const datum = (t) => new Date(t).toLocaleDateString('de-DE', { day: 'numeric', month: 'long' });
+    const an = P.settings().vergleich !== false;
+    const out = [];
+    if (v) out.push(`Ähnliche Aufgabe wie ${monat(v.damals.t) === monat(v.jetzt.t) ? 'am ' + datum(v.damals.t) : 'im ' + monat(v.damals.t)} (Stufe ${v.jetzt.lv}): ` + (v.urteil === 'gleich' ? `etwa gleich viel gefunden (Trefferquote damals ${v.damals.q}\u00a0%, zuletzt ${v.jetzt.q}\u00a0%).` : `Trefferquote damals ${v.damals.q}\u00a0%, zuletzt ${v.jetzt.q}\u00a0%. Ob das so bleibt, zeigt erst das nächste Mal.`));
+    if (!an) return out.concat('Ausgeschaltet, es kommen keine weiteren Vergleichsrunden.').join(' ');
+    if (!p) out.push('Die erste kommt von selbst, sobald Ihr Kind dreimal „Suchen“ zu Ende gespielt hat.');
+    else if (p.runden < 2 && Date.now() - p.t <= V.frist * 86400000) out.push('Eine von zwei Runden ist gespielt, die zweite folgt an einem anderen Tag.');
+    else if (p.runden === 2) {
+      const naechste = p.t + V.abstand * 86400000;
+      out.push((v ? '' : `Seit ${datum(p.t)} gibt es einen Ausgangswert (Stufe ${p.lv}). `) + (naechste > Date.now() ? `Die nächste kommt frühestens am ${datum(naechste)}.` : 'Die nächste ist dran, sobald Ihr Kind „Suchen“ spielt.'));
+    } else out.push('Die nächste beginnt, sobald Ihr Kind wieder „Suchen“ spielt.');
+    return out.join(' ');
+  }
+
   function renderProgress(body) {
     body.appendChild(el('p.p-muted', 'Die Stufe passt sich automatisch an (≥ 80 % auf Anhieb → höher, < 50 % → leichter). Sie können sie hier auch selbst festlegen.'));
     if (P.stageRank() >= 2 && LT.gameShown('kopfrechen-dojo')) body.appendChild(el('p.p-muted', (P.stageRank() >= 3 ? LT.stages.LABEL[P.stage()] : 'Klasse 4') + ': Im Kopfrechen-Dojo passt sich die Schwierigkeit je Fertigkeit von selbst an (drei richtige Aufgaben in Folge → höher, in den ersten Aufgaben sogar zwei Stufen; zwei falsche in Folge → leichter). Fehlaufgaben kommen am nächsten Tag wieder. Die Spielstufe ist der Durchschnitt der Fertigkeiten.'));
@@ -1725,6 +1846,8 @@
         )
       )
     );
+    const dran = renderDranbleiben();
+    if (dran) body.appendChild(dran);
     // Heute fällige Wiederholungen
     const dueGames = LT.gameOrder.map((id) => LT.games[id])
       .filter((g) => g && P.profile.games[g.id] && P.profile.games[g.id].rounds)

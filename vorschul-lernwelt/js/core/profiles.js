@@ -453,8 +453,8 @@
   };
   /** Dateiformat des kompletten Kind-Standes: { lernwelt: 'kind', v: 2, kid: { id, name, avatar }, exportedAt, keys: { profile, reise, … } }. */
   const BACKUP = 'kind';
-  /** Schlüssel eines Kindes, die zu seinem Stand gehören (ohne geräteweite und ohne Abgleich-Marker). */
-  const dataKeys = (id) => S.keysFor(id).filter((k) => k !== 'cloudSync');
+  /** Schlüssel eines Kindes, die zu seinem Stand gehören (ohne geräteweite, ohne Abgleich-Marker und ohne den angefangenen Zwischenstand dieses Geräts). */
+  const dataKeys = (id) => S.keysFor(id).filter((k) => k !== 'cloudSync' && k !== 'fokusStand');
   /**
    * KOMPLETTER Stand eines Kindes als Datei-Text: profile, reise, reise-schule, wissenKarten, ausmalen-*, nlHints …
    * (alles, was LT.store für dieses Kind hält). null, wenn es noch gar nichts gibt.

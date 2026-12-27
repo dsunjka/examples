@@ -511,6 +511,21 @@
     played.sort((a, b) => lv(a) - lv(b) || rate(a) - rate(b) || (a < b ? -1 : 1));
     return played[0];
   };
+  /* Längere Sache (docs/konzentration/KONZEPT.md, 4): die Lese-Expedition steht an höchstens zwei von sieben Tagen als zweite Möglichkeit der Mission C.
+     Sie ist nie Pflicht, denn die andere Möglichkeit erfüllt die Mission genauso. */
+  const LANG = 'lese-expedition';
+  ms.langHeute = function (day = today()) {
+    const def = LT.games && LT.games[LANG], F = LT.fokus;
+    if (!def || !F || !LT.gameShown(LANG)) return false;
+    const rec = LT.progress.profile.games[LANG], lv = Math.max(1, Math.min(def.levels, Math.round(num(rec && rec.level)) || (def.startLevel ? def.startLevel() : 1)));
+    if (def.fokus && def.fokus.neues && !def.fokus.neues(Math.min(lv, def.levelCap ? def.levelCap() : lv))) return false; // nichts Ungelesenes da
+    const heute = dayNum(day), all = peek().ms, tage = new Set();
+    if (isObj(all)) Object.keys(all).forEach((d) => { if (isObj(all[d]) && Array.isArray(all[d].defs) && all[d].defs.some((x) => x && x.t === 'lang')) tage.add(dayNum(d)); });
+    F.gespielt().forEach((s, n) => { if (s.has(LANG)) tage.add(n); }); // von selbst gespielt zählt mit
+    const vorher = Array.from(tage).filter((n) => n < heute);
+    if (F.selten(def)) return !vorher.some((n) => n > heute - F.WOCHE.seltenTage); // höchste Stufe sicher: nur noch alle zwei Wochen
+    return vorher.filter((n) => n > heute - 7).length < 2 && !vorher.some((n) => n > heute - 3);
+  };
   /** Die Missionen des Tages festlegen (einmal je Tag und Kind; Auswahl bestimmt aus Datum + Kind, A und B hängen vom Lernstand ab). */
   ms.define = function (day = today(), key = pkey()) {
     const due = ms.dueCount();
@@ -521,7 +536,7 @@
     // Eine Lernrunde als Mission A und „Doppelrunde“ als Wahl würden sich überschneiden (zwei Runden erfüllen beide): dann keine Doppelrunde zur Wahl
     const idx = POOL_C.map((_, i) => i).filter((i) => !(a.t === 'round' && POOL_C[i].t === 'rounds'));
     for (let i = idx.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); const x = idx[i]; idx[i] = idx[j]; idx[j] = x; }
-    const c0 = Object.assign({}, POOL_C[idx[0]]), c1 = Object.assign({}, POOL_C[idx[1]]);
+    const c0 = Object.assign({}, POOL_C[idx[0]]), c1 = ms.langHeute(day) ? { t: 'lang', g: LANG, n: 1 } : Object.assign({}, POOL_C[idx[1]]);
     [c0, c1].forEach((c) => { delete c.icon; delete c.title; delete c.desc; });
     return [a, b, c0, c1];
   };
@@ -531,6 +546,7 @@
     switch (def.t) {
       case 'rev': return { icon: '🔄', title: 'Auffrischer', desc: `Wiederhole ${def.n} ${def.n === 1 ? 'Aufgabe' : 'Aufgaben'} von früheren Fehlern („Gemischt“ in einem Lernspiel bringt sie zuerst).` };
       case 'round': return { icon: '📘', title: 'Lernrunde', desc: 'Schließe eine Lernrunde ab. Es sind keine Fehler zum Wiederholen fällig.' };
+      case 'lang': { const g = LT.games[def.g] || {}; return { icon: g.icon || '🧭', title: g.title || 'Lange Runde', desc: 'Bring eine Lese-Expedition zu Ende. Du kannst zwischendurch aufhören und bis morgen weitermachen.' }; }
       case 'skill': return { icon: skillIcon(def.k), title: 'Stärken', desc: `Löse ${def.n} Aufgaben in „${skillTitle(def.k)}“ – hier ist noch am meisten Luft nach oben.` };
       default: { const p = POOL_C.find((x) => x.t === def.t); return p ? { icon: p.icon, title: p.title, desc: p.desc.replace(/\d+/, String(def.n)) } : { icon: '✏️', title: 'Üben', desc: `Löse ${def.n} Aufgaben.` }; }
     }
@@ -542,11 +558,13 @@
     const rev = open(0, 'a') && d.defs[0].t === 'rev' && Object.keys(s).some((k) => hiddenSkill(k) && isObj(s[k]) && Array.isArray(s[k].rep) && s[k].rep.length)
       && ms.dueCount() < d.defs[0].n - num(d.p && d.p.a);
     const skill = open(1, 'b') && d.defs[1].t === 'skill' && hiddenSkill(d.defs[1].k);
-    if (!rev && !skill) return false;
+    const lang = open(3, 'c') && d.defs[3].t === 'lang' && !LT.gameShown(d.defs[3].g);
+    if (!rev && !skill && !lang) return false;
     const fresh = ms.define(day);
     const defs = d.defs.slice();
     if (rev) defs[0] = fresh[0];
     if (skill) defs[1] = fresh[1];
+    if (lang) defs[3] = [fresh[3], fresh[2]].find((x) => x.t !== defs[2].t) || fresh[3]; // die andere Möglichkeit bleibt
     if (JSON.stringify(defs) === JSON.stringify(d.defs)) return false;
     d.defs = defs;
     return true;
@@ -599,7 +617,7 @@
     settleAll(day, d);
   }
   /**
-   * Fortschritt melden. ev: { type: 'task', skill, ok, review, run } | { type: 'round', score, kind }.
+   * Fortschritt melden. ev: { type: 'task', skill, ok, review, run } | { type: 'round', score, kind, game }.
    * Zählt nur echte Ergebnisse (nie geschätzt); der Fortschritt wird nie kleiner.
    */
   ms.event = function (ev) {
@@ -624,6 +642,7 @@
       defs.forEach((def, i) => {
         const key = ['a', 'b', 'c0', 'c1'][i];
         if (def.t === 'round' || def.t === 'rounds') add(key);
+        else if (def.t === 'lang') { if (ev.game === def.g) add(key); }
         else if (def.t === 'good' && num(ev.score) >= S.CFG.GOOD_SCORE) add(key);
       });
     }
@@ -729,21 +748,27 @@
 
   /* ============================== Meldungen aus Spiel und Engine ============================== */
   let run = 0; // laufende Serie richtiger Aufgaben (nur im Speicher; die beste steht in k4.rec.series)
+  /** Ruhige Übung (def.ruhig, docs/konzentration/KONZEPT.md): keine Serie, kein Rekord, keine Zusatzanzeige; Spielmarken nach Dauer statt je Runde. */
+  const ruhigeLaeuft = () => { const c = LT.engine && LT.engine.current; return !!(c && c.def && c.def.ruhig); };
+  const RUHIG_SEK = 240, RUHIG_MAX = 4; // so lang dauert eine gewöhnliche Lernrunde etwa; eine lange Übung zählt wie entsprechend viele, höchstens 4
+  S.rundenWert = (def, result) => (def && def.ruhig ? Math.max(1, Math.min(RUHIG_MAX, Math.round(num(result && result.sek) / RUHIG_SEK))) : 1);
   /** Aus LT.k4.report: eine Aufgabe ist fertig. problem.review = Wiederholung früherer Fehler. */
   const batch = (fn) => { try { return LT.progress.batch(fn); } catch (e) { console.error(e); } };
   S.onTask = (skill, ok, problem) => batch(() => onTask(skill, ok, problem));
   function onTask(skill, ok, problem) {
     if (!S.active()) return;
     root();
-    run = ok ? run + 1 : 0;
+    const still = ruhigeLaeuft(); // die Serie bleibt, wie sie war
+    if (!still) run = ok ? run + 1 : 0;
     const d = today();
     if (act.mark(d)) { /* neuer Lerntag */ }
     if (problem && problem.review && ok !== undefined) bump('rv');
-    ms.event({ type: 'task', skill, ok: !!ok, review: !!(problem && problem.review), run });
-    if (ok) rec.offer('series', run, 'Serie richtiger Antworten', d);
+    ms.event({ type: 'task', skill, ok: !!ok, review: !!(problem && problem.review), run: still ? 0 : run });
+    if (ok && !still) rec.offer('series', run, 'Serie richtiger Antworten', d);
     // Aufgaben heute (Summe aller Fertigkeiten): einfache Zählung im Tagesdatensatz
     const r = dayRec(d);
     r.n = num(r.n) + 1;
+    if (still) { welcome(); check(); save(); return; }
     const total = (() => { const x = (peek().days || {})[d]; return isObj(x) ? Object.keys(x).reduce((s, w) => s + (isObj(x[w]) ? num(x[w].n) : 0), 0) : 0; })();
     rec.offer('daytasks', total, null, d);
     const s = (peek().skills || {})[skill];
@@ -764,12 +789,12 @@
     S.lastRound = { id: def.id, kind, stars: result && result.stars, score: result && result.score };
     if (kind !== 'lern') { save(); return; }
     bump('lr');
-    dayRec(d).l++;
+    dayRec(d).l += S.rundenWert(def, result);
     act.mark(d);
     const score = result && typeof result.score === 'number' ? result.score : null;
     if (score === 1) bump('pr');
     if (def.type === 'tasks' && score != null) {
-      rec.offer('g:' + def.id, Math.round(score * (def.rounds || 8)), `Beste Runde in „${def.title}“ (richtig auf Anhieb)`, d);
+      if (!def.ruhig) rec.offer('g:' + def.id, Math.round(score * ((result && result.total) || def.rounds || 8)), `Beste Runde in „${def.title}“ (richtig auf Anhieb)`, d);
       if (score >= S.CFG.GOOD_SCORE) {
         const gr = sub(root(), 'gr'), w = writer();
         gr[w] = Math.max(0, num(gr[w])) + 1;
@@ -777,7 +802,7 @@
         for (let i = 1; i <= Math.floor(n / S.CFG.GOOD_PER_PACK); i++) cards.grant('g:' + i, 'Gute Runden zahlen sich aus: ein Kartenpaket!');
       }
     }
-    ms.event({ type: 'round', score: score == null ? 0 : score, kind });
+    ms.event({ type: 'round', score: score == null ? 0 : score, kind, game: def.id });
     welcome();
     check();
     save();

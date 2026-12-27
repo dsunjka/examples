@@ -4,7 +4,8 @@
      w-pflanzen       Wie eine Pflanze wächst
      w-lebensraeume   Wer wohnt wo?
      w-tierkinder     Tiere und ihre Kinder
-   Datenformat: siehe js/games/wissen/_shared.js (LT.wissen.addUnit).
+   Datenformat: siehe js/games/wissen/_shared.js (LT.wissen.addUnit). hoer: [Szene, 'Stelle'] = diese Frage beantwortet die Geschichte
+   wörtlich dort; nur solche Fragen stellt die ruhige Übung „Geschichten“ (js/games/denken2/geschichten.js).
    Alle gesprochenen Sätze sind feste Strings (vorab aufgenommene Stimme).
    ========================================================================== */
 (function () {
@@ -51,18 +52,18 @@
     ],
     quiz: [
       // Stufe 1 – Grundwissen
-      { level: 1, q: 'Was schlüpft aus dem Schmetterlings-Ei?', answers: [['🐛', 'Eine Raupe'], ['🐣', 'Ein Küken'], ['🐟', 'Ein Fisch']], correct: 0,
+      { level: 1, q: 'Was schlüpft aus dem Schmetterlings-Ei?', answers: [['🐛', 'Eine Raupe'], ['🐣', 'Ein Küken'], ['🐟', 'Ein Fisch']], correct: 0, hoer: [1, 'schlüpft eine kleine Raupe'],
         why: 'Genau! Aus dem Ei schlüpft eine kleine Raupe.' },
-      { level: 1, q: 'Was frisst die Raupe am liebsten?', answers: [['🍃', 'Blätter'], ['🍫', 'Schokolade'], ['🧀', 'Käse']], correct: 0,
+      { level: 1, q: 'Was frisst die Raupe am liebsten?', answers: [['🍃', 'Blätter'], ['🍫', 'Schokolade'], ['🧀', 'Käse']], correct: 0, hoer: [2, 'Die Raupe frisst und frisst Blätter'],
         why: 'Richtig! Die Raupe frisst Blätter von Pflanzen.' },
-      { level: 1, q: 'Wo verwandelt sich die Raupe in einen Schmetterling?', answers: [['🌊', 'Im Wasser'], ['🥜', 'In der Puppe'], ['🏠', 'In einem Haus']], correct: 1,
+      { level: 1, q: 'Wo verwandelt sich die Raupe in einen Schmetterling?', answers: [['🌊', 'Im Wasser'], ['🥜', 'In der Puppe'], ['🏠', 'In einem Haus']], correct: 1, hoer: [5, 'öffnet sich die Puppe'],
         why: 'Super! In der Puppe wird aus der Raupe ein Schmetterling.' },
       { level: 1, q: 'Was trinkt ein Schmetterling?', answers: [['🥛', 'Milch'], ['🥤', 'Limonade'], ['🌸', 'Nektar aus Blüten']], correct: 2,
         why: 'Genau! Schmetterlinge trinken süßen Nektar aus Blüten.' },
-      { level: 1, q: 'Wer legt die Schmetterlings-Eier?', answers: [['🦋', 'Der Schmetterling'], ['🐛', 'Die Raupe'], ['🐌', 'Die Schnecke']], correct: 0,
+      { level: 1, q: 'Wer legt die Schmetterlings-Eier?', answers: [['🦋', 'Der Schmetterling'], ['🐛', 'Die Raupe'], ['🐌', 'Die Schnecke']], correct: 0, hoer: [0, 'Die Schmetterlings-Mama hat es auf ein Blatt gelegt'],
         why: 'Richtig! Die Schmetterlings-Mama legt die Eier.' },
       // Stufe 2 – vertieft
-      { level: 2, q: 'Warum zieht die Raupe ihre alte Haut aus?', answers: [['👕', 'Die Haut wird zu eng'], ['🛁', 'Sie will baden'], ['🎨', 'Sie will eine neue Farbe']], correct: 0,
+      { level: 2, q: 'Warum zieht die Raupe ihre alte Haut aus?', answers: [['👕', 'Die Haut wird zu eng'], ['🛁', 'Sie will baden'], ['🎨', 'Sie will eine neue Farbe']], correct: 0, hoer: [3, 'Die Haut der Raupe wächst nicht mit'],
         why: 'Genau! Die Haut wächst nicht mit. Darum häutet sich die Raupe mehrmals.' },
       { level: 2, q: 'Womit trinkt der Schmetterling?', answers: [['🦷', 'Mit Zähnen'], ['🥤', 'Mit einem Rüssel wie ein Strohhalm'], ['🥄', 'Mit einem Löffel']], correct: 1,
         why: 'Richtig! Der Rüssel ist lang und dünn. Wenn der Schmetterling nicht trinkt, rollt er ihn ein.' },
@@ -142,18 +143,18 @@
     ],
     quiz: [
       // Stufe 1
-      { level: 1, q: 'Was braucht ein Samen, damit er keimt?', answers: [['🍬', 'Bonbons'], ['💧', 'Wasser'], ['🧊', 'Eiswürfel']], correct: 1,
+      { level: 1, q: 'Was braucht ein Samen, damit er keimt?', answers: [['🍬', 'Bonbons'], ['💧', 'Wasser'], ['🧊', 'Eiswürfel']], correct: 1, hoer: [1, 'Mit Wasser und Wärme beginnt er zu keimen'],
         why: 'Genau! Mit Wasser und Wärme fängt der Samen an zu keimen.' },
-      { level: 1, q: 'Wohin legen wir den Samen?', answers: [['🪴', 'In die Erde'], ['🍳', 'In die Pfanne'], ['🛁', 'In die Badewanne']], correct: 0,
+      { level: 1, q: 'Wohin legen wir den Samen?', answers: [['🪴', 'In die Erde'], ['🍳', 'In die Pfanne'], ['🛁', 'In die Badewanne']], correct: 0, hoer: [1, 'Wir legen den Samen in die Erde'],
         why: 'Richtig! In der Erde findet der Samen Wasser und Halt.' },
-      { level: 1, q: 'Was braucht eine grüne Pflanze zum Wachsen?', answers: [['📺', 'Fernsehen'], ['🎵', 'Musik'], ['☀️', 'Licht']], correct: 2,
+      { level: 1, q: 'Was braucht eine grüne Pflanze zum Wachsen?', answers: [['📺', 'Fernsehen'], ['🎵', 'Musik'], ['☀️', 'Licht']], correct: 2, hoer: [3, 'Jetzt braucht die Pflanze Licht'],
         why: 'Super! Ohne Licht wird eine Pflanze blass und schwach. Auf Dauer kann sie ohne Licht nicht leben.' },
-      { level: 1, q: 'Wer trägt Blütenstaub von Blüte zu Blüte?', answers: [['🐝', 'Die Biene'], ['🐟', 'Der Fisch'], ['🐌', 'Die Schnecke']], correct: 0,
+      { level: 1, q: 'Wer trägt Blütenstaub von Blüte zu Blüte?', answers: [['🐝', 'Die Biene'], ['🐟', 'Der Fisch'], ['🐌', 'Die Schnecke']], correct: 0, hoer: [4, 'Eine Biene trägt Blütenstaub'],
         why: 'Genau! Bienen fliegen von Blüte zu Blüte und nehmen dabei Blütenstaub mit.' },
       { level: 1, q: 'Was wächst aus einer Apfelblüte?', answers: [['🍌', 'Eine Banane'], ['🍎', 'Ein Apfel'], ['🍓', 'Eine Erdbeere']], correct: 1,
         why: 'Richtig! Aus der Apfelblüte wird ein Apfel. Darin stecken die Kerne.' },
       // Stufe 2
-      { level: 2, q: 'Was wächst aus dem Samen ganz zuerst?', answers: [['🌸', 'Die Blüte'], ['🍎', 'Die Frucht'], ['🥕', 'Die Wurzel']], correct: 2,
+      { level: 2, q: 'Was wächst aus dem Samen ganz zuerst?', answers: [['🌸', 'Die Blüte'], ['🍎', 'Die Frucht'], ['🥕', 'Die Wurzel']], correct: 2, hoer: [2, 'Zuerst wächst eine Wurzel'],
         why: 'Genau! Zuerst wächst die Wurzel nach unten. Übrigens ist auch eine Möhre eine Wurzel.' },
       { level: 2, q: 'Was macht die Wurzel?', answers: [['💧', 'Sie holt Wasser aus der Erde'], ['☀️', 'Sie fängt Sonnenlicht'], ['🌸', 'Sie blüht']], correct: 0,
         why: 'Richtig! Die Wurzel holt Wasser aus der Erde und hält die Pflanze fest.' },
@@ -233,24 +234,24 @@
     ],
     quiz: [
       // Stufe 1
-      { level: 1, q: 'Wo wohnt der Fisch?', answers: [['🏜️', 'In der Wüste'], ['🌊', 'Im Meer'], ['🌲', 'Im Wald']], correct: 1,
+      { level: 1, q: 'Wo wohnt der Fisch?', answers: [['🏜️', 'In der Wüste'], ['🌊', 'Im Meer'], ['🌲', 'Im Wald']], correct: 1, hoer: [1, 'Im Meer ist alles voller Wasser. Fische atmen dort'],
         why: 'Richtig! Fische leben im Wasser. Sie atmen mit Kiemen.' },
-      { level: 1, q: 'Wo wohnt das Kamel?', answers: [['🏜️', 'In der Wüste'], ['❄️', 'Im Eis'], ['🌊', 'Im Meer']], correct: 0,
+      { level: 1, q: 'Wo wohnt das Kamel?', answers: [['🏜️', 'In der Wüste'], ['❄️', 'Im Eis'], ['🌊', 'Im Meer']], correct: 0, hoer: [3, 'In der Wüste ist es heiß und trocken. Das Kamel'],
         why: 'Genau! Das Kamel lebt in der heißen, trockenen Wüste.' },
-      { level: 1, q: 'Wo wohnt der Pinguin?', answers: [['🏜️', 'In der heißen Wüste'], ['🏡', 'Auf dem Bauernhof'], ['❄️', 'Im kalten Eis']], correct: 2,
+      { level: 1, q: 'Wo wohnt der Pinguin?', answers: [['🏜️', 'In der heißen Wüste'], ['🏡', 'Auf dem Bauernhof'], ['❄️', 'Im kalten Eis']], correct: 2, hoer: [4, 'Im Eis ist es bitterkalt. Pinguine'],
         why: 'Super! Viele Pinguine leben im eisigen Süden der Erde.' },
-      { level: 1, q: 'Wer wohnt auf dem Bauernhof?', answers: [['🐬', 'Der Delfin'], ['🐄', 'Die Kuh'], ['🐧', 'Der Pinguin']], correct: 1,
+      { level: 1, q: 'Wer wohnt auf dem Bauernhof?', answers: [['🐬', 'Der Delfin'], ['🐄', 'Die Kuh'], ['🐧', 'Der Pinguin']], correct: 1, hoer: [2, 'Auf dem Bauernhof leben Kühe'],
         why: 'Richtig! Die Kuh lebt auf dem Bauernhof. Sie gibt uns Milch.' },
       { level: 1, q: 'Wer wohnt im Wald?', answers: [['🦔', 'Der Igel'], ['🐪', 'Das Kamel'], ['🐙', 'Der Oktopus']], correct: 0,
         why: 'Genau! Der Igel wohnt im Wald und auch gern im Garten.' },
       // Stufe 2
-      { level: 2, q: 'Womit atmet ein Fisch unter Wasser?', answers: [['🤿', 'Mit einer Taucherbrille'], ['🐟', 'Mit Kiemen'], ['🎈', 'Mit einem Luftballon']], correct: 1,
+      { level: 2, q: 'Womit atmet ein Fisch unter Wasser?', answers: [['🤿', 'Mit einer Taucherbrille'], ['🐟', 'Mit Kiemen'], ['🎈', 'Mit einem Luftballon']], correct: 1, hoer: [1, 'mit ihren Kiemen'],
         why: 'Richtig! Mit den Kiemen holen Fische Sauerstoff aus dem Wasser.' },
       { level: 2, q: 'Was speichert das Kamel in seinem Höcker?', answers: [['💧', 'Wasser'], ['🪨', 'Steine'], ['🧈', 'Fett']], correct: 2,
         why: 'Toll! Viele denken, im Höcker ist Wasser. Es ist aber Fett, ein Vorrat für lange Zeiten ohne Futter.' },
-      { level: 2, q: 'Warum frieren Pinguine im Eis nicht?', answers: [['🧥', 'Dichte Federn und viel Fett'], ['🔥', 'Sie machen ein Feuer'], ['🧣', 'Sie tragen Schals']], correct: 0,
+      { level: 2, q: 'Warum frieren Pinguine im Eis nicht?', answers: [['🧥', 'Dichte Federn und viel Fett'], ['🔥', 'Sie machen ein Feuer'], ['🧣', 'Sie tragen Schals']], correct: 0, hoer: [4, 'dichte Federn und eine dicke Fettschicht'],
         why: 'Genau! Dichte Federn und die Fettschicht halten warm wie eine Winterjacke.' },
-      { level: 2, q: 'Warum ist der Eisbär weiß?', answers: [['🎨', 'Er wurde angemalt'], ['❄️', 'Im Schnee sieht man ihn kaum'], ['🧼', 'Er wäscht sich so oft']], correct: 1,
+      { level: 2, q: 'Warum ist der Eisbär weiß?', answers: [['🎨', 'Er wurde angemalt'], ['❄️', 'Im Schnee sieht man ihn kaum'], ['🧼', 'Er wäscht sich so oft']], correct: 1, hoer: [5, 'Sein weißes Fell tarnt ihn im Schnee'],
         why: 'Richtig! Das weiße Fell ist eine Tarnung. Unter dem Fell ist seine Haut übrigens schwarz.' },
       { level: 2, q: 'Was macht der Igel im Winter?', answers: [['😴', 'Er hält Winterschlaf'], ['🏖️', 'Er fährt ans Meer'], ['⛸️', 'Er läuft Schlittschuh']], correct: 0,
         why: 'Genau! Der Igel schläft den Winter über in einem warmen Laubhaufen.' },
@@ -324,30 +325,30 @@
     ],
     quiz: [
       // Stufe 1
-      { level: 1, q: 'Wie heißt das Kind der Kuh?', answers: [['🐄', 'Kalb'], ['🐑', 'Lamm'], ['🐣', 'Küken']], correct: 0,
+      { level: 1, q: 'Wie heißt das Kind der Kuh?', answers: [['🐄', 'Kalb'], ['🐑', 'Lamm'], ['🐣', 'Küken']], correct: 0, hoer: [0, 'heißt Kalb'],
         why: 'Richtig! Das Kind der Kuh heißt Kalb.' },
-      { level: 1, q: 'Wie heißt das Kind vom Pferd?', answers: [['🐄', 'Kalb'], ['🐴', 'Fohlen'], ['🐶', 'Welpe']], correct: 1,
+      { level: 1, q: 'Wie heißt das Kind vom Pferd?', answers: [['🐄', 'Kalb'], ['🐴', 'Fohlen'], ['🐶', 'Welpe']], correct: 1, hoer: [1, 'heißt Fohlen'],
         why: 'Genau! Das Kind vom Pferd heißt Fohlen.' },
-      { level: 1, q: 'Wie heißt das Kind vom Schaf?', answers: [['🐴', 'Fohlen'], ['🐱', 'Kätzchen'], ['🐑', 'Lamm']], correct: 2,
+      { level: 1, q: 'Wie heißt das Kind vom Schaf?', answers: [['🐴', 'Fohlen'], ['🐱', 'Kätzchen'], ['🐑', 'Lamm']], correct: 2, hoer: [2, 'heißt Lamm'],
         why: 'Super! Das Kind vom Schaf heißt Lamm.' },
-      { level: 1, q: 'Wer schlüpft aus einem Ei?', answers: [['🐣', 'Das Küken'], ['🐴', 'Das Fohlen'], ['🐄', 'Das Kalb']], correct: 0,
+      { level: 1, q: 'Wer schlüpft aus einem Ei?', answers: [['🐣', 'Das Küken'], ['🐴', 'Das Fohlen'], ['🐄', 'Das Kalb']], correct: 0, hoer: [3, 'pickt sich das Küken aus dem Ei'],
         why: 'Richtig! Das Küken pickt sich aus dem Ei.' },
-      { level: 1, q: 'Was trinkt ein Kalb?', answers: [['🧃', 'Saft'], ['🥛', 'Milch von seiner Mama'], ['☕', 'Kaffee']], correct: 1,
+      { level: 1, q: 'Was trinkt ein Kalb?', answers: [['🧃', 'Saft'], ['🥛', 'Milch von seiner Mama'], ['☕', 'Kaffee']], correct: 1, hoer: [0, 'Es trinkt Milch bei seiner Mama'],
         why: 'Genau! Das Kalb trinkt Milch bei seiner Mama.' },
       { level: 1, q: 'Wie heißt ein Hundekind?', answers: [['🐣', 'Küken'], ['🐑', 'Lamm'], ['🐶', 'Welpe']], correct: 2,
         why: 'Richtig! Ein junger Hund heißt Welpe.' },
       // Stufe 2
       { level: 2, q: 'Wie heißt das Kind vom Schwein?', answers: [['🐷', 'Ferkel'], ['🐄', 'Kalb'], ['🐶', 'Welpe']], correct: 0,
         why: 'Genau! Das Kind vom Schwein heißt Ferkel.' },
-      { level: 2, q: 'Wie lange brütet die Henne, bis die Küken schlüpfen?', answers: [['⏱️', 'Eine Minute'], ['📅', 'Drei Wochen'], ['🎂', 'Ein ganzes Jahr']], correct: 1,
+      { level: 2, q: 'Wie lange brütet die Henne, bis die Küken schlüpfen?', answers: [['⏱️', 'Eine Minute'], ['📅', 'Drei Wochen'], ['🎂', 'Ein ganzes Jahr']], correct: 1, hoer: [3, 'drei Wochen lang'],
         why: 'Richtig! Nach etwa drei Wochen schlüpfen die Küken.' },
-      { level: 2, q: 'Wie kommt das Küken aus dem Ei?', answers: [['🔨', 'Mit einem Hammer'], ['🗝️', 'Mit einem Schlüssel'], ['🐣', 'Es pickt die Schale auf']], correct: 2,
+      { level: 2, q: 'Wie kommt das Küken aus dem Ei?', answers: [['🔨', 'Mit einem Hammer'], ['🗝️', 'Mit einem Schlüssel'], ['🐣', 'Es pickt die Schale auf']], correct: 2, hoer: [3, 'pickt sich das Küken aus dem Ei'],
         why: 'Super! Dafür hat das Küken einen kleinen Eizahn am Schnabel. Der fällt später ab.' },
       { level: 2, q: 'Welches Tier ist ein Säugetier?', answers: [['🐴', 'Das Pferd'], ['🐔', 'Das Huhn'], ['🐢', 'Die Schildkröte']], correct: 0,
         why: 'Genau! Das Fohlen trinkt Milch bei seiner Mama. Darum ist das Pferd ein Säugetier.' },
-      { level: 2, q: 'Woran erkennt das Lamm seine Mama?', answers: [['👓', 'An ihrer Brille'], ['👂', 'An ihrer Stimme'], ['🎀', 'An ihrer Schleife']], correct: 1,
+      { level: 2, q: 'Woran erkennt das Lamm seine Mama?', answers: [['👓', 'An ihrer Brille'], ['👂', 'An ihrer Stimme'], ['🎀', 'An ihrer Schleife']], correct: 1, hoer: [2, 'an ihrer Stimme'],
         why: 'Richtig! Lämmer erkennen ihre Mama am Rufen, sogar in einer großen Herde.' },
-      { level: 2, q: 'Was kann ein Fohlen schon kurz nach der Geburt?', answers: [['🦵', 'Stehen und laufen'], ['📖', 'Lesen'], ['🚲', 'Fahrrad fahren']], correct: 0,
+      { level: 2, q: 'Was kann ein Fohlen schon kurz nach der Geburt?', answers: [['🦵', 'Stehen und laufen'], ['📖', 'Lesen'], ['🚲', 'Fahrrad fahren']], correct: 0, hoer: [1, 'kann es stehen und laufen'],
         why: 'Genau! So kann es schnell mit der Herde mitlaufen.' },
       // Stufe 3
       { level: 3, q: 'Ein Delfin-Baby trinkt Milch bei seiner Mama. Was ist der Delfin also?', answers: [['🐟', 'Ein Fisch'], ['🥛', 'Ein Säugetier'], ['🐦', 'Ein Vogel']], correct: 1,

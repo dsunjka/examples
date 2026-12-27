@@ -144,6 +144,8 @@
     ] },
   ];
 
+  D.STORIES = STORIES; // auch Hörstoff der ruhigen Übung „Geschichten“ (geschichten.js)
+
   const LEVELS = {
     1: { mode: 'order', n: 2 },
     2: { mode: 'order', n: 3 },

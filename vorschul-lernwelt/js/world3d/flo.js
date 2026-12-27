@@ -660,7 +660,9 @@
       }
 
       function update(dt, t) {
-        const calm = W.reducedMotion ? 0.15 : 1;
+        // ruhige Übung (st.still): Atmen, Wiegen, Blinzeln, Ohren und Schwanz kommen zur Ruhe, nur das Maul geht beim Sprechen
+        if (st.still || st.ruheK) { st.ruheK = damp(st.ruheK || 0, st.still ? 1 : 0, 5, dt); if (!st.still && st.ruheK < 0.004) st.ruheK = 0; }
+        const calm = (W.reducedMotion ? 0.15 : 1) * (1 - (st.ruheK || 0));
         if (st.freeze) {
           st.acts = [{ name: st.freeze.name, t: st.freeze.t, dur: DUR[st.freeze.name] }];
         } else {
@@ -732,7 +734,7 @@
         hx += 0.05 * st.open * calm;
 
         /* Blinzeln (gelegentlich doppelt) */
-        st.blinkT -= dt;
+        if (!st.still) st.blinkT -= dt;
         if (st.blinkT <= 0 && st.blinkK <= 0) { st.blinkK = 0.16; }
         let lid = 1;
         if (st.blinkK > 0) {
@@ -762,7 +764,7 @@
           b.socket.position.copy(b.base).addScaledVector(b.up, up);
           b.mesh.rotation.z = -0.12 * s + thinkW * (s < 0 ? 0.15 : -0.1);
           const ear = ears[i];
-          st.earT[i] -= dt;
+          if (!st.still) st.earT[i] -= dt;
           if (st.earT[i] <= 0 && st.earK[i] <= 0) { st.earK[i] = 0.3; st.earT[i] = 3 + Math.random() * 6; }
           let tw = 0;
           if (st.earK[i] > 0) { st.earK[i] -= dt; tw = Math.sin(Math.PI * (1 - st.earK[i] / 0.3)) * calm; }
@@ -839,6 +841,9 @@
         height,
         play,
         update,
+        /** Ruhige Übung: true, sobald sich nichts mehr bewegt (die Figur braucht dann keine neuen Bilder) */
+        steht: () => !!st.still && st.ruheK > 0.985 && !st.talking && !st.talkExtra && !st.acts.length && st.open < 0.03 && st.blinkK <= 0 && st.earK[0] <= 0 && st.earK[1] <= 0
+          && Math.abs(st.look.yaw - st.look.ty) < 0.01 && Math.abs(st.look.pitch - st.look.tp) < 0.01 && Math.abs(st.facingYaw - st.facingTarget) < 0.01,
         /** Blickziel relativ zum Körper (Bogenmaß): yaw + = nach rechts im Bild, pitch + = nach unten */
         lookAt(yaw, pitch) { st.look.ty = yaw; st.look.tp = pitch; },
         setTalking(on) { st.talking = !!on; },
@@ -1024,7 +1029,7 @@
       MS.rendered = false;
       MS.dirty = true;
       // Größe, Sichtbarkeit, Sprechen beobachten
-      if (window.ResizeObserver) { MS.ro = new ResizeObserver(() => { MS.dirty = true; }); MS.ro.observe(el); MS.ro.observe(L.canvas); }
+      if (window.ResizeObserver) { MS.ro = new ResizeObserver(() => { MS.dirty = true; if (W.ruht()) kick(); }); MS.ro.observe(el); MS.ro.observe(L.canvas); }
       MS.mo = new MutationObserver(() => { if (MS.el && !MS.el.classList.contains('hidden') && MS.prevHidden) { MS.prevHidden = false; if (MS.fox) MS.fox.play('wave'); } kick(); });
       MS.mo.observe(el, { attributes: true, attributeFilter: ['class'] });
       MS.prevHidden = el.classList.contains('hidden');
@@ -1069,7 +1074,9 @@
         if (MS.dirty) { if (frameMascot()) MS.dirty = false; }
         const fox = MS.fox;
         fox.setTalking(talkingNow());
-        if (performance.now() - pointer.t < 3500) {
+        fox.state.still = W.ruht();
+        if (fox.state.still) fox.lookAt(-fox.state.facingYaw * 0.6, 0); // geradeaus, folgt nicht dem Finger
+        else if (performance.now() - pointer.t < 3500) {
           const r = MS.el.getBoundingClientRect();
           aimAt(fox, r.left + r.width / 2, r.top + r.height * 0.3, fox.state.facingYaw, dt);
         } else aimAt(fox, 0, 0, fox.state.facingYaw, dt);
@@ -1082,6 +1089,7 @@
         detachMascot();
         return;
       }
+      if (MS.fox.steht() && !MS.dirty) return; // ruhige Übung: letztes Bild bleibt stehen, bis Flo spricht oder die Übung endet (kick)
       MS.raf = requestAnimationFrame(tick);
     }
     document.addEventListener('visibilitychange', () => { if (!document.hidden) kick(); });
@@ -1096,6 +1104,10 @@
     const inWorldPlace = () => W.place === 'splash' || W.place === 'home';
     const api = {
       mascot: null,
+      /** Bilderschleife wieder anwerfen (Beginn/Ende einer ruhigen Übung, W.ruhe) */
+      wecken: kick,
+      /** Diagnose: läuft die Bilderschleife des Maskottchens gerade nicht? */
+      steht: () => !MS.raf,
       world,
       worldLite,
       /** eigene Flo-Figur für andere Szenen (3D-Reise): { root, state, height, play, update, setWalk … } */

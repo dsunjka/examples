@@ -67,6 +67,7 @@
                                                   Beim Betreten schaut sie auf die Insel, von der
                                                   man kommt, sonst auf die erste Kita-Insel.
      W.sleep() / W.wake()                         Ruhemodus (nach der laufenden Kamerafahrt)
+     W.ruht() / W.ruhe(an)                        ruhige Übung (body.in-ruhe, LT.engine): Bild und Flo stehen still, solange sie läuft
      W.debugPixels()                              einmal rendern + Pixel lesen (Tests, Diagnose):
                                                   {colors, std, calls, triangles, ok}
      W.smoothShadows                              true: weiche PCF-Schatten ohne Bildschirm-Rauschen aktiv
@@ -1706,6 +1707,15 @@
   /** Ruhemodus (z. B. Elternbereich): nach der laufenden Kamerafahrt bleibt das letzte Bild stehen. */
   W.sleep = function () { sleepAfter = true; };
   W.isSleeping = () => sleeping;
+  /** Ruhige Übung (LT.engine setzt body.in-ruhe): Die Welt schläft nach der laufenden Kamerafahrt ein; weckt sie etwas auf, zeichnet sie genau ein Bild. */
+  let durchRuhe = false; // schläft nur wegen der ruhigen Übung (nicht, weil W.sleep es wollte)
+  W.ruht = () => document.body.classList.contains('in-ruhe');
+  W.ruhe = function (an) {
+    if (W.flo && W.flo.wecken) W.flo.wecken();
+    if (an || !durchRuhe) return;
+    durchRuhe = false;
+    if (sleeping) W.wake();
+  };
   /** Animationen der Inseln – nur für Inseln im Kamera-Frustum (Hüllkugel), einmal pro Bild */
   const vis = { frustum: null, m: null, culled: 0 };
   function updateIslands(dt, t) {
@@ -1762,7 +1772,8 @@
     if (W.stats.frames === 1 && W.stats.t) W.stats.t.frame1 = Math.round(performance.now());
     if (W.stats.frames === 2) document.body.classList.add('w3d-live');
     if (!rig.fpsCap) measure(dt);
-    if (sleepAfter && !rig.flight && !rig.pending && W.stats.frames > 2) { sleeping = true; sleepAfter = false; return; }
+    if (!sleepAfter && W.ruht() && !rig.flight && !rig.pending && W.stats.frames > 2) { sleeping = durchRuhe = true; return; }
+    if (sleepAfter && !rig.flight && !rig.pending && W.stats.frames > 2) { durchRuhe = false; sleeping = true; sleepAfter = false; return; }
     raf = requestAnimationFrame(loop);
   }
 

@@ -689,6 +689,21 @@
         offenesBuch(l, 0.62, 0.45, '#2e7fd8');
         [['A', '#ff5fa8', -0.8, 1.4], ['B', '#2e9bff', 0.05, 1.85], ['C', '#22b05a', 0.82, 1.45]].forEach(([c, f, x, y], i) => { const s = schild(schrift(c, '#ffffff', f), 0.68); s.position.set(x, y, 0.1); g.add(s); schwebe(s, 0.14, 1.8, i * 2.1); });
       },
+      '🧭'(g, l) {
+        // Kompass auf einem Buch: schräg zum Kind geneigt, die Nadel pendelt ruhig
+        offenesBuch(l, 0.16, 0.2, '#2e7fd8');
+        const k = new T.Group();
+        const t = [setze(zylinder(0.86, 0.86, 0.22, 32, '#e0a52a'), [0, -0.11, 0]), setze(zylinder(0.72, 0.72, 0.03, 32, '#fffdf6'), [0, 0.11, 0]), setze(faerbe(flach(new T.TorusGeometry(0.15, 0.045, 8, 20)), '#e0a52a'), [0, 0, -1.0], [Math.PI / 2, 0, 0])];
+        for (let i = 0; i < 8; i++) { const w = (i / 8) * TAU, r = 0.6; t.push(setze(kiste(0.05, 0.03, i % 2 ? 0.1 : 0.18, i ? '#3b4a6b' : '#e8303a', 0), [Math.sin(w) * r, 0.15, -Math.cos(w) * r], [0, -w, 0])); }
+        k.add(netz(fuege(t), glanz, { schatten: true }));
+        const nadel = netz(fuege([setze(kegel(0.11, 0.46, 4, '#e8303a'), [0, 0, 0], [-Math.PI / 2, 0, 0]), setze(kegel(0.11, 0.46, 4, '#3b4a6b'), [0, 0, 0], [Math.PI / 2, 0, 0]), setze(kugel(0.09, '#e0a52a', 12), [0, 0.03, 0])]), glanz);
+        nadel.position.y = 0.21;
+        k.add(nadel);
+        k.position.set(0, 1.32, 0.05);
+        k.rotation.x = 1.05;
+        g.add(k);
+        api.animiere((dt, z) => { nadel.rotation.y = -0.5 + (still ? 0 : Math.sin(z * 0.9) * 0.18); });
+      },
       '🕐'(g, l) { uhr(g, l, false); },
       '⏰'(g, l) { uhr(g, l, true); },
       '🔟'(g, l) {
@@ -1048,6 +1063,18 @@
         l.push(setze(zylinder(0.025, 0.025, 0.55, 6, '#ffc84a'), [0, 0.55, 0]));
         const glas = stoff({ klar: true, deck: 0.34, rand: 0.9, randFarbe: '#ffffff' });
         g.add(netz(fuege([setze(zylinder(0.08, 0.52, 0.9, 24, '#cfeeff', 1, true), [0, 0.14, 0]), setze(zylinder(0.52, 0.08, 0.9, 24, '#cfeeff', 1, true), [0, 1.04, 0])]), glas));
+      },
+      '🔍'(g, l) {
+        // große Lupe über kleinen Dingen: unter dem Glas liegt der gesuchte rote Ball
+        [['#3fa9ff', -0.95, 0.5, 0.3], ['#ffd23f', 0.95, -0.2, -0.4], ['#4fc75a', -0.55, 0.85, 0.9]].forEach(([f, x, z, ry]) => wuerfel(l, x, 0.15, z, 0.3, f, ry));
+        [['#ffd23f', -0.15, 0.8], ['#8b5cf6', -1.0, -0.15]].forEach(([f, x, z]) => l.push(setze(kegel(0.18, 0.34, 16, f), [x, 0, z])));
+        l.push(setze(kugel(0.17, '#3fa9ff', 14), [0.28, 0.17, 0.85]));
+        l.push(setze(kugel(0.3, '#e8303a', 18), [-0.2, 1.38, -0.26]));
+        const r = [setze(faerbe(flach(new T.TorusGeometry(0.66, 0.1, 12, 36)), '#ffc83a'), [0, 0, 0]), setze(zylinder(0.1, 0.1, 0.24, 12, '#ffc83a'), [0, -0.92, 0]), setze(zylinder(0.13, 0.16, 0.72, 14, '#8a4fd0'), [0, -1.56, 0]), setze(kugel(0.16, '#8a4fd0', 12), [0, -1.56, 0])];
+        l.push(setze(fuege(r), [-0.2, 1.38, 0.1], [0, 0, 0.62]));
+        const glas = netz(faerbe(flach(new T.CircleGeometry(0.62, 32)), '#cfeeff'), stoff({ klar: true, deck: 0.3, rand: 0.9, randFarbe: '#ffffff' }));
+        glas.position.set(-0.2, 1.38, 0.12);
+        g.add(glas);
       },
       '🔭'(g, l) {
         // Fernrohr auf drei Beinen, darüber Sterne

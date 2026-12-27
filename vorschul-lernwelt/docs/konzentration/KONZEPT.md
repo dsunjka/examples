@@ -22,7 +22,7 @@ eine Bestandsaufnahme und zwei unabhängige Prüfungen (Pädagogik, Technik); ih
 | Schwerer heißt länger, dichter, ähnlicher. Nie schneller, nie eine Uhr. | eigene Setzung, Wunsch der Eltern |
 | Ein klares Ende: höchstens 24 Konfettiteile, „Zur Insel“ und „Nochmal“ gleich groß. Nichts startet von selbst. | Hiniker u. a. 2018 |
 | Belohnungen werden nicht vorher angekündigt. | Deci u. a. 1999 |
-| Aufhören kostet nichts: Der Zwischenstand bleibt 24 Stunden („Weitermachen?“). Tageslimit: höchstens 5 Minuten Überzug, für alle Formate. | eigene Setzung |
+| Aufhören kostet nichts: Der Zwischenstand bleibt bis zum Ende des nächsten Tages („Weitermachen?“). Tageslimit: höchstens 5 Minuten Überzug, für alle Formate. | eigene Setzung |
 
 Die Regeln gelten zuerst nur für die neuen Übungen. Bewähren sie sich, kommt der Rest der App dran.
 
@@ -35,7 +35,8 @@ Großes Suchblatt: Zielkarte oben, Dinge antippen, selbst entscheiden: fertig? (
 - Ziele sind Formen **und** Bilder (Tiere, Gegenstände), damit es nicht langweilig wird. Beim ersten Blatt zeigt Flo den Weg Reihe für Reihe.
 - Es gibt keinen Zähler: Ob noch etwas fehlt, prüft das Kind selbst. Nach dem Haken bestätigt die App erst das Gefundene, dann „Was fehlt noch?“.
   Im zweiten Durchgang Gefundenes zählt halb. Danach zeigt Flo den Rest.
-- Stufen 1–8: 12 → 48 Dinge, 4 → 12 Ziele; ähnlichere Dinge, gedreht, verschieden groß, zuletzt zwei Ziele zugleich. 5–6 Blätter auf Stufe 1–2.
+- Stufen 1–8: 15 → 48 Dinge, 5 → 12 Ziele; ähnlichere Dinge, gedreht, verschieden groß, zuletzt zwei Ziele zugleich. 11–13 Blätter je Runde (gut 3 bis
+  gut 5 Minuten), oben als sechs Etappen gezeigt.
 - Mehr Dinge nur, wenn sie mit mindestens 44 px passen, sonst ein Blatt mehr. Raute nie neben gedrehtem Quadrat.
 - Ehrlich dazu: In der Mainzer Studie half Selbststeuerung **nicht** messbar bei einer eintönigen Suchaufgabe. „Suchen“ übt sorgfältiges Suchen, nicht mehr.
 
@@ -95,7 +96,7 @@ Punkte verbinden und Nachspuren zählen mit. Die Station ist überspringbar. Auf
 ## 7. Reihenfolge
 
 Fundament → „Suchen“ → „Lese-Expedition“ → „Geschichten“ → Karte „Dranbleiben“ und Platz im Tagesabenteuer → beobachten → Rest.
-Dauer jeder Übung am fertigen Spiel messen, nicht behaupten (Schätzung der Prüfung: „Suchen“ Stufe 1 mit 3 Blättern nur etwa 1 Minute).
+Dauer jeder Übung am fertigen Spiel messen, nicht behaupten („Suchen“ Stufe 1 bräuchte mit 5 Blättern nur gut 1 Minute, deshalb 13).
 
 ## 8. Quellen (Auswahl, selbst gelesen, soweit nicht anders vermerkt)
 

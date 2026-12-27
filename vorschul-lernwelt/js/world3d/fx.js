@@ -1307,12 +1307,12 @@
       return true;
     }
     function onMutations(list) {
-      if (!api.live()) return;
+      if (!api.live() || W.ruht()) return; // ruhige Übung: kein Funkeln je Treffer
       for (let i = 0; i < list.length; i++) {
         const m = list[i];
         if (m.type === 'attributes') {
           const el = m.target, cl = el.classList;
-          if (!cl) continue;
+          if (!cl || el.closest('.round-end.ruhig')) continue; // … und ein ruhiges Ende ohne zusätzliche Feier
           const old = m.oldValue;
           if (cl.contains('is-correct') && !hasTok(old, 'is-correct') && cl.contains('tile')) { if (once(el, 400)) sparkle(el); }
           else if (cl.contains('joy') && !hasTok(old, 'joy')) { if (once(el, 400)) sparkle(el); }
@@ -1320,7 +1320,7 @@
         } else if (m.addedNodes && m.addedNodes.length) {
           for (let k = 0; k < m.addedNodes.length; k++) {
             const n = m.addedNodes[k];
-            if (n.nodeType !== 1) continue;
+            if (n.nodeType !== 1 || n.closest('.round-end.ruhig')) continue;
             if (n.matches('[data-test="round-end"]')) celebrate({ el: n.querySelector('.panel') || n });
             if (n.classList.contains('sticker-reveal')) sticker(n);
             else if (n.firstElementChild) { const s = n.querySelector('.sticker-reveal'); if (s) sticker(s); }

@@ -12,7 +12,7 @@
      U3  Nebelinsel (höchstens eine): die Insel des ersten noch nicht freien Spiels in
          Reise-Reihenfolge ab der aktuellen Station, deren Insel noch nicht offen ist.
          In Teil 1 kommen nur Kita-Inseln in Frage; Teil 2 zählt erst, wenn er frei ist.
-     U4  Ohne eigene Station: koerper kommt mit gefuehle (GRANT_WITH), ausmalen mit dem
+     U4  Ohne eigene Station: koerper kommt mit gefuehle, suchen mit formen, geschichten mit reihenfolge (GRANT_WITH), ausmalen mit dem
          geschafften Kapitel „Zauberwald“ (erste Schatzkiste).
      U5  Lernstufe „Klasse 1“: alle Kita-Spiele frei (Inseln ohne grade, ohne Kino).
          Schul-Inseln und Kino kommen weiter über Teil 2. Eine Sammelfeier ('stage').
@@ -40,7 +40,7 @@
   const PREVIEW = params.get('preview') === '1';
 
   /** U4: Spiele ohne Reise-Station, die mit einem anderen Spiel frei werden. */
-  const GRANT_WITH = { koerper: 'gefuehle', lesetreppe: 'buchstaben' };
+  const GRANT_WITH = { koerper: 'gefuehle', lesetreppe: 'buchstaben', suchen: 'formen', geschichten: 'reihenfolge' };
   /** U4: Spiele, die mit einem geschafften Kapitel frei werden. */
   const GRANT_CHAPTER = { ausmalen: 'wald' };
   const VERSION = 1;

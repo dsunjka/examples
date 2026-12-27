@@ -64,8 +64,8 @@
       soft: '#d3f4f8',
       hello: 'Willkommen auf der Denk-Insel! Hier trainieren wir Gedächtnis und schlaue Köpfe.',
       parent:
-        'Exekutive Funktionen und logisches Denken: Arbeitsgedächtnis (visuell und auditiv), Klassifizieren, Figur-Grund-Wahrnehmung, zeitlich-logische Reihenfolgen, Schlussfolgern (Bilder-Sudoku). Diese Fähigkeiten sagen Schulerfolg nachweislich vorher.',
-      games: ['memory', 'passt-nicht', 'schatten', 'was-fehlt', 'reihenfolge', 'toene-merken', 'bilder-sudoku'],
+        'Exekutive Funktionen und logisches Denken: Arbeitsgedächtnis (visuell und auditiv), langes Zuhören und Behalten, Klassifizieren, Figur-Grund-Wahrnehmung, zeitlich-logische Reihenfolgen, Schlussfolgern (Bilder-Sudoku). Diese Fähigkeiten sagen Schulerfolg nachweislich vorher.',
+      games: ['memory', 'passt-nicht', 'schatten', 'was-fehlt', 'reihenfolge', 'toene-merken', 'bilder-sudoku', 'suchen', 'geschichten'],
     },
     {
       id: 'welt',
@@ -158,7 +158,7 @@
       soft: '#e5dbff',
       hello: 'Willkommen in der Sprach-Werkstatt! Hier knobeln wir an Wörtern, Sätzen und der Rechtschreibung.',
       parent:
-        'Deutsch Klasse 3/4 (LehrplanPLUS Bayern: Sprechen und Zuhören, Lesen, Schreiben, Sprache und Sprachgebrauch untersuchen): Rechtschreibstrategien, Wortarten (Nomen, Verb, Adjektiv), Zeitformen, Satzglieder (Subjekt, Prädikat, Objekt).',
+        'Deutsch Klasse 3/4 (LehrplanPLUS Bayern: Sprechen und Zuhören, Lesen, Schreiben, Sprache und Sprachgebrauch untersuchen): Rechtschreibstrategien, Wortarten (Nomen, Verb, Adjektiv), Zeitformen, Satzglieder (Subjekt, Prädikat, Objekt), Texte verstehen und längeres Dranbleiben an mehreren Texten.',
       games: [],
     },
     sach4: {
