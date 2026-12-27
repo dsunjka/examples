@@ -1064,6 +1064,18 @@
         const glas = stoff({ klar: true, deck: 0.34, rand: 0.9, randFarbe: '#ffffff' });
         g.add(netz(fuege([setze(zylinder(0.08, 0.52, 0.9, 24, '#cfeeff', 1, true), [0, 0.14, 0]), setze(zylinder(0.52, 0.08, 0.9, 24, '#cfeeff', 1, true), [0, 1.04, 0])]), glas));
       },
+      '🔍'(g, l) {
+        // große Lupe über kleinen Dingen: unter dem Glas liegt der gesuchte rote Ball
+        [['#3fa9ff', -0.95, 0.5, 0.3], ['#ffd23f', 0.95, -0.2, -0.4], ['#4fc75a', -0.55, 0.85, 0.9]].forEach(([f, x, z, ry]) => wuerfel(l, x, 0.15, z, 0.3, f, ry));
+        [['#ffd23f', -0.15, 0.8], ['#8b5cf6', -1.0, -0.15]].forEach(([f, x, z]) => l.push(setze(kegel(0.18, 0.34, 16, f), [x, 0, z])));
+        l.push(setze(kugel(0.17, '#3fa9ff', 14), [0.28, 0.17, 0.85]));
+        l.push(setze(kugel(0.3, '#e8303a', 18), [-0.2, 1.38, -0.26]));
+        const r = [setze(faerbe(flach(new T.TorusGeometry(0.66, 0.1, 12, 36)), '#ffc83a'), [0, 0, 0]), setze(zylinder(0.1, 0.1, 0.24, 12, '#ffc83a'), [0, -0.92, 0]), setze(zylinder(0.13, 0.16, 0.72, 14, '#8a4fd0'), [0, -1.56, 0]), setze(kugel(0.16, '#8a4fd0', 12), [0, -1.56, 0])];
+        l.push(setze(fuege(r), [-0.2, 1.38, 0.1], [0, 0, 0.62]));
+        const glas = netz(faerbe(flach(new T.CircleGeometry(0.62, 32)), '#cfeeff'), stoff({ klar: true, deck: 0.3, rand: 0.9, randFarbe: '#ffffff' }));
+        glas.position.set(-0.2, 1.38, 0.12);
+        g.add(glas);
+      },
       '🔭'(g, l) {
         // Fernrohr auf drei Beinen, darüber Sterne
         [[0, 0.6], [-0.55, -0.35], [0.55, -0.35]].forEach(([x, z]) => l.push(rohr([[x, 0, z], [0, 1.05, 0]], 0.055, '#a86a36', 3, 7)));

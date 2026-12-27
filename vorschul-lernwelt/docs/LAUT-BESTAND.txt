@@ -1149,6 +1149,7 @@ Zusammenfassung (vorhanden = eigene ganze Aufnahme für genau diesen Text; Statu
   [ganz App] Super! Jetzt geht es weiter.
   [ganz App] Nochmal spielen? Dann tipp auf die Pfeile.
   [ganz App] Tippe auf den grünen Haken.
+  [ganz App] Tippe auf den grünen Knopf.
   [ganz App] Geschafft!
   [ganz App] Hör dir die Geschichte an.
   [ganz App] Hör noch einmal genau hin.
