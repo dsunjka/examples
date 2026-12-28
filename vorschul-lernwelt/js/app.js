@@ -1881,9 +1881,9 @@
     const items = P.items(id);
     const learned = Object.keys(items).filter((k) => items[k].b >= 4);
     const due = P.dueItems(id);
-    // Spiele ab Klasse 5 zählen nach Fertigkeit: Eltern sehen den Titel, nicht den internen Schlüssel
+    // Spiele ab Klasse 4 zählen nach Fertigkeit: Eltern sehen den Titel, nicht den internen Schlüssel
     const g = LT.games[id];
-    const name = (k) => { const s = g && g.grade >= 5 && LT.k4 && LT.k4.skillInfo ? LT.k4.skillInfo(k) : null; return s ? s.title : k; };
+    const name = (k) => { const s = g && g.grade >= 4 && LT.k4 && LT.k4.skillInfo ? LT.k4.skillInfo(k) : null; return s ? s.title : k; };
     const list = (keys, n = 8) => keys.slice(0, n).map(name).join(', ') + (keys.length > n ? ' …' : '');
     return { sum, learned, due, list, name };
   }

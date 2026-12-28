@@ -445,7 +445,7 @@ beim Anlegen) und ändert die App spürbar:
   (`LT.k4.dojo`: `gen`, `build`, `solve`, `check`, `metric`); `node tests/lint-k4.js` prüft sie ohne die ganze Suite.
 - **Bekannte Grenzen:** Safari auf iPad/iPhone wurde **nicht** geprüft (kein Gerät, keine WebKit-Engine in den Tests; nur Chromium): Layout, Zahlenblock, Passwortfeld und Stimme sind
   nach den bekannten iOS-Fallen gebaut (`-webkit-user-select` ausgenommen für Eingabefelder, Schrift ≥ 16 px, `dvh`, `touch-action: manipulation`, Sprechen erst nach Tipp, Stimmenliste
-  asynchron, `visibilitychange`/`pagehide` sichern), aber nicht auf echten Geräten gesehen. Die Stimme des Geräts ist je nach iOS-Version unterschiedlich gut. Deutsch 4 hat den Fehlerfahnder, die Zeitreise der Verben, die Satz-Werkstatt (3D: kleine Werkbank mit Satz-Bausteinen) und das Lese-Labor (3D: Leselampe auf Büchern), Mathe 4 den Zahlen-Zeppelin (3D: Wahrzeichen der Rechenschule mit kreisendem Luftschiff) den Größen-Markt (3D: kleiner Marktstand), den Spaltenrechner (3D: kleine Rechenmaschine) und die Bruch-Bäckerei (3D: kleines Backhäuschen), Sachunterricht 4 die Forscherwelt und den Kartenmeister (3D: kleiner Wegweiser) (alle siehe unten).
+  asynchron, `visibilitychange`/`pagehide` sichern), aber nicht auf echten Geräten gesehen. Die Stimme des Geräts ist je nach iOS-Version unterschiedlich gut. Deutsch 4 hat den Fehlerfahnder, die Zeitreise der Verben, die Satz-Werkstatt (3D: kleine Werkbank mit Satz-Bausteinen) und das Lese-Labor (3D: Leselampe auf Büchern), Wortarten und Fälle (3D: Fächerschrank) und die Schreib-Schmiede (3D: Schreibpult), Mathe 4 den Zahlen-Zeppelin (3D: Wahrzeichen der Rechenschule mit kreisendem Luftschiff) den Größen-Markt (3D: kleiner Marktstand), den Spaltenrechner (3D: kleine Rechenmaschine) und die Bruch-Bäckerei (3D: kleines Backhäuschen) sowie die Station Geometrie (3D: Zeichentisch), Sachunterricht 4 die Forscherwelt und den Kartenmeister (3D: kleiner Wegweiser) (alle siehe unten).
   Das Elternpasswort steht im Quelltext (Kindersicherung, kein Schutz gegen Erwachsene oder Technikkundige).
   Weitere bekannte Grenzen der Kindersicherung (so gewollt oder nicht ohne Konto/Server lösbar):
   - **Ohne gespeicherte Daten** (privater Tab, gelöschte Website-Daten, anderer Home-Bildschirm-Speicher) legt die Tochter über „Los geht’s“ ein neues Kind **ohne Passwort** an und bekommt
@@ -477,7 +477,7 @@ Konto-Sicherung, Export/Import und `progressValue` mitgenommen.
   Gesammeltes“ in die Ziehung eingeht, kann dasselbe Paket auf zwei Geräten mit verschiedenem Album **verschiedene** Karten ergeben: öffnen beide es gleichzeitig, gewinnt beim Zusammenführen die Vereinigung
   (`pk.e` = geöffnet, `pk.o` = Inhalt; das Kind behält die Karten beider Geräte, ein Paket gibt es nie zweimal). Eine
   doppelte Karte gibt Glanzpunkte (gewöhnlich 1, selten 2, episch 4); neue Karten zeigen „Neu!“. Karten werden nie weniger (`cards` = Maximum je Karte).
-- **Abzeichen und Rekorde („Du gegen dich“):** 43 Abzeichen (Stand mit English Corner: Englisch-Profi) (Datum der Erstvergabe, beim Zusammenführen das früheste), persönliche Rekorde (beste Serie, beste Runde,
+- **Abzeichen und Rekorde („Du gegen dich“):** 46 Abzeichen (Stand mit Geometrie-Profi, Wort-Experte und Satz-Schmied) (Datum der Erstvergabe, beim Zusammenführen das früheste), persönliche Rekorde (beste Serie, beste Runde,
   meiste Aufgaben an einem Tag …) mit dem früheren Stand („vorher 7“). Keine Ranglisten, kein Vergleich mit anderen.
 - **🎯 Tagesmissionen:** drei je Tag, bestimmt aus Datum und Profil-Kennung (`S.missions.define`; Regel: nie dreimal dieselbe Art, mindestens eine aus dem Bereich, in dem
   zuletzt am wenigsten geübt wurde). Zählt jede verarbeitete Aufgabe (auch Fehler), Belohnung ✨ und – wenn alle drei – ein Paket. Die Serie verzeiht **einen** verpassten Tag,
@@ -756,6 +756,16 @@ Bedienung nur durch **Antippen**: Zahlenblock (`K.keypad`, keine Kommataste, bis
   - Wörter wie „natürliche Zahlen“ oder „Quersumme“ (und die Wortliste `tests/lib/knobel-words.js`) wurden von Hand durchgesehen, aber **nicht** gegen ein bayerisches Schulbuch geprüft; Zahlenfolgen mit Regel „jede zweite Zahl“ sind nur als Gegenhypothese der Prüfung, nicht als Aufgabenart vorhanden.
   - Die Stufentexte (`levels`) beschreiben die Stufen in Worten; sie sind von Hand gepflegt und werden nicht automatisch gegen die Erzeuger geprüft. Lehrkräfte sollten die Texte einmal gegenlesen.
 
+### 📐 Geometrie in Klasse 4 (Mathe-Arena; `js/games/klasse4/geo-kern.js`, `geo-svg.js`, `geo-tasks.js`, `geometrie.js`, `css/k4-geometrie.css`, `js/world3d/islands/geometrie.js`)
+
+Station `geometrie` auf dem Stationsrahmen (`js/games/gym/_rahmen.js`, `grade: 4`) mit sieben Fertigkeiten zu je acht Stufen: Würfelnetze und Kippen `geonetz`, Würfelbauten `geobau`,
+Spiegeln und Symmetrieachsen `geosym`, Vergrößern und Verkleinern `geomass`, rechter Winkel, senkrecht, parallel `geolage`, Fläche und Umfang `geoflaeche`, Körper `geokoerper`. Mit zehn Jahren
+beginnt das Kind auf Stufe 3 (Klasse-4-Stationen haben keinen festen Start). Rechnung, Zeichnungen und Aufgaben sind reine Logik ohne Oberfläche und laufen auch in Node.
+Eigene Aufgabentypen: `geo-zellen` (Kästchen füllen, Baupläne) und `geo-punkte` (Gitterpunkte verbinden); ihre Prüflogik steht in `geo-tasks.js`, die Bedienung in `geometrie.js`.
+Unfertige Zeichnungen geben nur einen Hinweis und zählen nicht als Fehler. Parallel und senkrecht sind in Bayern Stoff der Klasse 5 und hier Vorbereitung.
+
+- **Tests:** `geo-logik` (Node: `node tests/lint-geo.js [--n=300] [--zeigen=3 --nur=geobau]`, unabhängiger Prüfer `tests/lib/geo-regeln.js`), `geo-spielen`, `geo-layout` (Suite `klasse4`); der 3D-Platz steht im Job `knobel-welt`.
+
 ### 🕵️ Fehlerfahnder in Klasse 4 (Sprach-Werkstatt; `js/games/klasse4/fehler-daten.js`, `fehler-texte.js`, `fehler-tasks.js`, `fehlerfahnder.js`, `css/k4-fehler.css`, `js/world3d/islands/deutsch4.js`)
 
 Ein ruhiger Detektiv-Fall je Aufgabe („Fall n von 8“): Das Kind liest einen kurzen, von Hand geschriebenen Text (2 bis 4 Sätze) mit **ein bis drei versteckten Rechtschreibfehlern** und tippt mit der **Fehler-Lupe** auf verdächtige Wörter.
@@ -849,6 +859,14 @@ zusammen an den Satzanfang, richtig umgestellter Satz, Satzglieder durch Verbind
   - Satzsinn und Wortwahl sind regelbasiert (Whitelists für Eigenschaftswörter, Ortsgruppen je Verb); einzelne Sätze können dennoch ungewöhnlich klingen. Eine Lehrkraft sollte Stichproben lesen.
   - Eine Nominalgruppe mit anschließender Orts-/Zeitangabe („den Lehrer in der Küche“) könnte theoretisch als Gruppe mit Attribut gelesen werden; der Erzeuger bietet solche Zusammenfassungen nie als Falschantwort an. Dass das zweite Verbteil ans Satzende gehört, wird vorausgesetzt.
   - Alles Fachliche stammt aus Lehrplan und Schulmaterial (LehrplanPLUS Bayern, Duden Grundschulgrammatik, studyflix, lernhelfer, Persen, Raabe); Quellen und Entscheidungen stehen im Arbeitsblatt des Laufs, nicht im Repo.
+
+### 🗃️ Wortarten und Fälle in Klasse 4 (Sprach-Werkstatt; `js/games/klasse4/wort-daten.js`, `wort-tasks.js`, `wortarten4.js`, `css/k4-wort.css`, `js/world3d/islands/faecherschrank.js`)
+
+Station `k4-wort` auf dem Stationsrahmen (`grade: 4`) mit sechs Fertigkeiten zu je acht Stufen: Wortarten bestimmen `k4-wort-arten`, Pronomen einsetzen `k4-wort-pron`, die vier Fälle erkennen
+`k4-wort-faelle`, im richtigen Fall einsetzen `k4-wort-form`, Adjektive vergleichen `k4-wort-steigern`, Wortbausteine und Wortfamilien `k4-wort-bau`. Die Aufgabentypen (Körbe, Antippen, Teile,
+Auswahl mit Satz) stammen vom Wortarten-Sortierer der Klasse 5 (`js/games/gym/d5-wort.js`), die Inhalte sind eigene. Stufe 7 und 8 sind ein Ausblick über den Pflichtstoff der Grundschule hinaus.
+
+- **Tests:** `wort4-logik` (Node: `node tests/lint-wort4.js [--n=1000] [--zeigen=6 --skill=k4-wort-faelle --lv=4]`), `wort4-spielen`, `wort4-layout` (Suite `klasse4`); der 3D-Platz steht im Job `satz-welt`.
 
 ### 📖 Lese-Labor in Klasse 4 (Sprach-Werkstatt; `js/games/klasse4/lese-texte.js`, `lese-tasks.js`, `lese-labor.js`, `css/k4-lese.css`, `js/world3d/islands/leselampe.js`)
 
@@ -948,6 +966,16 @@ Lehrplan: lehrplanplus.bayern.de/fachlehrplan/grundschule/4/deutsch, Lernbereich
 ---
 
 ---
+
+### ✍️ Schreib-Schmiede in Klasse 4 (Sprach-Werkstatt; `js/games/klasse4/_schreibfeld.js`, `schreib-daten.js`, `schreib-kern.js`, `schreib-tasks.js`, `schreib-schmiede.js`, `css/k4-schreiben.css`, `js/world3d/islands/schreibpult.js`)
+
+Das Kind tippt eigene Sätze: Sätze verbinden `swverb`, Satzanfänge `swanfang`, treffende Verben `swwort`, wörtliche Rede `swrede`, Sätze verändern `swkurz`, Stichpunkte zu Sätzen `swstich`; je acht
+Stufen, fünf Aufgaben je Runde (Spiel `schreib-schmiede`, adaptiv `k4`, Einstieg höchstens Stufe 4). Die App erzeugt zu jeder Aufgabe alle richtigen Fassungen und die typischen Fehlerfassungen.
+**„Falsch“ sagt sie nur, wenn eine Antwort genau einer Fehlerfassung mit benannter Regel entspricht.** Tippfehler zählen nicht als Fehler. Kennt sie eine Fassung nicht, sagt sie das, wertet nichts
+und bietet eine neue Aufgabe an. Ganze Texte (Aufsatz) übt die App nicht.
+
+- **Tests:** `schreiben-logik` (Node: `node tests/lint-schreiben.js [--ganz | --gegenprobe]`, alle Aufgaben und von Hand geschriebene Kinderantworten), `schreiben-spielen`, `schreiben-layout`, `schreiben-welt` (Suite `klasse4`).
+- **Bekannte Grenzen:** nur in Chromium geprüft; Bildschirmtastatur, Wortvorschläge und Diktat auf iPhone und iPad müssen von Hand geprüft werden.
 
 ### 🔬 Forscherwelt in Klasse 4 (Insel „Forscher-Labor“, `sach4`; `js/games/klasse4/forscher-sim.js`, `forscher-svg.js`, `forscher-daten.js`, `forscher-exp.js`, `forscher4.js`, `css/k4-forscher.css`, `js/world3d/islands/sach4.js`)
 
@@ -1180,7 +1208,7 @@ mit den Klasse-4-Einstellungen; die Klasse 5 wählen die Eltern selbst.
 
 ### Stationsrahmen (`js/games/gym/`, `css/gym.css`)
 
-Gemeinsames Gerüst für die Lernstationen ab Klasse 5: eine Runde zu 8 Aufgaben mit überspringbarer Erklärkarte, Erklärung nach jedem Fehler und
+Gemeinsames Gerüst für die Lernstationen ab Klasse 5 und die Klasse-4-Stationen Geometrie sowie Wortarten und Fälle (`grade: 4`; ohne festen Start, der Einstieg richtet sich nach Alter und Können): eine Runde zu 8 Aufgaben mit überspringbarer Erklärkarte, Erklärung nach jedem Fehler und
 Wiederholung am Folgetag (Modell `LT.k4`); Aufgabentypen Auswahl, Ordnen, Zuordnen, Antippen im Bild, Eingabe und Lückentext; Zahlenfeld mit Minus,
 Komma, Einheit, Bruch und gemischter Zahl; exaktes Rechnen mit Brüchen statt Gleitkommazahlen. Eine Station besteht aus Daten und Erzeugern
 (`LT.gym.station({...})`); Antwortknöpfe und Zuordnungen richten ihre Spalten nach dem längsten Wort (`LT.gym.wortbreite` in `_typen.js`), damit kein Wort
@@ -1221,7 +1249,7 @@ vorschul-lernwelt/
 ├── js/data/lexikon.js      Bild-Wort-Lexikon (≈ 200 Wörter mit Artikel, Plural, Silben)
 ├── js/data/teaser.js       Kurzbeschreibung je Spiel (ein Satz, Flo sagt ihn in der Spielkarten-Vorschau)
 ├── js/games/<gruppe>/      Die Spiele (je Spiel eine Datei)
-├── js/games/gym/           Stationsrahmen Klasse 5 bis 7 (exaktes Rechnen, Zahlenfeld, Aufgabentypen, Runde) und die Stationen der Klasse 5
+├── js/games/gym/           Stationsrahmen Klasse 4 bis 7 (exaktes Rechnen, Zahlenfeld, Aufgabentypen, Runde) und die Stationen der Klasse 5
 ├── js/games/wissen/        Forscherwelt: Wissens-Engine (_shared.js), Inhalte (natur/mensch/welt.js), Forscherbuch (buch.js)
 ├── js/voice/             Vorab erzeugte Sprachaufnahmen (index.js + ein Paket je Spiel)
 ├── js/app.js               Bildschirme: Start, Weltkarte, Insel, Album, Pause, Eltern (+ Einbindung Reise/Forscherbuch)
@@ -1660,7 +1688,7 @@ node tests/smoke.js --shots=out         # Screenshots je Spiel und Stufe (mit ec
 |---|---|
 | `games` | jedes Spiel auf jeder Stufe automatisch durchspielen, ohne Konsolenfehler |
 | `app` | Weltkarte, Inseln, Flos Reise Teil 1 und 2, Kino, Forscherbuch, Album, Elternbereich |
-| `klasse4` | Lesekind (Klasse 4), dazu die Jobs `rundherum` (Lernstufe und Alter, Tagesabenteuer, Elternbereich, Malwerkstatt) und `stufenlogik` (Startstufen, „Gemischt“, Untergrenze, alte Stände): Aufgaben-Erzeuger als Eigenschaftstest (je Fertigkeit ≥ 1000 Aufgaben, Lösung unabhängig nachgerechnet, keine Wiederholung in Folge, Stufen steigen), Zahlwörter, Treppe/Wiederholung, Zahlenblock, Zusammenführen der Fertigkeiten, Export/Import, Lesemodus, Karte je Lernstufe, Dojo spielen, Umstellknopf, Passwort echt (richtig/falsch/Sperre), Zeit freischalten (bleibt nach Neuladen, nur für das Kind), Layout in fünf Größen (iPhone/iPad, hoch/quer); je Klasse-4-Spiel eigene Jobs (`…-logik`, `…-spielen`, `…-welt`, `…-layout0` bis `…-layout6`), auch für Satz-Werkstatt, Lese-Labor, Kartenmeister (`atlas-…`), Fahrrad-Profi (`rad-…`) und English Corner (`english-…`) |
+| `klasse4` | Lesekind (Klasse 4), dazu die Jobs `rundherum` (Lernstufe und Alter, Tagesabenteuer, Elternbereich, Malwerkstatt) und `stufenlogik` (Startstufen, „Gemischt“, Untergrenze, alte Stände); Geometrie, Wortarten und Schreib-Schmiede: `geo-…`, `wort4-…`, `schreiben-…` mit `logik` in Node und sieben Bildschirmgrößen auf einer Seite (Helfer `tests/lib/k4-station.js`); außerdem: Aufgaben-Erzeuger als Eigenschaftstest (je Fertigkeit ≥ 1000 Aufgaben, Lösung unabhängig nachgerechnet, keine Wiederholung in Folge, Stufen steigen), Zahlwörter, Treppe/Wiederholung, Zahlenblock, Zusammenführen der Fertigkeiten, Export/Import, Lesemodus, Karte je Lernstufe, Dojo spielen, Umstellknopf, Passwort echt (richtig/falsch/Sperre), Zeit freischalten (bleibt nach Neuladen, nur für das Kind), Layout in fünf Größen (iPhone/iPad, hoch/quer); je Klasse-4-Spiel eigene Jobs (`…-logik`, `…-spielen`, `…-welt`, `…-layout0` bis `…-layout6`), auch für Satz-Werkstatt, Lese-Labor, Kartenmeister (`atlas-…`), Fahrrad-Profi (`rad-…`) und English Corner (`english-…`) |
 | `data` | Inseln ↔ Spiele, Metadaten jedes Spiels, Filme (Quiz mit genau einer richtigen Antwort, Video und Vorschaubild erreichbar), Reise-Stationen (Spiel + Stufe vorhanden, Spiralen ohne Lücke, Reihenfolge-Regeln, Buchstaben-Lehrgang vs. Wortliste von Erstes Lesen, neue Buchstaben-Pakete ≤ 5, Groß/klein nur mit eingeführten Buchstaben, P D K F W vor Silbenlesen, Uhr 1 gedeckelt), gesprochene Sätze (Startklar-Einleitung/-Geschichte, 🌱-Tipps, Vormachen in `speechTexts()`), Sticker |
 | `unit` | Zahlwörter, Sterne/Sticker, Sterne nachtragen, Wiederholungsplan, Stufen-Grenzen, Export/Import, Rückfrage-Dialog, Dialoge und Fokus (Barrierefreiheit), Beschriftungen im Elternbereich, Doppeltipp-Schutz, Reise (Schlüssel mit params, Score < 0,6 bleibt offen und wird leichter – Stufe tiefer oder flow −1 mit Untergrenze –, 2. Runde schließt als „durchgespielt“, Ansage passt zu „Nochmal“, Startklar bei nur durchgespielten Grundlagen, ctx.params/Stufen-Deckel, alte Spielstände, Brücke, Teil 2 gesperrt, Voraussetzungen 🌱, 🌱-Tipp gesprochen/einmal am Tag/Spiel startet trotzdem), Vormachen beim ersten Kontakt (zählt nicht, danach volle Runde, Einstellung aus, im Testmodus aus, Ansage nur mit Ziel, mehrschrittig, Ziehen über `demoStep`), Startklar: Silben bauen als Brücken-Station vor erstes-lesen |
 | `storage` | Fortschritt bleibt nach Neuladen, Wiederherstellen aus IndexedDB (ganz/teilweise geleert), Sofort-Sichern, Zurücksetzen; Konto-Sicherung mit Stub (`&cloud=stub`): Erstladen, Import (209 Sterne), Zusammenführen statt „höher gewinnt“, Sicherheitskopien (max. 10), Fehler/Timeout/`fromCache`, `db = null`, Drosselung, Doc-Aufteilung, Elternbereich; Speichern: Eigenschaftstest des Zusammenführens (idempotent, vertauschbar, zusammensetzbar), hartes Beenden nach Sticker/Stern/Kiste/Karte/Station/Einstellung/Vokabel/Runde, Kerndokument < 2 s und < 3 KB, Wiederholung/Backoff/`online`, Höchstwartezeit, `pagehide` = eine Anfrage, zwei Geräte, zwei Tabs, altes Konto-Format; Runde 4: Ersetzen mit zweitem Tab (Datei, Konto), Zurücksetzen mit zweitem Tab und Latenz, Zurücksetzen ohne Konto, identischer Import, hängender Marker, Zufallsschlüssel der Tabs (17 Tabs, ohne Locks, abgelehnter Lock), Start-Übernahme, doppelte Kopien, Zähler |

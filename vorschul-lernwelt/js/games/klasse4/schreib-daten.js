@@ -461,7 +461,7 @@ auswaschen wäscht wusch ausgewaschen h aus ; aufnehmen nimmt nahm aufgenommen h
     ['Das Baby schläft.', 'Papa ___ durch das Zimmer.', 'schleichen', 'stampfen rennen trampeln', 'Das Baby soll nicht aufwachen.', 'Papa'],
     ['Der Zug fährt gleich ab.', 'Tom ___ zum Bahnsteig.', 'rennen', 'schlendern bummeln spazieren', 'Tom hat kaum noch Zeit.', 'Tom'],
     ['', '„Psst, das Baby schläft!“, ___ Mama.', 'flüstern', 'brüllen jubeln ?gähnen', 'Welches ist ganz leise?', 'Mama'],
-    ['', '„Wir haben gewonnen!“, ___ das ganze Team.', 'jubeln', '?flüstern ?gähnen jammern', 'Das Team ist eins, auch wenn viele dazugehören.', 'das Team'],
+    ['', '„Wir haben gewonnen!“, ___ das ganze Team.', 'jubeln', '?flüstern ?gähnen jammern', 'Nach einem Sieg freut man sich. Wie klingt dann ein ganzes Team?', 'das Team'],
     ['Der Weg vor dem Haus ist spiegelglatt.', 'Oma ___ vorsichtig zur Haustür.', 'trippeln', 'rennen stürmen springen', 'Mit kleinen Schritten rutscht man nicht so leicht aus.', 'Oma'],
     ['Der Bergsteiger ist fast oben.', 'Er ___ die steile Felswand hinauf.', 'klettern', 'schlendern schwimmen bummeln', 'An einer steilen Wand braucht man Hände und Füße.', 'er'],
     ['Das Reh hört ein Knacken.', 'Es ___ mit großen Sprüngen in den Wald.', 'flüchten', 'schlendern trotten kriechen', 'Das Reh bringt sich in Sicherheit.', 'es'],

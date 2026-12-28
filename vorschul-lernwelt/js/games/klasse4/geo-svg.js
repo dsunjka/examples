@@ -119,7 +119,7 @@
     (o.geraden || []).forEach((g) => {
       const st = STIL[g.art || 'gerade'], e = schnitt(g.p, g.q, o.b, o.h);
       s += linie(mal(e[0]), mal(e[1]), 'geo-' + (g.art || 'gerade'), st[0], st[1] + (o.gross ? 2.5 : 0), st[2]);
-      if (g.name) s += S.geradenName(g, o.b, o.h, o.geraden.filter((x) => x !== g).map((x) => schnitt(x.p, x.q, o.b, o.h)), o.gross ? 32 : 20, st[0]);
+      if (g.name) s += S.geradenName(g, o.b, o.h, o.geraden.filter((x) => x !== g).map((x) => schnitt(x.p, x.q, o.b, o.h)), o.gross ? 36 : 20, st[0]);
     });
     (o.punkte || []).forEach((v) => { s += S.punkt(v.p, v.name); });
     if (o.hit) {
@@ -133,7 +133,7 @@
     o = o || {};
     const mass = (A) => ({ b: Math.max(...A.map((p) => p[0])), h: Math.max(...A.map((p) => p[1])) });
     const a = mass(P), b = mass(Q), weit = (Math.max(a.b, 2) + 1) * U;
-    const eins = (A, m, art, titel) => text(m.b * U / 2, -12, titel, 17, 'geo-titel') + gitter(m.b, m.h) + flaeche(A.map(mal), 'geo-' + art, art === 'vorgabe' ? F.vorgabeHell : '#efe9ff', art === 'vorgabe' ? F.vorgabe : F.achse, 4, ' fill-opacity="0.7"');
+    const eins = (A, m, art, titel) => text(m.b * U / 2, -12, titel, 20, 'geo-titel') + gitter(m.b, m.h) + flaeche(A.map(mal), 'geo-' + art, art === 'vorgabe' ? F.vorgabeHell : '#efe9ff', art === 'vorgabe' ? F.vorgabe : F.achse, 4, ' fill-opacity="0.7"');
     let s = `<g class="geo-vorlage">${eins(P, a, 'vorgabe', o.titel ? o.titel[0] : 'Vorlage')}<circle class="geo-start" cx="${P[0][0] * U}" cy="${P[0][1] * U}" r="6" fill="${F.linie}"/></g>`;
     s += `<g class="geo-bild" transform="translate(${weit} 0)">${eins(Q, b, 'bild', o.titel ? o.titel[1] : 'Bild')}<circle class="geo-start" cx="${Q[0][0] * U}" cy="${Q[0][1] * U}" r="6" fill="${F.linie}"/></g>`;
     return svg('paar', -24, -34, weit + Math.max(b.b, 1.5) * U + 12, Math.max(a.h, b.h) * U + 12, 'Vorlage und Bild im Kästchengitter', s);
@@ -161,11 +161,11 @@
     });
     // Pfeile für „vorn“ und „rechts“
     const pfeil = (m, d, wort, dx, dy) => { const a = [m[0] + d[0] * 34, m[1] + d[1] * 34], e = [m[0] + d[0] * 10, m[1] + d[1] * 10], q = [-d[1] * 6, d[0] * 6], k = [e[0] + d[0] * 11, e[1] + d[1] * 11];
-      return linie(a, e, 'geo-pfeil', F.linie, 3) + flaeche([e, [k[0] + q[0], k[1] + q[1]], [k[0] - q[0], k[1] - q[1]]], 'geo-pfeil', F.linie, F.linie, 1) + text(a[0] + dx, a[1] + dy, wort, 17, 'geo-titel'); };
-    s += pfeil(p(W / 2, 0, 0), [-X, Y], 'vorn', -10, 20) + pfeil(p(W, T / 2, 0), [X, Y], 'rechts', 10, 20);
+      return linie(a, e, 'geo-pfeil', F.linie, 3) + flaeche([e, [k[0] + q[0], k[1] + q[1]], [k[0] - q[0], k[1] - q[1]]], 'geo-pfeil', F.linie, F.linie, 1) + text(a[0] + dx, a[1] + dy, wort, 23, 'geo-titel'); };
+    s += pfeil(p(W / 2, 0, 0), [-X, Y], 'vorn', -10, 23) + pfeil(p(W, T / 2, 0), [X, Y], 'rechts', 10, 23);
     const hoch = Math.max(...H.map((z, i) => Math.max(...z.map((h, x) => -p(x, T - i, h)[1]))));
     const tief = Math.max(p(W / 2, 0, 0)[1], p(W, T / 2, 0)[1], p(W, 0, 0)[1] - 34) + 44;
-    return svg('bau', Math.min(-6, p(W / 2, 0, 0)[0] - 72), -hoch - 8, Math.max(p(W, T, 0)[0] + 6, p(W, T / 2, 0)[0] + 76), tief, 'Würfelgebäude im Schrägbild, von vorn rechts oben gesehen', s);
+    return svg('bau', Math.min(-6, p(W / 2, 0, 0)[0] - 72), -hoch - 8, Math.max(p(W, T, 0)[0] + 6, p(W, T / 2, 0)[0] + 82), tief, 'Würfelgebäude im Schrägbild, von vorn rechts oben gesehen', s);
   };
   /** Ansicht: Säulen aus Quadraten; h = [Höhen von links nach rechts]; o = { titel } */
   S.saeulen = function (h, o) {
@@ -173,7 +173,7 @@
     let s = '';
     h.forEach((k, x) => { for (let z = 0; z < k; z++) s += rect(x * U, (top - 1 - z) * U, U, U, 'geo-saeule', F.vorn, F.linie); });
     s += linie([-6, top * U], [n * U + 6, top * U], 'geo-boden', F.linie, 4);
-    if (o && o.titel) s += text(n * U / 2, top * U + 24, o.titel, 17, 'geo-titel');
+    if (o && o.titel) s += text(n * U / 2, top * U + 24, o.titel, 20, 'geo-titel');
     return svg('ansicht', -12, -6, n * U + 12, top * U + (o && o.titel ? 32 : 8), 'Ansicht des Gebäudes', s);
   };
   /** zwei Ansichten nebeneinander */
@@ -212,9 +212,9 @@
     let s = flaeche([e(0), e(1), e(3), e(2)], 'geo-seite', F.vorn, 'none', 0) + flaeche([e(1), e(5), e(7), e(3)], 'geo-seite', F.rechts, 'none', 0) + flaeche([e(2), e(3), e(7), e(6)], 'geo-seite', F.oben, 'none', 0);
     const kanten = K.QUADERKANTEN.map((k, i) => [k, i]).sort((x, y) => rot.includes(x[1]) - rot.includes(y[1]));
     kanten.forEach(([[p, q], i]) => { s += kante(e(p), e(q), p === 4 || q === 4, rot.includes(i), i); });
-    if (o.masse) s += text(b / 2, 22, o.masse[0], 17) + text(b + t * 0.31 + 24, -t * 0.21 + 16, o.masse[1], 17) + text(-26, -h / 2 + 6, o.masse[2], 17);
-    const l = o.masse ? 54 : 10;
-    return svg('koerper', -l, e(6)[1] - 10, e(5)[0] + (o.masse ? 34 : 10), o.masse ? 30 : 10, 'Quader im Schrägbild', s);
+    if (o.masse) s += text(b / 2, 24, o.masse[0], 20) + text(b + t * 0.31 + 28, -t * 0.21 + 18, o.masse[1], 20) + text(-30, -h / 2 + 7, o.masse[2], 20);
+    const l = o.masse ? 62 : 10;
+    return svg('koerper', -l, e(6)[1] - 10, e(5)[0] + (o.masse ? 40 : 10), o.masse ? 30 : 10, 'Quader im Schrägbild', s);
   };
   /** art: Schlüssel aus K.KOERPER; b, h, t: Breite, Höhe, Tiefe */
   S.koerper = function (art, b, h, t) {

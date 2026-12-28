@@ -766,31 +766,32 @@
   }
 
   /* ======================= Fertigkeiten ======================= */
-  const skill = (id, title, icon, gen, card, levels) => ({ id, title, icon, gen, card, levels, minVariety: 15 });
+  // Karten: Die erste Zeile eines Beispiels ist seine Überschrift; jede Karte hat eine eigene Klasse (css/k4-wort.css)
+  const skill = (id, title, icon, gen, card, levels) => ({ id, title, icon, gen, card: Object.assign({ cls: 'k4w-karte-' + id.slice(8) }, card), levels, minVariety: 15 });
   W.skills = [
     skill('k4-wort-arten', 'Wortarten bestimmen', '🗃️', genArten, {
-      title: 'Wortarten bestimmen', text: ['Jedes Wort gehört zu einer Wortart. Du findest sie mit einer Probe, nicht am Aussehen.', 'Was in keine der sechs Wortarten passt, heißt hier „sonstiges Wort“.'],
-      example: ['Nomen: der Hund, die Freude', 'Verb: ich laufe, wir laufen', 'Adjektiv: Wie ist er? schnell', 'Artikel: der, die, das, ein, eine', 'Pronomen: ich, er, sie, ihm', 'Bindewort: und, aber, weil'],
+      title: 'Wortarten bestimmen', text: ['Jedes Wort gehört zu einer Wortart. Du findest sie mit einer Probe, nicht am Aussehen. Was in keine der sechs passt, heißt hier „sonstiges Wort“.'],
+      example: ['Nomen:\nder Hund, die Freude', 'Verb:\nich laufe, wir laufen', 'Adjektiv:\nWie ist er? schnell', 'Artikel:\nder, die, das, ein, eine', 'Pronomen:\nich, er, sie, ihm', 'Bindewort:\nund, aber, weil'],
     }, ['Nomen, Verben und Adjektive sortieren', 'eine Wortart im Satz finden', 'Artikel und Pronomen dazu; Wörter in Großbuchstaben sortieren', 'alle Pronomen oder alle Adjektive in einem längeren Satz finden', 'Bindewörter erkennen, auch weil, dass und obwohl', 'sonstige Wörter (heute, auf, dort) erkennen', 'fast alle Wörter eines Satzes bestimmen, auch in Großbuchstaben', 'Ausblick: gleiches Wort, andere Wortart (der ARM, er ist ARM)']),
     skill('k4-wort-pron', 'Pronomen einsetzen', '👤', genPron, {
       title: 'Pronomen einsetzen', text: ['Ein Pronomen steht für ein Nomen. Es richtet sich nach dem Geschlecht, nach Einzahl oder Mehrzahl und nach dem Fall.'],
-      example: ['Der Hund bellt. Er bellt.', 'Ich rufe den Hund. Ich rufe ihn.', 'Ich folge dem Hund. Ich folge ihm.'],
+      example: ['1. Fall:\nDer Hund bellt.\nEr bellt.', '3. Fall:\nIch folge dem Hund.\nIch folge ihm.', '4. Fall:\nIch rufe den Hund.\nIch rufe ihn.'],
     }, ['er, sie oder es für ein Nomen am Satzanfang', 'wir, ihr oder sie für mehrere Personen', 'Pronomen im 4. Fall (ihn, sie, es)', 'Pronomen im 3. Fall (ihm, ihr)', 'Mehrzahl (sie, ihnen); wofür steht ein Pronomen?', 'mir oder mich, dir oder dich', 'Ausblick: zwei Wortgruppen auf einmal ersetzen', 'Ausblick: Pronomen in einem kleinen Text']),
     skill('k4-wort-faelle', 'Die vier Fälle erkennen', '🗝️', genFaelle, {
       title: 'Die vier Fälle', text: ['Der Fall zeigt, welche Aufgabe das Nomen im Satz hat. Du findest ihn mit einer Frage.'],
-      example: ['1. Fall (Nominativ): Wer oder was? Der Hund bellt.', '2. Fall (Genitiv): Wessen? Das Fell des Hundes ist nass.', '3. Fall (Dativ): Wem? Ich folge dem Hund.', '4. Fall (Akkusativ): Wen oder was? Ich rufe den Hund.'],
+      example: ['1. Fall\n(Nominativ):\nWer oder was?\nDer Hund bellt.', '2. Fall\n(Genitiv):\nWessen?\nDas Fell des Hundes ist nass.', '3. Fall\n(Dativ):\nWem?\nIch folge dem Hund.', '4. Fall\n(Akkusativ):\nWen oder was?\nIch rufe den Hund.'],
     }, ['1. oder 4. Fall: Wer oder was? Wen oder was?', 'der 3. Fall kommt dazu: Wem?', 'alle vier Fälle bei der, des, dem, den', 'alle vier Fälle bei die und das, wo Formen gleich aussehen', 'alle vier Fälle in der Mehrzahl', 'drei oder vier Fälle in einem Satz', 'Ausblick: Fälle nach Wörtern wie mit, bei, für, ohne', 'Ausblick: gleiche Form, verschiedene Fälle']),
     skill('k4-wort-form', 'Im richtigen Fall einsetzen', '🧷', genForm, {
       title: 'Im richtigen Fall einsetzen', text: ['Artikel, Adjektiv und Nomen verändern sich mit dem Fall. Bist du unsicher, setze „der Hund“ in den Satz ein und übertrage die Form.'],
-      example: ['Wir helfen dem Hund. Wir helfen dem alten Nachbarn.', 'Wir sehen den Hund. Wir sehen den alten Turm.'],
+      example: ['3. Fall:\nWir helfen dem Hund.\nWir helfen dem alten Nachbarn.', '4. Fall:\nWir sehen den Hund.\nWir sehen den alten Turm.'],
     }, ['der oder den', 'dem oder den', 'einen oder einem', 'der, die, das, den, dem für alle Nomen', 'Artikel und Adjektiv zusammen', 'der 2. Fall mit verändertem Nomen (des Hundes)', 'Ausblick: Mehrzahl, auch nach Wörtern wie mit und bei', 'Ausblick: ein Nomen durch alle vier Fälle']),
     skill('k4-wort-steigern', 'Adjektive vergleichen', '📶', genSteigern, {
-      title: 'Adjektive vergleichen', text: ['Mit Adjektiven kannst du vergleichen. Es gibt die Grundform, die 1. Vergleichsstufe und die 2. Vergleichsstufe.', 'Sind beide gleich, sagst du „so … wie“. Sind sie verschieden, sagst du „… als“.'],
-      example: ['schnell, schneller, am schnellsten', 'kalt, kälter, am kältesten', 'Der Hund ist so alt wie die Katze.', 'Der Hund ist älter als die Maus.'],
+      title: 'Adjektive vergleichen', text: ['Mit Adjektiven kannst du vergleichen. Sind beide gleich, sagst du „so alt wie“. Sind sie verschieden, sagst du „älter als“.'],
+      example: ['Grundform:\nschnell, kalt', '1. Vergleichsstufe:\nschneller, kälter', '2. Vergleichsstufe:\nam schnellsten, am kältesten'],
     }, ['1. Vergleichsstufe (schneller als)', '2. Vergleichsstufe (am schnellsten)', 'Steigern mit Umlaut (lang, länger, am längsten)', 'als oder wie', 'die Stufe bestimmen; gut und viel steigern', 'hoch, nah, groß; Grundformen, die auf -er enden', 'Ausblick: gesteigerte Adjektive vor einem Nomen', 'Ausblick: alle Stufen selbst schreiben, auch vor einem Nomen']),
     skill('k4-wort-bau', 'Wortbausteine und Wortfamilien', '🌳', genBau, {
-      title: 'Wortbausteine und Wortfamilien', text: ['Viele Wörter bestehen aus Bausteinen: Vorsilbe, Wortstamm und Nachsilbe. Wörter mit demselben Wortstamm bilden eine Wortfamilie.', 'Ein neuer Baustein kann die Bedeutung und die Wortart ändern.'],
-      example: ['un + freund + lich = unfreundlich', 'klug, die Klugheit', 'singen, der Sänger, der Gesang'],
+      title: 'Wortbausteine und Wortfamilien', text: ['Viele Wörter bestehen aus Bausteinen: Vorsilbe, Wortstamm und Nachsilbe. Ein neuer Baustein kann die Bedeutung und die Wortart ändern.'],
+      example: ['Bausteine:\nun + freund + lich\n= unfreundlich', 'Andere Wortart:\nklug, die Klugheit', 'Wortfamilie:\nsingen, der Sänger, der Gesang'],
     }, ['Wortfamilien erkennen; Artikel zusammengesetzter Nomen', 'Vorsilben nach der Bedeutung wählen', 'Nachsilben ändern die Wortart (klug, Klugheit)', 'Bausteine ändern die Bedeutung (verlernen, wolkenlos, unglücklich)', 'Wortfamilien mit anderem Selbstlaut (singen, Gesang)', 'Zusammensetzungen: Wortart und Bedeutung', 'Ausblick: Wörter aus drei Bausteinen bauen', 'Ausblick: Wörter einer Familie einsetzen und selbst bilden']),
   ];
 })();

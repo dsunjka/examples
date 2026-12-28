@@ -18,6 +18,7 @@
 const fs = require('fs');
 const path = require('path');
 const { res, kid, open } = require('./profiles-lib');
+const { belegt } = require('../lib/k4-station');
 const props = require('../lib/knobel-props');
 
 const ROOT = path.resolve(__dirname, '..', '..');
@@ -397,6 +398,8 @@ module.exports = (part) => async function knobel(env) {
     const me = R.pos['knobel-labor'];
     const near = Object.entries(R.pos).filter(([n]) => n !== 'knobel-labor' && n !== 'zeppelin').filter(([, p]) => me && Math.hypot(p[0] - me[0], p[1] - me[1]) < 1.6);
     add('3D-Insel „Mathe-Arena“: der Labortisch steht auf der Insel (ein einziges Wahrzeichen, Marktstand und Luftschiff bleiben, kein anderes Wahrzeichen näher als 1,6), Bilder laufen, keine Fehler', started === true && R.has && R.lab === 1 && R.markt && R.zeppelin && near.length === 0 && R.frames > f0 && errs.length === 0, JSON.stringify([started, R, f0, near]) + errs.join(' | '));
+    const tisch = await belegt(page, 'mathe4', 'geometrie');
+    add('3D-Insel „Mathe-Arena“: der Zeichentisch der Station „Geometrie“ steht einmal da und frei', !tisch.length, tisch.join('; '));
     await page.context().close();
   });
 

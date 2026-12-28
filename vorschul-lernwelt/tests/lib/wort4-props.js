@@ -361,9 +361,8 @@ function zaehlen(n) {
 const TUN_AB = 3, OHNE_TUN = { 'k4-wort-faelle': [8] };
 function props(n = 60) {
   const env = load(), { G, W, def } = env, bad = env.errors.slice(), arten = new Set(), melde = (x) => { if (bad.length < 300) bad.push(x); };
-  // Der Rahmen nimmt Klasse 4 erst nach seiner Öffnung an (einbau.md, Schritt 1); diese eine Meldung gehört nicht hierher
   const l = G.lint(def, { n: Math.min(n, 40) });
-  l.bad.filter((x) => !/^grade /.test(x)).forEach(melde);
+  l.bad.forEach(melde);
   daten(env).forEach(melde);
   gegenproben(env).forEach(melde);
   let count = 0, nulls = 0;

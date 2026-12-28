@@ -2697,6 +2697,10 @@ module.exports = {
       ['klasse4', { name: 'english-layout4', run: (env) => require('./english')('layout4')(env, { boot }) }],
       ['klasse4', { name: 'english-layout5', run: (env) => require('./english')('layout5')(env, { boot }) }],
       ['klasse4', { name: 'english-layout6', run: (env) => require('./english')('layout6')(env, { boot }) }],
+      // Geometrie, Wortarten und Fälle, Schreib-Schmiede: 'logik' ist reines Node, 'layout' prüft sieben Größen auf einer Seite
+      ...['logik', 'spielen', 'layout'].map((p) => ['klasse4', { name: 'geo-' + p, run: (env) => require('./geometrie')(p)(env) }]),
+      ...['logik', 'spielen', 'layout'].map((p) => ['klasse4', { name: 'wort4-' + p, run: (env) => require('./wortarten4')(p)(env) }]),
+      ...['logik', 'spielen', 'layout', 'welt'].map((p) => ['klasse4', { name: 'schreiben-' + p, run: (env) => require('./schreiben')(p)(env) }]),
       ['layout', { name: 'lesen-eltern', run: (env) => require('./lesen')('eltern')(env, { boot }) }],
       ['layout', { name: 'lesen-layout', run: (env) => require('./lesen')('layout')(env, { boot }) }],
       ['layout', { name: 'hoerprobe-ablauf', run: (env) => require('./laut')('ablauf')(env, { boot }) }],

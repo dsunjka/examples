@@ -1,0 +1,213 @@
+/* ==========================================================================
+   Station „Wortarten und Fälle“ (Klasse 4, js/games/klasse4/wortarten4.js). Ergänzt css/gym.css und css/gym-d5-wort.css (nach beiden einbinden).
+   Alles steht unter .game-k4-wort: Der Wortarten-Sortierer der Klasse 5 benutzt dieselben Bausteine und bleibt unverändert.
+   Touch zuerst: Ziele ≥ 44 px, kein Hover, keine Animation, Hoch- und Querformat.
+   ========================================================================== */
+
+/* ---------- Farben der vier Fälle: nur in „Die vier Fälle erkennen“, erst nach der Antwort, immer mit Nummer und Frage ---------- */
+.game-k4-wort .k4w-f1 { --k4w-fall: #1d5fbf; --k4w-hell: #e2edfc; }
+.game-k4-wort .k4w-f2 { --k4w-fall: #b4500b; --k4w-hell: #ffe8d3; }
+.game-k4-wort .k4w-f3 { --k4w-fall: #6a3fc7; --k4w-hell: #ece4ff; }
+.game-k4-wort .k4w-f4 { --k4w-fall: #17724a; --k4w-hell: #d9f4e5; }
+.game-k4-wort .d5-wort-mark[class*='k4w-f'] { background: var(--k4w-hell); box-shadow: inset 0 -3px 0 var(--k4w-fall); }
+.game-k4-wort .d5-wort-mark[data-fall]::after { content: attr(data-fall); margin-left: 0.3em; color: var(--k4w-fall); font-size: 0.7em; font-weight: 800; vertical-align: 0.35em; }
+.game-k4-wort .d5-wort-mark { white-space: nowrap; } /* „den Freundinnen“ bleibt eine Gruppe, vor und nach der Antwort */
+.game-k4-wort .gy-opt[class*='k4w-f'] { border-color: var(--k4w-fall); background: var(--k4w-hell); color: var(--k4w-fall); }
+.game-k4-wort .d5-wort-token[class*='k4w-f'] { border-color: var(--k4w-fall); background: var(--k4w-hell); box-shadow: inset 0 0 0 1px var(--k4w-fall); }
+.game-k4-wort .d5-wort-korb[class*='k4w-f'] { border-color: var(--k4w-fall); }
+.game-k4-wort .d5-wort-korb[class*='k4w-f'] .d5-wort-korbkopf { background: var(--k4w-hell); color: var(--k4w-fall); }
+.game-k4-wort .k4w-schild { justify-self: center; padding: 5px 14px; border-radius: 999px; border: 2px solid var(--k4w-fall); background: var(--k4w-hell); color: var(--k4w-fall); font-size: 1rem; font-weight: 700; line-height: 1.25; text-align: center; }
+.game-k4-wort .k4w-nr, .game-k4-wort .k4w-frage { display: block; line-height: 1.2; }
+.game-k4-wort .k4w-frage { font-size: 0.86em; font-weight: 600; }
+
+/* richtig angetippt: ein Häkchen dazu, denn Orange (2. Fall) sieht der Farbe für „falsch“ ähnlich */
+.game-k4-wort .d5-wort-token[class*='k4w-f'] { position: relative; }
+.game-k4-wort .d5-wort-token[class*='k4w-f']::after {
+  content: '✓'; position: absolute; top: -9px; right: 0; width: 17px; height: 17px; border-radius: 50%; background: var(--k4w-fall); color: #fff; font-size: 12px; font-weight: 800; line-height: 17px; text-align: center;
+}
+/* die gefüllte Lücke im Satz */
+.game-k4-wort .k4w-voll { padding: 1px 4px; border-radius: 7px; background: #e3f7ec; box-shadow: inset 0 -3px 0 var(--ok, #22b26b); font-weight: 800; }
+
+/* Fallnamen zu zweit nebeneinander, 1 bis 4 wie in der Tafel */
+.game-k4-wort .gy-opts.k4w-faelle { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.game-k4-wort .gy-wrap.is-miss .gy-opts.k4w-faelle { grid-template-columns: minmax(0, 1fr); }
+.game-k4-wort .k4w-faelle > .gy-opt { min-width: 0; padding: 6px 4px; }
+
+/* ---------- Schubfächer (Körbe) ---------- */
+.game-k4-wort .d5-wort-koerbe { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.game-k4-wort .k4w-n3 > .d5-wort-korb:last-child, .game-k4-wort .k4w-n5 > .d5-wort-korb:last-child { grid-column: 1 / -1; }
+.game-k4-wort .d5-wort-korb { min-height: 58px; border: 2px solid #c4c9e2; border-radius: 14px; background: #fff; box-shadow: var(--shadow-press, 0 2px 0 rgba(43, 45, 66, 0.14)); }
+.game-k4-wort .d5-wort-korbkopf { display: grid; align-content: center; justify-items: center; min-height: 54px; padding: 4px 6px 12px; background: #f1edff; font-size: 1.02rem; line-height: 1.2; position: relative; }
+.game-k4-wort .d5-wort-korbkopf::after { content: ''; position: absolute; left: 50%; bottom: 5px; width: 34px; height: 4px; margin-left: -17px; border-radius: 2px; background: #a9afd0; } /* Griff */
+.game-k4-wort .k4w-n4 .d5-wort-korbkopf { padding-bottom: 4px; }
+.game-k4-wort .k4w-n4 .k4w-nr { font-size: 1.05em; }
+.game-k4-wort .k4w-n4 .d5-wort-korbkopf::after { display: none; } /* zwei Zeilen: Nummer und Frage */
+.game-k4-wort .d5-wort-inhalt { padding: 7px 6px 8px; }
+.game-k4-wort .d5-wort-inhalt:empty { padding: 0; }
+
+/* „1: WEICHE“: drei Karten passen auf dem Handy in eine Reihe */
+.game-k4-wort .k4w-eng .d5-wort-pool { gap: 6px; }
+.game-k4-wort .k4w-eng .d5-wort-wort { min-width: 0; padding: 4px 6px; font-size: 1rem; }
+
+/* drei Sätze untereinander, jeder mit seiner Nummer */
+.game-k4-wort .k4w-saetze { display: grid; gap: 6px; text-align: left; line-height: 1.5; }
+.game-k4-wort .k4w-satz { display: grid; grid-template-columns: 1.7em minmax(0, 1fr); gap: 8px; align-items: baseline; }
+.game-k4-wort .k4w-zahl { width: 1.7em; border-radius: 0.5em; background: var(--area-soft, #ece7fd); font-size: 0.95em; line-height: 1.6; text-align: center; }
+
+/* ---------- Lückentext: nur Zeilen mit Lücke sind hoch ---------- */
+.game-k4-wort .gy-cloze { display: grid; gap: 4px; padding: 10px 14px; line-height: 1.6; font-size: 1.15rem; font-weight: 600; }
+.game-k4-wort .gy-gap { min-width: min(100%, var(--k4w-luecke, 4.5em)); margin: 3px 4px; }
+.game-k4-wort .k4w-kleb { white-space: nowrap; }
+.game-k4-wort .k4w-kleb > .gy-gap { max-width: calc(100% - 1.4em); margin-right: 2px; white-space: normal; }
+.game-k4-wort .gy-gap.is-bad { border-color: #d9486e; }
+.game-k4-wort .gy-gap.is-bad.is-cur { box-shadow: 0 0 0 3px rgba(217, 72, 110, 0.2); }
+.game-k4-wort .k4w-text { text-align: left; }
+.game-k4-wort .k4w-zeile + .k4w-zeile { padding-top: 6px; border-top: 1px solid var(--line, #e4e7f2); }
+.game-k4-wort .gy-wrap:not(.is-miss) .k4w-gruppen > .gy-bank { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.game-k4-wort .k4w-gruppen > .gy-bank .gy-chipbtn { min-width: 0; padding: 5px 6px; font-size: 1rem; }
+.game-k4-wort .k4w-gruppen .gy-gap { margin: 3px 2px; padding: 2px 5px; font-size: 1rem; }
+.game-k4-wort .k4w-rest { display: inline-block; margin-left: 4px; }
+
+/* ---------- Wort aus Bausteinen: der Satz bleibt lesbar klein, das Wort wird groß ---------- */
+.game-k4-wort .d5-wort-vorschau.is-wort { font-size: 1.25rem; font-weight: 600; line-height: 1.7; }
+.game-k4-wort .d5-wort-stueck { display: inline; padding: 1px 4px; } /* inline: die Bausteine eines Wortes und den Punkt dahinter trennt kein Zeilenumbruch */
+.game-k4-wort .d5-wort-vorschau.is-wort .d5-wort-stueck { font-size: 1.12em; }
+.game-k4-wort .d5-wort-vorschau.is-wort .d5-wort-stueck.is-offen { padding: 0 0.7em; }
+
+/* ---------- Lernkarten: jede Zeile ein Feld, die erste Zeile ist die Überschrift ---------- */
+.game-k4-wort .gy-example { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 230px), 1fr)); gap: 8px; padding: 0; background: none; font-weight: 400; line-height: 1.35; }
+.game-k4-wort .gy-example > div { padding: 8px 12px; border: 2px solid var(--area-soft, #ece7fd); border-left: 5px solid var(--area, #7048e8); border-radius: 12px; background: #fff; text-align: left; }
+.game-k4-wort .gy-example > div::first-line { color: var(--area, #7048e8); font-weight: 800; }
+.game-k4-wort .gy-example > div:nth-child(odd):last-child { grid-column: 1 / -1; }
+.game-k4-wort .gy-card { padding-bottom: 0; }
+.game-k4-wort .gy-card-actions { padding-bottom: 12px; }
+.game-k4-wort .k4w-karte-arten .gy-example, .game-k4-wort .k4w-karte-faelle .gy-example { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.game-k4-wort .k4w-karte-faelle .gy-example > div:nth-child(1) { --area: #1d5fbf; border-color: #1d5fbf; background: #e2edfc; }
+.game-k4-wort .k4w-karte-faelle .gy-example > div:nth-child(2) { --area: #b4500b; border-color: #b4500b; background: #ffe8d3; }
+.game-k4-wort .k4w-karte-faelle .gy-example > div:nth-child(3) { --area: #6a3fc7; border-color: #6a3fc7; background: #ece4ff; }
+.game-k4-wort .k4w-karte-faelle .gy-example > div:nth-child(4) { --area: #17724a; border-color: #17724a; background: #d9f4e5; }
+
+/* ---------- Auflösung: erst die grüne Lösung, darunter die Erklärung ---------- */
+/* Die Lösung steht schon grün in der Aufgabe: im Text nur noch für Vorlesehilfen, zu sehen ist dort „Erklärung“ */
+.game-k4-wort .gy-fb.is-miss .gy-sol { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); clip-path: inset(50%); white-space: nowrap; }
+.game-k4-wort .gy-fb.is-miss .gy-sol + br { display: none; }
+.game-k4-wort .gy-fb.is-miss { position: relative; }
+.game-k4-wort .gy-fb.is-miss > b ~ b { font-size: 0; }
+.game-k4-wort .gy-fb.is-miss > b ~ b::after { content: 'Erklärung: '; font-size: var(--k4w-fb, 1.05rem); }
+.game-k4-wort .gy-wrap.is-miss .gy-opt:not(.is-right) { display: none; }
+/* bleibt die Spalte mit den Antworten stehen, passt sie auch ohne Rand ganz ins Bild */
+.game-k4-wort .gy-side.is-stick { top: 0; }
+/* fest unter allem anderen, auch wenn darüber etwas ausgeblendet ist */
+.game-k4-wort .gy-foot { grid-row: 4; }
+.game-k4-wort .gy-foot.k4-settling > .k4-next { pointer-events: none; } /* einen Moment lang nicht zu treffen (ruhig() in wortarten4.js) */
+@media (orientation: portrait) {
+  .game-k4-wort .gy-wrap.is-miss { display: flex; flex-direction: column; align-items: center; }
+  .game-k4-wort .gy-wrap.is-miss > .gy-main { display: contents; }
+  .game-k4-wort .gy-wrap.is-miss > *, .game-k4-wort .gy-wrap.is-miss > .gy-main > * { flex: none; width: min(100%, 600px); }
+  .game-k4-wort .gy-wrap.is-miss .gy-q { text-align: center; }
+  .game-k4-wort .gy-wrap.is-miss > .gy-side { position: static; align-self: center; order: 1; }
+  .game-k4-wort .gy-wrap.is-miss > .gy-head { width: auto; }
+  .game-k4-wort .gy-wrap.is-miss > .gy-main > .gy-fb { order: 2; }
+  .game-k4-wort .gy-wrap.is-miss > .gy-foot { order: 3; }
+}
+
+/* Bausteine quer: nach der Auflösung ist die rechte Spalte leer, Satz und Erklärung nehmen die ganze Breite */
+@media (orientation: landscape) and (max-height: 820px) {
+  .game-k4-wort .gy-wrap.is-miss.is-d5-wort-teile { grid-template-columns: minmax(0, 1fr); grid-template-areas: 'head' 'main' 'side'; grid-template-rows: none; }
+  .game-k4-wort .gy-wrap.is-miss.is-d5-wort-teile > .gy-main { width: min(100%, 600px); }
+}
+
+/* ---------- Text ---------- */
+.game-k4-wort .gy-fb.is-tip { text-align: left; }
+.game-k4-wort .gy-q, .game-k4-wort .gy-opt, .game-k4-wort .gy-card-title { text-wrap: balance; } /* kein einzelnes Wort in der letzten Zeile; ältere Geräte überlesen das */
+.game-k4-wort .gy-slot:not(.is-filled) { border-color: #a9afd0; background: rgba(255, 255, 255, 0.6); }
+.game-k4-wort .gy-slot.is-bad { border-color: #d9486e; background: var(--soft-wrong-bg, #fff1e3); }
+
+/* ---------- Bühne ---------- */
+/* Der Streifen für Flos Sprechblase gehört der Aufgabe. Sonst klebt „Weiter“ auf Tablets rund 90 px über dem Rand mitten auf der Erklärung. */
+body.gy-run .game-k4-wort.game-screen > .stage { --bubble-safe: 0px; }
+body.k4w-run .bubble { visibility: hidden; pointer-events: none; } /* sie wiederholt nur die Frage */
+/* Flo steht unten links in der Ecke: im Querformat beginnt der Inhalt rechts neben ihm */
+@media (orientation: landscape) and (min-height: 501px) and (max-width: 1100px) { .game-k4-wort .gy-wrap { padding-left: 46px; } }
+
+/* ---------- Größen ---------- */
+/* Tablets: Der Satz ist das Wichtigste, also Frage etwas kleiner und Satz, Wörter und Antworten größer */
+@media (min-width: 600px) and (min-height: 600px) {
+  .game-k4-wort .gy-wrap { gap: 14px; }
+  .game-k4-wort .gy-main, .game-k4-wort .gy-side, .game-k4-wort .d5-wort-seite { gap: 14px; }
+  .game-k4-wort .gy-q, .game-k4-wort .gy-q.is-long { font-size: 1.5rem; }
+  .game-k4-wort .d5-wort-satz, .game-k4-wort .d5-wort-satz.is-kurz, .game-k4-wort .d5-wort-vorschau.is-wort { font-size: 1.4rem; }
+  .game-k4-wort .k4w-saetze { font-size: 1.25rem; }
+  .game-k4-wort .gy-cloze { font-size: 1.35rem; }
+  .game-k4-wort .k4w-gruppen .gy-gap, .game-k4-wort .k4w-gruppen > .gy-bank .gy-chipbtn { font-size: 1.15rem; }
+  .game-k4-wort .d5-wort-token, .game-k4-wort .gy-opt, .game-k4-wort .gy-chipbtn, .game-k4-wort .gy-tile, .game-k4-wort .gy-slot { font-size: 1.25rem; }
+  .game-k4-wort .gy-opts:not(.is-long):not(.k4w-faelle) { grid-template-columns: repeat(auto-fit, minmax(min(100%, calc(var(--gy-wort, 96px) * 1.1)), 1fr)); } /* größere Schrift, also breitere Spalten */
+  .game-k4-wort .gy-wrap:not(.is-miss) .gy-opts.k4w-zwei:not(.is-long) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .game-k4-wort .d5-wort-token, .game-k4-wort .d5-wort-wort, .game-k4-wort .d5-wort-teil { min-height: 50px; }
+  .game-k4-wort .d5-wort-korbkopf { min-height: 62px; font-size: 1.15rem; }
+  .game-k4-wort .d5-wort-drin { font-size: 1.12rem; }
+  .game-k4-wort .gy-fb, .game-k4-wort .k4w-schild { --k4w-fb: 1.12rem; font-size: 1.12rem; }
+}
+@media (orientation: portrait) and (min-width: 600px) {
+  .game-k4-wort .gy-wrap:not(.is-miss) .gy-opts.k4w-vier:not(.is-long) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .game-k4-wort .k4w-n3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .game-k4-wort .k4w-n5 { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+  .game-k4-wort .k4w-n5 > .d5-wort-korb { grid-column: span 2; }
+  .game-k4-wort .k4w-n5 > .d5-wort-korb:nth-child(n + 4) { grid-column: span 3; }
+  .game-k4-wort .k4w-n3 > .d5-wort-korb:last-child { grid-column: auto; }
+}
+@media (max-width: 480px) {
+  .game-k4-wort .gy-wrap:not(.is-miss) .gy-opts.k4w-zwei:not(.is-long) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .game-k4-wort .gy-card { gap: 8px; padding: 14px 12px 0; font-size: 1rem; }
+  .game-k4-wort .gy-example > div { padding: 6px 8px; font-size: 0.96rem; }
+  .game-k4-wort .k4w-lang .d5-wort-wort { padding: 4px 6px; font-size: 0.95rem; }
+}
+@media (orientation: portrait) and (max-height: 720px) {
+  .game-k4-wort .gy-fb { --k4w-fb: 1rem; } /* wie .k4-fb in css/k4.css */
+  .game-k4-wort .d5-wort-koerbe { gap: 6px; }
+  .game-k4-wort .d5-wort-korbkopf { min-height: 50px; padding: 3px 4px 11px; font-size: 0.98rem; }
+  .game-k4-wort .d5-wort-korb { min-height: 52px; }
+  .game-k4-wort .d5-wort-wort { padding: 4px 9px; font-size: 1.02rem; }
+  .game-k4-wort .gy-cloze { padding: 6px 10px; font-size: 1.08rem; }
+  .game-k4-wort .k4w-zeile + .k4w-zeile { padding-top: 4px; }
+  .game-k4-wort .k4w-saetze { gap: 4px; font-size: 1rem; line-height: 1.45; }
+  .game-k4-wort .d5-wort-vorschau.is-wort { font-size: 1.15rem; line-height: 1.6; }
+}
+@media (max-width: 480px), (max-height: 500px) { .game-k4-wort .gy-opts.k4w-eins { grid-template-columns: minmax(0, 1fr); } }
+/* Handys: „den Freundinnen“ passt im Fach in eine Zeile */
+@media (max-width: 480px), (max-width: 720px) and (max-height: 500px) {
+  .game-k4-wort .k4w-n4 .d5-wort-inhalt { padding: 6px 2px 7px; }
+  .game-k4-wort .k4w-n4 .d5-wort-drin { padding: 2px 4px; font-size: 0.95rem; }
+}
+/* kleinste Handys quer: drei Reihen Bausteine und „Fertig“ passen zusammen ins Bild und bleiben neben dem Tipp stehen */
+@media (orientation: landscape) and (max-height: 350px) {
+  .game-k4-wort .gy-wrap.is-d5-wort-teile .d5-wort-seite { gap: 6px; }
+  .game-k4-wort .gy-wrap.is-d5-wort-teile .d5-wort-reihen { gap: 3px; }
+  .game-k4-wort .gy-wrap.is-d5-wort-teile .d5-wort-teil, .game-k4-wort .gy-wrap.is-d5-wort-teile .gy-go { min-height: 44px; }
+}
+@media (orientation: landscape) and (max-height: 430px) { .game-k4-wort .gy-fb { --k4w-fb: 0.95rem; } }
+@media (max-width: 720px) and (max-height: 500px) { .game-k4-wort .k4w-n4 .d5-wort-drin { padding: 2px 3px; font-size: 0.88rem; } }
+/* Handys: Flo ist hier ausgeblendet (css/gym.css), auch sein Platz links gehört der Aufgabe */
+@media (orientation: landscape) and (max-height: 500px) {
+  body.gy-run .game-k4-wort.game-screen > .stage { padding-left: max(10px, env(safe-area-inset-left)); padding-right: max(10px, env(safe-area-inset-right)); }
+  .game-k4-wort .gy-q { padding: 6px 10px; font-size: 1.02rem; line-height: 1.35; }
+  .game-k4-wort .d5-wort-koerbe { gap: 6px; }
+  .game-k4-wort .d5-wort-korb { min-height: 48px; }
+  .game-k4-wort .d5-wort-korbkopf { min-height: 46px; padding: 2px 4px 10px; font-size: 0.95rem; }
+  .game-k4-wort .d5-wort-korbkopf::after { bottom: 4px; height: 3px; }
+  .game-k4-wort .d5-wort-wort { padding: 4px 9px; font-size: 1rem; }
+  .game-k4-wort .k4w-lang .d5-wort-wort { padding: 4px 5px; font-size: 0.88rem; }
+  .game-k4-wort .d5-wort-inhalt { padding: 5px 3px 6px; }
+  .game-k4-wort .k4w-lang .d5-wort-drin { padding: 2px 3px; font-size: 0.8rem; }
+  .game-k4-wort .gy-cloze { padding: 6px 12px; font-size: 1.05rem; line-height: 1.5; }
+  .game-k4-wort .d5-wort-vorschau.is-wort { font-size: 1.1rem; line-height: 1.6; }
+  .game-k4-wort .k4w-saetze { gap: 4px; }
+  .game-k4-wort .k4w-karte-arten .gy-example { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  /* Auflösung: Kopfzeile und Frage weichen, damit Lösung und Erklärung nebeneinander ins Bild passen */
+  .game-k4-wort .gy-wrap.is-miss > .gy-head, .game-k4-wort .gy-wrap.is-miss .gy-q { display: none; }
+  .game-k4-wort .gy-wrap.is-miss, .game-k4-wort .gy-wrap.is-miss .d5-wort-view { gap: 6px 14px; }
+  .game-k4-wort .gy-wrap.is-miss .k4w-schild { padding: 3px 12px; font-size: 0.95rem; }
+  .game-k4-wort .gy-foot { padding: 0; }
+  .game-k4-wort .gy-wrap.is-d5-wort-koerbe > .gy-foot { grid-column: 1; } /* „Weiter“ unter der Erklärung, nicht über den Fächern */
+  .game-k4-wort .gy-foot > .k4-next { min-height: 46px; }
+}

@@ -179,7 +179,7 @@ module.exports = (part) => async function gym(env) {
       // kaputte Stationen werden abgelehnt
       const good = () => ({ id: 'x-test', title: 'T', icon: 'x', grade: 5, parent: { skill: 'a', goal: 'b', tip: 'c' }, card: { title: 'T', text: ['Text der Karte'] }, skills: [{ id: 'x-test-a', title: 'A', icon: 'x', levels: Array(8).fill('s'), gen: () => null }] });
       o.stationOk = G.lintStation(good());
-      o.stationBad = [(d) => { d.grade = 4; }, (d) => { delete d.card; }, (d) => { d.skills[0].levels = ['a']; }, (d) => { delete d.skills[0].gen; }, (d) => { d.skills[0].id = 'm5-beispiel-zahlen'; }, (d) => { d.parent = {}; }, (d) => { d.skills = []; }]
+      o.stationBad = [(d) => { d.grade = 3; }, (d) => { delete d.card; }, (d) => { d.skills[0].levels = ['a']; }, (d) => { delete d.skills[0].gen; }, (d) => { d.skills[0].id = 'm5-beispiel-zahlen'; }, (d) => { d.parent = {}; }, (d) => { d.skills = []; }]
         .map((f) => { const d = good(); f(d); return G.lintStation(d).length > 0; });
       // kaputte Aufgaben werden abgelehnt
       const base = { k: 'k', q: 'Frage?', tip: 'Ein Tipp dazu.', sol: 'So geht der Weg.' };

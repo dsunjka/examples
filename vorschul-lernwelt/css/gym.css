@@ -1,5 +1,5 @@
 /* ==========================================================================
-   Stationsrahmen Klasse 5 bis 7 (js/games/gym/*.js, Klassen .gy-*). Nutzt das Aussehen der Klasse-4-Spiele mit (.k4-chip, .k4-q, .k4-fb,
+   Stationsrahmen Klasse 4 bis 7 (js/games/gym/*.js, Klassen .gy-*). Nutzt das Aussehen der Klasse-4-Spiele mit (.k4-chip, .k4-q, .k4-fb,
    .k4-next, .k4-pick aus css/k4.css). Touch zuerst: Ziele ≥ 44 px, kein Hover, keine Dauer-Animation, Hoch- und Querformat.
    ========================================================================== */
 .gy-wrap {

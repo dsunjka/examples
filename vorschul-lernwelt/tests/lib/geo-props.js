@@ -328,8 +328,7 @@ function props(n = 60) {
   bsp.forEach(([name, soll, ist]) => ist.forEach((x, i) => { if (!gleich(x, soll)) bad.push(`Beispiel ${name}: verlangt ${str(soll)}, ${i ? 'zweites' : 'erstes'} Ergebnis ${str(x)}`); }));
   // Ist schon der Kern falsch, suchen die Erzeuger oft lange vergeblich: dann gleich melden
   if (bad.length) { bad.push('Kern oder Beispiele falsch: erzeugte Aufgaben nicht geprüft'); return { bad, count: 0, eingaben: 0, beispiele: 0, zahl, arten, zeilen }; }
-  // Der Rahmen kennt Klasse 4 erst, wenn die Oberfläche dazukommt; alles andere an der Station muss schon stimmen.
-  G.lintStation(def).filter((x) => !/^grade/.test(x)).forEach((x) => bad.push('Station: ' + x));
+  G.lintStation(def).forEach((x) => bad.push('Station: ' + x));
   def.skills.map((s) => s.card).concat(A.card).filter((c) => c.pic).forEach((c) => X.abgeschnitten(c.pic).forEach((x) => bad.push(`Karte ${c.title}: Beschriftung ragt über den Rand: ${x}`)));
   const r = zufall(99), genutzt = new Set();
   let count = 0, eingaben = 0;
