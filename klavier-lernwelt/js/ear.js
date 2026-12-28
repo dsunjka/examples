@@ -109,13 +109,14 @@
   }
 
   /* Anschlag-Erkennung: Anstieg gegenüber dem leisesten der letzten 5 Messungen,
-     damit auch Wiederholungen auf noch klingenden Tasten erkannt werden */
+     damit auch Wiederholungen auf noch klingenden Tasten erkannt werden.
+     Die Schwelle richtet sich nach dem Raum: iPhones liefern ohne automatische Verstärkung sehr leise Signale */
   function makeOnset() {
     let floor = 0.003, last = -1e9;
     const h = [];
     return function (rms, now) {
       const low = h.length ? Math.min(...h) : 0;
-      const hit = rms > Math.max(0.008, floor * 3) && rms > low * 1.5 && now - last > 170;
+      const hit = rms > Math.max(0.0009, floor * 3) && rms > low * 1.5 && now - last > 170;
       h.push(rms);
       if (h.length > 5) h.shift();
       floor = rms < floor ? floor * 0.8 + rms * 0.2 : floor * 1.002;
@@ -128,42 +129,73 @@
   const listeners = { note: null, raw: null, level: null };
   let templates = null;
 
-  let starting = null;
-  function start(ctx) {
-    if (!starting) starting = openStream(ctx).finally(() => { starting = null; });
+  let starting = null, seen = 0, heardAt = 0, plain = false, loudest = 0, error = '';
+  function start() {
+    if (!starting) starting = openStream().finally(() => { starting = null; });
     return starting;
   }
+  const RAW = { echoCancellation: false, noiseSuppression: false, autoGainControl: false };
+  const pause = ms => new Promise(r => setTimeout(r, ms));
 
-  async function openStream(ctx) {
-    if (analyser && isOn()) { if (ctx.state !== 'running') ctx.resume().catch(() => {}); return true; }
+  async function openStream() {
+    if (analyser && stream.getTracks().every(t => t.readyState === 'live') && !dead()) { wake(); return true; }
     stop();
-    audio = ctx;
-    stream = await navigator.mediaDevices.getUserMedia({
-      audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false }
-    });
-    stream.getTracks().forEach(t => { t.onended = stop; });
-    source = ctx.createMediaStreamSource(stream);
-    analyser = ctx.createAnalyser();
+    stream = await navigator.mediaDevices.getUserMedia({ audio: plain ? true : RAW });
+    await connect();
+    return true;
+  }
+  /* Eigener Audio-Kontext fürs Hören, erst nach der Freigabe erzeugt: Safari hält einen älteren Kontext
+     bei der Mikrofonfrage an, und seine Abtastrate passt danach oft nicht mehr zum Mikrofon. */
+  async function connect() {
+    const mine = stream;
+    mine.getTracks().forEach(t => { t.onended = () => { if (stream === mine) stop(); }; });
+    const C = root.AudioContext || root.webkitAudioContext;
+    for (let go = 0; go < 2; go++) {
+      if (audio) audio.close().catch(() => {});
+      audio = new C();
+      wake();
+      for (let i = 0; i < 12 && audio.state !== 'running'; i++) await pause(50);
+      if (stream !== mine) return;
+      if (audio.state === 'running') break;
+    }
+    source = audio.createMediaStreamSource(mine);
+    analyser = audio.createAnalyser();
     analyser.fftSize = 8192;
     source.connect(analyser);
-    const buf = new Float32Array(analyser.fftSize);
+    seen = heardAt = performance.now();
+    listen();
+  }
+  function wake() { if (audio && audio.state !== 'running') audio.resume().catch(e => { error = e.name; }); }
+  // Wo der Browser eine Berührung verlangt, weckt sie das Gehör
+  if (root.addEventListener) ['pointerup', 'touchend', 'click'].forEach(t => root.addEventListener(t, wake, true));
+  // Kommt seit zwei Sekunden exakt null an? Echte Mikrofone rauschen immer
+  const dead = () => !!analyser && audio.state === 'running' && performance.now() - heardAt > 2000;
+
+  function listen() {
+    clearInterval(timer);
+    const buf = new Float32Array(analyser.fftSize), rate = audio.sampleRate;
     const onset = makeOnset();
-    let pending = 0;
+    let pending = 0, retried = false, top = 0;
     timer = setInterval(() => {
       if (!analyser) return;
-      analyser.getFloatTimeDomainData(buf);
       const now = performance.now();
+      if (audio.state !== 'running') { heardAt = now; if (now - seen > 1000) { seen = now; wake(); } return; }
+      analyser.getFloatTimeDomainData(buf);
       const rms = rmsOf(buf, buf.length - 3072);
+      if (rms > 1e-7) heardAt = now;
+      else if (dead() && !retried && !document.hidden) { retried = true; reopen(); return; }
+      loudest = Math.max(loudest * 0.9995, rms);
       if (listeners.level) listeners.level(rms);
       const busy = root.TW && root.TW.sound && root.TW.sound.isBusy();
       const hit = onset(rms, now);
       if (busy) { pending = 0; return; }
-      if (hit) pending = now + 130; // Anschlaggeräusch abwarten
+      if (hit) { pending = now + 130; top = 0; } // Anschlaggeräusch abwarten
+      top = Math.max(top, rms);
       if (pending && now >= pending) {
         pending = 0;
-        const len = Math.min(buf.length, Math.round(ctx.sampleRate * 0.12));
-        const feat = features(buf.subarray(buf.length - len), ctx.sampleRate);
-        if (listeners.raw) listeners.raw(feat);
+        const len = Math.min(buf.length, Math.round(rate * 0.12));
+        const feat = features(buf.subarray(buf.length - len), rate);
+        if (listeners.raw) listeners.raw(feat, top);
         if (listeners.note && templates) {
           const r = classify(feat, templates);
           // streng genug, damit Stimmen und Klopfen nicht als Taste zählen
@@ -171,24 +203,35 @@
         }
       }
     }, 16);
-    return true;
+  }
+  /* Offen, aber völlig still: einmal mit den Standardeinstellungen neu öffnen */
+  function reopen() {
+    if (plain) return;
+    plain = true;
+    start().catch(e => { error = e.name; });
   }
 
   function stop() {
     clearInterval(timer);
-    if (stream) stream.getTracks().forEach(t => t.stop());
+    if (stream) stream.getTracks().forEach(t => { t.onended = null; t.stop(); });
     if (source) source.disconnect();
-    stream = source = analyser = null;
+    if (audio) audio.close().catch(() => {});
+    stream = source = analyser = audio = null;
   }
 
-  // Hört wirklich: Spur lebt und der Audio-Kontext läuft
+  // Hört wirklich: Spur lebt, der Audio-Kontext läuft und es kommt Schall an
   function isOn() {
-    return !!analyser && audio.state === 'running' && stream.getTracks().every(t => t.readyState === 'live');
+    return !!analyser && audio.state === 'running' && !dead() && stream.getTracks().every(t => t.readyState === 'live');
   }
+  // 'aus', 'tippen' (Browser verlangt eine Berührung), 'stumm' (nur Nullen) oder 'hört'
+  const status = () => !analyser ? 'aus' : audio.state !== 'running' ? 'tippen' : dead() ? 'stumm' : isOn() ? 'hört' : 'aus';
+  const db = x => (x > 0 ? Math.round(20 * Math.log10(x)) : '-∞') + ' dB';
+  const report = () => ['Gehör ' + status(), 'Kontext ' + (audio ? audio.state + ' ' + audio.sampleRate : 'keiner'), 'lauteste Stelle ' + db(loudest),
+    'Einstellung ' + (plain ? 'Standard' : 'roh'), 'Spur ' + (stream ? stream.getAudioTracks().map(t => t.label + (t.muted ? ' stumm' : '')).join() : 'keine'), 'Fehler ' + (error || 'keiner')].join(' | ');
 
   const api = {
     start, stop, features, similarity, classify, normalize, makeOnset,
-    isOn,
+    isOn, status, report,
     on(type, fn) { listeners[type] = fn; },
     setTemplates(list) { templates = list ? list.map(t => (t ? Float32Array.from(t) : null)) : null; }
   };

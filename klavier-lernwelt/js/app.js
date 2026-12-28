@@ -185,12 +185,18 @@
   ear.on('level', v => { level = v; });
   setInterval(() => {
     const chip = $('chip');
-    const playing = !['start', 'home', 'setup', 'settings', 'sound', 'form'].includes(current);
+    const playing = !['start', 'home', 'setup', 'settings', 'sound', 'form', 'calibrate'].includes(current);
     let cls = '', text = '';
     if (sound.blocked() && current !== 'start') { cls = 'off'; text = 'Tippen für Ton'; }
-    else if (playing && unrated) { cls = 'wait'; text = 'Ohne Prüfung'; }
+    else if (current === 'calibrate') {
+      const st = ear.status();
+      if (st === 'hört') { cls = 'on'; text = 'Hört zu'; }
+      else if (st === 'tippen') { cls = 'off'; text = 'Hier tippen zum Hören'; }
+      else if (st === 'stumm') { cls = 'off'; text = 'Mikrofon stumm: tippen'; }
+    } else if (playing && unrated) { cls = 'wait'; text = 'Ohne Prüfung'; }
     else if (playing && state.mode === 'mic') {
       if (micRest) { cls = 'wait'; text = 'Mikrofon ruht'; }
+      else if (ear.status() === 'stumm') { cls = 'off'; text = 'Mikrofon stumm: tippen'; }
       else if (!ear.isOn()) { cls = 'off'; text = 'Mikrofon aus: tippen'; }
       else if (sound.isBusy()) { cls = 'wait'; text = 'Warte kurz'; }
       else { cls = 'on'; text = 'Hört zu'; }
@@ -198,10 +204,10 @@
     chip.hidden = !text;
     chip.className = cls;
     chip.firstElementChild.textContent = text;
-    chip.lastElementChild.style.transform = 'scaleX(' + (cls === 'on' ? Math.min(1, level * 9) : 0) + ')';
+    chip.lastElementChild.style.transform = 'scaleX(' + (cls === 'on' ? Math.max(0, Math.min(1, 1 + Math.log10(Math.max(level, 1e-6)) / 3.2)) : 0) + ')';
   }, 100);
   $('chip').addEventListener('click', async () => {
-    if (state.mode !== 'mic' || micRest || ear.isOn()) { sound.unlock(); return; }
+    if ((state.mode !== 'mic' && current !== 'calibrate') || micRest || ear.isOn()) { sound.unlock(); return; }
     try { await openMic('resume'); } catch (e) { micProblem(e); }
   });
 
@@ -224,7 +230,7 @@
     if (state.out) c.appendChild(button('Kein Ton?', 'seg', () => soundCheck(enter)));
   }
   function enter() {
-    if (state.pending === 'calibrate') return calibrate(state.pendingKeys || 13);
+    if (state.pending === 'calibrate' && Date.now() - (state.pendingAt || 0) < 180000) return calibrate(state.pendingKeys || 13);
     goHome();
   }
   const chord = () => [60, 64, 67, 72].forEach((m, i) => sound.note(m, { delay: i * 0.12, len: 1.6 }));
@@ -297,7 +303,8 @@
   }
 
   const hasKeys = keys => state.mode !== 'mic' || !state.tpl || keys.every(k => state.tpl.midi.includes(k));
-  const handOf = p => (p.hands.includes(state.hands[p.id]) ? state.hands[p.id] : p.two ? 'B' : 'R');
+  // Mit Mikrofon beginnt ein zweihändiges Stück mit einer Hand, die sich prüfen lässt
+  const handOf = p => (p.hands.includes(state.hands[p.id]) ? state.hands[p.id] : !p.two ? 'R' : state.mode === 'mic' ? ['R', 'L'].find(h => p.span[h].mono) || 'B' : 'B');
   const canPlay = p => hasKeys(p.span[handOf(p)].keys);
   // Rekorde je Hand getrennt: Das Stück selbst gilt mit beiden Händen, einhändige Stücke mit der rechten
   /* Das Mikrofon erkennt einen Ton nach dem anderen. Akkorde und beide Hände kann es nicht ehrlich prüfen. */
@@ -866,20 +873,22 @@
     home();
   }
   function micProblem(e) {
-    state.pending = null;
+    // Nach dem Erlauben lehnt der Browser den ersten Versuch noch ab und lädt die Seite neu. Dann geht es hier weiter.
+    if (!e || e.name !== 'NotAllowedError') state.pending = null;
     save();
     sound.session(false);
     setup(e && e.name === 'NotFoundError' ? 'Kein Mikrofon gefunden.'
-      : 'Das Mikrofon ist hier nicht verfügbar. In der Claude-App geht es oft nicht: Öffne den Link dann im Browser.');
+      : 'Das Mikrofon ist hier gesperrt. In der Claude-App geht es nicht: Öffne den Link in Safari oder Chrome und erlaube dort das Mikrofon.');
   }
   async function openMic(why, keys) {
     if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) throw new Error('kein Mikrofon');
     // Nach der Freigabe lädt die Seite neu: merken, wo wir waren
     state.pending = why;
+    state.pendingAt = Date.now();
     state.pendingKeys = keys;
     save();
     sound.session(true);
-    await ear.start(sound.context());
+    await ear.start();
     micRest = false;
     state.pending = null;
     save();
@@ -902,10 +911,19 @@
       ear.setTemplates(null);
       msg('Leise im Raum? Leg das Gerät nah ans Klavier. Spiel jede markierte Taste einmal.');
       await choose(a, [['Bereit', 1, 'main']]);
+      let strong = 0;
       const hit = () => a.guard(new Promise(res => {
-        const help = setTimeout(() => msg('Ich höre nichts. Geh näher ans Klavier und schlag kräftiger an.', 'bad'), 9000);
+        const help = setTimeout(() => {
+          const st = ear.status();
+          msg(st === 'tippen' ? 'Der Browser hat das Mikrofon angehalten. Tipp einmal auf den Bildschirm.' : st === 'hört' ? 'Ich höre keinen Anschlag. Leg das Gerät direkt ans Klavier und dreh es lauter.' : 'Vom Mikrofon kommt nichts an. Lade die Seite neu und erlaube es noch einmal.', 'bad');
+          controls(button('Von vorn', '', () => calibrate(count)), button('Technische Angaben', '', () => msg(ear.report())));
+        }, 8000);
         cleanups.push(() => clearTimeout(help));
-        ear.on('raw', f => { clearTimeout(help); ear.on('raw', null); res(f); });
+        ear.on('raw', (f, loud) => {
+          if (loud < strong / 12) return; // viel leiser als die bisherigen Tasten: Nebengeräusch
+          strong = Math.max(strong, loud);
+          clearTimeout(help); ear.on('raw', null); res(f);
+        });
       }));
       controls(button('Von vorn', '', () => calibrate(count)));
       const t = [];
@@ -1067,6 +1085,7 @@
       b.textContent = 'Notennamen: ' + (state.names ? 'an' : 'aus');
     }));
     s.appendChild(button('Hörprobe: Ton testen', '', () => soundCheck(settings)));
+    if (state.mode === 'mic') s.appendChild(button('Mikrofon: technische Angaben', '', b => { b.textContent = ear.report(); }));
     s.appendChild(el('h2', '', 'So übst du am besten'));
     const ul = el('ul');
     ['Erst anhören, dann Zeile für Zeile üben, dann vorspielen.', 'Lieber langsam und richtig als schnell und falsch: Beginn mit 50 % Tempo.', 'Schalt die Hilfe aus, sobald eine Zeile sitzt. Dann liest du wirklich Noten.', '15 Minuten am Tag bringen mehr als zwei Stunden am Sonntag.'].forEach(t => ul.appendChild(el('li', '', t)));
