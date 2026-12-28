@@ -6,7 +6,7 @@
    Je Fertigkeit und Stufe n Aufgaben. Ob ein Satz schön klingt oder ein Fachbegriff glücklich ist, prüft das nicht (von Hand gelesen). */
 const fs = require('fs');
 const path = require('path');
-const vm = require('vm');
+const laden = require('./app-laden');
 
 const ROOT = path.resolve(__dirname, '..', '..');
 const LISTE = path.join(__dirname, 'd5-recht-woerter.json');
@@ -23,8 +23,8 @@ function load() {
     k4: { MAX_LEVEL: 8, FIXED_START: {}, skillInfo: () => null, registerSkills: () => {} },
     registerGame: () => {},
   };
-  const ctx = vm.createContext({ window, console: { log: () => {}, warn: (...a) => errors.push(a.join(' ')), error: (...a) => errors.push(a.map(String).join(' ')) } });
-  FILES.forEach((f) => vm.runInContext(fs.readFileSync(path.join(ROOT, f), 'utf8'), ctx, { filename: f }));
+  const ctx = { window, console: { log: () => {}, warn: (...a) => errors.push(a.join(' ')), error: (...a) => errors.push(a.map(String).join(' ')) } };
+  laden(ROOT, FILES, ctx);
   return { G: window.LT.gym, D: window.LT.gym.d5recht, FD: window.LT.k4.fd, errors };
 }
 

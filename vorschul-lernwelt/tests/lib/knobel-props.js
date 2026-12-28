@@ -19,7 +19,9 @@ module.exports = function knobelProps(n) {
   const ints = (s) => (String(s).match(/\d+/g) || []).map(Number);
   const J = JSON.stringify;
   const gcd = (a, b) => { a = Math.abs(a); b = Math.abs(b); while (b) { const t = a % b; a = b; b = t; } return a; };
-  const parseSvg = (s) => new DOMParser().parseFromString(s, 'image/svg+xml');
+  // dieselbe Zeichnung wird mehrmals gelesen (Löser, Gegenlöser, Geometrie): die letzten merken; es wird nur gelesen, nie verändert
+  const gelesen = new Map();
+  const parseSvg = (s) => { let d = gelesen.get(s); if (!d) { d = new DOMParser().parseFromString(s, 'image/svg+xml'); gelesen.set(s, d); if (gelesen.size > 12) gelesen.delete(gelesen.keys().next().value); } return d; };
   const svgs = (fig) => { const out = []; const re = /<svg[\s\S]*?<\/svg>/g; let m; while ((m = re.exec(fig))) out.push(parseSvg(m[0])); return out; };
   const COLW = { rote: 'rot', roten: 'rot', blaue: 'blau', blauen: 'blau', gelbe: 'gelb', gelben: 'gelb', grüne: 'gruen', grünen: 'gruen' };
   const COLN = { Rot: 'rot', Blau: 'blau', Gelb: 'gelb', Grün: 'gruen' };

@@ -11,6 +11,7 @@
    - Oberfläche: Weltkarte, Sammlung, Kartenpaket, Missionen, Hinweis, Rundenende, Elternbereich; Layout in sieben Größen
    ========================================================================== */
 const { res, kid, open } = require('./profiles-lib');
+const teile = require('../lib/teile');
 
 const SETTINGS_K4 = { stage: 'klasse4', speechMode: 'tap', showText: true, dailyLimit: 45, breakMinutes: 30, demoFirst: false, wordIntro: false, previewTap: false };
 const k4kid = (extra = {}) => kid(5, Object.assign({ name: 'Lea', settings: SETTINGS_K4 }, extra));
@@ -18,12 +19,20 @@ const k1kid = (extra = {}) => kid(5, Object.assign({ name: 'Mia', settings: { st
 const VIEWS = [['375×667', { width: 375, height: 667 }], ['390×844', { width: 390, height: 844 }], ['844×390', { width: 844, height: 390 }], ['844×340', { width: 844, height: 340 }],
   ['667×320', { width: 667, height: 320 }], ['768×1024', { width: 768, height: 1024 }], ['1024×768', { width: 1024, height: 768 }]];
 
-module.exports = async function sammeln(env) {
+const TEILE = {
+  // Abschnitte in der Reihenfolge der Datei (siehe tests/lib/teile.js)
+  logik: [1, 2, 3, 4],
+  anteil: [5, 6, 7, 9, 10],
+  layout: [8],
+};
+
+module.exports = (teil) => async function sammeln(env) {
+  const gehoert = teile(TEILE, teil);
   const out = [];
   const add = (name, ok, reason) => out.push(res('Sammeln: ' + name, ok, reason));
 
   /* ======================= Sticker, Karten, Pakete (Logik) ======================= */
-  {
+  if (gehoert(1)) {
     const page = await open(env, { picked: true, local: { profile: k4kid() } });
     const A = await page.evaluate(() => {
       const P = LT.progress, o = {};
@@ -140,7 +149,7 @@ module.exports = async function sammeln(env) {
   }
 
   /* ======================= Zusammenführen (Gesetze) ======================= */
-  {
+  if (gehoert(2)) {
     const page = await open(env, { picked: true, local: { profile: k4kid() } });
     const M = await page.evaluate(() => {
       const M = LT.merge, o = {};
@@ -229,7 +238,7 @@ module.exports = async function sammeln(env) {
 
 
   /* ======================= Kerndokument, „frisch“, Fortschrittswert, Fingerabdruck, Export/Import ======================= */
-  {
+  if (gehoert(3)) {
     const page = await open(env, { picked: true, local: { profile: kid(0, { name: 'Lea', settings: SETTINGS_K4 }) } });
     const X = await page.evaluate(() => {
       const M = LT.merge, C = LT.cloud, P = LT.progress, o = {};
@@ -302,7 +311,7 @@ module.exports = async function sammeln(env) {
   }
 
   /* ======================= Abzeichen, Rekorde, Missionen, Lernstreifen ======================= */
-  {
+  if (gehoert(4)) {
     const page = await open(env, { picked: true, local: { profile: k4kid() } });
     const B = await page.evaluate(() => {
       const S = LT.k4s, P = LT.progress, D = LT.k4.cardData, o = {};
@@ -340,6 +349,9 @@ module.exports = async function sammeln(env) {
         atlas: [(k) => { ['atrichtung', 'atkarte', 'atbayern', 'atland', 'ateuropa'].forEach((a) => { k.skills[a] = { lv: 2, n: 5, ok: 3, streak: 0, t: 1 }; }); }, (k) => { ['atrichtung', 'atkarte', 'atbayern', 'atland', 'ateuropa'].forEach((a, i) => { k.skills[a] = { lv: 2, n: i ? 5 : 4, ok: 3, streak: 0, t: 1 }; }); }],
         radprofi: [(k) => { ['frzeichen', 'frvorfahrt', 'frabbiegen', 'frrad', 'frregeln', 'frszene'].forEach((a) => { k.skills[a] = { lv: 2, n: 5, ok: 3, streak: 0, t: 1 }; }); }, (k) => { ['frzeichen', 'frvorfahrt', 'frabbiegen', 'frrad', 'frregeln', 'frszene'].forEach((a, i) => { k.skills[a] = { lv: 2, n: i ? 5 : 4, ok: 3, streak: 0, t: 1 }; }); }],
         englisch: [(k) => { ['enwort', 'enhoer', 'ensatz', 'endialog', 'enzahl', 'enlesen'].forEach((a) => { k.skills[a] = { lv: 2, n: 5, ok: 3, streak: 0, t: 1 }; }); }, (k) => { ['enwort', 'enhoer', 'ensatz', 'endialog', 'enzahl', 'enlesen'].forEach((a, i) => { k.skills[a] = { lv: 2, n: i ? 5 : 4, ok: 3, streak: 0, t: 1 }; }); }],
+        geometrie: [(k) => { ['geonetz', 'geobau', 'geosym', 'geomass', 'geolage', 'geoflaeche', 'geokoerper'].forEach((a) => { k.skills[a] = { lv: 2, n: 5, ok: 3, streak: 0, t: 1 }; }); }, (k) => { ['geonetz', 'geobau', 'geosym', 'geomass', 'geolage', 'geoflaeche', 'geokoerper'].forEach((a, i) => { k.skills[a] = { lv: 2, n: i ? 5 : 4, ok: 3, streak: 0, t: 1 }; }); }],
+        woerter4: [(k) => { ['k4-wort-arten', 'k4-wort-pron', 'k4-wort-faelle', 'k4-wort-form', 'k4-wort-steigern', 'k4-wort-bau'].forEach((a) => { k.skills[a] = { lv: 2, n: 5, ok: 3, streak: 0, t: 1 }; }); }, (k) => { ['k4-wort-arten', 'k4-wort-pron', 'k4-wort-faelle', 'k4-wort-form', 'k4-wort-steigern', 'k4-wort-bau'].forEach((a, i) => { k.skills[a] = { lv: 2, n: i ? 5 : 4, ok: 3, streak: 0, t: 1 }; }); }],
+        schmied: [(k) => { ['swverb', 'swanfang', 'swwort', 'swrede', 'swkurz', 'swstich'].forEach((a) => { k.skills[a] = { lv: 2, n: 5, ok: 3, streak: 0, t: 1 }; }); }, (k) => { ['swverb', 'swanfang', 'swwort', 'swrede', 'swkurz', 'swstich'].forEach((a, i) => { k.skills[a] = { lv: 2, n: i ? 5 : 4, ok: 3, streak: 0, t: 1 }; }); }],
         run10: [(k) => { k.rec = { series: { v: 10, d: today() } }; }, (k) => { k.rec = { series: { v: 9, d: today() } }; }],
         run20: [(k) => { k.rec = { series: { v: 20, d: today() } }; }, (k) => { k.rec = { series: { v: 19, d: today() } }; }],
         run40: [(k) => { k.rec = { series: { v: 40, d: today() } }; }, (k) => { k.rec = { series: { v: 39, d: today() } }; }],
@@ -388,7 +400,7 @@ module.exports = async function sammeln(env) {
       o.rec = [r1.improved && r1.first, m1 === 0, r2.improved, r3.improved, r4.improved && !r4.first, msg.length, /Neuer Rekord/.test(msg[0].text) && /vorher 5/.test(msg[0].text) && /9/.test(msg[0].text), S.rec.get('series').v, S.rec.get('series').d === d, S.rec.offer('x', 0, 'x').improved, S.rec.offer('x', -3, 'x').improved];
       return o;
     });
-    // Grenze bewusst von 40 auf 60 angehoben (Stufe E: Satz-Werkstatt bringt Abzeichen 39, Kartenmeister 41, Fahrrad-Profi 42, Englisch-Profi 43; weitere Spiele sollen nicht an der Obergrenze scheitern)
+    // Grenze bewusst von 40 auf 60 angehoben (Stufe E: Satz-Werkstatt bringt Abzeichen 39, Kartenmeister 41, Fahrrad-Profi 42, Englisch-Profi 43, Geometrie, Wort-Experte und Satz-Schmied 46; weitere Spiele sollen nicht an der Obergrenze scheitern)
     add('Abzeichen: 20–60 Stück, Ids (a–z, 0–9, ≤ 12 Zeichen) eindeutig, Titel und Bedingung als Text', B.n >= 20 && B.n <= 60 && B.ids && !B.missing.length, JSON.stringify([B.n, B.ids, B.missing]));
     add('Abzeichen: jedes folgt aus dem Spielstand (erreichbar) und gilt knapp darunter noch nicht; ein frischer Stand bekommt keins', !B.badReach.length && !B.badEdge.length && B.fresh === '', JSON.stringify([B.badReach, B.badEdge, B.fresh]));
     add('Abzeichen: früheres Datum bleibt, nichts doppelt, Kartenpaket für jedes zweite (nie doppelt), Abzeichen verschwinden nie', B.keep[0] === '2020-01-01' && B.keep[1] === 'mission1,perfekt1' && B.keep[2] === 0 && B.keep[3] === 'b:1' && /b:1/.test(B.packs) && B.stay, JSON.stringify([B.keep, B.packs, B.stay]));
@@ -459,7 +471,7 @@ module.exports = async function sammeln(env) {
 
 
   /* ======================= Spielanteil (Spielmarken), Vorschule/Klasse 1 unverändert ======================= */
-  {
+  if (gehoert(5)) {
     const page = await open(env, { picked: true, local: { profile: k4kid() } });
     const G = await page.evaluate(() => {
       const S = LT.k4s, P = LT.progress, o = {};
@@ -568,7 +580,7 @@ module.exports = async function sammeln(env) {
   }
 
   // Spielzeit zählt für die 45 Minuten, auch Kreatives; Lernzeit/Spielzeit/Kreativzeit getrennt für den Elternbereich
-  {
+  if (gehoert(6)) {
     const page = await open(env, { picked: true, local: { profile: k4kid() } });
     await page.evaluate(() => { LT.k4s.testEnforce = false; LT.app.screen = null; LT.app.showHome(); });
     const t0 = await page.evaluate(() => ({ today: LT.progress.todaySeconds(), rem: LT.app.remainingSeconds() }));
@@ -580,7 +592,7 @@ module.exports = async function sammeln(env) {
   }
 
   // Vorschule und Klasse 1: nichts davon
-  for (const [label, prof] of [['Klasse 1', k1kid()], ['Vorschule', kid(5, { name: 'Kim' })]]) {
+  if (gehoert(7)) for (const [label, prof] of [['Klasse 1', k1kid()], ['Vorschule', kid(5, { name: 'Kim' })]]) {
     const page = await open(env, { picked: true, local: { profile: prof } });
     const V = await page.evaluate(async () => {
       const S = LT.k4s, P = LT.progress, A = LT.app, o = {};
@@ -611,7 +623,7 @@ module.exports = async function sammeln(env) {
 
   /* ======================= Oberfläche und Layout (sieben Größen) ======================= */
   const LIB = `
-    const W = innerWidth, H = innerHeight, wait = (ms) => new Promise((r) => setTimeout(r, ms));
+    const W = innerWidth, H = innerHeight, wait = async (ms) => { await new Promise((r) => setTimeout(r, ms)); await window.__ruhe(); }; // gemessen wird erst, wenn die Einblendungen fertig sind
     const R = (n) => n.getBoundingClientRect();
     const inV = (r) => r.left >= -1 && r.top >= -1 && r.right <= W + 1 && r.bottom <= H + 1;
     const bad = [];
@@ -623,7 +635,7 @@ module.exports = async function sammeln(env) {
     const $$ = (sel) => [...document.querySelectorAll(sel)];
   `;
   const play = (page, body) => page.evaluate(`(async () => { ${LIB}\n${body}\n return bad; })()`);
-  for (const [vname, vp] of VIEWS) {
+  if (gehoert(8)) for (const [vname, vp] of VIEWS) {
     const page = await open(env, { picked: true, local: { profile: k4kid() }, viewport: vp, query: '&unlock=real' });
     const out1 = [];
     // Weltkarte
@@ -736,7 +748,7 @@ module.exports = async function sammeln(env) {
   }
 
   // Elternbereich: Tab nur für Klasse 4, Spielanteil einstellbar, Lernzeit je Bereich der letzten sieben Tage
-  {
+  if (gehoert(9)) {
     const page = await open(env, { picked: true, local: { profile: k4kid() } });
     const E = await page.evaluate(async () => {
       const S = LT.k4s, P = LT.progress, A = LT.app, o = {};
@@ -764,7 +776,7 @@ module.exports = async function sammeln(env) {
   }
 
   // Ruhe: Konfetti in Klasse 4 gedeckelt, keine Leuchtkette; Rundenende kürzer
-  {
+  if (gehoert(10)) {
     const page = await open(env, { picked: true, local: { profile: k4kid() } });
     const Q = await page.evaluate(async () => {
       const o = {};
@@ -778,7 +790,7 @@ module.exports = async function sammeln(env) {
       cfg.test = was;
       o.conf = [n, n0];
       // CSS: die Sammeln-Dateien enthalten keine endlose Animation
-      const sheets = [...document.styleSheets].filter((s) => /k4-sammeln\.css/.test(s.href || ''));
+      const sheets = [...document.styleSheets].filter((s) => /k4-sammeln\.css/.test(s.href || s.ownerNode.dataset.href || ''));
       let inf = 0, rules = 0; sheets.forEach((s) => [...s.cssRules].forEach((r) => { rules++; if (r.style && /infinite/.test(r.style.animation || '') ) inf++; }));
       o.css = [sheets.length, rules > 20, inf];
       return o;

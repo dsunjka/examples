@@ -8,18 +8,28 @@
    - Layout: Karte, Dojo, Passwort, Zeitlimit-Bildschirm, „Neues Kind“ in fünf Größen
    ========================================================================== */
 const { res, kid, entry, registry, open, reload, viaReload } = require('./profiles-lib');
+const teile = require('../lib/teile');
 
 const SETTINGS_K4 = { stage: 'klasse4', speechMode: 'tap', showText: true, dailyLimit: 45, breakMinutes: 30, demoFirst: false, wordIntro: false, previewTap: false };
 const k4kid = (extra = {}) => kid(5, Object.assign({ name: 'Lea', settings: SETTINGS_K4 }, extra));
 const VIEWS = [['iPhone 375×667', { width: 375, height: 667 }], ['iPhone 390×844', { width: 390, height: 844 }], ['iPhone quer 844×390', { width: 844, height: 390 }],
   ['iPad hoch 768×1024', { width: 768, height: 1024 }], ['iPad quer 1024×768', { width: 1024, height: 768 }]];
 
-module.exports = async function klasse4(env) {
+const TEILE = {
+  // Abschnitte in der Reihenfolge der Datei (siehe tests/lib/teile.js)
+  logik: [1],
+  ablauf: [2, 3, 4, 5],
+  layout: [6],
+  nach: [7, 8, 9, 10, 11, 12, 13], // Nachprüfung Stufe A
+};
+
+module.exports = (teil) => async function klasse4(env) {
+  const gehoert = teile(TEILE, teil);
   const out = [];
   const add = (name, ok, reason) => out.push(res('Klasse 4: ' + name, ok, reason));
 
   /* ======================= Logik (eine Seite, Testmodus) ======================= */
-  {
+  if (gehoert(1)) {
     const page = await open(env, { picked: true });
     const L = await page.evaluate(() => {
       const K = LT.k4, D = K.dojo, o = {};
@@ -238,7 +248,7 @@ module.exports = async function klasse4(env) {
   }
 
   /* ======================= Oberfläche: Karte je Lernstufe ======================= */
-  {
+  if (gehoert(2)) {
     const cases = [['Vorschule', { stage: 'vorschule' }, true, false], ['Klasse 1', { stage: 'klasse1' }, true, false], ['Klasse 4', SETTINGS_K4, false, true]];
     for (const [label, st, kita, k4] of cases) {
       const page = await open(env, { picked: true, query: '&unlock=real', local: { profile: kid(5, { name: 'Lea', settings: st }) } });
@@ -257,7 +267,7 @@ module.exports = async function klasse4(env) {
   }
 
   /* ======================= Dojo spielen (Tippen auf den Zahlenblock) ======================= */
-  {
+  if (gehoert(3)) {
     const page = await open(env, { picked: true, query: '&unlock=real', local: { profile: k4kid() } });
     await page.evaluate(() => LT.test.start('kopfrechen-dojo'));
     await page.waitForSelector('.k4-skill');
@@ -306,7 +316,7 @@ module.exports = async function klasse4(env) {
   }
 
   /* ======================= Elternbereich: Lernstufe, Umstellknopf ======================= */
-  {
+  if (gehoert(4)) {
     const old = kid(8, { name: 'Lea', settings: { stage: 'klasse1', speechMode: 'auto', showText: false, demoFirst: true, wordIntro: true, previewTap: true, dailyLimit: 0, breakMinutes: 20 } });
     const page = await open(env, { picked: true, query: '&unlock=real', local: { profile: old } });
     const before = await page.evaluate(() => ({ stars: LT.progress.profile.stars, queue: LT.unlock.queue().length, stickers: LT.progress.profile.stickers.length }));
@@ -325,7 +335,7 @@ module.exports = async function klasse4(env) {
   }
 
   /* ======================= Zeit: Limit, Elternpasswort, mehr Zeit ======================= */
-  {
+  if (gehoert(5)) {
     const today = () => 'x';
     const A = { id: 'p1' };
     const reg = registry([entry('p1', 'Lea', '🦊', 0), entry('pk1', 'Ben', '🐻', 10)]);
@@ -376,7 +386,7 @@ module.exports = async function klasse4(env) {
   }
 
   /* ======================= Layout: Karte, Dojo, Passwort, Limit, Neues Kind ======================= */
-  for (const [label, viewport] of VIEWS) {
+  if (gehoert(6)) for (const [label, viewport] of VIEWS) {
     const probe = (page) => page.evaluate(() => {
       const vw = window.innerWidth;
       const hs = document.documentElement.scrollWidth <= vw + 1 && document.body.scrollWidth <= vw + 1;
@@ -468,7 +478,7 @@ module.exports = async function klasse4(env) {
     }
     return false;
   };
-  {
+  if (gehoert(7)) {
     // „Nochmal“ geht durch das Tor: nach Ende der Zeit gibt es keine neue Runde (Dojo)
     const page = await open(env, { picked: true, query: '&unlock=real', local: { profile: k4kid({ daily: {} }) } });
     await page.evaluate(() => { LT.ui.gateReset(); LT.app.screen = null; LT.app.startGame('kopfrechen-dojo', { from: 'area' }); });
@@ -486,7 +496,7 @@ module.exports = async function klasse4(env) {
     add('„Nochmal“ nach Ende der Zeit: Limit-Bildschirm statt neuer Runde (Limit lässt sich nicht mit „Nochmal“ umgehen)', e2 && lim.limit && lim.screen === 'limit' && !lim.game && !lim.pick && !lim.over, JSON.stringify(lim));
     await page.context().close();
   }
-  {
+  if (gehoert(8)) {
     // Freie Spiele (Malen) und das Limit: Gnadenfrist, dann sanftes Ende; Aufgabenspiele laufen bis zum Rundenende
     const page = await open(env, { picked: true, query: '&unlock=real', local: { profile: k4kid({ daily: {} }) } });
     await page.evaluate(() => { LT.app.graceSeconds = 4; LT.app.screen = null; LT.app.startGame('ausmalen', { from: 'area' }); }); // 4 s: der Hinweis kommt im ersten Takt, das Ende frühestens im vierten – die Prüfung bei 1,3 s hängt nicht vom Takt ab
@@ -512,7 +522,7 @@ module.exports = async function klasse4(env) {
     add('Aufgabenspiel (Dojo) wird mitten in der Runde nicht abgebrochen (das Tor greift am Rundenende)', t.q && !t.limit && t.screen === 'game', JSON.stringify(t));
     await p2.context().close();
   }
-  {
+  if (gehoert(9)) {
     // ?test gilt nur auf dem eigenen Rechner: auf einer gehosteten Adresse bleibt alles scharf
     const ctx = await env.newContext();
     const page = await ctx.newPage();
@@ -531,7 +541,7 @@ module.exports = async function klasse4(env) {
     add('Gehostet: das Passwort steht nicht im DOM (data-answer nur im Testmodus)', ans === '' && gate === null, ans);
     await ctx.close();
   }
-  {
+  if (gehoert(10)) {
     // Fehlversuche überstehen das Neuladen
     const page = await open(env, { picked: true, local: { profile: k4kid() } });
     await page.evaluate(() => { LT.ui.gateReset(); LT.app.screen = null; LT.app.showHome(); LT.app.parentGate(() => {}); });
@@ -549,7 +559,7 @@ module.exports = async function klasse4(env) {
     await page.evaluate(() => LT.ui.gateReset());
     await page.context().close();
   }
-  {
+  if (gehoert(11)) {
     // Tageszeit mehrerer Geräte addiert sich (Zähler je Schreiber, Zusammenführen: Summe)
     const page = await open(env, { picked: true, local: { profile: k4kid() } });
     const r = await page.evaluate(() => {
@@ -577,7 +587,7 @@ module.exports = async function klasse4(env) {
     add('Tageszeit zweier Geräte: 20 + 15 Minuten = 35 Minuten (Summe je Schreiber), vertauschbar, assoziativ, idempotent; gleicher Schreiber nicht doppelt; Altstand wie bisher', r.sum === 2100 && r.comm && r.assoc && r.idem && r.assocSum === 2400 && r.same === 700 && r.legacy === 700 && r.dev && r.sig === 'ok', JSON.stringify(r));
     await page.context().close();
   }
-  {
+  if (gehoert(12)) {
     // Layout-Nachprüfung Dojo: lange Fragen (Zahlwort), Tipp- und Lösungsansicht, iPhone quer mit Leiste, zwei Felder
     const V2 = [['iPhone quer 844×340', { width: 844, height: 340 }], ['iPhone SE quer 667×320', { width: 667, height: 320 }], ['iPhone 375×667', { width: 375, height: 667 }],
       ['iPhone 390×844', { width: 390, height: 844 }], ['iPhone quer 844×390', { width: 844, height: 390 }], ['iPad quer 1024×768', { width: 1024, height: 768 }], ['iPad hoch 768×1024', { width: 768, height: 1024 }]];
@@ -639,7 +649,7 @@ module.exports = async function klasse4(env) {
       await page.context().close();
     }
   }
-  {
+  if (gehoert(13)) {
     // Inhalte: Tipps und Aufgabenform (Prüferbefunde)
     const page = await open(env, { picked: true });
     const C = await page.evaluate(() => {

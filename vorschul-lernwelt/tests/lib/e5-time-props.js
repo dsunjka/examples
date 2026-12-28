@@ -5,9 +5,8 @@
    (3) fehlerwege(): typische Fehler werden abgelehnt und mit dem passenden Grund erklärt; Lang- und Kurzformen, Apostrophe, Schreibungen angenommen
    (4) daten(): Formtabelle nachgerechnet, Sätze, Signale, doppelte Einträge
    Ob ein Satz natürlich klingt und ob es wirklich nur eine vertretbare Zeit gibt, ist Lesearbeit (node tests/lint-e5-time.js --zeigen=5). */
-const fs = require('fs');
 const path = require('path');
-const vm = require('vm');
+const laden = require('./app-laden');
 const X = require('./e5-time-regeln');
 
 const ROOT = path.resolve(__dirname, '..', '..');
@@ -21,8 +20,8 @@ function load() {
     k4: { MAX_LEVEL: 8, FIXED_START: {}, skillInfo: () => null, registerSkills: () => {} },
     registerGame: () => {},
   };
-  const ctx = vm.createContext({ window, console: { log: () => {}, warn: (...a) => errors.push(a.join(' ')), error: (...a) => errors.push(a.join(' ')) } });
-  FILES.forEach((f) => vm.runInContext(fs.readFileSync(path.join(ROOT, f), 'utf8'), ctx, { filename: f }));
+  const ctx = { window, console: { log: () => {}, warn: (...a) => errors.push(a.join(' ')), error: (...a) => errors.push(a.join(' ')) } };
+  laden(ROOT, FILES, ctx);
   return { G: window.LT.gym, T: window.LT.gym.e5time, errors };
 }
 

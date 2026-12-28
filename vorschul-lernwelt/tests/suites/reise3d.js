@@ -3,24 +3,39 @@
  * 3D-Reise (js/world3d/reise): alle Kapitel haben eine 3D-Welt, bauen ohne Fehler und bleiben
  * im Budget; Ladebild nicht antippbar; Kopfzeile flach; Speicher wird beim Verlassen frei;
  * Schatzkiste öffnet; geht etwas schief, kommt die flache Ansicht.
- * SwiftShader rendert auf der CPU – kleines Fenster, je Kapitel ein Bild.
+ * SwiftShader rendert auf der CPU – kleines Fenster, je Kapitel ein Bild, wenige Bildpunkte (tests/lib/drei.js).
+ *   node tests/smoke.js --suite=3d --job=reise3d            alle Teile
+ *   node tests/smoke.js --suite=3d --job=reise3d-befunde    ein Teil (siehe TEILE)
  */
 const res = (name, ok, reason) => ({ name, ok: !!ok, reason: ok ? '' : reason || '' });
+const teile = require('../lib/teile');
+const drei = require('../lib/drei');
 const SLOW = { timeout: 90000 };
 const KAPITEL = {
   reise: ['wald', 'hof', 'meer', 'berge', 'wueste', 'eis', 'weltall', 'schloss'],
   schule: ['start', 'klasse', 'buecherei', 'markt', 'labor', 'garten', 'ausflug', 'fest'],
 };
 
-module.exports = async function reise3d(env) {
+const TEILE = {
+  kapitel: ['kapitel'],
+  schatten: ['schatten'],
+  kopf: ['kopf', 'knopf'], // teilen sich eine Seite
+  befunde: ['befunde'],
+  fehler: ['feier', 'rueckfall'],
+};
+
+module.exports = (teil) => async function reise3d(env) {
+  const gehoert = teile(TEILE, teil);
   const out = [];
   const add = (name, ok, reason) => out.push(res('3D-Reise: ' + name, ok, reason));
-  const start = async (viewport, extra = '') => {
+  /** sehen: false, wo es nur um Knöpfe, Texte und Orte geht (drei.blind) */
+  const start = async (viewport, extra = '', sehen = false) => {
     const page = await env.newPage({ viewport });
+    if (!sehen) await drei.blind(page);
     // neben anderen Jobs lädt die Seite mit SwiftShader langsam
     await page.goto(env.url('/index.html?test&3d=1' + extra), Object.assign({ waitUntil: 'domcontentloaded' }, SLOW));
     await page.waitForFunction(() => window.LT && LT.app && LT.w3d && document.querySelector('#app').children.length, null, SLOW);
-    await page.evaluate(() => LT.w3d.start());
+    await drei.start(page);
     return page;
   };
   const bilder = (page, n) => page.evaluate((n) => new Promise((res) => {
@@ -47,11 +62,13 @@ module.exports = async function reise3d(env) {
     R.show({ journey: weg, chapter: id });
   }, [weg, id, fertig]);
 
+  if (gehoert('kapitel') || gehoert('schatten')) {
   /* jedes Kapitel: 3D steht, Budget eingehalten, keine Fehler */
-  const page = await start({ width: 760, height: 528 });
+  const page = await start({ width: 760, height: 528 }, '', true);
   const fehler = [];
   page.on('pageerror', (e) => fehler.push(e.message));
   page.on('console', (m) => { if (m.type() === 'warning' && /3D-Reise|Reise:/.test(m.text())) fehler.push(m.text()); });
+  if (gehoert('kapitel')) {
   const zuViel = [], ohne = [];
   let max = [0, 0];
   for (const [weg, ids] of Object.entries(KAPITEL)) {
@@ -73,7 +90,10 @@ module.exports = async function reise3d(env) {
   add('alle 16 Kapitel erscheinen in 3D', !ohne.length, 'ohne 3D: ' + ohne.join(', '));
   add(`Budget je Kapitel (höchstens ${max[0]} von 250 Draw-Calls, ${max[1]} von 350000 Dreiecken)`, !zuViel.length, zuViel.join(', '));
   add('keine Fehler beim Aufbauen', !fehler.length, fehler.slice(0, 4).join(' | '));
+  }
 
+  if (gehoert('schatten')) {
+  await page.evaluate(() => window.__sparsam(false)); // hier geht es um jedes einzelne Bild
   /* Speicher: im Spiel keine Schattenkarte mehr */
   await zeige(page, 'reise', 'wald', false);
   await bereit(page, 'wald');
@@ -198,20 +218,23 @@ module.exports = async function reise3d(env) {
   await page.evaluate(() => document.querySelector('.reise-chest').click());
   const karte = await page.waitForSelector('.reise-chest-overlay.reise-unten', SLOW).then(() => true, () => false);
   add('Schatzkiste: Belohnungskarte unten über der 3D-Welt', karte, 'keine Karte');
+  }
   await page.close();
+  }
 
   /* Kopfzeile: flach, auch auf kleinen Telefonen */
-  for (const [w, h, max1] of [[390, 844, 0.18], [667, 375, 0.2], [320, 568, 0.25]]) {
-    const p = await start({ width: w, height: h });
+  const kleine = gehoert('kopf') ? await start({ width: 390, height: 844 }) : null; // eine Seite für alle Größen: Der Start kostet am meisten
+  if (kleine) for (const [w, h, max1] of [[390, 844, 0.18], [667, 375, 0.2], [320, 568, 0.25]]) {
+    const p = kleine;
+    await p.setViewportSize({ width: w, height: h });
     await zeige(p, 'reise', 'wald', false);
     await bereit(p, 'wald');
     const unten = await p.evaluate(() => Math.round(document.querySelector('.reise3d-kopf').getBoundingClientRect().bottom));
     add(`Kopfzeile ${w}×${h}: ${unten} px (höchstens ${Math.round(max1 * 100)} %)`, unten <= h * max1, String(unten));
-    await p.close();
   }
 
   /* Befunde aus der Prüfung: Fortschritt, Sterne, Ziel, Schloss, Besuch, gemerkter Ort, Feier */
-  {
+  if (gehoert('befunde')) {
     // unlock=real: wie beim Kind sind spätere Orte noch verschlossen (der Testmodus öffnet sonst alles)
     const q = await start({ width: 760, height: 528 }, '&unlock=real');
     const mitschrift = () => q.evaluate(() => {
@@ -301,15 +324,16 @@ module.exports = async function reise3d(env) {
   }
 
   /* Schatzkisten-Feier: Zeichenfehler bzw. ausbleibende Bilder sperren den Bildschirm nicht */
-  for (const [name, stoeren] of [
+  if (gehoert('feier')) for (const [name, stoeren] of [
     ['Zeichenfehler während der Feier', () => { LT.w3d.reise.szene().anim.push(() => { throw new Error('Probe'); }); }],
     ['Feier kommt nicht zu Ende', () => {}],
   ]) {
     const ctx = await env.newContext({ viewport: { width: 760, height: 528 } });
     const q = await ctx.newPage(); // eigener Kontext: die Warnung in der Konsole ist hier gewollt
+    await drei.blind(q);
     await q.goto(env.url('/index.html?test&3d=1'), Object.assign({ waitUntil: 'domcontentloaded' }, SLOW));
     await q.waitForFunction(() => window.LT && LT.app && LT.w3d && document.querySelector('#app').children.length, null, SLOW);
-    await q.evaluate(() => LT.w3d.start());
+    await drei.start(q);
     await zeige(q, 'reise', 'wald', true);
     await bereit(q, 'wald');
     await q.evaluate(() => document.querySelectorAll('.overlay').forEach((o) => o.remove()));
@@ -326,8 +350,8 @@ module.exports = async function reise3d(env) {
   }
 
   /* kleines Handy: der Knopf der Karte ist auch bei langem Text ganz zu sehen */
-  {
-    const q = await start({ width: 320, height: 568 });
+  if (gehoert('knopf')) {
+    const q = kleine; // steht noch auf 320×568
     await zeige(q, 'reise', 'wald', true);
     await bereit(q, 'wald');
     await q.evaluate(() => document.querySelectorAll('.overlay').forEach((o) => o.remove()));
@@ -349,19 +373,22 @@ module.exports = async function reise3d(env) {
 
   /* Rückfall: ein Fehler im Thema zeigt die flache Ansicht
      (eigener Kontext: die Warnung in der Konsole ist hier gewollt) */
+  if (gehoert('rueckfall')) {
   const ctx = await env.newContext({});
   const p = await ctx.newPage();
   await p.route('**/reise/themen/wald.js', (r) => r.fulfill({
     contentType: 'text/javascript',
     body: "LT.w3d.register('reiseThema', 'wald', function () { return { bauen() { throw new Error('Probe'); } }; });",
   }));
+  await drei.blind(p);
   await p.goto(env.url('/index.html?test&3d=1'), Object.assign({ waitUntil: 'domcontentloaded' }, SLOW));
   await p.waitForFunction(() => window.LT && LT.app && LT.w3d && document.querySelector('#app').children.length, null, SLOW);
-  await p.evaluate(() => LT.w3d.start());
+  await drei.start(p);
   await p.evaluate(() => LT.reise.show({ chapter: 'wald' }));
   const flach = await p.waitForFunction(() => document.querySelector('.reise-map') && !document.querySelector('.reise-screen.reise3d'), null, SLOW).then(() => true, () => false);
   add('Fehler im Thema → flache Karte', flach, 'keine flache Ansicht');
   await ctx.close();
+  }
   return out;
 };
 
@@ -373,14 +400,26 @@ module.exports = async function reise3d(env) {
  * dort. Der 👆 kommt erst, wenn das Schild zu sehen ist. Ohne 3D (auch: WebGL-Kontext weg) gilt
  * das Kartenraster.
  */
-module.exports.inseln = async function inseln3d(env) {
+const WEGE = 4; // so viele Teile teilen sich die Inseln (nach Zahl der Spiele ausgewogen)
+const INSEL_TEILE = {
+  weg1: ['weg1'], weg2: ['weg2'], weg3: ['weg3'], weg4: ['weg4'],
+  stelle: ['stelle'],
+  wechsel: ['wechsel', 'hand', 'kontext'],
+  rueckfall: ['leer', 'rueckfall', 'ohne3d'],
+};
+module.exports.inseln = (teil) => async function inseln3d(env) {
+  const gehoert = teile(INSEL_TEILE, teil);
+  const wege = [1, 2, 3, 4].filter((n) => gehoert('weg' + n));
   const out = [];
   const add = (name, ok, reason) => out.push(res('3D-Inseln: ' + name, ok, reason));
   const URL = '/index.html?test&3d=1&preview=1';
   const oeffneSeite = async (page, url = URL) => {
+    await drei.blind(page); // die Weltkarte davor sieht niemand an
     await page.goto(env.url(url), Object.assign({ waitUntil: 'domcontentloaded' }, SLOW));
     await page.waitForFunction(() => window.LT && LT.app && LT.w3d && document.querySelector('#app').children.length, null, SLOW);
     await page.evaluate(() => {
+      // zwischen den beiden Tippern wartet die Prüfung auf echte Bilder: die Frist fürs zweite Tippen läuft deshalb in echter Zeit
+      LT.ui.ARM_MS *= window.__tempo || 1;
       // mitschreiben, was Flo sagt
       window.__gesagt = [];
       const say = LT.speech.say;
@@ -419,16 +458,20 @@ module.exports.inseln = async function inseln3d(env) {
     return p;
   };
 
+  if (wege.length || gehoert('stelle') || gehoert('wechsel')) {
   const page = await env.newPage({ viewport: { width: 390, height: 750 } });
   const fehler = [];
   page.on('pageerror', (e) => fehler.push(e.message));
   page.on('console', (m) => { if (m.type() === 'warning' && /3D-Reise|Reise:/.test(m.text())) fehler.push(m.text()); });
   await oeffneSeite(page);
-  await page.evaluate(() => LT.w3d.start());
+  await drei.start(page);
 
+  if (wege.length) {
   const gesehen = new Set(), ohne = [], raster = [], zuViel = [], fehlt = [], falsch = [], zurueck = [], kopf = [], geschenk = [], schief = [];
   const jede = []; // [{ stufe, id }] für das Budget im großen Bild
   let max = [0, 0], spieleZahl = 0;
+  // alle Inseln der drei Lernstufen sammeln und auf die Teile verteilen (die größten zuerst, immer in den leersten Teil)
+  const alle = [];
   for (const stufe of ['vorschule', 'klasse4', 'klasse5']) {
     const inseln = await page.evaluate((stufe) => {
       LT.progress.settings().stage = stufe;
@@ -439,7 +482,16 @@ module.exports.inseln = async function inseln3d(env) {
       const schluessel = id + ':' + spiele.join(',');
       if (gesehen.has(schluessel)) continue;
       gesehen.add(schluessel);
+      alle.push({ stufe, id, spiele });
+    }
+  }
+  const last = Array(WEGE).fill(0);
+  alle.slice().sort((a, b) => b.spiele.length - a.spiele.length).forEach((x) => { const t = last.indexOf(Math.min(...last)); last[t] += x.spiele.length + 2; x.weg = t + 1; });
+  {
+    for (const { stufe, id, spiele } of alle.filter((x) => wege.includes(x.weg))) {
+      await page.evaluate((stufe) => { LT.progress.settings().stage = stufe; }, stufe);
       jede.push({ stufe, id });
+      await drei.sehend(page); // jede Insel wird wirklich gezeichnet: am Anfang und in der Wegmitte
       await zeige(page, id);
       if (!(await bereit(page, id).then(() => true, () => false))) { ohne.push(id); continue; }
       const da = await page.evaluate(() => {
@@ -470,7 +522,8 @@ module.exports.inseln = async function inseln3d(env) {
         if (d.calls > 250 || d.triangles > 350000) zuViel.push(`${id} ${d.calls}/${d.triangles}`);
         await page.evaluate(() => LT.w3d.reise.einfrieren(null));
       }
-      // jede Station: mit den Pfeilen hin, zweimal tippen, zurück
+      // jede Station: mit den Pfeilen hin, zweimal tippen, zurück (dabei geht es um Weg, Schild und Spiel)
+      await drei.sehend(page, false);
       const ids = await page.evaluate(() => LT.w3d.reise.debug().stationen.map((x) => x.key));
       for (let i = 0; i < ids.length; i++) {
         spieleZahl++;
@@ -484,8 +537,9 @@ module.exports.inseln = async function inseln3d(env) {
           continue;
         }
         await bilder(page, 2);
-        // Flos Schild hängt über seinem Gegenstand (kein vom Weg her gemerkter Ausweichplatz)
-        if (await page.evaluate((id) => document.querySelector(`.insel3d-schild[data-game="${id}"]`).classList.contains('insel-versetzt'), ids[i])) schief.push(`${id}/${ids[i]}`);
+        // Flos Schild hängt über seinem Gegenstand (kein vom Weg her gemerkter Ausweichplatz): spätestens, wenn die Kamera ausgerollt ist
+        const drueber = await page.waitForFunction((id) => !document.querySelector(`.insel3d-schild[data-game="${id}"]`).classList.contains('insel-versetzt'), ids[i], { timeout: 3000 }).then(() => true, () => false);
+        if (!drueber) schief.push(`${id}/${ids[i]}`);
         const eins = await tippe(page, ids[i]);
         const scharf = await page.evaluate(() => ({ screen: LT.app.screen, armed: [...document.querySelectorAll('.insel3d-schild .is-armed')].map((k) => k.parentElement.dataset.game).join() }));
         if (!eins || !eins.frei || scharf.screen !== 'area' || scharf.armed !== ids[i]) { falsch.push(`${id}/${ids[i]} 1. Tippen: ${JSON.stringify([eins, scharf])}`); continue; }
@@ -501,7 +555,8 @@ module.exports.inseln = async function inseln3d(env) {
       }
     }
   }
-  add(`jede Insel der drei Lernstufen erscheint in 3D (${gesehen.size})`, !ohne.length && gesehen.size >= 18, 'ohne 3D: ' + ohne.join(', '));
+  const wo = wege.length < WEGE ? `Teil ${wege}: ${jede.map((x) => x.id).join(', ')}` : 'alle';
+  add(`jede Insel der drei Lernstufen erscheint in 3D (${gesehen.size}; ${wo})`, !ohne.length && gesehen.size >= 18 && jede.length > 0, 'ohne 3D: ' + ohne.join(', '));
   add('je Spiel eine Station mit seiner Karte als Schild', !fehlt.length, fehlt.slice(0, 5).join(' | '));
   add('jedes Spiel hat seinen eigenen Gegenstand am Weg', !geschenk.length, geschenk.join(' | '));
   add('kein Kartenraster, keine Kiste, kein Tor, Flo nur in der Szene', !raster.length, raster.slice(0, 3).join(' | '));
@@ -511,6 +566,30 @@ module.exports.inseln = async function inseln3d(env) {
   add('zurück aus dem Spiel: Flo steht an der gespielten Station', !zurueck.length, zurueck.slice(0, 5).join(', '));
   add('Flos Schild steht über seinem Gegenstand', !schief.length, schief.slice(0, 8).join(', '));
 
+  /* Budget im großen Querformat: dort ist am meisten im Bild */
+  await page.setViewportSize({ width: 1180, height: 820 });
+  let gross = { calls: 0, triangles: 0, wo: '' };
+  const teuer = [];
+  for (const { stufe, id } of jede.filter((x) => !ohne.includes(x.id))) {
+    await page.evaluate((stufe) => { LT.progress.settings().stage = stufe; }, stufe);
+    await zeige(page, id);
+    await bereit(page, id);
+    for (const sicht of [5.5, 17, 34, 52]) {
+      await page.evaluate((sicht) => LT.w3d.reise.einfrieren({ t: 6, qualitaet: 'high', sicht }), sicht);
+      await bilder(page, 1);
+      const d = await page.evaluate(() => LT.w3d.reise.debug());
+      if (d.calls > gross.calls) gross = { calls: d.calls, triangles: Math.max(gross.triangles, d.triangles), wo: id };
+      gross.triangles = Math.max(gross.triangles, d.triangles);
+      if (d.calls > 250 || d.triangles > 350000) teuer.push(`${id}@${sicht} ${d.calls}/${d.triangles}`);
+      await page.evaluate(() => LT.w3d.reise.einfrieren(null));
+    }
+  }
+  add(`Budget 1180×820 (höchstens ${gross.calls} von 250 Draw-Calls [${gross.wo}], ${gross.triangles} von 350000 Dreiecken)`, !teuer.length, teuer.join(', '));
+  add('keine Fehler', !fehler.length, fehler.slice(0, 4).join(' | '));
+  await page.setViewportSize({ width: 390, height: 750 });
+  }
+
+  if (gehoert('stelle')) {
   /* Zweimal auf dieselbe Stelle: das angetippte Schild läuft nicht davon, auch wenn Flo losgeht */
   const davon = [];
   let doppelt = 0;
@@ -539,6 +618,10 @@ module.exports.inseln = async function inseln3d(env) {
   }
   add(`zweimal auf dieselbe Stelle startet das Spiel (${doppelt} Schilder abseits von Flo)`, !davon.length && doppelt >= 6, davon.join(', '));
 
+  add('keine Fehler', !fehler.length, fehler.slice(0, 4).join(' | '));
+  }
+
+  if (gehoert('wechsel')) {
   /* Flos Station ist golden gerahmt, das kleine Schild (nur Symbol) rund */
   await zeige(page, 'zahlen');
   await bereit(page, 'zahlen');
@@ -588,33 +671,16 @@ module.exports.inseln = async function inseln3d(env) {
   const kino = await page.evaluate(() => ({ insel3d: !!document.querySelector('.insel3d'), filme: document.querySelectorAll('.area-screen .kino-ticket').length, hero: !!document.querySelector('.area-hero') }));
   add('Kino-Insel bleibt, wie sie ist', !kino.insel3d && kino.filme > 0 && kino.hero, JSON.stringify(kino));
 
-  /* Budget im großen Querformat: dort ist am meisten im Bild */
-  await page.setViewportSize({ width: 1180, height: 820 });
-  let gross = { calls: 0, triangles: 0, wo: '' };
-  const teuer = [];
-  for (const { stufe, id } of jede) {
-    await page.evaluate((stufe) => { LT.progress.settings().stage = stufe; }, stufe);
-    await zeige(page, id);
-    await bereit(page, id);
-    for (const sicht of [5.5, 17, 34, 52]) {
-      await page.evaluate((sicht) => LT.w3d.reise.einfrieren({ t: 6, qualitaet: 'high', sicht }), sicht);
-      await bilder(page, 1);
-      const d = await page.evaluate(() => LT.w3d.reise.debug());
-      if (d.calls > gross.calls) gross = { calls: d.calls, triangles: Math.max(gross.triangles, d.triangles), wo: id };
-      gross.triangles = Math.max(gross.triangles, d.triangles);
-      if (d.calls > 250 || d.triangles > 350000) teuer.push(`${id}@${sicht} ${d.calls}/${d.triangles}`);
-      await page.evaluate(() => LT.w3d.reise.einfrieren(null));
-    }
   }
-  add(`Budget 1180×820 (höchstens ${gross.calls} von 250 Draw-Calls [${gross.wo}], ${gross.triangles} von 350000 Dreiecken)`, !teuer.length, teuer.join(', '));
   await page.close();
+  }
 
   /* 👆 auf das neue Spiel: erst, wenn Flo dort ist und das Schild zu sehen (echtes Freischalten) */
-  {
+  if (gehoert('hand')) {
     const ctx = await env.newContext({ viewport: { width: 390, height: 750 } });
     const p = await ctx.newPage();
     await oeffneSeite(p, URL + '&unlock=real');
-    await p.evaluate(() => LT.w3d.start());
+    await drei.start(p);
     const neu = await p.evaluate(() => {
       LT.config.test = false; // Flo läuft wirklich
       LT.unlock.ensure();
@@ -644,11 +710,11 @@ module.exports.inseln = async function inseln3d(env) {
   }
 
   /* WebGL-Kontext geht auf der offenen Insel verloren und kommt nicht wieder → Karten */
-  {
+  if (gehoert('kontext')) {
     const ctx = await env.newContext({ viewport: { width: 390, height: 750 } });
     const p = await ctx.newPage();
     await oeffneSeite(p);
-    await p.evaluate(() => LT.w3d.start());
+    await drei.start(p);
     await zeige(p, 'zahlen');
     await bereit(p, 'zahlen');
     await p.evaluate(() => LT.w3d.renderer.getContext().getExtension('WEBGL_lose_context').loseContext());
@@ -664,11 +730,12 @@ module.exports.inseln = async function inseln3d(env) {
   const rasterDa = (p) => p.waitForSelector('.area-screen:not(.insel3d) .grid > .game-card', SLOW).then(() => true, () => false);
   /* Die Szene kommt nicht auf die Leinwand (so auf dem iPhone mit Leuchtschein): statt blauer
      Fläche mit Schildern die Karten bzw. die flache Reise-Karte */
-  {
+  if (gehoert('leer')) {
     const ctx = await env.newContext({ viewport: { width: 390, height: 750 } });
     const p = await ctx.newPage();
     await oeffneSeite(p);
-    await p.evaluate(() => LT.w3d.start());
+    await drei.start(p);
+    await drei.sehend(p);
     await p.evaluate(() => {
       const r = LT.w3d.renderer, echt = r.render.bind(r);
       r.render = (szene, kamera) => {
@@ -700,7 +767,7 @@ module.exports.inseln = async function inseln3d(env) {
     };
   });
   const flach = (r) => r.n === r.soll && r.n > 0 && !r.reste && r.maskottchen && r.hallo === 1 && r.sichtbar;
-  for (const [name, datei, stoeren] of [
+  if (gehoert('rueckfall')) for (const [name, datei, stoeren] of [
     ['Fehler im Thema', 'hof', null],
     ['hängendes Laden', null, () => { LT.w3d.reise.ladeGrenze = 700; LT.w3d.ready = new Promise(() => {}); }],
     ['3D-Welt in den Einstellungen aus', null, () => { LT.progress.settings().graphics = 'off'; LT.w3d.enabled = false; }],
@@ -714,7 +781,7 @@ module.exports.inseln = async function inseln3d(env) {
       }));
     }
     await oeffneSeite(p);
-    await p.evaluate(() => LT.w3d.start());
+    await drei.start(p);
     if (stoeren) await p.evaluate(stoeren);
     await zeige(p, 'zahlen');
     const da = await rasterDa(p);
@@ -722,7 +789,7 @@ module.exports.inseln = async function inseln3d(env) {
     add(name + ' → Kartenraster wie bisher', da && flach(r), JSON.stringify(r));
     await ctx.close();
   }
-  {
+  if (gehoert('ohne3d')) {
     const ctx = await env.newContext({ viewport: { width: 390, height: 750 } });
     const p = await ctx.newPage();
     await oeffneSeite(p, '/index.html?test&preview=1');

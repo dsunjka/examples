@@ -1,6 +1,6 @@
 /* ==========================================================================
    Klasse 4 – Bruch-Bäckerei (js/games/klasse4/brueche-svg.js, brueche-tasks.js, bruch-baeckerei.js, css/k4-brueche.css, js/world3d/islands/baeckerei.js).
-   Teil der Suite „klasse4“ (Jobs „brueche-logik“, „brueche-spielen“, „brueche-welt“, „brueche-layout0“ … „brueche-layout6“):
+   Teil der Suite „klasse4“ (Jobs „brueche-logik“, „brueche-spielen“, „brueche-layout“, 3D gemeinsam in „mathe4-welt“):
    node tests/smoke.js --suite=klasse4 --job=brueche-logik
 
    - Quelltext: kein :hover, keine endlose Animation im Stylesheet, keine Modellnamen, keine Umschreibungen (ue/oe/ae), kein Lookbehind, kein BigInt-Literal,
@@ -19,12 +19,14 @@ const fs = require('fs');
 const path = require('path');
 const { res, kid, open } = require('./profiles-lib');
 const props = require('../lib/brueche-props');
+const { seiten, lauer, runde, beruhigung, layout, insel3d } = require('../lib/k4-hilfe');
 
 const ROOT = path.resolve(__dirname, '..', '..');
 const SETTINGS_K4 = { stage: 'klasse4', speechMode: 'tap', showText: true, dailyLimit: 45, breakMinutes: 30, demoFirst: false, wordIntro: false, previewTap: false };
 const k4kid = (extra = {}) => kid(5, Object.assign({ name: 'Lea', settings: SETTINGS_K4 }, extra));
 const VIEWS = [['375×667', { width: 375, height: 667 }], ['390×844', { width: 390, height: 844 }], ['844×390', { width: 844, height: 390 }], ['844×340', { width: 844, height: 340 }],
   ['667×320', { width: 667, height: 320 }], ['768×1024', { width: 768, height: 1024 }], ['1024×768', { width: 1024, height: 768 }]];
+const QUER = { width: 1180, height: 820 }; // Standardgröße von smoke.js
 const IDS = ['brsehen', 'brfaerben', 'brvergl', 'brmenge', 'brganz', 'brstrahl'];
 
 /** Läuft im Browser: erzwingt Aufgaben einer Art (und Stufe); wählt unter mehreren die mit dem größten Inhalt (ungünstigster Fall fürs Layout). */
@@ -44,16 +46,18 @@ function FORCE(f) {
       if (f.two && !(t.a.length === 2 && Number(t.a[0]) > 0)) continue;
       const sc = JSON.stringify([t.q, t.opts, t.items, t.cmp, t.note, t.pics, t.line]).length;
       if (sc > score) { best = t; score = sc; }
+      if (f.erste) break; // beim Durchspielen genügt die erste passende Aufgabe, die Suche nach der längsten ist nur fürs Layout wichtig
     }
     window.__zt = best || g(f.skill, f.lv);
     return window.__zt;
   };
 }
 
-/** Teile (damit die Läufe parallel laufen): 'logik', 'spielen', 'welt' (3D), 'layout0' … 'layout6' (je eine Größe). */
+/** Teile (damit die Läufe parallel laufen): 'logik', 'spielen', 'welt' (3D), 'layout' (jede Station einmal spielen, alle sieben Größen messen). */
 module.exports = (part) => async function brueche(env) {
   const out = [];
   const only = (name) => part === name;
+  const seite = seiten((viewport) => open(env, { picked: true, local: { profile: k4kid() }, query: '&unlock=real', viewport })); // eine Seite für alle Abschnitte des Jobs
   const add = (name, ok, reason) => out.push(res('Bruch-Bäckerei: ' + name, ok, reason));
   const guard = async (n, fn) => { try { await fn(); } catch (e) { add('Abschnitt ' + n + ' abgebrochen', false, String((e && e.message) || e).split('\n').slice(0, 3).join(' ')); } };
 
@@ -86,7 +90,7 @@ module.exports = (part) => async function brueche(env) {
 
   /* ======================= Anmeldung und Eigenschaftstests ======================= */
   if (only('logik')) await guard('Logik', async () => {
-    const page = await open(env, { picked: true, local: { profile: k4kid() }, query: '&unlock=real' });
+    const page = await seite.hol(QUER);
     const R = await page.evaluate(() => {
       const g = LT.games['bruch-baeckerei'], K = LT.k4, B = K.br, o = {};
       o.def = g ? { area: g.area, grade: g.grade, stages: g.stages, adaptive: g.adaptive, kind: g.kind || 'lern', levels: g.levels, rounds: g.rounds, noDemo: g.noDemo, skillKeys: g.skillKeys, parent: g.parent && [g.parent.skill, g.parent.goal, g.parent.tip, (g.parent.levels || []).length, (g.parent.levels || []).every((s) => s.length > 60)], title: g.title } : null;
@@ -120,12 +124,11 @@ module.exports = (part) => async function brueche(env) {
     add(`Unabhängiger Löser: ${P.extra.hand} von Hand gerechnete Aufgaben (Namen, Zähler und Nenner, Färben, Vergleichen, Ordnen, ½ l = 500 ml, ¾ von 20, Rest, das Ganze, Ganze und Teile, Bruchstrahl) stimmen`, P.hand.length === 0, P.hand.slice(0, 5).join(' | '));
     add(`Unabhängiger Löser rät nie: ${P.extra.rej} unsinnige oder zweideutige Aufgaben (falsche Einheit, geht nicht auf, zwei gleichwertige Antworten, Bild zeigt einen anderen Bruch, ungleiche Teile, Teilstrich fehlt …) werden abgelehnt`, P.rejected.length === 0, P.rejected.slice(0, 5).join(' | '));
     add(`Bruchnamen (Hälfte … Zehntel) und Sprechweise (${P.extra.say} von Hand: ein halb, drei Viertel, fünf Achtel …) stimmen`, P.facts.length === 0, P.facts.join(' | '));
-    await page.context().close();
   });
 
   /* [Vorlesetext] Fragezeichen am Satzende bleibt; nur das Antwortfeld wird zu „wie viel/wie viele“; Einheiten als Wörter; Zeitbrüche als Zeitwörter */
   if (only('logik')) await guard('Vorlesetext', async () => {
-    const page = await open(env, { picked: true, local: { profile: k4kid() }, query: '&unlock=real' });
+    const page = await seite.hol(QUER);
     const V = [
       ['Wie viele Hälften sind 1 Ganzes? Antwort: ? Hälften', 'Wie viele Hälften sind 1 Ganzes? Antwort: wie viele Hälften'],
       ['Welcher Bruchteil der Pizza ist gefärbt?', 'Welcher Bruchteil der Pizza ist gefärbt?'],
@@ -148,13 +151,12 @@ module.exports = (part) => async function brueche(env) {
       if (/\d\s?(kg|km|ml|cm|min)\b/.test(sp) || /wie viele? (kg|km|ml|cm|min|ct|€|l|m|g)\b/.test(sp)) bad.push(`Einheitenkürzel nicht ausgesprochen: ${sp}`);
     });
     add('Vorlesetext der Bruch-Bäckerei: Fragezeichen am Satzende bleibt, das Antwortfeld heißt „wie viel/wie viele“, Einheiten als Wörter, „eine halbe Stunde“, „eine Viertelstunde“, „eine Dreiviertelstunde“ (' + V.length + ' Beispiele, ' + all.length + ' erzeugte Fragen)', bad.length === 0, bad.slice(0, 5).join(' | '));
-    await page.context().close();
   });
 
   /* [Startstufe Lehrplan] Ein neues Kind beginnt jede Fertigkeit der Bruch-Bäckerei auf Stufe 2 (noch Hälfte, Viertel, Dreiviertel), auch mit 9 bis 12 Jahren;
      [Strahl-Nenner] gleichwertige Brüche am Strahl (anderer Nenner als die Teilstriche) nur mit Nennern 2, 4 und 8. */
   if (only('logik')) await guard('Startstufe und Strahl', async () => {
-    const page = await open(env, { picked: true, local: { profile: k4kid() }, query: '&unlock=real' });
+    const page = await seite.hol(QUER);
     const R = await page.evaluate(() => {
       const K = LT.k4, B = K.br, o = { start: [], dens: {}, n: 0, ages: [] };
       B.ids.forEach((id) => o.start.push([id, K.level(id)]));
@@ -189,7 +191,6 @@ module.exports = (part) => async function brueche(env) {
     if (R.n < 20) bad.push('zu wenige gleichwertige Strahl-Aufgaben geprüft: ' + R.n);
     Object.keys(R.dens).forEach((d) => { if (!['2', '4', '8'].includes(d)) bad.push(`Strahl-Aufgabe mit Nenner ${d} (${R.dens[d]}x)`); });
     add(`Startstufe der Bruch-Bäckerei: alle ${R.start.length} Fertigkeiten beginnen auf Stufe 2 (Lehrplan: Hälfte, Viertel, Dreiviertel); gleichwertige Brüche am Strahl nur mit Nennern 2, 4, 8 (${R.n} Aufgaben geprüft)`, bad.length === 0, bad.join(' | '));
-    await page.context().close();
   });
 
   /* ======================= Spielen durch Antippen ======================= */
@@ -247,24 +248,23 @@ module.exports = (part) => async function brueche(env) {
     ['brstrahl', 'lies', 2, {}], ['brstrahl', 'setze', 3, {}], ['brstrahl', 'setze', 8, {}]];
   /* [Beruhigungszeit] Nach dem Aufbau einer Aufgabe nimmt der Eingabebereich kurz keine Berührung an (Doppeltippen auf die Vorgängerantwort), danach schon */
   if (only('spielen')) await guard('Beruhigungszeit', async () => {
-    const page = await open(env, { picked: true, local: { profile: k4kid() }, query: '&unlock=real', viewport: { width: 1024, height: 768 } });
-    await START(page, { skill: 'brsehen', kind: 'name', lv: 2, pool: 60 });
+    const page = await seite.hol({ width: 1024, height: 768 });
+    await page.evaluate(`(${FORCE})(${JSON.stringify({ skill: 'brsehen', kind: 'name', lv: 2, pool: 60 })})`);
+    await page.evaluate(() => { LT.ui.gateReset(); LT.app.screen = null; LT.test.start('bruch-baeckerei'); });
+    await page.waitForSelector('.k4-skill');
+    const [st0, st1] = await beruhigung(page, 'brsehen', '.bb-in');
     const bad = [];
-    const st0 = await page.evaluate(() => { const n = document.querySelector('.bb-in'); return n && { cls: n.classList.contains('k4-settling'), pe: getComputedStyle(n).pointerEvents }; });
     if (!st0 || !st0.cls || st0.pe !== 'none') bad.push('Eingabebereich nimmt direkt nach dem Aufbau noch Berührungen an: ' + JSON.stringify(st0));
-    await page.waitForTimeout(900);
-    const st1 = await page.evaluate(() => { const n = document.querySelector('.bb-in'); return n && { cls: n.classList.contains('k4-settling'), pe: getComputedStyle(n).pointerEvents }; });
     if (!st1 || st1.cls || st1.pe === 'none') bad.push('Eingabebereich bleibt nach der Beruhigungszeit gesperrt: ' + JSON.stringify(st1));
     add('Beruhigungszeit: direkt nach dem Aufbau einer Aufgabe nimmt der Eingabebereich keine Berührung an (Doppeltippen), nach 0,7 s schon', bad.length === 0, bad.join(' | '));
-    await page.context().close();
   });
 
   if (only('spielen')) await guard('Spielen', async () => {
     const bad = [], seen = {};
     for (const [skill, kind, lv, extra] of KINDS) {
-      const page = await open(env, { picked: true, local: { profile: k4kid() }, query: '&unlock=real', viewport: { width: 1024, height: 768 } });
+      const page = await seite.hol({ width: 1024, height: 768 });
       try {
-        await START(page, Object.assign({ skill, kind, lv, pool: 500 }, extra));
+        await START(page, Object.assign({ skill, kind, lv, pool: 500, erste: true }, extra));
         const t1 = await page.evaluate(() => ({ ui: window.__zt.ui, k: window.__zt.k }));
         seen[skill + '/' + kind] = t1.ui;
         if (t1.k !== kind) bad.push(skill + kind + ' erzwungene Art ' + t1.k);
@@ -294,7 +294,6 @@ module.exports = (part) => async function brueche(env) {
         const r2 = await page.evaluate((s) => { const x = LT.progress.profile.k4.skills[s]; return { n: x.n, ok: x.ok, rep: (x.rep || []).length, due: !!x.due, streak: x.streak }; }, skill);
         if (r2.n !== 2 || r2.ok !== 1 || r2.rep !== 1 || !r2.due || r2.streak !== -1) bad.push(skill + kind + ' Fehler gemerkt: ' + JSON.stringify(r2));
       } catch (e) { bad.push(skill + kind + ' abgebrochen: ' + String(e.message).split('\n')[0]); }
-      await page.context().close();
     }
     const uis = Array.from(new Set(Object.values(seen)));
     add('Durchspielen je Art (' + KINDS.length + ' Durchläufe, 25 Arten, in allen Eingabeformen ' + uis.sort().join(', ') + '): richtig zählt auf Anhieb; falsch → Tipp ohne „Weiter“; nochmal falsch → Lösung (im Text, Brüche gestapelt) + „Weiter“; Fehler ist je Fertigkeit gezählt und für morgen vorgemerkt',
@@ -304,7 +303,7 @@ module.exports = (part) => async function brueche(env) {
   /* ---- Teile färben: Antippen, gesperrte Teile, Fertig-Taste ---- */
   if (only('spielen')) await guard('Färben', async () => {
     const bad = [];
-    const page = await open(env, { picked: true, local: { profile: k4kid() }, query: '&unlock=real', viewport: { width: 1024, height: 768 } });
+    const page = await seite.hol({ width: 1024, height: 768 });
     await START(page, { skill: 'brfaerben', kind: 'faerb', lv: 8, pool: 800, lock: 1 });
     const r = await page.evaluate(async () => {
       const t = window.__zt, lock = t.pics[0].lock, o = {};
@@ -327,16 +326,16 @@ module.exports = (part) => async function brueche(env) {
     if (!r.on1 || !r.doneOn) bad.push('Teil antippen färbt nicht / Fertig bleibt aus');
     if (!r.off || !r.doneOff2) bad.push('Teil nochmal antippen nimmt die Farbe nicht weg');
     // zu wenig und zu viel gefärbt gelten nicht (siehe auch Durchspielen), das richtige Ergebnis zählt, egal welche freien Teile
+    const ok1 = await lauer(page, '.k4-fb.is-ok');
     await ANSWER(page, true);
-    await page.waitForSelector('.k4-fb.is-ok', { timeout: 5000 }).catch(() => bad.push('richtige Anzahl wird nicht gewertet'));
+    await ok1(5000).catch(() => bad.push('richtige Anzahl wird nicht gewertet'));
     add('Teile färben: gesperrte Teile bleiben gefärbt, „Fertig“ erst mit eigenem Teil, nochmaliges Antippen nimmt die Farbe weg, die richtige Anzahl zählt', bad.length === 0, bad.slice(0, 4).join(' | ') + JSON.stringify(r));
-    await page.context().close();
   });
 
   /* ---- Bruchstrahl: echtes Tippen, Einrasten, Ziehen, Wischen, Pfeiltasten ---- */
   if (only('spielen')) await guard('Bruchstrahl', async () => {
     const bad = [];
-    const page = await open(env, { picked: true, local: { profile: k4kid() }, query: '&unlock=real', viewport: { width: 1024, height: 768 } });
+    const page = await seite.hol({ width: 1024, height: 768 });
     await START(page, { skill: 'brstrahl', kind: 'setze', lv: 3, pool: 300 });
     const geo = await page.evaluate(() => {
       const t = window.__zt, box = document.querySelector('.bb-linebox.is-pos'), svg = box.querySelector('svg'), r = svg.getBoundingClientRect();
@@ -383,21 +382,19 @@ module.exports = (part) => async function brueche(env) {
     const sol = await page.evaluate(() => ({ cls: document.querySelector('.bf-mark').getAttribute('class'), v: document.querySelector('.bb-linebox.is-pos').getAttribute('aria-valuenow') }));
     if (!/is-solution/.test(sol.cls) || sol.v !== String(k)) bad.push('Lösung zeigt nicht den richtigen Strich: ' + JSON.stringify(sol));
     // (8) senkrechtes Wischen setzt keine Marke (gehört dem Scrollen)
-    const p2 = await open(env, { picked: true, local: { profile: k4kid() }, query: '&unlock=real', viewport: { width: 390, height: 844 } });
+    const p2 = await seite.hol({ width: 390, height: 844 });
     await START(p2, { skill: 'brstrahl', kind: 'setze', lv: 3, pool: 300 });
     const g2 = await p2.evaluate(() => { const r = document.querySelector('.bb-linebox.is-pos svg').getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2, touch: getComputedStyle(document.querySelector('.bb-linebox.is-pos')).touchAction }; });
     if (!/pan-y/.test(g2.touch)) bad.push('touch-action ist ' + g2.touch + ' (pan-y erwartet: senkrechtes Wischen scrollt)');
     await p2.evaluate(([x, y]) => { const b = document.querySelector('.bb-linebox.is-pos'); const ev = (type, dy) => b.dispatchEvent(new PointerEvent(type, { bubbles: true, pointerId: 7, clientX: x, clientY: y + dy, button: 0, isPrimary: true })); ev('pointerdown', 0); ev('pointermove', 14); ev('pointerup', 28); }, [g2.x, g2.y]);
     if ((await p2.evaluate(() => document.querySelector('.bb-linebox.is-pos').getAttribute('aria-valuenow'))) !== null) bad.push('senkrechtes Wischen hat eine Marke gesetzt');
-    await p2.context().close();
     add('Bruchstrahl (echtes Tippen mit der Maus): Teilstrich treffen, zwischen zwei Strichen auf den nächsten einrasten, Ziehen, ◀ ▶ mit Anschlag, Pfeiltasten, „Hier!“ erst mit Marke, nach Tipp ist die Marke weg, Lösung zeigt den richtigen Strich, senkrechtes Wischen setzt nichts (touch-action: pan-y)', bad.length === 0, bad.slice(0, 5).join(' | '));
-    await page.context().close();
   });
 
   /* ---- Brüche gestapelt und Vergleichen mit Bildern nebeneinander ---- */
   if (only('spielen')) await guard('Darstellung', async () => {
     const bad = [];
-    const page = await open(env, { picked: true, local: { profile: k4kid() }, query: '&unlock=real', viewport: { width: 1024, height: 768 } });
+    const page = await seite.hol({ width: 1024, height: 768 });
     await START(page, { skill: 'brvergl', kind: 'cg', lv: 6, pool: 300 });
     const r = await page.evaluate(() => {
       const t = window.__zt, terms = [...document.querySelectorAll('.bb-term')];
@@ -409,12 +406,11 @@ module.exports = (part) => async function brueche(env) {
     if (r.pics !== 2 || r.cols !== 2) bad.push('zwei Bilder nebeneinander fehlen: ' + JSON.stringify(r));
     if (/\{|\}/.test(r.q)) bad.push('Klammern im Fragetext');
     add('Darstellung: Brüche gestapelt (Zähler, Bruchstrich, Nenner; für Vorleser als Wort beschriftet), beim Vergleichen je Bruch sein Bild, keine rohen Klammern', bad.length === 0, bad.join(' | ') + JSON.stringify(r));
-    await page.context().close();
   });
 
   if (only('spielen')) await guard('Zahlenblock', async () => {
     const bad = [];
-    const page = await open(env, { picked: true, local: { profile: k4kid() }, query: '&unlock=real', viewport: { width: 1024, height: 768 } });
+    const page = await seite.hol({ width: 1024, height: 768 });
     await START(page, { skill: 'brganz', kind: 'gmix', lv: 6, pool: 600, two: 1 });
     const t = await page.evaluate(() => window.__zt);
     const note = await page.evaluate(() => (document.querySelector('.bb-note') || {}).textContent || '');
@@ -425,11 +421,10 @@ module.exports = (part) => async function brueche(env) {
     if (nn) await typeIn([String(Number(t.a[0]) - 1), String(Number(t.a[1]) + Number(nn[1]))]); // 1 Ganzes weniger, dafür n Teile mehr: nicht normiert
     await page.waitForSelector('.k4-fb.is-tip', { timeout: 5000 }).catch(() => bad.push('nicht normierte Eingabe wird nicht als falsch gewertet: ' + t.q + ' ' + JSON.stringify(t.a)));
     add('Zahlenblock: bei zwei Feldern (Ganze und Teile) steht der Hinweis zur Normalform da, eine nicht normierte Eingabe gilt nicht; keine Komma-Taste', bad.length === 0, bad.slice(0, 4).join(' | '));
-    await page.context().close();
   });
 
   if (only('spielen')) await guard('Wiederholung', async () => {
-    const page = await open(env, { picked: true, local: { profile: k4kid() }, query: '&unlock=real', viewport: { width: 1024, height: 768 } });
+    const page = await seite.hol({ width: 1024, height: 768 });
     await page.evaluate(() => {
       const B = LT.k4.br, t = B.gen('brvergl', 3);
       const sk = LT.progress.profile.k4.skills;
@@ -443,11 +438,10 @@ module.exports = (part) => async function brueche(env) {
     const r = await page.evaluate(() => ({ review: !!document.querySelector('.k4-chip-review'), q: document.querySelector('.bb-q').textContent + ' ' + ((document.querySelector('.bb-ans') || {}).textContent || ''), want: window.__rt.q.replace(/\{(\d+)\/(\d+)\}/g, '$1$2'), cmp: window.__rt.cmp, terms: [...document.querySelectorAll('.bb-term')].map((x) => x.textContent), items: window.__rt.items }));
     const sameTerms = r.cmp ? r.cmp.map((c) => c.replace(/\{(\d+)\/(\d+)\}/g, '$1$2')).join() === r.terms.join() : true;
     add('Wiederholung von gestern: die vorgemerkte Fehlaufgabe kommt zuerst wieder (mit Hinweis „Wiederholung von gestern“, Frage und Brüche unverändert)', r.review && r.q.replace(/\s+/g, ' ').trim() === r.want.replace(/\s+/g, ' ').trim() && sameTerms, JSON.stringify(r));
-    await page.context().close();
   });
 
   if (only('spielen')) await guard('Runde', async () => {
-    const page = await open(env, { picked: true, local: { profile: k4kid() }, query: '&unlock=real', viewport: { width: 1024, height: 768 } });
+    const page = await seite.hol({ width: 1024, height: 768 });
     await page.evaluate(() => { LT.ui.gateReset(); LT.app.screen = null; LT.test.start('bruch-baeckerei'); });
     await page.waitForSelector('.k4-mix');
     const pick = await page.evaluate(() => ({ skills: document.querySelectorAll('.k4-skill').length, mix: !!document.querySelector('.k4-mix'), small: Math.min(...[...document.querySelectorAll('.k4-skill, .k4-mix')].map((b) => b.getBoundingClientRect().height)),
@@ -456,26 +450,21 @@ module.exports = (part) => async function brueche(env) {
     await page.click('.k4-mix');
     await page.waitForSelector('.bb-q');
     const pos = []; let maxFull = 0; const seenUi = new Set();
-    for (let i = 0; i < 80; i++) {
-      const s = await page.evaluate(() => ({ st: LT.test.state(), leg: (document.querySelector('.bb-leg') || {}).textContent || '', full: document.querySelectorAll('.bb-tray.is-full').length, trays: document.querySelectorAll('.bb-tray').length, ui: (document.querySelector('.bb-wrap') || { className: '' }).className.match(/is-(choice|pad|cmp|sort|paint|mark)/) }));
-      if (s.st.ended) break;
+    for (const s of await runde(page, `() => ({ leg: (document.querySelector('.bb-leg') || {}).textContent || '', full: document.querySelectorAll('.bb-tray.is-full').length, trays: document.querySelectorAll('.bb-tray').length, ui: (document.querySelector('.bb-wrap') || { className: '' }).className.match(/is-(choice|pad|cmp|sort|paint|mark)/) })`, { schritte: 80 })) {
       if (s.ui) seenUi.add(s.ui[1]);
       if (s.leg) pos.push(s.leg);
       maxFull = Math.max(maxFull, s.full);
       if (s.trays !== 8 && s.leg) pos.push('BLECHE ' + s.trays);
-      if (s.st.hasSolver) await page.evaluate(() => LT.test.solve());
-      await page.waitForTimeout(150);
     }
     const end = await page.evaluate(() => ({ ended: LT.test.state().ended, rec: LT.progress.game('bruch-baeckerei'), items: Object.keys((LT.progress.profile.items || {})['bruch-baeckerei'] || {}), skills: Object.keys(LT.progress.profile.k4.skills) }));
     const legs = Array.from(new Set(pos));
     add('Runde „Gemischt“ mit dem Test-Löser: endet nach 8 Aufgaben, die Backstube zählt die Bleche (1 bis 8 von 8, immer 8 Bleche, Bleche füllen sich), Lerninhalte sind Fertigkeiten (kein Eintrag je Aufgabe), Fertigkeiten bekommen Stand',
       end.ended && end.rec.rounds === 1 && legs.length >= 6 && !legs.some((l) => /BLECHE/.test(l)) && maxFull >= 6 && end.items.length >= 1 && end.items.every((k) => IDS.includes(k)) && end.skills.every((k) => IDS.includes(k)), JSON.stringify([legs, maxFull, end, Array.from(seenUi)]));
-    await page.context().close();
   });
 
   /* ---- jede Fertigkeit und Stufe mit dem Test-Löser (zeigt: die Oberfläche kann jede erzeugte Aufgabe lösen) ---- */
   if (only('spielen')) await guard('Alle Stufen', async () => {
-    const page = await open(env, { picked: true, local: { profile: k4kid() }, query: '&unlock=real', viewport: { width: 1024, height: 768 } });
+    const page = await seite.hol({ width: 1024, height: 768 });
     const bad = [];
     for (const skill of IDS) {
       for (const lv of [1, 4, 8]) {
@@ -492,11 +481,10 @@ module.exports = (part) => async function brueche(env) {
       }
     }
     add('Test-Löser der Oberfläche löst je Fertigkeit auf den Stufen 1, 4 und 8 jeweils drei Aufgaben hintereinander ohne Fehler', bad.length === 0, bad.slice(0, 4).join(' | '));
-    await page.context().close();
   });
 
   if (only('spielen')) await guard('Zeitlimit', async () => {
-    const p2 = await open(env, { picked: true, query: '&unlock=real', local: { profile: k4kid({ daily: {} }) } });
+    const p2 = await seite.hol(QUER);
     await p2.evaluate(() => { LT.app.graceSeconds = 1; LT.app.screen = null; LT.app.startGame('bruch-baeckerei', { from: 'area' }); });
     await p2.waitForSelector('.k4-mix');
     await p2.click('.k4-mix');
@@ -505,38 +493,20 @@ module.exports = (part) => async function brueche(env) {
     await p2.waitForTimeout(3200);
     const t = await p2.evaluate(() => ({ q: !!document.querySelector('.bb-q'), limit: !!document.querySelector('.limit-screen'), screen: LT.app.screen }));
     add('Zeitlimit: das Aufgabenspiel wird mitten in der Runde nicht abgebrochen (das Tor greift am Rundenende, wie im Dojo)', t.q && !t.limit && t.screen === 'game', JSON.stringify(t));
-    await p2.context().close();
-    const page = await open(env, { picked: true, query: '&unlock=real', local: { profile: k4kid({ daily: {} }) } });
+    const page = await seite.hol(QUER);
     await page.evaluate(() => { LT.ui.gateReset(); LT.app.screen = null; LT.app.startGame('bruch-baeckerei', { from: 'area' }); });
     await page.waitForSelector('.k4-mix');
-    for (let i = 0; i < 100; i++) {
-      const st = await page.evaluate(() => LT.test.state());
-      if (st.ended) break;
-      if (st.hasSolver) await page.evaluate(() => LT.test.solve());
-      await page.waitForTimeout(120);
-    }
+    await runde(page, undefined, { schritte: 100, pause: 120 });
     await page.evaluate(() => { LT.progress.profile.daily[LT.util.today()] = 46 * 60; LT.progress.save(true); });
     await page.click('.round-again');
     await page.waitForSelector('.limit-screen', { timeout: 5000 }).catch(() => {});
     const lim = await page.evaluate(() => ({ limit: !!document.querySelector('.limit-screen'), game: LT.engine.current && LT.engine.current.id, screen: LT.app.screen }));
     add('Zeitlimit: „Nochmal“ nach Ende der Zeit führt zum Limit-Bildschirm (keine neue Runde)', lim.limit && !lim.game && lim.screen === 'limit', JSON.stringify(lim));
-    await page.context().close();
   });
 
   /* ======================= 3D: Backstube auf der Insel ======================= */
   if (only('welt')) await guard('Insel 3D', async () => {
-    const page = await open(env, { picked: true, local: { profile: k4kid() }, query: '&unlock=real&3d=1', viewport: { width: 1024, height: 768 } });
-    const errs = [];
-    page.on('pageerror', (e) => errs.push(e.message));
-    page.on('console', (m) => { if (m.type() === 'error') errs.push(m.text()); });
-    const SLOW = { timeout: 90000 };
-    await page.waitForFunction(() => window.LT && LT.w3d, null, SLOW);
-    const started = await page.evaluate(() => LT.w3d.start());
-    await page.waitForFunction(() => LT.w3d.stats.frames >= 2, null, SLOW).catch(() => {});
-    await page.evaluate(() => { LT.app.screen = null; LT.app.showArea('mathe4'); });
-    await page.waitForSelector('.game-card');
-    const f0 = await page.evaluate(() => LT.w3d.stats.frames);
-    await page.waitForFunction((f) => LT.w3d.stats.frames > f + 1, f0, SLOW).catch(() => {});
+    const { page, errs, started, f0 } = await insel3d(env, () => open(env, { picked: true, local: { profile: k4kid() }, query: '&unlock=real&3d=1', viewport: { width: 1024, height: 768 } }), 'mathe4');
     const R = await page.evaluate(() => {
       const isl = LT.w3d.islands.mathe4, names = [], pos = {};
       const root = isl && (isl.group || isl);
@@ -546,7 +516,6 @@ module.exports = (part) => async function brueche(env) {
     const far = (a, b) => !a || !b || Math.hypot(a[0] - b[0], a[1] - b[1]) > 1.5;
     add('3D-Insel „Mathe-Arena“: die Backstube steht auf der Insel (ein einziges, kleines Wahrzeichen, Luftschiff bleibt, überlappt Marktstand und Rechenmaschine nicht), Bilder laufen, keine Fehler',
       started === true && R.has && R.baeckerei === 1 && R.zeppelin && far(R.pos.baeckerei, R.pos['markt-stand']) && far(R.pos.baeckerei, R.pos.rechenmaschine) && R.frames > f0 && errs.length === 0, JSON.stringify([started, R, f0]) + errs.join(' | '));
-    await page.context().close();
   });
 
   /* ======================= Layout in sieben Größen ======================= */
@@ -614,49 +583,30 @@ module.exports = (part) => async function brueche(env) {
     ['brganz', 'gmix', 7, { pics: 2 }], ['brganz', 'gback', 8, {}], ['brganz', 'rg', 3, {}], ['brganz', 'gzv', 5, {}],
     ['brstrahl', 'lies', 8, {}], ['brstrahl', 'setze', 7, {}], ['brstrahl', 'setze', 8, {}], ['brstrahl', 'setze', 5, {}]];
   const AFTER = ['brfaerben/faerb', 'brvergl/cg', 'brvergl/ord', 'brmenge/anw', 'brganz/gmix', 'brstrahl/setze', 'brsehen/nameimp'];
-  for (let vi = 0; vi < VIEWS.length; vi++) {
-    const [vname, vp] = VIEWS[vi];
-    if (!only('layout' + vi)) continue;
-    await guard('Layout ' + vname, async () => {
-      const page = await open(env, { picked: true, local: { profile: k4kid() }, viewport: vp, query: '&unlock=real' });
-      const bad = [];
-      const run = async (label, body) => { try { (await page.evaluate(`(async () => { ${LIB}\n${body}\n return bad; })()`)).forEach((m) => bad.push(label + ': ' + m)); } catch (e) { bad.push(label + ' abgebrochen: ' + String(e.message || e).split('\n')[0]); } };
-      await page.evaluate(() => { LT.ui.gateReset(); LT.app.screen = null; LT.test.start('bruch-baeckerei'); });
-      await page.waitForSelector('.k4-skill');
-      await run('Auswahl', `await wait(300); part('.k4-skill, .k4-mix', 'Auswahl'); noHScroll('Auswahl'); infinite($('.k4-pick'), 'Auswahl'); stage().scrollTop = 0; await wait(50); chk(R($('.k4-pick-title')).top >= R(stage()).top - 1, 'Titel oben abgeschnitten');`);
-      // [Auswahl gescrollt] Ist die Fertigkeits-Auswahl nach unten gescrollt, darf die neue Aufgabe nicht mitscrollen: die Frage steht oben im Bild
-      await page.evaluate(() => { const st = document.querySelector('.stage'); st.scrollTop = st.scrollHeight; [...document.querySelectorAll('.k4-skill')].pop().click(); });
-      await page.waitForSelector('.bb-q');
-      await page.waitForTimeout(300);
-      await run('Auswahl gescrollt', `const qn = $('.bb-q'); chk(R(qn).top >= R(stage()).top - 1, '[Auswahl gescrollt] Frage oben abgeschnitten ' + box(qn) + ' Bühne ' + Math.round(R(stage()).top) + ' scrollTop ' + stage().scrollTop);`);
-      await page.evaluate(() => { LT.ui.gateReset(); LT.app.screen = null; LT.test.start('bruch-baeckerei'); });
-      await page.waitForSelector('.k4-skill');
-      for (const [skill, kind, lv, extra] of SCEN) {
-        const label = `${skill}/${kind}${lv}`;
-        try {
-          await page.evaluate(`(${FORCE})(${JSON.stringify(Object.assign({ skill, kind, lv, pool: 120 }, extra))})`);
-          await page.evaluate(() => { LT.ui.gateReset(); LT.app.screen = null; LT.test.start('bruch-baeckerei'); });
-          await page.waitForSelector('.k4-skill');
-          await page.evaluate((id) => document.querySelector('.k4-skill[data-skill="' + id + '"]').click(), skill);
-          await page.waitForSelector('.bb-q');
-          await page.waitForTimeout(250);
-          await run(label, `await check('${label}');`);
-          if (AFTER.includes(skill + '/' + kind)) {
-            await ANSWER(page, false, 0);
-            await page.waitForSelector('.k4-fb.is-tip', { timeout: 5000 });
-            await run(label + ' nach Tipp', `await wait(900); await check('${label} Tipp'); const fb = $('.k4-fb'); stage().scrollTop = 0; chk(R(fb).left >= -1 && R(fb).right <= W + 1, 'Tipptext seitlich'); fb.scrollIntoView({block:'nearest'}); chk(R(fb).bottom <= H + 1 && R(fb).top >= -1 || R(fb).height > H - 60, 'Tipp nicht erreichbar ' + box(fb));`);
-            await page.waitForTimeout(700);
-            await ANSWER(page, false, 1);
-            await page.waitForSelector('.k4-fb.is-miss', { timeout: 5000 });
-            await run(label + ' nach Lösung', `await wait(900); await check('${label} Lösung'); reachable($('.k4-next'), 'Weiter'); const fb = $('.k4-fb'); chk(R(fb).left >= -1 && R(fb).right <= W + 1, 'Lösungstext seitlich');`);
-          }
-        } catch (e) { bad.push(label + ' abgebrochen: ' + String(e.message || e).split('\n')[0]); }
-      }
-      add(`Layout ${vname}: Bruch-Bäckerei (Auswahl; Auswahl mit Bildern, Färben, Vergleichen mit zwei Bildern, Ordnen, Zahlenblock, Bruchstrahl; nach Tipp und nach Lösung): alles im Bild oder per Scrollen erreichbar, Frage oben nicht abgeschnitten, Ziele ≥ 44 px (auch Kuchenstücke), Brüche gestapelt und im Kasten, kein seitliches Scrollen, nichts unter Flo, keine endlosen Animationen`,
-        bad.length === 0, bad.slice(0, 6).join(' | '));
-      await page.context().close();
-    });
-  }
+  if (only('layout')) await guard('Layout', async () => {
+    const page = await seite.hol(VIEWS[0][1]);
+    const L = await layout({ page, views: VIEWS, LIB, game: 'bruch-baeckerei', frage: '.bb-q', gescrollt: true });
+    for (const [skill, kind, lv, extra] of SCEN) {
+      const label = `${skill}/${kind}${lv}`;
+      try {
+        await page.evaluate(`(${FORCE})(${JSON.stringify(Object.assign({ skill, kind, lv, pool: 840 }, extra))})`);
+        await L.aufgabe(skill);
+        await L.run(label, `await check('${label}');`);
+        if (AFTER.includes(skill + '/' + kind)) {
+          await ANSWER(page, false, 0);
+          await page.waitForSelector('.k4-fb.is-tip', { timeout: 5000 });
+          await page.waitForTimeout(900);
+          await L.run(label + ' nach Tipp', `await check('${label} Tipp'); const fb = $('.k4-fb'); stage().scrollTop = 0; chk(R(fb).left >= -1 && R(fb).right <= W + 1, 'Tipptext seitlich'); fb.scrollIntoView({block:'nearest'}); chk(R(fb).bottom <= H + 1 && R(fb).top >= -1 || R(fb).height > H - 60, 'Tipp nicht erreichbar ' + box(fb));`);
+          await ANSWER(page, false, 1);
+          await page.waitForSelector('.k4-fb.is-miss', { timeout: 5000 });
+          await page.waitForTimeout(900);
+          await L.run(label + ' nach Lösung', `await check('${label} Lösung'); reachable($('.k4-next'), 'Weiter'); const fb = $('.k4-fb'); chk(R(fb).left >= -1 && R(fb).right <= W + 1, 'Lösungstext seitlich');`);
+        }
+      } catch (e) { L.G.bad.push(label + ' abgebrochen: ' + String(e.message || e).split('\n')[0]); }
+    }
+    L.G.ergebnis((vname, bad) => add(`Layout ${vname}: Bruch-Bäckerei (Auswahl; Auswahl mit Bildern, Färben, Vergleichen mit zwei Bildern, Ordnen, Zahlenblock, Bruchstrahl; nach Tipp und nach Lösung): alles im Bild oder per Scrollen erreichbar, Frage oben nicht abgeschnitten, Ziele ≥ 44 px (auch Kuchenstücke), Brüche gestapelt und im Kasten, kein seitliches Scrollen, nichts unter Flo, keine endlosen Animationen`,
+      bad.length === 0, bad.slice(0, 6).join(' | ')));
+  });
 
   return out;
 };

@@ -8,9 +8,8 @@
    (4) Nachgestellte Fehler: passende Erklärung, die die Lösung nicht nennt.
    Nicht prüfbar: ob ein Satz natürlich klingt; Absicht eines Satzes (satzart, Stufe 8). Das wurde gegengelesen. */
 'use strict';
-const fs = require('fs');
 const path = require('path');
-const vm = require('vm');
+const laden = require('./app-laden');
 const X = require('./d5-satz-regeln');
 
 const ROOT = path.resolve(__dirname, '..', '..');
@@ -23,8 +22,8 @@ function load() {
     k4: { MAX_LEVEL: 8, FIXED_START: {}, skillInfo: () => null, registerSkills: () => {} },
     registerGame: () => {},
   };
-  const ctx = vm.createContext({ window, console: { log: () => {}, warn: (...a) => errors.push(a.join(' ')), error: (...a) => errors.push(a.join(' ')) } });
-  FILES.forEach((f) => vm.runInContext(fs.readFileSync(path.join(ROOT, f), 'utf8'), ctx, { filename: f }));
+  const ctx = { window, console: { log: () => {}, warn: (...a) => errors.push(a.join(' ')), error: (...a) => errors.push(a.join(' ')) } };
+  laden(ROOT, FILES, ctx);
   return { G: window.LT.gym, S: window.LT.gym.d5satz, errors };
 }
 

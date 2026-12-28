@@ -7,6 +7,7 @@
       eine Anfrage beim Schließen, Kinderwechsel, Tageszeit nicht im Abgleich, alte Konten, zwei Geräte, zwei Tabs
    ========================================================================== */
 const M = require('../../js/core/merge.js');
+const teile = require('../lib/teile');
 const { initScript, profileWith } = require('./cloud');
 const res = (name, ok, reason = '') => ({ name, ok: !!ok, reason: ok ? '' : String(reason).slice(0, 400) });
 
@@ -281,14 +282,31 @@ function sharedAccount() {
   return A;
 }
 
-module.exports = async function speichern(env, { boot } = {}) {
+const TEILE = { merge: ['merge'], beenden: ['beenden'], konto: ['konto'], runde2: ['runde2'], runde3: ['runde3'], runde4: ['runde4'], tabs1: ['tabs1'], tabs2: ['tabs2'], tabs3: ['tabs3'], tabs4: ['tabs4'], tabs5: ['tabs5'] };
+/** Teile (Job speichern-<teil>): merge = Zusammenführen ohne Browser, beenden = 2., konto = 3., runde2 bis runde4 = 4. bis 6.;
+    tabs1 bis tabs5 = alles mit mehreren Tabs, in echter Zeit (checks.js: tempo 1): Wie schnell der Browser Schreibvorgänge und Web-Locks von
+    Prozess zu Prozess weiterreicht (und das Konto in Node antwortet), lässt sich nicht raffen – mit geraffter App-Uhr prüfte man das Verhältnis der Zeiten falsch.
+    Dort stehen die Animationen still: Bis zu 17 offene Tabs zeichneten sonst alle ohne Pause, geprüft wird aber nur, was gespeichert ist. */
+module.exports = (teil) => async function speichern(umgebung) {
+  const env = !/^tabs/.test(teil) ? umgebung : Object.assign({}, umgebung, {
+    newContext: async (o) => {
+      const c = await umgebung.newContext(o);
+      await c.addInitScript(() => document.addEventListener('DOMContentLoaded', () => {
+        const st = document.createElement('style');
+        st.textContent = '*,*::before,*::after{animation:none!important;transition:none!important}';
+        document.head.append(st);
+      }));
+      return c;
+    },
+  });
+  const gehoert = teile(TEILE, teil);
   const out = [];
   const add = (name, ok, reason) => out.push(res('Speichern: ' + name, ok, reason));
   const errs = [];
-  mergeTests(add);
+  if (gehoert('merge')) mergeTests(add);
 
   /* ---------------- 2. Hartes Beenden ---------------- */
-  for (const sc of KILL) {
+  if (gehoert('beenden')) for (const sc of KILL) {
     const ctx = await env.newContext();
     const p1 = await ctx.newPage();
     p1.on('pageerror', (e) => errs.push(String(e)));
@@ -319,7 +337,7 @@ module.exports = async function speichern(env, { boot } = {}) {
     await ctx.close();
   }
   /* Runden-Journal: harter Abbruch nach 3 bzw. 2 Aufgaben */
-  for (const n of [3, 2]) {
+  if (gehoert('beenden')) for (const n of [3, 2]) {
     const ctx = await env.newContext();
     const p1 = await ctx.newPage();
     p1.on('pageerror', (e) => errs.push(String(e)));
@@ -340,7 +358,7 @@ module.exports = async function speichern(env, { boot } = {}) {
     else add('Runden-Journal: bei weniger als 3 Aufgaben keine Sterne, Journal wird geschlossen, Aufgaben-Stand bleibt', mid.round && mid.round.r.length === 2 && d.stars === 0 && d.round && d.round.done === 1 && d.items >= 1, JSON.stringify({ mid: mid.round, d }));
     await ctx.close();
   }
-  {
+  if (gehoert('beenden')) {
     // Teilrunde beim ordentlichen Verlassen (Zurück-Knopf): wie oben, ohne Neustart
     const ctx = await env.newContext();
     const p = await ctx.newPage();
@@ -371,7 +389,7 @@ module.exports = async function speichern(env, { boot } = {}) {
   const snap = (page) => page.evaluate(() => ({ srv: JSON.parse(JSON.stringify(window.__srv)), local: Object.fromEntries(Object.keys(localStorage).filter((k) => k.indexOf('lernwelt-test.') === 0 && k !== 'lernwelt-test.__saved').map((k) => [k.slice(14), JSON.parse(localStorage.getItem(k))])) }));
   const serverKeys = (page) => page.evaluate(() => { const m = window.__srv['data/users/u1/state']; return m ? JSON.parse(m.parts.map((id) => window.__srv['data/users/u1/' + id].s).join('')).keys : null; });
 
-  {
+  if (gehoert('konto')) {
     // Kerndokument: innerhalb von 2 s, ohne auf den ganzen Stand zu warten; < 3 KB
     const a = await open({ cfg: { coreDebounceMs: 800, coreMaxWaitMs: 5000, debounceMs: 5000, maxWaitMs: 15000 }, local: { profile: profileWith(10, 5000) } });
     await waitFor(a, () => !!window.__srv['data/users/u1/state']);
@@ -384,7 +402,7 @@ module.exports = async function speichern(env, { boot } = {}) {
     add('Kerndokument: klein (< 3 KB), mit Sternen, Bonus-Stickern, Sticker-Anzahl', JSON.stringify(core).length < 3000 && core.s === 13 && core.v === 2 && typeof core.b === 'number' && core.k >= 3, JSON.stringify(core).slice(0, 300));
     await a.context().close();
   }
-  {
+  if (gehoert('konto')) {
     // größtmöglicher Stand: alle Stationen, Kisten, Karten, Spiele, Sticker, viele Geräte im Beitragsbuch
     const a = await open({});
     const r = await a.evaluate(() => {
@@ -406,7 +424,7 @@ module.exports = async function speichern(env, { boot } = {}) {
     add('Kerndokument: Rundreise Dokument → Stand gibt alle Stationen, Karten, Spiele und Sticker zurück', r.st === r.stBack && r.cards === r.cardsBack && r.games === r.gamesBack && r.stickers === r.all, JSON.stringify(r));
     await a.context().close();
   }
-  {
+  if (gehoert('konto')) {
     // Wiederholung nach Fehler: Backoff, danach gelingt es von selbst; „online“ löst sofort aus
     const a = await open({ cfg: { coreDebounceMs: 60, backoffMs: 200, backoffMaxMs: 1600, budgetBackoffMs: 200, budgetMaxMs: 1600, debounceMs: 100000, maxWaitMs: 100000 }, local: { profile: profileWith(10, 5000) }, stub: {} });
     await waitFor(a, () => !!window.__srv['data/users/u1/state']);
@@ -428,7 +446,7 @@ module.exports = async function speichern(env, { boot } = {}) {
     add('Ereignis „online“: Wiederholung sofort (nicht erst nach der langen Pause)', ok2, String(await b.evaluate(() => JSON.stringify(window.__coreDocs()))));
     await b.context().close();
   }
-  {
+  if (gehoert('konto')) {
     // Höchstwartezeit: Dauerereignisse (alle 150 ms) halten weder das Kerndokument noch den ganzen Stand zurück
     const a = await open({ cfg: { coreDebounceMs: 400, coreMaxWaitMs: 900, debounceMs: 500, maxWaitMs: 1300 }, local: { profile: profileWith(10, 5000) } });
     await waitFor(a, () => !!window.__srv['data/users/u1/state']);
@@ -441,7 +459,7 @@ module.exports = async function speichern(env, { boot } = {}) {
     add('Höchstwartezeit (maxWait): bei Dauerereignissen (24 Sterne in 3,6 s, nie 400 ms Ruhe) wird trotzdem mehrfach gesichert', r.core >= 3 && r.head >= 2 && r.stars >= 20, JSON.stringify(r));
     await a.context().close();
   }
-  {
+  if (gehoert('konto')) {
     // Seite wird geschlossen: genau EINE Anfrage (Kerndokument), ohne Lesen
     const a = await open({ cfg: { coreDebounceMs: 60000, coreMaxWaitMs: 60000, debounceMs: 60000, maxWaitMs: 60000 }, local: { profile: profileWith(10, 5000) } });
     await waitFor(a, () => !!window.__srv['data/users/u1/state']);
@@ -461,7 +479,7 @@ module.exports = async function speichern(env, { boot } = {}) {
     add('saveNow (Kinderwechsel, „Jetzt sichern“): Kerndokument zuerst, danach der ganze Stand – beides aktuell', r2.core === 15 && r2.state === 15 && r2.order.join() === 'core,state', JSON.stringify(r2));
     await b.context().close();
   }
-  {
+  if (gehoert('konto')) {
     // Tageszeit (profile.daily) gehört nicht zum Abgleich
     const a = await open({ cfg: { debounceMs: 150 }, local: { profile: profileWith(10, 5000) } });
     await waitFor(a, () => !!window.__srv['data/users/u1/state']);
@@ -475,7 +493,7 @@ module.exports = async function speichern(env, { boot } = {}) {
     add('Tageszeit (daily) steht nicht im Fingerabdruck: Änderung → kein Schreiben (Textprüfsumme ändert sich, Fingerabdruck nicht)', r.w === w0 && r.h !== h0 && r.sg === sg0, JSON.stringify({ w0, r }));
     await a.context().close();
   }
-  {
+  if (gehoert('konto')) {
     // Altes Konto-Format (Kopf v 1 ohne sig, kein Kerndokument): lesbar, nichts geht verloren
     const pg = await open({});
     const seedOld = await pg.evaluate(() => {
@@ -496,7 +514,7 @@ module.exports = async function speichern(env, { boot } = {}) {
     add('altes Konto + lokaler Stand: zusammengeführt (209 Sterne, Stationen a, b, z, Sticker beider Seiten), Kopf jetzt v 2 mit sig', rm.stars >= 209 && rm.reise.join() === 'a,b,z' && rm.st.includes('tiere-0') && rm.st.includes('meer-0') && keys.profile.stars === rm.stars && keys.reise.done.z && !!(await mine.evaluate(() => window.__srv['data/users/u1/state'].sig)), JSON.stringify(rm));
     await mine.context().close();
   }
-  {
+  if (gehoert('konto')) {
     // Zwei Geräte: jedes spielt für sich (kein Netz zwischen ihnen), dann treffen sie sich im Konto
     const act = (tag, n, ch, card) => async (p) => p.evaluate(({ n, ch, card }) => { const P = LT.progress; P.addStars(n); P.giveBonusSticker(); LT.reise.test.completeChapter(ch); LT.wissen.addCard(LT.wissen.units[0].id, card); P.setSetting('speechRate', n === 5 ? 1 : 0.7); }, { n, ch, card });
     const A = await open({});
@@ -528,7 +546,7 @@ module.exports = async function speichern(env, { boot } = {}) {
     add('zwei Geräte: B holt den zusammengeführten Stand – gleiche Zahlen (12, 2), nichts doppelt gezählt, Konto bleibt gleich', rB.stars === 12 && rB.bonus === 2 && rB.done === doneA[0] + doneA[1] && kB.profile.stars === 12 && M.canon(kB.reise) === M.canon(kM.reise), JSON.stringify(rB));
     await B2.context().close();
   }
-  {
+  if (gehoert('tabs1')) {
     // Zwei Tabs desselben Geräts schreiben gleichzeitig: nichts geht verloren (kein „letzter gewinnt“)
     const ctx = await env.newContext();
     const t1 = await ctx.newPage(), t2 = await ctx.newPage();
@@ -580,7 +598,7 @@ module.exports = async function speichern(env, { boot } = {}) {
     window.__srv['data/users/u1/backup-' + ms] = { v: 1, kind: 'local', savedAt: ms, hash: LT.cloud._hash(payload), bytes: payload.length, parts: ['b' + ms + '-0'], writtenAt: ms, stars, progress: stars };
   }, { stars, ms });
 
-  {
+  if (gehoert('runde2')) {
     // M1: veraltetes localStorage + neuere IndexedDB-Kopie (wie nach SIGKILL): die neuere Einstellung gewinnt, nicht der „größere Text“
     const ctx = await env.newContext();
     const p1 = await ctx.newPage();
@@ -607,7 +625,7 @@ module.exports = async function speichern(env, { boot } = {}) {
     add('hartes Beenden: veraltetes localStorage + neuere IndexedDB-Kopie liefert die NEUERE Einstellung (ohne Stempel entscheidet savedAt, nicht der Text)', r.stage === 'klasse1' && r.rate === 0.8 && r.ls === 'klasse1', JSON.stringify(r));
     await ctx.close();
   }
-  {
+  if (gehoert('runde2')) {
     // 300 Lerninhalte: die Obergrenze kommt aus LT.progress.ITEM_MAX (EINE Quelle), Zusammenführen kappt nie stärker als die App
     const pg = await fresh({});
     const r = await pg.evaluate(() => {
@@ -624,7 +642,7 @@ module.exports = async function speichern(env, { boot } = {}) {
     add('Obergrenze Lerninhalte: Zusammenführen liest LT.progress.ITEM_MAX (200 → 200; 500 → 300 bleiben, idempotent), nicht fest 200', r.n200 === 200 && r.n500 === 300 && r.idem && r.keys === 300, JSON.stringify(r));
     await pg.context().close();
   }
-  {
+  if (gehoert('runde2')) {
     // M2: „Sicherheitskopie wiederherstellen“ ersetzt auch nach dem Neuladen (Produktivpfad reload: true) – der höhere Kern eines anderen Geräts kommt nicht zurück
     const page = await fresh({ persist: true, cfg: { reload: true, coreDebounceMs: 60 }, local: { profile: profileWith(100, 5000) } });
     await waitFor(page, () => !!window.__srv['data/users/u1/state'] && window.__coreS() === 100, null, 6000);
@@ -644,7 +662,7 @@ module.exports = async function speichern(env, { boot } = {}) {
     add('Sicherheitskopie wiederherstellen (mit Neuladen): der Stand der Kopie (100) gilt weiter – lokal, im Kern und im Konto; der höhere Kern eines anderen Geräts (150) kommt nicht zurück', adopted === 150 && r.stars === 100 && r.ls === 100 && r.core === 100 && r.head === 100 && r.docs.length === 1 && !r.flag, JSON.stringify({ adopted, r }));
     await page.context().close();
   }
-  {
+  if (gehoert('runde2')) {
     // Datei-Import: ersetzt lokal UND den Kern im Konto (kein Zurückholen des höheren Kerns)
     const page = await fresh({ cfg: { coreDebounceMs: 60 }, local: { profile: profileWith(100, 5000) } });
     await waitFor(page, () => !!window.__srv['data/users/u1/state'] && window.__coreS() === 100, null, 6000);
@@ -660,7 +678,7 @@ module.exports = async function speichern(env, { boot } = {}) {
     add('Datei-Import: der Kern im Konto wird ersetzt (100 statt 150), lokal bleibt 100, Marker danach gelöscht', r.stars === 100 && r.core === 100 && !r.dB && !r.flag && head, JSON.stringify(r));
     await page.context().close();
   }
-  {
+  if (gehoert('runde2')) {
     // „Aus dem Konto laden“: das eigene Kerndokument folgt dem geladenen Stand (nicht seinem früheren höheren Inhalt); Dokumente anderer Geräte bleiben
     const page = await fresh({ cfg: { coreDebounceMs: 60 }, local: { profile: profileWith(100, 5000) } });
     await waitFor(page, () => !!window.__srv['data/users/u1/state'] && window.__coreS() === 100, null, 6000);
@@ -677,7 +695,7 @@ module.exports = async function speichern(env, { boot } = {}) {
     add('Aus dem Konto laden: lokal 90 (Konto), das eigene Kerndokument folgt (90, nicht der frühere höhere Stand 100)', r0 === 'imported' && r.stars === 90 && r.core.length === 1 && r.core[0] === 90, JSON.stringify({ r0, r }));
     await page.context().close();
   }
-  {
+  if (gehoert('runde2')) {
     // M3: Kerndokument je Gerät – der Beacon eines Geräts kann das eines anderen nicht überschreiben; altes core wird gelesen; Aufräumen begrenzt
     const page = await fresh({ cfg: { coreDebounceMs: 60000, coreMaxWaitMs: 60000, debounceMs: 60000, maxWaitMs: 60000 }, local: { profile: profileWith(100, 5000) } });
     await waitFor(page, () => !!window.__srv['data/users/u1/state'], null, 6000);
@@ -713,7 +731,7 @@ module.exports = async function speichern(env, { boot } = {}) {
     add('Kern je Gerät: höchstens 8 Dokumente bleiben (die ältesten fremden gehen), ihr Inhalt ist vorher übernommen (alle 10 Beiträge im Stand)', left.length === 8 && left.includes('dZ9') && !left.includes('dZ0') && st >= 136 + 10, JSON.stringify({ left, st }));
     await page.context().close();
   }
-  {
+  if (gehoert('tabs1')) {
     // L1: zwei Tabs, dichter Takt (wie ein Lost-Update-Test mit zwei echten Tabs): keine Sterne gehen verloren – jeder Tab hat einen eigenen Eintrag im Beitragsbuch
     const ctx = await env.newContext();
     const mk = async () => { const p = await ctx.newPage(); p.on('pageerror', (e) => errs.push(String(e))); await p.goto(env.url('/index.html?test')); await p.waitForFunction(() => window.LT && LT.app && LT.progress && LT.store && document.querySelector('#app').children.length); await p.evaluate(() => LT.store.ready); await p.waitForTimeout(150); return p; };
@@ -731,7 +749,7 @@ module.exports = async function speichern(env, { boot } = {}) {
     add('zwei Tabs: jeder Tab hat seinen eigenen Eintrag im Beitragsbuch (zwei Plätze, gleiche Geräte-Id), die Zahl der Schlüssel bleibt klein', ra.ids.length >= 2 && ra.ids.length <= 4 && new Set(ra.ids.map((x) => x.split('.')[0])).size === 1, JSON.stringify(ra.ids));
     await ctx.close();
   }
-  {
+  if (gehoert('runde2')) {
     // Backups: zwei Geräte im Wechsel füllen den Ring nicht (verlustfreies Zusammenführen braucht keine Kopie)
     const page = await fresh({ cfg: { coreDebounceMs: 60000, coreMaxWaitMs: 60000, debounceMs: 60000, maxWaitMs: 60000 }, local: { profile: profileWith(100, 5000) } });
     await waitFor(page, () => !!window.__srv['data/users/u1/state'] && LT.cloud._decideLocal().hash === window.__srv['data/users/u1/state'].hash, null, 6000);
@@ -761,7 +779,7 @@ module.exports = async function speichern(env, { boot } = {}) {
     add('Wiederherstellen ersetzt wirklich: der jetzige Stand kommt als Kopie ins Konto, der Ring bleibt bei höchstens 10', before === 12 && after <= 10 && after >= 1, JSON.stringify({ before, after }));
     await page.context().close();
   }
-  {
+  if (gehoert('runde2')) {
     // Pausen (Backoff) bremsen wirklich: offline 5 Minuten (künstliche Uhr), das Kind spielt weiter → Versuche im Takt der Pausen, nicht im Takt des Spielens
     const prodCfg = { debounceMs: 5000, maxWaitMs: 15000, coreDebounceMs: 800, coreMaxWaitMs: 5000, timeoutMs: 10000, backoffMs: 2000, backoffMaxMs: 60000, budgetBackoffMs: 15000, budgetMaxMs: 300000 };
     const scenario = async (stub, secs, label) => {
@@ -791,7 +809,7 @@ module.exports = async function speichern(env, { boot } = {}) {
     const lane = await scenario({ failWrite: true, failPath: '/(state|s-[^/]+)$', failCode: 'resource_exhausted' }, 240, 'lane');
     add('Pausen je Spur getrennt: schlägt nur der ganze Stand fehl (Kerndokument gelingt), löscht der Erfolg der Kern-Spur dessen Pause nicht – höchstens 9 Schreibvorgänge in 4 Minuten (ohne getrennte Spuren wären es ≥ 16: alle 15 s)', lane.full > 0 && lane.full <= 9, JSON.stringify(lane));
   }
-  {
+  if (gehoert('runde2')) {
     // Journal: Export ohne Runden-Journal; Import ignoriert es
     const pg = await fresh({});
     const r = await pg.evaluate(() => {
@@ -809,7 +827,7 @@ module.exports = async function speichern(env, { boot } = {}) {
     add('Export enthält kein Runden-Journal; ein Import (auch einer Datei, die eines enthält) öffnet es nicht wieder', r.open && !r.exportRound && r.fullRound === false && r.afterImport, JSON.stringify(r));
     await pg.context().close();
   }
-  {
+  if (gehoert('runde2')) {
     // Journal ohne Web-Locks (file://, Sandbox-Rahmen): konservativ – erst anrechnen, wenn die letzte Aufgabe lange genug her ist (Tests: 3 s)
     const nolocks = () => { try { Object.defineProperty(navigator, 'locks', { value: undefined, configurable: true }); } catch (e) { /* egal */ } };
     const ctx = await env.newContext();
@@ -824,21 +842,34 @@ module.exports = async function speichern(env, { boot } = {}) {
     const p2 = await ctx.newPage();
     p2.on('pageerror', (e) => errs.push(String(e)));
     await p2.addInitScript(nolocks);
+    // „Eben“ heißt: ungefähr dann, wenn diese Seite fertig geladen ist (Laden dauert im Zeitraffer etwa 4 s App-Zeit). Mitgeschrieben wird in der Seite,
+    // wie alt die letzte Aufgabe beim Anrechnen ist – so ist das Ergebnis auch richtig, wenn der Rechner langsamer lädt
+    await p2.addInitScript(() => {
+      const k = Object.keys(localStorage).find((x) => /profile$/.test(x)), p = JSON.parse(localStorage.getItem(k)), t = Date.now() + (window.__tempo ? 4000 : 0);
+      p.round.t = t; localStorage.setItem(k, JSON.stringify(p));
+      const uhr = setInterval(() => {
+        const q = window.LT && LT.app && LT.progress && LT.progress.profile;
+        if (!q || !q.round) return;
+        if (!window.__erst) window.__erst = { offen: !q.round.done, sterne: q.stars, alter: Date.now() - t };
+        if (q.round.done) { window.__alt = Date.now() - t; clearInterval(uhr); }
+      }, 4);
+    });
     await p2.goto(env.url('/index.html?test'));
     await p2.waitForFunction(() => window.LT && window.LT.app && document.querySelector('#app').children.length);
-    const early = await p2.evaluate(() => ({ stars: LT.progress.profile.stars, open: !!(LT.progress.profile.round && !LT.progress.profile.round.done), locks: !!navigator.locks }));
-    const later = await waitFor(p2, () => { const r = LT.progress.profile.round; return r && r.done && LT.progress.profile.stars >= 1; }, null, 9000);
-    add('Journal ohne Web-Locks: eine frische Runde (letzte Aufgabe eben) wird NICHT sofort angerechnet, später (nach der Wartezeit) einmalig', !early.locks && early.stars === 0 && early.open && later, JSON.stringify({ early, later }));
+    const later = await waitFor(p2, () => { const r = LT.progress.profile.round; return r && r.done && LT.progress.profile.stars >= 1 && window.__alt !== undefined; }, null, 9000);
+    const early = await p2.evaluate(() => ({ erst: window.__erst, alt: window.__alt, locks: !!navigator.locks, grenze: LT.progress.RECOVER_AGE_MS }));
+    const wartet = early.erst && (early.erst.alter >= 3000 || (early.erst.offen && early.erst.sterne === 0)) && early.alt >= 3000 && early.grenze === 3000;
+    add('Journal ohne Web-Locks: eine frische Runde (letzte Aufgabe eben) wird NICHT sofort angerechnet, später (nach der Wartezeit) einmalig', !early.locks && wartet && later, JSON.stringify({ early, later }));
     await ctx.close();
   }
-  {
+  if (gehoert('runde2')) {
     // Teilrunde: höchstens die Hälfte (aufgerundet) der Sterne einer vollen Runde, mindestens 1
     const pg = await fresh({});
     const r = await pg.evaluate(() => [1, 2, 3].map((full) => LT.progress.partialStars(full)));
     add('Teilrunde: Sterne = Hälfte der vollen Runde aufgerundet (3 → 2, 2 → 1, 1 → 1)', JSON.stringify(r) === '[1,1,2]', JSON.stringify(r));
     await pg.context().close();
   }
-  {
+  if (gehoert('runde2')) {
     // Handy: das Auswahlfenster der Sicherheitskopien – „Abbrechen“ bleibt sichtbar (klebt unten), auch mit 10 Kopien
     const page = await fresh({ ctx: { viewport: { width: 375, height: 667 } }, local: { profile: profileWith(30, 5000) } });
     await waitFor(page, () => !!window.__srv['data/users/u1/state'], null, 6000);
@@ -852,7 +883,7 @@ module.exports = async function speichern(env, { boot } = {}) {
   }
 
   /* ---------------- 5. Nachbesserungen Runde 3 (zweite Prüfung): Tabs, Journal, Einstellungen im Konto-Pfad, Kern-Stumpf, Konto-Randfälle ---------------- */
-  {
+  if (gehoert('tabs4')) {
     // A: 3 und 4 Tabs schreiben dicht (je Tab ein eigener Platz, Maximum je Schlüssel): keine Aufblähung UND kein Verlust, Beitrag je Platz exakt
     for (const NT of [3, 4]) {
       const N = 45;
@@ -874,7 +905,7 @@ module.exports = async function speichern(env, { boot } = {}) {
       await ctx.close();
     }
   }
-  {
+  if (gehoert('tabs5')) {
     // A2: ohne Web-Locks (Fallback) und der 17. Tab nutzen einen eigenen Zufallsschlüssel <Gerät>.r<Zufall> (Einzelschreiber), nie die Geräte-Id allein
     const ctx = await env.newContext();
     const pg = await ctx.newPage();
@@ -927,7 +958,7 @@ module.exports = async function speichern(env, { boot } = {}) {
     add('Web-Lock wird abgelehnt (request() schlägt fehl): beide Tabs nehmen je einen eigenen Zufallsschlüssel, keiner bleibt auf einem gemeinsamen Platz „0“', idr.every((x) => /\.r[0-9a-z]{5}$/.test(x)) && idr[0] !== idr[1], JSON.stringify(idr));
     await c4.close();
   }
-  {
+  if (gehoert('tabs2')) {
     // B: mehrere Tabs starten gleichzeitig nach einem harten Beenden mitten in einer Runde: die Teilrunde (4 richtige Aufgaben = 2 Sterne) wird genau einmal angerechnet
     for (const noLocks of [false, true]) {
       const trials = noLocks ? 1 : 3;
@@ -954,7 +985,7 @@ module.exports = async function speichern(env, { boot } = {}) {
       }
     }
   }
-  {
+  if (gehoert('tabs1')) {
     // D: track(key, Rohtext) – hat ein anderer Tab zwischen Lesen und Merken geschrieben, gilt dessen Stand NICHT als bekannt; der nächste Schreibvorgang führt ihn zusammen
     const pg = await fresh({});
     const r = await pg.evaluate(() => {
@@ -976,7 +1007,7 @@ module.exports = async function speichern(env, { boot } = {}) {
     add('Lost-Update beim Übernehmen (adoptStored): der gelesene Rohtext ist der Vorgänger – ein dazwischen geschriebener Stand eines anderen Tabs geht nicht verloren (3 + 7 + 1 = 11)', r.stars === 11 && r.other === 7 && r.mem === 11, JSON.stringify(r));
     await pg.context().close();
   }
-  {
+  if (gehoert('tabs1')) {
     // E (N2): Datei-Import und „Alles zurücksetzen“ in einem Tab werden von einem zweiten Tab desselben Profils nicht rückgängig gemacht – er lädt neu und zeigt den ersetzten Stand
     for (const how of ['import', 'reset']) {
       const ctx = await env.newContext();
@@ -1013,15 +1044,18 @@ module.exports = async function speichern(env, { boot } = {}) {
     add('Zurücksetzen/Import betrifft nur Tabs desselben Kindes: der Tab eines anderen Kindes lädt nicht neu', (await b.evaluate(() => window.__keep)) === 1, '');
     await ctx.close();
   }
-  {
+  if (gehoert('runde3')) {
     // C (M3): Einstellungen ohne Stempel im Konto-Pfad: das später gespeicherte Profil (savedAt) gewinnt, nicht der Text
     const LOW = { dailyLimit: 15, stage: 'klasse1', speechRate: 0.8 }, HIGH = { dailyLimit: 60, stage: 'vorschule', speechRate: 1 };
     const old = (settings, savedAt) => profileWith(30, savedAt, { settings, unlockVersion: 1, vocabVersion: 1 });
     for (const [label, sA, tA, sB, tB, want] of [['Gerät B (später gespeichert) behält seine Werte', HIGH, 100000, LOW, 200000, LOW]]) {
       const A = await fresh({ local: { profile: old(sA, tA) } });
-      await waitFor(A, () => !!window.__srv['data/users/u1/state'], null, 6000);
-      const srv = await A.evaluate(() => window.__srv);
+      // der erste Konto-Stand, gleich im Browser abgegriffen (bis Node fragt, kann A schon weitergesichert haben)
+      const srv = await (await A.waitForFunction(() => window.__srv['data/users/u1/state'] && JSON.parse(JSON.stringify(window.__srv)), null, { timeout: 6000, polling: 1 })).jsonValue();
       await A.context().close();
+      // Gerät A hat zuletzt zur Zeit tA gespeichert. Beim Laden speichert es gleich noch einmal; im Konto stünde dann „jetzt“, und es käme auf Sekunden zwischen A und B an
+      const kopf = srv['data/users/u1/state'];
+      (kopf.data || kopf).savedAt = tA;
       const B = await fresh({ seed: srv, local: { profile: old(sB, tB) } });
       await B.waitForTimeout(1800);
       const got = await B.evaluate(() => { const st = LT.progress.profile.settings, ls = LT.store.get('profile').settings; return { mem: { dailyLimit: st.dailyLimit, stage: st.stage, speechRate: st.speechRate }, ls: { dailyLimit: ls.dailyLimit, stage: ls.stage, speechRate: ls.speechRate } }; });
@@ -1029,7 +1063,7 @@ module.exports = async function speichern(env, { boot } = {}) {
       await B.context().close();
     }
   }
-  {
+  if (gehoert('runde3')) {
     // G: Spiel-Einträge aus dem Kerndokument sind vollständig – Spielen, Status und Startseite stürzen danach nicht ab
     const pg = await fresh({ local: { profile: profileWith(100, 5000, { games: {} }) } });
     await waitFor(pg, () => !!window.__srv['data/users/u1/state'], null, 6000);
@@ -1057,7 +1091,7 @@ module.exports = async function speichern(env, { boot } = {}) {
     add('Kern-Übernahme legt vollständige Spiel-Einträge an: Status, Aufgabe, Rundenende, Startseite ohne Absturz; auch ein alter Stumpf wird robust gelesen', r.stub && r.stub.rounds === 3 && r.stub.tasks === 0 && r.stub.hist && r.status !== undefined && !/THROWS/.test(JSON.stringify(r)) && r.tasks === 1 && r.fin >= 1 && r.home === 'ok' && r.stubTasks === 1 && r.stubFin >= 1, JSON.stringify(r));
     await pg.context().close();
   }
-  {
+  if (gehoert('runde3')) {
     // H1: „Alles zurücksetzen“ entfernt die Kerndokumente auch dann, wenn nie ein Kopf im Konto ankam
     const pg = await fresh({ local: { profile: profileWith(100, 5000) } });
     await waitFor(pg, () => !!window.__srv['data/users/u1/state'], null, 6000);
@@ -1070,7 +1104,7 @@ module.exports = async function speichern(env, { boot } = {}) {
     add('Zurücksetzen bei einem Konto mit nur Kerndokumenten (kein Kopf): alle Kerne und das alte core werden entfernt', before >= 3 && left.length === 0, JSON.stringify({ before, res2, left }));
     await pg.context().close();
   }
-  {
+  if (gehoert('runde3')) {
     // H2: Aufräumen der Kerndokumente: nur alte, und nur wenn sie sich beim erneuten Lesen nicht verändert haben (Rennen mit dem Besitzer)
     const pg = await fresh({ cfg: { coreDebounceMs: 60000, coreMaxWaitMs: 60000, debounceMs: 60000, maxWaitMs: 60000 }, local: { profile: profileWith(100, 5000) } });
     await waitFor(pg, () => !!window.__srv['data/users/u1/state'], null, 6000);
@@ -1090,7 +1124,7 @@ module.exports = async function speichern(env, { boot } = {}) {
     add('Aufräumen: Kerndokumente jünger als 10 Minuten werden nie gelöscht', young === 10, String(young));
     await pg.context().close();
   }
-  {
+  if (gehoert('runde3')) {
     // H3: ein fehlgeschlagener Beacon zählt nicht als gesendet – nach „online“ holt die App das Kerndokument nach, ohne neue Änderung
     const pg = await fresh({ cfg: { coreDebounceMs: 60000, coreMaxWaitMs: 60000, debounceMs: 60000, maxWaitMs: 60000, backoffMs: 60000, backoffMaxMs: 60000 }, local: { profile: profileWith(10, 5000) } });
     await waitFor(pg, () => !!window.__srv['data/users/u1/state'], null, 6000);
@@ -1103,7 +1137,7 @@ module.exports = async function speichern(env, { boot } = {}) {
     add('Beacon scheitert (Netz weg): zählt nicht als gesendet; mit „online“ steht das Kerndokument (13) ohne weitere Änderung im Konto', mid.beacons === 1 && mid.core === 10 && mid.fail >= 1 && ok, JSON.stringify({ mid, ok }));
     await pg.context().close();
   }
-  {
+  if (gehoert('runde3')) {
     // H4: frisches Gerät, Konto mit nur Kerndokumenten: der Start übernimmt sie (ohne etwas zu schreiben)
     const prof = { stars: 122, bonusStickers: 2, stickers: [], games: {}, led: { stars: { b: 100, d: { 'dB.0': 22 } }, bonus: { b: 0, d: { 'dB.0': 2 } } } };
     const seed = { 'data/users/u1/core/d/dB': Object.assign(M.coreBuild({ profile: prof }), { t: Date.now() - 60000, d: 'dB' }) };
@@ -1114,7 +1148,7 @@ module.exports = async function speichern(env, { boot } = {}) {
     add('Frisches Gerät + Konto mit nur Kerndokumenten: der Start übernimmt 122 Sterne und 2 Bonus-Sticker (ohne dass erst gespielt werden muss)', ok && r.stars === 122 && r.bonus === 2 && r.cores >= 1, JSON.stringify({ ok, r }));
     await pg.context().close();
   }
-  {
+  if (gehoert('runde3')) {
     // H5: Datei-Import ersetzt den Konto-Stand – vorher liegt er als Sicherheitskopie im Konto
     const pg = await fresh({ local: { profile: profileWith(150, 5000) } });
     await waitFor(pg, () => !!window.__srv['data/users/u1/state'] && window.__srv['data/users/u1/state'].stars === 150, null, 6000);
@@ -1124,7 +1158,7 @@ module.exports = async function speichern(env, { boot } = {}) {
     add('Datei-Import (100) über einen Konto-Stand (150): Konto folgt dem Import, der frühere Konto-Stand liegt als Sicherheitskopie (Art „server“, 150 Sterne) im Konto', ok && bk.some((b) => b.kind === 'server' && b.stars === 150), JSON.stringify({ ok, bk }));
     await pg.context().close();
   }
-  {
+  if (gehoert('runde3')) {
     // H6: Start-Abgleich scheitert (Netz weg) – die selbsttätige Wiederholung lädt den Konto-Stand (Start-Regeln), meldet nie „anderer Stand im Konto“ (behind)
     const A = await fresh({ local: { profile: profileWith(150, 5000) } });
     await waitFor(A, () => !!window.__srv['data/users/u1/state'], null, 6000);
@@ -1141,7 +1175,7 @@ module.exports = async function speichern(env, { boot } = {}) {
   }
 
   /* ---------------- 6. Nachbesserungen Runde 4 (dritte Prüfung): Ersetzen mit zweitem Tab, Zurücksetzen mit zweitem Tab, hängende Marker, Start-Übernahme, Kopien, Zähler ---------------- */
-  {
+  if (gehoert('tabs3')) {
     // R4-1: Sicherung (Datei) laden, während ein zweiter Tab desselben Kindes offen ist, ERSETZT Reise, Stationen, Karten – keine Vereinigung mit dem Arbeitsstand
     const ctx = await env.newContext();
     const mk = async () => { const p = await ctx.newPage(); p.on('pageerror', (e) => errs.push(String(e))); await p.goto(env.url('/index.html?test')); await p.waitForFunction(() => window.LT && LT.app && LT.progress && LT.profiles && LT.reise && LT.wissen && document.querySelector('#app').children.length); await p.evaluate(() => LT.store.ready); await p.waitForTimeout(250); return p; };
@@ -1163,7 +1197,7 @@ module.exports = async function speichern(env, { boot } = {}) {
     add('Sicherung laden mit zweitem Tab: der zweite Tab lädt neu und zeigt denselben Stand (schreibt seinen älteren nicht wieder hinein)', sB !== 'reload' && sB.stars === 20 && sB.st === ch0 && sB.cards === 1, JSON.stringify({ sB }));
     await ctx.close();
   }
-  {
+  if (gehoert('tabs3')) {
     // R4-1b: „Aus dem Konto laden“ mit zweitem Tab: ersetzt Reise/Karten (auch dort kein Vereinigen), der zweite Tab lädt neu
     const S = sharedAccount();
     const ctx = await env.newContext();
@@ -1186,7 +1220,7 @@ module.exports = async function speichern(env, { boot } = {}) {
     add('Aus dem Konto laden mit zweitem Tab: der zweite Tab lädt neu und zeigt denselben Stand', sB !== 'reload' && sB.stars === 20 && sB.st === ch0 && sB.cards === 1, JSON.stringify({ sB }));
     await ctx.close();
   }
-  {
+  if (gehoert('tabs3')) {
     // R4-2: „Alles zurücksetzen“ mit zweitem Tab desselben Kindes und 150 ms Konto-Latenz wird nicht rückgängig gemacht (der zweite Tab lädt neu, sein Start-Abgleich darf das Konto nicht zurückholen)
     const S = sharedAccount();
     S.lat = 150;
@@ -1210,7 +1244,7 @@ module.exports = async function speichern(env, { boot } = {}) {
     add('… und danach läuft die Sicherung normal weiter (1 Stern im Konto, Marker „wipe“ weg)', a2.stars === 1 && !(await A.evaluate(() => (LT.store.get('cloudSync') || {}).wipe)), JSON.stringify(a2));
     await ctx.close();
   }
-  {
+  if (gehoert('tabs3')) {
     // R4-2b: Konto nicht erreichbar beim Zurücksetzen: der lokale Reset gelingt trotzdem, der Marker „wipe“ bleibt stehen; kein Import des alten Kontos (auch nicht nach Neustart); sobald das Konto wieder da ist, wird es geleert
     const S = sharedAccount();
     const ctx = await env.newContext();
@@ -1227,11 +1261,12 @@ module.exports = async function speichern(env, { boot } = {}) {
     await A.waitForFunction(() => window.LT && LT.app && LT.cloud && document.querySelector('#app').children.length);
     await waitFor(A, () => !!window.LT && !!LT.cloud, null, 3000);
     const okWipe = await new Promise(async (res) => { for (let i = 0; i < 60; i++) { if (!S.has(/\/state$/) && !S.has(/\/core(\/d\/[^/]+)?$/)) return res(true); await new Promise((r) => setTimeout(r, 150)); } res(false); });
+    await waitFor(A, () => !(LT.store.get('cloudSync') || {}).wipe, null, 3000); // das Konto ist leer, bevor die App die Bestätigung hat und den Marker löscht
     const post = await A.evaluate(() => ({ stars: LT.store.get('profile').stars, mem: LT.progress.profile.stars, wipe: !!(LT.store.get('cloudSync') || {}).wipe }));
     add('Neustart nach fehlgeschlagenem Zurücksetzen: der alte Konto-Stand wird NICHT geladen (0 Sterne bleiben), das Konto wird geleert, der Marker verschwindet', okWipe && post.stars === 0 && post.mem === 0 && !post.wipe, JSON.stringify({ okWipe, post }));
     await ctx.close();
   }
-  {
+  if (gehoert('runde4')) {
     // R4-3: identischer Datei-Import (Stand unverändert): die Marker replace/replHead bleiben nicht hängen
     const page = await fresh({ cfg: { coreDebounceMs: 60 }, local: { profile: profileWith(100, 5000) } });
     await waitFor(page, () => !!window.__srv['data/users/u1/state'] && window.__coreS() === 100, null, 6000);
@@ -1241,7 +1276,7 @@ module.exports = async function speichern(env, { boot } = {}) {
     add('identischer Import: die Marker „replace“/„replHead“ werden abgearbeitet und gelöscht (kein Hängenbleiben bei unverändertem Stand)', gone, JSON.stringify(await page.evaluate(() => LT.store.get('cloudSync'))));
     await page.context().close();
   }
-  {
+  if (gehoert('runde4')) {
     // R4-3b: ein hängender 'all'-Marker löscht keine Kerne, die NACH dem Ersetzen geschrieben wurden; ältere gehen weg; ohne Zeitpunkt (rt) wird gar nichts gelöscht
     for (const variant of ['mit Zeitpunkt', 'ohne Zeitpunkt']) {
       const page = await fresh({ cfg: { coreDebounceMs: 60000, coreMaxWaitMs: 60000, debounceMs: 60000, maxWaitMs: 60000 }, local: { profile: profileWith(100, 5000) } });
@@ -1262,7 +1297,7 @@ module.exports = async function speichern(env, { boot } = {}) {
       await page.context().close();
     }
   }
-  {
+  if (gehoert('runde4')) {
     // R4-5: Start-Übernahme (frisches Gerät, Konto nur mit Kerndokument): die schon gezeichnete Weltkarte zeigt den übernommenen Stand (nicht „⭐ 0“)
     const prof = { stars: 108, bonusStickers: 2, stickers: [], games: {}, led: { stars: { b: 100, d: { 'dB.0': 8 } }, bonus: { b: 0, d: { 'dB.0': 2 } } } };
     const seed = { 'data/users/u1/core/d/dB': Object.assign(M.coreBuild({ profile: prof }), { t: Date.now() - 60000, d: 'dB' }) };
@@ -1273,7 +1308,7 @@ module.exports = async function speichern(env, { boot } = {}) {
     add('Start-Übernahme aus Kerndokumenten: die Weltkarte zeigt die 108 Sterne (neu gezeichnet), nicht „⭐ 0“', ui.screen !== 'home' || /108/.test(ui.text), JSON.stringify(ui));
     await pg.context().close();
   }
-  {
+  if (gehoert('runde4')) {
     // R4-6: Sicherheitskopie „server“ beim Datei-Import nur, wenn wirklich etwas ersetzt wird: derselbe Stand noch einmal importiert (auch mit anderer Tageszeit) legt keine weitere an
     const page = await fresh({ local: { profile: profileWith(150, 5000) } });
     await waitFor(page, () => !!window.__srv['data/users/u1/state'] && window.__srv['data/users/u1/state'].stars === 150, null, 6000);
@@ -1303,7 +1338,7 @@ module.exports = async function speichern(env, { boot } = {}) {
     add('Sicherheitskopien: derselbe Stand (gleiche Prüfsumme oder gleicher Fingerabdruck ohne Tageszeit) unter den letzten 5 Kopien wird nicht noch einmal abgelegt', dd.added === 2 && dd.again === 2, JSON.stringify(dd));
     await page.context().close();
   }
-  {
+  if (gehoert('runde4')) {
     // R4-7: Spielzähler mit Text/null (zusammengeführter oder importierter Stand) ergeben beim nächsten Spielen Zahlen, nie NaN; Elternansicht mit null im Verlauf stürzt nicht
     const pg = await fresh({});
     const r = await pg.evaluate(() => {
@@ -1327,7 +1362,7 @@ module.exports = async function speichern(env, { boot } = {}) {
     await pg.context().close();
   }
 
-  add('keine Seitenfehler', !errs.length, errs.slice(0, 2).join(' | '));
+  if (teil !== 'merge') add('keine Seitenfehler', !errs.length, errs.slice(0, 2).join(' | '));
   return out;
 };
 module.exports.mergeTests = mergeTests; // nur für schnelle Läufe ohne Browser (Node)

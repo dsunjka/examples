@@ -31,10 +31,10 @@ module.exports = async function stufenlogik(env) {
       o.matheStark = { rest: K.level('rest'), en: EN.map(K.level).join(''), br: BR.map(K.level).join(''), strecke: K.level('m5-strich-gleichung') };
       set({ enwort: rec(7, 20, 19), enhoer: rec(7, 20, 19) });
       o.enStark = { ensatz: K.level('ensatz'), rest: K.level('rest') };
-      // alle Stationen: Startwert und Untergrenze (Stufe 2, bei Start 2 Stufe 1)
+      // alle Stationen ab Klasse 5 (Klasse 4 steigt nach Alter und Können ein): Startwert und Untergrenze (Stufe 2, bei Start 2 Stufe 1)
       set({});
       o.starts = {}; o.floor = {};
-      Object.keys(LT.gym.stations).forEach((id) => LT.gym.stations[id].skills.forEach((s) => {
+      Object.keys(LT.gym.stations).filter((id) => LT.gym.stations[id].grade >= 5).forEach((id) => LT.gym.stations[id].skills.forEach((s) => {
         const lv = K.level(s.id);
         if (lv !== 2) o.starts[s.id] = lv;
         for (let i = 0; i < 12; i++) K.report(s.id, false);

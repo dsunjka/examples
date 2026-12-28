@@ -1,6 +1,6 @@
 /* ==========================================================================
    Klasse 4 – Rechen-Reporter (js/games/klasse4/text-szenen.js, text-tasks.js, textaufgaben.js, css/k4-text.css, js/world3d/islands/reporter.js).
-   Teil der Suite „klasse4“ (Jobs „text-logik“, „text-spielen“, „text-welt“, „text-layout0“ … „text-layout6“):
+   Teil der Suite „klasse4“ (Jobs „text-logik“, „text-spielen“, „text-layout“, 3D gemeinsam in „mathe4-welt“):
    node tests/smoke.js --suite=klasse4 --job=text-logik
 
    - Quelltext: kein :hover, keine endlose Animation im Stylesheet, keine Modellnamen, keine Umschreibungen (ue/oe/ae), kein Lookbehind, kein BigInt-Literal,
@@ -17,14 +17,16 @@
    ========================================================================== */
 const fs = require('fs');
 const path = require('path');
-const { res, kid, open, seedScript } = require('./profiles-lib');
+const { res, kid, open } = require('./profiles-lib');
 const props = require('../lib/text-props');
+const { seiten, lauer, runde, layout, insel3d } = require('../lib/k4-hilfe');
 
 const ROOT = path.resolve(__dirname, '..', '..');
 const SETTINGS_K4 = { stage: 'klasse4', speechMode: 'tap', showText: true, dailyLimit: 45, breakMinutes: 30, demoFirst: false, wordIntro: false, previewTap: false };
 const k4kid = (extra = {}) => kid(5, Object.assign({ name: 'Lea', settings: SETTINGS_K4 }, extra));
 const VIEWS = [['375×667', { width: 375, height: 667 }], ['390×844', { width: 390, height: 844 }], ['844×390', { width: 844, height: 390 }], ['844×340', { width: 844, height: 340 }],
   ['667×320', { width: 667, height: 320 }], ['768×1024', { width: 768, height: 1024 }], ['1024×768', { width: 1024, height: 768 }]];
+const QUER = { width: 1180, height: 820 }; // Standardgröße von smoke.js
 const IDS = ['txfrage', 'txrechnung', 'txangabe', 'txdiagramm', 'txschritt', 'txmehr'];
 const GAME = 'rechen-reporter';
 
@@ -40,16 +42,18 @@ function FORCE(f) {
       if (f.kind && t.k !== f.kind) continue;
       const sc = JSON.stringify([t.q, t.opts, t.fig, t.way]).length;
       if (sc > score) { best = t; score = sc; }
+      if (f.erste) break; // beim Durchspielen genügt die erste passende Aufgabe, die Suche nach der längsten ist nur fürs Layout wichtig
     }
     window.__zt = best || g(f.skill, f.lv);
     return window.__zt;
   };
 }
 
-/** Teile (damit die Läufe parallel laufen): 'logik', 'spielen', 'welt' (3D), 'layout0' … 'layout6' (je eine Größe). */
+/** Teile (damit die Läufe parallel laufen): 'logik', 'spielen', 'welt' (3D), 'layout' (jede Station einmal spielen, alle sieben Größen messen). */
 module.exports = (part) => async function text(env) {
   const out = [];
   const only = (name) => part === name;
+  const seite = seiten((viewport) => open(env, { picked: true, local: { profile: k4kid() }, query: '&unlock=real', viewport })); // eine Seite für alle Abschnitte des Jobs
   const add = (name, ok, reason) => out.push(res('Rechen-Reporter: ' + name, ok, reason));
   const guard = async (n, fn) => { try { await fn(); } catch (e) { add('Abschnitt ' + n + ' abgebrochen', false, String((e && e.message) || e).split('\n').slice(0, 3).join(' ')); } };
 
@@ -83,7 +87,7 @@ module.exports = (part) => async function text(env) {
 
   /* ======================= Anmeldung und Eigenschaftstests ======================= */
   if (only('logik')) await guard('Logik', async () => {
-    const page = await open(env, { picked: true, local: { profile: k4kid() }, query: '&unlock=real' });
+    const page = await seite.hol(QUER);
     const R = await page.evaluate(() => {
       const g = LT.games['rechen-reporter'], K = LT.k4, T = K.tx, o = {};
       o.def = g ? { area: g.area, grade: g.grade, stages: g.stages, adaptive: g.adaptive, kind: g.kind || 'lern', levels: g.levels, rounds: g.rounds, noDemo: g.noDemo, skillKeys: g.skillKeys, parent: g.parent && [g.parent.skill, g.parent.goal, g.parent.tip, (g.parent.levels || []).length, (g.parent.levels || []).every((s) => s.length > 40)], icon: g.icon, title: g.title } : null;
@@ -116,7 +120,6 @@ module.exports = (part) => async function text(env) {
     add('Von Hand gerechnete Aufgaben (Zahl eintragen mit Rest und Aufrunden, Tausenderpunkt, Rechnung wählen, Schätzen, Rechenwege, Säulen, Preisliste, Tabelle, Frage/Überflüssiges/Fehlendes) stimmen', P.hand.length === 0, P.hand.slice(0, 5).join(' | '));
     add('Löser rät nie: Unsinnstexte (zwei passende Rechnungen, unbekannte Beschriftung, Gleichstand, mehrdeutige Frage, ungenutzte Zahl, zwei fehlende Angaben, unbekannte Ware …) und schlechte Aufgaben (Tipp mit Ziffer, zu lang, Zahl 1 im Satz …) werden abgelehnt', P.rejected.length === 0, P.rejected.slice(0, 5).join(' | '));
     add(`Rechtschreibung: ${P.extra.corpus} Texte ohne Umschreibungen (ue/oe), gerade Anführungszeichen, Bindestrich statt Minus, falsche Satzzeichen`, P.spell.length === 0, P.spell.slice(0, 5).join(' | '));
-    await page.context().close();
   });
 
   /* ======================= Spielen durch Antippen ======================= */
@@ -148,10 +151,12 @@ module.exports = (part) => async function text(env) {
   /* [Doppeltippen] Ein zweiter Tipp (echte Mausereignisse an der Stelle) kurz nach dem Aufbau der nächsten Aufgabe zählt dort nicht als Fehler;
      nach der Beruhigungszeit zählt dieselbe Eingabe normal. */
   if (only('spielen')) await guard('Doppeltippen', async () => {
-    const page = await open(env, { picked: true, local: { profile: k4kid() }, query: '&unlock=real', viewport: { width: 1024, height: 768 } });
+    const page = await seite.hol({ width: 1024, height: 768 });
     await START(page, { skill: 'txfrage', kind: 'frage', lv: 3, pool: 200 });
     const bad = [];
     const center = (sel) => page.evaluate((s) => { const n = document.querySelector(s); if (!n) return null; n.scrollIntoView({ block: 'center' }); const r = n.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; }, sel);
+    // Echte Mausklicks brauchen echte Zeit: Im Zeitraffer wäre die Beruhigungszeit vorbei, bevor der zweite Klick ankommt. Sie wird deshalb um denselben Faktor gestreckt (dauert also so lange wie beim Kind).
+    const f = await page.evaluate(() => { const k = window.__tempo || 1; window.__settle = LT.k4.SETTLE_MS; LT.k4.SETTLE_MS *= k; return k; });
     await page.evaluate(() => { window.__w0 = document.querySelector('.tx-wrap'); });
     await page.waitForTimeout(800); // Beruhigungszeit der ersten Aufgabe vorbei
     const c1 = await center('.tx-opt[data-test-correct]');
@@ -159,23 +164,23 @@ module.exports = (part) => async function text(env) {
     await page.waitForFunction(() => { const w = document.querySelector('.tx-wrap'); return w && w !== window.__w0 && document.querySelector('.tx-opt'); }, null, { timeout: 8000 });
     const c2 = await center('.tx-opt:not([data-test-correct])');
     await page.mouse.click(c2.x, c2.y); // „zweiter Tipp“ unmittelbar nach dem Aufbau
-    await page.waitForTimeout(150);
+    await page.waitForTimeout(150 * f);
     const early = await page.evaluate(() => ({ out: document.querySelectorAll('.tx-opt.is-out').length, tip: !!document.querySelector('.k4-fb.is-tip') }));
     if (early.out !== 0 || early.tip) bad.push('Tipp direkt nach dem Aufbau der neuen Aufgabe zählte als Fehler: ' + JSON.stringify(early));
-    await page.waitForTimeout(900);
+    await page.waitForTimeout(900 * f);
     const c3 = await center('.tx-opt:not([data-test-correct])');
     await page.mouse.click(c3.x, c3.y);
     await page.waitForSelector('.tx-opt.is-out', { timeout: 3000 }).catch(() => bad.push('Eingabe nach der Beruhigungszeit wird nicht gewertet'));
+    await page.evaluate(() => { LT.k4.SETTLE_MS = window.__settle; });
     add('Doppeltippen: ein Tipp unmittelbar nach dem Aufbau der nächsten Aufgabe geht ins Leere (kein Fehler, kein Tipp); nach der Beruhigungszeit zählt dieselbe Eingabe', bad.length === 0, bad.join(' | '));
-    await page.context().close();
   });
 
   if (only('spielen')) await guard('Spielen', async () => {
     const bad = [], seen = {};
     for (const [skill, kind, lv] of KINDS) {
-      const page = await open(env, { picked: true, local: { profile: k4kid() }, query: '&unlock=real', viewport: { width: 1024, height: 768 } });
+      const page = await seite.hol({ width: 1024, height: 768 });
       try {
-        await START(page, { skill, kind, lv, pool: 400 });
+        await START(page, { skill, kind, lv, pool: 400, erste: true });
         const t1 = await page.evaluate(() => ({ ui: window.__zt.ui, k: window.__zt.k }));
         seen[skill + '/' + kind] = t1.ui;
         if (t1.k !== kind) bad.push(skill + kind + ' erzwungene Art ' + t1.k);
@@ -204,7 +209,6 @@ module.exports = (part) => async function text(env) {
         const r2 = await page.evaluate((s) => { const x = LT.progress.profile.k4.skills[s]; return { n: x.n, ok: x.ok, rep: (x.rep || []).length, due: !!x.due, streak: x.streak }; }, skill);
         if (r2.n !== 2 || r2.ok !== 1 || r2.rep !== 1 || !r2.due || r2.streak !== -1) bad.push(skill + kind + ' Fehler gemerkt: ' + JSON.stringify(r2));
       } catch (e) { bad.push(skill + kind + ' abgebrochen: ' + String(e.message).split('\n')[0]); }
-      await page.context().close();
     }
     add('Durchspielen je Art (' + KINDS.length + ' Arten: Frage wählen, Rechnung wählen, Rechenwege, Schätzen, Überflüssiges, Fehlendes, Säulen, Balken, Strichliste, Bilddiagramm, Preisliste, Tabelle, Zwei Schritte, Mehrere Schritte): richtig zählt auf Anhieb; falsch → Tipp ohne „Weiter“; nochmal falsch → Lösung (mit Rechenweg) + „Weiter“; Fehler ist je Fertigkeit gezählt und für morgen vorgemerkt',
       bad.length === 0, bad.slice(0, 4).join(' | '));
@@ -213,16 +217,16 @@ module.exports = (part) => async function text(env) {
   if (only('spielen')) await guard('Eingaben und Darstellung', async () => {
     const bad = [];
     // (1) Zahlenblock: keine Komma-Taste, nur ganze Zahlen; eine führende Null ist kein Fehler
-    const p1 = await open(env, { picked: true, local: { profile: k4kid() }, query: '&unlock=real', viewport: { width: 1024, height: 768 } });
+    const p1 = await seite.hol({ width: 1024, height: 768 });
     await START(p1, { skill: 'txschritt', kind: 'sch', lv: 3, pool: 50 });
     const t1 = await p1.evaluate(() => window.__zt);
     if (await p1.evaluate(() => !!document.querySelector('.k4-key[data-key="comma"]'))) bad.push('Komma-Taste bei ganzer Zahl: ' + t1.q);
     if (await p1.evaluate(() => document.querySelectorAll('.k4-field').length) !== 1) bad.push('ein Feld erwartet');
+    const ok1 = await lauer(p1, '.k4-fb.is-ok');
     await p1.evaluate((a) => { const click = (n) => n.dispatchEvent(new MouseEvent('click', { bubbles: true })); ['0'].concat(a.split('')).forEach((c) => click(document.querySelector('.k4-key[data-key="' + c + '"]'))); click(document.querySelector('.k4-ok')); }, t1.a[0]);
-    await p1.waitForSelector('.k4-fb.is-ok', { timeout: 5000 }).catch(() => bad.push('„0' + t1.a[0] + '“ statt „' + t1.a[0] + '“ wird nicht als richtig gewertet'));
-    await p1.context().close();
+    await ok1(5000).catch(() => bad.push('„0' + t1.a[0] + '“ statt „' + t1.a[0] + '“ wird nicht als richtig gewertet'));
     // (2) Auswahl: Doppeltippen auf eine falsche Antwort zählt einmal (erst Tipp), die falsche Antwort wird durchgestrichen und ist gesperrt
-    const p2 = await open(env, { picked: true, local: { profile: k4kid() }, query: '&unlock=real', viewport: { width: 1024, height: 768 } });
+    const p2 = await seite.hol({ width: 1024, height: 768 });
     await START(p2, { skill: 'txrechnung', kind: 'rech', lv: 4, pool: 50 });
     const r2 = await p2.evaluate(async () => {
       const t = window.__zt, w = [...document.querySelectorAll('.tx-opt')].find((b) => b.dataset.opt !== t.a);
@@ -231,16 +235,14 @@ module.exports = (part) => async function text(env) {
       return { tip: !!document.querySelector('.k4-fb.is-tip'), miss: !!document.querySelector('.k4-fb.is-miss'), out: w.classList.contains('is-out'), dis: w.disabled, wrong: LT.test.state && 1 };
     });
     if (!r2.tip || r2.miss || !r2.out || !r2.dis) bad.push('Doppeltippen: ' + JSON.stringify(r2));
-    await p2.context().close();
     // (3) Rechenwege: zwei Wege A und B nebeneinander, vier feste Antworten
-    const p3 = await open(env, { picked: true, local: { profile: k4kid() }, query: '&unlock=real', viewport: { width: 390, height: 844 } });
+    const p3 = await seite.hol({ width: 390, height: 844 });
     await START(p3, { skill: 'txrechnung', kind: 'weg', lv: 6, pool: 50 });
     const r3 = await p3.evaluate(() => ({ ways: [...document.querySelectorAll('.tx-way .tx-expr')].map((e) => e.textContent), want: window.__zt.ways, opts: [...document.querySelectorAll('.tx-opt')].map((b) => b.dataset.opt).sort().join('|') }));
     if (r3.ways.join('|') !== r3.want.join('|') || r3.ways.length !== 2 || r3.opts !== 'Beide Wege|Kein Weg|Nur Weg A|Nur Weg B') bad.push('Rechenwege: ' + JSON.stringify(r3));
-    await p3.context().close();
     // (4) Diagramme: Säulen, Balken, Strichliste, Bilddiagramm, Preisliste und Tabelle sind sichtbar und passen zu den Daten
     for (const form of ['dgs', 'dgb', 'dgt', 'dgp', 'dgl', 'dgz']) {
-      const p4 = await open(env, { picked: true, local: { profile: k4kid() }, query: '&unlock=real', viewport: { width: 390, height: 844 } });
+      const p4 = await seite.hol({ width: 390, height: 844 });
       await START(p4, { skill: 'txdiagramm', kind: form, lv: form === 'dgt' ? 4 : 5, pool: 50 });
       const r4 = await p4.evaluate(() => {
         const f = window.__zt.fig, fg = document.querySelector('.tx-fig'), svg = fg && fg.querySelector('svg'), R = (n) => n.getBoundingClientRect();
@@ -249,13 +251,12 @@ module.exports = (part) => async function text(env) {
       });
       const okForm = form === 'dgs' || form === 'dgb' ? r4.bars === r4.n : form === 'dgt' || form === 'dgp' ? r4.rows === r4.n && r4.leg : r4.tr === r4.n;
       if (!r4.cap || !r4.vis || !okForm || ((form === 'dgs' || form === 'dgb' || form === 'dgt' || form === 'dgp') && r4.svgW < 220)) bad.push('Zeichnung ' + form + ': ' + JSON.stringify(r4));
-      await p4.context().close();
     }
     add('Eingaben und Darstellung: Zahlenblock ohne Komma (führende Null gilt), Doppeltippen auf eine falsche Antwort zählt einmal, Rechenwege A und B mit vier festen Antworten, alle sechs Zeichnungsarten sichtbar, mit Überschrift und passend zu den Daten', bad.length === 0, bad.slice(0, 4).join(' | '));
   });
 
   if (only('spielen')) await guard('Wiederholung', async () => {
-    const page = await open(env, { picked: true, local: { profile: k4kid() }, query: '&unlock=real', viewport: { width: 1024, height: 768 } });
+    const page = await seite.hol({ width: 1024, height: 768 });
     await page.evaluate(() => {
       const X = LT.k4.tx, t = X.gen('txschritt', 3);
       const sk = LT.progress.profile.k4.skills;
@@ -268,11 +269,10 @@ module.exports = (part) => async function text(env) {
     await page.waitForSelector('.tx-q');
     const r = await page.evaluate(() => ({ review: !!document.querySelector('.k4-chip-review'), lines: [...document.querySelectorAll('.tx-facts li')].map((l) => l.textContent), intro: (document.querySelector('.tx-intro') || {}).textContent, q: document.querySelector('.tx-q').textContent, want: { lines: window.__rt.lines, intro: window.__rt.intro, ask: window.__rt.ask } }));
     add('Wiederholung von gestern: die vorgemerkte Fehlaufgabe kommt zuerst wieder (mit Hinweis „Wiederholung von gestern“, Text unverändert)', r.review && r.lines.join('|') === r.want.lines.join('|') && r.intro === r.want.intro && r.q === r.want.ask, JSON.stringify(r));
-    await page.context().close();
   });
 
   if (only('spielen')) await guard('Runde', async () => {
-    const page = await open(env, { picked: true, local: { profile: k4kid() }, query: '&unlock=real', viewport: { width: 1024, height: 768 } });
+    const page = await seite.hol({ width: 1024, height: 768 });
     await page.evaluate((g) => { LT.ui.gateReset(); LT.app.screen = null; LT.test.start(g); }, GAME);
     await page.waitForSelector('.k4-mix');
     const pick = await page.evaluate(() => ({ skills: document.querySelectorAll('.k4-skill').length, mix: !!document.querySelector('.k4-mix'), small: Math.min(...[...document.querySelectorAll('.k4-skill, .k4-mix')].map((b) => b.getBoundingClientRect().height)),
@@ -281,24 +281,19 @@ module.exports = (part) => async function text(env) {
     await page.click('.k4-mix');
     await page.waitForSelector('.tx-q');
     const pos = []; let maxFull = 0;
-    for (let i = 0; i < 80; i++) {
-      const s = await page.evaluate(() => ({ st: LT.test.state(), leg: (document.querySelector('.tx-leg') || {}).textContent || '', full: document.querySelectorAll('.tx-slip.is-full').length, slips: document.querySelectorAll('.tx-slip').length }));
-      if (s.st.ended) break;
+    for (const s of await runde(page, `() => ({ leg: (document.querySelector('.tx-leg') || {}).textContent || '', full: document.querySelectorAll('.tx-slip.is-full').length, slips: document.querySelectorAll('.tx-slip').length })`, { schritte: 80 })) {
       if (s.leg) pos.push(s.leg);
       maxFull = Math.max(maxFull, s.full);
       if (s.slips !== 8 && s.leg) pos.push('MELDUNGEN ' + s.slips);
-      if (s.st.hasSolver) await page.evaluate(() => LT.test.solve());
-      await page.waitForTimeout(150);
     }
     const end = await page.evaluate((g) => ({ ended: LT.test.state().ended, rec: LT.progress.game(g), items: Object.keys((LT.progress.profile.items || {})[g] || {}), skills: Object.keys(LT.progress.profile.k4.skills) }), GAME);
     const legs = Array.from(new Set(pos));
     add('Runde „Gemischt“ mit dem Test-Löser: endet nach 8 Aufgaben, der Zeitungskopf zählt die Meldungen (1 bis 8 von 8, immer 8 Felder, Felder füllen sich), Lerninhalte sind Fertigkeiten (kein Eintrag je Aufgabe), Fertigkeiten bekommen Stand',
       end.ended && end.rec.rounds === 1 && legs.length >= 6 && !legs.some((l) => /MELDUNGEN/.test(l)) && maxFull >= 6 && end.items.length >= 1 && end.items.every((k) => IDS.includes(k)) && end.skills.every((k) => IDS.includes(k)), JSON.stringify([legs, maxFull, end]));
-    await page.context().close();
   });
 
   if (only('spielen')) await guard('Zeitlimit', async () => {
-    const p2 = await open(env, { picked: true, query: '&unlock=real', local: { profile: k4kid({ daily: {} }) } });
+    const p2 = await seite.hol(QUER);
     await p2.evaluate((g) => { LT.app.graceSeconds = 1; LT.app.screen = null; LT.app.startGame(g, { from: 'area' }); }, GAME);
     await p2.waitForSelector('.k4-mix');
     await p2.click('.k4-mix');
@@ -307,38 +302,20 @@ module.exports = (part) => async function text(env) {
     await p2.waitForTimeout(3200);
     const t = await p2.evaluate(() => ({ q: !!document.querySelector('.tx-q'), limit: !!document.querySelector('.limit-screen'), screen: LT.app.screen }));
     add('Zeitlimit: das Aufgabenspiel wird mitten in der Runde nicht abgebrochen (das Tor greift am Rundenende, wie im Dojo)', t.q && !t.limit && t.screen === 'game', JSON.stringify(t));
-    await p2.context().close();
-    const page = await open(env, { picked: true, query: '&unlock=real', local: { profile: k4kid({ daily: {} }) } });
+    const page = await seite.hol(QUER);
     await page.evaluate((g) => { LT.ui.gateReset(); LT.app.screen = null; LT.app.startGame(g, { from: 'area' }); }, GAME);
     await page.waitForSelector('.k4-mix');
-    for (let i = 0; i < 100; i++) {
-      const st = await page.evaluate(() => LT.test.state());
-      if (st.ended) break;
-      if (st.hasSolver) await page.evaluate(() => LT.test.solve());
-      await page.waitForTimeout(120);
-    }
+    await runde(page, undefined, { schritte: 100, pause: 120 });
     await page.evaluate(() => { LT.progress.profile.daily[LT.util.today()] = 46 * 60; LT.progress.save(true); });
     await page.click('.round-again');
     await page.waitForSelector('.limit-screen', { timeout: 5000 }).catch(() => {});
     const lim = await page.evaluate(() => ({ limit: !!document.querySelector('.limit-screen'), game: LT.engine.current && LT.engine.current.id, screen: LT.app.screen }));
     add('Zeitlimit: „Nochmal“ nach Ende der Zeit führt zum Limit-Bildschirm (keine neue Runde)', lim.limit && !lim.game && lim.screen === 'limit', JSON.stringify(lim));
-    await page.context().close();
   });
 
   /* ======================= 3D: Zeitungskiosk auf der Insel ======================= */
   if (only('welt')) await guard('Insel 3D', async () => {
-    const page = await open(env, { picked: true, local: { profile: k4kid() }, query: '&unlock=real&3d=1', viewport: { width: 1024, height: 768 } });
-    const errs = [];
-    page.on('pageerror', (e) => errs.push(e.message));
-    page.on('console', (m) => { if (m.type() === 'error') errs.push(m.text()); });
-    const SLOW = { timeout: 90000 };
-    await page.waitForFunction(() => window.LT && LT.w3d, null, SLOW);
-    const started = await page.evaluate(() => LT.w3d.start());
-    await page.waitForFunction(() => LT.w3d.stats.frames >= 2, null, SLOW).catch(() => {});
-    await page.evaluate(() => { LT.app.screen = null; LT.app.showArea('mathe4'); });
-    await page.waitForSelector('.game-card');
-    const f0 = await page.evaluate(() => LT.w3d.stats.frames);
-    await page.waitForFunction((f) => LT.w3d.stats.frames > f + 1, f0, SLOW).catch(() => {});
+    const { page, errs, started, f0 } = await insel3d(env, () => open(env, { picked: true, local: { profile: k4kid() }, query: '&unlock=real&3d=1', viewport: { width: 1024, height: 768 } }), 'mathe4');
     const R = await page.evaluate(() => {
       const isl = LT.w3d.islands.mathe4, names = [], pos = {};
       const root = isl && (isl.group || isl);
@@ -347,7 +324,6 @@ module.exports = (part) => async function text(env) {
     });
     const near = Object.entries(R.pos).filter(([n]) => n !== 'reporter-kiosk' && n !== 'zeppelin').filter(([, p]) => R.pos['reporter-kiosk'] && Math.hypot(p[0] - R.pos['reporter-kiosk'][0], p[1] - R.pos['reporter-kiosk'][1]) < 1.6);
     add('3D-Insel „Mathe-Arena“: der Zeitungskiosk steht auf der Insel (ein einziges Wahrzeichen, Marktstand und Luftschiff bleiben, kein anderes Wahrzeichen näher als 1,6), Bilder laufen, keine Fehler', started === true && R.has && R.kiosk === 1 && R.markt && R.zeppelin && near.length === 0 && R.frames > f0 && errs.length === 0, JSON.stringify([started, R, f0, near]) + errs.join(' | '));
-    await page.context().close();
   });
 
   /* ======================= Layout in sieben Größen ======================= */
@@ -405,51 +381,32 @@ module.exports = (part) => async function text(env) {
   const SCEN = [['txfrage', 'frage', 4], ['txfrage', 'frage', 8], ['txrechnung', 'rech', 8], ['txrechnung', 'weg', 8], ['txrechnung', 'est', 8], ['txangabe', 'abl', 8], ['txangabe', 'ueber', 4], ['txangabe', 'fehlt', 8],
     ['txdiagramm', 'dgs', 5], ['txdiagramm', 'dgb', 7], ['txdiagramm', 'dgt', 4], ['txdiagramm', 'dgp', 5], ['txdiagramm', 'dgl', 8], ['txdiagramm', 'dgz', 8], ['txschritt', 'sch', 8], ['txmehr', 'meh', 8]];
   const TIPFLOW = ['txfrage/frage', 'txrechnung/weg', 'txangabe/abl', 'txdiagramm/dgs', 'txdiagramm/dgz', 'txmehr/meh', 'txschritt/sch'];
-  for (let vi = 0; vi < VIEWS.length; vi++) {
-    const [vname, vp] = VIEWS[vi];
-    if (!only('layout' + vi)) continue;
-    await guard('Layout ' + vname, async () => {
-      const page = await open(env, { picked: true, local: { profile: k4kid() }, viewport: vp, query: '&unlock=real' });
-      const bad = [];
-      const run = async (label, body) => { try { (await page.evaluate(`(async () => { ${LIB}\n${body}\n return bad; })()`)).forEach((m) => bad.push(label + ': ' + m)); } catch (e) { bad.push(label + ' abgebrochen: ' + String(e.message || e).split('\n')[0]); } };
-      await page.evaluate((g) => { LT.ui.gateReset(); LT.app.screen = null; LT.test.start(g); }, GAME);
-      await page.waitForSelector('.k4-skill');
-      await run('Auswahl', `await wait(300); part('.k4-skill, .k4-mix', 'Auswahl'); noHScroll('Auswahl'); infinite($('.k4-pick'), 'Auswahl'); stage().scrollTop = 0; await wait(50); chk(R($('.k4-pick-title')).top >= R(stage()).top - 1, 'Titel oben abgeschnitten');`);
-      // [Auswahl gescrollt] Ist die Fertigkeits-Auswahl nach unten gescrollt, darf die neue Aufgabe nicht mitscrollen: die Frage steht oben im Bild
-      await page.evaluate(() => { const st = document.querySelector('.stage'); st.scrollTop = st.scrollHeight; [...document.querySelectorAll('.k4-skill')].pop().click(); });
-      await page.waitForSelector('.tx-q');
-      await page.waitForTimeout(300);
-      await run('Auswahl gescrollt', `const qn = $('.tx-q'); chk(R(qn).top >= R(stage()).top - 1, '[Auswahl gescrollt] Frage oben abgeschnitten ' + box(qn) + ' Bühne ' + Math.round(R(stage()).top) + ' scrollTop ' + stage().scrollTop);`);
-      await page.evaluate(() => { LT.ui.gateReset(); LT.app.screen = null; LT.test.start('rechen-reporter'); });
-      await page.waitForSelector('.k4-skill');
-      for (const [skill, kind, lv] of SCEN) {
-        const label = `${skill}/${kind}`;
-        try {
-          await page.evaluate(`(${FORCE})(${JSON.stringify({ skill, kind, lv, pool: 120 })})`);
-          await page.evaluate((g) => { LT.ui.gateReset(); LT.app.screen = null; LT.test.start(g); }, GAME);
-          await page.waitForSelector('.k4-skill');
-          await page.evaluate((id) => document.querySelector('.k4-skill[data-skill="' + id + '"]').click(), skill);
-          await page.waitForSelector('.tx-q');
-          await page.waitForTimeout(250);
-          const got = await page.evaluate(() => window.__zt.k);
-          if (got !== kind) bad.push(label + ' erzwungene Art ' + got);
-          await run(label, `await check('${label}');`);
-          if (TIPFLOW.includes(label)) {
-            await ANSWER(page, false, 0);
-            await page.waitForSelector('.k4-fb.is-tip', { timeout: 5000 });
-            await run(label + ' nach Tipp', `await wait(900); await check('${label} Tipp'); const fb = $('.k4-fb'); stage().scrollTop = 0; chk(R(fb).left >= -1 && R(fb).right <= W + 1, 'Tipptext seitlich'); fb.scrollIntoView({block:'nearest'}); chk(R(fb).bottom <= H + 1 && R(fb).top >= -1 || R(fb).height > H - 60, 'Tipp nicht erreichbar ' + box(fb));`);
-            await page.waitForTimeout(700);
-            await ANSWER(page, false, 1);
-            await page.waitForSelector('.k4-fb.is-miss', { timeout: 5000 });
-            await run(label + ' nach Lösung', `await wait(900); await check('${label} Lösung'); reachable($('.k4-next'), 'Weiter'); const fb = $('.k4-fb'); chk(R(fb).left >= -1 && R(fb).right <= W + 1, 'Lösungstext seitlich');`);
-          }
-        } catch (e) { bad.push(label + ' abgebrochen: ' + String(e.message || e).split('\n')[0]); }
-      }
-      add(`Layout ${vname}: Rechen-Reporter (Auswahl; Frage wählen, Rechnung, Rechenwege, Schätzen, Angaben, Diagramme, Preisliste, Tabelle, Zahlen eintragen; nach Tipp und nach Lösung): alles im Bild oder per Scrollen erreichbar, Frage oben nicht abgeschnitten, Ziele ≥ 44 px, kein seitliches Scrollen, nichts unter Flo, keine endlosen Animationen`,
-        bad.length === 0, bad.slice(0, 6).join(' | '));
-      await page.context().close();
-    });
-  }
+  if (only('layout')) await guard('Layout', async () => {
+    const page = await seite.hol(VIEWS[0][1]);
+    const L = await layout({ page, views: VIEWS, LIB, game: GAME, frage: '.tx-q', gescrollt: true });
+    for (const [skill, kind, lv] of SCEN) {
+      const label = `${skill}/${kind}`;
+      try {
+        await page.evaluate(`(${FORCE})(${JSON.stringify({ skill, kind, lv, pool: 840 })})`);
+        await L.aufgabe(skill);
+        const got = await page.evaluate(() => window.__zt.k);
+        if (got !== kind) L.G.bad.push(label + ' erzwungene Art ' + got);
+        await L.run(label, `await check('${label}');`);
+        if (TIPFLOW.includes(label)) {
+          await ANSWER(page, false, 0);
+          await page.waitForSelector('.k4-fb.is-tip', { timeout: 5000 });
+          await page.waitForTimeout(900);
+          await L.run(label + ' nach Tipp', `await check('${label} Tipp'); const fb = $('.k4-fb'); stage().scrollTop = 0; chk(R(fb).left >= -1 && R(fb).right <= W + 1, 'Tipptext seitlich'); fb.scrollIntoView({block:'nearest'}); chk(R(fb).bottom <= H + 1 && R(fb).top >= -1 || R(fb).height > H - 60, 'Tipp nicht erreichbar ' + box(fb));`);
+          await ANSWER(page, false, 1);
+          await page.waitForSelector('.k4-fb.is-miss', { timeout: 5000 });
+          await page.waitForTimeout(900);
+          await L.run(label + ' nach Lösung', `await check('${label} Lösung'); reachable($('.k4-next'), 'Weiter'); const fb = $('.k4-fb'); chk(R(fb).left >= -1 && R(fb).right <= W + 1, 'Lösungstext seitlich');`);
+        }
+      } catch (e) { L.G.bad.push(label + ' abgebrochen: ' + String(e.message || e).split('\n')[0]); }
+    }
+    L.G.ergebnis((vname, bad) => add(`Layout ${vname}: Rechen-Reporter (Auswahl; Frage wählen, Rechnung, Rechenwege, Schätzen, Angaben, Diagramme, Preisliste, Tabelle, Zahlen eintragen; nach Tipp und nach Lösung): alles im Bild oder per Scrollen erreichbar, Frage oben nicht abgeschnitten, Ziele ≥ 44 px, kein seitliches Scrollen, nichts unter Flo, keine endlosen Animationen`,
+      bad.length === 0, bad.slice(0, 6).join(' | ')));
+  });
 
   return out;
 };

@@ -11,9 +11,8 @@
    (6) daten(): Regeln für die gepflegten Daten
    Ob ein Satz natürlich klingt, ob bei can/can't, must/needn't, a/the oder Fragewörtern wirklich nur eine Antwort vertretbar ist und ob die
    deutsche Bedeutung stimmt, kann ein Programm nicht prüfen: Das ist Lesearbeit (node tests/lint-e5-grammar.js --zeigen=3). */
-const fs = require('fs');
 const path = require('path');
-const vm = require('vm');
+const laden = require('./app-laden');
 const X = require('./e5-grammar-regeln');
 
 const ROOT = path.resolve(__dirname, '..', '..');
@@ -28,8 +27,8 @@ function load() {
     k4: { MAX_LEVEL: 8, FIXED_START: {}, skillInfo: () => null, registerSkills: () => {} },
     registerGame: () => {},
   };
-  const ctx = vm.createContext({ window, console: { log: () => {}, warn: (...a) => errors.push(a.join(' ')), error: (...a) => errors.push(a.join(' ')) } });
-  FILES.forEach((f) => vm.runInContext(fs.readFileSync(path.join(ROOT, f), 'utf8'), ctx, { filename: f }));
+  const ctx = { window, console: { log: () => {}, warn: (...a) => errors.push(a.join(' ')), error: (...a) => errors.push(a.join(' ')) } };
+  laden(ROOT, FILES, ctx);
   return { G: window.LT.gym, E: window.LT.gym.e5grammar, D: window.LT.gym.e5grammar.daten, errors };
 }
 
@@ -79,9 +78,11 @@ function alleReihen(G, t, gut) {
   if (gemerkt.has(key)) return gemerkt.get(key);
   // Zeit sparen: Was weder die eigene Regel erlaubt noch dieselben Wörter wie eine angenommene Lösung hat, muss die Station nicht prüfen
   const menge = (x) => low(x).replace(/[.,!?-]/g, ' ').replace(/can't|cannot/g, 'can not').replace(/n't/g, ' not').split(' ').filter(Boolean).sort().join(' '), meng = new Set(t.acc.map(menge));
+  // dieselben Bausteine in anderer Folge haben dieselben Wörter: nur einmal je Auswahl bestimmen
+  const auswahl = new Map(), gleicheWorte = (r, folge) => { const k = r.slice().sort().join(); if (!auswahl.has(k)) auswahl.set(k, meng.has(menge(folge.join(' ')))); return auswahl.get(k); };
   let bad = null, richtig = 0;
   for (const r of reihen(t.steine.length, t.a.length)) {
-    const folge = r.map((i) => t.steine[i]), soll = gut(folge), ist = soll === false && !meng.has(menge(folge.join(' '))) ? false : G.check(t, r.map(String)).ok;
+    const folge = r.map((i) => t.steine[i]), soll = gut(folge), ist = soll === false && !gleicheWorte(r, folge) ? false : G.check(t, r.map(String)).ok;
     if (ist) richtig++;
     if (soll !== null && soll !== ist) { bad = `„${folge.join(' ')}“: Station ${ist ? 'richtig' : 'falsch'}, eigene Regel ${soll ? 'richtig' : 'falsch'}`; break; }
   }

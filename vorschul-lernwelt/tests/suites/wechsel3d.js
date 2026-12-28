@@ -4,6 +4,7 @@
  * Inseln des spielenden Kindes, jede offene mit Schild; der Grafikspeicher wächst nicht; die Seite lädt nie neu.
  */
 const res = (name, ok, reason) => ({ name, ok: !!ok, reason: ok ? '' : reason || '' });
+const drei = require('../lib/drei');
 const SLOW = { timeout: 90000 };
 const kid = (stars, extra) => Object.assign({ version: 1, name: '', createdAt: 1, stars, stickers: [], bonusStickers: 0, freshStickers: [], daily: {}, games: {}, savedAt: 1000 }, extra);
 
@@ -13,9 +14,11 @@ module.exports = async function wechsel3d(env) {
   const start = async (local, extra = '') => {
     const page = await env.newPage({ viewport: { width: 390, height: 664 } });
     await page.addInitScript((o) => { for (const k of Object.keys(o)) if (localStorage.getItem('lernwelt-test.' + k) === null) localStorage.setItem('lernwelt-test.' + k, JSON.stringify(o[k])); if (o.profiles) sessionStorage.setItem('lt-picked', '1'); }, local);
+    await drei.blind(page); // geprüft werden Inselliste, Schilder und Speicher
     await page.goto(env.url('/index.html?test&3d=1' + extra), Object.assign({ waitUntil: 'domcontentloaded' }, SLOW));
     await page.waitForFunction(() => window.LT && LT.app && LT.w3d && document.querySelector('#app').children.length, null, SLOW);
-    await page.evaluate(() => { window.__seite = 1; return LT.w3d.start(); });
+    await page.evaluate(() => { window.__seite = 1; });
+    await drei.start(page);
     return page;
   };
   /** Stand nach dem nächsten fertigen Bild der Karte */
@@ -23,6 +26,12 @@ module.exports = async function wechsel3d(env) {
     await page.waitForFunction(() => LT.app.screen === 'home' && LT.w3d.inselnPassen() && !LT.w3d.compiling && document.querySelector('.w3d-map.is-ready'), null, SLOW);
     await page.evaluate(() => new Promise((r) => { const W = LT.w3d, f = W.stats.frames, t = performance.now(); (function p() { W.wake(); if (W.stats.frames > f + 1 || performance.now() - t > 20000) r(); else setTimeout(p, 40); })(); }));
     return page.evaluate(() => {
+      // Der Renderer lädt eine Textur erst, wenn die Kamera sie zeigt; wie weit deren Fahrt ist, hängt vom Tempo ab.
+      // Also vor dem Zählen einmal alles zeichnen, auch was gerade außerhalb des Bildes oder ausgeblendet ist
+      const W = LT.w3d, vorher = [];
+      W.scene.traverse((o) => { vorher.push([o, o.frustumCulled, o.visible]); o.frustumCulled = false; o.visible = true; });
+      W.renderer.render(W.scene, W.camera);
+      vorher.forEach(([o, f, v]) => { o.frustumCulled = f; o.visible = v; });
       const karten = [...document.querySelectorAll('.w3d-map .area-card[data-area]')];
       const inseln = Object.keys(LT.w3d.islands).filter((x) => x !== 'hub').sort();
       const soll = LT.orderedAreas().filter((a) => LT.areaShown(a) && (LT.gamesOfArea(a.id).length || a.id === 'kino')).map((a) => a.id).sort();

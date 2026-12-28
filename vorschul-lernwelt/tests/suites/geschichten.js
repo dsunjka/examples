@@ -1,16 +1,17 @@
 /* ==========================================================================
    Ruhige Übung „Geschichten“ (js/games/denken2/geschichten.js, docs/konzentration/KONZEPT.md 3.2)
-   Aufruf:  node tests/smoke.js --suite=unit,layout --job=geschichten-logik,geschichten-erzaehler,geschichten-spielen,geschichten-layout0 …
+   Aufruf:  node tests/smoke.js --suite=unit,layout --job=geschichten-logik,geschichten-erzaehler,geschichten-spielen,geschichten-layout
 
    - logik:      Hörstoff, Belegstellen (hoer) der Forscherfragen, alles ganz aufgenommen, Fragen aller Stufen eindeutig, Auswahl (Neues zuerst), levelCap,
                  Dauer aus den echten Clip-Längen (Stufe 1 mindestens 3, höchste Stufe höchstens 9 Minuten, def.dauer passt)
    - erzaehler:  Ausblenden, Flo und 🔊, unterbrochen, Ton steht (▶️), Verlassen, fehlende Aufnahme → andere Geschichte, gar kein Ton → zwei andere Spiele
    - spielen:    jede Stufe zu Ende, Fragen erst nach dem Hören, Hilfe nach Fehlern, Lesemodus „nur auf Tipp“, Zwischenstand, Kinderwechsel
-   - layout0…5:  jede Aufgabenart jeder Stufe: nichts ragt heraus, Ziele mindestens 44 px, nicht unter Flo. Bilder: GESCHICHTEN_SHOTS=<Ordner>
+   - layout:     einmal gespielt, jede Aufgabenart jeder Stufe in sechs Größen gemessen (tests/lib/groessen.js): nichts ragt heraus, Ziele mindestens 44 px, nicht unter Flo. Bilder: GESCHICHTEN_SHOTS=<Ordner>
    ========================================================================== */
 const fs = require('fs');
 const path = require('path');
 const ROOT = path.resolve(__dirname, '..', '..');
+const H = require('../lib/station-hilfe');
 const res = (name, ok, reason = '') => ({ name: 'Geschichten: ' + name, ok: !!ok, reason: ok ? '' : (typeof reason === 'string' ? reason : JSON.stringify(reason) || '').slice(0, 500) });
 const VIEWS = [['320×568', 320, 568], ['375×667', 375, 667], ['390×664', 390, 664], ['667×320', 667, 320], ['768×1024', 768, 1024], ['1024×768', 1024, 768]];
 
@@ -454,14 +455,17 @@ async function spielen(env, { boot }) {
   return r.map((x) => res(x.name, x.ok, x.reason));
 }
 
-const layout = (nr) => async (env, { boot }) => {
-  const [name, width, height] = VIEWS[nr], out = [];
-  const page = await boot(env, { viewport: { width, height } });
+async function layout(env, { boot }) {
+  const views = VIEWS.map(([n, width, height]) => [n, { width, height }]);
+  const page = await boot(env, { viewport: views[0][1] });
+  await H.einrichten(page);
+  const G = H.layout(page, views, 'const bad = [];', '');
   await page.evaluate(HILFE);
   const r = await page.evaluate(async () => {
-    const LT = window.LT, Q = window.Q, G = LT.geschichten, fehler = [], arten = {};
-    const flo = document.querySelector('.mascot');
+    const LT = window.LT, Q = window.Q, arten = {};
     const pruefe = (art) => {
+      const fehler = [], flo = document.querySelector('.mascot');
+      if (window.__artJetzt() !== art) return [[art, 'Ansicht ist beim Messen weitergegangen', window.__artJetzt()]];
       const st = document.querySelector('.game-geschichten .stage'), leiste = document.querySelector('.topbar').getBoundingClientRect();
       if (st.scrollWidth > st.clientWidth + 1 || st.scrollHeight > st.clientHeight + 1 || document.documentElement.scrollWidth > innerWidth) fehler.push([art, 'läuft über', st.scrollWidth, st.clientWidth, st.scrollHeight, st.clientHeight]);
       const f = flo && getComputedStyle(flo).display !== 'none' ? flo.getBoundingClientRect() : null;
@@ -481,14 +485,31 @@ const c = Array.from(x.children, (y) => y.getBoundingClientRect());
       });
       const k = Array.from(st.querySelectorAll('.gs-kachel')).map((x) => x.getBoundingClientRect());
       k.forEach((a, i) => k.forEach((b, j) => { if (i < j && a.left < b.right - 1 && b.left < a.right - 1 && a.top < b.bottom - 1 && b.top < a.bottom - 1) fehler.push([art, 'Karten überdecken sich']); }));
+      return fehler;
     };
     LT.progress.reset();
     // seltene Fälle gezielt: die beiden Abläufe mit sechs Bildern kommen in Stufe 5 und 6 sicher dran
-    window.__pruefe = pruefe; window.__fehler = fehler; window.__arten = arten;
+    window.__pruefe = pruefe; window.__arten = arten;
+    window.__artJetzt = () => {
+      if (!document.querySelector('.game-geschichten .stage')) return '';
+      const w = Q.$('.gs-wahl');
+      return Q.$('.gs-umblaettern') ? 'umblättern' : Q.$('.gs-szene') ? 'szene ' + Q.$('.gs-szene').textContent : Q.$('.gs-streifen') ? 'ordnen' + document.querySelectorAll('.gs-feld').length + '/' + document.querySelectorAll('.gs-feld.voll').length : w ? (Q.$('.gs-leer') ? 'danach' : 'wahl') + document.querySelectorAll('.gs-kachel').length + ' ' + w.textContent : '';
+    };
+    // spielt im Browser weiter bis zur nächsten noch nicht gemessenen Ansicht und hält das Spiel dort an ('ende' am Ende der Runde)
+    window.__weiter = async (lv) => {
+      for (const bis = Date.now() + 240000; Date.now() < bis;) {
+        if (Q.ende()) return 'ende';
+        const a = window.__artJetzt();
+        if (a && !arten[a]) { arten[a] = lv; window.__h.frost = true; return a; }
+        Q.tipp(); // erst nach dem Ansehen
+        await Q.sleep(4);
+      }
+      return 'zeit';
+    };
     return true;
   });
   const bilder = process.env.GESCHICHTEN_SHOTS || '';
-  if (!r) return [res('Layout ' + name, false)];
+  if (!r) return VIEWS.map(([name]) => res('Layout ' + name, false));
   const SOLL = ['szene', 'umblättern', 'ordnen3', 'ordnen4', 'ordnen5', 'ordnen6', 'danach', 'wahl3', 'wahl4', 'wahl6'];
   const laeufe = [[1, ''], [2, ''], [4, 'w-pflanzen'], [5, 'w-schmetterling'], [7, 'w-pflanzen']];
   for (let r = 0; r < laeufe.length; r++) {
@@ -499,30 +520,26 @@ const c = Array.from(x.children, (y) => y.getBoundingClientRect());
       if (vor) G.alle().forEach((g) => { if (g.id !== vor) LT.progress.profile.geschichten[g.id] = { t: Math.random() * 1000, n: 1 }; });
       await window.Q.los(lv);
     }, [lv, vor]);
-    for (let i = 0; i < 4000; i++) {
-      const art = await page.evaluate(async (lv) => {
-        const Q = window.Q, h = Q.$('*') && document.querySelector('.game-geschichten .stage');
-        if (Q.ende()) return 'ende';
-        if (!h) return '';
-        const w = Q.$('.gs-wahl');
-        const a = Q.$('.gs-umblaettern') ? 'umblättern' : Q.$('.gs-szene') ? 'szene ' + Q.$('.gs-szene').textContent : Q.$('.gs-streifen') ? 'ordnen' + document.querySelectorAll('.gs-feld').length + '/' + document.querySelectorAll('.gs-feld.voll').length : w ? (Q.$('.gs-leer') ? 'danach' : 'wahl') + document.querySelectorAll('.gs-kachel').length + ' ' + w.textContent : '';
-        if (a && !window.__arten[a]) { window.__arten[a] = lv; window.__pruefe(a); return a; }
-        Q.tipp(); // erst nach dem Ansehen
-        await Q.sleep(4);
-        return '';
-      }, lv);
+    for (;;) {
+      const art = await page.evaluate((l) => window.__weiter(l), lv);
       if (art === 'ende') break;
-      if (art && bilder && !/^szene|^wahl/.test(art)) await page.screenshot({ path: path.join(bilder, `ge-${width}x${height}-${lv}-${art.split(' ')[0].replace('/', '-')}.png`) });
+      if (art === 'zeit') { G.bad.push(`Stufe ${lv}: Runde kommt nicht zu Ende`); break; }
+      if (bilder && !/^szene|^wahl/.test(art)) for (const [, v] of views) { await page.setViewportSize(v); await page.screenshot({ path: path.join(bilder, `ge-${v.width}x${v.height}-${lv}-${art.split(' ')[0].replace('/', '-')}.png`) }); }
+      if (bilder) await page.setViewportSize(views[0][1]);
+      await G.run(`Stufe ${lv}`, `window.__pruefe(${JSON.stringify(art)}).forEach((x) => bad.push(JSON.stringify(x)));`);
+      if (!bilder && !/^szene/.test(art)) await G.naechste(); // die nächste Ansicht wird in einer anderen Größe aufgebaut
     }
     await page.evaluate(() => { const e = window.Q.ende(); if (e) e.remove(); });
     // Welche Geschichten kommen, entscheidet der Zufall: Fehlt am Ende noch eine Ansicht, folgen weitere Runden (höchstens zehn)
     if (r === laeufe.length - 1 && r < 14 && !(await page.evaluate((soll) => soll.every((x) => Object.keys(window.__arten).some((a) => a.startsWith(x))), SOLL))) laeufe.push([2 + (r % 6), '']);
   }
-  const e = await page.evaluate(() => ({ fehler: window.__fehler, arten: Object.keys(window.__arten) }));
-  const hat = (x) => e.arten.some((a) => a.startsWith(x));
-  out.push(res(`Layout ${name}: ${e.arten.length} Ansichten ohne Überlauf, Ziele groß genug, nicht unter Flo`, !e.fehler.length, `${e.fehler.length} Fehler: ` + JSON.stringify(e.fehler.slice(0, 6))));
-  out.push(res(`Layout ${name}: Hören, Umblättern, Ordnen mit 3 bis 6 Bildern, Bild danach, Auswahl mit 3 bis 6 gesehen`, SOLL.every(hat), e.arten.map((a) => a.split(' ')[0]).filter((a, i, l) => l.indexOf(a) === i)));
+  const arten = await page.evaluate(() => Object.keys(window.__arten));
+  const hat = (x) => arten.some((a) => a.startsWith(x)), out = [];
+  G.ergebnis((name, fehler) => {
+    out.push(res(`Layout ${name}: ${arten.length} Ansichten ohne Überlauf, Ziele groß genug, nicht unter Flo`, !fehler.length, `${fehler.length} Fehler: ` + fehler.slice(0, 6).join(' | ')));
+    out.push(res(`Layout ${name}: Hören, Umblättern, Ordnen mit 3 bis 6 Bildern, Bild danach, Auswahl mit 3 bis 6 gesehen`, SOLL.every(hat), arten.map((a) => a.split(' ')[0]).filter((a, i, l) => l.indexOf(a) === i)));
+  });
   return out;
-};
+}
 
-module.exports = (teil) => async (env, h) => (/^layout/.test(teil) ? layout(+teil.slice(6)) : { logik, erzaehler, spielen }[teil])(env, h);
+module.exports = (teil) => ({ logik, erzaehler, spielen, layout }[teil]);

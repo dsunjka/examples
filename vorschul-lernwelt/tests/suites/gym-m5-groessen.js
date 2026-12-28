@@ -1,5 +1,5 @@
 /* ==========================================================================
-   Station „Größen-Markt 5“ (js/games/gym/m5-groessen*.js, css/gym-m5-groessen.css). Teile: logik, spielen, layout0 … layout6.
+   Station „Größen-Markt 5“ (js/games/gym/m5-groessen*.js, css/gym-m5-groessen.css). Teile: logik, spielen, layout.
    - logik: Quelltext, Eigenschaftstests über viele Aufgaben in Node (tests/lib/m5-groessen-props.js, mit dem unabhängigen Löser),
      im Browser noch einmal LT.gym.lint und die Zeichnungen (alle Schriften innerhalb des Bildes).
    - spielen: jede Fertigkeit, jede Stufe einmal durch echte Klicks; eingegeben wird, was der unabhängige Löser errechnet.
@@ -9,6 +9,7 @@
    ========================================================================== */
 const fs = require('fs');
 const path = require('path');
+const S = require('../lib/gym-spiel');
 const { res, kid, open } = require('./profiles-lib');
 const props = require('../lib/m5-groessen-props');
 
@@ -16,11 +17,8 @@ const ROOT = path.resolve(__dirname, '..', '..');
 const ID = 'm5-groessen';
 const SETTINGS = { stage: 'klasse4', speechMode: 'tap', showText: true, dailyLimit: 45, breakMinutes: 30, demoFirst: false, wordIntro: false, previewTap: false };
 const profile = () => kid(5, { name: 'Lea', settings: SETTINGS });
-const VIEWS = [['375×667', { width: 375, height: 667 }], ['390×844', { width: 390, height: 844 }], ['844×390', { width: 844, height: 390 }], ['844×340', { width: 844, height: 340 }],
-  ['667×320', { width: 667, height: 320 }], ['768×1024', { width: 768, height: 1024 }], ['1024×768', { width: 1024, height: 768 }]];
 const APP = ['js/games/gym/m5-groessen-ui.js', 'js/games/gym/m5-groessen.js'];
 const CSS = 'css/gym-m5-groessen.css';
-const SHOTS = process.env.GM5_SHOTS || '';
 
 async function openStation(env, viewport) {
   const page = await open(env, { picked: true, viewport, local: { profile: profile() } });
@@ -34,7 +32,7 @@ async function openStation(env, viewport) {
   await page.evaluate((id) => {
     LT.gym.stations[id].skills.forEach((s) => { const g = s.gen; s.gen = (lv, R, fix) => g(window.__lv || lv, window.__seed ? LT.gym.rng(window.__seed) : R, fix); });
   }, ID);
-  return page;
+  return S.einbauen(page, { konstanten: { ID }, funktionen: { start, go, task, clicks } });
 }
 async function start(page, skill, lv, seed) {
   await page.evaluate(([id, l, s]) => { window.__lv = l; window.__seed = s; LT.gym.now = null; LT.ui.gateReset(); LT.app.screen = null; LT.test.start(id); }, [ID, lv, seed || 0]);
@@ -90,16 +88,13 @@ async function clicks(page, t, given) {
     await page.click('.gy-key[data-key="ok"]');
   } else throw new Error('Typ ' + t.type);
 }
-/** Rückmeldung in einem Zug lesen: nach „Richtig!“ kommt die nächste Aufgabe schnell */
-const verdict = async (page) => (await page.waitForFunction(() => { const n = document.querySelector('.gy-fb.is-ok, .gy-fb.is-tip, .gy-fb.is-miss'); return n ? n.className + ' ' + n.textContent : null; }, null, { timeout: 5000, polling: 30 })).jsonValue();
-async function answer(page, t, given) {
-  try { await clicks(page, t, given); } catch (e) { throw new Error(`Eingabe ${t.type} „${t.q}“ → ${JSON.stringify(given)}: ${String(e.message || e).split('\n')[0]}`); }
-}
+const answer = S.antworten(clicks); // je Aufgabentyp zuerst echte Klicks, danach im Browser
 
 module.exports = (part) => async function gymGroessen(env) {
   const out = [];
   const add = (name, ok, reason) => out.push(res('Größen-Markt 5: ' + name, ok, reason));
   const guard = async (n, fn) => { try { await fn(); } catch (e) { add('Abschnitt ' + n + ' abgebrochen', false, String((e && e.message) || e).split('\n').slice(0, 4).join(' ')); } };
+  answer.neu();
   const read = (p) => fs.readFileSync(path.join(ROOT, p), 'utf8');
 
   if (part === 'logik') await guard('Quelltext', async () => {
@@ -169,12 +164,11 @@ module.exports = (part) => async function gymGroessen(env) {
       const bad = [];
       for (let lv = 1; lv <= 8; lv++) {
         try {
-          await start(page, skill, lv);
-          await go(page);
+          await S.ruf(page, 'start', skill, lv);
+          await S.ruf(page, 'go');
           const t = await task(page);
-          await page.waitForTimeout(350);
           await answer(page, t, t.solved);
-          const fb = await verdict(page);
+          const fb = await S.urteil(page);
           if (!/is-ok/.test(fb)) bad.push(`${lv} „${t.q}“ ${JSON.stringify(t.solved)} → ${fb}`);
         } catch (e) { bad.push(lv + ': ' + String(e.message || e).split('\n')[0]); }
       }
@@ -191,17 +185,19 @@ module.exports = (part) => async function gymGroessen(env) {
     await answer(page, t, wrong);
     await page.waitForSelector('.gy-fb.is-tip');
     const filled = await page.$$eval('.gm5-tab .gy-field', (l) => l.map((n) => n.classList.contains('filled')));
-    await page.waitForTimeout(700);
+    await S.zweiterVersuch(page);
     await answer(page, t, wrong);
     await page.waitForSelector('.gy-fb.is-miss');
     const sol = await page.evaluate(() => ({ fields: [...document.querySelectorAll('.gm5-tab .gy-field-val')].map((n) => n.textContent.replace(/\./g, '')), marked: !!document.querySelector('.gm5-tab.is-solution'), pad: getComputedStyle(document.querySelector('.gy-pad')).display, next: !!document.querySelector('.gy-wrap [data-act="next"]') }));
     add('Tabelle: nach einem Fehler bleiben die richtigen Felder stehen; beim zweiten steht die Lösung in der Tabelle, „Weiter“ erscheint',
       filled.filter((x) => !x).length === 1 && !filled[filled.length - 1] && JSON.stringify(sol.fields) === JSON.stringify(t.solution) && sol.marked && sol.pad === 'none' && sol.next, JSON.stringify([filled, sol, t.solution]));
     // freie Zwischenzeile: eine andere gültige Zahl als die hinterlegte wird angenommen
-    let found = null;
-    for (let seed = 1; seed < 400 && !found; seed++) {
-      found = await page.evaluate(([id, s]) => { const def = LT.gym.stations[id]; window.__lv = 0; window.__seed = 0; const x = LT.gym.build(def, id + '-dreisatz', 5, s); const sk = def.skills.find((k) => k.id === id + '-dreisatz'); const mine = sk.solve(x), theirs = LT.gym.types[x.type].solution(x); return JSON.stringify(mine) !== JSON.stringify(theirs) ? s : null; }, [ID, seed]);
-    }
+    const found = await page.evaluate((id) => {
+      window.__lv = 0; window.__seed = 0;
+      const def = LT.gym.stations[id], sk = def.skills.find((k) => k.id === id + '-dreisatz');
+      for (let s = 1; s < 400; s++) { const x = LT.gym.build(def, id + '-dreisatz', 5, s); if (JSON.stringify(sk.solve(x)) !== JSON.stringify(LT.gym.types[x.type].solution(x))) return s; }
+      return null;
+    }, ID);
     let other = 'keine Aufgabe gefunden';
     if (found) {
       await start(page, skill, 5, found);
@@ -209,7 +205,7 @@ module.exports = (part) => async function gymGroessen(env) {
       const u = await task(page);
       await page.waitForTimeout(350);
       await answer(page, u, u.solved);
-      other = await verdict(page);
+      other = await S.urteil(page);
     }
     add('freie Zwischenzeile: auch eine andere passende Zahl gilt', /is-ok/.test(other), other);
 
@@ -222,7 +218,7 @@ module.exports = (part) => async function gymGroessen(env) {
         window.__lv = lv;
         LT.ui.gateReset(); LT.app.screen = null; LT.test.start(id, lv);
         const t0 = Date.now(), seen = new Set();
-        while (Date.now() - t0 < 40000 && !LT.test.state().ended) {
+        while (Date.now() - t0 < 40000 * (window.__tempo || 1) && !LT.test.state().ended) {
           const st = LT.test.state();
           const n = st.hasMark && document.querySelector('[data-test-correct]');
           if (n) n.click(); else if (st.hasSolver) LT.test.solve();
@@ -237,53 +233,8 @@ module.exports = (part) => async function gymGroessen(env) {
     await page.context().close();
   });
 
-  const LIB = `
-    const W = innerWidth, H = innerHeight, wait = (ms) => new Promise((r) => setTimeout(r, ms));
-    const R = (n) => n.getBoundingClientRect();
-    const bad = [];
-    const chk = (c, m) => { if (!c) bad.push(m); };
-    const $ = (sel) => document.querySelector(sel);
-    const $$ = (sel) => [...document.querySelectorAll(sel)];
-    const box = (n) => { const r = R(n); return [r.left, r.top, r.right, r.bottom].map(Math.round).join(','); };
-    const inV = (r) => r.left >= -1 && r.top >= -1 && r.right <= W + 1 && r.bottom <= H + 1;
-    const floHit = (n) => { const m = LT.ui.mascot && LT.ui.mascot(); if (!m || !n) return false; const mr = R(m), fr = { left: mr.left + mr.width * 0.08, right: mr.right - mr.width * 0.12, top: mr.top + mr.height * 0.04, bottom: mr.bottom }, r = R(n); return Math.min(r.right, fr.right) - Math.max(r.left, fr.left) > 2 && Math.min(r.bottom, fr.bottom, H) - Math.max(r.top, fr.top) > 2; };
-    const stage = () => $('.stage');
-    const reachable = (n, label) => {
-      const s = R(n);
-      chk(s.width >= 43.5 && s.height >= 43.5, label + ' zu klein ' + Math.round(s.width) + 'x' + Math.round(s.height));
-      const st = stage(); let okPos = false, last = '';
-      const sb = R(st);
-      for (const y of [0, st.scrollHeight, -1]) {
-        if (y < 0) { st.scrollTop = 0; const r0 = R(n); st.scrollTop = Math.max(0, Math.round(r0.top + r0.height / 2 - (sb.top + sb.height / 2))); } else st.scrollTop = y;
-        const r = R(n); if (inV(r) && r.top >= sb.top - 1 && r.bottom <= sb.bottom + 1 && !floHit(n)) { okPos = true; break; } last = (inV(r) ? 'unter Flo oder aus der Bühne ' : 'nicht im Bild ') + box(n);
-      }
-      st.scrollTop = 0;
-      chk(okPos, label + ' ' + last);
-    };
-    const check = async (label) => {
-      for (let i = 0; i < 40 && $('.k4-settling'); i++) await wait(50);
-      // Einblenden des Bildschirms abwarten (base.css screen-in, 12 px Versatz): sonst wird mitten in der Bewegung gemessen
-      await Promise.all(document.getAnimations().filter((a) => a.animationName === 'screen-in').map((a) => a.finished.catch(() => {})));
-      await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
-      stage().scrollTop = 0; await wait(40);
-      const sb = R(stage());
-      const top = $('.gy-q') || $('.gy-card-title') || $('.k4-pick-title');
-      chk(top && R(top).left >= -1 && R(top).right <= W + 1 && R(top).top >= sb.top - 1, label + ': Überschrift/Frage abgeschnitten ' + (top && box(top)) + ' Bühne ' + Math.round(sb.top));
-      if (stage().scrollHeight > stage().clientHeight + 1) chk(/auto|scroll/.test(getComputedStyle(stage()).overflowY), label + ' ragt über die Bühne, ohne zu scrollen');
-      chk(document.documentElement.scrollWidth <= W + 1 && document.body.scrollWidth <= W + 1 && stage().scrollWidth <= stage().clientWidth + 1, label + ' scrollt seitlich');
-      $$('.stage button, .stage input').forEach((n) => { if (R(n).width > 0 && getComputedStyle(n).visibility !== 'hidden') reachable(n, label + ' ' + n.getAttribute('class')); });
-      $$('.gy-opt, .gy-tile, .gy-slot, .gy-row, .gy-key, .gy-chipbtn, .gy-field, .gy-field-row, .gy-gap, .gy-card, .gy-cloze, .gy-fb, .k4-chip, .gy-q, .k4-skill, .gm5-tab th, .gm5-tab td').forEach((n) => { if (R(n).width > 0) chk(n.scrollWidth <= n.clientWidth + 1, label + ' ' + (n.className || n.tagName) + ' Inhalt ragt heraus ' + n.scrollWidth + '>' + n.clientWidth); });
-      $$('.gm5-tabwrap, .gm5-tab').forEach((n) => chk(R(n).left >= -1 && R(n).right <= W + 1, label + ' Tabelle seitlich abgeschnitten ' + box(n)));
-      $$('.stage *').forEach((e) => { const c = getComputedStyle(e); if (c.animationName !== 'none' && c.animationIterationCount.split(',').includes('infinite')) bad.push(label + ' endlose Animation ' + e.getAttribute('class')); });
-      stage().scrollTop = 0;
-    };
-  `;
-  const vi = /^layout(\d)$/.test(part) ? Number(part.slice(6)) : -1;
-  if (vi >= 0) await guard('Layout ' + VIEWS[vi][0], async () => {
-    const [vname, vp] = VIEWS[vi];
-    const page = await openStation(env, vp);
-    const bad = [];
-    const run = async (label) => { (await page.evaluate(`(async () => { ${LIB}\n await check(${JSON.stringify(label)}); return bad; })()`)).forEach((m) => bad.push(m)); };
+  if (part === 'layout') await guard('Layout', async () => {
+    const page = await openStation(env, S.VIEWS[0][1]);
     // je Fertigkeit, Stufe und Art die „größte“ Aufgabe aus 120 Startwerten
     const list = await page.evaluate((id) => {
       const def = LT.gym.stations[id], best = {};
@@ -300,40 +251,17 @@ module.exports = (part) => async function gymGroessen(env) {
       });
       return Object.values(best);
     }, ID);
-    await page.evaluate((id) => { LT.ui.gateReset(); LT.app.screen = null; LT.test.start(id); }, ID);
-    await page.waitForSelector('.gy-pick');
-    await run('Auswahl');
-    const shot = new Set();
-    for (const e of list) {
-      const label = `${e.skill.slice(ID.length + 1)}${e.lv} ${e.kind}`;
-      try {
-        await start(page, e.skill, e.lv, e.seed);
-        if (e.lv === 1 && !shot.has(e.skill + 'card')) { shot.add(e.skill + 'card'); await run(label + ' Karte'); }
-        await go(page);
-        await page.waitForTimeout(80);
-        const t = await task(page);
-        await run(label);
-        if (SHOTS) await page.screenshot({ path: path.join(SHOTS, `${vi}-${e.skill.slice(ID.length + 1)}${e.lv}-${e.kind}.png`) });
-        await page.waitForTimeout(300);
-        await answer(page, t, t.wrong);
-        await page.waitForSelector('.gy-fb.is-tip, .gy-fb.is-miss');
-        await page.waitForTimeout(80);
-        const fb = await page.evaluate(() => { const f = document.querySelector('.gy-fb').getBoundingClientRect(), s = document.querySelector('.stage').getBoundingClientRect(); return f.top >= s.top - 2 && (f.bottom <= s.bottom + 2 || f.top <= s.top + 24 || f.height > s.height - 24) ? '' : [f.top, f.bottom, s.top, s.bottom].map(Math.round).join(','); });
-        if (fb) bad.push(label + ': Rückmeldung nach dem Fehler nicht im Bild ' + fb);
-        await run(label + ' nach Fehler');
-        if (await page.$('.gy-fb.is-tip')) {
-          await page.waitForTimeout(700);
-          const again = t.type === 'choice' && !t.multi ? await page.$$eval('.gy-opt:not([disabled])', (l, a) => l.map((n) => n.dataset.v).find((v) => v !== a), t.solution) : t.wrong;
-          await answer(page, t, again);
-          await page.waitForSelector('.gy-fb.is-miss');
-          await run(label + ' Lösung');
-          if (SHOTS) await page.screenshot({ path: path.join(SHOTS, `${vi}-${e.skill.slice(ID.length + 1)}${e.lv}-${e.kind}-loesung.png`) });
-        }
-      } catch (err) { bad.push(label + ' abgebrochen: ' + String(err.message || err).split('\n').slice(0, 3).join(' ')); }
-    }
-    add(`Layout ${vname}: Auswahl, Karten, ${list.length} Aufgabenarten (vor und nach dem Fehler, mit Lösung): erreichbar, Ziele ≥ 44 px, kein seitliches Scrollen, nichts unter Flo`,
-      !bad.length, bad.length + ' Funde: ' + Array.from(new Set(bad)).slice(0, 8).join(' | '));
-    if (bad.length && process.env.GYM_DEBUG) console.log(Array.from(new Set(bad)).join('\n'));
+    const karten = new Set();
+    const stellen = list.map((e) => { const karte = e.lv === 1 && !karten.has(e.skill); if (karte) karten.add(e.skill); return { label: `${e.skill.slice(ID.length + 1)}${e.lv} ${e.kind}`, start: [e.skill, e.lv, e.seed], karte }; });
+    await S.layout(page, {
+      id: ID, stellen, fehler: () => true,
+      mass: {
+        css: CSS, malen: !!env.shots, endlos: true, nurSichtbar: true,
+        knoepfe: '.stage button, .stage input',
+        ueberlauf: '.gy-opt, .gy-tile, .gy-slot, .gy-row, .gy-key, .gy-chipbtn, .gy-field, .gy-field-row, .gy-gap, .gy-card, .gy-cloze, .gy-fb, .k4-chip, .gy-q, .k4-skill, .gm5-tab th, .gm5-tab td',
+        extra: ({ $$, R, chk, box, W }) => $$('.gm5-tabwrap, .gm5-tab').forEach((n) => chk(R(n).left >= -1 && R(n).right <= W + 1, 'Tabelle seitlich abgeschnitten ' + box(n))),
+      },
+    }, (groesse, ok, grund) => add(`Layout ${groesse}: Auswahl, Karten, ${list.length} Aufgabenarten (vor und nach dem Fehler, mit Lösung): erreichbar, Ziele ≥ 44 px, kein seitliches Scrollen, nichts unter Flo`, ok, grund));
     await page.context().close();
   });
 

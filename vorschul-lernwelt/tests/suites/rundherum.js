@@ -5,6 +5,7 @@
    ========================================================================== */
 const path = require('path');
 const { res, kid, entry, registry, open, reload } = require('./profiles-lib');
+const teile = require('../lib/teile');
 
 const TAG = 86400000;
 const K4 = { stage: 'klasse4', speechMode: 'tap', showText: true, dailyLimit: 45, breakMinutes: 30, demoFirst: false, wordIntro: false, previewTap: false };
@@ -12,12 +13,22 @@ const KITA = { stage: 'vorschule', dailyLimit: 30, breakMinutes: 15 };
 const wer = (id, name, tier, age, t) => Object.assign(entry(id, name, tier, t), age ? { age } : {});
 const einKind = (age, settings, extra) => ({ profile: kid(7, Object.assign({ name: 'Mia', settings }, extra)), profiles: registry([wer('p1', 'Mia', '🦊', age, 1)]) });
 
-module.exports = async function rundherum(env) {
+const TEILE = {
+  // Abschnitte in der Reihenfolge der Datei (siehe tests/lib/teile.js)
+  stufe: [1, 2, 3, 4, 5, 6, 7, 8, 9],
+  abenteuer: [10, 11, 12],
+  eltern: [13, 14, 15],
+  titel: [16],
+  karte: [17],
+};
+
+module.exports = (teil) => async function rundherum(env) {
+  const gehoert = teile(TEILE, teil);
   const out = [];
   const add = (name, ok, reason) => out.push(res('Rundherum: ' + name, ok, typeof reason === 'string' ? reason : JSON.stringify(reason)));
 
   /* ======================= Lernstufe unter dem Alter ======================= */
-  {
+  if (gehoert(1)) {
     const page = await open(env, { picked: true, local: einKind(6, KITA) });
     const R = await page.evaluate(() => {
       const Pr = LT.profiles, P = LT.progress, o = {};
@@ -36,7 +47,7 @@ module.exports = async function rundherum(env) {
     add('Gemeldet wird nur eine Lernstufe unter dem Alter (3 bis 6 Jahre, ohne Alter und höher Eingestellte nie)', norm(R) === norm(soll), R);
     await page.context().close();
   }
-  {
+  if (gehoert(2)) {
     // Der Sechsjährige mit Vorschule: nirgends ein Zeichen
     const page = await open(env, { picked: true, local: einKind(6, KITA) });
     const r = await page.evaluate(() => {
@@ -48,7 +59,7 @@ module.exports = async function rundherum(env) {
     add('6 Jahre mit Vorschule: kein Punkt am 🔒, keine Karte', !r.punkt && !r.karte, r);
     await page.context().close();
   }
-  {
+  if (gehoert(3)) {
     const page = await open(env, { picked: true, local: einKind(10, Object.assign({}, KITA, { stage: 'klasse1' })) });
     const start = await page.evaluate(() => {
       LT.app.showHome();
@@ -93,7 +104,7 @@ module.exports = async function rundherum(env) {
     add('„Auf Klasse 4 umstellen“ setzt die vollen Lesekind-Einstellungen, Sterne bleiben, Karte und Punkt sind weg', !um.falsch.length && um.stars === vor && !um.da && um.titel && !punkt, [um, vor, punkt]);
     await page.context().close();
   }
-  {
+  if (gehoert(4)) {
     // 7 Jahre mit Vorschule: nur die Lernstufe, Zeiten bleiben
     const page = await open(env, { picked: true, local: einKind(7, KITA) });
     const t = await page.evaluate(() => { LT.app.showParents(); return document.querySelector('.p-stufe').textContent; });
@@ -102,7 +113,7 @@ module.exports = async function rundherum(env) {
     add('7 Jahre auf Vorschule: angeboten wird Klasse 1, geändert nur die Lernstufe', /Auf Klasse 1 umstellen/.test(t) && /Tageslimit bleiben/.test(t) && s[0] === 'klasse1' && s[1] === 30 && s[2] === 15 && s[3] !== 'tap', [t, s]);
     await page.context().close();
   }
-  {
+  if (gehoert(5)) {
     // Der Sohn spielt gerade, die Schwester steht falsch: Zeile im Elternbereich, kein Zeichen auf seiner Karte
     const page = await open(env, { picked: true, local: { profile: kid(3, { name: 'Ben', settings: KITA }), 'p:p2:profile': kid(5, { name: 'Mia', settings: Object.assign({}, KITA, { stage: 'klasse1' }) }), profiles: registry([wer('p1', 'Ben', '🐻', 6, 1), wer('p2', 'Mia', '🦊', 10, 2)]) } });
     const zeile = (tab) => page.evaluate((x) => { LT.app.showParents(x); const z = document.querySelectorAll('[data-stufe-kind]'); return [...z].map((n) => n.dataset.stufeKind + ':' + n.textContent).join(); }, tab);
@@ -114,14 +125,14 @@ module.exports = async function rundherum(env) {
     await page.context().close();
   }
 
-  {
+  if (gehoert(6)) {
     // Mit Konto (nur das spielende Kind wird abgeglichen): Die Zeile nennt den Stand dieses Geräts, statt das Kind für falsch eingestellt zu erklären
     const page = await open(env, { picked: true, local: { profile: kid(3, { name: 'Ben', settings: KITA }), 'p:p2:profile': kid(5, { name: 'Mia', settings: Object.assign({}, KITA, { stage: 'klasse1' }) }), profiles: registry([wer('p1', 'Ben', '🐻', 6, 1), wer('p2', 'Mia', '🦊', 10, 2)]) } });
     const t = await page.evaluate(() => { const alt = LT.cloud.available; LT.cloud.available = () => true; const z = LT.profilesUI.stufeZeilen(() => {})[0].textContent; LT.cloud.available = alt; return z; });
     add('Mit Konto: Hinweis zum Geschwisterkind gilt ausdrücklich für dieses Gerät und nennt den Wechsel als Lösung', /^Auf diesem Gerät steht Mia \(10 Jahre\) noch auf Lernstufe Klasse 1\. Wurde das auf einem anderen Gerät schon umgestellt, genügt es, einmal zu Mia zu wechseln\./.test(t) && !/bekommt deshalb/.test(t), t);
     await page.context().close();
   }
-  {
+  if (gehoert(7)) {
     // Kleines Handy: Alter ändern wirft nicht an den Seitenanfang, und keine Kurzmeldung liegt über der Frage
     const page = await open(env, { picked: true, viewport: { width: 320, height: 568 }, local: { profile: kid(3, { name: 'Ben', settings: KITA }), 'p:p2:profile': kid(5, { name: 'Mia', settings: Object.assign({}, KITA, { stage: 'klasse1' }) }), profiles: registry([wer('p1', 'Ben', '🐻', 6, 1), wer('p2', 'Mia', '🦊', 8, 2)]) } });
     await page.evaluate(() => { LT.app.showParents('settings'); });
@@ -140,7 +151,7 @@ module.exports = async function rundherum(env) {
     add('Alter des spielenden Kindes unter dem Alter: nur die Frage, keine Kurzmeldung darüber', eigen.frage && !eigen.toast, eigen);
     await page.context().close();
   }
-  {
+  if (gehoert(8)) {
     // Schon früher von Hand auf Klasse 4 gestellt: einmalige Karte, solange die Hilfen für Nichtleser auf den Startwerten stehen
     const lage = (page) => page.evaluate(() => { LT.app.showParents('overview'); const c = document.querySelector('.p-lesekind'), s = LT.progress.settings(); return { text: c ? c.textContent : '', stufe: !!document.querySelector('.p-stufe'), werte: [LT.progress.stage(), s.speechMode, s.showText, s.demoFirst, s.wordIntro, s.previewTap, s.dailyLimit].join() }; });
     const a = await open(env, { picked: true, local: einKind(10, { stage: 'klasse4' }) });
@@ -164,7 +175,7 @@ module.exports = async function rundherum(env) {
   }
 
   /* ======================= Auswahl „Lernstufe“ ======================= */
-  {
+  if (gehoert(9)) {
     const page = await open(env, { picked: true, local: einKind(0, Object.assign({}, KITA, { stage: 'klasse1', previewTap: true })) });
     const stufe = (s) => page.evaluate((x) => {
       LT.app.showParents('settings');
@@ -213,7 +224,7 @@ module.exports = async function rundherum(env) {
     await page.context().close();
     return { tage, offen };
   };
-  for (const [stage, spielt] of [['klasse4', false], ['klasse4', true], ['klasse5', false]]) {
+  if (gehoert(10)) for (const [stage, spielt] of [['klasse4', false], ['klasse4', true], ['klasse5', false]]) {
     const { tage, offen } = await laufen(stage, spielt);
     const fehlt = []; // je 14 Tage hintereinander
     for (let i = 0; i + 14 <= tage.length; i++) { const da = new Set([].concat(...tage.slice(i, i + 14).map((t) => t.g))); offen.forEach((id) => { if (!da.has(id) && !(spielt && id === 'code-labor')) fehlt.push(i + ':' + id); }); }
@@ -225,7 +236,7 @@ module.exports = async function rundherum(env) {
     if (stage === 'klasse4') add(`Tagesabenteuer ${label}, 30 Tage: in jeweils 14 Tagen kommt jedes offene Spiel, nie das von gestern, immer drei Inseln, am selben Tag gleich`, offen.length >= 15 && !fehlt.length && !gestern && !inseln && fest, { offen: offen.length, fehlt: fehlt.slice(0, 5), gestern, inseln, fest });
     else add(`Tagesabenteuer ${label}, 30 Tage: jeden Tag Mathe, Deutsch und Englisch, in jeweils 14 Tagen kommt jedes offene Spiel des Jahrgangs`, offen.length >= 8 && !fehlt.filter((x) => /:(m5|d5|e5)-/.test(x)).length && !mde && fest, { offen, fehlt: fehlt.slice(0, 5), mde, fest });
   }
-  {
+  if (gehoert(11)) {
     // Fällige Wiederholungen ziehen ein Spiel vor, aber nicht das von gestern
     const page = await open(env, { picked: true, query: '&unlock=real', local: einKind(10, K4, { games: {} }) });
     const r = await page.evaluate(() => {
@@ -248,7 +259,7 @@ module.exports = async function rundherum(env) {
     add('Fällige Wiederholungen ziehen ein Spiel vor, aber nicht das von gestern', r[0] === 30 && r[1] === 0, r);
     await page.context().close();
   }
-  {
+  if (gehoert(12)) {
     // Zurück auf Klasse 1: die Auswahl-Einträge stören die Planung der längeren Sachen nicht
     const page = await open(env, { picked: true, local: einKind(6, KITA, { adventure: { date: '2020-01-01', games: ['atlas'], done: [false], rewarded: false, v: ['2020-01-01 atlas,english,spaltenrechner', '2019-12-30 suchen'] } }) });
     const r = await page.evaluate(() => { LT.app.showHome(); const a = LT.progress.profile.adventure; return { v: a.v, n: a.games.length, namen: document.querySelectorAll('.station-name').length, st: document.querySelectorAll('.stations > .station').length, klasse: document.querySelector('.daily').className }; });
@@ -257,7 +268,7 @@ module.exports = async function rundherum(env) {
   }
 
   /* ======================= Elternbereich ======================= */
-  {
+  if (gehoert(13)) {
     const gespielt = { level: 2, rounds: 3, tasks: 9, firstTry: 2, wrong: 7, maxLevelReached: 2, lastPlayed: 1, history: [{ t: 1, score: 0.2, level: 2 }, { t: 2, score: 0.2, level: 2 }, { t: 3, score: 0.2, level: 2 }], seconds: 5 };
     const page = await open(env, { picked: true, local: einKind(10, K4, { games: { zaehlen: gespielt, atlas: Object.assign({}, gespielt) } }) });
     const lies = () => page.evaluate(() => {
@@ -287,7 +298,7 @@ module.exports = async function rundherum(env) {
   }
 
   /* ======================= Malwerkstatt und Inselreihenfolge ======================= */
-  {
+  if (gehoert(14)) {
     const page = await open(env, { picked: true, query: '&unlock=real', local: einKind(10, K4) });
     const R = await page.evaluate(() => {
       const o = {}, P = LT.progress;
@@ -318,7 +329,7 @@ module.exports = async function rundherum(env) {
   }
 
   /* ======================= Sammlung, Pause, Zeitlimit ======================= */
-  {
+  if (gehoert(15)) {
     const page = await open(env, { picked: true, local: einKind(10, K4) });
     const R = await page.evaluate(async () => {
       const o = {}, gesagt = [], say = LT.speech.say;
@@ -350,7 +361,7 @@ module.exports = async function rundherum(env) {
   }
 
   /* ======================= Titel unter den Stationen ======================= */
-  for (const [label, viewport] of [['320×568', { width: 320, height: 568 }], ['390×844', { width: 390, height: 844 }], ['844×390', { width: 844, height: 390 }], ['768×1024', { width: 768, height: 1024 }]]) {
+  if (gehoert(16)) for (const [label, viewport] of [['320×568', { width: 320, height: 568 }], ['390×844', { width: 390, height: 844 }], ['844×390', { width: 844, height: 390 }], ['768×1024', { width: 768, height: 1024 }]]) {
     const page = await open(env, { picked: true, viewport, local: einKind(10, K4) });
     await page.evaluate(() => document.fonts && document.fonts.ready);
     const R = await page.evaluate(() => {
@@ -384,11 +395,11 @@ module.exports = async function rundherum(env) {
   }
 
   /* ======================= Kleine 3D-Karte: der Kopf lässt den Inseln Platz ======================= */
-  for (const [label, viewport] of [['320×568', { width: 320, height: 568 }], ['360×640', { width: 360, height: 640 }], ['667×320', { width: 667, height: 320 }]]) {
+  if (gehoert(17)) for (const [label, viewport] of [['320×568', { width: 320, height: 568 }], ['360×640', { width: 360, height: 640 }], ['667×320', { width: 667, height: 320 }]]) {
     const SLOW = { timeout: 90000 };
     const page = await open(env, { picked: true, viewport, local: einKind(10, K4), query: '&unlock=real&3d=1' });
     await page.waitForFunction(() => window.LT && LT.w3d, null, SLOW);
-    await page.evaluate(() => LT.w3d.start());
+    await require('../lib/drei').start(page);
     const R = await page.evaluate(async () => {
       await document.fonts.ready;
       const bad = [];

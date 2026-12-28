@@ -821,6 +821,12 @@ const VERB_FRAGE = /^(Hast|Hörst|Ist|Fährst|Habt|Kannst|Bist|Fehlt|Hat|Blinkt|
 const BEFEHL_VORN = /^(Pack|Kommt|Frag|Schau|Lies|Hol|Haltet|Vergiss|Stellt|Ruf|Leg|Sag|Zieh|Such|Bleibt|Rühr|Probier|Trink|Schalte|Beeilt|Mach|Hört|Schreibt|Setzt|Setz|Schließ|Gebt|Zeig|Sprecht|Warte|Passt|Bring|Nimm|Erzähl|Steck|Rechne|Dreht|Gib|Geh|Faltet|Komm|Bleib|Packt|Rück|Öffne|Stell)$/;
 const satzzeichen = (s) => { const w = s.split(' ')[0]; return W_FRAGE.test(w) || VERB_FRAGE.test(w) ? '?' : BEFEHL_VORN.test(w) ? '!' : '.'; };
 const beutel = (s) => s.toLowerCase().replace(/[.?!]/g, '').split(' ').sort().join(' ');
+/* Höfliche Bitten: Wort aus der Aufforderung → woran man die zweite Frage erkennt, die um das Gegenteil oder etwas anderes bittet */
+const ZWEITE_BITTE = {
+  Kleber: 'wegräumen', Fenster: 'aufmachen', Wartet: 'ohne mich', Skizze: 'meine Skizze', leiser: 'lauter', Hilf: 'allein weiter', Fahrrad: 'putzen', Ruf: 'abholen', Regel: 'ausdenken',
+  Schrank: 'aus dem Schrank', Müll: 'trennen', Platz: 'überlassen', Licht: 'anlassen', Fernrohr: 'zurückgeben', Uhrzeit: 'Haltestelle', Hund: 'spazieren', Namen: 'leer lassen', Ball: 'aufpumpen',
+  Schuhe: 'anziehen', Foto: 'löschen',
+};
 const LISTEN = {
   umform(t, e) {
     const ws = t.src.replace(/[.?!]$/, '').split(' '), end = (s) => s.slice(-1);
@@ -850,7 +856,9 @@ const LISTEN = {
     const auch = t.opts.filter((o) => /\?$/.test(o) && / bitte /.test(o));
     // neben der richtigen genau eine zweite höfliche Frage: sie bittet um das Gegenteil oder etwas anderes
     if (auch.length !== 2) e.push('bitte: Zahl der höflichen Fragen ' + auch.length);
-    if (!auch.some((o) => /wegräumen|aufmachen|ohne mich|meine Skizze|lauter|allein weiter|putzen|abholen|ausdenken|aus dem Schrank|trennen|überlassen|anlassen|zurückgeben|Haltestelle|spazieren|leer lassen|aufpumpen|anziehen|löschen/.test(o) && o !== t.a)) e.push('bitte: zweite Bitte unbekannt');
+    const zweite = (o) => Object.entries(ZWEITE_BITTE).some(([sache, was]) => t.src.includes(sache) && o.includes(was));
+    if (!auch.some((o) => o !== t.a && zweite(o))) e.push('bitte: zweite Bitte unbekannt');
+    if (zweite(t.a)) e.push(`bitte: „${t.a}“ bittet um etwas anderes als „${t.src}“`);
   },
   ztext(t, e) {
     const saetze = t.sentence.split(/ \(\d\) ?/).filter(Boolean), soll = saetze.map(satzzeichen).join(' ');

@@ -8,9 +8,8 @@
    (4) daten(): Regeln für die gepflegten Daten (doppelte Einträge, Überschneidungen, a/an, Lücken, Bilder, zweites Wörterbuch)
    Bei reinen Wortschatzfragen kann ein Programm nur Form und Überschneidungen prüfen; ob Satz und Übersetzung gut sind, ist Lesearbeit
    (node tests/lint-e5-words.js --zeigen=3). */
-const fs = require('fs');
 const path = require('path');
-const vm = require('vm');
+const laden = require('./app-laden');
 const X = require('./e5-words-regeln');
 
 const ROOT = path.resolve(__dirname, '..', '..');
@@ -26,8 +25,8 @@ function load() {
     speech: { hasEnglish: () => false },
     registerGame: () => {},
   };
-  const ctx = vm.createContext({ window, console: { log: () => {}, warn: (...a) => errors.push(a.join(' ')), error: (...a) => errors.push(a.join(' ')) } });
-  FILES.forEach((f) => vm.runInContext(fs.readFileSync(path.join(ROOT, f), 'utf8'), ctx, { filename: f }));
+  const ctx = { window, console: { log: () => {}, warn: (...a) => errors.push(a.join(' ')), error: (...a) => errors.push(a.join(' ')) } };
+  laden(ROOT, FILES, ctx);
   return { G: window.LT.gym, W: window.LT.gym.e5words, D: window.LT.gym.e5words.daten, errors };
 }
 

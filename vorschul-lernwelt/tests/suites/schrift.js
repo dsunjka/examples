@@ -3,7 +3,7 @@
    Jobs (in checks.js eingetragen, Suite schrift):
      schrift-seiten     Start, Weltkarte, jede Insel, Reisekarten, Album, Forscherbuch, Pausen, „Wer spielt?“, neues Kind;
                         dazu die Gegenprobe Klasse 4 (dort bleibt alles normal geschrieben)
-     schrift-spiele0..3 jedes Spiel dieser Lernstufen, jede Stufe einmal durchgespielt
+     schrift-spiele0..7 jedes Spiel dieser Lernstufen, jede Stufe einmal durchgespielt
    Geprüft wird nach jedem Schritt: kein sichtbarer Text erscheint mit Kleinbuchstaben (wirksames text-transform),
    nichts Gezeichnetes (Canvas), keine Emojis, die Kleinbuchstaben zeigen, keine Aufgabe, die erst durch das
    Großschreiben doppeldeutig wird (zwei Antworten „A“/„a“, einzelner Kleinbuchstabe als Aufgabe).
@@ -32,40 +32,53 @@ const pruefen = () => {
   const out = [];
   const KLEIN = /[a-zäöüß]/;
   const EMOJI = /[\u{1F524}\u{1F521}]/u; // 🔤 🔡
+  // Fläche vorhanden, und weder das Element noch ein Vorfahr ist ausgeblendet (display, visibility, opacity 0); <html> selbst ist im Test durchsichtig (tempo.js)
+  const durchsichtig = (e) => { for (let x = e; x && x !== document.documentElement; x = x.parentElement) if (+getComputedStyle(x).opacity === 0) return true; return false; };
   const sichtbar = (e) => {
     const r = e.getBoundingClientRect();
-    if (r.width < 0.5 || r.height < 0.5) return false;
-    for (let x = e; x && x !== document.documentElement; x = x.parentElement) {
-      const cs = getComputedStyle(x);
-      if (cs.display === 'none' || cs.visibility === 'hidden' || Number(cs.opacity) === 0) return false;
-    }
-    return true;
+    return r.width >= 0.5 && r.height >= 0.5 && e.checkVisibility({ checkVisibilityCSS: true }) && !durchsichtig(e);
   };
   const eltern = (e) => !!e.closest('.parents, .erwachsene');
   const zeigt = (text, cs) => (cs.textTransform === 'uppercase' ? text.toLocaleUpperCase('de-DE') : text);
   const wo = (e) => e.tagName.toLowerCase() + '.' + String(e.getAttribute('class') || '').split(' ').join('.');
+  const schrift = (e, cs) => { if (/cursive|script|schreib|handwrit/i.test(cs.fontFamily)) out.push(`${wo(e)}: Schreibschrift ${cs.fontFamily}`); };
   const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
   while (walker.nextNode()) {
     const n = walker.currentNode, e = n.parentElement, t = n.nodeValue.trim();
-    if (!t || !e || e.closest('script, style, noscript, template, title') || eltern(e) || !sichtbar(e)) continue;
-    const gezeigt = zeigt(t, getComputedStyle(e));
+    if (!t || !e || e.closest('script, style, noscript, template, title') || eltern(e)) continue;
+    const cs = getComputedStyle(e);
+    schrift(e, cs);
+    if (!KLEIN.test(t) && !EMOJI.test(t)) continue; // ohne Kleinbuchstaben im Text kann auch keiner erscheinen
+    if (!sichtbar(e)) continue;
+    const gezeigt = zeigt(t, cs);
     if (KLEIN.test(gezeigt) || EMOJI.test(t)) out.push(`${wo(e)}: „${t.slice(0, 40)}“`);
   }
-  document.body.querySelectorAll('*').forEach((e) => {
+  document.body.querySelectorAll('input, textarea').forEach((e) => {
     if (eltern(e)) return;
-    if (e.tagName === 'INPUT' || e.tagName === 'TEXTAREA') {
-      const cs = getComputedStyle(e), ph = getComputedStyle(e, '::placeholder');
-      if (sichtbar(e) && ((e.value && KLEIN.test(zeigt(e.value, cs))) || (!e.value && e.placeholder && KLEIN.test(zeigt(e.placeholder, ph))))) out.push(`${wo(e)}: Eingabefeld „${e.value || e.placeholder}“`);
-    }
-    for (const p of ['::before', '::after']) {
-      const cs = getComputedStyle(e, p);
-      const c = cs.content;
-      if (!c || c === 'none' || c === 'normal' || c[0] !== '"') continue;
-      if (KLEIN.test(zeigt(c.slice(1, -1), cs)) && sichtbar(e)) out.push(`${wo(e)}${p}: ${c}`);
-    }
-    const font = getComputedStyle(e).fontFamily;
-    if (/cursive|script|schreib|handwrit/i.test(font)) out.push(`${wo(e)}: Schreibschrift ${font}`);
+    const cs = getComputedStyle(e), ph = getComputedStyle(e, '::placeholder');
+    schrift(e, cs);
+    if (sichtbar(e) && ((e.value && KLEIN.test(zeigt(e.value, cs))) || (!e.value && e.placeholder && KLEIN.test(zeigt(e.placeholder, ph))))) out.push(`${wo(e)}: Eingabefeld „${e.value || e.placeholder}“`);
   });
+  /* Text aus dem Stylesheet (::before, ::after): Er kann nur aus Regeln mit content kommen. Diese Regeln werden einmal gesammelt, danach
+     genügen die Elemente, auf die sie passen (statt bei jedem Blick alle Elemente nach zwei Pseudo-Elementen zu fragen). */
+  if (!window.__pseudo) {
+    window.__pseudo = [];
+    const sammle = (regeln) => { for (const r of regeln) {
+      if (r.selectorText && r.style && /[a-zäöüß]/i.test((r.style.content || '').replace(/^(none|normal|initial|inherit|unset)$/, ''))) {
+        for (const teil of r.selectorText.split(/,(?![^(]*\))/)) { const m = /^(.*?)::?(before|after)$/.exec(teil.trim()); if (m) window.__pseudo.push([m[1].trim() || '*', '::' + m[2]]); }
+      }
+      if (r.cssRules) sammle(r.cssRules);
+    } };
+    for (const blatt of document.styleSheets) sammle(blatt.cssRules);
+  }
+  const gesehen = new Set();
+  window.__pseudo.forEach(([wahl, p]) => document.body.querySelectorAll(/[\s>+~]$/.test(wahl) ? wahl + '*' : wahl).forEach((e) => {
+    if (eltern(e)) return;
+    const cs = getComputedStyle(e, p), c = cs.content;
+    if (!c || c === 'none' || c === 'normal' || c[0] !== '"') return;
+    const m = `${wo(e)}${p}: ${c}`;
+    if (!gesehen.has(m) && KLEIN.test(zeigt(c.slice(1, -1), cs)) && sichtbar(e)) { gesehen.add(m); out.push(m); }
+  }));
   // Aufgaben, die erst durch das Großschreiben doppeldeutig oder sinnlos werden
   const stage = document.querySelector('.stage');
   if (stage) {
@@ -105,6 +118,7 @@ const seiten = async (env) => {
       await page.evaluate(() => { document.querySelectorAll('.overlay').forEach((o) => o.remove()); LT.app.screen = null; });
       if (fn) await page.evaluate(fn, arg);
       await page.waitForTimeout(150);
+      await page.evaluate(() => window.__ruhe()); // vorher ist der Bildschirm womöglich noch durchsichtig, und die Prüfung sähe nichts
       besucht.push(name);
       (await page.evaluate(pruefen)).forEach((v) => bad.push(`${name}: ${v}`));
     };
@@ -128,7 +142,7 @@ const seiten = async (env) => {
     out.push(res(`Schrift ${stage}: Start, Karte, Inseln, Reise, Album, Buch, Pausen und Kinder-Auswahl ohne einen Kleinbuchstaben`,
       info.stage === stage && info.areas.length >= 6 && !bad.length, bad.slice(0, 6).join(' || ') || `${info.stage}, ${info.areas.join()}`));
     // Gegenkontrolle: die Prüfung würde einen Verstoß auch finden
-    const findet = await page.evaluate(() => { LT.app.screen = null; LT.app.showHome(); document.body.classList.remove('schrift-gross'); return true; }) && (await page.evaluate(pruefen)).length > 0;
+    const findet = await page.evaluate(async () => { LT.app.screen = null; LT.app.showHome(); await window.__ruhe(); document.body.classList.remove('schrift-gross'); return true; }) && (await page.evaluate(pruefen)).length > 0;
     await page.evaluate(() => document.body.classList.add('schrift-gross'));
     out.push(res(`Schrift ${stage}: Gegenkontrolle – ohne die Regel meldet die Prüfung Kleinbuchstaben`, findet, 'nichts gefunden'));
     // Elternbereich bleibt normal geschrieben
@@ -155,6 +169,7 @@ const seiten = async (env) => {
 };
 
 /* ------------------------------------------------------------ Spiele */
+const SPIEL_TEILE = 8; // Jobs schrift-spiele0 … (checks.js)
 const spiele = (teil, teile) => async (env) => {
   const out = [];
   for (const stage of STAGES) {
@@ -173,11 +188,20 @@ const spiele = (teil, teile) => async (env) => {
           window.__canvas = [];
           const found = new Set();
           if (!LT.test.start(id, lv)) return ['start() fehlgeschlagen'];
+          /* Geprüft wird jeder Zustand der Seite, aber nur einmal: nach jeder Änderung am Dokument (Knoten, Texte, Attribute) und nach jedem
+             Ende einer Animation oder Blende (vorher ist manches noch durchsichtig). Ohne Änderung zeigt die Seite dasselbe wie beim letzten Blick. */
+          let neu = true, blicke = 0;
+          const merke = () => { neu = true; };
+          const mo = new MutationObserver(merke);
+          mo.observe(document.documentElement, { subtree: true, childList: true, characterData: true, attributes: true });
+          const ENDE = ['animationend', 'animationcancel', 'transitionend', 'transitioncancel', 'input'];
+          ENDE.forEach((t) => document.addEventListener(t, merke, true));
+          const schau = () => { if (!neu && !window.__canvas.length) return; neu = false; blicke++; check().forEach((x) => found.add(x)); };
           const t0 = performance.now();
           let idle = 0;
           while (performance.now() - t0 < 20000) {
             await sleep(30);
-            check().forEach((x) => found.add(x));
+            schau();
             const st = LT.test.state();
             if (st.ended) break;
             const c = document.querySelector('[data-test-correct]');
@@ -189,6 +213,8 @@ const spiele = (teil, teile) => async (env) => {
             } else if (st.hasSolver) { LT.test.solve(); idle = 0; }
             else if (++idle > 300) { found.add('Spiel hängt'); break; }
           }
+          mo.disconnect(); ENDE.forEach((t) => document.removeEventListener(t, merke, true));
+          window.__blicke = [blicke, performance.now() - t0];
           LT.engine.stop();
           return [...found];
         }, [g.id, level, pruefen.toString()]);
@@ -298,4 +324,4 @@ const aufgaben = async (env) => {
   return out;
 };
 
-module.exports = (part) => (part === 'seiten' ? seiten : part === 'aufgaben' ? aufgaben : spiele(Number(part.replace('spiele', '')), 4));
+module.exports = (part) => (part === 'seiten' ? seiten : part === 'aufgaben' ? aufgaben : spiele(Number(part.replace('spiele', '')), SPIEL_TEILE));

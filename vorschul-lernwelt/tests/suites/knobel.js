@@ -1,6 +1,6 @@
 /* ==========================================================================
    Klasse 4 – Knobel-Labor (js/games/klasse4/knobel-svg.js, knobel-tasks.js, knobel-labor.js, css/k4-knobel.css, js/world3d/islands/knobel.js).
-   Teil der Suite „klasse4“ (Jobs „knobel-logik“, „knobel-spielen“, „knobel-welt“, „knobel-layout0“ … „knobel-layout6“):
+   Teil der Suite „klasse4“ (Jobs „knobel-logik“, „knobel-spielen“, „knobel-layout“, 3D gemeinsam in „mathe4-welt“):
    node tests/smoke.js --suite=klasse4 --job=knobel-logik
 
    - Quelltext: kein :hover, keine endlose Animation im Stylesheet, keine Modellnamen, keine Umschreibungen (ue/oe/ae), kein Lookbehind, kein BigInt-Literal,
@@ -18,13 +18,16 @@
 const fs = require('fs');
 const path = require('path');
 const { res, kid, open } = require('./profiles-lib');
+const { belegt } = require('../lib/k4-station');
 const props = require('../lib/knobel-props');
+const { seiten, lauer, runde, beruhigung, layout, insel3d } = require('../lib/k4-hilfe');
 
 const ROOT = path.resolve(__dirname, '..', '..');
 const SETTINGS_K4 = { stage: 'klasse4', speechMode: 'tap', showText: true, dailyLimit: 45, breakMinutes: 30, demoFirst: false, wordIntro: false, previewTap: false };
 const k4kid = (extra = {}) => kid(5, Object.assign({ name: 'Lea', settings: SETTINGS_K4 }, extra));
 const VIEWS = [['375×667', { width: 375, height: 667 }], ['390×844', { width: 390, height: 844 }], ['844×390', { width: 844, height: 390 }], ['844×340', { width: 844, height: 340 }],
   ['667×320', { width: 667, height: 320 }], ['768×1024', { width: 768, height: 1024 }], ['1024×768', { width: 1024, height: 768 }]];
+const QUER = { width: 1180, height: 820 }; // Standardgröße von smoke.js
 const IDS = ['knkombi', 'knzufall', 'knmuster', 'knlogik', 'knwaage', 'knzahl'];
 const TITLES = ['Möglichkeiten zählen', 'Zufall und Chance', 'Muster und Folgen', 'Logikrätsel', 'Waagenrätsel', 'Zahlenrätsel'];
 const GAME = 'knobel-labor';
@@ -42,16 +45,18 @@ function FORCE(f) {
       if (f.ui && t.ui !== f.ui) continue;
       const sc = JSON.stringify([t.intro, t.lines, t.ask, t.opts, t.fig, t.optFigs, t.way, t.cats, t.hints]).length;
       if (sc > score) { best = t; score = sc; }
+      if (f.erste) break; // beim Durchspielen genügt die erste passende Aufgabe, die Suche nach der längsten ist nur fürs Layout wichtig
     }
     window.__zt = best || g(f.skill, f.lv, opt);
     return window.__zt;
   };
 }
 
-/** Teile (damit die Läufe parallel laufen): 'logik', 'spielen', 'welt' (3D), 'layout0' … 'layout6' (je eine Größe). */
+/** Teile (damit die Läufe parallel laufen): 'logik', 'spielen', 'welt' (3D), 'layout' (jede Station einmal spielen, alle sieben Größen messen). */
 module.exports = (part) => async function knobel(env) {
   const out = [];
   const only = (name) => part === name;
+  const seite = seiten((viewport) => open(env, { picked: true, local: { profile: k4kid() }, query: '&unlock=real', viewport })); // eine Seite für alle Abschnitte des Jobs
   const add = (name, ok, reason) => out.push(res('Knobel-Labor: ' + name, ok, reason));
   const guard = async (n, fn) => { try { await fn(); } catch (e) { add('Abschnitt ' + n + ' abgebrochen', false, String((e && e.message) || e).split('\n').slice(0, 3).join(' ')); } };
 
@@ -84,7 +89,7 @@ module.exports = (part) => async function knobel(env) {
 
   /* ======================= Anmeldung und Eigenschaftstests ======================= */
   if (only('logik')) await guard('Logik', async () => {
-    const page = await open(env, { picked: true, local: { profile: k4kid() }, query: '&unlock=real' });
+    const page = await seite.hol(QUER);
     const R = await page.evaluate(() => {
       const g = LT.games['knobel-labor'], K = LT.k4, T = K.kn, o = {};
       o.def = g ? { area: g.area, grade: g.grade, stages: g.stages, adaptive: g.adaptive, kind: g.kind || 'lern', levels: g.levels, rounds: g.rounds, noDemo: g.noDemo, skillKeys: g.skillKeys, title: g.title, icon: g.icon,
@@ -119,7 +124,6 @@ module.exports = (part) => async function knobel(env) {
     add('Von Hand gerechnete Aufgaben (Möglichkeiten, Würfel, Mindestens-Ziehen, Zahlenfolgen, gedachte Zahl, Ziffernkarten, Ziffernrechnung, …) stimmen', P.hand.length === 0, P.hand.slice(0, 5).join(' | '));
     add('Löser rät nie: Unsinnsaufgaben (mehrdeutige Folge, Gleichstand, fehlende Waage, zu wenige Zahlen in der Mauer, zu viele Lösungen in der Ziffernrechnung, schlechte Texte, Tipp mit Lösung) werden abgelehnt', P.rejected.length === 0, P.rejected.slice(0, 5).join(' | '));
     add(`Rechtschreibung: ${P.extra.corpus} Texte ohne Umschreibungen (ue/oe), gerade Anführungszeichen, Bindestrich statt Minus, doppelte Wörter; ${P.extra.vocabN || Object.keys(P.extra.vocab || {}).length} Wörter alle in der durchgesehenen Wortliste`, P.spell.length === 0 && !P.bad.some((b) => /unbekannte Wörter/.test(b)), P.spell.slice(0, 5).join(' | '));
-    await page.context().close();
   });
 
   /* ======================= Spielen durch Antippen ======================= */
@@ -158,12 +162,12 @@ module.exports = (part) => async function knobel(env) {
     ['knzahl', 'gesucht', 3], ['knzahl', 'denk', 2], ['knzahl', 'sd', 5], ['knzahl', 'ziffkarte', 3], ['knzahl', 'ziffrech', 6], ['knzahl', 'mauer', 4], ['knzahl', 'magic', 6]];
   /* [Rechenzeit] Eine neue Aufgabe darf die Oberfläche nie lange blockieren (die Erzeugung läuft im Haupt-Thread): Zahlenmauer Stufe 8 und Waage Stufe 8 */
   if (only('logik')) await guard('Rechenzeit', async () => {
-    const page = await open(env, { picked: true, local: { profile: k4kid() }, query: '&unlock=real' });
+    const page = await seite.hol(QUER);
     const R = await page.evaluate(() => {
       const N = LT.k4.kn, out = {};
       [['knzahl', 8, 'mauer', 500], ['knwaage', 8, null, 200]].forEach(([sk, lv, kind, n]) => {
         const ts = [];
-        for (let i = 0; i < n; i++) { const t0 = performance.now(); N.gen(sk, lv, kind ? { kind } : undefined); ts.push(performance.now() - t0); }
+        for (let i = 0; i < n; i++) { const t0 = performance.now(); N.gen(sk, lv, kind ? { kind } : undefined); ts.push((performance.now() - t0) / (window.__tempo || 1)); /* echte Zeit, auch im Zeitraffer */ }
         ts.sort((a, b) => a - b);
         out[sk] = { n, p99: Math.round(ts[Math.floor(n * 0.99)]), max: Math.round(ts[n - 1]) };
       });
@@ -173,30 +177,28 @@ module.exports = (part) => async function knobel(env) {
     if (R.knzahl.max > 1000) bad.push('Zahlenmauer Stufe 8: längste Erzeugung ' + R.knzahl.max + ' ms (Grenze 1000 ms), 99 % ' + R.knzahl.p99 + ' ms');
     if (R.knwaage.max > 1000) bad.push('Waage Stufe 8: längste Erzeugung ' + R.knwaage.max + ' ms (Grenze 1000 ms)');
     add('Rechenzeit: eine neue Aufgabe braucht nie über 1 s (Zahlenmauer Stufe 8: 500 Aufgaben, längste ' + R.knzahl.max + ' ms; Waage Stufe 8: 200 Aufgaben, längste ' + R.knwaage.max + ' ms)', bad.length === 0, bad.join(' | '));
-    await page.context().close();
   });
 
   /* [Beruhigungszeit] Nach dem Aufbau einer Aufgabe nimmt der Eingabebereich kurz keine Berührung an (Doppeltippen auf die Vorgängerantwort), danach schon */
   if (only('spielen')) await guard('Beruhigungszeit', async () => {
-    const page = await open(env, { picked: true, local: { profile: k4kid() }, query: '&unlock=real', viewport: { width: 1024, height: 768 } });
-    await START(page, { skill: 'knkombi', kind: 'prod2', lv: 2, pool: 60 });
+    const page = await seite.hol({ width: 1024, height: 768 });
+    await page.evaluate(`(${FORCE})(${JSON.stringify({ skill: 'knkombi', kind: 'prod2', lv: 2, pool: 60 })})`);
+    await page.evaluate((g) => { LT.ui.gateReset(); LT.app.screen = null; LT.test.start(g); }, GAME);
+    await page.waitForSelector('.k4-skill');
+    const [st0, st1] = await beruhigung(page, 'knkombi', '.kn-in');
     const bad = [];
-    const st0 = await page.evaluate(() => { const n = document.querySelector('.kn-in'); return n && { cls: n.classList.contains('k4-settling'), pe: getComputedStyle(n).pointerEvents }; });
     if (!st0 || !st0.cls || st0.pe !== 'none') bad.push('Eingabebereich nimmt direkt nach dem Aufbau noch Berührungen an: ' + JSON.stringify(st0));
-    await page.waitForTimeout(900);
-    const st1 = await page.evaluate(() => { const n = document.querySelector('.kn-in'); return n && { cls: n.classList.contains('k4-settling'), pe: getComputedStyle(n).pointerEvents }; });
     if (!st1 || st1.cls || st1.pe === 'none') bad.push('Eingabebereich bleibt nach der Beruhigungszeit gesperrt: ' + JSON.stringify(st1));
     add('Beruhigungszeit: direkt nach dem Aufbau einer Aufgabe nimmt der Eingabebereich keine Berührung an (Doppeltippen), nach 0,7 s schon', bad.length === 0, bad.join(' | '));
-    await page.context().close();
   });
 
   if (only('spielen')) await guard('Spielen', async () => {
     const bad = [], seen = {};
     for (const [skill, kind, lv, ui] of KINDS) {
-      const page = await open(env, { picked: true, local: { profile: k4kid() }, query: '&unlock=real', viewport: { width: 1024, height: 768 } });
+      const page = await seite.hol({ width: 1024, height: 768 });
       const label = skill + '/' + kind + (ui ? '/' + ui : '') + ' Stufe ' + lv;
       try {
-        await START(page, { skill, kind, lv, ui, pool: 6 });
+        await START(page, { skill, kind, lv, ui, pool: 30, erste: true });
         const t1 = await page.evaluate(() => ({ ui: window.__zt.ui, k: window.__zt.k }));
         seen[skill + '/' + kind] = (seen[skill + '/' + kind] || '') + t1.ui[0];
         if (t1.k !== kind) bad.push(label + ' erzwungene Art ' + t1.k);
@@ -229,7 +231,6 @@ module.exports = (part) => async function knobel(env) {
         const r2 = await page.evaluate((s) => { const x = LT.progress.profile.k4.skills[s]; return { n: x.n, ok: x.ok, rep: (x.rep || []).length, due: !!x.due, streak: x.streak }; }, skill);
         if (r2.n !== 2 || r2.ok !== 1 || r2.rep !== 1 || !r2.due || r2.streak !== -1) bad.push(label + ' Fehler gemerkt: ' + JSON.stringify(r2));
       } catch (e) { bad.push(label + ' abgebrochen: ' + String(e.message).split('\n')[0]); }
-      await page.context().close();
     }
     const uis = Object.values(seen).join('');
     add('Durchspielen je Art (' + KINDS.length + ' Fälle in allen Arten, mit Zahlenblock, Auswahl, Bildauswahl und Zuordnungstabelle): richtig zählt auf Anhieb; falsch → Tipp ohne „Weiter“ (Logikrätsel: ein Hinweis wird markiert); nochmal falsch → Lösung (mit Rechenweg bzw. markierter Lösung) + „Weiter“; der Fehler ist je Fertigkeit gezählt und für morgen vorgemerkt',
@@ -239,23 +240,23 @@ module.exports = (part) => async function knobel(env) {
   if (only('spielen')) await guard('Eingaben und Darstellung', async () => {
     const bad = [];
     // (1) Zahlenblock: keine Komma-Taste, nur ganze Zahlen; eine führende Null ist kein Fehler; mehrere Felder nacheinander
-    const p1 = await open(env, { picked: true, local: { profile: k4kid() }, query: '&unlock=real', viewport: { width: 1024, height: 768 } });
+    const p1 = await seite.hol({ width: 1024, height: 768 });
     await START(p1, { skill: 'knzahl', kind: 'sd', lv: 3, pool: 20, ui: 'pad' });
     const t1 = await p1.evaluate(() => window.__zt);
     if (await p1.evaluate(() => !!document.querySelector('.k4-key[data-key="comma"]'))) bad.push('Komma-Taste bei ganzer Zahl: ' + t1.ask);
     if (await p1.evaluate(() => document.querySelectorAll('.k4-field').length) !== t1.a.length) bad.push('Felderzahl ' + t1.a.length + ' erwartet');
+    const ok1 = await lauer(p1, '.k4-fb.is-ok');
     await p1.evaluate((a) => { const click = (n) => n.dispatchEvent(new MouseEvent('click', { bubbles: true })); a.forEach((x, i) => { (i === 0 ? ['0'] : []).concat(x.split('')).forEach((c) => click(document.querySelector('.k4-key[data-key="' + c + '"]'))); click(document.querySelector('.k4-ok')); }); }, t1.a);
-    await p1.waitForSelector('.k4-fb.is-ok', { timeout: 5000 }).catch(() => bad.push('„0' + t1.a[0] + '“ statt „' + t1.a[0] + '“ wird nicht als richtig gewertet'));
-    await p1.context().close();
-    const p1b = await open(env, { picked: true, local: { profile: k4kid() }, query: '&unlock=real', viewport: { width: 1024, height: 768 } });
+    await ok1(5000).catch(() => bad.push('„0' + t1.a[0] + '“ statt „' + t1.a[0] + '“ wird nicht als richtig gewertet'));
+    const p1b = await seite.hol({ width: 1024, height: 768 });
     await START(p1b, { skill: 'knzahl', kind: 'mauer', lv: 8, pool: 20 });
     const t1b = await p1b.evaluate(() => window.__zt);
     if (t1b.a.length < 2 || await p1b.evaluate(() => document.querySelectorAll('.k4-field').length) !== t1b.a.length) bad.push('Mauer mit zwei Feldern erwartet: ' + t1b.a.length);
+    const ok1b = await lauer(p1b, '.k4-fb.is-ok');
     await ANSWER(p1b, true);
-    await p1b.waitForSelector('.k4-fb.is-ok', { timeout: 5000 }).catch(() => bad.push('zwei Felder nacheinander ausgefüllt wird nicht als richtig gewertet'));
-    await p1b.context().close();
+    await ok1b(5000).catch(() => bad.push('zwei Felder nacheinander ausgefüllt wird nicht als richtig gewertet'));
     // (2) Auswahl: Doppeltippen auf eine falsche Antwort zählt einmal (erst Tipp), die falsche Antwort wird durchgestrichen und ist gesperrt
-    const p2 = await open(env, { picked: true, local: { profile: k4kid() }, query: '&unlock=real', viewport: { width: 1024, height: 768 } });
+    const p2 = await seite.hol({ width: 1024, height: 768 });
     await START(p2, { skill: 'knzufall', kind: 'smu', lv: 4, pool: 20 });
     const r2 = await p2.evaluate(async () => {
       const t = window.__zt, w = [...document.querySelectorAll('.kn-opt')].find((b) => b.dataset.opt !== t.a);
@@ -264,15 +265,13 @@ module.exports = (part) => async function knobel(env) {
       return { tip: !!document.querySelector('.k4-fb.is-tip'), miss: !!document.querySelector('.k4-fb.is-miss'), out: w.classList.contains('is-out'), dis: w.disabled };
     });
     if (!r2.tip || r2.miss || !r2.out || !r2.dis) bad.push('Doppeltippen: ' + JSON.stringify(r2));
-    await p2.context().close();
     // (3) Auswahl mit Bildern: vier Bilder A bis D, jedes mit Zeichnung
-    const p3 = await open(env, { picked: true, local: { profile: k4kid() }, query: '&unlock=real', viewport: { width: 390, height: 844 } });
+    const p3 = await seite.hol({ width: 390, height: 844 });
     await START(p3, { skill: 'knmuster', kind: 'per', lv: 6, pool: 20 });
     const r3 = await p3.evaluate(() => ({ opts: [...document.querySelectorAll('.kn-opt')].map((b) => [b.dataset.opt, !!b.querySelector('.kn-opt-fig svg'), Math.round(b.getBoundingClientRect().width), Math.round(b.getBoundingClientRect().height)]), want: window.__zt.opts }));
     if (r3.opts.map((o) => o[0]).join() !== r3.want.join() || r3.opts.some((o) => !o[1] || o[2] < 44 || o[3] < 44)) bad.push('Bildauswahl: ' + JSON.stringify(r3));
-    await p3.context().close();
     // (4) Zuordnungstabelle: Antippen schaltet leer → ✕ → ● → leer; „Prüfen“ erst bei vollständiger Belegung; Zeilen und Spalten beschriftet
-    const p4 = await open(env, { picked: true, local: { profile: k4kid() }, query: '&unlock=real', viewport: { width: 1024, height: 768 } });
+    const p4 = await seite.hol({ width: 1024, height: 768 });
     await START(p4, { skill: 'knlogik', kind: 'logik', lv: 6, pool: 10 });
     const r4 = await p4.evaluate(async () => {
       const t = window.__zt, cells = [...document.querySelectorAll('.kn-cell')], o = {};
@@ -289,20 +288,18 @@ module.exports = (part) => async function knobel(env) {
     await p4.evaluate(() => { const t = window.__zt, click = (n) => n.dispatchEvent(new MouseEvent('click', { bubbles: true })); [...document.querySelectorAll('.kn-cell')].forEach((b) => { const c = +b.dataset.c, p = +b.dataset.p, x = +b.dataset.x; if (t.a[c][p] === x && c > 0) { click(b); click(b); } }); });
     const dis2 = await p4.evaluate(() => document.querySelector('.kn-check').disabled);
     if (r4.cells !== r4.want || r4.who !== r4.whoWant || r4.items !== r4.whoWant || r4.seq !== '0120' || r4.sym.join('|') !== '✕|●' || !r4.dis0 || !dis1 || dis2) bad.push('Zuordnungstabelle: ' + JSON.stringify([r4, dis1, dis2]));
-    await p4.context().close();
     // (5) Zeichnungen: sichtbar, im Bild und nicht zu klein
     for (const [skill, kind, lv] of [['knkombi', 'baum', 4], ['knzufall', 'smu', 4], ['knzufall', 'ausw', 5], ['knmuster', 'fig', 5], ['knwaage', 'waage', 6], ['knzahl', 'mauer', 6], ['knzahl', 'magic', 6]]) {
-      const p5 = await open(env, { picked: true, local: { profile: k4kid() }, query: '&unlock=real', viewport: { width: 390, height: 844 } });
+      const p5 = await seite.hol({ width: 390, height: 844 });
       await START(p5, { skill, kind, lv, pool: 10 });
       const r5 = await p5.evaluate(() => { const fg = document.querySelector('.kn-figbox'), sv = fg && fg.querySelector('svg'), R = (n) => n.getBoundingClientRect(); return { fig: !!fg, w: sv ? Math.round(R(sv).width) : 0, h: sv ? Math.round(R(sv).height) : 0, label: sv ? sv.getAttribute('aria-label') || '' : '' }; });
       if (!r5.fig || r5.w < 150 || r5.h < 36 || !r5.label) bad.push('Zeichnung ' + skill + '/' + kind + ': ' + JSON.stringify(r5));
-      await p5.context().close();
     }
     add('Eingaben und Darstellung: Zahlenblock ohne Komma (führende Null gilt, mehrere Felder nacheinander), Doppeltippen auf eine falsche Antwort zählt einmal, Bildauswahl A bis D, Zuordnungstabelle (✕/●, „Prüfen“ erst bei vollständiger Belegung), alle Zeichnungsarten sichtbar und beschriftet', bad.length === 0, bad.slice(0, 4).join(' | '));
   });
 
   if (only('spielen')) await guard('Wiederholung', async () => {
-    const page = await open(env, { picked: true, local: { profile: k4kid() }, query: '&unlock=real', viewport: { width: 1024, height: 768 } });
+    const page = await seite.hol({ width: 1024, height: 768 });
     await page.evaluate(() => {
       const X = LT.k4.kn, t = X.gen('knkombi', 3, { kind: 'prod2' });
       const sk = LT.progress.profile.k4.skills;
@@ -315,11 +312,10 @@ module.exports = (part) => async function knobel(env) {
     await page.waitForSelector('.kn-ask');
     const r = await page.evaluate(() => ({ review: !!document.querySelector('.k4-chip-review'), intro: (document.querySelector('.kn-intro') || {}).textContent, q: document.querySelector('.kn-ask').textContent, want: { intro: window.__rt.intro, ask: window.__rt.ask } }));
     add('Wiederholung von gestern: die vorgemerkte Fehlaufgabe kommt zuerst wieder (mit Hinweis „Wiederholung von gestern“, Text unverändert)', r.review && r.intro === r.want.intro && r.q === r.want.ask, JSON.stringify(r));
-    await page.context().close();
   });
 
   if (only('spielen')) await guard('Runde', async () => {
-    const page = await open(env, { picked: true, local: { profile: k4kid() }, query: '&unlock=real', viewport: { width: 1024, height: 768 } });
+    const page = await seite.hol({ width: 1024, height: 768 });
     await page.evaluate((g) => { LT.ui.gateReset(); LT.app.screen = null; LT.test.start(g); }, GAME);
     await page.waitForSelector('.k4-mix');
     const pick = await page.evaluate(() => ({ skills: document.querySelectorAll('.k4-skill').length, mix: !!document.querySelector('.k4-mix'), small: Math.min(...[...document.querySelectorAll('.k4-skill, .k4-mix')].map((b) => b.getBoundingClientRect().height)),
@@ -328,26 +324,21 @@ module.exports = (part) => async function knobel(env) {
     await page.click('.k4-mix');
     await page.waitForSelector('.kn-ask');
     const pos = []; let maxFull = 0, tubes = 0; const seenSkills = new Set();
-    for (let i = 0; i < 80; i++) {
-      const s = await page.evaluate(() => ({ st: LT.test.state(), leg: (document.querySelector('.kn-leg') || {}).textContent || '', full: document.querySelectorAll('.kn-tube.is-full').length, n: document.querySelectorAll('.kn-tube').length,
-        chip: (document.querySelector('.k4-chip-name') || {}).textContent || '' }));
-      if (s.st.ended) break;
+    for (const s of await runde(page, `() => ({ leg: (document.querySelector('.kn-leg') || {}).textContent || '', full: document.querySelectorAll('.kn-tube.is-full').length, n: document.querySelectorAll('.kn-tube').length,
+        chip: (document.querySelector('.k4-chip-name') || {}).textContent || '' })`, { schritte: 80 })) {
       if (s.leg) pos.push(s.leg);
       if (s.chip) seenSkills.add(s.chip);
       maxFull = Math.max(maxFull, s.full); tubes = Math.max(tubes, s.n);
       if (s.n && s.n !== 8) pos.push('GLAESER ' + s.n);
-      if (s.st.hasSolver) await page.evaluate(() => LT.test.solve());
-      await page.waitForTimeout(150);
     }
     const end = await page.evaluate((g) => ({ ended: LT.test.state().ended, rec: LT.progress.game(g), items: Object.keys((LT.progress.profile.items || {})[g] || {}), skills: Object.keys(LT.progress.profile.k4.skills) }), GAME);
     const legs = Array.from(new Set(pos));
     add('Runde „Gemischt“ mit dem Test-Löser: endet nach 8 Aufgaben, die Labor-Leiste zählt die Rätsel (1 bis 8 von 8, immer 8 Reagenzgläser, Gläser füllen sich), Lerninhalte sind Fertigkeiten (kein Eintrag je Aufgabe), Fertigkeiten bekommen Stand',
       end.ended && end.rec.rounds === 1 && legs.length >= 6 && !legs.some((l) => /GLAESER/.test(l)) && maxFull >= 6 && tubes === 8 && end.items.length >= 1 && end.items.every((k) => IDS.includes(k)) && end.skills.every((k) => IDS.includes(k)), JSON.stringify([legs, maxFull, tubes, [...seenSkills], end]));
-    await page.context().close();
   });
 
   if (only('spielen')) await guard('Zeitlimit', async () => {
-    const p2 = await open(env, { picked: true, query: '&unlock=real', local: { profile: k4kid({ daily: {} }) } });
+    const p2 = await seite.hol(QUER);
     await p2.evaluate((g) => { LT.app.graceSeconds = 1; LT.app.screen = null; LT.app.startGame(g, { from: 'area' }); }, GAME);
     await p2.waitForSelector('.k4-mix');
     await p2.click('.k4-mix');
@@ -356,38 +347,20 @@ module.exports = (part) => async function knobel(env) {
     await p2.waitForTimeout(3200);
     const t = await p2.evaluate(() => ({ q: !!document.querySelector('.kn-ask'), limit: !!document.querySelector('.limit-screen'), screen: LT.app.screen }));
     add('Zeitlimit: das Aufgabenspiel wird mitten in der Runde nicht abgebrochen (das Tor greift am Rundenende, wie im Dojo)', t.q && !t.limit && t.screen === 'game', JSON.stringify(t));
-    await p2.context().close();
-    const page = await open(env, { picked: true, query: '&unlock=real', local: { profile: k4kid({ daily: {} }) } });
+    const page = await seite.hol(QUER);
     await page.evaluate((g) => { LT.ui.gateReset(); LT.app.screen = null; LT.app.startGame(g, { from: 'area' }); }, GAME);
     await page.waitForSelector('.k4-mix');
-    for (let i = 0; i < 100; i++) {
-      const st = await page.evaluate(() => LT.test.state());
-      if (st.ended) break;
-      if (st.hasSolver) await page.evaluate(() => LT.test.solve());
-      await page.waitForTimeout(120);
-    }
+    await runde(page, undefined, { schritte: 100, pause: 120 });
     await page.evaluate(() => { LT.progress.profile.daily[LT.util.today()] = 46 * 60; LT.progress.save(true); });
     await page.click('.round-again');
     await page.waitForSelector('.limit-screen', { timeout: 5000 }).catch(() => {});
     const lim = await page.evaluate(() => ({ limit: !!document.querySelector('.limit-screen'), game: LT.engine.current && LT.engine.current.id, screen: LT.app.screen }));
     add('Zeitlimit: „Nochmal“ nach Ende der Zeit führt zum Limit-Bildschirm (keine neue Runde)', lim.limit && !lim.game && lim.screen === 'limit', JSON.stringify(lim));
-    await page.context().close();
   });
 
   /* ======================= 3D: Labortisch auf der Insel ======================= */
   if (only('welt')) await guard('Insel 3D', async () => {
-    const page = await open(env, { picked: true, local: { profile: k4kid() }, query: '&unlock=real&3d=1', viewport: { width: 1024, height: 768 } });
-    const errs = [];
-    page.on('pageerror', (e) => errs.push(e.message));
-    page.on('console', (m) => { if (m.type() === 'error') errs.push(m.text()); });
-    const SLOW = { timeout: 90000 };
-    await page.waitForFunction(() => window.LT && LT.w3d, null, SLOW);
-    const started = await page.evaluate(() => LT.w3d.start());
-    await page.waitForFunction(() => LT.w3d.stats.frames >= 2, null, SLOW).catch(() => {});
-    await page.evaluate(() => { LT.app.screen = null; LT.app.showArea('mathe4'); });
-    await page.waitForSelector('.game-card');
-    const f0 = await page.evaluate(() => LT.w3d.stats.frames);
-    await page.waitForFunction((f) => LT.w3d.stats.frames > f + 1, f0, SLOW).catch(() => {});
+    const { page, errs, started, f0 } = await insel3d(env, () => open(env, { picked: true, local: { profile: k4kid() }, query: '&unlock=real&3d=1', viewport: { width: 1024, height: 768 } }), 'mathe4');
     const R = await page.evaluate(() => {
       const isl = LT.w3d.islands.mathe4, names = [], pos = {};
       const root = isl && (isl.group || isl);
@@ -397,7 +370,8 @@ module.exports = (part) => async function knobel(env) {
     const me = R.pos['knobel-labor'];
     const near = Object.entries(R.pos).filter(([n]) => n !== 'knobel-labor' && n !== 'zeppelin').filter(([, p]) => me && Math.hypot(p[0] - me[0], p[1] - me[1]) < 1.6);
     add('3D-Insel „Mathe-Arena“: der Labortisch steht auf der Insel (ein einziges Wahrzeichen, Marktstand und Luftschiff bleiben, kein anderes Wahrzeichen näher als 1,6), Bilder laufen, keine Fehler', started === true && R.has && R.lab === 1 && R.markt && R.zeppelin && near.length === 0 && R.frames > f0 && errs.length === 0, JSON.stringify([started, R, f0, near]) + errs.join(' | '));
-    await page.context().close();
+    const tisch = await belegt(page, 'mathe4', 'geometrie');
+    add('3D-Insel „Mathe-Arena“: der Zeichentisch der Station „Geometrie“ steht einmal da und frei', !tisch.length, tisch.join('; '));
   });
 
   /* ======================= Layout in sieben Größen ======================= */
@@ -459,52 +433,33 @@ module.exports = (part) => async function knobel(env) {
     ['knwaage', 'waage', 8, 'pad'], ['knwaage', 'waage', 5, 'choice'], ['knwaage', 'waage', 3, 'pad'],
     ['knzahl', 'gesucht', 8], ['knzahl', 'denk', 8], ['knzahl', 'sd', 8], ['knzahl', 'ziffkarte', 5], ['knzahl', 'ziffrech', 8], ['knzahl', 'mauer', 8], ['knzahl', 'magic', 8]];
   const TIPFLOW = ['knkombi/ziff', 'knkombi/baum', 'knzufall/ausw/choice', 'knmuster/num/pad', 'knmuster/fig/choice', 'knmuster/per', 'knlogik/logik/8', 'knlogik/logik/3', 'knwaage/waage/pad', 'knzahl/mauer', 'knzahl/magic', 'knzahl/ziffrech'];
-  for (let vi = 0; vi < VIEWS.length; vi++) {
-    const [vname, vp] = VIEWS[vi];
-    if (!only('layout' + vi)) continue;
-    await guard('Layout ' + vname, async () => {
-      const page = await open(env, { picked: true, local: { profile: k4kid() }, viewport: vp, query: '&unlock=real' });
-      const bad = [];
-      const run = async (label, body) => { try { (await page.evaluate(`(async () => { ${LIB}\n${body}\n return bad; })()`)).forEach((m) => bad.push(label + ': ' + m)); } catch (e) { bad.push(label + ' abgebrochen: ' + String(e.message || e).split('\n')[0]); } };
-      await page.evaluate((g) => { LT.ui.gateReset(); LT.app.screen = null; LT.test.start(g); }, GAME);
-      await page.waitForSelector('.k4-skill');
-      await run('Auswahl', `await wait(300); part('.k4-skill, .k4-mix', 'Auswahl'); noHScroll('Auswahl'); infinite($('.k4-pick'), 'Auswahl'); stage().scrollTop = 0; await wait(50); chk(R($('.k4-pick-title')).top >= R(stage()).top - 1, 'Titel oben abgeschnitten');`);
-      // [Auswahl gescrollt] Ist die Fertigkeits-Auswahl nach unten gescrollt, darf die neue Aufgabe nicht mitscrollen: die Frage steht oben im Bild
-      await page.evaluate(() => { const st = document.querySelector('.stage'); st.scrollTop = st.scrollHeight; [...document.querySelectorAll('.k4-skill')].pop().click(); });
-      await page.waitForSelector('.kn-ask');
-      await page.waitForTimeout(300);
-      await run('Auswahl gescrollt', `const qn = $('.kn-ask'); chk(R(qn).top >= R(stage()).top - 1, '[Auswahl gescrollt] Frage oben abgeschnitten ' + box(qn) + ' Bühne ' + Math.round(R(stage()).top) + ' scrollTop ' + stage().scrollTop);`);
-      await page.evaluate(() => { LT.ui.gateReset(); LT.app.screen = null; LT.test.start('knobel-labor'); });
-      await page.waitForSelector('.k4-skill');
-      for (const [skill, kind, lv, ui] of SCEN) {
-        const label = `${skill}/${kind}` + (ui ? '/' + ui : '') + (skill === 'knlogik' ? '/' + lv : '');
-        const flowLabel = TIPFLOW.find((x) => x === label || x === `${skill}/${kind}`);
-        try {
-          await page.evaluate(`(${FORCE})(${JSON.stringify({ skill, kind, lv, ui, pool: 20 })})`);
-          await page.evaluate((g) => { LT.ui.gateReset(); LT.app.screen = null; LT.test.start(g); }, GAME);
-          await page.waitForSelector('.k4-skill');
-          await page.evaluate((id) => document.querySelector('.k4-skill[data-skill="' + id + '"]').click(), skill);
-          await page.waitForSelector('.kn-ask');
-          await page.waitForTimeout(250);
-          const got = await page.evaluate(() => window.__zt.k);
-          if (got !== kind) bad.push(label + ' erzwungene Art ' + got);
-          await run(label, `await check('${label}');`);
-          if (flowLabel) {
-            await ANSWER(page, false, 0);
-            await page.waitForSelector('.k4-fb.is-tip', { timeout: 5000 });
-            await run(label + ' nach Tipp', `await wait(900); await check('${label} Tipp'); const fb = $('.k4-fb'); stage().scrollTop = 0; chk(R(fb).left >= -1 && R(fb).right <= W + 1, 'Tipptext seitlich'); fb.scrollIntoView({block:'nearest'}); chk(R(fb).bottom <= H + 1 && R(fb).top >= -1 || R(fb).height > H - 60, 'Tipp nicht erreichbar ' + box(fb));`);
-            await page.waitForTimeout(700);
-            await ANSWER(page, false, 1);
-            await page.waitForSelector('.k4-fb.is-miss', { timeout: 5000 });
-            await run(label + ' nach Lösung', `await wait(900); await check('${label} Lösung'); reachable($('.k4-next'), 'Weiter'); const fb = $('.k4-fb'); chk(R(fb).left >= -1 && R(fb).right <= W + 1, 'Lösungstext seitlich');`);
-          }
-        } catch (e) { bad.push(label + ' abgebrochen: ' + String(e.message || e).split('\n')[0]); }
-      }
-      add(`Layout ${vname}: Knobel-Labor (Auswahl; alle Aufgabenarten mit Zahlenblock, Auswahl, Bildauswahl, Zuordnungstabelle; nach Tipp und nach Lösung): alles im Bild oder per Scrollen erreichbar, Frage oben nicht abgeschnitten, Ziele ≥ 44 px, kein seitliches Scrollen, nichts unter Flo, keine endlosen Animationen`,
-        bad.length === 0, bad.slice(0, 6).join(' | '));
-      await page.context().close();
-    });
-  }
+  if (only('layout')) await guard('Layout', async () => {
+    const page = await seite.hol(VIEWS[0][1]);
+    const L = await layout({ page, views: VIEWS, LIB, game: GAME, frage: '.kn-ask', gescrollt: true });
+    for (const [skill, kind, lv, ui] of SCEN) {
+      const label = `${skill}/${kind}` + (ui ? '/' + ui : '') + (skill === 'knlogik' ? '/' + lv : '');
+      const flowLabel = TIPFLOW.find((x) => x === label || x === `${skill}/${kind}`);
+      try {
+        await page.evaluate(`(${FORCE})(${JSON.stringify({ skill, kind, lv, ui, pool: 20 })})`);
+        await L.aufgabe(skill);
+        const got = await page.evaluate(() => window.__zt.k);
+        if (got !== kind) L.G.bad.push(label + ' erzwungene Art ' + got);
+        await L.run(label, `await check('${label}');`);
+        if (flowLabel) {
+          await ANSWER(page, false, 0);
+          await page.waitForSelector('.k4-fb.is-tip', { timeout: 5000 });
+          await page.waitForTimeout(900);
+          await L.run(label + ' nach Tipp', `await check('${label} Tipp'); const fb = $('.k4-fb'); stage().scrollTop = 0; chk(R(fb).left >= -1 && R(fb).right <= W + 1, 'Tipptext seitlich'); fb.scrollIntoView({block:'nearest'}); chk(R(fb).bottom <= H + 1 && R(fb).top >= -1 || R(fb).height > H - 60, 'Tipp nicht erreichbar ' + box(fb));`);
+          await ANSWER(page, false, 1);
+          await page.waitForSelector('.k4-fb.is-miss', { timeout: 5000 });
+          await page.waitForTimeout(900);
+          await L.run(label + ' nach Lösung', `await check('${label} Lösung'); reachable($('.k4-next'), 'Weiter'); const fb = $('.k4-fb'); chk(R(fb).left >= -1 && R(fb).right <= W + 1, 'Lösungstext seitlich');`);
+        }
+      } catch (e) { L.G.bad.push(label + ' abgebrochen: ' + String(e.message || e).split('\n')[0]); }
+    }
+    L.G.ergebnis((vname, bad) => add(`Layout ${vname}: Knobel-Labor (Auswahl; alle Aufgabenarten mit Zahlenblock, Auswahl, Bildauswahl, Zuordnungstabelle; nach Tipp und nach Lösung): alles im Bild oder per Scrollen erreichbar, Frage oben nicht abgeschnitten, Ziele ≥ 44 px, kein seitliches Scrollen, nichts unter Flo, keine endlosen Animationen`,
+      bad.length === 0, bad.slice(0, 6).join(' | ')));
+  });
 
   return out;
 };

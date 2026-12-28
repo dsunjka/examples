@@ -1314,6 +1314,44 @@
           }
         });
       },
+      '📐'(g, l) { // Geometrie: Geodreieck, davor Würfel, Pyramide, Zylinder und ein Würfelnetz
+        const tex = male(256, 136, (c, w, h) => {
+          c.clearRect(0, 0, w, h);
+          c.fillStyle = '#7fd4f5'; c.strokeStyle = '#1f6fae'; c.lineWidth = 6; c.lineJoin = 'round';
+          c.beginPath(); c.moveTo(6, h - 6); c.lineTo(w - 6, h - 6); c.lineTo(w / 2, 8); c.closePath(); c.fill(); c.stroke();
+          c.lineWidth = 3;
+          for (let i = -9; i <= 9; i++) { c.beginPath(); c.moveTo(w / 2 + i * 11, h - 8); c.lineTo(w / 2 + i * 11, h - (i % 5 ? 17 : 25)); c.stroke(); }
+          c.beginPath(); c.arc(w / 2, h - 8, 62, Math.PI, 0); c.stroke();
+          c.beginPath(); c.moveTo(w / 2, h - 8); c.lineTo(w / 2, 24); c.stroke();
+        });
+        const drei = new T.Mesh(new T.PlaneGeometry(2.1, 1.12), new T.MeshBasicMaterial({ map: tex, color: '#efefef', transparent: true, side: T.DoubleSide }));
+        drei.position.set(0, 1.42, -0.18);
+        g.add(drei);
+        l.push(setze(kiste(1.9, 0.14, 0.4, '#a86a36', 0.04), [0, 0.8, -0.25]));
+        [-0.75, 0.75].forEach((x) => l.push(setze(zylinder(0.07, 0.09, 0.78, 8, '#8a5a2a'), [x, 0, -0.25])));
+        l.push(setze(kiste(0.5, 0.5, 0.5, '#2e9bff', 0.03), [-0.62, 0.25, 0.35], [0, 0.5, 0]));
+        l.push(setze(zylinder(0.24, 0.24, 0.52, 20, '#2fbf5a'), [0.05, 0, 0.4]));
+        l.push(setze(faerbe(flach(new T.ConeGeometry(0.36, 0.56, 4)), '#ff9a2e'), [0.68, 0.28, 0.35], [0, 0.6, 0]));
+        [[-1.5, 0], [-0.5, 0], [0.5, 0], [1.5, 0], [-0.5, 1], [-0.5, -1]].forEach(([x, z]) => l.push(setze(kiste(0.19, 0.03, 0.19, z ? '#ffd23f' : '#ff7a6e', 0.01), [0.1 + x * 0.2, 0.02, 0.92 + z * 0.2])));
+      },
+      '🗃️'(g, l) { // Wortarten und Fälle: Karteischrank mit vier Schubladen, eine steht offen
+        l.push(setze(kiste(1.5, 1.6, 0.7, '#8d5a34', 0.06), [0, 0.92, -0.1]));
+        l.push(setze(kiste(1.64, 0.12, 0.84, '#6b4226', 0.04), [0, 1.76, -0.1]));
+        [-0.6, 0.6].forEach((x) => l.push(setze(kiste(0.16, 0.16, 0.6, '#6b4226', 0.03), [x, 0.08, -0.1])));
+        [['wer?', '#3b7dd8', -1, 1.3], ['wessen?', '#ef8a34', 1, 1.3], ['wem?', '#7c5cd6', -1, 0.56], ['wen?', '#22a559', 1, 0.56]].forEach(([frage, f, s, y], i) => {
+          const vor = i === 3 ? 0.4 : 0, x = s * 0.36;
+          l.push(setze(kiste(0.66, 0.66, 0.1, f, 0.04), [x, y, 0.28 + vor]));
+          l.push(setze(kugel(0.07, '#ffd23f', 10), [x, y - 0.18, 0.36 + vor]));
+          const t = wort(frage);
+          t.scale.setScalar(0.85);
+          t.position.set(x, y + 0.1, 0.345 + vor);
+          g.add(t);
+          if (!vor) return;
+          l.push(setze(kiste(0.58, 0.4, 0.42, '#c79a63', 0.02), [x, y - 0.08, 0.26 + vor / 2]));
+          [0, 1, 2, 3].forEach((k) => l.push(setze(kiste(0.5, 0.36, 0.025, k % 2 ? '#ffe08a' : '#fffaf0', 0.01), [x, y + 0.2 + (k % 2) * 0.05, 0.31 + k * 0.08], [-0.08, 0, 0])));
+        });
+        [['#ff4f5e', -0.5], ['#fffaf0', -0.2]].forEach(([f, x], i) => l.push(setze(kiste(0.26, 0.2 + i * 0.05, 0.4, f, 0.03), [x, 1.92 + i * 0.02, -0.1], [0, 0.2, 0])));
+      },
     };
     const info3 = (a, b) => a + '+' + b;
 

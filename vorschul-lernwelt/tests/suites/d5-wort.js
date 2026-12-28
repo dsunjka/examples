@@ -1,6 +1,6 @@
 /* ==========================================================================
    Station „Wortarten-Sortierer“ (D5.1): js/games/gym/d5-wort-daten.js, d5-wort-daten2.js, d5-wort-tasks.js, d5-wort.js, css/gym-d5-wort.css.
-   Teile (Jobs der Suite „gym“): logik, spielen, layout0 … layout6.
+   Teile (Jobs der Suite „gym“): logik, spielen, layout.
 
    - logik: Quelltext (kein :hover, keine endlose Animation), Eigenschaftsprüfung in Node (tests/lib/d5-wort-props.js, auch
      node tests/lint-d5-wort.js) und LT.gym.lint im Browser
@@ -13,6 +13,7 @@
    ========================================================================== */
 const fs = require('fs');
 const path = require('path');
+const S = require('../lib/gym-spiel');
 const { res, kid, open } = require('./profiles-lib');
 
 const ROOT = path.resolve(__dirname, '..', '..');
@@ -22,14 +23,12 @@ const SKILLS = NAMES.map((n) => `${ID}-${n}`);
 const JS = ['js/games/gym/d5-wort-daten.js', 'js/games/gym/d5-wort-daten2.js', 'js/games/gym/d5-wort-tasks.js', 'js/games/gym/d5-wort.js'];
 const CSS = 'css/gym-d5-wort.css';
 const SETTINGS = { stage: 'klasse4', speechMode: 'tap', showText: true, dailyLimit: 45, breakMinutes: 30, demoFirst: false, wordIntro: false, previewTap: false };
-const VIEWS = [['375×667', { width: 375, height: 667 }], ['390×844', { width: 390, height: 844 }], ['844×390', { width: 844, height: 390 }], ['844×340', { width: 844, height: 340 }],
-  ['667×320', { width: 667, height: 320 }], ['768×1024', { width: 768, height: 1024 }], ['1024×768', { width: 1024, height: 768 }]];
 
 async function openStation(env, viewport) {
   const page = await open(env, { picked: true, viewport, local: { profile: kid(5, { name: 'Lea', settings: SETTINGS }) } });
   await page.evaluate(() => { if (!LT.areaById('deutsch5')) { const a = Object.assign({}, LT.areaById('mathe5') || LT.areaById('deutsch4'), { id: 'deutsch5', title: 'Deutsch', games: [] }); LT.areas.push(a); } });
   if (!(await page.evaluate((id) => !!LT.gym.stations[id], ID))) for (const f of JS) await page.addScriptTag({ path: path.join(ROOT, f) });
-  if (!(await page.$(`link[href="${CSS}"]`))) await page.addStyleTag({ path: path.join(ROOT, CSS) });
+  if (!(await page.$(`link[href="${CSS}"], style[data-href="${CSS}"]`))) await page.addStyleTag({ path: path.join(ROOT, CSS) });
   // Stufe festlegen (window.__lv), bei Bedarf eine Aufgabenart (window.__k) und die längste von n Aufgaben (window.__lang)
   await page.evaluate((id) => {
     LT.gym.stations[id].skills.forEach((s) => {
@@ -40,7 +39,7 @@ async function openStation(env, viewport) {
       s.gen = (lv, R, fix) => { if (!window.__k && !window.__lang) return g(window.__lv || lv, R, fix); let t = eine(window.__lv || lv, R, fix); for (let i = 1; i < (window.__lang || 1); i++) { const x = eine(window.__lv || lv, R, fix); if (x && (!t || laenge(x) > laenge(t))) t = x; } return t; };
     });
   }, ID);
-  return page;
+  return S.einbauen(page, { konstanten: { ID }, funktionen: { q, einfach, start, play, task, legen, clicks } });
 }
 async function start(page, skill, lv, k) {
   await page.evaluate(([l, kind, id]) => { window.__lv = l; window.__k = kind; LT.gym.now = null; LT.ui.gateReset(); LT.app.screen = null; LT.test.start(id); }, [lv || 0, k || null, ID]);
@@ -93,11 +92,7 @@ async function clicks(page, t, given) {
   } else if (t.type === 'cloze') await page.evaluate((g) => LT.gym.now.widget.auto(g), given); // Bedienung prüft die Suite des Rahmens
   else throw new Error('unbekannter Typ ' + t.type);
 }
-async function answer(page, t, given) {
-  try { await clicks(page, t, given); } catch (e) {
-    throw new Error(`Eingabe ${t.type} „${t.q}“ → ${JSON.stringify(given)}: ${String(e.message || e).split('\n')[0]}`);
-  }
-}
+const answer = S.antworten(clicks); // je Aufgabentyp zuerst echte Klicks, danach im Browser
 const nextTask = (page) => page.waitForFunction(() => document.querySelector('[data-test="round-end"]') || (LT.gym.now && LT.gym.now.task !== window.__prev && document.querySelector('.gy-wrap')), null, { timeout: 15000 });
 const mark = (page) => page.evaluate(() => { window.__prev = LT.gym.now && LT.gym.now.task; });
 const feedback = (page) => page.$eval('.gy-fb', (n) => n.textContent);
@@ -110,10 +105,10 @@ async function wrongTwice(page, t, label) {
   if (await page.$('.gy-fb.is-tip')) {
     const tip = await feedback(page);
     if (!/^Noch nicht\. .{5,}Tipp: .{8,}/.test(tip)) bad.push(label + ' Tipp: ' + tip);
-    await page.waitForTimeout(700);
+    await S.zweiterVersuch(page);
     const again = einfach(t) ? await page.$$eval('.gy-opt:not([disabled])', (l, a) => l.map((n) => n.dataset.v).find((v) => v !== a), t.solution) : t.wrong;
     await answer(page, t, again === undefined ? t.solution : again);
-    await page.waitForSelector('.gy-fb.is-miss, .gy-fb.is-ok');
+    if (!(await S.rueckmeldung(page, ['miss', 'ok']))) throw new Error(label + ': keine Rückmeldung auf die zweite Antwort');
   }
   if (await page.$('.gy-fb.is-miss')) {
     const fb = await feedback(page);
@@ -125,7 +120,10 @@ async function wrongTwice(page, t, label) {
 module.exports = (part) => async function d5wort(env) {
   const out = [];
   const add = (name, ok, reason) => out.push(res('Wortarten-Sortierer: ' + name, ok, reason));
-  const guard = async (n, fn) => { try { await fn(); } catch (e) { add('Abschnitt ' + n + ' abgebrochen', false, String((e && e.message) || e).split('\n').slice(0, 4).join(' ')); } };
+  const guard = async (n, fn) => { try { await fn(); } catch (e) { add('Abschnitt ' + n + ' abgebrochen', false, String((e && e.message) || e).split('\n').slice(0, 4).join(' ')); await seite.weg(); } };
+  const seite = S.eineSeite(() => openStation(env, { width: 390, height: 844 })); // eine Seite für die Abschnitte von „spielen“
+  const start = (page, ...a) => S.ruf(page, 'start', ...a), play = (page, ...a) => S.ruf(page, 'play', ...a); // im Browser; echte Klicks prüft gym.js
+  answer.neu();
 
   /* ======================= Logik ======================= */
   if (part === 'logik') await guard('Quelltext', async () => {
@@ -156,7 +154,7 @@ module.exports = (part) => async function d5wort(env) {
 
   /* ======================= Spielen ======================= */
   if (part === 'spielen') await guard('Antippen', async () => {
-    const page = await openStation(env, { width: 390, height: 844 });
+    const page = await seite.holen();
     await play(page, ID + '-arten', 7, 'satz-V');
     let t = await task(page);
     await page.waitForTimeout(500);
@@ -165,10 +163,10 @@ module.exports = (part) => async function d5wort(env) {
     await answer(page, t, t.solution.concat(t.wrong));
     await page.waitForSelector('.gy-fb.is-tip');
     const nach = await page.evaluate((w) => ({ bad: [...document.querySelectorAll('.d5-wort-token.is-bad')].map((n) => n.dataset.i), sel: [...document.querySelectorAll('.d5-wort-token.is-sel')].map((n) => n.dataset.i), fb: document.querySelector('.gy-fb').textContent, w }), t.wrong);
-    await page.waitForTimeout(700);
+    await S.zweiterVersuch(page);
     await mark(page);
     await page.click('.gy-wrap [data-act="done"]');
-    let ok = true; try { await page.waitForSelector('.gy-fb.is-ok', { timeout: 4000 }); } catch (e) { ok = false; }
+    let ok = !!(await S.rueckmeldung(page, 'ok', 4000));
     add('Satz antippen: ohne Wahl gesperrt; falsches Wort markiert und erklärt, richtige bleiben gewählt; danach richtig', vorher && JSON.stringify(nach.bad) === JSON.stringify(t.wrong) && JSON.stringify(nach.sel) === JSON.stringify(t.solution) && /ist ein/.test(nach.fb) && ok, JSON.stringify([vorher, nach, t.solution, ok]));
 
     const bad = [];
@@ -181,11 +179,10 @@ module.exports = (part) => async function d5wort(env) {
       if (JSON.stringify(r) !== JSON.stringify(t.solution)) bad.push(k + ' Lösung nicht markiert ' + r);
     }
     add('Baum, Bausteine, Wortfeld: falsch → Tipp → Lösung mit markierten Wörtern', !bad.length, bad.join(' | '));
-    await page.context().close();
   });
 
   if (part === 'spielen') await guard('Körbe und Teile', async () => {
-    const page = await openStation(env, { width: 390, height: 844 });
+    const page = await seite.holen();
     await play(page, ID + '-arten', 1, 'korb-NVA');
     let t = await task(page);
     await page.waitForTimeout(500);
@@ -197,7 +194,7 @@ module.exports = (part) => async function d5wort(env) {
     await page.click(`.d5-wort-korbkopf[data-korb="${t.solution[raus[2]]}"]`);
     await mark(page);
     await page.click('.gy-wrap [data-act="done"]');
-    let ok = true; try { await page.waitForSelector('.gy-fb.is-ok', { timeout: 4000 }); } catch (e) { ok = false; }
+    let ok = !!(await S.rueckmeldung(page, 'ok', 4000));
     add('Körbe: ein Tipp je Wort, herausnehmen und neu legen, richtig gelöst', voll[0] === 6 && !voll[1] && raus[0] === 5 && raus[1] && ok, JSON.stringify([voll, raus, ok]));
     await play(page, ID + '-arten', 1, 'korb-NVA');
     t = await task(page);
@@ -205,7 +202,7 @@ module.exports = (part) => async function d5wort(env) {
     await answer(page, t, t.wrong);
     await page.waitForSelector('.gy-fb.is-tip');
     const rest = await page.$$eval('.d5-wort-drin', (l) => l.length);
-    await page.waitForTimeout(700);
+    await S.zweiterVersuch(page);
     await answer(page, t, t.wrong);
     await page.waitForSelector('.gy-fb.is-miss');
     const sol = await page.evaluate((a) => [...document.querySelectorAll('.d5-wort-drin.is-right')].every((n) => n.closest('.d5-wort-korb').querySelector('.d5-wort-korbkopf').dataset.korb === a[n.dataset.drin]) && document.querySelectorAll('.d5-wort-drin.is-right').length, t.solution);
@@ -215,8 +212,8 @@ module.exports = (part) => async function d5wort(env) {
     t = await task(page);
     await page.waitForTimeout(500);
     await answer(page, t, t.solution);
-    let vor = await page.$eval('.d5-wort-vorschau', (n) => n.textContent);
-    try { await page.waitForSelector('.gy-fb.is-ok', { timeout: 4000 }); ok = true; } catch (e) { ok = false; }
+    ok = !!(await S.rueckmeldung(page, 'ok', 4000));
+    let vor = (await S.damals(page, '.d5-wort-vorschau')).join();
     add('Formen bauen: die Vorschau zeigt den ganzen Satz, richtig gelöst', ok && vor.includes(t.solution.join(' ')), JSON.stringify([vor, t.solution, ok]));
     await play(page, ID + '-formen', 7, 'bauen-praep');
     t = await task(page);
@@ -224,11 +221,10 @@ module.exports = (part) => async function d5wort(env) {
     const w = await wrongTwice(page, t, 'Teile');
     vor = await page.$eval('.d5-wort-vorschau', (n) => n.textContent);
     add('Formen bauen falsch: Tipp, dann Lösung im Satz', !w.length && vor.includes(t.solution.join(' ')), JSON.stringify([w, vor]));
-    await page.context().close();
   });
 
   if (part === 'spielen') await guard('Runden', async () => {
-    const page = await openStation(env, { width: 390, height: 844 });
+    const page = await seite.holen();
     const types = new Set(), bad = [];
     for (const name of NAMES) {
       await page.evaluate(() => { window.__k = null; });
@@ -238,7 +234,6 @@ module.exports = (part) => async function d5wort(env) {
         types.add(t.type);
         await mark(page);
         await page.evaluate((l) => { window.__lv = l; }, Math.min(8, i + 1));
-        await page.waitForTimeout(450);
         await answer(page, t, t.solution);
         try { await nextTask(page); } catch (e) { bad.push(`${name} „${t.q}“ → ${JSON.stringify(t.solution)}: ${await feedback(page)}`); break; }
       }
@@ -254,7 +249,7 @@ module.exports = (part) => async function d5wort(env) {
         skills.forEach((s, i) => { LT.k4.skills()[s] = { lv: 1 + ((round + i) % 8), n: 9, ok: 9, streak: 0, t: 0 }; });
         LT.ui.gateReset(); LT.app.screen = null; LT.test.start(id);
         const t0 = Date.now();
-        while (Date.now() - t0 < 30000 && !LT.test.state().ended) {
+        while (Date.now() - t0 < 30000 * (window.__tempo || 1) && !LT.test.state().ended) {
           const st = LT.test.state();
           const n = st.hasMark && document.querySelector('[data-test-correct]');
           if (n) n.click(); else if (st.hasSolver) LT.test.solve();
@@ -265,108 +260,38 @@ module.exports = (part) => async function d5wort(env) {
       return list;
     }, [ID, SKILLS]);
     add('Testmodus wie bei den anderen Spielen: sechs Runden laufen mit Markierung und Löser bis zum Ende', auto.every(Boolean), JSON.stringify(auto));
-    await page.context().close();
   });
 
   /* ======================= Layout in sieben Größen ======================= */
-  const LIB = `
-    const W = innerWidth, H = innerHeight, wait = (ms) => new Promise((r) => setTimeout(r, ms));
-    const R = (n) => n.getBoundingClientRect();
-    const bad = [];
-    const chk = (c, m) => { if (!c) bad.push(m); };
-    const $ = (sel) => document.querySelector(sel);
-    const $$ = (sel) => [...document.querySelectorAll(sel)];
-    const box = (n) => { const r = R(n); return [r.left, r.top, r.right, r.bottom].map(Math.round).join(','); };
-    const inV = (r) => r.left >= -1 && r.top >= -1 && r.right <= W + 1 && r.bottom <= H + 1;
-    const floHit = (n) => { const m = LT.ui.mascot && LT.ui.mascot(); if (!m || !n) return false; const mr = R(m), fr = { left: mr.left + mr.width * 0.08, right: mr.right - mr.width * 0.12, top: mr.top + mr.height * 0.04, bottom: mr.bottom }, r = R(n); return Math.min(r.right, fr.right) - Math.max(r.left, fr.left) > 2 && Math.min(r.bottom, fr.bottom, H) - Math.max(r.top, fr.top) > 2; };
-    const stage = () => $('.stage');
-    const reachable = (n, label) => {
-      const s = R(n);
-      chk(s.width >= 43.5 && s.height >= 43.5, label + ' zu klein ' + Math.round(s.width) + 'x' + Math.round(s.height));
-      const st = stage(); let okPos = false, last = '';
-      const sb = R(st);
-      for (const y of [0, st.scrollHeight, -1]) {
-        if (y < 0) { st.scrollTop = 0; const r0 = R(n); st.scrollTop = Math.max(0, Math.round(r0.top + r0.height / 2 - (sb.top + sb.height / 2))); } else st.scrollTop = y;
-        const r = R(n); if (inV(r) && r.top >= sb.top - 1 && r.bottom <= sb.bottom + 1 && !floHit(n)) { okPos = true; break; } last = (inV(r) ? 'unter Flo oder aus der Bühne ' : 'nicht im Bild ') + box(n);
-      }
-      st.scrollTop = 0;
-      chk(okPos, label + ' ' + last);
-    };
-    const check = async (label) => {
-      for (let i = 0; i < 40 && $('.k4-settling'); i++) await wait(50);
-      // Einblenden des Bildschirms abwarten (base.css screen-in, 12 px Versatz): sonst wird mitten in der Bewegung gemessen
-      await Promise.all(document.getAnimations().filter((a) => a.animationName === 'screen-in').map((a) => a.finished.catch(() => {})));
-      await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
-      stage().scrollTop = 0; await wait(40);
-      const sb = R(stage());
-      const top = $('.gy-q') || $('.gy-card-title') || $('.k4-pick-title');
-      chk(top && R(top).left >= -1 && R(top).right <= W + 1 && R(top).top >= sb.top - 1, label + ': Überschrift/Frage abgeschnitten ' + (top && box(top)) + ' Bühne ' + Math.round(sb.top));
-      if (stage().scrollHeight > stage().clientHeight + 1) chk(/auto|scroll/.test(getComputedStyle(stage()).overflowY), label + ' ragt über die Bühne, ohne zu scrollen');
-      chk(document.documentElement.scrollWidth <= W + 1 && document.body.scrollWidth <= W + 1 && stage().scrollWidth <= stage().clientWidth + 1, label + ' scrollt seitlich');
-      $$('.stage button, .stage input, .stage [data-hit]').forEach((n) => { if (R(n).width > 0 && getComputedStyle(n).visibility !== 'hidden') reachable(n, label + ' ' + (n.getAttribute('class') || n.getAttribute('data-hit') || n.tagName)); });
-      $$('.gy-opt, .gy-row, .gy-key, .gy-chipbtn, .gy-field, .gy-card, .gy-fb, .k4-chip, .gy-q, .k4-skill, .gy-gap, .gy-cloze, .d5-wort-token, .d5-wort-tokens, .d5-wort-gruppe, .d5-wort-korb, .d5-wort-korbkopf, .d5-wort-drin, .d5-wort-satz, .d5-wort-teil, .d5-wort-stamm, .d5-wort-stammwort').forEach((n) => { chk(n.scrollWidth <= n.clientWidth + 1, label + ' ' + n.className + ' Inhalt ragt heraus ' + n.scrollWidth + '>' + n.clientWidth); });
-      stage().scrollTop = 0;
-    };
-  `;
-  const vi = /^layout(\d)$/.test(part) ? Number(part.slice(6)) : -1;
-  if (vi >= 0) await guard('Layout ' + VIEWS[vi][0], async () => {
-    const [vname, vp] = VIEWS[vi];
-    const page = await openStation(env, vp);
-    const bad = [];
-    const run = async (label) => { (await page.evaluate(`(async () => { ${LIB}\n await check(${JSON.stringify(label)}); return bad; })()`)).forEach((m) => bad.push(m)); };
-    const fbSeen = async (label) => {
-      await page.waitForTimeout(100);
-      const fb = await page.evaluate(() => { const f = document.querySelector('.gy-fb').getBoundingClientRect(), s = document.querySelector('.stage').getBoundingClientRect(); return f.top >= s.top - 2 && (f.bottom <= s.bottom + 2 || f.top <= s.top + 24 || f.height > s.height - 24) ? '' : [f.top, f.bottom, s.top, s.bottom].map(Math.round).join(','); });
-      if (fb) bad.push(label + ': Rückmeldung nach dem Fehler nicht im Bild ' + fb);
-    };
-    await start(page, null, 0);
-    await page.evaluate(() => { window.__lv = 0; LT.ui.gateReset(); LT.app.screen = null; LT.test.start('d5-wort'); });
-    await page.waitForSelector('.gy-pick');
-    await run('Auswahl');
+  if (part === 'layout') await guard('Layout', async () => {
+    const page = await openStation(env, S.VIEWS[0][1]);
     // je Fertigkeit und Stufe jede Art der Darstellung einmal, dabei unter 25 Aufgaben die mit dem längsten Inhalt; der Fehlerweg je Fertigkeit und Typ
-    const done = new Set();
-    for (const name of NAMES) {
-      for (let lv = 1; lv <= 8; lv++) {
-        const arten = await page.evaluate(([id, l]) => { window.__lv = 0; window.__k = null; window.__lang = 0; const s = {}; for (let i = 1; i < 90; i++) { const t = LT.gym.build('d5-wort', id, l, i * 613); if (t) s[t.type + (t.art || '') + t.k.split('-')[0]] = t.k; } return Object.values(s); }, [`${ID}-${name}`, lv]);
-        for (const k of arten) {
-          const label = `${name}${lv}/${k}`;
-          try {
-            await page.evaluate(() => { window.__lang = 25; });
-            await start(page, `${ID}-${name}`, lv, k);
-            await page.waitForSelector('.gy-card');
-            if (lv === 1) await run(label + ' Karte');
-            await page.click('.gy-card [data-act="start"]');
-            await page.waitForSelector('.gy-wrap');
-            await page.waitForTimeout(80);
-            const t = await task(page);
-            await run(label);
-            if (/koerbe/.test(t.type)) { // alles in einen Korb: der höchste Fall
-              await legen(page, Object.fromEntries(t.worte.map((v) => [v, t.koerbe[0]])));
-              await run(label + ' voller Korb');
-            }
-            const key = `${name} ${t.type}`;
-            if (done.has(key) && !(lv === 8 && /^d5-wort/.test(t.type))) continue;
-            done.add(key);
-            await answer(page, t, t.wrong);
-            await page.waitForSelector('.gy-fb.is-tip, .gy-fb.is-miss');
-            await fbSeen(label);
-            await run(`${label} nach Fehler`);
-            if (await page.$('.gy-fb.is-tip')) {
-              await page.waitForTimeout(700);
-              const again = einfach(t) ? await page.$$eval('.gy-opt:not([disabled])', (l, a) => l.map((n) => n.dataset.v).find((v) => v !== a), t.solution) : t.wrong;
-              await answer(page, t, again);
-              await page.waitForSelector('.gy-fb.is-miss');
-              await fbSeen(label + ' Lösung');
-              await run(`${label} Lösung`);
-            }
-          } catch (e) { bad.push(label + ' abgebrochen: ' + String(e.message || e).split('\n').slice(0, 3).join(' ')); }
-        }
+    const stellen = await page.evaluate(([id, names]) => {
+      Object.assign(window, { __lv: 0, __k: null, __lang: 0 });
+      const out = [];
+      for (const name of names) for (let lv = 1; lv <= 8; lv++) {
+        const s = {};
+        for (let i = 1; i < 90; i++) { const t = LT.gym.build(id, `${id}-${name}`, lv, i * 613); if (t) s[t.type + (t.art || '') + t.k.split('-')[0]] = t.k; }
+        Object.values(s).forEach((k) => out.push({ label: `${name}${lv}/${k}`, name, lv, start: [`${id}-${name}`, lv, k], karte: lv === 1, setze: { __lang: 25 } }));
       }
-    }
-    add(`Layout ${vname}: Auswahl, Karte, alle Fertigkeiten und Stufen (vor und nach dem Fehler, mit Lösung): alles erreichbar, Ziele ≥ 44 px, kein seitliches Scrollen, nichts unter Flo`,
-      !bad.length, bad.length + ' Funde: ' + Array.from(new Set(bad)).slice(0, 8).join(' | '));
-    if (bad.length && process.env.GYM_DEBUG) console.log(Array.from(new Set(bad)).join('\n'));
-    if (env.shots) await page.screenshot({ path: path.join(env.shots, `d5-wort-${vi}.png`) });
+      return out;
+    }, [ID, NAMES]);
+    const done = new Set();
+    await S.layout(page, {
+      id: ID, stellen,
+      mass: {
+        css: CSS, malen: !!env.shots,
+        knoepfe: '.stage button, .stage input, .stage [data-hit]',
+        ueberlauf: '.gy-opt, .gy-row, .gy-key, .gy-chipbtn, .gy-field, .gy-card, .gy-fb, .k4-chip, .gy-q, .k4-skill, .gy-gap, .gy-cloze, .d5-wort-token, .d5-wort-tokens, .d5-wort-gruppe, .d5-wort-korb, .d5-wort-korbkopf, .d5-wort-drin, .d5-wort-satz, .d5-wort-teil, .d5-wort-stamm, .d5-wort-stammwort',
+      },
+      zusatz: async (t, s, M) => {
+        if (!/koerbe/.test(t.type)) return; // alles in einen Korb: der höchste Fall
+        await S.ruf(page, 'legen', Object.fromEntries(t.worte.map((v) => [v, t.koerbe[0]])));
+        await M.run(s.label + ' voller Korb');
+      },
+      fehler: (t, s) => { const key = `${s.name} ${t.type}`; if (done.has(key) && !(s.lv === 8 && /^d5-wort/.test(t.type))) return false; done.add(key); return true; },
+    }, (groesse, ok, grund) => add(`Layout ${groesse}: Auswahl, Karte, alle Fertigkeiten und Stufen (vor und nach dem Fehler, mit Lösung): alles erreichbar, Ziele ≥ 44 px, kein seitliches Scrollen, nichts unter Flo`, ok, grund));
+    if (env.shots) await page.screenshot({ path: path.join(env.shots, 'd5-wort.png') });
     await page.context().close();
   });
 

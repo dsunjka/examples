@@ -6,12 +6,14 @@
               zusammenführbar), Themenwahl, Stufen (Start, Obergrenze), Meldung an die Lesefertigkeiten, das Lese-Labor übernimmt nur einen Text
    - spielen0, spielen1: jede Stufe einmal ganz durch (Reihenfolge Lesen/Fragen, Zahl der Fragen, keine Frage beim Lesen, Rundenende)
    - ablauf:  Nachschauen, Fehlerführung, Zwischenstand und „Weitermachen?“, nichts Neues mehr da, Texte aus dem Lese-Labor zählen mit
-   - welt:    2D-Karte und 3D-Kompass (Grundfläche frei)
-   - layout0 … layout6: sieben Größen, alle Bildschirme und Frageformen
+   - welt, welt3d (Job k4-welt, für alle Stationen zusammen): 2D-Karte und 3D-Kompass (Grundfläche frei)
+   - layout:  einmal gespielt, an jeder Stelle sieben Größen gemessen (tests/lib/groessen.js), alle Bildschirme und Frageformen
    ========================================================================== */
 const fs = require('fs');
 const path = require('path');
 const { res, kid, open } = require('./profiles-lib');
+const H = require('../lib/station-hilfe');
+const groessen = require('../lib/groessen');
 const lint = require('../lint-expedition');
 const regeln = require('../lib/expedition-regeln');
 
@@ -24,7 +26,7 @@ const DATEIEN = ['css/k4-expedition.css', 'js/games/klasse4/lese-expedition-date
 
 const starte = (page, level) => page.evaluate(([g, lv]) => { LT.ui.gateReset(); LT.app.screen = null; LT.app.startGame(g, lv ? { from: 'area', level: lv } : { from: 'area' }); }, [GAME, level]);
 /** Was ist zu sehen? */
-const lage = (page) => page.evaluate(() => {
+const LAGE = () => {
   const $ = (s) => document.querySelector(s), f = $('.lx-frage');
   return {
     ende: LT.test.state().ended, solver: LT.test.state().hasSolver, themen: document.querySelectorAll('.lx-karte[data-thema]').length, plan: document.querySelectorAll('.lx-karte[data-plan]').length,
@@ -33,18 +35,23 @@ const lage = (page) => page.evaluate(() => {
     stoert: $('.lx-lesen') ? document.querySelectorAll('.ls-q, .ls-opt, .ls-step, .lx-schau, .ls-go').length : 0,
     runde: LT.engine.current && LT.engine.current.data ? JSON.parse(JSON.stringify(LT.engine.current.data)) : null,
   };
-});
+};
+const lage = (page) => page.evaluate(LAGE);
 const loese = async (page) => { await page.evaluate(() => LT.test.solve()); await page.waitForTimeout(60); };
-/** Weiterspielen, bis fn(lage) zutrifft */
-async function bis(page, fn, max = 400) {
-  for (let i = 0; i < max; i++) {
-    const l = await lage(page);
-    if (fn(l)) return l;
-    if (l.ende) return null;
-    if (l.solver) await loese(page); else await page.waitForTimeout(60);
+/** Weiterspielen (im Browser, ohne Umweg je Schritt), bis fn(lage) zutrifft; fn darf nur l benutzen. Mit alle: die Lage vor jedem Schritt als Liste */
+const spiele = (page, fn, max, alle) => page.evaluate(`(async () => {
+  const lage = ${LAGE}, fn = ${fn}, liste = [];
+  for (let i = 0; i < ${max}; i++) {
+    const l = lage();
+    if (${!!alle}) liste.push(l);
+    if (fn(l)) return ${alle ? 'liste' : 'l'};
+    if (l.ende) return ${alle ? 'liste' : 'null'};
+    if (l.solver) LT.test.solve();
+    await new Promise((r) => setTimeout(r, 60));
   }
-  return null;
-}
+  return ${alle ? 'liste' : 'null'};
+})()`);
+const bis = (page, fn, max = 400) => spiele(page, fn, max, false);
 
 module.exports = (part) => async function expedition(env) {
   const out = [];
@@ -52,6 +59,9 @@ module.exports = (part) => async function expedition(env) {
   const add = (name, ok, reason) => out.push(res('Lese-Expedition: ' + name, ok, typeof reason === 'string' ? reason : JSON.stringify(reason)));
   const guard = async (n, fn) => { try { await fn(); } catch (e) { add('Abschnitt ' + n + ' abgebrochen', false, String((e && e.message) || e).split('\n').slice(0, 3).join(' | ')); } };
   const beobachte = (page) => { const errs = []; page.on('pageerror', (e) => errs.push(e.message)); page.on('console', (m) => { if (m.type() === 'error') errs.push(m.text()); }); return errs; };
+
+  /** Eine Seite für alle Abschnitte, jeweils mit frischem Kind */
+  const seite = H.eineSeite((viewport) => open(env, { picked: true, local: { profile: k4kid() }, query: '&unlock=real', viewport }));
 
   /* ======================= Inhalte ======================= */
   if (only('logik')) await guard('Inhalte', async () => {
@@ -176,15 +186,14 @@ module.exports = (part) => async function expedition(env) {
 
   /* ======================= jede Stufe einmal ganz ======================= */
   for (const teil of [0, 1]) if (only('spielen' + teil)) for (let lv = 1 + teil * 4; lv <= 4 + teil * 4; lv++) await guard('Stufe ' + lv, async () => {
-    const page = await open(env, { picked: true, local: { profile: k4kid() }, query: '&unlock=real', viewport: { width: 390, height: 664 } });
+    const page = await seite({ width: 390, height: 664 });
     const errs = beobachte(page);
     await starte(page, lv);
     await page.waitForSelector('.lx-karte');
     const s = await page.evaluate((l) => LT.k4.expedition.STUFEN[l], lv);
     const spur = [], bad = [];
     let fragen = 0, links = 0, letzte = '', runde = null, hatThemen = 0, hatPlan = 0;
-    for (let i = 0; i < 500; i++) {
-      const l = await lage(page);
+    for (const l of await spiele(page, () => false, 500, true)) {
       if (l.ende) break;
       if (l.runde && l.runde.e) runde = l.runde;
       if (l.themen) hatThemen = l.themen;
@@ -197,7 +206,6 @@ module.exports = (part) => async function expedition(env) {
         spur.push(z[0]);
         if (l.frage) { fragen++; if (l.zwei) links++; if (l.offen && l.art !== 'satz') bad.push('Text ist schon offen: ' + l.q); }
       }
-      if (l.solver) await loese(page); else await page.waitForTimeout(50);
     }
     const muster = spur.join('');
     const soll = s.danach ? new RegExp(`^L{${s.n}}F+RK$`) : new RegExp(`^(LF+){${s.n}}RK$`);
@@ -206,12 +214,11 @@ module.exports = (part) => async function expedition(env) {
       hatThemen === 3 && hatPlan === 3 && soll.test(muster) && fragen === s.fragen + s.links && links === s.links && bad.length === 0 && errs.length === 0 && o.ende && !o.rekord && o.g.rounds === 1 && o.stand === null
         && o.f && o.f.e === 1 && o.f.gf === fragen && o.f.gs === fragen && o.f.me >= s.w[0] && runde && runde.e.ids.every((id) => o.gelesen.includes(id)) && o.gelesen.length === s.n,
       { muster, fragen, links, bad: bad.slice(0, 3), errs, o, hatThemen, hatPlan });
-    await page.context().close();
   });
 
   /* ======================= Bedienung ======================= */
   if (only('ablauf')) await guard('Nachschauen und Fehler', async () => {
-    const page = await open(env, { picked: true, local: { profile: k4kid() }, query: '&unlock=real', viewport: { width: 390, height: 664 } });
+    const page = await seite({ width: 390, height: 664 });
     const errs = beobachte(page);
     await starte(page, 3);
     const l0 = await bis(page, (l) => l.frage && l.art === 'pick' && !l.weiter);
@@ -259,11 +266,10 @@ module.exports = (part) => async function expedition(env) {
     const k = await page.evaluate(() => ({ t: document.querySelector('.lx-abschluss').textContent, texte: document.querySelectorAll('.lx-ab-texte li').length, R: LT.engine.current.data }));
     add('Abschlusskarte: Texte, Zahl der gleich richtigen Fragen, Plan mit Rückblick', k.texte === 3 && k.t.includes(`${k.R.ok} von ${k.R.n}`) && k.R.n === 14 && k.R.ok === 12 && /anderen Plan/.test(k.t) && k.R.hilft === 'nein', k);
     add('Keine Fehler in der Konsole (Bedienung)', errs.length === 0, errs.join(' | '));
-    await page.context().close();
   });
 
   if (only('ablauf')) await guard('Zwischenstand', async () => {
-    const page = await open(env, { picked: true, local: { profile: k4kid() }, query: '&unlock=real', viewport: { width: 390, height: 664 } });
+    const page = await seite({ width: 390, height: 664 });
     const errs = beobachte(page);
     for (const [lv, wo, name, satz] of [[2, (l) => l.lesen && /^Text 2/.test(l.kopf), 'mitten im zweiten Text', 'Einer von 3 Texten ist fertig.'], [5, (l) => l.lesen && /^Text 3/.test(l.kopf), 'Stufe 5: im dritten von vier Texten', '2 von 4 Texten hast du schon gelesen.'], [2, (l) => l.frage && /Frage 3/.test(l.nr) && !l.weiter, 'nach zwei Fragen', 'Den ersten Text hast du gelesen und schon 2 Fragen beantwortet.']]) {
       await starte(page, lv);
@@ -288,25 +294,22 @@ module.exports = (part) => async function expedition(env) {
       await page.evaluate(() => { const b = document.querySelector('.round-end'); if (b) b.remove(); LT.engine.stop && LT.engine.stop(); });
     }
     add('Keine Fehler in der Konsole (Zwischenstand)', errs.length === 0, errs.join(' | '));
-    await page.context().close();
   });
 
   if (only('ablauf')) await guard('Nichts Neues', async () => {
-    const page = await open(env, { picked: true, local: { profile: k4kid() }, query: '&unlock=real', viewport: { width: 390, height: 664 } });
+    const page = await seite({ width: 390, height: 664 });
     await page.evaluate(() => { const G = LT.k4.lese; G.TEXTS.concat(G.EXP).forEach((t) => LT.k4.expedition.merkeGelesen(t.id)); });
     await starte(page, 2);
     await page.waitForSelector('.lx-karte');
     const h = await page.evaluate(() => [document.querySelector('.lx-hinweis') && document.querySelector('.lx-hinweis').textContent, document.querySelectorAll('.lx-karte').length]);
     add('Alles schon gelesen: die Expedition sagt es und bietet Bekanntes zum Wiederlesen', /schon gelesen/.test(h[0] || '') && h[1] === 3, h);
     // das Lese-Labor meldet seine Texte ebenfalls als gelesen
-    const p2 = await open(env, { picked: true, local: { profile: k4kid() }, query: '&unlock=real' });
+    const p2 = await seite({ width: 1180, height: 820 });
     await p2.evaluate(() => { LT.ui.gateReset(); LT.app.screen = null; LT.app.startGame('lese-labor', { from: 'area' }); });
     await p2.waitForSelector('.k4-mix');
-    for (let i = 0; i < 40; i++) { if (await p2.evaluate(() => Object.keys(((LT.progress.profile.k4 || {}).lx || {}).r || {}).length)) break; await p2.evaluate(() => { if (LT.test.state().hasSolver) LT.test.solve(); }); await p2.waitForTimeout(100); }
+    await p2.evaluate(async () => { for (let i = 0; i < 60 && !Object.keys(((LT.progress.profile.k4 || {}).lx || {}).r || {}).length; i++) { if (LT.test.state().hasSolver) LT.test.solve(); await new Promise((r) => setTimeout(r, 100)); } });
     const n = await p2.evaluate(() => Object.keys(((LT.progress.profile.k4 || {}).lx || {}).r || {}).length);
     add('Im Lese-Labor gelesene Texte gelten auch hier als gelesen', n >= 1, n);
-    await p2.context().close();
-    await page.context().close();
   });
 
   /* ======================= Insel 2D und 3D ======================= */
@@ -321,16 +324,9 @@ module.exports = (part) => async function expedition(env) {
     add('2D-Insel: die Karte „Lese-Expedition“ startet die Themenwahl', o[0] === GAME && o[1] === 3 && !errs.length, [o, errs]);
     await page.context().close();
   });
-  if (only('welt')) await guard('Insel 3D', async () => {
-    const page = await open(env, { picked: true, local: { profile: k4kid() }, query: '&unlock=real&3d=1', viewport: { width: 1024, height: 768 } });
-    const errs = beobachte(page), SLOW = { timeout: 90000 };
-    await page.waitForFunction(() => window.LT && LT.w3d, null, SLOW);
-    const an = await page.evaluate(() => LT.w3d.start());
-    await page.waitForFunction(() => LT.w3d.stats.frames >= 2, null, SLOW).catch(() => {});
-    await page.evaluate(() => { LT.app.screen = null; LT.app.showArea('deutsch4'); });
-    await page.waitForSelector('.game-card');
-    const f0 = await page.evaluate(() => LT.w3d.stats.frames);
-    await page.waitForFunction((f) => LT.w3d.stats.frames > f + 1, f0, SLOW).catch(() => {});
+  if (only('welt3d')) await guard('Insel 3D', async () => {
+    const SLOW = { timeout: 90000 };
+    const { page, errs, started: an } = await H.insel3d(env, () => open(env, { picked: true, local: { profile: k4kid() }, query: '&unlock=real&3d=1', viewport: { width: 1024, height: 768 } }), 'deutsch4');
     const V = await page.evaluate(() => {
       const isl = LT.w3d.islands.deutsch4, root = isl && (isl.group || isl), THREE = LT.w3d.THREE || window.THREE;
       root.updateMatrixWorld(true);
@@ -349,7 +345,6 @@ module.exports = (part) => async function expedition(env) {
     const St = await page.evaluate((g) => { const S = LT.w3d.reise.szene(); if (!S) return null; const o = S.stationen.find((x) => x.info.game === g); return { da: !!o, zeichen: S.zeichen.includes('🧭'), schild: !!document.querySelector(`.insel3d-schild[data-game="${g}"]`) }; }, GAME);
     add('3D-Weg der Insel: eigene Station mit Kompass (kein Ersatzbild) und Schild', !!St && St.da && St.zeichen && St.schild, St);
     add('3D-Insel: genau ein Kompass, klein, auf freiem Platz (kein Eckpunkt eines anderen Wahrzeichens darüber), Leselampe bleibt, keine Fehler', an === true && !V.err && V.n === 1 && V.w < 1.2 && V.h < 1.6 && !V.treffer.length && V.lampe === 1 && !errs.length, [an, V, errs]);
-    await page.context().close();
   });
 
   /* ======================= Layout ======================= */
@@ -374,11 +369,11 @@ module.exports = (part) => async function expedition(env) {
     st.scrollTop = alt; document.querySelectorAll('.ls-side').forEach((s) => { s.scrollTop = 0; });
     return bad.map((b) => label + ': ' + b);
   };
-  for (let vi = 0; vi < VIEWS.length; vi++) if (only('layout' + vi)) await guard('Layout ' + VIEWS[vi].join('×'), async () => {
-    const [width, height] = VIEWS[vi];
-    const page = await open(env, { picked: true, local: { profile: k4kid() }, query: '&unlock=real', viewport: { width, height } });
-    const errs = beobachte(page), bad = [], gesehen = {};
-    const pr = async (label) => { gesehen[label] = 1; await page.waitForTimeout(60); (await page.evaluate(PRUEFE, label)).forEach((b) => bad.push(b)); };
+  if (only('layout')) await guard('Layout', async () => {
+    const views = VIEWS.map(([width, height]) => [width + '×' + height, { width, height }]);
+    const page = await seite(views[0][1]);
+    const errs = beobachte(page), G = groessen(page, views), gesehen = {};
+    const pr = async (label) => { gesehen[label] = 1; await page.waitForTimeout(60); await G.jede(label, `(${PRUEFE})(LABEL)`); };
     // längster Text der Verbindungsfragen, damit auch der ungünstigste Fall geprüft ist
     await page.evaluate(() => { const X = LT.k4.expedition, alt = X.linksVon; X.linksVon = (ids) => alt(ids).sort((a, b) => b.f.length - a.f.length); });
     for (const lv of [3, 8]) {
@@ -404,15 +399,15 @@ module.exports = (part) => async function expedition(env) {
             if (!(await lage(page)).weiter) { await pr(name + ' nach Fehler'); await falsch(l.art); await page.waitForTimeout(80); }
             await pr(name + ' Lösung');
           }
+          await G.naechste(); // der nächste Bildschirm wird in einer anderen Größe aufgebaut
         }
         if (l.solver) await loese(page); else await page.waitForTimeout(50);
       }
       await page.evaluate(() => { const b = document.querySelector('.round-end'); if (b) b.remove(); });
     }
     const arten = ['Themen', 'Plan', 'Lesen', 'pick', 'Verbindung', 'Rückblick', 'Karte'].filter((a) => !gesehen[a + ' (Stufe 3)'] || !gesehen[a + ' (Stufe 8)']);
-    add(`Layout ${width}×${height}: ${Object.keys(gesehen).length} Bildschirme (Wahl, Lesen, Fragen zu/offen/nach Fehler/Lösung, Rückblick, Karte): alles erreichbar, Ziele ≥ 44 px, nichts seitlich, Flo nicht im Weg, keine Dauer-Bewegung`,
-      bad.length === 0 && arten.length === 0 && errs.length === 0, bad.slice(0, 5).join(' | ') + ' fehlt: ' + arten + ' ' + errs.join(' | '));
-    await page.context().close();
+    G.ergebnis((vname, bad) => add(`Layout ${vname}: ${Object.keys(gesehen).length} Bildschirme (Wahl, Lesen, Fragen zu/offen/nach Fehler/Lösung, Rückblick, Karte): alles erreichbar, Ziele ≥ 44 px, nichts seitlich, Flo nicht im Weg, keine Dauer-Bewegung`,
+      bad.length === 0 && arten.length === 0 && errs.length === 0, bad.slice(0, 5).join(' | ') + ' fehlt: ' + arten + ' ' + errs.join(' | ')));
   });
 
   return out;

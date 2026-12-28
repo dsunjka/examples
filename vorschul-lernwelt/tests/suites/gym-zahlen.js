@@ -1,6 +1,6 @@
 /* ==========================================================================
    Station M5.1 „Zahlen und Zahlenstrahl“ (js/games/gym/zahlen*.js, css/gym-zahlen.css). Gehört zur Suite „gym“:
-   node tests/smoke.js --suite=gym --job=gym-zahlen-logik,gym-zahlen-spielen,gym-zahlen-layout0 …
+   node tests/smoke.js --suite=gym --job=gym-zahlen-logik,gym-zahlen-spielen,gym-zahlen-layout
    - logik: Quelltext, Eigenschaftstests mit unabhängigem Löser (tests/lib/gym-zahlen-props.js) und Prüfung des Rahmens
    - spielen (390×844): jede Aufgabenart durch echtes Antippen richtig; Strahl, Lupe, Ziehen, Tasten, Tafel und Einteilung mit Fehlern
    - layout: sieben Größen, jede Aufgabenart vor und nach dem Fehler
@@ -9,13 +9,11 @@
    ========================================================================== */
 const fs = require('fs');
 const path = require('path');
-const groessen = require('../lib/groessen');
+const S = require('../lib/gym-spiel');
 const { res, kid, open } = require('./profiles-lib');
 
 const ROOT = path.resolve(__dirname, '..', '..');
 const SETTINGS_K4 = { stage: 'klasse4', speechMode: 'tap', showText: true, dailyLimit: 45, breakMinutes: 30, demoFirst: false, wordIntro: false, previewTap: false };
-const VIEWS = [['375×667', { width: 375, height: 667 }], ['390×844', { width: 390, height: 844 }], ['844×390', { width: 844, height: 390 }], ['844×340', { width: 844, height: 340 }],
-  ['667×320', { width: 667, height: 320 }], ['768×1024', { width: 768, height: 1024 }], ['1024×768', { width: 1024, height: 768 }]];
 const FILES = ['js/games/gym/zahlen-strahl.js', 'js/games/gym/zahlen.js'];
 const CSS = 'css/gym-zahlen.css';
 const ID = 'm5-zahlen';
@@ -32,7 +30,7 @@ async function openStation(env, viewport) {
     // window.__f = { lv, seed } legt die nächste Aufgabe fest
     LT.gym.stations[id].skills.forEach((s) => { const g = s.gen; s.gen = (lv, R, fix) => (window.__f ? g(window.__f.lv, LT.gym.rng(window.__f.seed), fix) : g(lv, R, fix)); });
   }, ID);
-  return page;
+  return S.einbauen(page, { konstanten: { ID }, funktionen: { force, start, toTask, task, spot, shown, tapLine, setOnLine, typeNumber, clicks } });
 }
 /** Je (Fertigkeit, Stufe, Art) die Aufgabe mit dem längsten Inhalt aus den ersten n Startwerten */
 const kinds = (page, n) => page.evaluate(([id, count]) => {
@@ -161,62 +159,15 @@ async function clicks(page, t, given) {
     await done();
   } else throw new Error('unbekannter Typ ' + t.type);
 }
-async function answer(page, t, given) {
-  try { await clicks(page, t, given); } catch (e) { throw new Error(`${t.k} ${t.type} „${t.q}“ → ${JSON.stringify(given)}: ${String(e.message || e).split('\n')[0]}`); }
-}
 const nextTask = (page) => page.waitForFunction(() => document.querySelector('[data-test="round-end"]') || (LT.gym.now && LT.gym.now.task !== window.__prev && document.querySelector('.gy-wrap')), null, { timeout: 15000 });
 const mark = (page) => page.evaluate(() => { window.__prev = LT.gym.now && LT.gym.now.task; });
-
-/* ---------------- Prüfungen im Browser für das Layout ---------------- */
-const LIB = `
-  const W = innerWidth, H = innerHeight, wait = (ms) => new Promise((r) => setTimeout(r, ms));
-  const R = (n) => n.getBoundingClientRect();
-  const bad = [];
-  const chk = (c, m) => { if (!c) bad.push(m); };
-  const $ = (sel) => document.querySelector(sel);
-  const $$ = (sel) => [...document.querySelectorAll(sel)];
-  const box = (n) => { const r = R(n); return [r.left, r.top, r.right, r.bottom].map(Math.round).join(','); };
-  const inV = (r) => r.left >= -1 && r.top >= -1 && r.right <= W + 1 && r.bottom <= H + 1;
-  const floHit = (n) => { const m = LT.ui.mascot && LT.ui.mascot(); if (!m || !n) return false; const mr = R(m), fr = { left: mr.left + mr.width * 0.08, right: mr.right - mr.width * 0.12, top: mr.top + mr.height * 0.04, bottom: mr.bottom }, r = R(n); return Math.min(r.right, fr.right) - Math.max(r.left, fr.left) > 2 && Math.min(r.bottom, fr.bottom, H) - Math.max(r.top, fr.top) > 2; };
-  const stage = () => $('.stage');
-  const reachable = (n, label) => {
-    const s = R(n);
-    chk(s.width >= 43.5 && s.height >= 43.5, label + ' zu klein ' + Math.round(s.width) + 'x' + Math.round(s.height));
-    const st = stage(); let okPos = false, last = '';
-    const sb = R(st);
-    for (const y of [0, st.scrollHeight, -1]) {
-      if (y < 0) { st.scrollTop = 0; const r0 = R(n); st.scrollTop = Math.max(0, Math.round(r0.top + r0.height / 2 - (sb.top + sb.height / 2))); } else st.scrollTop = y;
-      const r = R(n); if (inV(r) && r.top >= sb.top - 1 && r.bottom <= sb.bottom + 1 && !floHit(n)) { okPos = true; break; } last = (inV(r) ? 'unter Flo oder aus der Bühne ' : 'nicht im Bild ') + box(n);
-    }
-    st.scrollTop = 0;
-    chk(okPos, label + ' ' + last);
-  };
-  const check = async (label) => {
-    for (let i = 0; i < 40 && $('.k4-settling'); i++) await wait(50);
-    await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
-    stage().scrollTop = 0; await wait(40);
-    const sb = R(stage());
-    const top = $('.gy-q') || $('.gy-card-title') || $('.k4-pick-title');
-    chk(top && R(top).left >= -1 && R(top).right <= W + 1 && R(top).top >= sb.top - 1, label + ': Überschrift/Frage abgeschnitten ' + (top && box(top)));
-    if (stage().scrollHeight > stage().clientHeight + 1) chk(/auto|scroll/.test(getComputedStyle(stage()).overflowY), label + ' ragt über die Bühne, ohne zu scrollen');
-    chk(document.documentElement.scrollWidth <= W + 1 && document.body.scrollWidth <= W + 1 && stage().scrollWidth <= stage().clientWidth + 1, label + ' scrollt seitlich');
-    $$('.stage button, .stage input, .stage [data-hit], .stage .m5z-line').forEach((n) => { if (R(n).width > 0 && getComputedStyle(n).visibility !== 'hidden') reachable(n, label + ' ' + (n.getAttribute('class') || n.getAttribute('data-hit') || n.tagName)); });
-    $$('.gy-opt, .gy-tile, .gy-slot, .gy-row, .gy-key, .gy-chipbtn, .gy-field, .gy-card, .gy-fb, .k4-chip, .gy-q, .k4-skill, .m5z-btn, .m5z-step, .m5z-cell, .m5z-group').forEach((n) => chk(n.scrollWidth <= n.clientWidth + 1, label + ' ' + n.className + ' Inhalt ragt heraus ' + n.scrollWidth + '>' + n.clientWidth));
-    /* Schrift in den Zeichnungen: mindestens 10 px auf dem Schirm, nichts überdeckt sich, nichts ragt aus der Zeichnung */
-    $$('.stage svg').filter((s) => R(s).width > 0 && s.querySelector('text')).forEach((s) => {
-      const texts = [...s.querySelectorAll('text')], sr = R(s);
-      texts.forEach((t) => { const px = Number(t.getAttribute('font-size') || 16) * t.getScreenCTM().a; chk(px >= 9.9, label + ' Schrift in Zeichnung zu klein ' + px.toFixed(1) + ' ' + t.textContent); const r = R(t); chk(r.left >= sr.left - 1 && r.right <= sr.right + 1, label + ' Schrift ragt aus der Zeichnung ' + t.textContent); });
-      texts.forEach((a, i) => texts.slice(i + 1).forEach((b) => { const x = R(a), y = R(b); chk(!(Math.min(x.right, y.right) - Math.max(x.left, y.left) > 1 && Math.min(x.bottom, y.bottom) - Math.max(x.top, y.top) > 3), label + ' Beschriftungen überdecken sich ' + a.textContent + ' / ' + b.textContent); }));
-    });
-    $$('.stage *').forEach((e) => { const c = getComputedStyle(e); if (c.animationName !== 'none' && c.animationIterationCount.split(',').includes('infinite')) bad.push(label + ' endlose Animation ' + e.getAttribute('class')); });
-    stage().scrollTop = 0;
-  };
-`;
 
 module.exports = (part) => async function gymZahlen(env) {
   const out = [];
   const add = (name, ok, reason) => out.push(res('Zahlen und Zahlenstrahl: ' + name, ok, reason));
-  const guard = async (n, fn) => { try { await fn(); } catch (e) { add('Abschnitt ' + n + ' abgebrochen', false, String((e && e.message) || e).split('\n').slice(0, 4).join(' ')); } };
+  const guard = async (n, fn) => { try { await fn(); } catch (e) { add('Abschnitt ' + n + ' abgebrochen', false, String((e && e.message) || e).split('\n').slice(0, 4).join(' ')); await seite.weg(); } };
+  const seite = S.eineSeite(() => openStation(env, { width: 390, height: 844 }));
+  const answer = S.antworten(clicks); // je Aufgabentyp zuerst echte Klicks
 
   if (part === 'logik') await guard('Quelltext', async () => {
     const read = (p) => fs.readFileSync(path.join(ROOT, p), 'utf8');
@@ -260,35 +211,33 @@ module.exports = (part) => async function gymZahlen(env) {
   });
 
   if (part === 'spielen') await guard('Jede Art', async () => {
-    const page = await openStation(env, { width: 390, height: 844 });
+    const page = await seite.holen();
     const list = await kinds(page, 60);
     const bad = [];
     let played = 0, skill = null, inRound = 0;
     for (let i = 0; i < list.length; i++) {
       const e = list[i];
       try {
-        if (e.skill !== skill || inRound === 8) { skill = e.skill; inRound = 0; await force(page, e); await start(page, skill); await toTask(page); }
+        if (e.skill !== skill || inRound === 8) { skill = e.skill; inRound = 0; await S.ruf(page, 'force', e); await S.ruf(page, 'start', skill); await S.ruf(page, 'toTask'); }
         const t = await task(page);
         if (t.k !== e.k) { bad.push(`erwartet ${e.k}, gezeigt ${t.k}`); skill = null; continue; }
         await mark(page);
         if (list[i + 1]) await force(page, list[i + 1]);
-        await page.waitForTimeout(380);
         await answer(page, t, t.solution);
-        await page.waitForSelector('.gy-fb.is-ok', { timeout: 4000 });
+        if (!(await S.rueckmeldung(page, 'ok', 4000))) throw new Error('nicht als richtig gewertet');
         played++; inRound++;
         if (list[i + 1] && list[i + 1].skill === skill) await nextTask(page);
       } catch (err) { bad.push(`${e.skill}/${e.lv}/${e.k}: ${String(err.message || err).split('\n')[0]}`); skill = null; }
     }
     add(`jede der ${list.length} Aufgabenarten durch Antippen (auch Strahl, Lupe, Tafel, Einteilung) richtig gelöst`, !bad.length && played === list.length, bad.slice(0, 4).join(' | '));
-    await page.context().close();
   });
 
   if (part === 'spielen') await guard('Bedienung', async () => {
-    const page = await openStation(env, { width: 390, height: 844 });
+    const page = await seite.holen();
     const list = await kinds(page, 60);
     const open1 = async (k, lv) => {
       const e = list.find((x) => x.k === k && (!lv || x.lv === lv));
-      await force(page, e); await start(page, e.skill); await toTask(page); await page.waitForTimeout(400);
+      await S.ruf(page, 'force', e); await S.ruf(page, 'start', e.skill); await S.ruf(page, 'toTask'); await page.waitForTimeout(400);
       return task(page);
     };
     const fbText = () => page.$eval('.gy-fb', (n) => n.textContent);
@@ -316,7 +265,7 @@ module.exports = (part) => async function gymZahlen(env) {
     const tip = await fbText();
     const redPin = await page.$('.m5z-pin.is-bad');
     add('falsche Marke: rot markiert, Erklärung nennt den Wert eines Abstands', !!redPin && /Abstand/.test(tip) && /Tipp: /.test(tip), tip);
-    await page.waitForTimeout(800);
+    await S.zweiterVersuch(page);
     await answer(page, t, t.wrong);
     await page.waitForSelector('.gy-fb.is-miss');
     const rev = await page.evaluate(() => { const g = document.querySelector('.m5z-pin.is-right'), s = document.querySelector('.m5z-sol'); return [!!g, s && s.textContent]; });
@@ -370,9 +319,9 @@ module.exports = (part) => async function gymZahlen(env) {
     const badCells = await page.$$eval('.m5z-cell.is-bad', (l) => l.map((n) => n.dataset.cell));
     const fbT = await fbText();
     add('Tafel: unvollständig gibt nur einen Hinweis; eine falsche Stelle wird rot, die Erklärung nennt sie', /noch nicht fertig/.test(hint) && badCells.join() === '8' && /Einern/.test(fbT), JSON.stringify([hint, wrongs, badCells, fbT]));
-    await page.waitForTimeout(800);
+    await S.zweiterVersuch(page);
     await answer(page, t, t.solution);
-    await page.waitForSelector('.gy-fb.is-ok');
+    if (!(await S.rueckmeldung(page, 'ok'))) throw new Error('Tafel: Lösung nicht als richtig gewertet');
 
     // ---- Einteilung: falscher Abstand wird erklärt, jede passende Einteilung gilt
     t = await open1('einteilung', 6);
@@ -380,11 +329,10 @@ module.exports = (part) => async function gymZahlen(env) {
     await page.waitForSelector('.gy-fb.is-tip');
     const why = await fbText();
     add('Einteilung: unpassender Abstand wird rot und mit Grund erklärt (reicht nicht, zwischen den Strichen, zu gedrängt)', !!(await page.$('.m5z-step.is-bad')) && /(reicht der Strahl|zwischen zwei Teilstrichen|drängen sich)/.test(why), why);
-    await page.waitForTimeout(800);
+    await S.zweiterVersuch(page);
     const goods = await page.evaluate(() => { const x = LT.gym.now.task; return x.steps.filter((s) => !LT.gym.m5z.stepProblem(x, s)); });
     await answer(page, t, { step: String(goods[goods.length - 1]), at: t.solution.at });
-    await page.waitForSelector('.gy-fb.is-ok');
-    add('Einteilung: auch eine andere passende Einteilung gilt', true);
+    add('Einteilung: auch eine andere passende Einteilung gilt', !!(await S.rueckmeldung(page, 'ok')), 'nicht angenommen');
 
     // ---- Wiederholung: eine falsch gelöste Aufgabe lässt sich aus Stufe und Startwert wieder aufbauen
     const again = await page.evaluate((id) => {
@@ -413,7 +361,7 @@ module.exports = (part) => async function gymZahlen(env) {
         LT.gym.stations[id].skills.forEach((s) => { LT.k4.skills()[s.id] = { lv: 1 + ((round * 3 + s.id.length) % 8), n: 9, ok: 9, streak: 0, t: 0 }; });
         LT.ui.gateReset(); LT.app.screen = null; LT.test.start(id);
         const t0 = Date.now();
-        while (Date.now() - t0 < 30000 && !LT.test.state().ended) {
+        while (Date.now() - t0 < 30000 * (window.__tempo || 1) && !LT.test.state().ended) {
           const st = LT.test.state();
           const n = st.hasMark && document.querySelector('[data-test-correct]');
           if (n) n.click(); else if (st.hasSolver) LT.test.solve();
@@ -428,43 +376,47 @@ module.exports = (part) => async function gymZahlen(env) {
   });
 
   if (part === 'layout') await guard('Layout', async () => {
-    const page = await openStation(env, VIEWS[0][1]);
+    const page = await openStation(env, S.VIEWS[0][1]);
     const list = await kinds(page, 80);
-    const G = groessen(page, VIEWS);
-    const bad = G.bad;
-    const run = (label) => G.jede(label, `(async () => { ${LIB}\n await check(LABEL); return bad; })()`);
+    const M = await S.messen(page, {
+      css: CSS,
+      knoepfe: '.stage button, .stage input, .stage [data-hit], .stage .m5z-line', endlos: true, malen: !!env.shots,
+      ueberlauf: '.gy-opt, .gy-tile, .gy-slot, .gy-row, .gy-key, .gy-chipbtn, .gy-field, .gy-card, .gy-fb, .k4-chip, .gy-q, .k4-skill, .m5z-btn, .m5z-step, .m5z-cell, .m5z-group',
+      /* Schrift in den Zeichnungen: mindestens 10 px auf dem Schirm, nichts überdeckt sich, nichts ragt aus der Zeichnung */
+      extra: ({ $$, R, chk }) => $$('.stage svg').forEach((s) => {
+        const texte = [...s.querySelectorAll('text')], sr = R(s);
+        if (!sr.width || !texte.length) return;
+        const kasten = texte.map(R);
+        texte.forEach((t, i) => {
+          const px = Number(t.getAttribute('font-size') || 16) * t.getScreenCTM().a, r = kasten[i];
+          chk(px >= 9.9, 'Schrift in Zeichnung zu klein ' + px.toFixed(1) + ' ' + t.textContent);
+          chk(r.left >= sr.left - 1 && r.right <= sr.right + 1, 'Schrift ragt aus der Zeichnung ' + t.textContent);
+          kasten.slice(i + 1).forEach((y, j) => chk(!(Math.min(r.right, y.right) - Math.max(r.left, y.left) > 1 && Math.min(r.bottom, y.bottom) - Math.max(r.top, y.top) > 3), 'Beschriftungen überdecken sich ' + t.textContent + ' / ' + texte[i + 1 + j].textContent));
+        });
+      }),
+    });
+    const bad = M.bad;
     await page.evaluate((id) => { LT.ui.gateReset(); LT.app.screen = null; LT.test.start(id); }, ID);
     await page.waitForSelector('.gy-pick');
-    await run('Auswahl');
+    await M.run('Auswahl');
     const cards = new Set();
     for (const e of list) {
       const label = `${e.skill.replace('m5-zahlen-', '')}${e.lv} ${e.k}`;
       try {
-        await G.naechste(); // jede Aufgabe beginnt in einer anderen Größe, danach werden alle gemessen
-        await force(page, e);
+        await M.naechste(); // jede Aufgabe beginnt in einer anderen Größe, danach werden alle gemessen
+        await S.ruf(page, 'force', e);
         await page.evaluate(() => { LT.progress.profile.k4.skills = {}; }); // keine Wiederholungen aus früheren Fehlern
-        await start(page, e.skill);
+        await S.ruf(page, 'start', e.skill);
         await page.waitForSelector('.gy-card');
-        if (!cards.has(e.skill)) { cards.add(e.skill); await run(e.skill + ' Karte'); }
-        await toTask(page);
-        await page.waitForTimeout(400);
+        if (!cards.has(e.skill)) { cards.add(e.skill); await M.run(e.skill + ' Karte'); }
+        await S.ruf(page, 'toTask');
         const t = await task(page);
-        await run(label);
-        await answer(page, t, t.wrong);
-        await page.waitForSelector('.gy-fb.is-tip, .gy-fb.is-miss');
-        await page.waitForTimeout(100);
-        await run(label + ' nach Fehler');
-        if (await page.$('.gy-fb.is-tip')) {
-          await page.waitForTimeout(800);
-          const other = t.type === 'choice' && !Array.isArray(t.solution) ? await page.$$eval('.gy-opt:not([disabled])', (l, a) => l.map((n) => n.dataset.v).find((v) => v !== a), t.solution) : t.wrong;
-          await answer(page, t, other);
-          await page.waitForSelector('.gy-fb.is-miss');
-          await run(label + ' Lösung');
-        }
+        await M.run(label);
+        await S.fehlerweg(page, M, t, label);
         if (env.shots) { await page.evaluate(() => { document.querySelector('.stage').scrollTop = 0; }); await page.screenshot({ path: path.join(env.shots, `zahlen-${e.lv}-${e.k}.png`) }); }
       } catch (err) { bad.push(label + ' abgebrochen: ' + String(err.message || err).split('\n').slice(0, 3).join(' ')); }
     }
-    G.ergebnis((vname, b) => add(`Layout ${vname}: Karten und alle ${list.length} Aufgabenarten (vor und nach dem Fehler, mit Lösung): alles erreichbar, Ziele ≥ 44 px, kein seitliches Scrollen, Schrift in Zeichnungen ≥ 10 px`,
+    await M.ergebnis((vname, b) => add(`Layout ${vname}: Karten und alle ${list.length} Aufgabenarten (vor und nach dem Fehler, mit Lösung): alles erreichbar, Ziele ≥ 44 px, kein seitliches Scrollen, Schrift in Zeichnungen ≥ 10 px, Rückmeldung im Bild`,
       !b.length, b.length + ' Funde: ' + Array.from(new Set(b)).slice(0, 8).join(' | ')));
     if (bad.length && process.env.GYM_DEBUG) console.log(Array.from(new Set(bad)).join('\n'));
     await page.context().close();

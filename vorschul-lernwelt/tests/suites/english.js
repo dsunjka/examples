@@ -10,13 +10,14 @@
    - spielen: Auswahl, jede Aufgabenart durch Antippen (richtig, falsch mit Tipp, Lösung + „Weiter“), Hören mit und ohne englische Stimme (▶ spricht nur nach dem Tippen,
               ohne Stimme erscheinen Leseaufgaben mit Hinweis, die deutsche Stimme bleibt unberührt), Beruhigungszeit, Bühne oben nach dem Aufgabenwechsel,
               Wiederholung von gestern, Runde „Gemischt“, Zeitlimit
-   - welt:    2D-Insel und 3D-Wahrzeichen (Telefonzelle, Uhrturm, Briefkasten, Würfel; Grundflächen frei), sechs Klasse-4-Inseln
-   - layout0 … layout6: sieben Bildschirmgrößen: nichts abgeschnitten, Knöpfe ≥ 44 px, kein seitliches Scrollen, nichts unter Flo, keine endlosen Animationen
-   Bilder zum Ansehen: Umgebungsvariable EN_SHOTS=<Ordner> (nur in den Layout-Teilen, sonst wird nichts geschrieben).
+   - welt, welt3d (Job k4-welt, für alle Stationen zusammen): 2D-Insel und 3D-Wahrzeichen (Telefonzelle, Uhrturm, Briefkasten, Würfel; Grundflächen frei), sechs Klasse-4-Inseln
+   - layout:  einmal gespielt, an jeder Stelle in sieben Bildschirmgrößen gemessen (tests/lib/groessen.js): nichts abgeschnitten, Knöpfe ≥ 44 px, kein seitliches Scrollen, nichts unter Flo, keine endlosen Animationen
+   Bilder zum Ansehen: Umgebungsvariable EN_SHOTS=<Ordner> (nur im Layout-Teil, sonst wird nichts geschrieben).
    ========================================================================== */
 const fs = require('fs');
 const path = require('path');
 const { res, kid, open } = require('./profiles-lib');
+const H = require('../lib/station-hilfe');
 const props = require('../lib/en-props');
 const lintE = require('../lint-english');
 
@@ -84,7 +85,7 @@ function ANSWER(right) {
   return 'build';
 }
 
-/** Teile (damit die Läufe parallel laufen): 'logik', 'spielen', 'welt', 'layout0' … 'layout6' (je eine Größe). */
+/** Teile (damit die Läufe parallel laufen): 'logik', 'spielen', 'welt', 'layout'. */
 module.exports = (part) => async function english(env) {
   const out = [];
   const only = (name) => part === name;
@@ -409,6 +410,9 @@ module.exports = (part) => async function english(env) {
   });
 
   /* ======================= Sprache: Hören mit und ohne englische Stimme ======================= */
+  const geladen = H.eineSeite((viewport) => open(env, { picked: true, local: { profile: k4kid() }, query: '&unlock=real', viewport }));
+  /** Eine Seite für alle Abschnitte, jeweils mit frischem Kind und ohne erzwungene Aufgabenart */
+  const seite = async (viewport, mehr) => { const page = await geladen(viewport, mehr); await page.evaluate(`(${FORCE})(null)`); await page.evaluate(() => { LT.k4.en.voice = null; LT.speech._enTest = undefined; }); return page; };
   const START = async (page, f, voice) => {
     await page.evaluate(`(${FORCE})(${JSON.stringify(f || null)})`);
     await page.evaluate(([g, v]) => { LT.k4.en.voice = v === 'none' ? null : v || null; LT.speech._enTest = v === 'hear' ? true : undefined; LT.ui.gateReset(); LT.app.screen = null; LT.test.start(g); }, [GAME, voice || 'hear']);
@@ -422,7 +426,7 @@ module.exports = (part) => async function english(env) {
   if (only('spielen')) await guard('Sprache', async () => {
     const bad = [];
     // 1. Mit englischer Stimme (simuliert): ▶ spricht nur nach dem Tippen, genau den englischen Text; nie von selbst
-    let page = await open(env, { picked: true, local: { profile: k4kid() }, query: '&unlock=real', viewport: { width: 1024, height: 768 } });
+    let page = await seite({ width: 1024, height: 768 });
     await page.evaluate(() => {
       window.__said = [];
       const S = LT.speech, o = S.sayEn;
@@ -453,10 +457,9 @@ module.exports = (part) => async function english(env) {
     // Deutsche Stimme bleibt unberührt: die Anweisung ist deutsch und enthält kein englisches Hörwort
     const de = await page.evaluate(() => window.__said.filter((x) => x[0] === 'DE').map((x) => x[1]).filter((x) => x.includes(window.__ft.a)));
     if (de.length) bad.push('die deutsche Stimme liest das englische Lösungswort vor');
-    await page.context().close();
 
     // 2. Ohne englische Stimme (Standard im Browser ohne Stimmen): Leseaufgaben mit Hinweis, kein ▶, kein Absturz, Spiel läuft weiter
-    page = await open(env, { picked: true, local: { profile: k4kid() }, query: '&unlock=real', viewport: { width: 1024, height: 768 } });
+    page = await seite({ width: 1024, height: 768 });
     const sys = await page.evaluate(() => ({ has: LT.speech.hasEnglish(), mode: LT.k4.en.mode(), why: LT.k4.en.readWhy() }));
     if (sys.has || sys.mode !== 'read' || sys.why !== 'novoice') bad.push('ohne Stimme: Modus ' + JSON.stringify(sys));
     const kindsH = ['hword', 'hnum', 'hsent', 'htime', 'dikt'];
@@ -488,19 +491,18 @@ module.exports = (part) => async function english(env) {
       return r;
     });
     if (sx[0] !== false || !sx[2] || !sx[3] || !sx[4]) bad.push('sayEn/say: ' + JSON.stringify(sx));
-    await page.context().close();
     add('Sprachausgabe: mit englischer Stimme (simuliert) spricht ▶ nur nach dem Tippen genau das englische Wort (🐢 langsamer), nach dem ersten Fehler wird langsam wiederholt, die deutsche Stimme liest nie die Lösung; ohne englische Stimme erscheinen alle 5 Hör-Arten als Leseaufgaben mit Hinweis (kein ▶, spielbar), ebenso bei ausgeschaltetem Vorlesen; sayEn stürzt nicht ab und stört die deutsche Stimme nicht', bad.length === 0, bad.slice(0, 5).join(' | '));
   });
 
   /* ======================= Spielen durch Antippen ======================= */
   if (only('spielen')) await guard('Spielen', async () => {
-    const p0 = await open(env, { picked: true, local: { profile: k4kid() }, query: '&unlock=real', viewport: { width: 1024, height: 768 } });
-    await loadKinds(p0); await p0.context().close();
+    const p0 = await seite({ width: 1024, height: 768 });
+    await loadKinds(p0);
     const bad = [];
     const have = KINDS.map(([s, k]) => s + ':' + k).sort().join();
     if (have !== EXPECT_KINDS.slice().sort().join()) bad.push('Arten weichen ab: ' + JSON.stringify({ fehlt: EXPECT_KINDS.filter((k) => !have.split(',').includes(k)) }));
     for (const [skill, kind, lv] of KINDS) {
-      const page = await open(env, { picked: true, local: { profile: k4kid() }, query: '&unlock=real', viewport: { width: 1024, height: 768 } });
+      const page = await seite({ width: 1024, height: 768 });
       const nm = `${skill}/${kind}${lv}`;
       try {
         await START(page, { skill, kind, lv, pool: 60 }, 'hear');
@@ -509,9 +511,9 @@ module.exports = (part) => async function english(env) {
         const before = await page.evaluate(() => ({ ok: !!document.querySelector('.k4-fb.is-ok'), tip: !!document.querySelector('.k4-fb.is-tip'), q: document.querySelector('.en-q').textContent.length }));
         if (before.ok || before.tip || before.q < 8) bad.push(nm + ' Anfang ' + JSON.stringify(before));
         // Fall 1: gleich richtig
+        const spur = await H.spur(page);
         await ANS(page, true);
-        await page.waitForSelector('.k4-fb.is-ok', { timeout: 6000 });
-        const ok = await page.evaluate(() => ({ fb: document.querySelector('.k4-fb').textContent, say: !!document.querySelector('.en-say') }));
+        const ok = await spur.warte((z) => /is-ok/.test(z.cls), { timeout: 6000 });
         if (!/Richtig/.test(ok.fb)) bad.push(nm + ' Rückmeldung ' + ok.fb.slice(0, 40));
         await page.waitForFunction((s) => { const x = LT.progress.profile.k4.skills[s]; return x && x.n === 1; }, skill, { timeout: 15000 });
         const r1 = await page.evaluate((s) => { const x = LT.progress.profile.k4.skills[s]; return { n: x.n, ok: x.ok, rep: (x.rep || []).length }; }, skill);
@@ -521,7 +523,7 @@ module.exports = (part) => async function english(env) {
         await page.waitForTimeout(300);
         const t2 = await page.evaluate(() => ({ tip: window.__ft.tip, full: window.__ft.full, a: window.__ft.a }));
         const w1 = await ANS(page, false);
-        if (/keine falsche|nicht bereit/.test(w1)) { bad.push(nm + ' ' + w1); await page.context().close(); continue; }
+        if (/keine falsche|nicht bereit/.test(w1)) { bad.push(nm + ' ' + w1); continue; }
         await page.waitForSelector('.k4-fb.is-tip', { timeout: 6000 });
         const tip = await page.evaluate(() => document.querySelector('.k4-fb').textContent);
         if (!/So geht’s/.test(tip) || !tip.includes(t2.tip.slice(0, 20))) bad.push(nm + ' Tipp fehlt/abweichend: ' + tip.slice(0, 70));
@@ -532,8 +534,9 @@ module.exports = (part) => async function english(env) {
           // nur zwei Antworten (is/are, can/can’t): nach dem Tipp bleibt nur die richtige; sie zählt trotzdem nicht als „auf Anhieb“
           const two = await page.evaluate(() => window.__ft.ui === 'pick' && window.__ft.opts.length === 2);
           if (!two) bad.push(nm + ' zweiter Fehler: ' + second);
+          const spur2 = await H.spur(page);
           await ANS(page, true);
-          await page.waitForSelector('.k4-fb.is-ok', { timeout: 6000 });
+          await spur2.warte((z) => /is-ok/.test(z.cls), { timeout: 6000 });
         } else {
           await page.waitForSelector('.k4-fb.is-miss', { timeout: 6000 });
           const miss = await page.evaluate(() => ({ fb: document.querySelector('.k4-fb').textContent, next: !!document.querySelector('.k4-next'), right: !!document.querySelector('.is-right') }));
@@ -544,7 +547,6 @@ module.exports = (part) => async function english(env) {
         const r2 = await page.evaluate((s) => { const x = LT.progress.profile.k4.skills[s]; return { n: x.n, ok: x.ok, rep: (x.rep || []).length, due: !!x.due, streak: x.streak }; }, skill);
         if (r2.n !== 2 || r2.ok !== 1 || r2.rep !== 1 || !r2.due || r2.streak !== -1) bad.push(nm + ' Fehler gemerkt: ' + JSON.stringify(r2));
       } catch (e) { bad.push(nm + ' abgebrochen: ' + String(e.message).split('\n')[0]); }
-      await page.context().close();
     }
     add(`Durchspielen je Art (${KINDS.length} Aufgabenarten, je auf der höchsten Stufe der Art): richtig zählt auf Anhieb, falsch zeigt den Tipp (ohne „Weiter“), zweimal falsch zeigt die Lösung mit „Weiter“, der Fehler wird für morgen gemerkt`,
       bad.length === 0 && KINDS.length === EXPECT_KINDS.length, bad.slice(0, 4).join(' | ') + ' (Arten ' + KINDS.length + ')');
@@ -553,7 +555,7 @@ module.exports = (part) => async function english(env) {
   /* [echtes Antippen] mit der Maus: Auswahlknopf und Bausteine mit „Prüfen“, „Zurück“ und Entfernen aus der Antwortzeile */
   if (only('spielen')) await guard('Echtes Antippen', async () => {
     const bad = [];
-    const page = await open(env, { picked: true, local: { profile: k4kid() }, query: '&unlock=real', viewport: { width: 1024, height: 768 } });
+    const page = await seite({ width: 1024, height: 768 });
     await START(page, { skill: 'ensatz', kind: 'ordnen', lv: 6, pool: 10 }, 'hear');
     await page.waitForTimeout(900);
     const t = await page.evaluate(() => ({ a: window.__ft.a, opts: window.__ft.opts }));
@@ -579,11 +581,11 @@ module.exports = (part) => async function english(env) {
     for (const w of t.a) if (!(await clickPiece(w))) break;
     const full = await page.evaluate(() => ({ go: document.querySelector('.en-go').disabled, slots: document.querySelectorAll('.en-slot.is-filled').length, used: document.querySelectorAll('.en-piece.is-used').length }));
     if (full.go || full.slots !== t.a.length || full.used !== t.a.length) bad.push('volle Zeile: ' + JSON.stringify(full));
+    const spur = await H.spur(page);
     await page.click('.en-go');
-    await page.waitForSelector('.k4-fb.is-ok', { timeout: 6000 }).catch(() => bad.push('richtige Reihenfolge nicht angenommen'));
-    await page.context().close();
+    await spur.warte((z) => /is-ok/.test(z.cls), { timeout: 6000 }).catch(() => bad.push('richtige Reihenfolge nicht angenommen'));
     // Auswahl: mit der Maus auf einen falschen und dann den richtigen Knopf
-    const p2 = await open(env, { picked: true, local: { profile: k4kid() }, query: '&unlock=real', viewport: { width: 1024, height: 768 } });
+    const p2 = await seite({ width: 1024, height: 768 });
     await START(p2, { skill: 'ensatz', kind: 'be', lv: 2, pool: 10 }, 'hear');
     await p2.waitForTimeout(900);
     const pos = (right) => p2.evaluate((rt) => { const o = [...document.querySelectorAll('.en-opt')].find((x) => rt ? x.dataset.testCorrect === '1' : x.dataset.testCorrect !== '1' && !x.disabled); o.scrollIntoView({ block: 'center' }); const r = o.getBoundingClientRect(); const el = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); return { x: r.left + r.width / 2, y: r.top + r.height / 2, over: !!(el && el.closest('.en-opt')), w: Math.round(r.width), h: Math.round(r.height) }; }, right);
@@ -592,16 +594,16 @@ module.exports = (part) => async function english(env) {
     await p2.waitForSelector('.k4-fb.is-tip', { timeout: 5000 });
     await p2.waitForTimeout(500);
     const pr = await pos(true);
+    const spur2 = await H.spur(p2);
     if (!pr.over || pr.h < 44) bad.push('richtiger Knopf nicht obenauf/zu klein ' + JSON.stringify(pr)); else await p2.mouse.click(pr.x, pr.y);
-    await p2.waitForSelector('.k4-fb.is-ok', { timeout: 5000 }).catch(() => bad.push('richtiger Knopf nach Fehler nicht angenommen'));
+    await spur2.warte((z) => /is-ok/.test(z.cls), { timeout: 5000 }).catch(() => bad.push('richtiger Knopf nach Fehler nicht angenommen'));
     await p2.waitForFunction(() => { const x = LT.progress.profile.k4.skills.ensatz; return x && x.n === 1 && x.ok === 0; }, null, { timeout: 12000 }).catch(() => bad.push('nach falsch + richtig zählt der Treffer nicht als „nicht auf Anhieb“'));
-    await p2.context().close();
     add('Echtes Antippen mit der Maus: Bausteine legen, „Zurück“, Entfernen aus der Antwortzeile, „Prüfen“ erst bei voller Zeile; Auswahlknopf liegt obenauf (≥ 44 px), ein falscher Tipp gibt den Hinweis, danach zählt der richtige als „nicht auf Anhieb“', bad.length === 0, bad.slice(0, 4).join(' | '));
   });
 
   /* [Bild danach] „Was bedeutet …?“: Das Bild würde die Antwort verraten und erscheint erst nach dem Lösen (richtig oder nach dem zweiten Fehler) */
   if (only('spielen')) await guard('Bild danach', async () => {
-    const page = await open(env, { picked: true, local: { profile: k4kid() }, query: '&unlock=real', viewport: { width: 1024, height: 768 } });
+    const page = await seite({ width: 1024, height: 768 });
     const bad = [];
     for (const right of [true, false]) {
       await page.evaluate(() => { const E = LT.k4.en, g = E.__orig || (E.__orig = E.__gen || E.gen); E.__gen = (id, lv) => { for (;;) { const t = g(id, lv); if (t.k !== 'en2de' || LT.k4.ed.byEn[t.p.w].pic) return t; } }; });
@@ -611,6 +613,7 @@ module.exports = (part) => async function english(env) {
       const v0 = await seen();
       if (!pic || v0.text || v0.card) bad.push(`vor der Antwort sichtbar: ${pic} ${JSON.stringify(v0)}`);
       await page.waitForTimeout(900);
+      const spur = await H.spur(page, `() => { const f = document.querySelector('.k4-fb'), w = document.querySelector('.en-wrap'); return f && w && { cls: f.className, text: w.textContent.includes(${JSON.stringify(pic)}) }; }`);
       await ANS(page, right);
       if (!right) {
         await page.waitForSelector('.k4-fb.is-tip', { timeout: 6000 });
@@ -619,30 +622,27 @@ module.exports = (part) => async function english(env) {
         await page.waitForTimeout(900);
         await ANS(page, false);
       }
-      await page.waitForSelector(right ? '.k4-fb.is-ok' : '.k4-fb.is-miss', { timeout: 6000 });
-      if (!(await seen()).text) bad.push(`nach der ${right ? 'richtigen Antwort' : 'Lösung'} fehlt das Bild ${pic}`);
+      const nach = right ? 'is-ok' : 'is-miss';
+      await spur.warte((z, k) => z.cls.includes(k), { arg: nach, timeout: 6000 });
+      if (!(await spur.warte((z, k) => z.cls.includes(k) && z.text, { arg: nach, timeout: 3000 }).catch(() => null))) bad.push(`nach der ${right ? 'richtigen Antwort' : 'Lösung'} fehlt das Bild ${pic}`);
     }
+    await page.evaluate(() => { LT.k4.en.__gen = LT.k4.en.__orig; });
     add('„Was bedeutet …?“: das Bild zum Wort erscheint nicht vor der Antwort und nicht beim Tipp, sondern erst nach dem Lösen (richtig oder nach dem zweiten Fehler)', bad.length === 0, bad.join(' | '));
-    await page.context().close();
   });
 
   /* [Beruhigungszeit] */
   if (only('spielen')) await guard('Beruhigungszeit', async () => {
-    const page = await open(env, { picked: true, local: { profile: k4kid() }, query: '&unlock=real', viewport: { width: 1024, height: 768 } });
-    await START(page, { skill: 'enwort', kind: 'en2de', lv: 2, pool: 10 }, 'hear');
+    const page = await seite({ width: 1024, height: 768 });
     const bad = [];
-    const st0 = await page.evaluate(() => { const n = document.querySelector('.en-wrap'); return n && { cls: n.classList.contains('k4-settling'), pe: getComputedStyle(n).pointerEvents }; });
+    const [st0, st1] = await H.beruhigung(page, '.en-wrap', () => START(page, { skill: 'enwort', kind: 'en2de', lv: 2, pool: 10 }, 'hear'));
     if (!st0 || !st0.cls || st0.pe !== 'none') bad.push('Eingabebereich nimmt direkt nach dem Aufbau noch Berührungen an: ' + JSON.stringify(st0));
-    await page.waitForTimeout(900);
-    const st1 = await page.evaluate(() => { const n = document.querySelector('.en-wrap'); return n && { cls: n.classList.contains('k4-settling'), pe: getComputedStyle(n).pointerEvents }; });
     if (!st1 || st1.cls || st1.pe === 'none') bad.push('Eingabebereich bleibt nach der Beruhigungszeit gesperrt: ' + JSON.stringify(st1));
     add('Beruhigungszeit: direkt nach dem Aufbau einer Aufgabe nimmt der Eingabebereich keine Berührung an (Doppeltippen), nach 0,7 s schon', bad.length === 0, bad.join(' | '));
-    await page.context().close();
   });
 
   /* [Anfang oben] */
   if (only('spielen')) await guard('Anfang oben', async () => {
-    const page = await open(env, { picked: true, local: { profile: k4kid() }, query: '&unlock=real', viewport: { width: 375, height: 667 } });
+    const page = await seite({ width: 375, height: 667 });
     await START(page, { skill: 'enlesen', kind: 'mc', lv: 8, pool: 20 }, 'hear');
     const bad = [];
     await page.waitForTimeout(800);
@@ -655,11 +655,10 @@ module.exports = (part) => async function english(env) {
     if (r.top !== 0) bad.push('Bühne nicht oben: ' + r.top + ' (vorher ' + sc + ')');
     if (r.qTop < r.stTop - 1) bad.push('Frage oben abgeschnitten: ' + JSON.stringify(r));
     add('Nach dem Aufgabenwechsel steht die Bühne ganz oben und die Frage ist sichtbar (375×667, vorher nach unten gescrollt)', bad.length === 0, bad.join(' | '));
-    await page.context().close();
   });
 
   if (only('spielen')) await guard('Wiederholung', async () => {
-    const page = await open(env, { picked: true, local: { profile: k4kid() }, query: '&unlock=real', viewport: { width: 1024, height: 768 } });
+    const page = await seite({ width: 1024, height: 768 });
     await page.evaluate(() => {
       const E = LT.k4.en;
       E.voice = 'hear';
@@ -675,12 +674,11 @@ module.exports = (part) => async function english(env) {
     const r = await page.evaluate(() => ({ review: !!document.querySelector('.k4-chip-review'), q: document.querySelector('.en-q').textContent, want: window.__rt.q,
       opts: [...document.querySelectorAll('.en-opt')].map((n) => n.dataset.opt).join('|'), wantOpts: window.__rt.opts.join('|'), bubble: (document.querySelector('.en-bubble-q') || {}).textContent, wantBubble: window.__rt.fig.bubble }));
     add('Wiederholung von gestern: die vorgemerkte Fehlaufgabe kommt zuerst wieder (mit Hinweis „Wiederholung von gestern“), mit derselben Frage, denselben Antworten und derselben Sprechblase (aus Art + Bauplan neu aufgebaut)', r.review && r.q === r.want && r.opts === r.wantOpts && r.bubble === r.wantBubble, JSON.stringify(r));
-    await page.context().close();
     // Prüfbefund Integration N1: eine gemerkte Fehlaufgabe aus einem älteren Datenstand (p.dv fehlt oder ist anders) wird NICHT mehr abgespielt, sondern durch eine neue ersetzt;
     // sie wird dabei vergessen und die neue zählt für die Mission „Auffrischer“ (sonst bliebe sie ewig fällig). Der vorige Stand gilt weiter.
     for (const mode of ['alt', 'ohne', 'vorstand', 'aktuell']) {
       const wieder = mode === 'aktuell' || mode === 'vorstand';
-      const pg = await open(env, { picked: true, local: { profile: k4kid() }, query: '&unlock=real', viewport: { width: 1024, height: 768 } });
+      const pg = await seite({ width: 1024, height: 768 });
       await pg.evaluate((md) => {
         const E = LT.k4.en;
         E.voice = 'hear';
@@ -707,7 +705,6 @@ module.exports = (part) => async function english(env) {
         nach.vor.join() === '1,rev,false' && nach.n === 5 && nach.due === 0 && !nach.rep && nach.done, JSON.stringify(nach));
       add(wieder ? `Gemerkte Fehlaufgabe mit gültigem Datenstand (${mode}) wird wiederholt` : `Gemerkte Fehlaufgabe aus einem älteren Datenstand (p.dv ${mode === 'alt' ? 'anders' : 'fehlt'}) wird nicht wiederholt, es kommt eine neue Aufgabe`,
         wieder ? rr.review && rr.v.dv === rr.v.cur : !rr.review && rr.v.dv === rr.v.cur, JSON.stringify(rr));
-      await pg.context().close();
     }
     {
       const K = lintE.load();
@@ -723,7 +720,7 @@ module.exports = (part) => async function english(env) {
   });
 
   if (only('spielen')) await guard('Runde', async () => {
-    const page = await open(env, { picked: true, local: { profile: k4kid() }, query: '&unlock=real', viewport: { width: 1024, height: 768 } });
+    const page = await seite({ width: 1024, height: 768 });
     await page.evaluate((g) => { LT.k4.en.voice = 'hear'; LT.speech._enTest = true; LT.ui.gateReset(); LT.app.screen = null; LT.test.start(g); }, GAME);
     await page.waitForSelector('.k4-mix');
     const pick = await page.evaluate(() => ({ skills: document.querySelectorAll('.k4-skill').length, mix: !!document.querySelector('.k4-mix'),
@@ -733,21 +730,14 @@ module.exports = (part) => async function english(env) {
     await page.click('.k4-mix');
     await page.waitForSelector('.en-q');
     const skills = new Set();
-    for (let i = 0; i < 240; i++) {
-      const s = await page.evaluate(() => ({ st: LT.test.state(), sk: ((document.querySelector('.k4-chip-name') || {}).textContent) || '' }));
-      if (s.st.ended) break;
-      if (s.sk) skills.add(s.sk);
-      if (s.st.hasSolver) await page.evaluate(() => LT.test.solve());
-      await page.waitForTimeout(150);
-    }
+    (await H.loeseRunde(page, () => (document.querySelector('.k4-chip-name') || {}).textContent || '')).forEach((s) => { if (s) skills.add(s); });
     const end = await page.evaluate(() => ({ ended: LT.test.state().ended, rec: LT.progress.game('english'), items: Object.keys((LT.progress.profile.items || {}).english || {}), skills: Object.keys(LT.progress.profile.k4.skills) }));
     add('Runde „Gemischt“ mit dem Test-Löser (lösen über die Oberfläche): endet nach 8 Aufgaben, Fertigkeiten bekommen Stand, mehrere Fertigkeiten kommen vor',
       end.ended && end.rec.rounds === 1 && skills.size >= 3 && end.skills.filter((k) => IDS.includes(k)).length >= 3, JSON.stringify([[...skills], end]));
-    await page.context().close();
   });
 
   if (only('spielen')) await guard('Zeitlimit', async () => {
-    const p2 = await open(env, { picked: true, query: '&unlock=real', local: { profile: k4kid({ daily: {} }) } });
+    const p2 = await seite({ width: 1180, height: 820 }, { daily: {} });
     await p2.evaluate((g) => { LT.app.graceSeconds = 1; LT.app.screen = null; LT.app.startGame(g, { from: 'area' }); }, GAME);
     await p2.waitForSelector('.k4-mix');
     await p2.click('.k4-mix');
@@ -756,7 +746,6 @@ module.exports = (part) => async function english(env) {
     await p2.waitForTimeout(3200);
     const t = await p2.evaluate(() => ({ q: !!document.querySelector('.en-q'), limit: !!document.querySelector('.limit-screen'), screen: LT.app.screen }));
     add('Zeitlimit: das Aufgabenspiel wird mitten in der Runde nicht abgebrochen (das Tor greift am Rundenende, wie im Dojo)', t.q && !t.limit && t.screen === 'game', JSON.stringify(t));
-    await p2.context().close();
   });
 
   /* ======================= Insel 2D und 3D ======================= */
@@ -785,19 +774,8 @@ module.exports = (part) => async function english(env) {
     add('Klasse 4 hat sechs Inseln und „englisch4“ gehört dazu (nur in der Lernstufe Klasse 4 sichtbar)', M.ids.includes('englisch4') && M.shown.includes('englisch4') && !M.englishK1, JSON.stringify(M));
     await p2.context().close();
   });
-  if (only('welt')) await guard('Insel 3D', async () => {
-    const page = await open(env, { picked: true, local: { profile: k4kid() }, query: '&unlock=real&3d=1', viewport: { width: 1024, height: 768 } });
-    const errs = [];
-    page.on('pageerror', (e) => errs.push(e.message));
-    page.on('console', (m) => { if (m.type() === 'error') errs.push(m.text()); });
-    const SLOW = { timeout: 90000 };
-    await page.waitForFunction(() => window.LT && LT.w3d, null, SLOW);
-    const started = await page.evaluate(() => LT.w3d.start());
-    await page.waitForFunction(() => LT.w3d.stats.frames >= 2, null, SLOW).catch(() => {});
-    await page.evaluate(() => { LT.app.screen = null; LT.app.showArea('englisch4'); });
-    await page.waitForSelector('.game-card');
-    const f0 = await page.evaluate(() => LT.w3d.stats.frames);
-    await page.waitForFunction((f) => LT.w3d.stats.frames > f + 1, f0, SLOW).catch(() => {});
+  if (only('welt3d')) await guard('Insel 3D', async () => {
+    const { page, errs, started, f0 } = await H.insel3d(env, () => open(env, { picked: true, local: { profile: k4kid() }, query: '&unlock=real&3d=1', viewport: { width: 1024, height: 768 } }), 'englisch4');
     const R = await page.evaluate(() => {
       const isl = LT.w3d.islands.englisch4, names = [], root = isl && (isl.group || isl);
       let tris = 0, meshes = 0;
@@ -824,7 +802,6 @@ module.exports = (part) => async function english(env) {
     add('3D-Insel „English Corner“: Telefonzelle, Uhrturm und Briefkasten stehen je einmal, überdecken kein anderes Wahrzeichen (Grundflächen frei), Anker für Beschriftung und Kamera vorhanden',
       !O.err && R.has && R.names.every((n) => n === 1) && hits.length === 0 && R.anchors, JSON.stringify([R.names, hits, O.err, R.anchors]) + ' alle: ' + (O.rows || []).map((r) => r.n + ':' + [r.x0, r.x1, r.z0, r.z1].map((v) => Math.round(v * 10) / 10).join('/')).join(' '));
     add('3D-Insel „English Corner“: bleibt klein und billig (Wahrzeichen unter 2 Einheiten Grundfläche, weniger als 40 000 Dreiecke, zusammengefasstes Gitter), Bilder laufen, keine Fehler', started === true && size < 2.2 && R.tris < 40000 && R.meshes < 120 && R.frames > f0 && errs.length === 0, JSON.stringify([started, R, f0, size]) + errs.join(' | '));
-    await page.context().close();
   });
 
   /* ======================= Layout in sieben Größen ======================= */
@@ -873,11 +850,9 @@ module.exports = (part) => async function english(env) {
   `;
   const SHOTS = process.env.EN_SHOTS || '';
   if (SHOTS) fs.mkdirSync(SHOTS, { recursive: true });
-  for (let vi = 0; vi < VIEWS.length; vi++) {
-    const [vname, vp] = VIEWS[vi];
-    if (!only('layout' + vi)) continue;
-    await guard('Layout ' + vname, async () => {
-      const page = await open(env, { picked: true, local: { profile: k4kid() }, viewport: vp, query: '&unlock=real' });
+  if (only('layout')) {
+    await guard('Layout', async () => {
+      const page = await seite(VIEWS[0][1]);
       await loadKinds(page);
       // je Aufbau (Oberfläche, Bildart, Antwortart, Länge, Zahl der Antworten) eine Art, dazu die Hörart im Lesemodus
       const sig = await page.evaluate((kinds) => {
@@ -896,19 +871,18 @@ module.exports = (part) => async function english(env) {
         keep.push(['enhoer', 'hsent', top('enhoer', 'hsent'), 'read'], ['enhoer', 'dikt', top('enhoer', 'dikt'), 'read'], ['enlesen', 'mc', top('enlesen', 'mc'), 'hear'], ['enlesen', 'rid', top('enlesen', 'rid'), 'hear'], ['enlesen', 'raet', top('enlesen', 'raet'), 'hear'], ['endialog', 'sit', top('endialog', 'sit'), 'hear'], ['ensatz', 'ordnen', top('ensatz', 'ordnen'), 'hear'], ['enwort', 'letters', top('enwort', 'letters'), 'hear'], ['enzahl', 'uhr2', top('enzahl', 'uhr2'), 'hear']);
         return keep;
       }, KINDS);
-      const bad = [];
-      const run = async (label, body) => { try { (await page.evaluate(`(async () => { ${LIB}\n${body}\n return bad; })()`)).forEach((m) => bad.push(label + ': ' + m)); } catch (e) { bad.push(label + ' abgebrochen: ' + String(e.message || e).split('\n')[0]); } };
-      const shot = async (n) => { if (SHOTS) await page.screenshot({ path: path.join(SHOTS, `${vname.replace('×', 'x')}-${n}.png`) }).catch(() => {}); };
+      const G = H.layout(page, VIEWS, LIB, SHOTS), { bad, run, shot } = G;
       // Auswahl (mit und ohne Stimme)
       for (const mode of ['hear', 'none']) {
         await page.evaluate(([g, v]) => { LT.k4.en.voice = v === 'none' ? null : v; LT.speech._enTest = v === 'hear' ? true : undefined; LT.ui.gateReset(); LT.app.screen = null; LT.test.start(g); }, [GAME, mode]);
         await page.waitForSelector('.k4-skill');
-        await run('Auswahl ' + mode, `await wait(500); $$('.k4-skill, .k4-mix').forEach((n, i) => reachable(n, 'Auswahl ' + i)); noHScroll('Auswahl'); infinite($('.k4-pick'), 'Auswahl'); stage().scrollTop = 0; await wait(50); chk(R($('.k4-pick-title')).top >= R(stage()).top - 1, 'Titel oben abgeschnitten'); $$('.en-note').forEach((n) => chk(R(n).right <= W + 1 && R(n).left >= -1, 'Hinweis seitlich'));`);
+        await run('Auswahl ' + mode, `$$('.k4-skill, .k4-mix').forEach((n, i) => reachable(n, 'Auswahl ' + i)); noHScroll('Auswahl'); infinite($('.k4-pick'), 'Auswahl'); stage().scrollTop = 0; await wait(50); chk(R($('.k4-pick-title')).top >= R(stage()).top - 1, 'Titel oben abgeschnitten'); $$('.en-note').forEach((n) => chk(R(n).right <= W + 1 && R(n).left >= -1, 'Hinweis seitlich'));`, 500);
         await shot('auswahl-' + mode);
       }
       for (const [skill, kind, lv, mode] of sig) {
         const label = `${skill}/${kind}${lv}${mode === 'read' ? '(lesen)' : ''}`;
         try {
+          await G.naechste(); // jede Aufgabe beginnt in einer anderen Größe, danach werden alle gemessen
           await page.evaluate(`(${FORCE})(${JSON.stringify({ skill, kind, lv, pool: 40 })})`);
           await page.evaluate(([g, v]) => { LT.k4.en.voice = v === 'read' ? 'read' : 'hear'; LT.speech._enTest = v === 'read' ? undefined : true; LT.ui.gateReset(); LT.app.screen = null; LT.test.start(g); }, [GAME, mode]);
           await page.waitForSelector('.k4-skill');
@@ -923,19 +897,17 @@ module.exports = (part) => async function english(env) {
           const w1 = await ANS(page, false);
           if (/keine falsche|nicht bereit/.test(w1)) { bad.push(label + ' ' + w1); continue; }
           await page.waitForSelector('.k4-fb.is-tip', { timeout: 6000 });
-          await run(label + ' nach Tipp', `await wait(600); await check('${label} Tipp'); const fb = $('.k4-fb'); chk(R(fb).left >= -1 && R(fb).right <= W + 1, 'Tipptext seitlich'); fb.scrollIntoView({block:'nearest'}); chk(R(fb).bottom <= H + 1 && R(fb).top >= -1 || R(fb).height > H - 60, 'Tipp nicht erreichbar ' + box(fb));`);
+          await run(label + ' nach Tipp', `await check('${label} Tipp'); const fb = $('.k4-fb'); chk(R(fb).left >= -1 && R(fb).right <= W + 1, 'Tipptext seitlich'); fb.scrollIntoView({block:'nearest'}); chk(R(fb).bottom <= H + 1 && R(fb).top >= -1 || R(fb).height > H - 60, 'Tipp nicht erreichbar ' + box(fb));`, 800);
           await shot(label.replace(/[\/()]/g, '-') + '-2tip');
-          await page.waitForTimeout(800);
           const second = await ANS(page, false);
           if (/keine falsche|nicht bereit/.test(second)) continue;
           await page.waitForSelector('.k4-fb.is-miss', { timeout: 6000 });
-          await run(label + ' nach Lösung', `await wait(700); await check('${label} Lösung'); reachable($('.k4-next'), 'Weiter'); const fb = $('.k4-fb'); chk(R(fb).left >= -1 && R(fb).right <= W + 1, 'Lösungstext seitlich');`);
+          await run(label + ' nach Lösung', `await check('${label} Lösung'); reachable($('.k4-next'), 'Weiter'); const fb = $('.k4-fb'); chk(R(fb).left >= -1 && R(fb).right <= W + 1, 'Lösungstext seitlich');`, 700);
           await shot(label.replace(/[\/()]/g, '-') + '-3lsg');
         } catch (e) { bad.push(label + ' abgebrochen: ' + String(e.message || e).split('\n')[0]); }
       }
-      add(`Layout ${vname}: English (Auswahl mit und ohne Stimme; ${sig.length} Aufgabenarten mit unterschiedlichem Aufbau – Bild, Uhr, Hörkarte, Lückensatz, Sprechblase, Text, Bausteine, Buchstaben, Antworten als Text, Bild oder Uhr – je am Anfang, nach dem Tipp und nach der Lösung): alles im Bild oder per Scrollen erreichbar, Frage oben nicht abgeschnitten, Knöpfe ≥ 44 px, nichts unter Flo, kein seitliches Scrollen, keine endlose Animation`,
-        bad.length === 0, bad.slice(0, 6).join(' | '));
-      await page.context().close();
+      G.ergebnis((vname, bad) => add(`Layout ${vname}: English (Auswahl mit und ohne Stimme; ${sig.length} Aufgabenarten mit unterschiedlichem Aufbau – Bild, Uhr, Hörkarte, Lückensatz, Sprechblase, Text, Bausteine, Buchstaben, Antworten als Text, Bild oder Uhr – je am Anfang, nach dem Tipp und nach der Lösung): alles im Bild oder per Scrollen erreichbar, Frage oben nicht abgeschnitten, Knöpfe ≥ 44 px, nichts unter Flo, kein seitliches Scrollen, keine endlose Animation`,
+        bad.length === 0, bad.length + ' Funde: ' + bad.slice(0, 6).join(' | ')));
     });
   }
 

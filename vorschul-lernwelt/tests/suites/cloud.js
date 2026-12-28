@@ -408,12 +408,11 @@ module.exports = async function cloud(env, { boot }) {
   {
     const r = await open({ seed });
     await waitFor(r, () => LT.progress.profile.stars === 209);
-    for (let n = 1; n <= 12; n++) {
-      await r.evaluate((n) => { LT.progress.setStars(100 + n); }, n);
-      await r.waitForTimeout(20);
-      await r.evaluate(() => LT.cloud.loadNow());
-      await r.waitForTimeout(15);
-    }
+    // ganze Folge im Browser: Jedes Laden muss vor dem entprellten Sichern (150 ms) kommen, die Wege über Playwright wären dafür zu langsam
+    await r.evaluate(async () => {
+      const wait = (ms) => new Promise((f) => setTimeout(f, ms));
+      for (let n = 1; n <= 12; n++) { LT.progress.setStars(100 + n); await wait(20); await LT.cloud.loadNow(); await wait(15); }
+    });
     const bk = await backups(r);
     add('Sicherheitskopien: höchstens 10 bleiben (12 Überschreibungen)', bk.length === 10, String(bk.length));
     add('Sicherheitskopien: keine verwaisten Teile', await r.evaluate(() => { const heads = Object.keys(window.__srv).filter((k) => /\/backup-\d+$/.test(k)).map((k) => window.__srv[k]); const parts = new Set(heads.flatMap((h) => h.parts.map((p) => 'data/users/u1/' + p))); return Object.keys(window.__srv).filter((k) => /\/b\d+-\d+$/.test(k)).every((k) => parts.has(k)); }));

@@ -1,6 +1,6 @@
 /* ==========================================================================
    Klasse 4 – Größen-Markt (js/games/klasse4/groessen-tasks.js, groessen-markt.js, css/k4-groessen.css, js/world3d/islands/markt.js).
-   Teil der Suite „klasse4“ (Jobs „groessen-logik“, „groessen-spielen“, „groessen-welt“, „groessen-layout0“ … „groessen-layout6“):
+   Teil der Suite „klasse4“ (Jobs „groessen-logik“, „groessen-spielen“, „groessen-layout“, 3D gemeinsam in „mathe4-welt“):
    node tests/smoke.js --suite=klasse4 --job=groessen-logik
 
    - Quelltext: kein :hover, keine endlose Animation im Stylesheet, keine Modellnamen, keine Umschreibungen (ue/oe/ae), Einbindung in index.html
@@ -16,14 +16,16 @@
    ========================================================================== */
 const fs = require('fs');
 const path = require('path');
-const { res, kid, open, seedScript } = require('./profiles-lib');
+const { res, kid, open } = require('./profiles-lib');
 const props = require('../lib/groessen-props');
+const { seiten, lauer, runde, beruhigung, layout, insel3d } = require('../lib/k4-hilfe');
 
 const ROOT = path.resolve(__dirname, '..', '..');
 const SETTINGS_K4 = { stage: 'klasse4', speechMode: 'tap', showText: true, dailyLimit: 45, breakMinutes: 30, demoFirst: false, wordIntro: false, previewTap: false };
 const k4kid = (extra = {}) => kid(5, Object.assign({ name: 'Lea', settings: SETTINGS_K4 }, extra));
 const VIEWS = [['375×667', { width: 375, height: 667 }], ['390×844', { width: 390, height: 844 }], ['844×390', { width: 844, height: 390 }], ['844×340', { width: 844, height: 340 }],
   ['667×320', { width: 667, height: 320 }], ['768×1024', { width: 768, height: 1024 }], ['1024×768', { width: 1024, height: 768 }]];
+const QUER = { width: 1180, height: 820 }; // Standardgröße von smoke.js
 const IDS = ['grgeld', 'grlaenge', 'grgewicht', 'grhohl', 'grzeit', 'grsach'];
 
 /** Läuft im Browser: erzwingt Aufgaben einer Art (und Stufe); wählt unter mehreren die mit dem längsten Text (ungünstigster Fall fürs Layout). */
@@ -41,16 +43,18 @@ function FORCE(f) {
       if (f.two && !(t.a.length === 2 && Number(t.a[0]) > 0 && t.fields[0] !== 'Stunde')) continue;
       const sc = JSON.stringify([t.q, t.opts, t.items, t.cmp, t.table, t.note]).length;
       if (sc > score) { best = t; score = sc; }
+      if (f.erste) break; // beim Durchspielen genügt die erste passende Aufgabe, die Suche nach der längsten ist nur fürs Layout wichtig
     }
     window.__zt = best || g(f.skill, f.lv);
     return window.__zt;
   };
 }
 
-/** Teile (damit die Läufe parallel laufen): 'logik', 'spielen', 'welt' (3D), 'layout0' … 'layout6' (je eine Größe). */
+/** Teile (damit die Läufe parallel laufen): 'logik', 'spielen', 'welt' (3D), 'layout' (jede Station einmal spielen, alle sieben Größen messen). */
 module.exports = (part) => async function groessen(env) {
   const out = [];
   const only = (name) => part === name;
+  const seite = seiten((viewport) => open(env, { picked: true, local: { profile: k4kid() }, query: '&unlock=real', viewport })); // eine Seite für alle Abschnitte des Jobs
   const add = (name, ok, reason) => out.push(res('Größen-Markt: ' + name, ok, reason));
   const guard = async (n, fn) => { try { await fn(); } catch (e) { add('Abschnitt ' + n + ' abgebrochen', false, String((e && e.message) || e).split('\n').slice(0, 3).join(' ')); } };
 
@@ -82,7 +86,7 @@ module.exports = (part) => async function groessen(env) {
 
   /* ======================= Anmeldung und Eigenschaftstests ======================= */
   if (only('logik')) await guard('Logik', async () => {
-    const page = await open(env, { picked: true, local: { profile: k4kid() }, query: '&unlock=real' });
+    const page = await seite.hol(QUER);
     const R = await page.evaluate(() => {
       const g = LT.games['groessen-markt'], K = LT.k4, G = K.gr, o = {};
       o.def = g ? { area: g.area, grade: g.grade, stages: g.stages, adaptive: g.adaptive, kind: g.kind || 'lern', levels: g.levels, rounds: g.rounds, noDemo: g.noDemo, skillKeys: g.skillKeys, parent: g.parent && [g.parent.skill, g.parent.goal, g.parent.tip, (g.parent.levels || []).length, (g.parent.levels || []).every((s) => s.length > 60)], title: g.title } : null;
@@ -114,7 +118,6 @@ module.exports = (part) => async function groessen(env) {
     add('Unabhängiger Löser rät nie: unsinnige Texte (falsche Größe, Rest passt nicht, negatives Ergebnis, Mitternacht ohne Hinweis, Division geht nicht auf …) werden abgelehnt', P.rejected.length === 0, P.rejected.slice(0, 5).join(' | '));
     add(`Schreibweise ⇔ Lesen: ${P.trips} Rundreisen (gemischt, Komma, ganze Zahl, kanonische Antwort) über alle benachbarten Einheitenpaare`, P.trip.length === 0 && P.trips > 3000, P.trip.slice(0, 5).join(' | '));
     add(`Einheit zuordnen: ${P.extra.estCount} Schätzaufgaben (${JSON.stringify(P.extra.estPerDim)}), genau eine Angabe im Bereich, Bereich höchstens 6-mal so breit wie sein Anfang, falsche Angaben mindestens 5-mal außerhalb`, P.estBad.length === 0, P.estBad.slice(0, 5).join(' | '));
-    await page.context().close();
   });
 
   /* ======================= Spielen durch Antippen ======================= */
@@ -154,24 +157,23 @@ module.exports = (part) => async function groessen(env) {
     ['grzeit', 'zfp1', 6], ['grzeit', 'zsp', 4], ['grzeit', 'zwd', 3], ['grsach', 's:vergleich', 7], ['grsach', 's:laster', 2]];
   /* [Beruhigungszeit] Nach dem Aufbau einer Aufgabe nimmt der Eingabebereich kurz keine Berührung an (Doppeltippen auf die Vorgängerantwort), danach schon */
   if (only('spielen')) await guard('Beruhigungszeit', async () => {
-    const page = await open(env, { picked: true, local: { profile: k4kid() }, query: '&unlock=real', viewport: { width: 1024, height: 768 } });
-    await START(page, { skill: 'grgeld', kind: 'rx', lv: 2, pool: 60 });
+    const page = await seite.hol({ width: 1024, height: 768 });
+    await page.evaluate(`(${FORCE})(${JSON.stringify({ skill: 'grgeld', kind: 'rx', lv: 2, pool: 60 })})`);
+    await page.evaluate(() => { LT.ui.gateReset(); LT.app.screen = null; LT.test.start('groessen-markt'); });
+    await page.waitForSelector('.k4-skill');
+    const [st0, st1] = await beruhigung(page, 'grgeld', '.gm-in');
     const bad = [];
-    const st0 = await page.evaluate(() => { const n = document.querySelector('.gm-in'); return n && { cls: n.classList.contains('k4-settling'), pe: getComputedStyle(n).pointerEvents }; });
     if (!st0 || !st0.cls || st0.pe !== 'none') bad.push('Eingabebereich nimmt direkt nach dem Aufbau noch Berührungen an: ' + JSON.stringify(st0));
-    await page.waitForTimeout(900);
-    const st1 = await page.evaluate(() => { const n = document.querySelector('.gm-in'); return n && { cls: n.classList.contains('k4-settling'), pe: getComputedStyle(n).pointerEvents }; });
     if (!st1 || st1.cls || st1.pe === 'none') bad.push('Eingabebereich bleibt nach der Beruhigungszeit gesperrt: ' + JSON.stringify(st1));
     add('Beruhigungszeit: direkt nach dem Aufbau einer Aufgabe nimmt der Eingabebereich keine Berührung an (Doppeltippen), nach 0,7 s schon', bad.length === 0, bad.join(' | '));
-    await page.context().close();
   });
 
   if (only('spielen')) await guard('Spielen', async () => {
     const bad = [], seen = {};
     for (const [skill, kind, lv] of KINDS) {
-      const page = await open(env, { picked: true, local: { profile: k4kid() }, query: '&unlock=real', viewport: { width: 1024, height: 768 } });
+      const page = await seite.hol({ width: 1024, height: 768 });
       try {
-        await START(page, { skill, kind, lv, pool: 400 });
+        await START(page, { skill, kind, lv, pool: 400, erste: true });
         const t1 = await page.evaluate(() => ({ ui: window.__zt.ui, k: window.__zt.k }));
         seen[skill + '/' + kind] = t1.ui;
         if (t1.k !== kind) bad.push(skill + kind + ' erzwungene Art ' + t1.k);
@@ -199,7 +201,6 @@ module.exports = (part) => async function groessen(env) {
         const r2 = await page.evaluate((s) => { const x = LT.progress.profile.k4.skills[s]; return { n: x.n, ok: x.ok, rep: (x.rep || []).length, due: !!x.due, streak: x.streak }; }, skill);
         if (r2.n !== 2 || r2.ok !== 1 || r2.rep !== 1 || !r2.due || r2.streak !== -1) bad.push(skill + kind + ' Fehler gemerkt: ' + JSON.stringify(r2));
       } catch (e) { bad.push(skill + kind + ' abgebrochen: ' + String(e.message).split('\n')[0]); }
-      await page.context().close();
     }
     add('Durchspielen je Art (' + KINDS.length + ' Arten: Umwandeln mit/ohne Komma, Münzen, Vergleichen, Ordnen, Einkauf, Einheit zuordnen, Zählen, Uhrzeiten, Fahrplan, Zeitspanne, Wochentag, Vergleich, Lastwagen): richtig zählt auf Anhieb; falsch → Tipp ohne „Weiter“; nochmal falsch → Lösung + „Weiter“; Fehler ist je Fertigkeit gezählt und für morgen vorgemerkt',
       bad.length === 0, bad.slice(0, 4).join(' | '));
@@ -210,42 +211,39 @@ module.exports = (part) => async function groessen(env) {
     const click = `(n) => n.dispatchEvent(new MouseEvent('click', { bubbles: true }))`;
     const typeIn = (page, vals) => page.evaluate(`((vals) => { const click = ${click}; vals.forEach((v) => { String(v).split('').forEach((c) => click(document.querySelector('.k4-key[data-key="' + (c === ',' ? 'comma' : c) + '"]'))); click(document.querySelector('.k4-ok')); }); })(${JSON.stringify(vals)})`);
     // (1) Kommazahl: 2,5 und 2,50 zählen gleich; die Komma-Taste ist da
-    const p1 = await open(env, { picked: true, local: { profile: k4kid() }, query: '&unlock=real', viewport: { width: 1024, height: 768 } });
+    const p1 = await seite.hol({ width: 1024, height: 768 });
     await START(p1, { skill: 'grlaenge', kind: 'rx', lv: 3, pool: 600, comma: true });
     const t1 = await p1.evaluate(() => window.__zt);
     if (t1.comma !== true || !/mit Komma/.test(t1.q)) bad.push('erzwungene Kommaaufgabe fehlt ' + t1.q);
     if (!(await p1.evaluate(() => !!document.querySelector('.k4-key[data-key="comma"]')))) bad.push('Komma-Taste fehlt bei ' + t1.q);
+    const ok1 = await lauer(p1, '.k4-fb.is-ok');
     await typeIn(p1, [t1.a[0] + (/,/.test(t1.a[0]) ? '0' : ',0')]); // eine Null zu viel: gleicher Wert
-    await p1.waitForSelector('.k4-fb.is-ok', { timeout: 5000 }).catch(() => bad.push('„' + t1.a[0] + '0“ statt „' + t1.a[0] + '“ wird nicht als richtig gewertet: ' + t1.q));
-    await p1.context().close();
+    await ok1(5000).catch(() => bad.push('„' + t1.a[0] + '0“ statt „' + t1.a[0] + '“ wird nicht als richtig gewertet: ' + t1.q));
     // (2) ganze Zahl: keine Komma-Taste
-    const p2 = await open(env, { picked: true, local: { profile: k4kid() }, query: '&unlock=real', viewport: { width: 1024, height: 768 } });
+    const p2 = await seite.hol({ width: 1024, height: 768 });
     await START(p2, { skill: 'grlaenge', kind: 'rx', lv: 2, pool: 600, comma: false });
     const t2 = await p2.evaluate(() => window.__zt);
     if (await p2.evaluate(() => !!document.querySelector('.k4-key[data-key="comma"]'))) bad.push('Komma-Taste bei ganzer Zahl: ' + t2.q);
-    await p2.context().close();
     // (3) zwei Felder: Hinweis zur Normalform; nicht normierte Eingabe (3 € 125 ct statt 4 € 25 ct) gilt nicht
-    const p3 = await open(env, { picked: true, local: { profile: k4kid() }, query: '&unlock=real', viewport: { width: 1024, height: 768 } });
+    const p3 = await seite.hol({ width: 1024, height: 768 });
     await START(p3, { skill: 'grgeld', kind: 'rx', lv: 2, pool: 600, two: true });
     const t3 = await p3.evaluate(() => window.__zt);
     const note = await p3.evaluate(() => (document.querySelector('.gm-note') || {}).textContent || '');
     if (!/weniger als 100 stehen/.test(note)) bad.push('Hinweis zur Normalform fehlt: ' + note);
     await typeIn(p3, [String(Number(t3.a[0]) - 1), String(Number(t3.a[1]) + 100)]);
     await p3.waitForSelector('.k4-fb.is-tip', { timeout: 5000 }).catch(() => bad.push('nicht normierte Eingabe wird nicht als falsch gewertet: ' + t3.q + ' ' + JSON.stringify(t3.a)));
-    await p3.context().close();
     add('Eingabeformate: 2,5 und 2,50 zählen gleich (Komma-Taste nur bei „mit Komma“), bei zwei Feldern steht der Hinweis zur Normalform da und eine nicht normierte Eingabe (3 € 125 ct statt 4 € 25 ct) gilt nicht', bad.length === 0, bad.slice(0, 4).join(' | '));
   });
 
   if (only('spielen')) await guard('Fahrplan', async () => {
-    const page = await open(env, { picked: true, local: { profile: k4kid() }, query: '&unlock=real', viewport: { width: 390, height: 844 } });
+    const page = await seite.hol({ width: 390, height: 844 });
     await START(page, { skill: 'grzeit', kind: 'zfp1', lv: 6, pool: 400 });
     const r = await page.evaluate(() => ({ rows: document.querySelectorAll('.gm-trow').length, head: [...document.querySelectorAll('.gm-trow.is-head .gm-tcell')].map((c) => c.textContent), t: window.__zt.table.rows.length }));
     add('Fahrplan: Tabelle mit Kopfzeile und allen Haltestellen sichtbar', r.rows === r.t + 1 && r.head.join() === 'Haltestelle,Zug A,Zug B,Zug C', JSON.stringify(r));
-    await page.context().close();
   });
 
   if (only('spielen')) await guard('Wiederholung', async () => {
-    const page = await open(env, { picked: true, local: { profile: k4kid() }, query: '&unlock=real', viewport: { width: 1024, height: 768 } });
+    const page = await seite.hol({ width: 1024, height: 768 });
     await page.evaluate(() => {
       const G = LT.k4.gr, t = G.gen('grlaenge', 3);
       const sk = LT.progress.profile.k4.skills;
@@ -258,11 +256,10 @@ module.exports = (part) => async function groessen(env) {
     await page.waitForSelector('.gm-q');
     const r = await page.evaluate(() => ({ review: !!document.querySelector('.k4-chip-review'), q: document.querySelector('.gm-q').textContent + ' ' + ((document.querySelector('.gm-ans') || {}).textContent || ''), want: window.__rt.q }));
     add('Wiederholung von gestern: die vorgemerkte Fehlaufgabe kommt zuerst wieder (mit Hinweis „Wiederholung von gestern“, Text unverändert)', r.review && r.q.replace(/\s+/g, ' ').trim().replace(/^Welches Zeichen passt\?.*$/, '') === r.want.replace(/\s+/g, ' ').trim().replace(/^Welches Zeichen passt\?.*$/, ''), JSON.stringify(r));
-    await page.context().close();
   });
 
   if (only('spielen')) await guard('Runde', async () => {
-    const page = await open(env, { picked: true, local: { profile: k4kid() }, query: '&unlock=real', viewport: { width: 1024, height: 768 } });
+    const page = await seite.hol({ width: 1024, height: 768 });
     await page.evaluate(() => { LT.ui.gateReset(); LT.app.screen = null; LT.test.start('groessen-markt'); });
     await page.waitForSelector('.k4-mix');
     const pick = await page.evaluate(() => ({ skills: document.querySelectorAll('.k4-skill').length, mix: !!document.querySelector('.k4-mix'), small: Math.min(...[...document.querySelectorAll('.k4-skill, .k4-mix')].map((b) => b.getBoundingClientRect().height)),
@@ -271,24 +268,19 @@ module.exports = (part) => async function groessen(env) {
     await page.click('.k4-mix');
     await page.waitForSelector('.gm-q');
     const pos = []; let maxFull = 0;
-    for (let i = 0; i < 80; i++) {
-      const s = await page.evaluate(() => ({ st: LT.test.state(), leg: (document.querySelector('.gm-leg') || {}).textContent || '', full: document.querySelectorAll('.gm-crate.is-full').length, crates: document.querySelectorAll('.gm-crate').length }));
-      if (s.st.ended) break;
+    for (const s of await runde(page, `() => ({ leg: (document.querySelector('.gm-leg') || {}).textContent || '', full: document.querySelectorAll('.gm-crate.is-full').length, crates: document.querySelectorAll('.gm-crate').length })`, { schritte: 80 })) {
       if (s.leg) pos.push(s.leg);
       maxFull = Math.max(maxFull, s.full);
       if (s.crates !== 8 && s.leg) pos.push('KISTEN ' + s.crates);
-      if (s.st.hasSolver) await page.evaluate(() => LT.test.solve());
-      await page.waitForTimeout(150);
     }
     const end = await page.evaluate(() => ({ ended: LT.test.state().ended, rec: LT.progress.game('groessen-markt'), items: Object.keys((LT.progress.profile.items || {})['groessen-markt'] || {}), skills: Object.keys(LT.progress.profile.k4.skills) }));
     const legs = Array.from(new Set(pos));
     add('Runde „Gemischt“ mit dem Test-Löser: endet nach 8 Aufgaben, der Marktstand zählt die Kisten (1 bis 8 von 8, immer 8 Kisten, Kisten füllen sich), Lerninhalte sind Fertigkeiten (kein Eintrag je Aufgabe), Fertigkeiten bekommen Stand',
       end.ended && end.rec.rounds === 1 && legs.length >= 6 && !legs.some((l) => /KISTEN/.test(l)) && maxFull >= 6 && end.items.length >= 1 && end.items.every((k) => IDS.includes(k)) && end.skills.every((k) => IDS.includes(k)), JSON.stringify([legs, maxFull, end]));
-    await page.context().close();
   });
 
   if (only('spielen')) await guard('Zeitlimit', async () => {
-    const p2 = await open(env, { picked: true, query: '&unlock=real', local: { profile: k4kid({ daily: {} }) } });
+    const p2 = await seite.hol(QUER);
     await p2.evaluate(() => { LT.app.graceSeconds = 1; LT.app.screen = null; LT.app.startGame('groessen-markt', { from: 'area' }); });
     await p2.waitForSelector('.k4-mix');
     await p2.click('.k4-mix');
@@ -297,38 +289,20 @@ module.exports = (part) => async function groessen(env) {
     await p2.waitForTimeout(3200);
     const t = await p2.evaluate(() => ({ q: !!document.querySelector('.gm-q'), limit: !!document.querySelector('.limit-screen'), screen: LT.app.screen }));
     add('Zeitlimit: das Aufgabenspiel wird mitten in der Runde nicht abgebrochen (das Tor greift am Rundenende, wie im Dojo)', t.q && !t.limit && t.screen === 'game', JSON.stringify(t));
-    await p2.context().close();
-    const page = await open(env, { picked: true, query: '&unlock=real', local: { profile: k4kid({ daily: {} }) } });
+    const page = await seite.hol(QUER);
     await page.evaluate(() => { LT.ui.gateReset(); LT.app.screen = null; LT.app.startGame('groessen-markt', { from: 'area' }); });
     await page.waitForSelector('.k4-mix');
-    for (let i = 0; i < 100; i++) {
-      const st = await page.evaluate(() => LT.test.state());
-      if (st.ended) break;
-      if (st.hasSolver) await page.evaluate(() => LT.test.solve());
-      await page.waitForTimeout(120);
-    }
+    await runde(page, undefined, { schritte: 100, pause: 120 });
     await page.evaluate(() => { LT.progress.profile.daily[LT.util.today()] = 46 * 60; LT.progress.save(true); });
     await page.click('.round-again');
     await page.waitForSelector('.limit-screen', { timeout: 5000 }).catch(() => {});
     const lim = await page.evaluate(() => ({ limit: !!document.querySelector('.limit-screen'), game: LT.engine.current && LT.engine.current.id, screen: LT.app.screen }));
     add('Zeitlimit: „Nochmal“ nach Ende der Zeit führt zum Limit-Bildschirm (keine neue Runde)', lim.limit && !lim.game && lim.screen === 'limit', JSON.stringify(lim));
-    await page.context().close();
   });
 
   /* ======================= 3D: Marktstand auf der Insel ======================= */
   if (only('welt')) await guard('Insel 3D', async () => {
-    const page = await open(env, { picked: true, local: { profile: k4kid() }, query: '&unlock=real&3d=1', viewport: { width: 1024, height: 768 } });
-    const errs = [];
-    page.on('pageerror', (e) => errs.push(e.message));
-    page.on('console', (m) => { if (m.type() === 'error') errs.push(m.text()); });
-    const SLOW = { timeout: 90000 };
-    await page.waitForFunction(() => window.LT && LT.w3d, null, SLOW);
-    const started = await page.evaluate(() => LT.w3d.start());
-    await page.waitForFunction(() => LT.w3d.stats.frames >= 2, null, SLOW).catch(() => {});
-    await page.evaluate(() => { LT.app.screen = null; LT.app.showArea('mathe4'); });
-    await page.waitForSelector('.game-card');
-    const f0 = await page.evaluate(() => LT.w3d.stats.frames);
-    await page.waitForFunction((f) => LT.w3d.stats.frames > f + 1, f0, SLOW).catch(() => {});
+    const { page, errs, started, f0 } = await insel3d(env, () => open(env, { picked: true, local: { profile: k4kid() }, query: '&unlock=real&3d=1', viewport: { width: 1024, height: 768 } }), 'mathe4');
     const R = await page.evaluate(() => {
       const isl = LT.w3d.islands.mathe4, names = [];
       const root = isl && (isl.group || isl);
@@ -347,7 +321,6 @@ module.exports = (part) => async function groessen(env) {
     const hits = ms ? O.rows.filter((r) => r !== ms && !['zeppelin-bahn', 'zeppelin', 'wiese', 'beschriftung', 'merged', 'beweglich'].includes(r.n) && r.x0 < ms.x1 - 0.05 && r.x1 > ms.x0 + 0.05 && r.z0 < ms.z1 - 0.05 && r.z1 > ms.z0 + 0.05 && r.y0 < ms.y1 && r.y1 > ms.y0).map((r) => r.n + ' ' + [r.x0, r.x1, r.z0, r.z1].map((v) => v.toFixed(1)).join('/')) : ['kein Marktstand ' + JSON.stringify(O).slice(0, 300)];
     add('3D-Insel „Mathe-Arena“: der Marktstand überdeckt kein anderes Wahrzeichen (Grundflächen frei)', hits.length === 0, hits.join('; ') + ' || Stand ' + (ms ? [ms.x0, ms.x1, ms.z0, ms.z1].map((v) => v.toFixed(1)).join('/') : '?') + ' alle: ' + (O.rows || []).map((r) => r.n + ':' + [r.x0, r.x1, r.z0, r.z1].map((v) => Math.round(v)).join('/')).join(' '));
     add('3D-Insel „Mathe-Arena“: der Marktstand steht auf der Insel (ein einziges Wahrzeichen, das Luftschiff bleibt), Bilder laufen, keine Fehler', started === true && R.has && R.stand === 1 && R.zeppelin && R.frames > f0 && errs.length === 0, JSON.stringify([started, R, f0]) + errs.join(' | '));
-    await page.context().close();
   });
 
   /* ======================= Layout in sieben Größen ======================= */
@@ -403,49 +376,30 @@ module.exports = (part) => async function groessen(env) {
   `;
   const SCEN = [['grgeld', 'rx', 3], ['grgeld', 'coins', 3], ['grgeld', 'cmp', 3], ['grgeld', 'sort', 5], ['grgeld', 's:markt1', 7], ['grlaenge', 'est', 1], ['grlaenge', 'rx', 6], ['grlaenge', 'cmp', 5], ['grlaenge', 's:etappe', 7],
     ['grgewicht', 's:laster', 7], ['grhohl', 's:gefaess', 8], ['grzeit', 'z12', 5], ['grzeit', 'zfp3', 8], ['grzeit', 'zfp2', 7], ['grzeit', 'zsp', 8], ['grsach', 's:markt3', 8], ['grsach', 's:vergleich', 8], ['grsach', 's:ausflug', 8]];
-  for (let vi = 0; vi < VIEWS.length; vi++) {
-    const [vname, vp] = VIEWS[vi];
-    if (!only('layout' + vi)) continue;
-    await guard('Layout ' + vname, async () => {
-      const page = await open(env, { picked: true, local: { profile: k4kid() }, viewport: vp, query: '&unlock=real' });
-      const bad = [];
-      const run = async (label, body) => { try { (await page.evaluate(`(async () => { ${LIB}\n${body}\n return bad; })()`)).forEach((m) => bad.push(label + ': ' + m)); } catch (e) { bad.push(label + ' abgebrochen: ' + String(e.message || e).split('\n')[0]); } };
-      await page.evaluate(() => { LT.ui.gateReset(); LT.app.screen = null; LT.test.start('groessen-markt'); });
-      await page.waitForSelector('.k4-skill');
-      await run('Auswahl', `await wait(300); part('.k4-skill, .k4-mix', 'Auswahl'); noHScroll('Auswahl'); infinite($('.k4-pick'), 'Auswahl'); stage().scrollTop = 0; await wait(50); chk(R($('.k4-pick-title')).top >= R(stage()).top - 1, 'Titel oben abgeschnitten');`);
-      // [Auswahl gescrollt] Ist die Fertigkeits-Auswahl nach unten gescrollt, darf die neue Aufgabe nicht mitscrollen: die Frage steht oben im Bild
-      await page.evaluate(() => { const st = document.querySelector('.stage'); st.scrollTop = st.scrollHeight; [...document.querySelectorAll('.k4-skill')].pop().click(); });
-      await page.waitForSelector('.gm-q');
-      await page.waitForTimeout(300);
-      await run('Auswahl gescrollt', `const qn = $('.gm-q'); chk(R(qn).top >= R(stage()).top - 1, '[Auswahl gescrollt] Frage oben abgeschnitten ' + box(qn) + ' Bühne ' + Math.round(R(stage()).top) + ' scrollTop ' + stage().scrollTop);`);
-      await page.evaluate(() => { LT.ui.gateReset(); LT.app.screen = null; LT.test.start('groessen-markt'); });
-      await page.waitForSelector('.k4-skill');
-      for (const [skill, kind, lv] of SCEN) {
-        const label = `${skill}/${kind}`;
-        try {
-          await page.evaluate(`(${FORCE})(${JSON.stringify({ skill, kind, lv, pool: 120 })})`);
-          await page.evaluate(() => { LT.ui.gateReset(); LT.app.screen = null; LT.test.start('groessen-markt'); });
-          await page.waitForSelector('.k4-skill');
-          await page.evaluate((id) => document.querySelector('.k4-skill[data-skill="' + id + '"]').click(), skill);
-          await page.waitForSelector('.gm-q');
-          await page.waitForTimeout(250);
-          await run(label, `await check('${label}');`);
-          if (['grgeld/rx', 'grgeld/coins', 'grgeld/sort', 'grlaenge/rx', 'grzeit/zfp3', 'grsach/s:markt3', 'grsach/s:vergleich', 'grgeld/cmp'].includes(label)) {
-            await ANSWER(page, false, 0);
-            await page.waitForSelector('.k4-fb.is-tip', { timeout: 5000 });
-            await run(label + ' nach Tipp', `await wait(900); await check('${label} Tipp'); const fb = $('.k4-fb'); stage().scrollTop = 0; chk(R(fb).left >= -1 && R(fb).right <= W + 1, 'Tipptext seitlich'); fb.scrollIntoView({block:'nearest'}); chk(R(fb).bottom <= H + 1 && R(fb).top >= -1 || R(fb).height > H - 60, 'Tipp nicht erreichbar ' + box(fb));`);
-            await page.waitForTimeout(700);
-            await ANSWER(page, false, 1);
-            await page.waitForSelector('.k4-fb.is-miss', { timeout: 5000 });
-            await run(label + ' nach Lösung', `await wait(900); await check('${label} Lösung'); reachable($('.k4-next'), 'Weiter'); const fb = $('.k4-fb'); chk(R(fb).left >= -1 && R(fb).right <= W + 1, 'Lösungstext seitlich');`);
-          }
-        } catch (e) { bad.push(label + ' abgebrochen: ' + String(e.message || e).split('\n')[0]); }
-      }
-      add(`Layout ${vname}: Größen-Markt (Auswahl; Umwandeln mit Zahlenblock und Komma, Münzen, Vergleichen, Ordnen, Sachaufgaben, Fahrplan; nach Tipp und nach Lösung): alles im Bild oder per Scrollen erreichbar, Frage oben nicht abgeschnitten, Ziele ≥ 44 px, kein seitliches Scrollen, nichts unter Flo, keine endlosen Animationen`,
-        bad.length === 0, bad.slice(0, 6).join(' | '));
-      await page.context().close();
-    });
-  }
+  if (only('layout')) await guard('Layout', async () => {
+    const page = await seite.hol(VIEWS[0][1]);
+    const L = await layout({ page, views: VIEWS, LIB, game: 'groessen-markt', frage: '.gm-q', gescrollt: true });
+    for (const [skill, kind, lv] of SCEN) {
+      const label = `${skill}/${kind}`;
+      try {
+        await page.evaluate(`(${FORCE})(${JSON.stringify({ skill, kind, lv, pool: 840 })})`);
+        await L.aufgabe(skill);
+        await L.run(label, `await check('${label}');`);
+        if (['grgeld/rx', 'grgeld/coins', 'grgeld/sort', 'grlaenge/rx', 'grzeit/zfp3', 'grsach/s:markt3', 'grsach/s:vergleich', 'grgeld/cmp'].includes(label)) {
+          await ANSWER(page, false, 0);
+          await page.waitForSelector('.k4-fb.is-tip', { timeout: 5000 });
+          await page.waitForTimeout(900);
+          await L.run(label + ' nach Tipp', `await check('${label} Tipp'); const fb = $('.k4-fb'); stage().scrollTop = 0; chk(R(fb).left >= -1 && R(fb).right <= W + 1, 'Tipptext seitlich'); fb.scrollIntoView({block:'nearest'}); chk(R(fb).bottom <= H + 1 && R(fb).top >= -1 || R(fb).height > H - 60, 'Tipp nicht erreichbar ' + box(fb));`);
+          await ANSWER(page, false, 1);
+          await page.waitForSelector('.k4-fb.is-miss', { timeout: 5000 });
+          await page.waitForTimeout(900);
+          await L.run(label + ' nach Lösung', `await check('${label} Lösung'); reachable($('.k4-next'), 'Weiter'); const fb = $('.k4-fb'); chk(R(fb).left >= -1 && R(fb).right <= W + 1, 'Lösungstext seitlich');`);
+        }
+      } catch (e) { L.G.bad.push(label + ' abgebrochen: ' + String(e.message || e).split('\n')[0]); }
+    }
+    L.G.ergebnis((vname, bad) => add(`Layout ${vname}: Größen-Markt (Auswahl; Umwandeln mit Zahlenblock und Komma, Münzen, Vergleichen, Ordnen, Sachaufgaben, Fahrplan; nach Tipp und nach Lösung): alles im Bild oder per Scrollen erreichbar, Frage oben nicht abgeschnitten, Ziele ≥ 44 px, kein seitliches Scrollen, nichts unter Flo, keine endlosen Animationen`,
+      bad.length === 0, bad.slice(0, 6).join(' | ')));
+  });
 
   return out;
 };

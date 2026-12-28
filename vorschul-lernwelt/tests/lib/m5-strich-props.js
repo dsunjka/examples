@@ -5,9 +5,8 @@
    abgelehnt und erklärt, Vielfalt), (2) ein ZWEITER, hier geschriebener Nachrechner (BigInt, Einsetzen, spaltenweise Ziffernketten,
    alle Antwortmöglichkeiten durchprobiert: genau die gespeicherte ist richtig), (3) Erklärungen je Fehlerart, die das Ergebnis nicht
    verraten, (4) Vorgaben der Stufen (Überträge, Zahlengrößen). Ob Texte fachlich gut formuliert sind, prüft das nicht. */
-const fs = require('fs');
 const path = require('path');
-const vm = require('vm');
+const laden = require('./app-laden');
 
 const ROOT = path.resolve(__dirname, '..', '..');
 const FILES = ['js/games/gym/_zahl.js', 'js/games/gym/_eingabe.js', 'js/games/gym/_typen.js', 'js/games/gym/_rahmen.js', 'js/games/gym/m5-strich-tasks.js', 'js/games/gym/m5-strich.js'];
@@ -21,8 +20,8 @@ function load() {
     k4: { MAX_LEVEL: 8, FIXED_START: {}, skillInfo: () => null, registerSkills: () => {} },
     registerGame: () => {},
   };
-  const ctx = vm.createContext({ window, console: { log: () => {}, warn: (...a) => errors.push(a.join(' ')), error: (...a) => errors.push(a.join(' ')) } });
-  FILES.forEach((f) => vm.runInContext(fs.readFileSync(path.join(ROOT, f), 'utf8'), ctx, { filename: f }));
+  const ctx = { window, console: { log: () => {}, warn: (...a) => errors.push(a.join(' ')), error: (...a) => errors.push(a.join(' ')) } };
+  laden(ROOT, FILES, ctx);
   return { G: window.LT.gym, API: window.LT.gym.strich, errors };
 }
 
