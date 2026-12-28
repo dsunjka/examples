@@ -16,6 +16,7 @@ const fs = require('fs');
 const path = require('path');
 const { res, kid, open } = require('./profiles-lib');
 const H = require('../lib/station-hilfe');
+const { belegt } = require('../lib/k4-station');
 const props = require('../lib/satz-props');
 const altstaende = require('../lib/deutsch4-altstaende');
 const checker = require('../lib/satz-regeln');
@@ -584,6 +585,8 @@ module.exports = (part) => async function satz(env) {
     add('3D-Insel „Sprach-Werkstatt“: über der Standfläche der Werkbank liegt kein Eckpunkt eines anderen Wahrzeichens (auch nicht im zusammengefassten Gitter)', !V.err && vhits.length === 0 && (V.out || []).some(([, , tot]) => tot > 500), JSON.stringify(V).slice(0, 300) + vhits.join('; '));
     add('3D-Insel „Sprach-Werkstatt“: die Werkbank überdeckt kein anderes Wahrzeichen (Grundflächen frei)', hits.length === 0,
       hits.join('; ') + ' || Werkbank ' + (me ? [me.x0, me.x1, me.z0, me.z1].map((v) => v.toFixed(1)).join('/') : '?') + ' alle: ' + (O.rows || []).map((r) => r.n + ':' + [r.x0, r.x1, r.z0, r.z1].map((v) => Math.round(v * 10) / 10).join('/')).join(' '));
+    const schrank = await belegt(page, 'deutsch4', 'faecherschrank');
+    add('3D-Insel „Sprach-Werkstatt“: der Fächerschrank („Wortarten und Fälle“) steht einmal da und frei', !schrank.length, schrank.join('; '));
     const size = me ? Math.max(me.w, me.d) : 99;
     add('3D-Insel „Sprach-Werkstatt“: die Werkbank steht auf der Insel (ein einziges Wahrzeichen, klein: Grundfläche unter 2,2, die Zeitmaschine bleibt), Bilder laufen, keine Fehler',
       started === true && R.has && R.bank === 1 && R.zeit === 1 && size < 2.2 && R.frames > f0 && errs.length === 0, JSON.stringify([started, R, f0, size]) + errs.join(' | '));

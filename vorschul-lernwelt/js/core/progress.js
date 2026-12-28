@@ -233,10 +233,12 @@
     if (!stored || typeof stored !== 'object') return false;
     const m = merger().value('profile', stored, profile, { base: LT.store.base ? LT.store.base('profile') : null });
     if (LT.store.track) LT.store.track('profile', pk.raw);
-    if (merger().same(m, profile)) return false;
-    adopt(m);
-    if (!merger().same(m, stored)) P.save(); // der Arbeitsstand hatte noch Ungespeichertes: zusammen ablegen
-    return true;
+    const neu = !merger().same(m, profile);
+    if (neu) adopt(m);
+    // Dem Speicher fehlt etwas, das dieser Tab weiß (Ungespeichertes, oder der andere Tab hat im selben Augenblick mit einem älteren Stand überschrieben):
+    // zusammen ablegen – auch dann, wenn für diesen Tab selbst nichts neu war. Geschrieben wird immer die Vereinigung, deshalb kommen die Tabs zur Ruhe.
+    if (!merger().same(m, stored)) P.save();
+    return neu;
   };
   /** Zusammengeführter Stand (Konto, LT.cloud): in den Arbeitsstand übernehmen und sofort ablegen. Das Runden-Journal bleibt. */
   P.adoptMerged = function (m) {

@@ -1,5 +1,5 @@
 /* ==========================================================================
-   Stationsrahmen Klasse 5 bis 7 (js/games/gym/*.js, Klassen .gy-*). Nutzt das Aussehen der Klasse-4-Spiele mit (.k4-chip, .k4-q, .k4-fb,
+   Stationsrahmen Klasse 4 bis 7 (js/games/gym/*.js, Klassen .gy-*). Nutzt das Aussehen der Klasse-4-Spiele mit (.k4-chip, .k4-q, .k4-fb,
    .k4-next, .k4-pick aus css/k4.css). Touch zuerst: Ziele ≥ 44 px, kein Hover, keine Dauer-Animation, Hoch- und Querformat.
    ========================================================================== */
 .gy-wrap {
@@ -20,6 +20,7 @@
 /* css/k4.css setzt „Weiter“ im Querformat in eine zweite Spalte: hier steht er unten über die ganze Breite und bleibt beim Scrollen stehen */
 .gy-foot { grid-column: 1 / -1; position: sticky; bottom: env(safe-area-inset-bottom); z-index: 3; display: grid; justify-items: center; width: 100%; padding: 4px 0; pointer-events: none; }
 .gy-foot > .k4-next, .gy-card .k4-next { grid-column: auto; grid-row: auto; }
+.gy-foot.k4-settling > .k4-next { pointer-events: none; } /* K.settle: einen Moment lang nicht zu treffen (steht vor der Regel darunter, ist aber stärker) */
 .gy-foot > .k4-next { width: min(100%, 340px); pointer-events: auto; box-shadow: 0 0 0 4px var(--card, #fff), 0 4px 14px rgba(43, 45, 66, 0.3); }
 /* Querformat mit zwei Spalten: Antworten und Tasten bleiben beim Scrollen der Erklärung stehen (Klasse setzt _rahmen.js, nur wenn sie ins Bild passen) */
 .gy-side.is-stick { position: sticky; top: 4px; }

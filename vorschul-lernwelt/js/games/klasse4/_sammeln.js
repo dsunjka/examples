@@ -8,7 +8,7 @@
      k4.pk     { e: {Paket: ms}, o: {Paket: [Karten]} }   verdiente / geöffnete Kartenpakete (Paket-Ids sind aus Anlass + Datum bestimmt)
      k4.sh/ss  { Schreiber: n }             Glanzpunkte ✨ verdient / ausgegeben (Doppelte werden zu Glanzpunkten; 20 ✨ = ein Sticker)
      k4.gr     { Schreiber: n }             gute Runden (alle 4 gibt es ein Kartenpaket)
-     k4.bd     { Abzeichen: Datum }         28 Abzeichen mit Schwellen aus dem Spielstand
+     k4.bd     { Abzeichen: Datum }         Abzeichen mit Schwellen aus dem Spielstand
      k4.rec    { Schlüssel: { v, d } }      persönliche Bestleistungen („Du gegen dich“)
      k4.cnt    { lr, pr, rv, mm, md, pl, cr }  Zähler (Lernrunden, fehlerfreie Runden, Auffrischer, Missionen, volle Tage, Spiel-/Kreativrunden)
      k4.act    [Tage]                        Tage mit Lernen (für den Lernstreifen, ein freier Tag dazwischen ist erlaubt)
@@ -340,7 +340,7 @@
   };
   /** Wie viele Fertigkeiten einer Fertigkeitenliste (z. B. des Zahlen-Zeppelins) mindestens 5 Aufgaben haben. */
   const playedOf = (ids) => { const sk = peek().skills; return ids.filter((id) => isObj(sk) && isObj(sk[id]) && num(sk[id].n) >= 5).length; };
-  /** Alle Fertigkeiten einer Station ab Klasse 5 (js/games/gym) mindestens 5 Aufgaben geübt? */
+  /** Alle Fertigkeiten eines Spiels (gemeldet mit K.registerSkills) mindestens 5 Aufgaben geübt? */
   const stationDone = (game) => {
     const ids = Object.keys(K.skillMeta || {}).filter((id) => K.skillMeta[id].game === game);
     return ids.length > 0 && playedOf(ids) >= ids.length;
@@ -410,7 +410,10 @@
     ['baecker', '🥐', 'Bäckermeister', 'Alle sechs Fertigkeiten der Bruch-Bäckerei geübt (je mindestens 5 Aufgaben).', (f) => f.brPlayed >= f.brN && f.brN > 0],
     ['reporter', '📰', 'Reporter', 'Alle sechs Fertigkeiten des Rechen-Reporters geübt (je mindestens 5 Aufgaben).', (f) => f.txPlayed >= f.txN && f.txN > 0],
     ['knobler', '🧪', 'Knobel-Profi', 'Alle sechs Fertigkeiten des Knobel-Labors geübt (je mindestens 5 Aufgaben).', (f) => f.knPlayed >= f.knN && f.knN > 0],
+    ['geometrie', '📐', 'Geometrie-Profi', 'Alle sieben Fertigkeiten der Station „Geometrie“ geübt (je mindestens 5 Aufgaben).', () => stationDone('geometrie')],
     ['satzbau', '🧱', 'Satzbaumeister', 'Alle sieben Fertigkeiten der Satz-Werkstatt geübt (je mindestens 5 Aufgaben).', (f) => f.sgPlayed >= f.sgN && f.sgN > 0],
+    ['woerter4', '🗃️', 'Wort-Experte', 'Alle sechs Fertigkeiten der Station „Wortarten und Fälle“ geübt (je mindestens 5 Aufgaben).', () => stationDone('k4-wort')],
+    ['schmied', '⚒️', 'Satz-Schmied', 'Alle sechs Fertigkeiten der Schreib-Schmiede geübt (je mindestens 5 Aufgaben).', () => stationDone('schreib-schmiede')],
     ['leseratte', '📖', 'Leseratte', 'Alle sieben Fertigkeiten des Lese-Labors geübt (je mindestens 5 Aufgaben).', (f) => f.lsPlayed >= f.lsN && f.lsN > 0],
     ['atlas', '🗺️', 'Kartenmeister', 'Alle fünf Fertigkeiten des Kartenmeisters geübt (je mindestens 5 Aufgaben).', (f) => f.atPlayed >= f.atN && f.atN > 0],
     ['radprofi', '🚲', 'Fahrrad-Profi', 'Alle sechs Fertigkeiten des Fahrrad-Profis geübt (je mindestens 5 Aufgaben).', (f) => f.frPlayed >= f.frN && f.frN > 0],

@@ -1,0 +1,171 @@
+/* ==========================================================================
+   Schreib-Schmiede (Klasse 4): Schreibfeld (js/games/klasse4/_schreibfeld.js, Klassen .sf-*) und Spiel (schreib-schmiede.js, Klassen .ss-*).
+   Touch zuerst: Ziele ≥ 44 px, kein Hover, keine Animation, Schrift im Feld nie unter 16 px (sonst zoomt iOS). Nichts klebt beim Schreiben am unteren
+   Rand: Dort liegt die Bildschirmtastatur. body.sf-tippt = Tastatur offen (setzt _schreibfeld.js), --sf-platz = ihre Höhe.
+   Wiederverwendet: .k4-chip, .k4-pips, .k4-q, .k4-fb, .k4-next, .k4-pick (css/k4.css).
+   ========================================================================== */
+
+/* ---------- Schreibfeld: liniertes Blatt ---------- */
+.sf { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; width: 100%; }
+.sf-feld {
+  --z: 1.9em; /* Zeilenabstand = Abstand der Linien */
+  display: block; width: 100%; box-sizing: border-box; min-height: calc(var(--z) + 20px); margin: 0; padding: 6px 16px 10px; border: 2px solid var(--ink-faint, #9aa0bf); border-radius: 16px;
+  background-color: #fffef9; color: var(--ink, #2b2d42); font: inherit; font-size: clamp(1.15rem, 2.9vmin, 1.5rem); font-weight: 600; line-height: var(--z); resize: none; overflow-y: auto; overflow-x: hidden;
+  background-image: linear-gradient(to bottom, transparent calc(100% - 1.5px), #d5dcf0 calc(100% - 1.5px)); background-size: 100% var(--z); background-position: 0 2px; background-attachment: local;
+  -webkit-user-select: text; user-select: text; -webkit-appearance: none; appearance: none; box-shadow: inset 0 2px 5px rgba(43, 45, 66, 0.06);
+}
+.sf-feld::placeholder { color: #747a99; opacity: 1; font-weight: 500; }
+.sf-feld:focus { outline: 0; border-color: var(--area, #4a90e2); box-shadow: 0 0 0 3px var(--area-soft, #e3efff); }
+.sf-feld[readonly] { background-image: none; background-color: rgba(255, 255, 255, 0.7); border-color: var(--line, #cfd5e8); box-shadow: none; }
+.sf-tasten { display: grid; grid-template-columns: repeat(7, minmax(44px, 60px)); justify-content: center; gap: 3px 6px; }
+.sf-taste {
+  min-width: 44px; min-height: 46px; padding: 0; border: 0; border-radius: 12px; background: var(--card, #fff); color: var(--ink, #2b2d42); font: inherit; font-size: 1.5rem; font-weight: 700; line-height: 1;
+  cursor: pointer; touch-action: manipulation; -webkit-tap-highlight-color: transparent; box-shadow: var(--shadow-press, 0 2px 0 rgba(43, 45, 66, 0.14));
+}
+.sf-taste:active { transform: translateY(1px); background: var(--area-soft, #e3efff); }
+.sf-taste:disabled { opacity: 0.45; cursor: default; }
+/* Rahmen um Aufgabe und Feld: Leerraum unter der Tastatur, damit das Feld nach oben rollen kann */
+.sf-tippt .sf-rahmen { padding-bottom: calc(14px + var(--sf-platz, 45vh)); }
+
+/* ---------- Aufgabe ---------- */
+.ss-wrap {
+  display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; align-content: start; width: 100%; max-width: 720px; margin: 0 auto; box-sizing: border-box;
+  padding: 0 4px calc(14px + env(safe-area-inset-bottom)); color: var(--ink, #2b2d42);
+}
+.ss-oben, .ss-unten { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; align-content: start; min-width: 0; }
+.ss-q { box-sizing: border-box; text-align: left; font-size: clamp(1.12rem, 3.2vmin, 1.6rem); line-height: 1.35; padding: 0 4px; background: none; box-shadow: none; overflow-wrap: break-word; }
+
+/* Vorlage: ein Blatt. Was nur zum Verstehen dasteht, ist zurückgenommen; womit gearbeitet wird, ist kräftig. */
+.ss-vorlage {
+  display: grid; gap: 6px; box-sizing: border-box; padding: 12px 16px; border-radius: 18px; background: var(--card, #fff); font-size: clamp(1.1rem, 2.9vmin, 1.5rem); font-weight: 700; line-height: 1.45;
+  overflow-wrap: break-word; box-shadow: var(--shadow-press, 0 2px 0 rgba(43, 45, 66, 0.14));
+}
+.ss-zeile.is-fest { font-weight: 500; color: var(--ink-soft, #5c6080); }
+.hat-fest > .is-arbeit { padding-left: 11px; border-left: 4px solid var(--area, #7048e8); border-radius: 2px; }
+.ss-luecke { display: inline-block; min-width: 4.4em; padding: 0 0.3em; border-bottom: 3px solid var(--area, #7048e8); color: var(--area, #7048e8); text-align: center; line-height: 1.2; min-height: 1.2em; vertical-align: baseline; }
+.ss-luecke:empty::before { content: '\00a0'; }
+.ss-ersetze { padding: 0 4px; border-radius: 6px; background: var(--area-soft, #e5dbff); color: inherit; }
+.ss-wahl { padding: 0 4px; font-size: clamp(1.05rem, 2.4vmin, 1.3rem); line-height: 1.5; color: var(--ink-soft, #5c6080); }
+.ss-wahl b { color: var(--ink, #2b2d42); }
+.ss-wahlwort { white-space: nowrap; }
+/* Sprechblase */
+.ss-blase { display: grid; gap: 5px; justify-items: start; }
+.ss-blase + .ss-blase { margin-top: 6px; }
+.ss-wer { font-size: 0.9em; font-weight: 500; color: var(--ink-soft, #5c6080); }
+.ss-wer b { color: var(--ink, #2b2d42); }
+.ss-rede { position: relative; margin-left: 12px; padding: 7px 14px; border-radius: 14px; background: var(--area-soft, #e5dbff); }
+.ss-rede::before { content: ''; position: absolute; left: -9px; top: 12px; border: 6px solid transparent; border-right-color: var(--area-soft, #e5dbff); border-left-width: 0; border-right-width: 10px; }
+/* Stichpunkte */
+.ss-stich { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 0 10px; align-items: baseline; }
+.ss-marke { min-width: var(--marke, 1.2em); font-size: 0.9em; color: var(--ink-soft, #5c6080); }
+.ss-stich.ist-frei { display: flex; flex-wrap: wrap; gap: 8px; }
+.ss-zettel { padding: 5px 12px; border-radius: 8px; background: var(--sand, #fff4dc); box-shadow: 0 1px 0 rgba(43, 45, 66, 0.16); line-height: 1.35; }
+
+/* ---------- Knöpfe ---------- */
+.ss-knoepfe { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; }
+.ss-go, .ss-nimm {
+  min-height: 50px; min-width: 150px; padding: 6px 22px; border: 0; border-radius: 16px; background: var(--area, #7048e8); color: #fff; font: inherit; font-size: 1.12rem; font-weight: 800; cursor: pointer; touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent; box-shadow: 0 3px 0 rgba(43, 45, 66, 0.22);
+}
+.ss-go:active, .ss-nimm:active { transform: translateY(2px); box-shadow: 0 1px 0 rgba(43, 45, 66, 0.22); }
+.ss-go:disabled { background: #dfe2ee; color: #666b88; box-shadow: none; transform: none; cursor: default; }
+.ss-go.is-leise { background: var(--card, #fff); color: var(--area, #7048e8); box-shadow: inset 0 0 0 2px var(--area, #7048e8); }
+.ss-knoepfe > .k4-next { grid-column: auto; grid-row: auto; }
+.ss-go.ss-tipp { min-width: 96px; }
+.ss-nimm { justify-self: center; margin-top: 4px; min-height: 46px; }
+
+/* ---------- Rückmeldung ---------- */
+.ss-wrap .ss-fb { box-sizing: border-box; min-height: 0; display: grid; gap: 5px; text-align: left; font-size: clamp(1.02rem, 2.6vmin, 1.3rem); line-height: 1.42; font-weight: 500; color: var(--ink, #2b2d42); padding: 10px 14px; border-radius: 14px; border-left: 5px solid transparent; }
+.ss-wrap .ss-fb:empty { display: none; }
+.ss-wrap .ss-fb.is-tip, .ss-wrap .ss-fb.is-miss { border-left-color: var(--soft-wrong, #ffb26b); }
+.ss-wrap .ss-fb.is-neutral { background: var(--area-soft, #e5dbff); border-left-color: var(--area, #7048e8); }
+.ss-wrap .ss-fb.is-ok { background: #e3f8ec; border-left-color: var(--ok, #22b26b); }
+.ss-gut { color: #14794a; font-size: 1.15em; }
+.ss-l { font-size: 0.92em; color: var(--ink-soft, #5c6080); font-weight: 700; margin-top: 2px; }
+.ss-satz { padding: 5px 12px; border-radius: 10px; background: rgba(255, 255, 255, 0.85); font-weight: 700; overflow-wrap: break-word; }
+.ss-satz.hat-neu { font-weight: 500; }
+.ss-neu { padding-bottom: 1px; border-bottom: 2.5px solid var(--area, #7048e8); font-weight: 800; }
+/* „Weiter“ und die zwei Knöpfe nach „kenne ich nicht“ bleiben im Bild; die Tastatur ist dann zu */
+.ss-wrap.is-ende .ss-knoepfe { position: sticky; bottom: env(safe-area-inset-bottom); z-index: 1; padding: 10px 4px 6px; background: linear-gradient(to bottom, rgba(233, 245, 250, 0), #e9f5fa 10px); }
+.ss-wrap.is-ende .sf-tasten { display: none; }
+.ss-wrap .k4-next:focus-visible, .ss-go:focus-visible, .ss-nimm:focus-visible, .ss-teil:focus-visible, .sf-taste:focus-visible { outline: 3px solid var(--area, #7048e8); outline-offset: 2px; }
+
+/* ---------- Bausteinform ---------- */
+.ss-bauhinweis { padding: 0 4px; color: var(--ink-soft, #5c6080); font-size: clamp(1rem, 2.3vmin, 1.2rem); }
+.ss-bau, .ss-gruppe { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; }
+.ss-bau { gap: 14px; }
+.ss-nr { font-weight: 700; font-size: 0.95rem; color: var(--ink-soft, #5c6080); padding-left: 4px; }
+.ss-linie { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; min-height: 60px; box-sizing: border-box; padding: 6px 10px; border: 2px dashed var(--ink-faint, #9aa0bf); border-radius: 16px; background: #fffef9; }
+.ss-leer { color: #747a99; font-weight: 500; }
+.ss-vorrat { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
+.ss-vorrat.is-leer { display: none; }
+.ss-teil {
+  min-width: 46px; min-height: 46px; max-width: 100%; padding: 6px 13px; border: 0; border-radius: 12px; background: var(--card, #fff); color: var(--ink, #2b2d42); font: inherit; font-size: clamp(1.05rem, 2.4vmin, 1.3rem); font-weight: 700; line-height: 1.25;
+  cursor: pointer; touch-action: manipulation; -webkit-tap-highlight-color: transparent; box-shadow: 0 0 0 1.5px var(--line, #cfd5e8), 0 3px 0 rgba(43, 45, 66, 0.18);
+}
+.ss-teil.is-an { background: var(--area-soft, #e5dbff); box-shadow: 0 0 0 2px var(--area, #7048e8); }
+.ss-teil.is-weg { opacity: 0.28; box-shadow: 0 0 0 1.5px var(--ink-faint, #9aa0bf); cursor: default; }
+
+/* ---------- Handys: Flo macht Platz (seine Spalte im Querformat gehört dem Text) ---------- */
+@media (max-width: 759px), (max-height: 500px) {
+  body.ss-run .game-schreib-schmiede ~ .mascot, body.ss-run .mascot, body.ss-run .bubble { visibility: hidden; pointer-events: none; }
+  body.ss-run .game-schreib-schmiede.game-screen > .stage { --bubble-safe: 0px; }
+}
+@media (orientation: portrait) and (max-width: 500px) {
+  .game-schreib-schmiede.game-screen > .stage:has(> .ss-wrap) { padding-left: 10px; padding-right: 10px; }
+  .ss-wrap { padding-left: 0; padding-right: 0; gap: 10px; }
+  .sf-tasten { gap: 3px; }
+  .ss-knoepfe { gap: 8px; }
+  .ss-wrap.is-ende .ss-go { flex: 1 1 auto; min-width: 0; padding: 6px 12px; font-size: 1.05rem; }
+  .ss-wrap .k4-chip { flex-wrap: nowrap; gap: 7px; font-size: 0.88rem; }
+  .ss-wrap .k4-chip > * { white-space: nowrap; }
+  .ss-wrap .k4-chip .k4-pips i { width: 8px; height: 8px; }
+}
+
+/* ---------- Querformat: links lesen, rechts schreiben ---------- */
+@media (orientation: landscape) {
+  .ss-wrap { grid-template-columns: minmax(0, 0.95fr) minmax(0, 1.05fr); gap: 12px 22px; max-width: 1040px; }
+  /* die Rückmeldung steht hier ganz oben links: neben dem Feld und über der Tastatur */
+  .ss-oben > .ss-fb { order: -1; }
+}
+@media (orientation: landscape) and (max-height: 500px) {
+  body.ss-run .game-schreib-schmiede.game-screen > .stage { padding: 6px max(12px, env(safe-area-inset-right)) 6px max(12px, env(safe-area-inset-left)); }
+  .ss-wrap { grid-template-columns: minmax(0, 0.85fr) minmax(0, 1.15fr); gap: 8px 16px; padding: 0 0 6px; }
+  .ss-oben, .ss-unten { gap: 7px; }
+  .ss-wrap .k4-chip { justify-content: flex-start; padding: 0 4px; }
+  .ss-wrap .k4-chip .k4-pips { display: none; }
+  .ss-q { font-size: 1.05rem; line-height: 1.3; }
+  .ss-vorlage { padding: 7px 12px; gap: 3px; font-size: 1.05rem; line-height: 1.35; border-radius: 14px; }
+  .ss-wrap .ss-fb { font-size: 0.98rem; line-height: 1.35; padding: 7px 10px; }
+  .ss-go, .ss-knoepfe > .k4-next { min-height: 46px; }
+  /* Schluss der Aufgabe: links der eigene Satz und die Knöpfe, rechts daneben die Rückmeldung zum Vergleichen; die Aufgabe steht darunter */
+  .ss-wrap.is-ende { grid-template-rows: auto minmax(0, 1fr); }
+  .ss-wrap.is-ende .ss-unten { display: contents; }
+  .ss-wrap.is-ende .ss-wahl, .ss-wrap.is-ende .ss-bauhinweis { display: none; }
+  .ss-wrap.is-ende .sf-feld { --z: 1.4em; min-height: 46px; font-size: 1.02rem; padding: 6px 12px; } /* auch drei Sätze lassen Platz für „Weiter“ */
+  .ss-wrap.is-ende .sf, .ss-wrap.is-ende .ss-bau { grid-area: 1 / 1; align-self: start; }
+  .ss-wrap.is-ende .ss-fb { grid-area: 1 / 2 / 3 / 3; align-self: start; }
+  .ss-wrap.is-ende .ss-knoepfe { grid-area: 2 / 1; align-self: start; position: static; gap: 8px; padding: 2px 0; background: none; }
+  .ss-wrap.is-ende .ss-go { flex: 0 1 auto; min-width: 0; padding: 5px 14px; font-size: 1.02rem; white-space: nowrap; }
+  .ss-wrap.is-ende .ss-oben { grid-area: 3 / 1 / 4 / 3; }
+  /* Satzzeichen: „Prüfen“ rechts neben das Feld, damit Feld und Tasten über der Tastatur Platz haben */
+  .mit-zeichen:not(.is-ende) .ss-unten { grid-template-columns: minmax(0, 1fr) auto; }
+  .mit-zeichen:not(.is-ende) .sf { display: contents; }
+  .mit-zeichen:not(.is-ende) .sf-feld { grid-area: 1 / 1; }
+  .mit-zeichen:not(.is-ende) .ss-knoepfe { grid-area: 1 / 2; align-items: center; }
+  .mit-zeichen:not(.is-ende) .sf-tasten { grid-area: 2 / 1 / 3 / 3; }
+  .mit-zeichen:not(.is-ende) .ss-knoepfe { flex-direction: column; justify-content: flex-start; align-items: stretch; gap: 5px; }
+  .mit-zeichen .ss-go { min-width: 0; padding: 6px 14px; }
+  .mit-zeichen .ss-tipp { min-height: 44px; }
+}
+
+/* ---------- Tippmodus auf Handys: Kopfzeile weg, alles rückt nach oben ---------- */
+@media (max-width: 500px), (max-height: 500px) {
+  body.sf-tippt .topbar { display: none; }
+  body.sf-tippt { --bar-bottom: env(safe-area-inset-top); } /* die Glasfläche reicht mit nach oben */
+  body.sf-tippt .game-schreib-schmiede.game-screen > .stage { margin-top: calc(8px + env(safe-area-inset-top)); }
+  body.sf-tippt .ss-wrap .k4-chip { display: none; }
+  body.sf-tippt .ss-q { font-size: 1.05rem; line-height: 1.3; }
+  body.sf-tippt .ss-vorlage { padding: 8px 12px; gap: 3px; font-size: 1.05rem; line-height: 1.35; }
+  body.sf-tippt .ss-wrap, body.sf-tippt .ss-oben, body.sf-tippt .ss-unten { gap: 7px; }
+}

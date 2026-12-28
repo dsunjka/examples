@@ -1,0 +1,225 @@
+/* ==========================================================================
+   Station „Geometrie“ (Klasse 4, js/games/klasse4/geometrie.js, Klassen .geo-*). Ergänzt css/gym.css (nach ihr einbinden).
+   Touch zuerst: Ziele ≥ 44 px, kein Hover, keine Animation, Hoch- und Querformat. Farben wie in geo-svg.js: Vorgabe blau, eigene Zeichnung
+   orange, falsch orange gestrichelt, Lösung grün gestrichelt, Achse violett. Nie nur Farbe: die Strichart sagt dasselbe.
+   --geo-u  Seitenlänge eines Kästchens im Zeichenfeld und in seiner Vorlage (mindestens 44 px)
+   --geo-b, --geo-h  Größe einer Zeichnung in Kästchen, schreibt geometrie.js an jedes svg
+   ========================================================================== */
+.game-geometrie .geo-svg { display: block; font-family: inherit; overflow: hidden; }
+
+/* ---------- Bilder über der Antwort und auf den Karten ---------- */
+/* --geo-pu: größtes Kästchen, --geo-mh: größte Höhe des Bilds; die Breite folgt daraus, so liegt das Weiß genau hinter der Zeichnung */
+.game-geometrie .gy-wrap, .game-geometrie .gy-card { --geo-pu: 56px; --geo-mh: 36vh; }
+.game-geometrie .gy-card { --geo-pu: 40px; --geo-mh: 28vh; }
+.game-geometrie .gy-pic svg.geo-svg { width: min(100%, calc(var(--geo-b) * var(--geo-pu)), calc(var(--geo-b) * var(--geo-mh) / var(--geo-h))); max-height: none; background: #fff; border-radius: 12px; }
+
+/* ---------- Zeichenfeld ---------- */
+.geo-seite { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; width: 100%; justify-items: center; }
+.geo-zeichenfeld { display: grid; justify-items: center; gap: 2px; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+.geo-rand { font-size: 0.95rem; font-weight: 700; line-height: 1.3; color: var(--ink, #2b2d42); }
+.geo-fuss { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; width: 100%; justify-items: center; }
+.geo-hilfe { min-height: 1.35em; font-size: 0.95rem; line-height: 1.35; text-align: center; color: var(--ink-soft, #5c6080); }
+.gy-wrap.is-geo-punkte .geo-hilfe { min-height: 2.7em; } /* zwei Zeilen: die Knöpfe darunter springen beim Zeichnen nicht */
+.geo-knoepfe { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; width: 100%; }
+.geo-knoepfe .gy-go { min-width: 128px; }
+.geo-neben {
+  min-height: 52px; min-width: 44px; padding: 6px 14px; border: 0; border-radius: 16px; background: var(--card, #fff); color: var(--ink, #2b2d42); font: inherit; font-size: 1.05rem; font-weight: 700;
+  cursor: pointer; touch-action: manipulation; -webkit-tap-highlight-color: transparent; box-shadow: var(--shadow-press, 0 2px 0 rgba(43, 45, 66, 0.14));
+}
+.geo-neben:disabled { opacity: 0.45; cursor: default; }
+
+/* Größe eines Kästchens: so groß es Breite und Höhe erlauben */
+.gy-wrap.is-geo-zellen { --geo-u: clamp(44px, min((100vw - 30px) / 7, 7vh), 62px); }
+.gy-wrap.is-geo-zellen.has-pic { --geo-u: clamp(46px, 6.2vh, 64px); }
+.gy-wrap.is-geo-punkte { --geo-u: clamp(44px, min((100vw - 26px) / 7.7, 6.6vh), 64px); }
+.gy-wrap.is-geo-punkte.has-pic { --geo-u: clamp(44px, min((100vw - 26px) / 6.9, 4.7vh), 60px); }
+
+/* ---------- Kästchen ---------- */
+.geo-zellen { position: relative; display: grid; background: #fff; box-shadow: 0 0 0 2px #8f97bd; }
+.geo-zellen.is-ziehbar { touch-action: none; }
+.geo-zelle {
+  position: relative; width: var(--geo-u); height: var(--geo-u); margin: 0; padding: 0; border: 1px solid #b4bad6; border-radius: 0; background: #fff; color: #2b2d42; font: inherit; font-size: 1.6rem; font-weight: 800; line-height: 1;
+  font-variant-numeric: tabular-nums; cursor: pointer; touch-action: manipulation; -webkit-tap-highlight-color: transparent; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none;
+}
+.is-ziehbar > .geo-zelle { touch-action: none; }
+.geo-zellen.is-zu .geo-zelle, .geo-zelle.geo-vorgabe, .geo-zelle.is-gesperrt { cursor: default; }
+.geo-zelle:focus { outline: none; }
+.geo-zelle:focus-visible { outline: 3px solid var(--area, #4a90e2); outline-offset: 1px; z-index: 2; }
+.geo-zelle.geo-vorgabe { background: #dbe9fb; border: 2px solid #1c5fb8; }
+.geo-zelle.is-gesperrt { background: #eef0f7; }
+.geo-zelle.geo-eingabe { background: #ffd9bf; border: 2px solid #c2410c; }
+.geo-zelle.is-bad { background: #fff; border: 3px dashed #c2410c; }
+.geo-zelle.geo-loesung { background: #d4f6e3; border: 3px dashed #1b7f4d; }
+.is-plan > .geo-zelle.is-null { color: #7d83a3; font-weight: 700; }
+.is-plan > .geo-zelle.geo-loesung { color: #14613a; }
+.geo-alt { position: absolute; top: 2px; right: 5px; font-size: 0.95rem; font-weight: 700; color: #c2410c; text-decoration-thickness: 2px; }
+.is-saeulen { box-shadow: 0 0 0 1px #b4bad6; border-bottom: 5px solid #2b2d42; }
+.geo-achslinie { position: absolute; pointer-events: none; }
+.geo-achslinie.is-s { top: -9px; bottom: -9px; width: 4px; background: repeating-linear-gradient(180deg, #7048e8 0 12px, transparent 12px 17px, #7048e8 17px 20px, transparent 20px 25px); }
+.geo-achslinie.is-w { left: -9px; right: -9px; height: 4px; background: repeating-linear-gradient(90deg, #7048e8 0 12px, transparent 12px 17px, #7048e8 17px 20px, transparent 20px 25px); }
+
+/* ---------- Gitterpunkte ---------- */
+.geo-zeichenfeld.is-punkte { background: #fff; border-radius: 12px; }
+.geo-zeichenfeld.is-punkte svg { width: calc(var(--geo-b) * var(--geo-u)); height: auto; }
+.geo-zeichenfeld [data-hit] { cursor: pointer; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+.geo-zeichenfeld.is-zu [data-hit] { cursor: default; }
+.geo-zeichenfeld [data-hit]:focus { outline: none; }
+.geo-gitterpunkt { fill: #2b2d42; }
+.geo-ring { fill: none; stroke: transparent; stroke-width: 3; }
+.geo-zeichenfeld [data-hit]:focus-visible .geo-ring { stroke: var(--area, #4a90e2); stroke-dasharray: 5 3; }
+.geo-zeichenfeld [data-hit].is-von .geo-ring { stroke: #c2410c; stroke-dasharray: none; fill: #ffd9bf; }
+.geo-zeichenfeld [data-hit].is-von .geo-gitterpunkt { fill: #c2410c; r: 7px; }
+
+/* Zeichenerklärung zur Lösung */
+.geo-legende { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 18px; font-size: 0.95rem; font-weight: 700; color: var(--ink, #2b2d42); }
+.geo-legende span::before { content: ''; display: inline-block; width: 30px; margin-right: 7px; vertical-align: middle; border-top: 4px dashed #c2410c; }
+.geo-legende .is-soll::before { border-top-color: #1b7f4d; }
+
+/* ---------- Bilder als Antworten ---------- */
+.geo-wahl .gy-opts { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.is-geo-worte .gy-opts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+/* --geo-wh: größte Höhe eines Bilds, --geo-ob: größte Breite; die Vorlage .geo-gleich rechnet mit denselben Zahlen */
+.gy-wrap.is-geo-wahl { --geo-wh: 24vh; --geo-ob: calc(50vw - 72px); }
+.gy-wrap.is-geo-wahl.has-pic { --geo-wh: 17vh; }
+.game-geometrie .gy-pic svg.geo-svg.geo-gleich { width: calc(var(--geo-teil) * min(230px, var(--geo-ob), calc(var(--geo-form) * var(--geo-wh)))); }
+.geo-wahl .gy-opt { position: relative; display: grid; justify-items: center; align-items: center; min-width: 0; padding: 8px 8px 8px 28px; background: #fff; }
+.geo-wahl.is-breit .gy-opt { padding: 26px 5px 6px; }
+.geo-wahl .gy-itpic { display: block; width: 100%; }
+.geo-wahl .gy-itpic svg.geo-svg { width: min(100%, 230px, var(--geo-ob), calc(var(--geo-form) * var(--geo-wh))); max-width: none; height: auto; max-height: none; margin: 0 auto; }
+.geo-wahl.is-breit .gy-itpic svg.geo-svg { width: min(100%, 260px, calc(var(--geo-form) * 26vh)); }
+.geo-wahl .gy-ittext { position: absolute; top: 3px; left: 7px; font-size: 1.05rem; line-height: 1.45; text-align: center; }
+.geo-wahl.n3 .gy-opt:last-child, .geo-wahl.n5 .gy-opt:last-child { grid-column: 1 / -1; justify-self: center; width: calc(50% - 5px); }
+
+/* ---------- Antippen im Bild ---------- */
+.gy-wrap.is-geo-tippen { --geo-u: clamp(44px, min((100vw - 26px) / 7.4, 7vh), 64px); }
+.gy-wrap.is-geo-tippen.has-pic { --geo-u: clamp(41px, min((100vw - 26px) / 8.4, 5vh), 56px); }
+.gy-wrap.is-geo-tippen .gy-tap { width: 100%; }
+.gy-wrap.is-geo-tippen .gy-tap svg.geo-svg { background: #fff; border-radius: 12px; width: calc(var(--geo-b) * var(--geo-u)); max-width: 100%; max-height: none; }
+/* Lösung bei „Finde den Fehler“: Hier sind die Stellen Kreise, der gemeinsame Rahmen färbt nur Rechtecke */
+.is-geo-tippen .gy-tap g.is-flag circle { stroke: #d9480f; stroke-width: 5px; fill: #ffe8d6; vector-effect: non-scaling-stroke; }
+/* Vorlage zum Vergleichen beim Antippen: kleiner als das Bild, damit beide zugleich zu sehen sind */
+.game-geometrie .gy-wrap.is-geo-tippen { --geo-mh: 23vh; }
+/* Vorlage neben einem Zeichenfeld: gleiche Kästchen */
+.game-geometrie .gy-wrap.is-geo-punkte .gy-pic svg.geo-svg { width: calc(var(--geo-b) * var(--geo-u)); max-width: 100%; }
+
+/* ---------- Bühne ---------- */
+.game-geometrie.game-screen > .stage { padding-left: env(safe-area-inset-left); padding-right: env(safe-area-inset-right); }
+@media (max-width: 759px), (max-height: 500px) { .game-geometrie.game-screen > .stage { --bubble-safe: 0px; } }
+/* Tablet: Der Streifen, den die Bühne sonst für Flos Sprechblase frei hält, gehört der Aufgabe. Sonst klebt „Weiter“ 90 px über dem Rand mitten auf der Lösung. */
+body.gy-run .game-geometrie.game-screen > .stage { --bubble-safe: 0px; }
+body.geo-run .bubble { visibility: hidden; pointer-events: none; } /* sie wiederholt nur die Frage */
+/* Flo steht unten links in der Ecke: im Querformat beginnt der Inhalt rechts neben ihm */
+@media (orientation: landscape) and (min-height: 501px) and (max-width: 1100px) {
+  .game-geometrie .gy-wrap { padding-left: 46px; }
+  .game-geometrie .gy-wrap.is-geo-zellen.has-pic.is-miss { --geo-mh: 26vh; } /* unter der Lösung bleibt die Vorlage ganz über „Weiter“ */
+}
+@media (max-width: 420px) { .gy-wrap.is-geo-punkte, .gy-wrap.is-geo-tippen, .gy-wrap.is-geo-zellen { padding-left: 8px; padding-right: 8px; } .geo-zeichenfeld.is-punkte { margin: 0 -8px; } }
+@media (min-width: 700px) and (orientation: portrait) {
+  .game-geometrie .gy-wrap.is-geo-wahl, .game-geometrie .gy-wrap.is-geo-zellen { --geo-mh: 24vh; }
+  .gy-wrap.is-geo-wahl.has-pic { --geo-wh: 15vh; }
+  .game-geometrie .gy-wrap.is-geo-wahl.has-pic.is-miss { --geo-wh: 11vh; --geo-mh: 18vh; } /* mit der Lösung daneben: alle Bilder über „Weiter“ */
+  .is-miss .geo-wahl.is-breit .gy-itpic svg.geo-svg { width: min(100%, 260px, calc(var(--geo-form) * 13vh)); }
+  .geo-wahl.n3 .gy-opts { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .geo-wahl.n3 .gy-opt:last-child { grid-column: auto; width: auto; justify-self: stretch; }
+  .geo-wahl.n5 .gy-opts { grid-template-columns: repeat(6, minmax(0, 1fr)); } /* drei oben, zwei mittig darunter */
+  .geo-wahl.n5 .gy-opt, .geo-wahl.n5 .gy-opt:last-child { grid-column: span 2; width: auto; justify-self: stretch; }
+  .geo-wahl.n5 .gy-opt:nth-child(4) { grid-column: 2 / span 2; }
+}
+
+/* ---------- Querformat: links Aufgabe und Vorlage, rechts zeichnen oder antippen ---------- */
+@media (orientation: landscape) {
+  .gy-wrap.is-geo-zellen { --geo-u: clamp(44px, min((50vw - 20px) / 7, (100vh - 190px) / 6), 66px); }
+  .gy-wrap.is-geo-zellen.has-pic { --geo-u: clamp(44px, 12vh, 76px); }
+  .gy-wrap.is-geo-punkte { --geo-u: clamp(44px, min((50vw - 10px) / 7.7, (100vh - 190px) / 6.9), 66px); }
+  .gy-wrap.is-geo-punkte.has-pic { --geo-u: clamp(44px, min((50vw - 20px) / 6.9, (100vh - 280px) / 6.9), 60px); }
+  .gy-wrap.is-geo-tippen, .gy-wrap.is-geo-tippen.has-pic { --geo-u: clamp(44px, min((50vw - 20px) / 8.4, (100vh - 200px) / 7.4), 64px); }
+
+  /* Der Hauptbereich des Rahmens löst sich auf: Frage, Vorlage und Rückmeldung stehen einzeln links. Neben einem Zeichenfeld bleibt die Vorlage beim Rollen oben stehen. */
+  .gy-wrap.is-geo-zellen, .gy-wrap.is-geo-punkte, .gy-wrap.is-geo-tippen { grid-template-columns: minmax(0, 1fr) auto; gap: 8px 18px; align-items: start; }
+  .is-geo-zellen > .gy-main, .is-geo-punkte > .gy-main, .is-geo-tippen > .gy-main { display: contents; }
+  .is-geo-zellen .gy-q, .is-geo-punkte .gy-q, .is-geo-tippen .gy-q { grid-area: q; text-align: center; }
+  .is-geo-zellen .gy-pic, .is-geo-punkte .gy-pic, .is-geo-tippen .gy-pic { grid-area: pic; }
+  .is-geo-zellen .gy-pic, .is-geo-punkte .gy-pic { position: sticky; top: 0; } /* nur wo darunter nichts mehr steht */
+  .is-geo-zellen .gy-fb, .is-geo-punkte .gy-fb, .is-geo-tippen .gy-fb { grid-area: fb; }
+  .is-geo-zellen .gy-fb:not(.is-miss), .is-geo-punkte .gy-fb:not(.is-miss), .is-geo-tippen .gy-fb:not(.is-miss) { text-align: center; }
+  .is-geo-zellen > .gy-foot, .is-geo-punkte > .gy-foot, .is-geo-tippen > .gy-foot { grid-area: foot; }
+  /* mit Vorlage: Zeichenfeld und Knöpfe rechts; die Rückmeldung steht über der Vorlage, neben dem Feld */
+  .is-geo-zellen.has-pic, .is-geo-punkte.has-pic { grid-template-areas: 'head side' 'q side' 'fb side' 'pic side' 'foot foot'; grid-template-rows: auto auto auto 1fr auto; }
+  .is-geo-zellen.has-pic > .gy-side, .is-geo-punkte.has-pic > .gy-side { width: auto; }
+  .is-geo-zellen.has-pic .geo-fuss { width: 300px; }
+  .is-geo-punkte.has-pic .geo-fuss { width: calc(6.85 * var(--geo-u)); }
+  /* ohne Vorlage oder zum Antippen: Knöpfe links unter der Aufgabe, das Feld rechts über die ganze Höhe */
+  .is-geo-zellen:not(.has-pic), .is-geo-punkte:not(.has-pic), .is-geo-tippen { grid-template-areas: 'head feld' 'q feld' 'pic feld' 'fuss feld' 'fb feld' 'foot foot'; grid-template-rows: auto auto auto auto 1fr auto; }
+  .is-geo-zellen:not(.has-pic) > .gy-side, .is-geo-punkte:not(.has-pic) > .gy-side, .is-geo-zellen:not(.has-pic) .geo-seite, .is-geo-punkte:not(.has-pic) .geo-seite { display: contents; }
+  .is-geo-tippen .gy-tap, .is-geo-zellen:not(.has-pic) .geo-zeichenfeld, .is-geo-punkte:not(.has-pic) .geo-zeichenfeld { grid-area: feld; }
+  .is-geo-tippen > .gy-side, .is-geo-zellen:not(.has-pic) .geo-fuss, .is-geo-punkte:not(.has-pic) .geo-fuss { grid-area: fuss; width: 100%; }
+  .gy-wrap.is-geo-tippen .gy-tap { width: auto; }
+  .gy-wrap.is-geo-tippen .gy-tap svg.geo-svg { max-width: none; }
+
+  /* Bilder wählen: mit Vorlage zwei Spalten, sonst alle Bilder in einer Reihe unter der Frage */
+  .gy-wrap.is-geo-wahl.has-pic { grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr); grid-template-areas: 'head side' 'main side' 'foot foot'; grid-template-rows: auto 1fr auto; column-gap: 18px; align-items: start; }
+  .gy-wrap.is-geo-wahl { --geo-wh: 30vh; --geo-ob: 230px; }
+  .gy-wrap.is-geo-wahl.has-pic { --geo-wh: 27vh; --geo-ob: calc(27vw - 58px); }
+  .gy-wrap.is-geo-wahl > .gy-foot { grid-area: foot; }
+  .gy-wrap.is-geo-worte { grid-template-columns: minmax(0, 1fr) minmax(min(212px, 48%), min(330px, 48%)); grid-template-areas: 'head side' 'main side' 'foot foot'; grid-template-rows: auto 1fr auto; column-gap: 18px; align-items: start; }
+  .gy-wrap.is-geo-worte > .gy-main, .gy-wrap.is-geo-worte > .gy-side { width: 100%; }
+  .gy-wrap.is-geo-worte > .gy-foot { grid-area: foot; }
+  .gy-wrap.is-geo-wahl:not(.has-pic) { grid-template-areas: 'head' 'main' 'side' 'foot'; }
+  .gy-wrap.is-geo-wahl.has-pic > .gy-main, .gy-wrap.is-geo-wahl.has-pic > .gy-side { width: 100%; }
+  .gy-wrap.is-geo-wahl:not(.has-pic) > .gy-main { width: min(100%, 720px); }
+  .gy-wrap.is-geo-wahl:not(.has-pic) > .gy-side { width: 100%; }
+  .gy-wrap.is-geo-wahl:not(.has-pic) .n3 .gy-opts { grid-template-columns: repeat(3, minmax(0, 240px)); justify-content: center; }
+  .gy-wrap.is-geo-wahl:not(.has-pic) .n4 .gy-opts { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .gy-wrap.is-geo-wahl:not(.has-pic) .n5 .gy-opts { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+  .geo-wahl.n3 .gy-opt:last-child, .geo-wahl.n5 .gy-opt:last-child { grid-column: auto; width: auto; justify-self: stretch; }
+}
+/* Handy quer: Aufgabe, Vorlage und Feld nebeneinander, damit nichts zu rollen ist */
+@media (orientation: landscape) and (max-height: 500px) {
+  .game-geometrie .gy-wrap, .game-geometrie .gy-wrap.is-geo-tippen { --geo-mh: 50vh; }
+  .gy-wrap.is-geo-wahl { --geo-wh: 42vh; }
+  .gy-wrap.is-geo-wahl.has-pic { --geo-wh: 29vh; --geo-ob: calc(23vw - 50px); }
+  .gy-wrap.is-geo-zellen, .gy-wrap.is-geo-punkte, .gy-wrap.is-geo-tippen, .gy-wrap.is-geo-wahl, .game-geometrie .gy-wrap.is-choice { padding-top: 4px; }
+  .geo-neben, .geo-knoepfe .gy-go { min-height: 46px; }
+  .geo-hilfe { font-size: 0.9rem; }
+  .game-geometrie .gy-card { --geo-mh: 46vh; } /* die Karte rollt ohnehin; kleiner wären „vorn“ und „rechts“ nicht zu lesen */
+  .geo-knoepfe { gap: 6px; }
+  .geo-knoepfe .geo-neben { padding: 4px 7px; }
+  .game-geometrie .is-geo-wahl.has-pic > .gy-main, .game-geometrie .is-input.has-pic > .gy-main, .game-geometrie .is-choice.has-pic > .gy-main, .game-geometrie .is-geo-worte.has-pic > .gy-main { display: contents; }
+  .game-geometrie .is-geo-wahl.has-pic .gy-q, .game-geometrie .is-input.has-pic .gy-q, .game-geometrie .is-choice.has-pic .gy-q, .game-geometrie .is-geo-worte.has-pic .gy-q { grid-area: q; }
+  .game-geometrie .is-geo-wahl.has-pic .gy-pic, .game-geometrie .is-input.has-pic .gy-pic, .game-geometrie .is-choice.has-pic .gy-pic, .game-geometrie .is-geo-worte.has-pic .gy-pic { grid-area: pic; position: static; }
+  .game-geometrie .is-geo-wahl.has-pic .gy-fb, .game-geometrie .is-input.has-pic .gy-fb, .game-geometrie .is-choice.has-pic .gy-fb, .game-geometrie .is-geo-worte.has-pic .gy-fb { grid-area: fb; }
+  .game-geometrie .is-geo-wahl.has-pic > .gy-foot, .game-geometrie .is-input.has-pic > .gy-foot, .game-geometrie .is-choice.has-pic > .gy-foot, .game-geometrie .is-geo-worte.has-pic > .gy-foot { grid-area: foot; }
+  .gy-wrap.is-geo-wahl.has-pic { grid-template-columns: minmax(0, 1fr) minmax(0, 25%) minmax(0, 46%); }
+  .gy-wrap.is-geo-zellen.has-pic { grid-template-columns: minmax(0, 1fr) minmax(0, 30%) auto; }
+  .game-geometrie .gy-wrap.is-input.has-pic { grid-template-columns: minmax(0, 1fr) minmax(0, 30%) minmax(212px, 34%); align-items: start; }
+  .game-geometrie .gy-wrap.is-choice.has-pic, .game-geometrie .gy-wrap.is-geo-worte.has-pic { grid-template-columns: minmax(0, 1fr) minmax(0, 26%) minmax(212px, 38%); align-items: start; }
+  .game-geometrie .is-choice.has-pic .gy-opt, .game-geometrie .is-geo-worte .gy-opt { padding: 4px; font-size: 1rem; } /* sonst bricht „Pyramide“ mitten im Wort um */
+  .gy-wrap.is-geo-zellen.has-pic, .gy-wrap.is-geo-wahl.has-pic, .game-geometrie .gy-wrap.is-input.has-pic, .game-geometrie .gy-wrap.is-choice.has-pic, .game-geometrie .gy-wrap.is-geo-worte.has-pic { grid-template-areas: 'head head side' 'q pic side' 'fb fb side' 'foot foot foot'; grid-template-rows: auto auto 1fr auto; gap: 6px 12px; }
+  .is-geo-zellen.has-pic .gy-pic { position: static; }
+  .is-geo-zellen.has-pic .geo-fuss { width: 200px; }
+  .is-geo-zellen.has-pic .geo-hilfe { display: none; } /* sonst rutschen die Knöpfe unter den Rand; die Frage nennt das Antippen schon */
+  .is-geo-zellen.has-pic .gy-q, .is-geo-wahl.has-pic .gy-q, .is-geo-tippen.has-pic .gy-q, .game-geometrie .is-input.has-pic .gy-q, .game-geometrie .is-choice.has-pic .gy-q, .game-geometrie .is-geo-worte.has-pic .gy-q { font-size: 1.05rem; line-height: 1.32; padding: 6px 10px; }
+  .game-geometrie .gy-wrap.is-input.has-pic.is-miss .gy-fb { grid-area: side; } /* die Tasten sind dann weg: die Lösung steht an ihrer Stelle */
+}
+/* Handy: Fertigkeit und Werkzeuge in einer Zeile, die beiden Werkzeuge nur als Zeichen (der Name bleibt für die Vorlesehilfe) */
+@media (max-width: 480px), (max-height: 500px) {
+  .game-geometrie .gy-head { flex-wrap: nowrap; justify-content: space-between; gap: 8px; width: 100%; }
+  .game-geometrie .gy-head .k4-chip { justify-content: flex-start; min-width: 0; text-align: left; line-height: 1.25; gap: 2px 8px; }
+  .game-geometrie .gy-head .k4-chip > .emoji { display: none; }
+  .geo-neben, .geo-knoepfe .gy-go { min-width: 82px; padding: 4px 10px; font-size: 1rem; }
+  .geo-neben { min-width: 44px; }
+  .game-geometrie .gy-tool { justify-content: center; width: 44px; padding: 0; }
+  .game-geometrie .gy-tool > span:last-child { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+}
+@media (orientation: portrait) and (max-height: 720px) {
+  .game-geometrie .gy-wrap { --geo-mh: 28vh; }
+  .game-geometrie .gy-wrap.is-input { --geo-mh: 21vh; }
+  .game-geometrie .gy-wrap.is-geo-wahl { --geo-mh: 18vh; }
+  .gy-wrap.is-geo-wahl.has-pic { --geo-wh: 15vh; }
+  .game-geometrie .gy-wrap.is-geo-zellen { --geo-mh: 21vh; }
+  .game-geometrie .gy-wrap.is-geo-tippen { --geo-mh: 20vh; }
+  .geo-wahl.n5 { --geo-wh: 16vh; }
+  .geo-seite { gap: 6px; }
+  .geo-neben, .geo-knoepfe .gy-go { min-height: 48px; }
+  .geo-hilfe { font-size: 0.9rem; }
+}

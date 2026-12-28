@@ -1,5 +1,5 @@
 /* ==========================================================================
-   LT.gym – Stationsrahmen für Klasse 5 bis 7 (Baustein B1, Plan docs/gymnasium/KONZEPT.md).
+   LT.gym – Stationsrahmen für Klasse 4 bis 7 (Baustein B1, Plan docs/gymnasium/KONZEPT.md).
    Eine neue Station braucht nur Daten, Erzeuger und höchstens wenig eigene Oberfläche. Dateien: _zahl.js (exaktes Rechnen, Prüfen der
    Eingaben), _eingabe.js (Zahlenfeld), _typen.js (Aufgabentypen), _rahmen.js (diese: Runde, Karte, Rückmeldung, Wiederholung), css/gym.css.
    Lauffähiges Beispiel mit allen sechs Typen: tests/lib/gym-beispiel.js. Prüfen: node tests/lint-gym.js --station=ID [--datei=js/games/gym/x.js]
@@ -11,11 +11,12 @@
    LT.gym.station({
      id: 'm5-zahlen',                 // Spiel-Id (a-z, 0-9, -)
      title: 'Zahlenstrahl', icon: '📏',
-     grade: 5,                        // 5 | 6 | 7
+     grade: 5,                        // 4 | 5 | 6 | 7
      area: 'mathe5',                  // Standard: 'mathe' + grade
      stages: ['klasse5'],             // Standard: ['klasse' + grade]
      parent: { skill, goal, tip },    // Elterntexte (die Stufentexte entstehen aus skills[].levels)
      card: { title, text: ['Absatz', …], example: ['1.234 = …'], pic: '<svg viewBox=…>' },   // Erklärkarte (überspringbar)
+                                      // dazu optional cls: 'x-karte' (eigene Klasse der Karte für das CSS der Station)
      skills: [{                       // 1 bis 8 Fertigkeiten; bei mehreren wählt das Kind eine oder „Gemischt“
        id: 'm5-runden',               // eindeutig in der ganzen App (Speicherschlüssel in profile.k4.skills), mit Präfix m5-/d5-/…
        title: 'Runden', icon: '🎯',
@@ -25,6 +26,7 @@
        solve(t) { return antwort; },  // optional, empfohlen: UNABHÄNGIGER Löser (liest die Aufgabe, nicht den Erzeuger) → given, siehe unten
        minVariety: 8,                 // optional: so viele verschiedene Aufgaben verlangt lint je Stufe (bei 40 Versuchen)
        start: 2,                      // optional: Startstufe (Standard 2). Zurück geht es bis Stufe 2, bei Start 2 bis Stufe 1.
+                                      // Klasse 4 ohne start: Einstieg nach Alter und Können wie bei allen Klasse-4-Spielen (LT.k4.initialLevel).
        frueher: { 'alte-art': (R, fix, lv) => aufgabe }, // optional: Erzeuger abgelöster Arten (Schlüssel = altes aufgabe.k). Sie werden
                                       // nicht mehr gezogen, bauen aber gespeicherte Fehlaufgaben genau so wieder auf, wie sie waren.
      }],
@@ -75,7 +77,9 @@
 
    ---------------------------------------------------------------- WAS DER RAHMEN SELBST TUT
    Runde zu 8 Aufgaben; Fertigkeit wählen; Erklärkarte vor der ersten Aufgabe (überspringbar, über „Erklärung“ wieder zu öffnen);
-   richtig → nächste Aufgabe; falsch → Erklärung + Tipp, zweiter Versuch; wieder falsch → Lösung + Weg, „Weiter“. Stufe 1..8 je Fertigkeit
+   In „Gemischt“ kommt vorweg die Karte der Station (def.card), „Erklärung“ zeigt immer die Karte der Fertigkeit, die gerade dran ist.
+   richtig → nächste Aufgabe; falsch → Erklärung + Tipp, zweiter Versuch; wieder falsch → Lösung + Weg, „Weiter“. Nach jedem Fehler nehmen
+   Feld und „Weiter“ einen Moment (RUHE_MS) nichts an: Ein doppelter Tipp auf „Fertig“ träfe sonst, was dort gerade hingerutscht ist. Stufe 1..8 je Fertigkeit
    (LT.k4: Start Stufe 2, +1 nach drei richtigen, −1 nach zwei falschen), Fehlaufgaben am Folgetag („Wiederholung“). Vorlesen nur auf
    Antippen und nur mit der Gerätestimme. Missionen, Abzeichen, Rekorde wie bei den Klasse-4-Lernspielen.
 
@@ -207,7 +211,7 @@
     const bad = [];
     if (!def || !/^[a-z0-9-]+$/.test(def.id || '')) return ['id'];
     if (!def.title || !def.icon) bad.push('title/icon');
-    if (![5, 6, 7].includes(def.grade)) bad.push('grade 5, 6 oder 7');
+    if (![4, 5, 6, 7].includes(def.grade)) bad.push('grade 4, 5, 6 oder 7');
     const p = def.parent || {};
     if (!p.skill || !p.goal || !p.tip) bad.push('parent: skill, goal, tip');
     const skills = def.skills || [];
@@ -232,7 +236,8 @@
     G.stations[def.id] = def;
     const ids = def.skills.map((s) => s.id);
     K.registerSkills(def.id, def.skills);
-    def.skills.forEach((s) => { K.FIXED_START[s.id] = s.start || G.START_LEVEL; }); // fester Start, nicht nach Alter oder Klasse-4-Schnitt
+    // ab Klasse 5 fester Start, nicht nach Alter oder Klasse-4-Schnitt; Klasse 4 steigt nach Alter und Können ein (LT.k4.initialLevel)
+    def.skills.forEach((s) => { if (def.grade >= 5 || s.start) K.FIXED_START[s.id] = s.start || G.START_LEVEL; });
     const p = def.parent;
     LT.registerGame({
       id: def.id,
@@ -298,12 +303,21 @@
     });
   }
 
+  /** So lange nehmen Feld und „Weiter“ nach einem Fehler nichts an. */
+  const RUHE_MS = 500;
+  /** Tastatur dazu (K.settle sperrt nur Berührungen): Der Knopf hat gleich den Fokus. Ein zweites oder gehaltenes Enter vom Abgeben löst ihn nicht aus. */
+  function ruhigeTaste(knopf, bereich) {
+    const zu = (e) => { if ((e.key === 'Enter' || e.key === ' ') && (e.repeat || bereich.classList.contains('k4-settling'))) e.preventDefault(); };
+    knopf.addEventListener('keydown', zu);
+    knopf.addEventListener('keyup', zu);
+  }
+
   /** Erklärkarte; löst auf, wenn das Kind sie schließt. */
   function cardView(ctx, card, label, onClose) {
     const text = [].concat(card.text || []);
     const examples = [].concat(card.example || []);
     const go = button('.k4-next.gy-go-card', label, () => { if (!ctx.active) return; box.remove(); ctx.stage.scrollTop = 0; onClose(); }, { 'data-act': 'start' });
-    const box = el('div.gy-card', { role: 'region', 'aria-label': 'Erklärung' },
+    const box = el('div.gy-card' + (card.cls ? '.' + card.cls : ''), { role: 'region', 'aria-label': 'Erklärung' },
       el('h2.gy-card-title', card.title),
       ...text.map((t) => el('p', ...rich(t))),
       card.pic ? svgBox('div.gy-pic', card.pic) : null,
@@ -314,6 +328,7 @@
     ctx.stage.scrollTop = 0;
     ctx.setInstruction(G.spoken([card.title].concat(text).join('. ')));
     K.settle(box, 350);
+    ruhigeTaste(go, box);
     return { box, go };
   }
 
@@ -351,17 +366,17 @@
     if (!t) t = freshTask(def, skillId, K.level(skillId), R.recent);
     R.recent.push(sig(t));
     if (R.recent.length > 12) R.recent.shift();
-    await show(def, ctx, skill, card, t, problem);
+    await show(def, ctx, skill, t, problem);
   }
 
-  async function show(def, ctx, skill, card, t, problem) {
+  async function show(def, ctx, skill, t, problem) {
     const type = G.types[t.type];
     const lv = K.level(skill.id);
     let busy = false, resolveTask;
     const finished = new Promise((r) => { resolveTask = r; });
     ctx.stage.classList.add('scroll');
 
-    const wrap = el('div.gy-wrap.is-' + t.type);
+    const wrap = el('div.gy-wrap.is-' + t.type + (t.pic ? '.has-pic' : ''));
     const help = button('.gy-tool', [U.emoji('❓'), el('span', 'Erklärung')], () => openCard(), { 'data-act': 'card' });
     const head = el('div.gy-head',
       el('div.k4-chip', U.emoji(skill.icon), el('span.k4-chip-name', skill.title), el('span.k4-chip-lv', `Stufe ${lv}`), pips(lv),
@@ -415,7 +430,7 @@
     function openCard() {
       if (!ctx.active || wrap.hidden) return;
       wrap.hidden = true;
-      const c = cardView(ctx, card, 'Zurück zur Aufgabe', () => { wrap.hidden = false; ctx.setInstruction(G.spoken(t.say || t.q)); });
+      const c = cardView(ctx, skill.card || def.card, 'Zurück zur Aufgabe', () => { wrap.hidden = false; ctx.setInstruction(G.spoken(t.say || t.q)); });
       c.go.focus({ preventScroll: true });
     }
 
@@ -436,9 +451,10 @@
       const why = G.explain(t, res, given);
       if (n < triesOf(t)) {
         w.reset(res);
+        [w.view, w.el].forEach((n) => K.settle(n, RUHE_MS)); // mit dem Tipp rutscht das Feld: Der zweite Tipp eines Doppeltipps träfe etwas anderes
         wrap.classList.add('is-hint');
         feedback('tip', el('b', 'Noch nicht. '), ...rich(why), el('br'), el('b', 'Tipp: '), ...rich(t.tip));
-        ctx.timeout(() => { busy = false; }, 500); // ein schneller zweiter Tipp soll nicht gleich wieder abgeben
+        ctx.timeout(() => { busy = false; }, RUHE_MS); // ein schneller zweiter Tipp soll nicht gleich wieder abgeben
         return;
       }
       w.lock(true);
@@ -446,7 +462,10 @@
       w.reveal();
       feedback('miss', el('b', 'Noch nicht. '), ...rich(why), el('br'), el('b', 'Die Lösung: '), el('span.gy-sol', ...rich(type.solutionText(t))), el('br'), ...rich(t.sol));
       const next = button('.k4-next', 'Weiter', () => resolveTask(), { 'data-act': 'next' });
-      wrap.appendChild(el('div.gy-foot', next)); // klebt am unteren Rand: auch bei langer Erklärung ohne Wischen zu sehen
+      const foot = el('div.gy-foot', next); // klebt am unteren Rand: auch bei langer Erklärung ohne Wischen zu sehen
+      K.settle(foot, RUHE_MS); // „Weiter“ liegt oft genau unter dem Finger auf „Fertig“: Ein Doppeltipp wischte die Lösung weg, bevor das Kind sie gesehen hat
+      ruhigeTaste(next, foot);
+      wrap.appendChild(foot);
       ctx.testSolve(() => next.click());
       ctx.markTest(next);
       next.focus({ preventScroll: true });

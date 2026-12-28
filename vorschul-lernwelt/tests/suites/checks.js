@@ -2540,6 +2540,7 @@ module.exports = {
       ['storage', { name: 'profiles-ui', run: (env) => require('./profiles-ui')(env, { boot }) }],
       ['storage', { name: 'profiles-cloud', run: (env) => require('./profiles-cloud')(env, { boot }) }],
       ...['logik', 'spielen', 'layout'].map((p) => ['gym', { name: 'gym-' + p, run: (env) => require('./gym')(p)(env) }]),
+      ['gym', { name: 'gym-ruhe', run: (env) => require('./gym-ruhe')(env) }],
       ...['logik', 'spielen', 'layout'].map((p) => ['gym', { name: 'gym-zahlen-' + p, run: (env) => require('./gym-zahlen')(p)(env) }]),
       ...['logik', 'spielen', 'layout'].map((p) => ['gym', { name: 'm5-strich-' + p, run: (env) => require('./m5-strich')(p)(env) }]),
       ...['logik', 'spielen', 'layout'].map((p) => ['gym', { name: 'gym-m5-groessen-' + p, run: (env) => require('./gym-m5-groessen')(p)(env) }]),
@@ -2610,6 +2611,10 @@ module.exports = {
       ['klasse4', { name: 'english-logik', run: (env) => require('./english')('logik')(env, { boot }) }],
       ['klasse4', { name: 'english-spielen', run: (env) => require('./english')('spielen')(env, { boot }) }],
       ['klasse4', { name: 'english-layout', run: (env) => require('./english')('layout')(env, { boot }) }],
+      // Geometrie, Wortarten und Fälle, Schreib-Schmiede: 'logik' ist reines Node, 'layout' prüft sieben Größen auf einer Seite
+      ...['logik', 'spielen', 'layout'].map((p) => ['klasse4', { name: 'geo-' + p, run: (env) => require('./geometrie')(p)(env) }]),
+      ...['logik', 'spielen', 'layout'].map((p) => ['klasse4', { name: 'wort4-' + p, run: (env) => require('./wortarten4')(p)(env) }]),
+      ...['logik', 'spielen', 'layout', 'welt'].map((p) => ['klasse4', { name: 'schreiben-' + p, run: (env) => require('./schreiben')(p)(env) }]),
       ['layout', { name: 'lesen-eltern', run: (env) => require('./lesen')('eltern')(env, { boot }) }],
       ['layout', { name: 'lesen-layout', run: (env) => require('./lesen')('layout')(env, { boot }) }],
       ['layout', { name: 'hoerprobe-ablauf', run: (env) => require('./laut')('ablauf')(env, { boot }) }],

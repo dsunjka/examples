@@ -149,9 +149,9 @@
       deco: ['×', '÷', '1000', '≈'],
       color: '#d9480f',
       soft: '#ffe8d6',
-      hello: 'Willkommen in der Mathe-Arena! Hier trainierst du Kopfrechnen, Zahlen und Rechentricks.',
+      hello: 'Willkommen in der Mathe-Arena! Hier trainierst du Kopfrechnen, Rechentricks und räumliches Denken.',
       parent:
-        'Mathematik Klasse 3/4 (LehrplanPLUS Bayern: Zahlen und Operationen, Gesetze und Strukturen): Einmaleins sicher und umgekehrt, Division mit Rest, Rechenvorteile und Rechengesetze, Überschlag und Runden, Rechnen mit Zehnern, Hundertern und Tausendern, Zahlenraum bis eine Million, Größen und Messen (Geld, Längen, Gewichte, Hohlmaße, Zeit, auch mit Kommaschreibweise), schriftliche Rechenverfahren in Spalten (Addieren, Subtrahieren, Multiplizieren, Dividieren) mit Fehlersuche, Ziffernrätseln, Überschlag und Probe, Sachrechnen mit Textaufgaben (Frage finden, nötige und überflüssige Angaben, Rechnung wählen, Diagramme und Tabellen lesen, Überschlag, mehrschrittige Aufgaben und Rechenwege vergleichen), Knobeln und Problemlösen (Möglichkeiten zählen, Zufall und Chance, Muster und Folgen, Logik-, Waagen- und Zahlenrätsel), Brüche (Hälfte, Viertel, Dreiviertel gehören zum Lehrplan; Drittel bis Zehntel, Vergleichen, Bruchteile von Mengen und der Bruchstrahl sind ein freiwilliger Vorgriff auf die 6. Klasse). Die Aufgaben passen sich Fertigkeit für Fertigkeit automatisch dem Können Ihres Kindes an (Stufen 1 bis 8).',
+        'Mathematik Klasse 3/4 (LehrplanPLUS Bayern: Zahlen und Operationen, Raum und Form, Größen und Messen, Daten und Zufall): Einmaleins sicher und umgekehrt, Division mit Rest, Rechenvorteile und Rechengesetze, Überschlag und Runden, Rechnen mit Zehnern, Hundertern und Tausendern, Zahlenraum bis eine Million, Größen und Messen (Geld, Längen, Gewichte, Hohlmaße, Zeit, auch mit Kommaschreibweise), schriftliche Rechenverfahren in Spalten (Addieren, Subtrahieren, Multiplizieren, Dividieren) mit Fehlersuche, Ziffernrätseln, Überschlag und Probe, Sachrechnen mit Textaufgaben (Frage finden, nötige und überflüssige Angaben, Rechnung wählen, Diagramme und Tabellen lesen, Überschlag, mehrschrittige Aufgaben und Rechenwege vergleichen), Knobeln und Problemlösen (Möglichkeiten zählen, Zufall und Chance, Muster und Folgen, Logik-, Waagen- und Zahlenrätsel), Geometrie (Würfelnetze und Würfelbauten, Symmetrie, Vergrößern und Verkleinern, Fläche und Umfang durch Auszählen, Körper; parallel und senkrecht als Vorbereitung auf Klasse 5), Brüche (Hälfte, Viertel, Dreiviertel gehören zum Lehrplan; Drittel bis Zehntel, Vergleichen, Bruchteile von Mengen und der Bruchstrahl sind ein freiwilliger Vorgriff auf die 6. Klasse). Die Aufgaben passen sich Fertigkeit für Fertigkeit automatisch dem Können Ihres Kindes an (Stufen 1 bis 8).',
       games: [],
     },
     deutsch4: {
@@ -163,7 +163,7 @@
       soft: '#e5dbff',
       hello: 'Willkommen in der Sprach-Werkstatt! Hier knobeln wir an Wörtern, Sätzen und der Rechtschreibung.',
       parent:
-        'Deutsch Klasse 3/4 (LehrplanPLUS Bayern: Lesen, Richtig schreiben, Sprache und Sprachgebrauch untersuchen): Rechtschreibstrategien, Zeitformen der Verben, Satzarten und Satzglieder (Subjekt, Prädikat, Objekt, Orts- und Zeitangabe), Texte verstehen und längeres Dranbleiben an mehreren Texten. Noch nicht dabei: Wortarten bestimmen und die vier Fälle. Eigene Texte (Aufsatz) und frei formulierte Antworten übt die App nicht; das braucht Heft und Stift.',
+        'Deutsch Klasse 3/4 (LehrplanPLUS Bayern: Lesen, Richtig schreiben, Sprache und Sprachgebrauch untersuchen): Rechtschreibstrategien, Zeitformen der Verben, Satzarten und Satzglieder (Subjekt, Prädikat, Objekt, Orts- und Zeitangabe), Texte verstehen und längeres Dranbleiben an mehreren Texten, Wortarten, die vier Fälle, Vergleichsstufen und Wortbausteine, eigene Sätze schreiben und umbauen. Ganze Texte (Aufsatz) übt die App nicht; das braucht Heft und Stift.',
       games: [],
     },
     sach4: {
