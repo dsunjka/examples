@@ -64,6 +64,23 @@
   };
   window.addEventListener('resize', () => setTimeout(() => fit(need.hi, need.lo, need.exact), 80));
 
+  /* ---------- Mikrofon und Lautsprecher ----------
+     iPhone und iPad schicken den Ton bei offenem Mikrofon leise an die Hörmuschel. Deshalb ist es dort
+     nur offen, solange das Kind spielt, und zu, sobald die App etwas vorspielt. */
+  let micRest = false;
+  const usesMic = () => state.mode === 'mic';
+  async function listenOn() {
+    if (!usesMic() || ear.isOn()) { micRest = false; return; }
+    await openMic('resume');
+  }
+  function speakerOn() {
+    if (!sound.ios || !usesMic()) return;
+    micRest = true;
+    ear.stop();
+    sound.session(false);
+    sound.unlock();
+  }
+
   /* ---------- Abbrechbare Aktivitäten ---------- */
   const CANCEL = { cancel: true };
   let run = 0, handler = null, cleanups = [], current = 'start', goBack = null;
@@ -71,6 +88,7 @@
   function leave() {
     run++;
     handler = null;
+    unrated = false;
     cleanups.forEach(f => f());
     cleanups = [];
     stage.hint(null);
@@ -82,6 +100,7 @@
     $('score').textContent = '';
     $('overlay').hidden = true;
     $('overlay').textContent = '';
+    speakerOn();
   }
   function activity(name, back, fn) {
     leave();
@@ -169,8 +188,10 @@
     const playing = !['start', 'home', 'setup', 'settings', 'sound', 'form'].includes(current);
     let cls = '', text = '';
     if (sound.blocked() && current !== 'start') { cls = 'off'; text = 'Tippen für Ton'; }
+    else if (playing && unrated) { cls = 'wait'; text = 'Ohne Prüfung'; }
     else if (playing && state.mode === 'mic') {
-      if (!ear.isOn()) { cls = 'off'; text = 'Mikrofon aus: tippen'; }
+      if (micRest) { cls = 'wait'; text = 'Mikrofon ruht'; }
+      else if (!ear.isOn()) { cls = 'off'; text = 'Mikrofon aus: tippen'; }
       else if (sound.isBusy()) { cls = 'wait'; text = 'Warte kurz'; }
       else { cls = 'on'; text = 'Hört zu'; }
     } else if (playing && state.mode === 'show') { cls = 'wait'; text = 'Ohne Prüfung'; }
@@ -180,7 +201,7 @@
     chip.lastElementChild.style.transform = 'scaleX(' + (cls === 'on' ? Math.min(1, level * 9) : 0) + ')';
   }, 100);
   $('chip').addEventListener('click', async () => {
-    if (state.mode !== 'mic' || ear.isOn()) { sound.unlock(); return; }
+    if (state.mode !== 'mic' || micRest || ear.isOn()) { sound.unlock(); return; }
     try { await openMic('resume'); } catch (e) { micProblem(e); }
   });
 
@@ -196,10 +217,11 @@
     c.appendChild(el('h1', '', 'Tastenwerk'));
     c.appendChild(el('p', '', 'Lern echte Stücke auf deinem Klavier. Mit Noten, im Takt, ehrlich bewertet.'));
     c.appendChild(button('Loslegen', 'main', () => {
-      if (!state.out) return soundCheck(enter);
+      if (!state.out || (sound.ios && !state.outMute)) return soundCheck(enter);
       chord();
       enter();
     }));
+    if (state.out) c.appendChild(button('Kein Ton?', 'seg', () => soundCheck(enter)));
   }
   function enter() {
     if (state.pending === 'calibrate') return calibrate(state.pendingKeys || 13);
@@ -216,6 +238,7 @@
       const tick = setInterval(() => { bar.firstElementChild.style.transform = 'scaleX(' + Math.min(1, sound.level() * 3) + ')'; }, 50);
       cleanups.push(() => { clearInterval(tick); bar.hidden = true; });
       const first = sound.route(), order = [first, first === 'web' ? 'media' : 'web'];
+      let muted = false;
       for (const r of order) {
         sound.route(r);
         sound.unlock();
@@ -223,10 +246,23 @@
         for (;;) {
           msg(r === first ? 'Hörst du das Klavier? Der Balken zeigt, was die App gerade abspielt.' : 'Zweiter Tonweg. Hörst du es jetzt?');
           const v = await choose(a, [['Ja', 'yes', 'main'], ['Nochmal', 'again', ''], ['Nein, nichts', 'no', '']]);
-          if (v === 'yes') { state.out = r; save(); return then(); }
+          if (v === 'yes' && r === 'web' && sound.ios) { // hält der Ton auch mit Stummschaltung?
+            chord();
+            msg('Schalte das Gerät jetzt auf Stumm. Hörst du das Klavier trotzdem?');
+            let w;
+            while ((w = await choose(a, [['Ja', 'yes', 'main'], ['Nochmal', 'again', ''], ['Nein', 'no', '']])) === 'again') chord();
+            if (w === 'no') { muted = true; break; }
+          }
+          if (v === 'yes') { state.out = r; state.outMute = true; save(); return then(); }
           if (v === 'no') break;
           chord();
         }
+      }
+      if (muted) { // nur der erste Weg war zu hören, und nur ohne Stummschaltung
+        sound.route('web'); state.out = 'web'; state.outMute = true; save();
+        msg('Der Ton geht nur, wenn das Gerät nicht auf Stumm steht.');
+        await choose(a, [['Verstanden', 1, 'main']]);
+        return then();
       }
       const info = sound.report(); // vor dem Zurückschalten, das löscht den letzten Fehler
       sound.route(first);
@@ -251,8 +287,8 @@
   }
   async function goHome() {
     if (!state.mode) return setup();
-    if (state.mode === 'mic' && !ear.isOn()) {
-      if (!state.tpl) return setup();
+    if (state.mode === 'mic' && !state.tpl) return setup();
+    if (state.mode === 'mic' && !ear.isOn() && !sound.ios) {
       const id = run;
       try { await openMic('resume'); } catch (e) { if (id === run) micProblem(e); return; }
       if (id !== run) return;
@@ -264,6 +300,9 @@
   const handOf = p => (p.hands.includes(state.hands[p.id]) ? state.hands[p.id] : p.two ? 'B' : 'R');
   const canPlay = p => hasKeys(p.span[handOf(p)].keys);
   // Rekorde je Hand getrennt: Das Stück selbst gilt mit beiden Händen, einhändige Stücke mit der rechten
+  /* Das Mikrofon erkennt einen Ton nach dem anderen. Akkorde und beide Hände kann es nicht ehrlich prüfen. */
+  const cannotCheck = (p, hand) => state.mode === 'show' || (state.mode === 'mic' && !p.span[hand].mono);
+  let unrated = false;
   const scoreId = (p, hand) => (hand === (p.two ? 'B' : 'R') ? p.id : p.id + ':' + hand);
   const HAND = { R: 'Rechte Hand', L: 'Linke Hand', B: 'Beide Hände' };
   const starText = n => '★★★'.slice(0, n) + '☆☆☆'.slice(n);
@@ -434,6 +473,8 @@
     activity('practise', () => piece(p), async a => {
       title(p.title);
       fitPiece(p, hand);
+      const free = unrated = cannotCheck(p, hand);
+      if (!free) { try { await a.guard(listenOn()); } catch (e) { if (e === CANCEL) throw e; return micProblem(e); } }
       for (let li = from; li < p.lines.length; li++) {
         const line = p.lines[li], notes = tones(line, hand), grips = steps(notes);
         const where = 'Zeile ' + (li + 1) + ' von ' + p.lines.length;
@@ -462,9 +503,9 @@
             controls(
               button('Zeile anhören', '', () => res('demo')),
               li ? button('◀ Zeile', 'seg', () => res('prev')) : null,
-              state.mode === 'show' || li < p.lines.length - 1 ? button('Zeile ▶', 'seg', () => res('skip')) : null
+              free || li < p.lines.length - 1 ? button('Zeile ▶', 'seg', () => res('skip')) : null
             );
-            msg(state.mode === 'show' ? 'Spiel die Zeile auf deinem Klavier. Die App kann dich hier nicht hören.' : task());
+            msg(!free ? task() : state.mode === 'show' ? 'Spiel die Zeile auf deinem Klavier. Die App kann dich hier nicht hören.' : 'Mehrere Töne zugleich kann das Mikrofon nicht prüfen. Spiel die Zeile und geh dann weiter.');
             cue();
             handler = m => {
               const grip = grips[k], hit = open.findIndex(n => n.m === m);
@@ -493,7 +534,7 @@
           clearTimeout(lateHint.t);
           stage.hint(null);
           notes.forEach(n => { n.state = ''; });
-          if (result === 'demo') { controls(button('Stopp', '', () => practise(p, li, done))); msg('So klingt die Zeile.'); await playLine(a, p, line, state.tempo, hand); continue; }
+          if (result === 'demo') { controls(button('Stopp', '', () => practise(p, li, done))); msg('So klingt die Zeile.'); speakerOn(); await a.wait(50); await playLine(a, p, line, state.tempo, hand); if (!free) { if (sound.ios) await a.wait(400); await a.guard(listenOn()); } continue; }
           if (result === 'prev') { li = Math.max(-1, li - 2); break; }
           if (result === 'skip') break;
           const acc = Math.round((100 * notes.length) / (notes.length + bad));
@@ -528,9 +569,10 @@
     activity('perform', () => piece(p), async a => {
       title(p.title);
       fitPiece(p, hand);
-      const checked = state.mode !== 'show';
-      if (state.mode === 'mic' && !ear.isOn()) {
-        try { await a.guard(openMic('resume')); } catch (e) { if (e === CANCEL) throw e; return micProblem(e); }
+      const checked = !cannotCheck(p, hand), mic = checked && state.mode === 'mic';
+      unrated = !checked;
+      if (mic) {
+        try { await a.guard(listenOn()); } catch (e) { if (e === CANCEL) throw e; return micProblem(e); }
       }
       let deaf = false;
       const beat = 60000 / (p.bpm * state.tempo);
@@ -540,7 +582,7 @@
       await a.wait(30);
       // Vorzähler: ein Takt (beim 2er zwei), mit Auftakt zusätzlich der angefangene Takt
       // Mit Mikrofon spielt die Band nicht mit: Sie würde als falscher Ton gehört
-      const mix = state.mode !== 'mic' ? backing(p, hand) : null;
+      const mix = !mic ? backing(p, hand) : null;
       const lead = (p.meter === 2 ? 4 : p.meter) + (p.pickup ? p.meter - p.pickup : 0);
       const t0 = performance.now() + 900 + lead * beat;
       const now = () => (performance.now() - t0) / beat;
@@ -584,7 +626,7 @@
           if (before) msg(String(inBar));
           else if (counting) { counting = false; msg(''); }
           // Während das Mikrofon hört, tickt es nur im Vorzähler
-          if (before || (state.mode !== 'mic' && !(p.chords && state.band))) sound.click(inBar === 1);
+          if (before || (!mic && !(p.chords && state.band))) sound.click(inBar === 1);
           $('beat').classList.toggle('odd');
         }
         const turn = x => { li = x.li; cells = showStaff(p, p.lines[li], hand); all.forEach(q => { if (q.li === li && q.state) paintCell(cells, q, all); }); };
@@ -596,9 +638,9 @@
           if (n.li !== li) turn(n);
           markNow(cells, together);
         }
-        if (state.mode === 'mic' && !ear.isOn()) deaf = true;
+        if (mic && !ear.isOn()) deaf = true;
         all.forEach(n => {
-          if (!n.state && (b - n.at) * beat > okWin + (state.mode === 'mic' ? 200 : 30)) {
+          if (!n.state && (b - n.at) * beat > okWin + (mic ? 200 : 30)) {
             n.state = 'bad';
             if (checked) { combo = 0; if (n.li === li) paintCell(cells, n, all); paint(); }
           }
@@ -608,8 +650,8 @@
       handler = null;
       stage.bars(null);
       if (!checked) {
-        msg('Durchgelaufen. Ohne Mikrofon kann die App dein Klavier nicht prüfen, deshalb gibt es keine Wertung.');
-        controls(button('Nochmal', 'main', () => perform(p)), button('Mikrofon einrichten', '', () => setup()));
+        msg(state.mode === 'mic' ? 'Durchgelaufen. Mehrere Töne zugleich kann das Mikrofon nicht prüfen, deshalb gibt es keine Wertung.' : 'Durchgelaufen. Ohne Mikrofon kann die App dein Klavier nicht prüfen, deshalb gibt es keine Wertung.');
+        controls(button('Nochmal', 'main', () => perform(p)), state.mode === 'mic' ? button('Übersicht', '', home) : button('Mikrofon einrichten', '', () => setup()));
         return;
       }
       if (deaf) {
@@ -653,6 +695,7 @@
       cleanups.push(() => stage.names(state.names));
       await choose(a, [['Start', 1, 'main']]);
       controls();
+      try { await a.guard(listenOn()); } catch (e) { if (e === CANCEL) throw e; return micProblem(e); }
       const N = 12;
       let first = 0, prev = 0;
       const t0 = performance.now();
@@ -710,9 +753,12 @@
         for (;;) {
           paint();
           controls();
+          speakerOn();
           msg('Hör zu. Der erste Ton ist C.');
           await a.wait(600);
           for (const m of notes) { sound.note(m, { len: 0.6 }); await a.wait(560); }
+          if (sound.ios && usesMic()) await a.wait(400);
+          try { await a.guard(listenOn()); } catch (e) { if (e === CANCEL) throw e; return micProblem(e); }
           msg('Jetzt du.');
           const got = await a.guard(new Promise(res => {
             let k = 0;
@@ -751,6 +797,7 @@
       fit(72);
       stage.glide = true;
       msg('Spiel, was du willst.');
+      try { await a.guard(listenOn()); } catch (e) { if (e === CANCEL) throw e; return micProblem(e); }
       let rec = 0, tape = [], playing = false;
       const paint = () => controls(
         playing ? null : button(rec ? 'Aufnahme beenden' : 'Aufnehmen', rec ? 'rec on' : 'rec', () => {
@@ -761,11 +808,13 @@
         !playing && !rec && tape.length ? button('Abspielen', 'main', async () => {
           playing = true; paint();
           try {
+            speakerOn();
             const t0 = performance.now();
             for (const n of tape) { await a.wait(n.t - (performance.now() - t0)); sound.note(n.m); stage.press(n.m); }
             await a.wait(500);
           } catch (e) { if (e === CANCEL) return; throw e; }
           playing = false; paint();
+          listenOn().catch(micProblem);
         }) : null
       );
       handler = (m, src, at) => {
@@ -830,6 +879,7 @@
     save();
     sound.session(true);
     await ear.start(sound.context());
+    micRest = false;
     state.pending = null;
     save();
     // inzwischen anders entschieden: Mikrofon wieder schließen

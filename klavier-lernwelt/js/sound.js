@@ -7,8 +7,10 @@
   const cache = {}, urls = {};
   // 'web': Web Audio, geringste Verzögerung. 'media': Audio-Elemente, laufen wie Musik oder Video.
   let route = 'web', pool = [], turn = 0, lastError = '', bandTag = null, bandUrl = '';
+  let stale = false, stuck = 0, checking = 0, resets = 0;
 
   function session(mic) {
+    if (micOn && !mic && ios) stale = true; // nach dem Mikrofon bleibt der Ton sonst an der Hörmuschel
     micOn = !!mic;
     try { if (navigator.audioSession) navigator.audioSession.type = micOn ? 'play-and-record' : 'playback'; } catch (e) {}
   }
@@ -34,10 +36,39 @@
       tryPlay(bandTag);
     }
     if (!ios || micOn) { if (silence) silence.pause(); return; }
-    if (!silence) { silence = new Audio(wav(new Float32Array(22050), 22050)); silence.loop = true; }
+    if (!silence) {
+      // Nicht völlig still, sondern unhörbar leise: Eine reine Nullspur darf iOS als stumm übergehen
+      silence = new Audio(wav(new Float32Array(22050).map((_, i) => (i % 2 ? 1 : -1) * 0.0001), 22050));
+      silence.loop = true;
+      silence.setAttribute('x-webkit-airplay', 'deny');
+    }
     if (silence.paused) tryPlay(silence);
   }
-  document.addEventListener('visibilitychange', () => { if (document.hidden && silence) silence.pause(); });
+  /* Nach App-Wechsel, Bildschirmsperre oder Anruf bleibt die Tonausgabe auf iOS oft hängen, obwohl sie "running" meldet.
+     Deshalb wird sie bei der nächsten Berührung neu aufgebaut. */
+  document.addEventListener('visibilitychange', () => { if (document.hidden) { if (silence) silence.pause(); if (ios) stale = true; } });
+  window.addEventListener('pageshow', e => { if (e.persisted) stale = true; });
+  function reset() {
+    stale = false;
+    if (!ctx) return;
+    resets++;
+    const old = ctx;
+    ctx = null;
+    old.onstatechange = null;
+    old.close().catch(() => {});
+  }
+  /* Läuft die Uhr der Tonausgabe wirklich? Zweimal hintereinander nicht: anderer Tonweg. */
+  function watch() {
+    if (checking || route !== 'web' || !ctx) return;
+    const c = ctx, from = c.currentTime;
+    checking = setTimeout(() => {
+      checking = 0;
+      if (c !== ctx || document.hidden) return;
+      if (c.state === 'running' && c.currentTime > from) { stuck = 0; return; }
+      stale = true;
+      if (++stuck > 1) { route = 'media'; lastError = 'Web Audio hängt'; }
+    }, 700);
+  }
 
   function ac() {
     if (!ctx) {
@@ -69,7 +100,8 @@
     return ctx;
   }
   ['pointerup', 'touchend', 'click', 'keydown'].forEach(t => window.addEventListener(t, () => {
-    session(micOn); ac(); keepAwake();
+    if (stale && !micOn) reset(); // nur innerhalb einer Berührung darf iOS den Ton neu starten
+    session(micOn); ac(); keepAwake(); watch();
   }, true));
 
   const markBusy = ms => { busyUntil = Math.max(busyUntil, performance.now() + ms); };
@@ -200,10 +232,11 @@
     'Weg ' + route, 'Audio ' + (ctx ? ctx.state + ' ' + ctx.sampleRate : 'nicht gestartet'),
     'Sitzung ' + (navigator.audioSession ? navigator.audioSession.type : 'keine'),
     'Stille Spur ' + (silence ? (silence.paused ? 'steht' : 'läuft') : 'keine'),
+    'Mikrofon ' + (micOn ? 'an' : 'aus'), 'Neustarts ' + resets,
     'Fehler ' + (lastError || 'keiner'), navigator.userAgent].join(' | ');
 
   TW.sound = { unlock() { ac(); keepAwake(); }, context: ac, session, note, track, prepare: m => { samples(m); }, samples, click, level, report,
     route(r) { if (r) { route = r; lastError = ''; } return route; },
-    blocked: () => route === 'web' && !!ctx && ctx.state !== 'running',
+    blocked: () => route === 'web' && !!ctx && (ctx.state !== 'running' || stuck > 0), ios,
     isBusy: () => performance.now() < Math.max(busyUntil, trackEnd) };
 })();

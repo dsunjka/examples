@@ -179,7 +179,8 @@
     p.span = {};
     p.hands.forEach(h => {
       const ts = p.lines.flatMap(l => tones(l, h)), keys = [...new Set(ts.map(t => t.m))];
-      p.span[h] = { keys, lo: Math.min(...keys), hi: Math.max(...keys), count: ts.length, short: Math.min(...ts.map(t => t.d)) };
+      p.span[h] = { keys, lo: Math.min(...keys), hi: Math.max(...keys), count: ts.length, short: Math.min(...ts.map(t => t.d)),
+        mono: p.lines.every(l => tones(l, h).every((t, i, all) => !i || t.at - all[i - 1].at > 1e-3)) }; // nie zwei Töne zugleich
     });
     p.small = !two && p.span.R.hi <= 72 && !p.span.R.keys.some(isBlack); // geht auf einem Klavier mit 8 weißen Tasten
     p.fingers = !two && p.span.R.hi <= 67; // Fünf-Finger-Lage auf C
