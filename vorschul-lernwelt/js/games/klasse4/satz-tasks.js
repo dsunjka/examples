@@ -84,8 +84,10 @@
   function canBe(fr, d, r) {
     if (r === 'S') {
       const cls = fr.s.filter((x) => x.length === 1);
-      if (d.t !== 'np') return cls.includes('P');
+      const leute = cls.includes('P') || fr.s.some((x) => SD.noun.has(x) && SD.noun.get(x).cls === 'P'); // was ein Kellner tut, könnte jeder Mensch tun
+      if (d.t !== 'np') return leute;
       const n = SD.noun.get(d.n);
+      if (n.cls === 'P' && leute) return true;
       // Tiere zählen bei jedem Verb als mögliches Subjekt („Eine Katze sucht Tom“ lässt sich auch mit der Katze als Subjekt lesen)
       return cls.includes(n.cls) || fr.s.includes(n.sg) || n.cls === 'T';
     }
@@ -101,7 +103,7 @@
     rec(0, new Set(), []);
     const CI = { S: 0, A: 1, D: 2 };
     let n = 0;
-    // Das gebeugte Verb passt zu jeder Person, deren Form gleich lautet (er schickt / ihr schickt); Fürwörter können gleich klingen (sie, ihr)
+    // Das gebeugte Verb passt zu jeder Person, deren Form gleich lautet (er schickt / ihr schickt); Pronomen können gleich klingen (sie, ihr)
     const fin = pForms(spec, person).fin;
     const okP = [1, 2, 3, 4, 5, 6].filter((q) => { const f = pForms(spec, q); return f.fin && f.fin === fin; });
     const alts = (d) => (d.t === 'p' ? Object.keys(PRON).map((k) => ({ t: 'p', p: k })) : [d]);
@@ -152,7 +154,7 @@
     push(first, gl[first]);
     tok.push({ w: P.fin, g: 'P', part: 'fin' });
     let rest = ORDER.filter((k) => gl[k] && k !== first);
-    // Fürwort-Objekt (mir, ihn …) steht im Mittelfeld vor einem Nomen- oder Namen-Subjekt: „Das Buch hat mir die Tante gegeben“
+    // Pronomen als Objekt (mir, ihn …) steht im Mittelfeld vor einem Nomen- oder Namen-Subjekt: „Das Buch hat mir die Tante gegeben“
     if (first !== 'S' && spec.s.t !== 'p') {
       const pr = rest.filter((k) => (k === 'D' || k === 'A') && spec[k.toLowerCase()].t === 'p');
       rest = pr.concat(rest.filter((k) => !pr.includes(k)));
@@ -199,57 +201,45 @@
   G.firstOK = firstOK;
 
   /* ======================= Beschreibung zufällig wählen ======================= */
-  const ADJ_OK = (adj, n) => {
-    if (SD.uncount(n) && adj !== 'lecker') return false;
-    if (SD.ADJ_ONLY[adj] && !SD.ADJ_ONLY[adj].includes(n.sg)) return false;
-    if (SD.ADJ_NOT[adj] && SD.ADJ_NOT[adj].includes(n.sg)) return false;
-    return true;
-  };
-  function npDesc(n, P, role) {
-    const countable = !SD.uncount(n);
-    const pl = countable && chance(P.pl || 0);
-    const d = { t: 'np', n: n.sg, num: pl ? 'pl' : 'sg', det: 'def', adj: '' };
-    if (pl) d.det = chance(0.18) ? pick(['mein', 'dein']) : 'def';
-    else if (!countable) d.det = 'def';
-    else d.det = wpick({ def: 6, indef: role === 'S' ? 2 : 3, mein: 1, dein: role === 'S' ? 0 : 0.5 });
-    if (countable || n.cls === 'D') {
-      if (countable && chance(P.adj || 0)) {
-        const ok = SD.ADJ[n.cls].filter((a) => ADJ_OK(a, n));
-        if (ok.length) d.adj = pick(ok);
-      }
-    }
+  /** Begleiter: Verwandte immer mit „mein/dein“ (mein Bruder), eigene Sachen manchmal, Dinge als Subjekt nur mit „der/die/das“ */
+  function detOf(n, role, pl, du) {
+    const eigen = du ? 'dein' : role === 'S' && chance(0.15) ? 'dein' : 'mein';
+    if (SD.FAMILIE.includes(n.sg)) return eigen;
+    if (SD.uncount(n) || SD.NUR_DEF.includes(n.sg) || (role === 'S' && n.cls === 'D')) return 'def';
+    const k = wpick({ def: 6, indef: pl ? 0 : role === 'S' ? 2 : 3, eigen: SD.EIGEN.includes(n.sg) ? 1.5 : 0 });
+    return k === 'eigen' ? eigen : k;
+  }
+  function npDesc(n, P, role, du) {
+    const pl = !SD.uncount(n) && !SD.NUR_SG.includes(n.sg) && chance(P.pl || 0);
+    const d = { t: 'np', n: n.sg, num: pl ? 'pl' : 'sg', det: detOf(n, role, pl, du), adj: '' };
+    if (SD.ADJ[n.sg] && chance(P.adj || 0)) d.adj = pick(SD.ADJ[n.sg]);
     return d;
   }
   const allP = (list) => list.every((x) => SD.noun.get(x).cls === 'P');
-  function ortChoices(spec) {
-    const fr = FR[spec.f];
-    const noun = nounOf(spec.s);
-    const animal = noun && (noun.cls === 'T' || noun.cls === 'D');
-    const zuPre = verb(fr.inf).pre === 'zu';
-    return SD.ORT.filter(([txt, gs]) => {
-      const g = gs.split(' ');
-      if (!g.some((x) => fr.o.includes(x))) return false;
-      if (zuPre && txt === 'zu Hause') return false; // „macht … zu Hause zu“: das „zu“ der Vorsilbe verwirrt
-      if (noun && noun.cls === 'T' && SD.TIER_ORT[noun.sg] && !SD.TIER_ORT[noun.sg].includes(txt)) return false;
-      if (animal) return g.some((x) => x === 'G' || x === 'T') && (noun.cls === 'T' || g.includes('G'));
-      return !(g.length === 1 && g[0] === 'T');
-    }).map((x) => x[0]);
-  }
-  const zeitChoices = (pk) => SD.ZEIT.filter(([, t]) => t.includes(pk === 'perf' ? 'f' : pk === 'fut' ? 'u' : 'p')).map((x) => x[0]);
+  // „gibt … zu Hause zurück“ ist in Ordnung, „macht … zu Hause zu“ nicht: das „zu“ der Vorsilbe verwirrt
+  const ortChoices = (fr) => (verb(fr.inf).pre === 'zu' ? fr.wo.filter((t) => t !== 'zu Hause') : fr.wo);
+  const zeitOK = new Map(SD.ZEIT);
+  const zeitChoices = (fr, pk) => (SD.WANN[fr.wann] || []).filter((t) => zeitOK.get(t).includes(pk === 'perf' ? 'f' : pk === 'fut' ? 'u' : 'p'));
 
   /** Eine Satzbeschreibung nach Stufenprofil P erzeugen. P: { kinds, pk, sep, adv: [o, z], first, adj, pl, sk, pronS, nameObj, pronObj, maxw, want } */
+  /** „in der Küche meiner Tante“, „nach dem Spiel der Trainerin“, „in den Ferien am See“: auch als EIN Satzglied lesbar (Genitiv oder Zusatz zum Nomen) */
+  const GENITIV_NAHE = /^(in den Ferien|in der Pause|nach|vor)/;
+  function alsZusatz(spec) {
+    const wem = spec.d && spec.d.t === 'np' && spec.d.num === 'sg' && SD.noun.get(spec.d.n).gen === 'f';
+    return !!((wem && ((spec.o && / /.test(spec.o) && spec.o !== 'zu Hause') || (spec.z && !spec.o && GENITIV_NAHE.test(spec.z)))) || (spec.o && spec.z === 'in den Ferien'));
+  }
   function genSpec(P) {
     for (let tries = 0; tries < 400; tries++) {
       const want = P.want || {};
       const pool = FR.map((fr, i) => ({ fr, i })).filter(({ fr }) => {
         const k = frameKind(fr);
-        if (!(P.kinds[k] > 0)) return false;
+        if (fr.alt || !(P.kinds[k] > 0)) return false;
         const v = verb(fr.inf);
         if (v.pre && !(P.sep > 0)) return false;
         if (want.A && !fr.a.length) return false;
         if (want.D && !fr.d.length) return false;
-        if (want.O && !fr.o.length) return false;
-        if (want.Z && !fr.z) return false;
+        if (want.O && !fr.wo.length) return false;
+        if (want.Z && !fr.wann) return false;
         return true;
       });
       if (!pool.length) throw new Error('kein Satzrahmen');
@@ -262,16 +252,11 @@
       const pk = wpick(pks);
       const spec = { f: i, s: null, d: null, a: null, o: null, z: null, pk, m: pk === 'modal' ? pick(Object.keys(SD.MODAL)) : '', first: 'S' };
       // Subjekt
-      const classes = fr.s.filter((x) => x.length === 1);
-      const explicit = fr.s.filter((x) => x.length > 1);
-      let sk = wpick(P.sk);
-      if (!classes.includes('P') && sk !== 'np') sk = 'np';
+      const sk = fr.s.includes('P') ? wpick(P.sk) : 'np';
       if (sk === 'name') spec.s = { t: 'n', n: pick(SD.NAMES) };
       else if (sk === 'pron') spec.s = { t: 'p', p: pick(P.pronS || ['er', 'sie1']) };
-      else {
-        const nouns = explicit.length ? explicit.map((x) => SD.noun.get(x)) : SD.NOUNS.filter((n) => classes.includes(n.cls) && (n.cls !== 'T' || !SD.TIER_VERB[fr.inf] || SD.TIER_VERB[fr.inf].split(' ').includes(n.sg)));
-        spec.s = npDesc(pick(nouns), P, 'S');
-      }
+      else spec.s = npDesc(SD.noun.get(pick(fr.wer)), P, 'S');
+      const du = spec.s.t === 'p' && spec.s.p === 'du';
       const person = personOf(spec.s);
       // Dativ- und Akkusativobjekt
       let pronObj = false;
@@ -282,17 +267,17 @@
           pronObj = true;
           return { t: 'p', p: pick(ok) };
         }
-        return npDesc(SD.noun.get(pick(list)), P, c);
+        return npDesc(SD.noun.get(pick(list)), P, c, du);
       };
       if (fr.d.length) spec.d = mkObj(fr.d, 'D');
       if (fr.a.length) spec.a = mkObj(fr.a, 'A');
       if (spec.d && spec.d.t === 'p' && spec.a && spec.a.t === 'p') continue;
       // dasselbe Nomen nicht in zwei Rollen („Der Vater antwortet dem Vater“)
       if (spec.s.t === 'np' && [spec.d, spec.a].some((x) => x && x.t === 'np' && x.n === spec.s.n)) continue;
-      // Orts- und Zeitangabe (nie bei Fürwort-Objekt: Stellung im Mittelfeld)
+      // Orts- und Zeitangabe (nie bei Pronomen als Objekt: Stellung im Mittelfeld)
       if (!pronObj) {
-        const ors = fr.o.length ? ortChoices(spec) : [];
-        const zs = fr.z ? zeitChoices(pk) : [];
+        const ors = ortChoices(fr);
+        const zs = zeitChoices(fr, pk);
         const pO = (want.O ? 1 : P.adv[0]), pZ = (want.Z ? 1 : P.adv[1]);
         if (ors.length && chance(pO)) spec.o = pick(ors);
         if (zs.length && chance(pZ)) spec.z = pick(zs);
@@ -302,6 +287,7 @@
       } else if (want.O || want.Z) continue;
       if (want.A && !spec.a) continue;
       if (want.D && !spec.d) continue;
+      if (alsZusatz(spec)) continue;
       // Form des Prädikats vorhanden?
       const sen0 = sentence(spec);
       if (!sen0) continue;
@@ -747,18 +733,13 @@
     return w;
   }
   function planImp(ip) {
-    const cand = FR.map((fr, f) => ({ fr, f })).filter(({ fr }) => SD.IMP[fr.inf] && fr.s.includes('P') && (ip.sep > 0 || !verb(fr.inf).pre));
+    const cand = FR.map((fr, f) => ({ fr, f })).filter(({ fr }) => !fr.alt && SD.IMP[fr.inf] && fr.s.includes('P') && (ip.sep > 0 || !verb(fr.inf).pre));
     const { fr, f } = pick(cand);
     const p = { f, bitte: chance(ip.bitte || 0), d: null, a: null, o: null };
-    if (fr.d.length) p.d = { t: 'np', n: pick(fr.d), num: 'sg', det: 'def', adj: '' };
-    if (fr.a.length) {
-      const n = SD.noun.get(pick(fr.a));
-      p.a = { t: 'np', n: n.sg, num: 'sg', det: SD.uncount(n) ? 'def' : pick(['def', 'dein', 'indef']), adj: '' };
-    }
-    if (fr.o.length && chance(ip.adv[0])) {
-      const ors = SD.ORT.filter(([txt, gs]) => gs.split(' ').some((x) => fr.o.includes(x)) && gs !== 'T' && !(verb(fr.inf).pre === 'zu' && txt === 'zu Hause')).map((x) => x[0]);
-      if (ors.length) p.o = pick(ors);
-    }
+    const obj = (list, r) => { const n = SD.noun.get(pick(list)); return { t: 'np', n: n.sg, num: 'sg', det: detOf(n, r, false, true), adj: '' }; };
+    if (fr.d.length) p.d = obj(fr.d, 'D');
+    if (fr.a.length) p.a = obj(fr.a, 'A');
+    if (fr.wo.length && chance(ip.adv[0])) p.o = pick(ortChoices(fr));
     return p;
   }
   /** Satz einer Satzart: { type, tok: Wörter, text (ohne Zeichen), sign } */
@@ -819,6 +800,62 @@
     }
     t.m = { nw: s.words.length, ng: 3, two: 0, sep: 0, inv: 0, npx: 0, obj: 0, pron: 0, ui: 0.5, no: t.opts.length, extra: p.extra || 0 };
     return t;
+  }
+
+  /* ---------- ab Stufe 5: umformen, Satzart und Absicht, höflich bitten, Satzzeichen in einem kurzen Text (Listen in satz-daten.js) ---------- */
+  const ZIEL = { frage: 'einen Fragesatz ohne Fragewort', auff: 'einen Aufforderungssatz', aussage: 'einen Aussagesatz' };
+  const zaehl = (s) => s.split(' ').length;
+  /** Wahlmöglichkeiten einer Aufgabe aus den Listen: die richtige und die falschen (p.o = Reihenfolge) */
+  const LISTE = {
+    umform: (p) => { const [, , r, f] = SD.UMFORM[p.i]; return [r].concat(f); },
+    bitte: (p) => { const [, r, f] = SD.BITTE[p.i]; return [r].concat(f); },
+    zweck: (p) => { const z = SD.ZWECK[p.i][0]; return [z].concat(Object.keys(SD.ZWECK_NAME).filter((k) => k !== z)).map((k) => SD.ZWECK_NAME[k]); },
+    ztext: (p) => [SD.ZEICHENTEXT[p.i].map((x) => x[1]).join(' ')].concat(p.f),
+  };
+  function makeListe(skill, lv, k, p) {
+    const all = LISTE[k](p);
+    const t = { skill, lv, k, ui: 'pick', p, tok: [], a: all[0], opts: p.o.map((i) => all[i]) };
+    let n;
+    if (k === 'umform') {
+      const [ziel, src, r] = SD.UMFORM[p.i];
+      t.src = src; t.full = src; n = zaehl(src);
+      t.q = `Mache daraus ${ZIEL[ziel]}. Sonst bleibt alles gleich.`;
+      t.tip = ziel === 'auff' ? 'Der Aufforderungssatz beginnt mit der Befehlsform des Verbs, „du“ und „ihr“ fallen weg. Bei manchen Verben ändert sich dabei der Vokal. Prüfe auch das Satzzeichen.'
+        : `Achte auf die Stelle des gebeugten Verbs und auf das Satzzeichen. ${ziel === 'frage' ? 'Kein Wort kommt dazu.' : 'Im Aussagesatz steht das Verb an zweiter Stelle.'} Auch die Zeitform bleibt gleich.`;
+      t.rule = ziel === 'auff' ? `Aufforderungssatz: Die Befehlsform steht vorn: „${r}“` : ziel === 'frage' ? `Fragesatz ohne Fragewort: Das Verb steht an erster Stelle: „${r}“` : `Aussagesatz: Das Verb steht an zweiter Stelle, am Ende ein Punkt: „${r}“`;
+    } else if (k === 'zweck') {
+      const [z, s] = SD.ZWECK[p.i];
+      t.sentence = s; t.full = s; n = zaehl(s);
+      t.q = 'Welche Satzart ist das, und was soll der Satz bewirken?';
+      t.tip = 'Prüfe zwei Dinge getrennt: Steht das Verb wie in einer Frage, und welches Zeichen steht am Ende? Und was erwartet der Sprecher: eine Antwort, dass jemand etwas tut, oder nur, dass man zuhört?';
+      t.rule = z === 'b' ? 'Der Form nach ist es ein Fragesatz, gemeint ist aber eine Bitte: Der andere soll etwas tun, nicht nur „ja“ sagen.' : z === 'w' ? 'Ein echter Fragesatz: Der Sprecher möchte eine Antwort hören.'
+        : z === 'f' ? 'Ein Aufforderungssatz: Er beginnt mit der Befehlsform. Auch mit „bitte“ bleibt es ein Aufforderungssatz.' : 'Ein Aussagesatz: Er teilt etwas mit, das Verb steht an zweiter Stelle.';
+    } else if (k === 'bitte') {
+      const [bef, r] = SD.BITTE[p.i];
+      t.src = bef; t.full = bef; n = zaehl(r);
+      t.q = 'Welche Frage bittet höflich um dasselbe?';
+      t.tip = 'Lies genau: Was soll der andere tun? Die höfliche Frage muss dasselbe Ziel haben, nur freundlicher gesagt.';
+      t.rule = `Höflich wird es mit einer Frage, mit „könntest“, „würdest“ oder „dürfte“ und mit „bitte“: „${r}“`;
+    } else {
+      const saetze = SD.ZEICHENTEXT[p.i];
+      t.sentence = saetze.map((x, i) => `${x[0]} (${i + 1})`).join(' '); t.full = t.sentence; n = zaehl(t.sentence) - saetze.length;
+      t.speak = 'Welche Satzzeichen fehlen der Reihe nach? ' + saetze.map((x) => x[0]).join(', ');
+      t.q = 'Welche Satzzeichen fehlen der Reihe nach?';
+      t.tip = 'Nimm dir jeden Satz einzeln vor. Ein Fragewort oder das Verb am Anfang mit „du“ oder „ihr“ danach zeigt eine Frage, die Befehlsform am Anfang eine Aufforderung.';
+      t.rule = saetze.map((x) => x[0] + x[1]).join(' ');
+    }
+    t.m = { nw: Math.min(n, 12), ng: 3, two: 0, sep: 0, inv: 0, npx: 0, obj: 0, pron: 0, ui: 0.5, no: t.opts.length, extra: k === 'ztext' ? SD.ZEICHENTEXT[p.i].length - 1 : { umform: 2.2, zweck: 1.2, bitte: 2 }[k] };
+    return t;
+  }
+  function planListe(k, lv) {
+    if (k !== 'ztext') { const l = { umform: SD.UMFORM, zweck: SD.ZWECK, bitte: SD.BITTE }[k]; return { lv, i: Math.floor(Math.random() * l.length), o: shuffle([0, 1, 2, 3]) }; }
+    const saetze = lv >= 8 ? 4 : 3;
+    const i = pick(SD.ZEICHENTEXT.map((x, j) => j).filter((j) => SD.ZEICHENTEXT[j].length === saetze));
+    const richtig = SD.ZEICHENTEXT[i].map((x) => x[1]);
+    // Punkt statt Ausrufezeichen (und umgekehrt) ist oft auch erlaubt: Jede falsche Reihe hat bei mindestens einem Satz ein Fragezeichen zu viel oder zu wenig
+    const f = new Set();
+    while (f.size < 3) { const r = shuffle(richtig); if (r.some((z, j) => (z === '?') !== (richtig[j] === '?'))) f.add(r.join(' ')); }
+    return { lv, i, f: Array.from(f), o: shuffle([0, 1, 2, 3]) };
   }
 
   /* ======================= Stufenprofile ======================= */
@@ -890,20 +927,19 @@
     mk({ ui: 'words', kinds: { i: 1, a: 2, d: 2, da: 3 }, maxw: 11, adv: [0.7, 0.7], advMax: 2, adj: 0.7, pl: 0.3, first: { S: 1, Z: 2, O: 2, A: 1, D: 1 }, pk: { pres: 1, perf: 2, modal: 2, fut: 1 }, sep: 0.4, pronS: ['er', 'sie1', 'ich', 'wir', 'du', 'ihr', 'sie6'], pronObj: 0.1 }),
     mk({ ui: 'words', kinds: { i: 1, a: 2, d: 2, da: 3 }, maxw: 12, adv: [0.7, 0.7], advMax: 2, adj: 0.8, pl: 0.35, first: { S: 1, Z: 2, O: 2, A: 2, D: 2 }, pk: { pres: 1, perf: 2, modal: 2, fut: 2 }, sep: 0.5, pronS: ['er', 'sie1', 'ich', 'wir', 'du', 'ihr', 'sie6'], pronObj: 0.15, nameObj: 0.15 }),
   ];
-  /* Satzarten */
+  // Mindestlänge: ab Stufe 3 keine Zweiwortsätze mehr („Lena badet“)
+  [PS, PP, PO, PA, PU, PF].forEach((list) => list.forEach((p, i) => { p.minw = [0, 0, 4, 4, 5, 5, 6, 6][i]; }));
+  /* Satzarten (Stufe 1–5, danach nur noch die Listen) */
   const PZ = [
     mk({ maxw: 5, adv: [0.4, 0.4], kinds: { i: 2, a: 1 } }),
     mk({ maxw: 6, adv: [0.5, 0.5], kinds: { i: 2, a: 2 } }),
     mk({ maxw: 7, adv: [0.5, 0.5], kinds: { i: 1, a: 2, d: 1 }, adj: 0.2 }),
     mk({ maxw: 8, adv: [0.5, 0.5], kinds: { i: 1, a: 2, d: 1 }, adj: 0.3, pk: { pres: 3, modal: 1 } }),
     mk({ maxw: 9, adv: [0.5, 0.5], kinds: { i: 1, a: 2, d: 1, da: 1 }, adj: 0.4, pk: { pres: 3, perf: 1, modal: 1 }, pronS: ['er', 'sie1', 'ich', 'wir'] }),
-    mk({ maxw: 9, adv: [0.5, 0.5], kinds: { i: 1, a: 2, d: 1, da: 1 }, adj: 0.4, pk: { pres: 2, perf: 1, modal: 1 }, sep: 0.3, pronS: ['er', 'sie1', 'ich', 'wir'] }),
-    mk({ maxw: 11, adv: [0.6, 0.6], kinds: { i: 1, a: 2, d: 2, da: 2 }, adj: 0.5, pk: { pres: 1, perf: 2, modal: 2, fut: 1 }, sep: 0.4, bitte: 0.5, pronS: ['er', 'sie1', 'ich', 'wir'] }),
-    mk({ maxw: 12, adv: [0.6, 0.6], kinds: { i: 1, a: 2, d: 2, da: 3 }, adj: 0.6, pk: { pres: 1, perf: 2, modal: 2, fut: 2 }, sep: 0.5, bitte: 0.5, pronS: ['er', 'sie1', 'ich', 'wir'] }),
   ];
   const IMP_PROF = [
     { adv: [0.2, 0], sep: 0, bitte: 0 }, { adv: [0.2, 0], sep: 0, bitte: 0.2 }, { adv: [0.3, 0], sep: 0.2, bitte: 0.3 }, { adv: [0.3, 0], sep: 0.2, bitte: 0.3 },
-    { adv: [0.4, 0], sep: 0.4, bitte: 0.4 }, { adv: [0.4, 0], sep: 0.5, bitte: 0.5 }, { adv: [0.5, 0], sep: 0.6, bitte: 0.5 }, { adv: [0.5, 0], sep: 0.6, bitte: 0.5 },
+    { adv: [0.4, 0], sep: 0.4, bitte: 0.4 },
   ];
 
   /* ======================= Fertigkeit: Subjekt ======================= */
@@ -967,35 +1003,18 @@
   }
   /* ======================= Satzarten ======================= */
   function genArtZ(lv) {
-    const prof = PZ[lv - 1];
-    const ip = Object.assign({}, IMP_PROF[lv - 1]);
-    const typesByLv = [['aussage', 'frageW'], ['aussage', 'frageW', 'auff'], ['aussage', 'frageW', 'auff'], ['aussage', 'frageW', 'frageJN', 'auff'], ['aussage', 'frageW', 'frageJN', 'auff'],
-      ['aussage', 'frageW', 'frageJN', 'auff'], ['aussage', 'frageW', 'frageJN', 'auff'], ['aussage', 'frageW', 'frageJN', 'auff']];
-    const types = typesByLv[lv - 1];
-    const mkS = (ty) => artSentence(ty, prof, ip);
-    // L1/L2/L4: Satzzeichen wählen, L3: Satzart mit Zeichen, L5/L7: Satzart ohne Zeichen, L6/L8: welcher Satz
-    const mode = ['zeichen', 'zeichen', 'art', 'zeichen', 'art', 'welcher', 'art', 'welcher'][lv - 1];
+    const prof = PZ[lv - 1], ip = IMP_PROF[lv - 1];
+    if (lv >= 5) {
+      const k = wpick([{ art: 1, umform: 2, zweck: 2 }, { umform: 2, zweck: 1, bitte: 1.5 }, { ztext: 2, umform: 1, bitte: 1 }, { ztext: 2, umform: 1.5, zweck: 1, bitte: 1 }][lv - 5]);
+      if (k !== 'art') return makeListe('sgart', lv, k, planListe(k, lv));
+    }
+    const types = [['aussage', 'frageW'], ['aussage', 'frageW', 'auff'], ['aussage', 'frageW', 'auff']][lv - 1] || ['aussage', 'frageW', 'frageJN', 'auff'];
+    const s = artSentence(pick(types), prof, ip);
+    if (lv >= 3) return makeArtZ('sgart', lv, { lv, k: 'art', s: stripS(s), sign: lv === 3, extra: lv === 3 ? 0 : 1 }); // ab Stufe 4 ohne Satzzeichen
     // Zwei Zeichen zur Wahl; welches falsche mitkommt, ist Zufall (das Paar verrät die Antwort nicht)
     // (Aussage und Frage: Punkt oder Fragezeichen, denn ein Ausrufezeichen wäre dort bei Gefühl auch möglich; Befehl: Ausrufezeichen gegen Punkt oder Fragezeichen)
-    const sg = (s) => [s.sign, s.sign === '!' ? pick(['.', '?']) : s.sign === '?' ? '.' : '?'];
-    if (mode === 'zeichen') {
-      const s = mkS(pick(types));
-      const p = { lv, k: 'zeichen', s: stripS(s), opts: shuffle(sg(s)), extra: 0 };
-      return makeArtZ('sgart', lv, p);
-    }
-    if (mode === 'art') {
-      const s = mkS(pick(types));
-      return makeArtZ('sgart', lv, { lv, k: 'art', s: stripS(s), sign: lv <= 3, extra: lv <= 3 ? 0 : lv >= 7 ? 2 : 1 });
-    }
-    const want = pick(['aussage', 'frageW', 'auff']);
-    const wantType = want === 'frageW' ? 'frage' : want;
-    const ts = ['aussage', lv >= 8 && chance(0.5) ? 'frageJN' : 'frageW', 'auff'];
-    const sents = shuffle(ts.map((ty) => mkS(ty)));
-    const ai = sents.findIndex((s) => s.type === wantType);
-    // der gewünschte Satz soll zufällig Fragewort- oder Ja/Nein-Frage sein
-    const opts = sents.map((s) => asText(s, false));
-    const sign = sents[ai].sign;
-    return makeArtZ('sgart', lv, { lv, k: 'welcher', s: stripS(sents[ai]), want: wantType, opts, ai, sign, extra: lv >= 8 ? 1.2 : 0.4, sents: sents.map(stripS) });
+    const zz = [s.sign, s.sign === '!' ? pick(['.', '?']) : s.sign === '?' ? '.' : '?'];
+    return makeArtZ('sgart', lv, { lv, k: 'zeichen', s: stripS(s), opts: shuffle(zz), extra: 0 });
   }
   const stripS = (s) => ({ type: s.type, sub: s.sub || '', words: s.words.slice(), sign: s.sign });
 
@@ -1006,13 +1025,13 @@
       'Stufe 1: Aussagesatz (Punkt) oder Fragesatz mit Fragewort (Fragezeichen): das passende Satzzeichen wählen, kurze Sätze',
       'Stufe 2: dazu der Aufforderungssatz (Ausrufezeichen), Befehlsform wie „Hol den Ball“',
       'Stufe 3: Satzart bestimmen (Aussage-, Frage-, Aufforderungssatz) mit sichtbarem Satzzeichen',
-      'Stufe 4: Satzzeichen wählen, jetzt auch Fragen ohne Fragewort („Spielt Mia im Garten?“), längere Sätze',
-      'Stufe 5: Satzart bestimmen ohne Satzzeichen: Du erkennst sie an Verbstellung und Fragewort',
-      'Stufe 6: Aus drei Sätzen den passenden Satz zur Satzart finden',
-      'Stufe 7: Satzart ohne Zeichen bei längeren Sätzen mit zweiteiligem Prädikat und Befehlsform mit Vorsilbe („Räum dein Zimmer auf“)',
-      'Stufe 8: Satz zur Satzart finden, lange Sätze, Ja/Nein-Fragen und Fragen mit Fragewort gemischt',
+      'Stufe 4: Satzart bestimmen ohne Satzzeichen, auch Fragen ohne Fragewort („Fährt Mia mit dem Zug“), längere Sätze',
+      'Stufe 5: Sätze umformen (Aussage, Frage, Aufforderung); erkennen, ob eine Frage etwas wissen will oder höflich bittet',
+      'Stufe 6: aus einem Befehl eine höfliche Bitte machen; Sätze umformen, ohne Zeitform und Inhalt zu verändern',
+      'Stufe 7: die fehlenden Satzzeichen in einem kurzen Text mit drei Sätzen finden',
+      'Stufe 8: Satzzeichen in Texten mit vier Sätzen, Umformungen mit schwierigen Befehlsformen („nimm“, „hilf“, „wirf“)',
     ],
-    gen: (lv) => genArtZ(lv), build: (lv, k, p) => makeArtZ('sgart', lv, J(p)),
+    gen: (lv) => genArtZ(lv), build: (lv, k, p) => (LISTE[k] ? makeListe('sgart', lv, k, J(p)) : makeArtZ('sgart', lv, J(p))),
   });
   def({
     id: 'sgumstell', title: 'Umstellprobe', icon: '🔀',
@@ -1033,12 +1052,12 @@
     levels: [
       'Stufe 1: kurze Sätze, Subjekt antippen (Wer oder was …?), Subjekt steht vorn',
       'Stufe 2: dazu Orts- und Zeitangaben und Akkusativobjekt, Namen und Nomen mit Artikel',
-      'Stufe 3: Dativ- und Akkusativobjekte im Satz, Mehrzahl und Eigenschaftswörter',
-      'Stufe 4: Das Subjekt steht nicht immer vorn: Orts- oder Zeitangabe am Anfang („Heute malt Mia …“)',
+      'Stufe 3: Dativ- und Akkusativobjekte im Satz, Mehrzahl und Adjektive',
+      'Stufe 4: Das Subjekt steht nicht immer vorn: Orts- oder Zeitangabe am Anfang („Heute trainiert Mia …“)',
       'Stufe 5: Alle Wörter des Subjekts antippen (mehrteilige Subjekte: „der kleine Hund“)',
-      'Stufe 6: zweiteiliges Prädikat (hat … gemalt, kann … malen), Subjekt nach dem Verb',
+      'Stufe 6: zweiteiliges Prädikat (hat … repariert, kann … bauen), Subjekt nach dem Verb',
       'Stufe 7: Objekt steht am Anfang („Dem Hund gibt Mia …“): das Subjekt trotzdem finden',
-      'Stufe 8: lange Sätze mit allen Satzgliedern, Fürwörter, Mehrzahl, alle Wortstellungen',
+      'Stufe 8: lange Sätze mit allen Satzgliedern, Pronomen, Mehrzahl, alle Wortstellungen',
     ],
     gen: (lv) => genSubj(lv), build: (lv, k, p) => makeTap('sgsubj', lv, J(p)),
   });
@@ -1048,10 +1067,10 @@
       'Stufe 1: kurze Sätze, das Prädikat antippen (Was tut …? Was geschieht?)',
       'Stufe 2: dazu Objekte, Orts- und Zeitangaben',
       'Stufe 3: mehr Satzglieder, Dativ- und Akkusativobjekt, noch Sätze mit nur einem Prädikatsteil',
-      'Stufe 4: zweiteiliges Prädikat (hat … gemalt, steht … auf): beide Teile antippen; Aus wie vielen Teilen besteht das Prädikat?',
+      'Stufe 4: zweiteiliges Prädikat (hat … repariert, steht … auf): beide Teile antippen; Aus wie vielen Teilen besteht das Prädikat?',
       'Stufe 5: Modalverben (kann … malen), Welche Wörter bilden das Prädikat?',
       'Stufe 6: längere Sätze, Prädikat mit großem Abstand zwischen den Teilen, Zukunft (wird … malen)',
-      'Stufe 7: Orts- oder Zeitangabe am Satzanfang, Objekte, Mehrzahl, Eigenschaftswörter',
+      'Stufe 7: Orts- oder Zeitangabe am Satzanfang, Objekte, Mehrzahl, Adjektive',
       'Stufe 8: lange Sätze mit allen Satzgliedern und allen Wortstellungen',
     ],
     gen: (lv) => genPrae(lv), build: (lv, k, p) => buildPrae(k, lv, J(p)),
@@ -1064,7 +1083,7 @@
       'Stufe 3: Sätze mit Dativ- und Akkusativobjekt („Mia gibt dem Hund einen Knochen“)',
       'Stufe 4: Das markierte Satzglied benennen: Subjekt, Dativobjekt oder Akkusativobjekt?',
       'Stufe 5: Alle Wörter des Objekts antippen, Zeit- und Ortsangaben dazwischen',
-      'Stufe 6: Objekt oder Subjekt am Satzanfang; zweiteiliges Prädikat; Fürwörter (ihm, ihn)',
+      'Stufe 6: Objekt oder Subjekt am Satzanfang; zweiteiliges Prädikat; Pronomen (ihm, ihn)',
       'Stufe 7: Satzglied benennen mit Orts- und Zeitangabe zur Auswahl',
       'Stufe 8: lange Sätze mit allen Satzgliedern und Wortstellungen',
     ],
@@ -1115,6 +1134,14 @@
   G.ids = SKILLS.map((s) => s.id);
   G.gen = (id, lv) => G.byId(id).gen(clampLv(lv));
   G.build = (id, k, p) => G.byId(id).build(clampLv((p && p.lv) || 1), k, p);
+  /** Nächste Fertigkeit in „Gemischt“: Satzarten ab Stufe 5 seltener (rund 40 %), außer eine Wiederholung ist fällig */
+  G.gemischt = function (last) {
+    let id = K.pick(G.ids, { last });
+    if (id !== 'sgart' || K.level(id) < 5 || K.due(id) || chance(0.4)) return id;
+    // mit denselben Fertigkeiten neu ziehen: Eine gekürzte Liste würde die gemischte Serie in _k4.js zurücksetzen
+    for (let i = 0; i < 20 && id === 'sgart'; i++) id = K.pick(G.ids, { last });
+    return id;
+  };
   G.sample = (id, lv, n) => Array.from({ length: n }, () => G.gen(id, lv));
 
   /* ======================= Prüfen ======================= */
@@ -1138,7 +1165,7 @@
     if (typeof t.tip !== 'string' || t.tip.length < 30 || t.tip.length > 360) bad.push('tip Länge ' + (t.tip && t.tip.length));
     if (typeof t.rule !== 'string' || t.rule.length < 15 || t.rule.length > 360) bad.push('rule Länge ' + (t.rule && t.rule.length));
     if (/ {2}/.test(t.q) || /^\s|\s$/.test(t.q)) bad.push('q Leerraum');
-    const texts = [t.full, t.sentence, t.question].filter(Boolean).concat(t.opts && t.ui === 'pick' ? t.opts.filter((x) => typeof x === 'string') : []);
+    const texts = [t.full, t.sentence, t.question].filter(Boolean).concat(t.opts && t.ui === 'pick' && t.k !== 'ztext' ? t.opts.filter((x) => typeof x === 'string') : []);
     texts.forEach((x) => { if (/ {2}|^ | $| [.,?!]/.test(x)) bad.push('Leerraum im Text: ' + x); });
     if (t.ui === 'pick') {
       if (!Array.isArray(t.opts) || t.opts.length < 2 || t.opts.length > 6 || new Set(t.opts).size !== t.opts.length) bad.push('opts');
@@ -1178,7 +1205,8 @@
     const bad = [];
     try {
       let sv;
-      if (t.skill === 'sgart') sv = t.k === 'zeichen' ? t.p.s.sign : t.k === 'art' ? SATZART[t.p.s.type] : t.p.opts[t.p.ai];
+      if (LISTE[t.k]) sv = LISTE[t.k](t.p)[0];
+      else if (t.skill === 'sgart') sv = t.k === 'zeichen' ? t.p.s.sign : t.k === 'art' ? SATZART[t.p.s.type] : t.p.opts[t.p.ai];
       else sv = G.solve(t);
       if (JSON.stringify(sv) !== JSON.stringify(t.a)) bad.push(`Löser ${JSON.stringify(sv)} ≠ Antwort ${JSON.stringify(t.a)}`);
     } catch (e) { bad.push('Löser: ' + e.message); }

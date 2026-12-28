@@ -130,4 +130,23 @@
       sol: "R J 5×(F R) 5×(J)",
       map: ["~. ~. 0. #. ~. ~. ~. ~. ~. #.", "~. ~. 0. ~. ~. 0. 0. #. ~. 0.", "0. ~. #. ~. ~. #. ~. ~. 0. #.", "~. #. ~. 0. #. 0. #. ~. ~. ~.", "0. 0. ~. ~. ~. 0. ~. #. 0. 0>", "~. 0. 0. #. ~. ~. ~. 0. 0. ~.", "~. ~. #. ~. ~. 0. ~. #. 0k 0.", "1G ~. 1c 0. 0. 0. ~. 0d 0. 0c"] }
   ];
+
+  /**
+   * Das nächste Level mit kurzem Weg: Wer 1-3 mit drei Sternen löst, bekommt 1-4 und 1-5 nicht mehr vorgeschlagen, sondern gleich 2-1 und 2-2 (dort werden SPRINGEN und Höhen erklärt).
+   * Gelingen beide mit mindestens zwei Sternen, geht es mit 3-1 (erste Schleife) weiter. Ausgelassene Level bleiben frei und spielbar, Sterne gibt es dafür erst nach dem Lösen.
+   * War das letzte Level der Familie mühsam (schwach(skill)), gilt der gewohnte Weg. lv, opts und Rückgabe wie C.suggest; `unlock` macht der Aufrufer frei.
+   */
+  C.nextLevel = function (code, lv, opts) {
+    const ix = (id) => C.CAMPAIGN.findIndex((d) => d.id === id), st = (id) => C.starsOf(code, ix(id));
+    const weak = (id) => !!(opts && opts.schwach && opts.schwach(C.skillOf(C.CAMPAIGN[ix(id)].stage)));
+    const seen = Object.assign({}, code.st);
+    if (st('1-3') === 3 && (st('2-1') || !weak('1-3'))) ['1-4', '1-5'].forEach((id) => { seen[id] = seen[id] || 1; });
+    if (st('1-3') === 3 && st('2-1') >= 2 && st('2-2') >= 2 && (st('3-1') || !weak('2-2'))) ['2-3', '2-4', '2-5'].forEach((id) => { seen[id] = seen[id] || 1; });
+    const view = Object.assign({}, code, { st: seen });
+    const i = C.firstOpen(view), id = (C.CAMPAIGN[i] || {}).id;
+    // Auf dem kurzen Weg kommt das Level selbst, kein Übungslevel davor
+    const s = i > C.firstOpen(code) && ['2-1', '2-2', '3-1'].includes(id) && !weak(id) ? { kind: 'campaign', index: i, skipped: id !== '2-2' } : C.suggest(view, lv, opts);
+    if (s.kind === 'campaign' && s.index > C.unlockedTo(code)) s.unlock = s.index;
+    return s;
+  };
 })(typeof window !== 'undefined' ? window : globalThis);

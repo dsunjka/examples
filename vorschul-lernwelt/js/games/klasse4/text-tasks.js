@@ -435,6 +435,8 @@
   /** Ist die Ablenkerfrage Nr. i mit den Angaben H beantwortbar? decd[i] = null (nie), eine Angabe-Id oder eine Liste (alle müssen im Text stehen, z. B. Dauer UND Strecke für „Wie schnell?“) */
   const decOk = (sc, i, H) => { const d = sc.decd[i]; if (!d) return false; return (Array.isArray(d) ? d : [d]).every((x) => H.indexOf(x) >= 0); };
   X.decOk = decOk;
+  /** Wie viele nötige Angaben fehlen einer nahen Frage (sc.nah) in den Angaben H? (null = steht nie im Text) */
+  const nahMissing = (o, H) => o.need.filter((id) => id === null || H.indexOf(id) < 0).length;
   GEN.frage = (lv) => {
     const [nNear, nDec] = lv === 2 ? [2, 0] : NEAR_PLAN[lv - 1];
     const f = (d) => (lv <= 2 ? opsOf(d) <= 1 + (lv === 2 ? 1 : 0) : lv === 3 ? opsOf(d) <= 2 : lv === 4 ? opsOf(d) === 2 : lv <= 6 ? opsOf(d) >= 2 && opsOf(d) <= 3 : lv === 7 ? opsOf(d) >= 2 && opsOf(d) <= 4 : opsOf(d) >= 3 && opsOf(d) <= 4);
@@ -448,16 +450,22 @@
     const taken = [c.tid];
     const asks = new Set([correct]);
     const near = [];
+    let one = 0; // Fragen, zu denen genau EINE Angabe fehlt
+    const nMax = lv >= 5 ? 2 : nNear; // ab Stufe 5 bleibt Platz für eine nahe Frage aus sc.nah
     const pool = shuffle(Object.keys(sc.T)).filter((tid) => tid !== c.tid).map((tid) => ({ tid, T: sc.T[tid] }))
       .filter((o) => !(o.T.eq && H.indexOf(o.T.eq) >= 0) && !answerable(o.T, H) && !(o.T.need && !o.T.need(v)) && valueOf(sc, v, o.tid) !== null);
     pool.sort((x, y) => (lv >= 5 ? missingCount(x.T, H) - missingCount(y.T, H) : missingCount(y.T, H) - missingCount(x.T, H)) + (Math.random() - 0.5) * 0.9);
     for (const o of pool) {
-      if (near.length >= nNear) break;
+      if (near.length >= nMax) break;
       const clash = taken.some((t0) => sc.sib.some((pr) => (pr[0] === o.tid && pr[1] === t0) || (pr[1] === o.tid && pr[0] === t0)));
       const s = o.T.ask(v);
       if (clash || asks.has(s)) continue;
-      near.push(s); asks.add(s); taken.push(o.tid);
+      const m = missingCount(o.T, H);
+      if (lv >= 5 && m !== 1) continue;
+      near.push(s); asks.add(s); taken.push(o.tid); one += m === 1 ? 1 : 0;
     }
+    if (lv >= 4) shuffle(sc.nah.filter((o) => nahMissing(o, ids) === 1)).forEach((o) => { const s = o.ask(v); if (near.length < nNear && !asks.has(s)) { near.push(s); asks.add(s); one++; } });
+    if (lv >= 5 && one < 2) return null; // sonst wäre die richtige Frage ohne Nachdenken zu finden: andere Szene ziehen
     const decs = [];
     const total = lv <= 2 ? 3 : 4;
     shuffle(sc.decoys.map((d, i) => ({ d, i }))).forEach((o) => { const s = o.d(v); if (decOk(sc, o.i, ids)) return; if (decs.length < Math.max(nDec, total - 1 - near.length) && !asks.has(s)) { decs.push(s); asks.add(s); } });
@@ -485,6 +493,8 @@
       'Überlege, welche Zahlen du zum Ausrechnen brauchst. Eine Angabe hat mit der Frage nichts zu tun.',
       { r: c.tid, show: a, why: 'Für die Rechnung wird sie nicht gebraucht.' });
   };
+  /** Kernangabe id wäre bei „Was fehlt?“ auch (fast) eine Antwort: Sie sagt die gesuchte Größe selbst oder sagt dasselbe wie die fehlende */
+  const almost = (sc, T, miss, id) => T.eq === id || (T.no || []).indexOf(id) >= 0 || sc.X.some((pr) => pr.indexOf(id) >= 0 && pr.indexOf(miss) >= 0);
   /** txangabe: Welche Angabe fehlt? */
   GEN.fehlt = (lv) => {
     const f = (d, T) => T.a.length === 1 && uleaves(d).length >= 2 && uleaves(d).length <= 4 && opsOf(d) <= 3;
@@ -497,9 +507,12 @@
     const deco = lv >= 7 ? sample(Object.keys(sc.D), 1) : [];
     const { lines, ids } = story(sc, v, H, deco);
     const nOpt = lv <= 4 ? 3 : 4;
-    const spare = Object.keys(sc.D).filter((id) => deco.indexOf(id) < 0).map((id) => labelOf(sc, v, id)).concat(sc.dl.map((d) => cap(d(v))));
+    // Glaubwürdig: andere Kernangaben der Szene, die die Frage nicht braucht; höchstens EINE Antwort ist eine Nebensache aus D
+    const other = sample(Object.keys(sc.F).filter((id) => H0.indexOf(id) < 0 && !almost(sc, c.T, miss, id)), nOpt - 1);
+    if (other.length < nOpt - 2) return null;
+    const side = sample(Object.keys(sc.D).filter((id) => deco.indexOf(id) < 0), nOpt - 1 - other.length);
     const a = labelOf(sc, v, miss);
-    const labels = [a].concat(sample(spare, nOpt - 1));
+    const labels = [a].concat(other.concat(side).map((id) => labelOf(sc, v, id)));
     if (new Set(labels).size !== labels.length || labels.length !== nOpt) return null;
     return choiceBase('fehlt', sc, v, ids, lines, flat([c.T.ask(v), 'Eine Angabe fehlt, damit man das ausrechnen kann. Welche?']), labels, a,
       'Überlege, welche Zahlen du zum Ausrechnen brauchst. Welche davon steht nicht im Text?',
@@ -898,6 +911,8 @@
       const hits = Object.keys(sc.T).filter((tid) => sc.T[tid].ask(t.vars) === o);
       if (hits.length > 1) throw new Error('Frage doppelt in der Szene');
       if (!hits.length) {
+        const nh = sc.nah.find((x) => x.ask(t.vars) === o);
+        if (nh) return nh.need.every((id) => id !== null && H.indexOf(id) >= 0);
         const di = sc.decoys.findIndex((d) => d(t.vars) === o);
         if (di < 0) throw new Error('Frage unbekannt: ' + o);
         return decOk(sc, di, H); // beantwortbar, wenn die passende Angabe (bei mehreren: alle) im Text steht
@@ -939,6 +954,7 @@
     const fit = t.opts.filter((o) => o === lab(missing[0]));
     if (fit.length !== 1) throw new Error('richtige Angabe nicht genau einmal');
     t.opts.forEach((o) => { if (o !== fit[0] && Object.keys(sc.F).some((id) => lab(id) === o && core.has(id))) throw new Error('Ablenker ist eine nötige Angabe: ' + o); });
+    t.opts.forEach((o) => { if (o !== fit[0] && Object.keys(sc.F).some((id) => lab(id) === o && almost(sc, T, missing[0], id))) throw new Error('Ablenker wäre auch eine Antwort: ' + o); });
     return fit[0];
   };
 
@@ -1033,7 +1049,7 @@
       const sc = SC[t.sc];
       const nDeco = (t.have || []).filter((id) => sc && sc.D[id]).length;
       let near = 0;
-      if (t.k === 'frage' && sc) near = t.opts.filter((o) => Object.keys(sc.T).some((tid) => sc.T[tid].ask(t.vars) === o && o !== t.a && missingCount(sc.T[tid], t.have) === 1)).length;
+      if (t.k === 'frage' && sc) near = t.opts.filter((o) => sc.nah.some((x) => x.ask(t.vars) === o && nahMissing(x, t.have) === 1) || Object.keys(sc.T).some((tid) => sc.T[tid].ask(t.vars) === o && o !== t.a && missingCount(sc.T[tid], t.have) === 1)).length;
       x += 0.35 * (t.have || []).length + 0.3 * (t.opts || []).length + 0.6 * nDeco + 0.5 * near;
     } else if (QT[t.qt] !== undefined) x += QT[t.qt];
     if (t.fig && (t.fig.g && t.fig.g < t.fig.step)) x += 0.5;

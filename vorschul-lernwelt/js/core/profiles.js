@@ -552,6 +552,34 @@
   Pr.clearHint = (id) => { const h = Object.assign({}, S.get('setupHints', null) || {}); if (h[id]) { delete h[id]; if (Object.keys(h).length) S.set('setupHints', h); else S.remove('setupHints'); } };
   /** Kinder, deren Lernstufe/Tageslimit die Eltern noch prüfen sollen (neueste zuerst). */
   Pr.hints = () => { const h = S.get('setupHints', null) || {}; return read().list.filter((e) => h[e.id]).sort((a, b) => h[b.id] - h[a.id]).map((e) => Object.assign({}, e)); };
+  /* ---------------- Passt die Lernstufe noch zum Alter? ---------------- */
+  /** Einstellungen eines Kindes (aktives aus dem Arbeitsstand); null, solange es keinen Spielstand hat (dann gelten beim ersten Laden die Werte zum Alter). */
+  const settingsOf = (id) => {
+    const p = id === S.profile() && LT.progress ? LT.progress.profile : S.getFor(id, 'profile', null);
+    return p && p.settings && typeof p.settings === 'object' ? p.settings : null;
+  };
+  /**
+   * Spielt das Kind auf einer niedrigeren Lernstufe, als sein Alter nahelegt? (Das Alter wirkt sonst nur beim Anlegen.) → { ist, soll } oder null.
+   * Höher eingestellte Kinder werden nie gemeldet. „So lassen“ (settings.stufeOk = Alter) gilt, bis Eltern ein anderes Alter eintragen.
+   */
+  Pr.stufeZuNiedrig = function (e) {
+    const pre = e && e.age ? Pr.presetFor(Math.min(e.age, AGE_MAX)) : null;
+    const st = pre && settingsOf(e.id);
+    if (!st || st.stufeOk === e.age) return null;
+    const ist = LT.stages.of(st);
+    return LT.stages.rank(pre.stage) > LT.stages.rank(ist) ? { ist, soll: pre.stage } : null;
+  };
+  /** „So lassen“: für dieses Alter nicht mehr melden (mit Stempel, damit es den Abgleich zweier Geräte übersteht). */
+  Pr.stufeLassen = function (id) {
+    const e = Pr.get(id);
+    if (!e || !e.age) return;
+    if (id === S.profile()) { LT.progress.setSetting('stufeOk', e.age); return; }
+    const p = S.getFor(id, 'profile', null);
+    if (!p) return;
+    p.settings = Object.assign({}, p.settings, { stufeOk: e.age });
+    p.settingsT = Object.assign({}, p.settingsT, { stufeOk: Date.now() });
+    S.setFor(id, 'profile', p);
+  };
   /**
    * Profil löschen (Rückfragen stellt der Elternbereich): Grabstein in der Liste, lokale Daten weg.
    * Das letzte Kind kann nicht gelöscht werden. Ist es das aktive, muss danach neu geladen werden (Pr.afterRemoveActive).

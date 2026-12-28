@@ -3,7 +3,7 @@
    Teil der Suite „klasse4“ (Jobs „expedition-…“): node tests/smoke.js --suite=klasse4 --job=expedition-logik --workers=1
 
    - logik:   Inhalte und Zusammenstellungen (tests/lint-expedition.js mit dem UNABHÄNGIGEN Prüfer), Gegenproben, Quelltext, Anmeldung, Gelesen-Merker (8 Wochen,
-              zusammenführbar), Themenwahl, Stufen (Start, Obergrenze), Meldung an die Lesefertigkeiten, das Lese-Labor bleibt unverändert
+              zusammenführbar), Themenwahl, Stufen (Start, Obergrenze), Meldung an die Lesefertigkeiten, das Lese-Labor übernimmt nur einen Text
    - spielen0, spielen1: jede Stufe einmal ganz durch (Reihenfolge Lesen/Fragen, Zahl der Fragen, keine Frage beim Lesen, Rundenende)
    - ablauf:  Nachschauen, Fehlerführung, Zwischenstand und „Weitermachen?“, nichts Neues mehr da, Texte aus dem Lese-Labor zählen mit
    - welt:    2D-Karte und 3D-Kompass (Grundfläche frei)
@@ -101,9 +101,9 @@ module.exports = (part) => async function expedition(env) {
       r.def = { ok: d.area === 'deutsch4' && d.grade === 4 && d.stages.join() === 'klasse4' && d.levels === 8 && d.type === 'tasks' && d.noDemo && d.ruhig && d.festeStufe && d.weitermachen && !d.adaptive && d.parent.levels.length === 8 && d.parent.skill.length > 40 && d.parent.goal.length > 100 && d.parent.tip.length > 60,
         gezeigt: LT.gameShown(g), klasse1: LT.gameShown(g, 'klasse1'), insel: LT.shownGamesOfArea('deutsch4').map((x) => x.id).includes(g), offen: LT.unlock.isGameOpen(g),
         runden: [1, 2, 3, 4, 5, 6, 7, 8].map((l) => d.roundsFor(l)), dauer: [1, 2, 3, 4, 5, 6, 7, 8].map((l) => d.dauer(l)) };
-      // Lese-Labor unverändert: keine neuen Texte in Auswahl oder Reihe
+      // Lese-Labor: eigene Texte; aus der Expedition nur „Der braune Geldbeutel“ auf den obersten Stufen
       const neu = new Set(G.EXP.map((t) => t.id));
-      r.labor = { texte: G.TEXTS.length, items: G.items.length, fremd: G.items.filter((i) => neu.has(i.t)).length + G.ids.reduce((s, id) => s + G.pool(id).filter((i) => neu.has(i.t)).length, 0) };
+      r.labor = { texte: G.TEXTS.length, items: G.items.length, fremd: Array.from(new Set(G.items.concat(...G.ids.map((id) => G.pool(id))).filter((i) => neu.has(i.t)).map((i) => i.t))), tief: G.items.filter((i) => neu.has(i.t) && i.k !== 'wort' && i.lv < 7).length };
       // Gelesen
       const jetzt = Date.now();
       r.frei0 = X.istFrei('sach-igel');
@@ -161,7 +161,7 @@ module.exports = (part) => async function expedition(env) {
     }, GAME);
     add('Anmeldung: Sprach-Werkstatt, nur Lernstufe Klasse 4, frei, ruhige Übung mit fester Stufe und Zwischenstand, 8 Stufen, Elterntexte', o.def.ok && o.def.gezeigt && !o.def.klasse1 && o.def.insel && o.def.offen && o.def.runden.join() === '3,3,4,5,5,5,5,6', o.def);
     add('Dauer je Stufe: steigt, mindestens 6 und höchstens 18 Minuten (' + o.def.dauer.join(', ') + ')', o.def.dauer.every((m, i) => m >= 6 && m <= 18 && (!i || m >= o.def.dauer[i - 1])), o.def.dauer);
-    add('Das Lese-Labor bleibt unverändert (55 Texte, keiner der neuen in Auswahl oder Reihe)', o.labor.texte === 55 && o.labor.fremd === 0, o.labor);
+    add('Das Lese-Labor hat seine eigenen 59 Texte; von den Texten der Expedition kommt dort nur „Der braune Geldbeutel“ vor, und nur auf Stufe 7 und 8', o.labor.texte === 59 && o.labor.fremd.join() === 'erz-geldbeutel' && o.labor.tief === 0, o.labor);
     add('Zitate: wörtliche Rede im Satz steht in halben Anführungszeichen, nie „… „…', o.zitat.length === 1 && o.zitat[0] === '‚Weg da‘, rief er.', o.zitat.slice(0, 3));
     add('Stand: alle Fragen der ersten Etappe beantwortet = 1 fertig, sonst 0', o.stand.join('|') === '1|0|Alle Texte sind fertig, nur das Ende fehlt noch.', o.stand);
     add('Gelesen: gesperrt bis genau 8 Wochen danach; Stempel aus der Zukunft gilt als „jetzt“; beschädigter Merker stört nicht', o.frei0 && o.frei.join() === 'false,false,true' && o.zukunft.join() === 'false,true' && o.kaputt, o);

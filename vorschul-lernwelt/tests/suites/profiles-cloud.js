@@ -99,6 +99,26 @@ module.exports = async function profilesCloud(env) {
     await b2.context().close();
   }
 
+  {
+    // Lernstufe des Geschwisterkindes: auf Gerät A umgestellt, Gerät B kennt nur den alten Stand (abgeglichen wird das spielende Kind)
+    const liste = registry([entry('p1', 'Mia', '🦊', 0), Object.assign(entry('pk2', 'Ben', '🐻', 10), { age: 10 })]);
+    const ben = profileWith(20, 6000, { name: 'Ben' });
+    ben.settings = Object.assign({}, ben.settings, { stage: 'klasse1' });
+    const a = await device({ local: { profiles: liste, profileActive: 'pk2', 'p:pk2:profile': ben }, picked: true });
+    await a.evaluate(async () => { LT.app.applyReaderPreset(); await LT.cloud.saveNow(); });
+    const sa = await snap(a);
+    await a.context().close();
+    const b = await device({ srv: sa.srv, local: { profiles: liste, profile: profileWith(100, 5000, { name: 'Mia' }), 'p:pk2:profile': ben }, picked: true });
+    const zeile = await b.evaluate(() => { LT.app.showParents('overview'); const z = document.querySelector('[data-stufe-kind=pk2]'); return z ? z.textContent : ''; });
+    await b.evaluate(() => LT.profiles.switchTo('pk2', { reload: false }));
+    const sb = await snap(b);
+    await b.context().close();
+    const b2 = await device({ srv: sb.srv, local: sb.local, picked: true });
+    const okB = await waitFor(b2, () => LT.progress.stage() === 'klasse4');
+    const nach = await b2.evaluate(() => { LT.app.showParents('overview'); return { aktiv: LT.profiles.activeId(), stufe: LT.progress.stage(), karte: !!document.querySelector('.p-stufe, .p-lesekind') }; });
+    add('Lernstufe auf Gerät A umgestellt: Gerät B nennt den alten Stand ausdrücklich als seinen eigenen; nach dem Wechsel stimmt er, ohne Hinweis', /^Auf diesem Gerät steht Ben \(10 Jahre\) noch auf Lernstufe Klasse 1/.test(zeile) && okB && nach.aktiv === 'pk2' && !nach.karte, JSON.stringify([zeile, nach]));
+  }
+
   /* ---------- Schutzregeln je Profil ---------- */
   {
     // frisches Kind 2 auf neuem Gerät überschreibt nie sein Konto-Konto; Kind 1 im selben Konto bleibt unberührt

@@ -124,7 +124,8 @@
       const R = ctx.round;
       const cd = code(true);
       let done = false;
-      const sug = C.suggest(cd, (k) => K.level(k), { practiceRun: R.pr || 0 });
+      const sug = C.nextLevel(cd, (k) => K.level(k), { practiceRun: R.pr || 0, schwach: (k) => K.get(k).streak < 0 });
+      if (sug.unlock > C.unlockedTo(cd)) { cd.hi = sug.unlock; save(); } // das vorgeschlagene Level ist auch auf der Karte offen
       const first = C.firstOpen(cd);
       U.clear(ctx.stage);
       ctx.stage.className = 'stage scroll cl-stage cl-map-stage';
@@ -186,7 +187,6 @@
         if (done || !ctx.active) return;
         done = true;
         LT.sfx.play('pop');
-        if (s.kind === 'campaign' && s.skipped) { const c = code(true); c.hi = Math.max(Number(c.hi) || 0, s.unlock); save(); }
         R.pr = s.kind === 'practice' ? (R.pr || 0) + 1 : 0;
         resolve(entry);
       }

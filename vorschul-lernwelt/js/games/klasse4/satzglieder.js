@@ -109,7 +109,7 @@
 
   /** Lösungstext für die Anzeige „Die Lösung: …“ */
   function answerText(t) {
-    if (t.k === 'tap' || t.k === 'ant' || t.k === 'wahl' || t.k === 'welcher') return ''; // die Regel darunter nennt die Antwort („hier: …“, „Richtig: …“), die richtige Auswahl ist grün markiert und die farbigen Satzglieder zeigen sie noch einmal
+    if (['tap', 'ant', 'wahl', 'welcher', 'umform', 'bitte', 'ztext'].includes(t.k)) return ''; // die Regel darunter nennt die Antwort („hier: …“, „Richtig: …“), die richtige Auswahl ist grün markiert und die farbigen Satzglieder zeigen sie noch einmal
     if (t.k === 'zeichen') return `${SIGN_NAME[t.a]} (${t.a})`;
     if (t.k === 'grenz') return 'Diese Wörter bilden jeweils ein Satzglied:';
     return String(t.a);
@@ -123,7 +123,7 @@
       R.skill = await pickScreen(ctx);
       if (!ctx.active) return;
     }
-    const skill = R.skill || K.pick(G.ids, { last: R.last });
+    const skill = R.skill || G.gemischt(R.last);
     R.last = skill;
     const due = K.due(skill); // fällige Fehlaufgabe von gestern zuerst
     let t = null;
@@ -151,7 +151,7 @@
     const main = el('div.sg-main', bar, chip, q);
     const input = el('div.sg-in');
     wrap.appendChild(main);
-    ctx.instruct(t.speak || `${t.q} ${t.q2 || ''} ${t.sentence || (t.k === 'wahl' ? t.src : t.k === 'welcher' ? '' : t.full) || ''}`.trim());
+    ctx.instruct(t.speak || `${t.q} ${t.q2 || ''} ${t.sentence || (t.src ? t.src : t.k === 'welcher' ? '' : t.full) || ''}`.trim());
 
     let busy = false, resolveTask, finishedOnce = false;
     const finished = new Promise((r) => { resolveTask = r; });
@@ -341,7 +341,7 @@
         await wrongStep(() => { busy = false; paint(); }, () => { busy = false; reveal(); });
       };
     } else { // pick: eine Antwort wählen
-      if (t.k === 'wahl') {
+      if (t.src) {
         main.appendChild(el('div.sg-card.sg-src', el('span.sg-src-l', 'Ausgangssatz:'), el('span.sg-src-s', t.src)));
       } else if (t.k === 'welcher') {
         // die Sätze selbst sind die Antworten
@@ -350,12 +350,12 @@
       } else if (t.sentence) {
         main.appendChild(el('div.sg-card.sg-sentence', { 'data-sentence': '1' }, t.sentence));
       }
-      const sentenceOpts = t.k === 'wahl' || t.k === 'welcher';
+      const sentenceOpts = ['wahl', 'welcher', 'umform', 'bitte', 'zweck'].includes(t.k);
       const longest = Math.max(...t.opts.map((o) => String(o).length));
       const list = el('div.sg-opts.is-' + t.k + '.n' + t.opts.length + (sentenceOpts ? '.is-sentences' : '') + (longest >= 14 ? '.is-long' : ''), { role: 'group', 'aria-label': 'Antworten' });
       const bs = t.opts.map((o) => {
-        const kids = t.k === 'zeichen' ? [el('span.sg-sign', o), el('span.sg-sign-name', SIGN_NAME[o])] : [String(o)];
-        const b = btn('.sg-opt' + (t.k === 'zeichen' ? '.is-sign' : ''), kids, () => choose(o, b), { 'data-opt': String(o) });
+        const kids = t.k === 'zeichen' || t.k === 'ztext' ? [el('span.sg-sign', o), el('span.sg-sign-name', o.split(' ').map((z) => SIGN_NAME[z]).join(', '))] : [String(o)];
+        const b = btn('.sg-opt' + (t.k === 'zeichen' || t.k === 'ztext' ? '.is-sign' : ''), kids, () => choose(o, b), { 'data-opt': String(o) });
         list.appendChild(b);
         return b;
       });
@@ -407,16 +407,16 @@
     skillKeys: G.ids,
     parent: {
       skill: 'Sätze untersuchen: Satzarten und Satzschlusszeichen, Umstellprobe, Satzglieder (Subjekt, Prädikat, Dativobjekt, Akkusativobjekt, Orts- und Zeitangaben), die Fragen nach den Satzgliedern',
-      goal: 'Sicherer Umgang mit Sätzen nach dem LehrplanPLUS Bayern (Jahrgangsstufe 3/4, Sprache und Sprachgebrauch untersuchen): Das Kind erkennt Aussage-, Frage- und Aufforderungssätze und setzt das passende Satzzeichen, findet mit der Umstellprobe heraus, welche Wörter zusammen ein Satzglied bilden, und bestimmt Subjekt (Satzgegenstand), Prädikat (Satzaussage, auch zweiteilig: „hat … gespielt“, „wird … turnen“, „räumt … auf“), Dativobjekt (Wem-Ergänzung, 3. Fall), Akkusativobjekt (Wen-oder-was-Ergänzung, 4. Fall) sowie Orts- und Zeitangaben. Dazu gehören die Fragen „Wer oder was?“, „Wem?“, „Wen oder was?“, „Wo?“ und „Wann?“. Alle Sätze entstehen aus handgeschriebenen Bausteinen nach festen Regeln; jede Aufgabe hat genau eine richtige Antwort, die eine unabhängige Prüfung aus dem fertigen Satz noch einmal nachrechnet (Fall, Zahl, Verbform, Wortstellung, mögliche Umstellungen). Sätze mit mehrdeutiger Rollenverteilung („Die Mutter ruft die Lehrerin“) werden nie gestellt. Das Spiel passt sich je Fertigkeit automatisch an: nach drei richtigen Aufgaben in Folge wird es schwerer (am Anfang schneller), nach zwei falschen leichter. Fehlaufgaben kommen am nächsten Tag noch einmal. Nach dem ersten Fehler gibt es einen Tipp, der die Lösung nicht verrät. Nicht vorkommen: Genitiv- und Präpositionalobjekt, Adverbiale der Art und Weise und des Grundes, Prädikativ (sein/werden/bleiben), Nebensätze und der Ausrufesatz.',
+      goal: 'Sicherer Umgang mit Sätzen nach dem LehrplanPLUS Bayern (Jahrgangsstufe 3/4, Sprache und Sprachgebrauch untersuchen): Das Kind erkennt Aussage-, Frage- und Aufforderungssätze und setzt das passende Satzzeichen, formt Sätze um und unterscheidet eine höfliche Bitte von einer echten Frage, findet mit der Umstellprobe heraus, welche Wörter zusammen ein Satzglied bilden, und bestimmt Subjekt (Satzgegenstand), Prädikat (Satzaussage, auch zweiteilig: „hat … gespielt“, „wird … turnen“, „räumt … auf“), Dativobjekt (Wem-Ergänzung, 3. Fall), Akkusativobjekt (Wen-oder-was-Ergänzung, 4. Fall) sowie Orts- und Zeitangaben. Dazu gehören die Fragen „Wer oder was?“, „Wem?“, „Wen oder was?“, „Wo?“ und „Wann?“. Alle Sätze entstehen aus handgeschriebenen Bausteinen nach festen Regeln; jede Aufgabe hat genau eine richtige Antwort, die eine unabhängige Prüfung aus dem fertigen Satz noch einmal nachrechnet (Fall, Zahl, Verbform, Wortstellung, mögliche Umstellungen). Sätze mit mehrdeutiger Rollenverteilung („Die Mutter ruft die Lehrerin“) werden nie gestellt. Das Spiel passt sich je Fertigkeit automatisch an: nach drei richtigen Aufgaben in Folge wird es schwerer (am Anfang schneller), nach zwei falschen leichter. Fehlaufgaben kommen am nächsten Tag noch einmal. Nach dem ersten Fehler gibt es einen Tipp, der die Lösung nicht verrät. Nicht vorkommen: Genitiv- und Präpositionalobjekt, Adverbiale der Art und Weise und des Grundes, Prädikativ (sein/werden/bleiben), Nebensätze und der Ausrufesatz.',
       levels: [
         'Stufe 1: kurze Sätze, Subjekt und Prädikat antippen, Akkusativobjekt, Orts- und Zeitangaben erkennen (das Subjekt steht vorn); Satzzeichen wählen; Anzahl der Satzglieder',
         'Stufe 2: Frage- und Aufforderungssätze, dazu Orts- und Zeitangaben und die Frage nach dem Satzglied („Wen oder was?“); richtig umgestellte Sätze erkennen',
-        'Stufe 3: Dativ- und Akkusativobjekte, Mehrzahl und Eigenschaftswörter im Satz; Satzart bestimmen; Welche Wörter lassen sich zusammen an den Satzanfang stellen?',
-        'Stufe 4: längere Sätze mit mehreren Angaben, das Satzglied benennen; Satzglieder selbst abgrenzen (Wörter verbinden); Fragen ohne Fragewort („Spielt Mia im Garten?“)',
-        'Stufe 5: einzelne Wörter eines Satzglieds antippen; zweiteiliges Prädikat („hat … gespielt“, „kann … malen“); Satzarten ohne Satzzeichen; Sätze mit Angabe oder Objekt vorn',
-        'Stufe 6: Objekte und Angaben vorn („Den Ball wirft Max“), Fürwörter als Subjekt (er, wir, ihr), trennbare Verben („räumt … auf“), Aufforderungen mit „bitte“; Satzglieder in längeren Sätzen',
-        'Stufe 7: Fürwörter und Namen als Objekt (mich, dir, ihm), alle Zeitformen, das zweiteilige Prädikat als ein Satzglied zählen; Fragen nach dem Prädikat („Was tut …?“)',
-        'Stufe 8: lange Sätze mit allen Satzgliedern, Objekte vorn, Prädikat in zwei Teilen und mehrere Angaben; Satzglieder in Sätzen mit mehreren Möglichkeiten sicher abgrenzen'
+        'Stufe 3: Dativ- und Akkusativobjekte, Mehrzahl und Adjektive im Satz; Satzart bestimmen; Welche Wörter lassen sich zusammen an den Satzanfang stellen?',
+        'Stufe 4: längere Sätze mit mehreren Angaben, das Satzglied benennen; Satzglieder selbst abgrenzen (Wörter verbinden); Satzart ohne Satzzeichen erkennen, auch Fragen ohne Fragewort („Trainiert Mia heute?“)',
+        'Stufe 5: einzelne Wörter eines Satzglieds antippen; zweiteiliges Prädikat („hat … gespielt“, „kann … gewinnen“); Sätze umformen; höfliche Bitte oder echte Frage; Sätze mit Angabe oder Objekt vorn',
+        'Stufe 6: Objekte und Angaben vorn („Den Ball wirft Max“), Pronomen als Subjekt (er, wir, ihr), trennbare Verben („räumt … auf“), aus einem Befehl eine höfliche Bitte machen; Satzglieder in längeren Sätzen',
+        'Stufe 7: Pronomen und Namen als Objekt (mich, dir, ihm), alle Zeitformen, das zweiteilige Prädikat als ein Satzglied zählen; Fragen nach dem Prädikat („Was tut …?“); Satzzeichen in einem kurzen Text',
+        'Stufe 8: lange Sätze mit allen Satzgliedern, Objekte vorn, Prädikat in zwei Teilen und mehrere Angaben; Satzzeichen in Texten mit vier Sätzen; Satzglieder in Sätzen mit mehreren Möglichkeiten sicher abgrenzen'
       ],
       tip: 'Lassen Sie Ihr Kind die Umstellprobe laut machen: Welche Wörter wandern immer zusammen? Sie bilden ein Satzglied. Das Prädikat (Satzaussage) steht im Aussagesatz immer an zweiter Stelle und sagt, was jemand tut; hat es zwei Teile, steht der zweite am Satzende und gehört dazu. Das Subjekt (Satzgegenstand) findet man mit „Wer oder was?“, das Dativobjekt mit „Wem?“, das Akkusativobjekt mit „Wen oder was?“, die Ortsangabe mit „Wo?“ und die Zeitangabe mit „Wann?“. Bei der Frage nach dem Subjekt hilft die Verbform: „Wer singt?“ steht immer in der Einzahl, auch wenn mehrere singen. Die farbigen Bausteine zeigen am Ende jeder Aufgabe, welche Wörter zusammengehören.',
     },

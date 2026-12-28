@@ -985,12 +985,137 @@
   };
   /** Größenordnung einer Angabe wie „150 g“ (in der kleinsten Einheit) */
   const estSize = (text) => { const p = Z.parse(text); return { kind: kindOf(p.unit), base: Z.toNumber(Z.mul(p.q, fac(p.unit))) }; };
+  /* ---- Schätzen mit Rechenweg (Stufen 5 bis 8). wert: gerundeter Schätzwert als Zahl (Anzahl oder Wert in der kleinsten Einheit),
+     zeig: als Text, probe: was eine falsche Zahl bedeuten würde (nennt den Schätzwert nicht). Falsche Zahlen liegen um das 10- oder
+     100-Fache daneben: So ist die Antwort eindeutig, auch wenn das Kind mit einer etwas anderen Vergleichsgröße rechnet. */
+  const daneben = (R, x) => R.shuffle([x / 100, x / 10, x * 10, x * 100].filter((y) => Number.isInteger(y) && y >= 2)).slice(0, 3);
+  const passend = (base, units) => { const u = units.filter((x) => base >= fac(x)).pop() || units[0]; return qs(base, u); };
+  const weit = (mm) => passend(mm, ['mm', 'cm', 'm', 'km']), schwer = (mg) => passend(mg, ['mg', 'g', 'kg', 't']);
+  const dauer = (min) => (min < 60 ? num(min) + ' min' : min % 60 ? mix(min * 60, 'h', 'min') : num(min / 60) + ' h');
+  const takt = (x, per, name) => `Rechne nach: ${num(per)} ${name} dauern ungefähr 1 min, ${num(x)} ${name} ${x < per ? 'nicht einmal eine Minute' : 'also ' + (x % per ? 'etwas mehr als ' : '') + dauer(Math.floor(x / per))}.`;
+  const stueck = (name) => (x) => num(x) + ' ' + name;
+  const FERMI = [
+    { id: 'stau', n: [3, 6, 9, 12], wert: (n) => n * 1000 / 6, zeig: stueck('Autos'), frage: (n) => `Wie viele Autos stehen ungefähr in einem ${n} km langen Stau auf einer Spur?`,
+      satz: (n, x) => `In einem ${n} km langen Stau auf einer Spur stehen ungefähr ${x}.`, tip: 'Wie viele Meter braucht ein Auto mit dem Abstand zum nächsten? Wandle den Stau in m um und teile.',
+      weg: (n, x) => `Ein Auto braucht mit Abstand ungefähr 6 m: ${num(n * 1000)} : 6 = ${num(x)}, also ungefähr ${num(x)} Autos.`, probe: (x) => `Rechne nach: ${num(x)} Autos zu je ungefähr 6 m (mit Abstand) sind ${weit(x * 6000)}.` },
+    { id: 'herz', n: [1, 2, 5, 10], wert: (n) => n * 4800, zeig: stueck('Schläge'), frage: (n) => `Wie oft schlägt dein Herz ungefähr in ${n} h, wenn du ruhig sitzt?`,
+      satz: (n, x) => `In ${n} h ruhigem Sitzen macht dein Herz ungefähr ${x}.`, tip: 'Zähle deinen Puls eine Minute lang oder überlege: Schlägt das Herz schneller oder langsamer als einmal in der Sekunde? Rechne dann auf Stunden hoch.',
+      weg: (n, x) => `Ungefähr 80 Schläge in 1 min, ${num(n * 60)} min: ${num(n * 60)} · 80 = ${num(x)}, also ungefähr ${num(x)} Schläge.`, probe: (x) => takt(x, 80, 'Schläge') },
+    { id: 'schritte', n: [1, 2, 3, 4, 5, 8], wert: (n) => n * 2000, zeig: stueck('Schritte'), frage: (n) => `Wie viele Schritte gehst du ungefähr auf einem ${n} km langen Weg?`,
+      satz: (n, x) => `Auf einem ${n} km langen Weg geht ein Kind ungefähr ${x}.`, tip: 'Wie lang ist ungefähr einer deiner Schritte? Wie viele davon passen in 1 m und wie viele in 1 km?',
+      weg: (n, x) => `Ein Kinderschritt ist ungefähr 50 cm lang, 1 m sind also 2 Schritte: ${num(n * 1000)} · 2 = ${num(x)} Schritte.`, probe: (x) => `Rechne nach: ${num(x)} Schritte zu je ungefähr 50 cm sind ${weit(x * 500)}.` },
+    { id: 'papier', n: [300, 500, 700, 1000, 2000], wert: (n) => n / 10, zeig: weit, frage: (n) => `Wie hoch ist ungefähr ein Stapel aus ${n} Blatt Papier?`,
+      satz: (n, x) => `Ein Stapel aus ${n} Blatt Papier ist ungefähr ${x} hoch.`, tip: 'Denke an einen Block mit 100 Blatt: Wie dick ist er ungefähr? Wie viele solche Blöcke liegen im Stapel?',
+      weg: (n, x) => `100 Blatt sind ungefähr 1 cm hoch, ${num(n)} Blatt also ungefähr ${weit(x)}.`, probe: (x) => `Rechne nach: 100 Blatt sind ungefähr 1 cm hoch. ${weit(x)} hoch wäre ein Stapel aus ungefähr ${num(x * 10)} Blatt.` },
+    { id: 'turm', n: [20, 40, 60, 80], wert: (n) => n * 5, zeig: stueck('Stufen'), frage: (n) => `Wie viele Stufen hat ungefähr die Treppe auf einen ${n} m hohen Turm?`,
+      satz: (n, x) => `Auf einen ${n} m hohen Turm führen ungefähr ${x}.`, tip: 'Wie hoch ist ungefähr eine Stufe? Wie viele Stufen brauchst du dann für 1 m?',
+      weg: (n, x) => `Eine Stufe ist ungefähr 20 cm hoch, für 1 m braucht man also 5 Stufen: ${n} · 5 = ${num(x)} Stufen.`, probe: (x) => `Rechne nach: ${num(x)} Stufen zu je ungefähr 20 cm sind ${weit(x * 200)} hoch.` },
+    { id: 'reis', n: [100, 200, 500, 1000], wert: (n) => n * 50, zeig: stueck('Reiskörner'), frage: (n) => `Wie viele Reiskörner sind ungefähr in einer Packung mit ${n} g?`,
+      satz: (n, x) => `In einer Packung mit ${n} g Reis sind ungefähr ${x}.`, tip: 'Ein Reiskorn ist viel leichter als 1 g. Überlege, wie viele Körner zusammen ungefähr 1 g wiegen, zum Beispiel so viel wie eine Büroklammer.',
+      weg: (n, x) => `Ein Reiskorn wiegt ungefähr 20 mg, auf 1 g kommen also 50 Körner: ${num(n)} · 50 = ${num(x)} Reiskörner.`, probe: (x) => `Rechne nach: ${num(x)} Reiskörner zu je ungefähr 20 mg wiegen ${schwer(x * 20)}.` },
+    { id: 'aepfel', n: [3, 6, 9, 12], wert: (n) => n * 1000 / 150, zeig: stueck('Äpfel'), frage: (n) => `Wie viele Äpfel sind ungefähr in einer Kiste mit ${n} kg?`,
+      satz: (n, x) => `In einer Kiste mit ${n} kg sind ungefähr ${x}.`, tip: 'Ist ein Apfel leichter oder schwerer als eine Tafel Schokolade? Überlege, wie viele Äpfel ungefähr 1 kg wiegen.',
+      weg: (n, x) => `Ein Apfel wiegt ungefähr 150 g: ${num(n * 1000)} : 150 = ${num(x)}, also ungefähr ${num(x)} Äpfel.`, probe: (x) => `Rechne nach: ${num(x)} Äpfel zu je ungefähr 150 g wiegen ${schwer(x * 150000)}.` },
+    { id: 'atem', n: [1, 2, 5, 10], wert: (n) => n * 1200, zeig: stueck('Atemzüge'), frage: (n) => `Wie oft atmest du ungefähr in ${n} h Schlaf ein?`,
+      satz: (n, x) => `In ${n} h Schlaf macht ein Kind ungefähr ${x}.`, tip: 'Wie oft atmest du ruhig in einer Minute ein? Rechne dann auf Stunden hoch.',
+      weg: (n, x) => `Ungefähr 20 Atemzüge in 1 min, ${num(n * 60)} min: ${num(n * 60)} · 20 = ${num(x)}, also ungefähr ${num(x)} Atemzüge.`, probe: (x) => takt(x, 20, 'Atemzüge') },
+    { id: 'kette', n: [2, 3, 5, 8], wert: (n) => n * 1000, zeig: stueck('Kinder'), frage: (n) => `Wie viele Kinder braucht man ungefähr für eine ${n} km lange Menschenkette?`,
+      satz: (n, x) => `Für eine ${n} km lange Menschenkette braucht man ungefähr ${x}.`, tip: 'Wie viel Platz braucht ein Kind, das links und rechts jemanden an der Hand hält? Wie viele Kinder sind das auf 1 km?',
+      weg: (n, x) => `Ein Kind in der Kette braucht ungefähr 1 m. ${n} km = ${num(x)} m, also ungefähr ${num(x)} Kinder.`, probe: (x) => `Rechne nach: ${num(x)} Kinder zu je ungefähr 1 m sind ${weit(x * 1000)}.` },
+  ];
+  /* [id, Text mit {x} = ganze Größe, Einheit im Text, Einheit zum Rechnen, ein Stück (kleinste Einheit), Anzahl von, bis, Schritt] */
+  const EST_VIELE = [
+    ['stau', 'In einem Stau braucht jedes Auto mit Abstand ungefähr 6 m. Wie viele Autos stehen ungefähr auf einer Spur in {x} Stau?', 'km', 'm', 6000, 150, 1500, 50],
+    ['reis', 'Ein Reiskorn wiegt ungefähr 20 mg. Wie viele Reiskörner sind ungefähr in {x} Reis?', 'g', 'mg', 20, 250, 5000, 250],
+    ['turm', 'Eine Treppenstufe ist ungefähr 18 cm hoch. Wie viele Stufen führen ungefähr auf einen {x} hohen Turm?', 'm', 'cm', 180, 50, 450, 50],
+    ['schritte', 'Ein Kinderschritt ist ungefähr 50 cm lang. Wie viele Schritte sind es ungefähr auf einem {x} langen Weg?', 'km', 'cm', 500, 1000, 9000, 200],
+    ['aepfel', 'Ein Apfel wiegt ungefähr 150 g. Wie viele Äpfel sind ungefähr in einer Kiste mit {x} Äpfeln?', 'kg', 'g', 150000, 20, 120, 10],
+    ['kinder', 'Ein zehnjähriges Kind wiegt ungefähr 35 kg. Wie viele Kinder wiegen zusammen ungefähr {x}?', 't', 'kg', 35000000, 40, 400, 20],
+    ['stifte', 'Ein Bleistift ist ungefähr 18 cm lang. Wie viele Bleistifte brauchst du ungefähr für eine {x} lange Reihe?', 'm', 'cm', 180, 50, 500, 50],
+  ];
+  /* zwei Rechenschritte: [id, Erzeuger] */
+  const EST_SCHRITTE = [
+    ['spuren', (R) => {
+      const one = R.int(3, 20) * 50, k = R.int(2, 3), n = one * k;
+      return count({ k: 'zwei-schritte', q: `Ein Stau ist ${qs(one * 6000, 'km')} lang. Die Autos stehen auf ${k} Spuren, jedes braucht mit Abstand ungefähr 6 m. Wie viele Autos sind es ungefähr?`, n,
+        tip: 'Rechne zuerst aus, wie viele Autos auf einer Spur stehen. Achte auf die Einheiten.', sol: `Eine Spur: ${qs(one * 6000, 'm')} : 6 m = ${num(one)} Autos. ${k} Spuren: ${k} · ${num(one)} = ${num(n)} Autos.`,
+        traps: [[one, 'Das sind die Autos auf einer Spur. Der Stau hat mehrere Spuren.'], [one * 6 * k, 'Du hast die Strecke noch nicht durch die Länge für ein Auto geteilt.']] });
+    }],
+    ['schulweg', (R) => {
+      const m = R.pick([5, 10, 15, 20]), d = R.int(3, 5), way = m * 60, base = way * 2 * d * 1000;
+      return measure({ k: 'zwei-schritte', q: `Zu Fuß schafft ein Kind ungefähr 60 m in 1 min. Dein Schulweg dauert ${m} min. Wie viele Kilometer gehst du ungefähr an ${d} Schultagen, hin und zurück?`, base, unit: 'km', sel: true,
+        tip: 'Rechne zuerst einen Weg in m aus. Wie oft gehst du ihn an allen Tagen zusammen?', sol: `Ein Weg: ${m} · 60 m = ${num(way)} m. An ${d} Tagen hin und zurück sind es ${2 * d} Wege: ${qs(base, 'm')} = ${qs(base, 'km')}.`,
+        traps: [[base / 2, 'Du gehst jeden Tag hin und auch wieder zurück.'], [base / d, 'Das ist der Weg an einem Tag. Gefragt sind alle Tage zusammen.'], [way * 1000, 'Das ist erst ein einziger Weg.']] });
+    }],
+    ['minuten', (R) => {
+      const [what, per] = R.pick([['atmet ein Kind im Schlaf', 20], ['schlägt das Herz eines Kindes in Ruhe', 80]]), h = R.int(2, 10), n = per * 60 * h;
+      return count({ k: 'zwei-schritte', q: `Ungefähr ${per}-mal in 1 min ${what}. Wie oft ungefähr in ${h} h?`, n, tip: 'Rechne zuerst aus, wie oft es in einer Stunde ist.', sol: `In 1 h: 60 · ${per} = ${num(per * 60)}. In ${h} h: ${h} · ${num(per * 60)} = ${num(n)}.`,
+        traps: [[per * h, 'So oft ist es in so vielen Minuten. Gefragt sind Stunden.'], [per * 60, 'So oft ist es in einer Stunde. Es sind mehrere Stunden.']] });
+    }],
+    ['buch', (R) => {
+      const b = R.int(4, 20) * 20, base = b * 5000;
+      return measure({ k: 'zwei-schritte', q: `Ein Blatt Papier wiegt ungefähr 5 g. Ein großes Buch hat ${num(2 * b)} Seiten, jedes Blatt hat zwei Seiten. Wie viel wiegen ungefähr alle Blätter zusammen?`, base, unit: 'g', sel: true,
+        tip: 'Rechne zuerst aus, wie viele Blätter das Buch hat.', sol: `${num(2 * b)} Seiten sind ${num(b)} Blätter. ${num(b)} · 5 g = ${qs(base, 'g')}.`, traps: [[base * 2, 'Du hast mit den Seiten gerechnet. Auf jedem Blatt sind zwei Seiten.'], [b * 1000, 'Das ist die Zahl der Blätter. Jedes Blatt wiegt aber mehr als 1 g.']] });
+    }],
+    ['treppe', (R) => {
+      const f = R.int(2, 12), n = 15 * f;
+      return count({ k: 'zwei-schritte', q: `Im Treppenhaus steigst du ${f} Stockwerke hinauf. Jedes ist ungefähr 3 m hoch, eine Stufe ungefähr 20 cm. Wie viele Stufen sind es ungefähr?`, n,
+        tip: 'Rechne zuerst aus, wie viele Stufen es für ein Stockwerk sind. Wandle dafür in cm um.', sol: `Ein Stockwerk: 300 cm : 20 cm = 15 Stufen. ${f} Stockwerke: ${f} · 15 = ${num(n)} Stufen.`,
+        traps: [[15, 'Das sind die Stufen für ein Stockwerk. Du steigst mehrere hinauf.'], [f * 300, 'Das ist die ganze Höhe in cm. Teile sie noch durch die Höhe einer Stufe.']] });
+    }],
+    ['flaschen', (R) => {
+      const f = R.int(3, 8), w = R.int(2, 4), n = f * 7 * w;
+      return measure({ k: 'zwei-schritte', q: `Eine Familie trinkt jeden Tag ungefähr ${f} große Flaschen Wasser. Eine volle Flasche wiegt ungefähr 1 kg 500 g. Wie viel wiegen ungefähr alle Flaschen für ${w} Wochen?`, base: n * 1500000, unit: 'kg', sel: true,
+        tip: 'Rechne zuerst aus, wie viele Flaschen es in der ganzen Zeit sind.', sol: `${w} Wochen haben ${7 * w} Tage: ${7 * w} · ${f} = ${n} Flaschen. ${n} · 1.500 g = ${qs(n * 1500000, 'g')} = ${qs(n * 1500000, 'kg')}.`,
+        traps: [[f * w * 1500000, 'Eine Woche hat 7 Tage. Hast du mit allen Tagen gerechnet?'], [n * 1000000, 'Eine Flasche wiegt mehr als 1 kg: Die 500 g fehlen noch.'], [f * 7 * 1500000, 'Das reicht für eine Woche. Es sind mehrere Wochen.']] });
+    }],
+  ];
   const schaetzen = [
     estChoice(EST_LAENGE, 'l:'),
     estChoice(EST_MASSE, 'm:'),
     estChoice(EST_ZEIT, 'z:'),
     estChoice(EST_WEIT, 'w:'),
-    (R) => {
+    /* 5 Größenordnung: Vergleichsgröße selbst finden, dann rechnen */ (R, fix) => {
+      let e = R.pick(FERMI);
+      if (fix.id) e = FERMI.find((x) => x.id === fix.id) || e;
+      const n = R.pick(e.n), right = e.wert(n), falsch = daneben(R, right);
+      return finish({ type: 'choice', k: 'groessenordnung', id: e.id, q: e.frage(num(n)), a: String(right), tip: e.tip, sol: e.weg(n, right),
+        options: R.shuffle([right].concat(falsch)).map((x) => ({ v: String(x), text: 'ungefähr ' + e.zeig(x), why: x === right ? null : e.probe(x) })) });
+    },
+    /* 6 Wie viele? Vergleichsgröße gegeben, umwandeln und teilen */ (R, fix) => {
+      let e = R.pick(EST_VIELE);
+      if (fix.id) e = EST_VIELE.find((x) => x[0] === fix.id) || e;
+      const [id, text, unit, small, per, lo, hi, st] = e;
+      const n = lo + R.int(0, Math.floor((hi - lo) / st)) * st, base = n * per;
+      const t = count({ k: 'wie-viele', q: text.replace('{x}', qs(base, unit)), n, tip: `Wandle zuerst alles in ${small} um. Wie oft passt dann ein Stück in das Ganze?`,
+        sol: `${qs(base, unit)} = ${qs(base, small)}. ${num(base / fac(small))} : ${num(per / fac(small))} = ${num(n)}.`,
+        traps: [[base / fac(small), 'Du hast nur umgewandelt. Teile jetzt noch durch die Angabe für ein Stück.']], fact: 'Prüfe, ob beide Angaben beim Teilen dieselbe Einheit haben.' });
+      t.id = id;
+      return t;
+    },
+    /* 7 zwei Rechenschritte mit Vergleichsgröße */ (R, fix) => {
+      let e = R.pick(EST_SCHRITTE);
+      if (fix.id) e = EST_SCHRITTE.find((x) => x[0] === fix.id) || e;
+      const t = e[1](R);
+      t.id = e[0];
+      return t;
+    },
+    /* 8 Behauptungen nachrechnen */ (R, fix) => {
+      let list = R.sample(FERMI, 4);
+      if (fix.id) { const found = fix.id.split('+').map((id) => FERMI.find((x) => x.id === id)); if (found.length === 4 && found.every(Boolean)) list = found; }
+      const nGood = R.int(1, 3), good = [];
+      const options = list.map((e, i) => {
+        const n = R.pick(e.n), right = e.wert(n), x = daneben(R, right)[0];
+        if (i < nGood) { good.push(e.weg(n, right)); return { v: e.id, text: e.satz(num(n), e.zeig(right)) }; }
+        return { v: e.id, text: e.satz(num(n), e.zeig(x)), why: e.probe(x) };
+      });
+      return finish({ type: 'choice', k: 'behauptungen', id: list.map((e) => e.id).join('+'), q: 'Welche Behauptungen können stimmen? Rechne nach und wähle alle aus.', options: R.shuffle(options), a: list.slice(0, nGood).map((e) => e.id),
+        tip: 'Überlege zu jedem Satz eine Vergleichsgröße, die du kennst, und rechne damit. Falsche Sätze liegen weit daneben.', sol: 'Das kann stimmen: ' + good.join(' ') });
+    },
+  ];
+  /* Abgelöst (Stufen 5 bis 8 ohne Rechenweg): nur noch für gespeicherte Fehlaufgaben */
+  const schaetzenFrueher = {
+    zuordnen: (R) => {
       // nur Größen, die sich deutlich unterscheiden (mindestens das Dreifache), sonst wäre die Zuordnung Glückssache
       const chosen = [];
       R.shuffle(EST_LAENGE.concat(EST_MASSE)).forEach((e) => {
@@ -1003,7 +1128,7 @@
       chosen.forEach((e, i) => { a['l' + i] = 'r' + i; why['l' + i] = `${e[5]}: ${e[4]}`; });
       return finish({ type: 'match', k: 'zuordnen', q: 'Ordne jeder Angabe die passende Größe zu.', left, right, a, why, reuse: false, tip: 'Fange mit dem an, bei dem du dir am sichersten bist.', sol: 'Am besten vergleicht man mit etwas Bekanntem: 1 m ist ein großer Schritt, 1 kg eine Packung Mehl.' });
     },
-    (R, fix) => {
+    einheit: (R, fix) => {
       let list = R.sample(EST_UNIT, 2);
       if (fix.id) { const found = fix.id.split('+').map((id) => EST_UNIT.find((x) => x[0] === id)); if (found.length === 2 && found.every(Boolean)) list = found; }
       const [e, e2] = list;
@@ -1014,7 +1139,7 @@
         tip: 'Stell dir das Ding vor und sprich den Satz mit jeder Einheit: Was klingt möglich?', sol: `${e[1].replace('[[0]]', e[2])} ${two.replace('[[1]]', e2[2])}`,
       });
     },
-    (R, fix) => {
+    rechnen: (R, fix) => {
       let e = R.pick(EST_CALC);
       if (fix.id) e = EST_CALC.find((x) => x[0] === fix.id) || e;
       const [id, text, unit, per, lo, hi, st, one] = e;
@@ -1027,7 +1152,7 @@
       t.id = id;
       return t;
     },
-    (R) => {
+    pruefen: (R) => {
       const good = [], bad = [];
       const nGood = R.int(1, 3);
       R.sample(EST_LAENGE.concat(EST_MASSE, EST_ZEIT), 4).forEach((e, i) => {
@@ -1039,7 +1164,7 @@
       });
       return finish({ type: 'choice', k: 'pruefen', q: 'Welche Angaben können stimmen? Wähle alle aus.', options: R.shuffle(good.concat(bad)), a: good.map((x) => x.v), tip: 'Prüfe jede Angabe einzeln mit etwas, das du kennst.', sol: `Möglich: ${good.map((x) => x.text).join('; ')}.` });
     },
-  ];
+  };
 
   /* ======================= 6 Dreisatz (Tabelle) ======================= */
   /* [Dinge, Verb, Spalte, Einheit, Wert je Stück von–bis (in der Einheit), Schritt] */
@@ -1406,9 +1531,9 @@
       },
       {
         id: 'm5-groessen-schaetzen', title: 'Schätzen', icon: '🤔',
-        levels: ['Längen schätzen', 'Massen schätzen', 'Zeiten schätzen', 'große Entfernungen und Höhen', 'Größen zuordnen', 'passende Einheit', 'mit Vergleichsgröße rechnen', 'Angaben prüfen'],
+        levels: ['Längen schätzen', 'Massen schätzen', 'Zeiten schätzen', 'große Entfernungen und Höhen', 'Vergleichsgröße finden und Größenordnung berechnen', 'umwandeln und teilen: Wie viele ungefähr?', 'mit Vergleichsgröße in zwei Schritten rechnen', 'Behauptungen nachrechnen'],
         card: card('Schätzen mit Vergleichsgrößen', ['Zum Schätzen vergleichst du mit etwas, das du kennst. Ein großer Schritt ist ungefähr 1 m, eine Packung Mehl wiegt 1 kg.', 'Frage dich immer: Kann diese Zahl mit dieser Einheit überhaupt stimmen?'], ['Daumennagel: ungefähr 1 cm', 'Tür: ungefähr 2 m hoch', 'Zähneputzen: ungefähr 2 min']),
-        gen: gen(schaetzen),
+        gen: gen(schaetzen), frueher: schaetzenFrueher,
       },
       {
         id: 'm5-groessen-dreisatz', title: 'Dreisatz', icon: '📋',

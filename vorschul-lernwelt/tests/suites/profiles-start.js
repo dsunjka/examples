@@ -248,9 +248,13 @@ module.exports = async function profilesStart(env) {
     const r0 = await page.evaluate(() => { const s = document.querySelector('[data-kid-age="p1"]'); return { ph: s.options[0].textContent, val: s.value, n: s.options.length }; });
     add('Karte „Kinder“: Alter-Auswahl je Kind; bei Bestandsprofil leer („Alter?“), nichts wird geraten', r0.ph === 'Alter?' && r0.val === '' && r0.n === 11, JSON.stringify(r0));
     await page.selectOption('[data-kid-age="p1"]', '8');
+    // Vorschule mit 8 Jahren: die App fragt, ob die Lernstufe mitgehen soll; „So lassen“ ändert nichts
+    await page.waitForSelector('.overlay.stufe-frage');
+    const frage = await page.evaluate(() => document.querySelector('.stufe-frage .ask-text').textContent);
+    await page.click('.stufe-frage [data-stufe=lassen]');
     await page.waitForTimeout(100);
     const r1 = await page.evaluate(() => ({ age: LT.profiles.get('p1').age, stage: LT.progress.settings().stage, lim: LT.progress.settings().dailyLimit, brk: LT.progress.settings().breakMinutes, stored: JSON.parse(localStorage.getItem('lernwelt-test.profiles')).list[0].age }));
-    add('Alter im Elternbereich ändern: wird im Registry-Eintrag gespeichert, Lernstufe/Limit/Pause bleiben unverändert (Eltern-Hand)', r1.age === 8 && r1.stored === 8 && r1.stage === 'vorschule' && r1.lim === 0 && r1.brk === 20, JSON.stringify(r1));
+    add('Alter im Elternbereich ändern: wird im Registry-Eintrag gespeichert, Lernstufe/Limit/Pause bleiben nach „So lassen“ unverändert (Eltern-Hand)', frage === 'Mia ist 8, spielt aber auf Lernstufe Vorschule und bekommt deshalb Kita-Aufgaben.' && r1.age === 8 && r1.stored === 8 && r1.stage === 'vorschule' && r1.lim === 0 && r1.brk === 20, JSON.stringify(r1) + frage);
     // Hinzufügen mit Alter: kein Hinweis „prüfen“
     await page.fill('[data-kid-new=name]', 'Ben');
     await page.selectOption('[data-kid-new=age]', '5');

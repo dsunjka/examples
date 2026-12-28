@@ -36,7 +36,7 @@ const EXPECT_KINDS = ['enwort:bild', 'enwort:en2de', 'enwort:de2en', 'enwort:odd
   'ensatz:be', 'ensatz:hg', 'ensatz:s3', 'ensatz:can', 'ensatz:neg', 'ensatz:quest', 'ensatz:there', 'ensatz:art', 'ensatz:plural', 'ensatz:quant', 'ensatz:prep', 'ensatz:poss', 'ensatz:cont', 'ensatz:pron', 'ensatz:ordnen', 'ensatz:richtig',
   'endialog:antwort', 'endialog:sit',
   'enzahl:z2w', 'enzahl:w2z', 'enzahl:rechnen', 'enzahl:uhr', 'enzahl:uhr2', 'enzahl:ordnung', 'enzahl:folge', 'enzahl:datum',
-  'enlesen:mc', 'enlesen:tf', 'enlesen:rid'];
+  'enlesen:mc', 'enlesen:tf', 'enlesen:rid', 'enlesen:raet'];
 
 /** Läuft im Browser: erzwingt Aufgaben einer Fertigkeit und Art (und Stufe); wählt unter mehreren die mit dem meisten Text (ungünstigster Fall fürs Layout). */
 function FORCE(f) {
@@ -154,6 +154,10 @@ module.exports = (part) => async function english(env) {
     add(`Daten (Node): ${K.ed.V.length} Wörter (≥ 250), ${K.ed.SENT.length} Sätze, ${K.ed.ORD.length} Sätze zum Ordnen (jede Anordnung durchprobiert), ${K.ed.QA.length} Fragen, ${K.ed.SIT.length} Situationen, ${K.ed.TEXTS.length} Texte, ${Object.keys(K.ed.RID).length} Rätseltiere: einmalige Wörter, Wortarten, britische Schreibung, Bilder eindeutig, Zitate im Text, falsche Schreibformen unbekannt`,
       d.bad.length === 0 && K.ed.V.length >= 250, d.bad.slice(0, 5).join(' | '));
     const w = lintE.dictLint(K);
+    const lvl = lintE.levelLint(K);
+    const pc = (v) => Math.round(v * 100) + ' %';
+    add(`Stufen (Node): jede angekündigte Art kommt auf ihrer Stufe vor; Zahlen ab Stufe 3 erst ab 11; Hören Stufe 4: ${pc(lvl.info.saetze4)} Sätze; Anfängerwörter Stufe 7/8: ${pc(lvl.info.leicht7)}/${pc(lvl.info.leicht8)} (höchstens ein Fünftel); Bild bei „Was bedeutet …?“ nie vor der Antwort; Stufe 8 ordnet ${lvl.info.ordnen8} Sätze ab 8 Wörtern; ab Stufe 5 ähnliche Ablenker, keine Tierlaute, Texte mit 50 bis 80 Wörtern`,
+      lvl.bad.length === 0, lvl.bad.slice(0, 5).join(' | '));
     const skipped = w.note.some((n) => /übersprungen/.test(n));
     add('Wörterbuch Hunspell: alle englischen Texte sind in en_GB bekannt, falsche Schreibformen in en_GB und en_US unbekannt' + (skipped ? ' (ÜBERSPRUNGEN: ' + w.note[0] + ')' : ' (' + w.note[w.note.length - 1] + ')'),
       w.bad.length === 0, w.bad.slice(0, 5).join(' | '));
@@ -207,6 +211,16 @@ module.exports = (part) => async function english(env) {
       'Wortart unbekannt': (k) => { k.ed.V[0].pos = 'zzz'; },
       'Thema unbekannt': (k) => { k.ed.V[0].topic = 'zzz'; },
       'Satz zum Ordnen mit zwei gültigen Anordnungen': (k) => { k.ed.ORD.push(['I like tea and cake', 'Ich mag Tee und Kuchen.']); },
+      'langer Satz: Eigenschaftswort passt zu zwei Nomen': (k) => { k.ed.ORD.push(['My mum wants to buy a new bike.', 'Test 1']); },
+      'langer Satz: Ortsangabe kann beim Subjekt stehen': (k) => { k.ed.ORD.push(['The children are playing in front of the school.', 'Test 2']); },
+      'langer Satz: Zeitangabe passt an zwei Stellen': (k) => { k.ed.ORD.push(['How many days are there in a week?', 'Test 3']); },
+      'langer Satz: „for“ am Ende möglich': (k) => { k.ed.ORD.push(['What do you want to eat for breakfast?', 'Test 4']); },
+      'langer Text ohne Fragen über zwei Textstellen': (k) => { k.ed.TEXTS.find((t) => t.id === 'leo').qs.forEach((x) => { delete x.ev2; }); },
+      'zu kurzer Text auf den oberen Stufen': (k) => { const t = k.ed.TEXTS.find((x) => x.id === 'newgirl'); t.text = t.text.split(' ').slice(0, 45).join(' '); },
+      'Rätsel mit Tierlaut': (k) => { k.ed.RAET[0].t[0] = 'I say “woof”.'; },
+      'Rätsel, bei dem ein Hinweis genügt': (k) => { k.ed.RAET[0].x.forEach((x) => { x[1] = 3; }); },
+      'Ablenker, der auf die Frage passt': (k) => { k.ed.QA.find((x) => x.t === 'time').x[0] = 'It is six o’clock.'; },
+      'Ablenker, der zur Situation passt': (k) => { k.ed.SIT.find((x) => x.act === 'askname').x[0] = 'Who are you?'; },
     };
     const miss = [];
     for (const name of Object.keys(MUT)) {
@@ -215,6 +229,19 @@ module.exports = (part) => async function english(env) {
       if (lintE.dataLint(K2).bad.length === 0) miss.push(name);
     }
     add(`Die Datenprüfung hat Zähne: ${Object.keys(MUT).length} eingebaute Datenfehler (${Object.keys(MUT).join('; ')}) werden alle gefunden`, miss.length === 0, 'nicht gefunden: ' + miss.join('; '));
+    // Gegenproben der Stufenprüfung: Rückfälle in die alte Stufung werden gefunden
+    const MUTL = {
+      'Sätze ab acht Wörtern fehlen (angekündigte Art kommt nie vor)': [(k) => { k.ed.ORD = k.ed.ORD.filter((o) => o[0].split(' ').length < 8); }, /ensatz8: angekündigte Art „ordnen“ kommt nie vor/],
+      'Zahlen von 1 an auf Stufe 3': [(k) => { k.en.parts.TAB.enzahl[3].forEach((x) => { delete x[1].min; }); }, /enzahl3: Zahlwort unter 11/],
+      'gehörte Zahlen von 1 an auf Stufe 4': [(k) => { k.en.parts.TAB.enhoer[4].forEach((x) => { delete x[1].min; }); }, /enhoer4: gehörte Zahl unter 11/],
+      'Hören Stufe 4: Sätze nur ein Drittel': [(k) => { k.en.parts.TAB.enhoer[4].splice(0, 2); }, /enhoer4: nur \d+ % Sätze/],
+      '„bild“ auf Stufe 4': [(k) => { k.en.parts.TAB.enwort[4].push(['bild', 1]); }, /enwort4: Bild antippen/],
+      'beliebige Ablenker im Dialog ab Stufe 5': [(k) => { k.en.parts.TAB.endialog[5].forEach((x) => { delete x[1].near; }); }, /endialog5: fremder Ablenker/],
+      'kurze Texte auf Stufe 7': [(k) => { k.en.parts.TAB.enlesen[7].forEach((x) => { if (x[1].tl) { x[1].tl = 4; delete x[1].zwei; } }); }, /enlesen7: Text mit \d+ Wörtern/],
+    };
+    const missL = [];
+    for (const name of Object.keys(MUTL)) { const K2 = lintE.load(); MUTL[name][0](K2); if (!lintE.levelLint(K2, 200).bad.some((b) => MUTL[name][1].test(b))) missL.push(name); }
+    add(`Die Stufenprüfung hat Zähne: ${Object.keys(MUTL).length} Rückfälle (${Object.keys(MUTL).join('; ')}) werden gefunden`, missL.length === 0, 'nicht gefunden: ' + missL.join('; '));
     // Gegenproben zu den Prüfbefunden (jede muss GENAU durch die dafür gedachte Regel gefunden werden)
     const MUT2 = {
       'M2 „I take a shower.“ (Amerikanismus)': [(k) => { k.ed.V.find((w) => w.en === 'shower').ex = 'I take a shower.'; }, /take a shower/],
@@ -345,6 +372,11 @@ module.exports = (part) => async function english(env) {
       'H8 „gehen“ mit go und walk': mkT('de2en', { q: 'Wie heißt „gehen“ auf Englisch?', opts: ['go', 'walk', 'come'], a: 'go' }),
       'H8 „zu Fuß gehen“ mit walk und go': mkT('de2en', { q: 'Wie heißt „zu Fuß gehen“ auf Englisch?', opts: ['walk', 'go', 'come'], a: 'walk' }),
       'H9 Rätsel „four legs“ mit Affe': mkT('rid', { q: 'Wer bin ich?', fig: { text: 'I am an animal.\nIt has got four legs.' }, opts: ['dog', 'monkey', 'bird', 'fish'], a: 'dog' }),
+      'Rätsel mit Tierlaut': mkT('rid', { q: 'Wer bin ich?', fig: { text: 'I am an animal.\nI have got four legs.\nIt says “woof”.' }, opts: ['dog', 'bird', 'fish', 'snake'], a: 'dog' }),
+      'Rätsel „live in the water“ mit Ente': mkT('rid', { q: 'Wer bin ich?', fig: { text: 'I am an animal.\nI live in the water.' }, opts: ['fish', 'duck', 'cow', 'bee'], a: 'fish' }),
+      '„can like“': gapTask('can', 'Tom can __ pizza.', ['like', 'likes', 'liking'], 'like'),
+      '„washes my hands“': gapTask('s3', 'Tom __ my hands.', ['wash', 'washes', 'washing'], 'washes'),
+      '„helps my mum“ im richtigen Satz': mkT('richtig', { q: 'Welcher Satz ist richtig?', opts: ['The girl helps my mum.', 'The girl help my mum.', 'The girl helping my mum.'], a: 'The girl helps my mum.' }),
       'H9 Rätsel „farm animal“ mit Pferd': mkT('rid', { q: 'Wer bin ich?', fig: { text: 'I am an animal.\nIt is a farm animal.' }, opts: ['cow', 'horse', 'bird', 'fish'], a: 'cow' }),
       'M3 Possessiv ohne Bezug in der Frage': gapTask('poss', 'Tom has got a bike. __ bike is red.', ['His', 'Her', 'Its', 'Their'], 'His'),
       'N5 „my grandma is nine years old“': gapTask('be', 'My grandma __ nine years old.', ['am', 'is', 'are'], 'is'),
@@ -358,7 +390,8 @@ module.exports = (part) => async function english(env) {
       'Dank nur mit „You are welcome.“': mkT('antwort', { fig: { bubble: 'Thank you!' }, opts: ['You are welcome.', 'I am fine, thank you.', 'My name is Tom.'], a: 'You are welcome.' }),
       'Willkommen mit Uhrzeit und Name': mkT('sit', { fig: { text: 'Du heißt einen Gast in deiner Schule willkommen.' }, opts: ['Welcome to our school!', 'What time is it?', 'Can you help me, please?'], a: 'Welcome to our school!' }),
       'Possessiv mit Bezug in der Frage': Object.assign(gapTask('poss', 'Tom has got a bike. __ bike is red.', ['His', 'Her', 'Its', 'Their'], 'His', 'Welches Wort passt in die Lücke? Gemeint ist Tom.')),
-      'Rätsel mit Hund, Vogel, Fisch': mkT('rid', { q: 'Wer bin ich?', fig: { text: 'I am an animal.\nIt has got four legs.\nIt says “woof”.' }, opts: ['dog', 'bird', 'fish', 'snake'], a: 'dog' }),
+      'Rätsel mit Hund, Vogel, Fisch': mkT('rid', { q: 'Wer bin ich?', fig: { text: 'I am an animal.\nIt has got four legs.\nIt cannot fly.' }, opts: ['dog', 'bird', 'fish', 'snake'], a: 'dog' }),
+      'Possessiv passt zum Subjekt': gapTask('s3', 'Anna __ her hands.', ['wash', 'washes', 'washing'], 'washes'),
       '„We have got __ money.“': gapTask('quant', 'We have got __ money.', ['some', 'a', 'many'], 'some'),
     };
     const okBad = Object.keys(OKS).filter((name) => { const v = validOf(OKS[name]); return JSON.stringify(v) !== JSON.stringify([OKS[name].a]); });
@@ -566,6 +599,33 @@ module.exports = (part) => async function english(env) {
     add('Echtes Antippen mit der Maus: Bausteine legen, „Zurück“, Entfernen aus der Antwortzeile, „Prüfen“ erst bei voller Zeile; Auswahlknopf liegt obenauf (≥ 44 px), ein falscher Tipp gibt den Hinweis, danach zählt der richtige als „nicht auf Anhieb“', bad.length === 0, bad.slice(0, 4).join(' | '));
   });
 
+  /* [Bild danach] „Was bedeutet …?“: Das Bild würde die Antwort verraten und erscheint erst nach dem Lösen (richtig oder nach dem zweiten Fehler) */
+  if (only('spielen')) await guard('Bild danach', async () => {
+    const page = await open(env, { picked: true, local: { profile: k4kid() }, query: '&unlock=real', viewport: { width: 1024, height: 768 } });
+    const bad = [];
+    for (const right of [true, false]) {
+      await page.evaluate(() => { const E = LT.k4.en, g = E.__orig || (E.__orig = E.__gen || E.gen); E.__gen = (id, lv) => { for (;;) { const t = g(id, lv); if (t.k !== 'en2de' || LT.k4.ed.byEn[t.p.w].pic) return t; } }; });
+      await START(page, { skill: 'enwort', kind: 'en2de', lv: 2, pool: 10 }, 'hear');
+      const pic = await page.evaluate(() => LT.k4.ed.byEn[window.__ft.p.w].pic);
+      const seen = () => page.evaluate((e) => ({ text: document.querySelector('.en-wrap').textContent.includes(e), card: !!document.querySelector('.en-emoji') }), pic);
+      const v0 = await seen();
+      if (!pic || v0.text || v0.card) bad.push(`vor der Antwort sichtbar: ${pic} ${JSON.stringify(v0)}`);
+      await page.waitForTimeout(900);
+      await ANS(page, right);
+      if (!right) {
+        await page.waitForSelector('.k4-fb.is-tip', { timeout: 6000 });
+        const v1 = await seen();
+        if (v1.text || v1.card) bad.push('beim Tipp sichtbar: ' + pic);
+        await page.waitForTimeout(900);
+        await ANS(page, false);
+      }
+      await page.waitForSelector(right ? '.k4-fb.is-ok' : '.k4-fb.is-miss', { timeout: 6000 });
+      if (!(await seen()).text) bad.push(`nach der ${right ? 'richtigen Antwort' : 'Lösung'} fehlt das Bild ${pic}`);
+    }
+    add('„Was bedeutet …?“: das Bild zum Wort erscheint nicht vor der Antwort und nicht beim Tipp, sondern erst nach dem Lösen (richtig oder nach dem zweiten Fehler)', bad.length === 0, bad.join(' | '));
+    await page.context().close();
+  });
+
   /* [Beruhigungszeit] */
   if (only('spielen')) await guard('Beruhigungszeit', async () => {
     const page = await open(env, { picked: true, local: { profile: k4kid() }, query: '&unlock=real', viewport: { width: 1024, height: 768 } });
@@ -616,30 +676,46 @@ module.exports = (part) => async function english(env) {
       opts: [...document.querySelectorAll('.en-opt')].map((n) => n.dataset.opt).join('|'), wantOpts: window.__rt.opts.join('|'), bubble: (document.querySelector('.en-bubble-q') || {}).textContent, wantBubble: window.__rt.fig.bubble }));
     add('Wiederholung von gestern: die vorgemerkte Fehlaufgabe kommt zuerst wieder (mit Hinweis „Wiederholung von gestern“), mit derselben Frage, denselben Antworten und derselben Sprechblase (aus Art + Bauplan neu aufgebaut)', r.review && r.q === r.want && r.opts === r.wantOpts && r.bubble === r.wantBubble, JSON.stringify(r));
     await page.context().close();
-    // Prüfbefund Integration N1: eine gemerkte Fehlaufgabe aus einem älteren Datenstand (p.dv fehlt oder ist anders) wird NICHT mehr abgespielt, sondern durch eine neue ersetzt
-    for (const mode of ['alt', 'ohne', 'aktuell']) {
+    // Prüfbefund Integration N1: eine gemerkte Fehlaufgabe aus einem älteren Datenstand (p.dv fehlt oder ist anders) wird NICHT mehr abgespielt, sondern durch eine neue ersetzt;
+    // sie wird dabei vergessen und die neue zählt für die Mission „Auffrischer“ (sonst bliebe sie ewig fällig). Der vorige Stand gilt weiter.
+    for (const mode of ['alt', 'ohne', 'vorstand', 'aktuell']) {
+      const wieder = mode === 'aktuell' || mode === 'vorstand';
       const pg = await open(env, { picked: true, local: { profile: k4kid() }, query: '&unlock=real', viewport: { width: 1024, height: 768 } });
       await pg.evaluate((md) => {
         const E = LT.k4.en;
         E.voice = 'hear';
         let t = null; for (let i = 0; i < 200 && !t; i++) { const x = E.gen('endialog', 3); if (x.k === 'antwort') t = x; }
         const p = JSON.parse(JSON.stringify(t.p));
-        if (md === 'alt') p.dv = 'veraltet'; else if (md === 'ohne') delete p.dv;
+        if (md === 'alt') p.dv = 'veraltet'; else if (md === 'ohne') delete p.dv; else if (md === 'vorstand') p.dv = '6o8o0r';
         p.q = 'ALTER-TEXT'; // erkennbar: stünde dieser Text im Spiel, wäre die alte Aufgabe wiedergegeben worden
         window.__stale = { dv: t.p.dv, cur: E.dataVersion };
         LT.progress.profile.k4.skills.endialog = { lv: 3, n: 4, ok: 2, streak: -1, t: 1, due: 1, rep: [{ k: t.k, p }], mx: 3 };
+        LT.progress.profile.k4.ms = {}; // die Tagesmissionen neu bestimmen: jetzt ist eine Fehlaufgabe fällig
+        window.__ms = [LT.k4s.missions.dueCount(), LT.k4s.missions.today().list[0]];
       }, mode);
       await pg.evaluate((g) => { LT.k4.en.voice = 'hear'; LT.speech._enTest = true; LT.ui.gateReset(); LT.app.screen = null; LT.test.start(g); }, GAME);
       await pg.waitForSelector('.k4-skill');
       await pg.click('.k4-skill[data-skill="endialog"]');
       await pg.waitForSelector('.en-q');
       const rr = await pg.evaluate(() => ({ review: !!document.querySelector('.k4-chip-review'), v: window.__stale }));
-      add(mode === 'aktuell' ? 'Gemerkte Fehlaufgabe mit aktuellem Datenstand (p.dv = E.dataVersion) wird wiederholt' : `Gemerkte Fehlaufgabe aus einem älteren Datenstand (p.dv ${mode === 'alt' ? 'anders' : 'fehlt'}) wird nicht wiederholt, es kommt eine neue Aufgabe`,
-        mode === 'aktuell' ? rr.review && rr.v.dv === rr.v.cur : !rr.review && rr.v.dv === rr.v.cur, JSON.stringify(rr));
+      const nach = await pg.evaluate(async () => {
+        const M = LT.k4s.missions;
+        for (let i = 0; i < 100 && !(LT.k4.skills().endialog.n > 4); i++) { if (!i && LT.test.solver) LT.test.solver(); const b = document.querySelector('.k4-next'); if (b) b.click(); await new Promise((r) => setTimeout(r, 100)); }
+        return { vor: [window.__ms[0], window.__ms[1].defs[0].t, window.__ms[1].done], n: LT.k4.skills().endialog.n, due: M.dueCount(), rep: LT.k4.skills().endialog.rep || null, done: M.today().list[0].done };
+      });
+      add(`Gemerkte Fehlaufgabe (Datenstand ${mode}): nach der ersten Aufgabe ist nichts mehr fällig und die Mission „Auffrischer“ erfüllt`,
+        nach.vor.join() === '1,rev,false' && nach.n === 5 && nach.due === 0 && !nach.rep && nach.done, JSON.stringify(nach));
+      add(wieder ? `Gemerkte Fehlaufgabe mit gültigem Datenstand (${mode}) wird wiederholt` : `Gemerkte Fehlaufgabe aus einem älteren Datenstand (p.dv ${mode === 'alt' ? 'anders' : 'fehlt'}) wird nicht wiederholt, es kommt eine neue Aufgabe`,
+        wieder ? rr.review && rr.v.dv === rr.v.cur : !rr.review && rr.v.dv === rr.v.cur, JSON.stringify(rr));
       await pg.context().close();
     }
     {
       const K = lintE.load();
+      K.en.voice = 'hear';
+      // je Aufgabenart eine gespeicherte Aufgabe des vorigen Standes (Rätseltexte gab es dort noch nicht): baut sich unverändert auf und ist lösbar
+      const alte = require('../lib/en-altstaende.json'), bad = [];
+      alte.forEach(([id, k, p, q, a]) => { let t = null; try { t = K.en.build(id, k, p); } catch (e) { /* unten gemeldet */ } if (!t || !K.en.repeatable(p.dv) || t.q !== q || JSON.stringify(t.a) !== JSON.stringify(a) || !K.en.check(t, a) || K.en.lint(t).concat(K.en.verify(t)).length) bad.push(id + ':' + k); });
+      add('Gespeicherte Fehlaufgaben des vorigen Datenstandes: alle Arten lassen sich weiter aufbauen und lösen', alte.map(([id, k]) => id + ':' + k).sort().join() === EXPECT_KINDS.filter((k) => k !== 'enlesen:raet').sort().join() && !bad.length && !K.en.repeatable('veraltet') && !K.en.repeatable(undefined), JSON.stringify([alte.length, bad]));
       const v0 = K.en.versionOf(K.ed);
       K.ed.V[0].de = K.ed.V[0].de + 'x';
       add('Datenstand: ändert sich ein Wort in en-daten.js, ändert sich auch E.versionOf (sonst würde die Fehlaufgabe nicht ersetzt)', K.en.versionOf(K.ed) !== v0 && /^[0-9a-z]+$/.test(v0), v0);
@@ -817,7 +893,7 @@ module.exports = (part) => async function english(env) {
         });
         E.voice = null;
         const top = (sk, k) => (kinds.find((x) => x[0] === sk && x[1] === k) || [0, 0, 8])[2];
-        keep.push(['enhoer', 'hsent', top('enhoer', 'hsent'), 'read'], ['enhoer', 'dikt', top('enhoer', 'dikt'), 'read'], ['enlesen', 'mc', top('enlesen', 'mc'), 'hear'], ['enlesen', 'rid', top('enlesen', 'rid'), 'hear'], ['ensatz', 'ordnen', top('ensatz', 'ordnen'), 'hear'], ['enwort', 'letters', top('enwort', 'letters'), 'hear'], ['enzahl', 'uhr2', top('enzahl', 'uhr2'), 'hear']);
+        keep.push(['enhoer', 'hsent', top('enhoer', 'hsent'), 'read'], ['enhoer', 'dikt', top('enhoer', 'dikt'), 'read'], ['enlesen', 'mc', top('enlesen', 'mc'), 'hear'], ['enlesen', 'rid', top('enlesen', 'rid'), 'hear'], ['enlesen', 'raet', top('enlesen', 'raet'), 'hear'], ['endialog', 'sit', top('endialog', 'sit'), 'hear'], ['ensatz', 'ordnen', top('ensatz', 'ordnen'), 'hear'], ['enwort', 'letters', top('enwort', 'letters'), 'hear'], ['enzahl', 'uhr2', top('enzahl', 'uhr2'), 'hear']);
         return keep;
       }, KINDS);
       const bad = [];

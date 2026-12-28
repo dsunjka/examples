@@ -17,6 +17,7 @@ const fs = require('fs');
 const path = require('path');
 const { res, kid, open } = require('./profiles-lib');
 const props = require('../lib/lese-props');
+const altstaende = require('../lib/deutsch4-altstaende');
 const checker = require('../lib/lese-regeln');
 const lintLese = require('../lint-lese');
 
@@ -105,7 +106,7 @@ module.exports = (part) => async function lese(env) {
     const sorts = {};
     texts.forEach((t) => { sorts[t.sorte] = (sorts[t.sorte] || 0) + 1; });
     const short = texts.filter((t) => t.q.length < 2).map((t) => t.id);
-    add(`Texte (${texts.length}: ${JSON.stringify(sorts)}; ${nq} Fragen von Hand): Schema, Länge, Lesezeit unter 2,5 min, Belegstellen, Schlüsselwörter der richtigen Antwort in der Belegstelle, falsche Antworten durch den Text ausgeschlossen, Reime, Rechtschreibung gegen die eigene Wortliste, Faktenblatt im README`,
+    add(`Texte (${texts.length}: ${JSON.stringify(sorts)}; ${nq} Fragen von Hand): Schema, Länge, Lesezeit unter 2,5 min (lange Texte unter 4,5 min), Aussagen richtig/falsch/steht nicht im Text, Belegstellen, Schlüsselwörter der richtigen Antwort in der Belegstelle, falsche Antworten durch den Text ausgeschlossen, Reime, Rechtschreibung gegen die eigene Wortliste, Faktenblatt im README`,
       bad.length === 0 && texts.length >= 48 && short.length === 0 && Object.keys(sorts).length === 6 && G.ids.length === 7, bad.slice(0, 5).join(' | ') + short.join());
   });
 
@@ -146,6 +147,8 @@ module.exports = (part) => async function lese(env) {
     void G;
     add('Die Texte im Browser sind dieselben wie die geprüften (kein Laufzeit-Unterschied)', (() => { const b = JSON.parse(R.ld); return Object.keys(LD).length > 0 && Object.keys(LD).every((k) => JSON.stringify(b[k]) === JSON.stringify(LD[k])); })(), ''); // nur die Daten des Labors: die Lese-Expedition hängt eigene Listen an
 
+    const alte = await altstaende.check(page, 'lese');
+    add(`Gespeicherte Fehlaufgaben früherer Fassungen (${alte.n}) lassen sich weiter aufbauen und haben dieselbe Antwort`, alte.n >= 400 && alte.bad.length === 0, alte.bad.slice(0, 3).join(' | '));
     // Aufgaben im Browser erzeugen, unabhängig in Node prüfen
     const raw = await page.evaluate(`(${props.collect})(LT.k4.lese, 6)`);
     const P = props.analyse(raw, LD);
@@ -153,7 +156,7 @@ module.exports = (part) => async function lese(env) {
     add(`Eigenschaftstests: je Fertigkeit ≥ 100 Aufgaben (${JSON.stringify(P.total)}), Lint, Wiederaufbau aus p, jede falsche Antwort wird abgelehnt, UNABHÄNGIGER Prüfer (eigene Zerlegung, Schlüsselwort-Proben, Textsorten-Merkmale, Reime, Wortliste): richtige Antwort durch die Belegstelle gedeckt, falsche nach dem Text nicht möglich, Verteilung der Antworten, Lesezeit`,
       lowN.length === 0 && P.bad.length === 0, JSON.stringify(lowN) + P.bad.slice(0, 4).join(' | '));
     const bm = P.mono.filter((m) => m.rho < 0.75 || m.drop > 1);
-    add('Lesbarkeit steigt je Fertigkeit mit der Stufe (Spearman ≥ 0,75, kein Rückgang > 1): ' + P.mono.map((m) => `${m.id} ${m.rho}`).join(', '), bm.length === 0 && P.mono.length === 7, JSON.stringify(bm));
+    add('Lesbarkeit und Denkleistung steigen je Fertigkeit mit der Stufe (Spearman ≥ 0,75, kein Rückgang > 1; Textsorten bis Stufe 5, bei den Wörtern zählt das Wort): ' + P.mono.map((m) => `${m.id} ${m.rho}`).join(', '), bm.length === 0 && P.mono.length === 6, JSON.stringify(bm));
 
     // Gegenprobe: der Prüfer findet eingebaute Fehler
     const clone = (x) => JSON.parse(JSON.stringify(x));
@@ -177,6 +180,12 @@ module.exports = (part) => async function lese(env) {
     tryMut('Text zu lang zum Lesen (über 2,5 Minuten)', (L) => { const t = L.TEXTS.find((x) => x.id === 'sach-eisvogel'); const s = t.abs[0].join(' '); for (let i = 0; i < 30; i++) t.abs[0].push(s); });
     tryMut('zwei richtige Antworten', (L) => { const q = firstPick(L, 'sach-eisvogel'); q.o[1] = '+' + q.o[1].slice(1); });
     tryMut('Erzählung mit Sachtext-Kennung als Textsorte (Merkmale passen nicht)', (L) => { const t = L.TEXTS.find((x) => x.id === 'erz-kater'); t.sorte = 'sach'; });
+    const aus = (L, art) => L.TEXTS.find((x) => x.id === 'sach-limes').aus.find((a) => a[0] === art);
+    tryMut('Aussage „steht nicht im Text“, die doch im Text steht', (L) => { const a = aus(L, 'n'); a[1] = 'Die Soldaten gaben Zeichen mit Rauch.'; a[3] = '!rauch'; });
+    tryMut('falsche Aussage, die nach dem Text stimmen kann', (L) => { const a = aus(L, 'f'); a[3] = 'rauch'; });
+    tryMut('richtige Aussage ohne Beleg an der genannten Stelle', (L) => { aus(L, 'r')[3] = 'zzzquark'; });
+    tryMut('langer Text ohne Aussagen', (L) => { delete L.TEXTS.find((x) => x.id === 'sach-limes').aus; });
+    tryMut('langer Text mit weniger als 250 Wörtern', (L) => { const t = L.TEXTS.find((x) => x.id === 'sach-limes'); t.abs = t.abs.map((a, i) => (i ? a : a.slice(0, 1))); });
     tryMut('Gedicht ohne Reim', (L) => { const t = L.TEXTS.find((x) => x.sorte === 'gedicht'); if (t.reim) t.reim = [[1, 3]]; else throw new Error('kein Reim im Datensatz'); });
     const miss = Object.entries(mut).filter(([, v]) => v !== true);
     add(`Der unabhängige Prüfer hat Zähne: ${Object.keys(mut).length} eingebaute Fehler in den Daten (Schlüsselwort, Belegstelle, mögliche Falschantwort, Schreibfehler, verbotene Schreibweise, eine Frage, Lesezeit, zwei richtige, falsche Textsorte, Reim) werden alle gefunden`,
@@ -193,6 +202,23 @@ module.exports = (part) => async function lese(env) {
     void rev;
     add('Gegenproben an fertigen Aufgaben: „richtige Antwort immer die längste“ wird als Muster erkannt, eine vertauschte Antwort wird abgelehnt, umgekehrte Stufen (schwer = leicht) verletzen die Lesbarkeitsregel',
       balBad.length > 0 && swapped.length > 100 && swBad === 0 && revOwn.mono.every((m) => m.rho < 0.75), JSON.stringify([balBad.slice(0, 2), swapped.length, swBad, revOwn.mono.map((m) => m.rho)]));
+
+    // Was die Frage verlangt, begrenzt die Stufe: verschobene Stufen werden gemeldet
+    const verschoben = (pred, lv) => props.analyse(Object.assign({}, raw, { tasks: raw.tasks.map((t) => (pred(t) ? Object.assign(clone(t), { lv }) : t)) }), LD).bad.filter((b) => /erwartet (höchstens|mindestens)/.test(b)).length;
+    const st = [verschoben((t) => t.k === 'sn', 8), verschoben((t) => t.k === 'info' && t.ev.length === 1, 7), verschoben((t) => t.k === 'aussage', 3), verschoben((t) => t.p.t === 'erz-drache', 6), verschoben((t) => t.w === 'Konservendosen', 6), verschoben((t) => t.w === 'Bedacht', 2)];
+    const themen = LD.TEXTS.filter((t) => t.zw && t.zw.length < 3 && !LD.THEMA[t.id]).map((t) => t.id);
+    add('Stufengrenzen: Textsorten und einfache Informationsfragen über Stufe 5, Aussagen unter 6, Drachengeschichte über 4, leichte Wörter oben und schwere unten werden alle gemeldet', st.every((n) => n > 0) && themen.length === 0, JSON.stringify([st, themen]));
+    const mix = await page.evaluate(() => {
+      const K = LT.k4, G = K.lese, pick = K.pick, level = K.level, due = K.due, lists = new Set(), o = {};
+      K.pick = function (keys, opt) { lists.add(JSON.stringify(keys)); return pick.call(K, keys, opt); };
+      K.due = () => null;
+      const share = (lv) => { K.level = () => lv; let n = 0, last = null; for (let i = 0; i < 2100; i++) { last = G.gemischt(last); if (last === 'lssorte') n++; } return n / 2100; };
+      o.lo = share(5); o.hi = share(7); o.lists = [...lists]; o.all = JSON.stringify(G.ids); o.ring = G.ring('lssorte', 8).length;
+      K.pick = pick; K.level = level; K.due = due;
+      return o;
+    });
+    add(`„Gemischt“: Textsorten ab Stufe 6 seltener (${(mix.lo * 100).toFixed(0)} % → ${(mix.hi * 100).toFixed(0)} %), immer aus der ganzen Liste gezogen; einzeln gewählt bleiben sie auf Stufe 8 spielbar (${mix.ring} Fragen)`,
+      mix.hi < 0.6 * mix.lo && mix.lists.length === 1 && mix.lists[0] === mix.all && mix.ring > 20, JSON.stringify(mix));
 
     // Tipps verraten die Lösung nicht; keine Umschreibungen im Text
     const reveal = [], spell = [];
@@ -346,7 +372,7 @@ module.exports = (part) => async function lese(env) {
     }
     return t.ui;
   }, right);
-  const KINDS = [['lsinfo', 'info', 'pick'], ['lsbeleg', 'beleg', 'satz'], ['lsbeleg', 'bel', 'satz'], ['lsschluss', 'schluss', 'pick'], ['lswort', 'wort', 'pick'], ['lsfolge', 'folge', 'order'],
+  const KINDS = [['lsinfo', 'info', 'pick'], ['lsinfo', 'aussage', 'pick'], ['lsbeleg', 'beleg', 'satz'], ['lsbeleg', 'bel', 'satz'], ['lsschluss', 'schluss', 'pick'], ['lswort', 'wort', 'pick'], ['lsfolge', 'folge', 'order'],
     ['lstitel', 'titel', 'pick'], ['lstitel', 'haupt', 'pick'], ['lstitel', 'zw', 'pick'], ['lssorte', 'sn', 'pick'], ['lssorte', 'sm', 'pick']];
   if (only('spielen')) await guard('Spielen', async () => {
     const bad = [];
@@ -390,7 +416,7 @@ module.exports = (part) => async function lese(env) {
           await page.waitForSelector('.k4-fb.is-miss', { timeout: 6000 });
           const miss = await page.evaluate(() => ({ fb: document.querySelector('.k4-fb').textContent, next: !!document.querySelector('.k4-next'), ev: document.querySelectorAll('.ls-u.is-ev').length, ord: document.querySelectorAll('.ls-ord').length,
             right: !!document.querySelector('.ls-opt.is-right, .ls-u.is-ev, .ls-slot .ls-step, .ls-p.is-hint') }));
-          const wantEv = ['info', 'beleg', 'bel', 'schluss', 'wort', 'folge'].includes(t2.k) ? t2.ev.length : 0;
+          const wantEv = ['info', 'aussage', 'beleg', 'bel', 'schluss', 'wort', 'folge'].includes(t2.k) ? t2.ev.length : 0;
           if (!/Die Lösung/.test(miss.fb) || !miss.next || !miss.right) bad.push(nm + ' Lösung/Weiter fehlt: ' + JSON.stringify(miss).slice(0, 120));
           if (miss.ev !== wantEv) bad.push(nm + ' Belegsätze ' + miss.ev + ' statt ' + wantEv);
           if (t2.k === 'folge' && miss.ord !== t2.ev.length) bad.push(nm + ' Nummern an den Belegsätzen ' + miss.ord);

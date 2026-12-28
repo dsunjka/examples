@@ -9,10 +9,10 @@
      ensatz    Sätze            (Lücke: am/is/are, have got/has got, -s, don’t/doesn’t, can, a/an, Mehrzahl, some/any, many/much, his/her, in/on/at, -ing; Wörter ordnen; richtigen Satz wählen)
      endialog  Dialoge          (passende Antwort, passende Äußerung zur Situation)
      enzahl    Zahlen, Zeit     (Zahlwörter, Rechnen, Uhrzeit britisch, Datum und Ordnungszahlen, Tage und Monate)
-     enlesen   Lesen            (kurze Texte: Fragen, richtig/falsch, Rätsel)
+     enlesen   Lesen            (Texte: Fragen, auch über zwei Textstellen, richtig/falsch; Rätsel über Tiere, Berufe, Orte und Dinge)
    Eine Aufgabe: { skill, lv, k, p (nur Zahlen/Texte/Listen: enthält alles, damit „morgen wieder“ dieselbe Aufgabe ergibt), ui ('pick' | 'build'), q, fig (Bildbereich:
      { emoji } | { text } | { audio, read } | { clock } | { gap } | { bubble }), opts, optKind ('text' | 'emoji' | 'clock'), a (Text; bei 'build' Liste), tip („So geht’s“,
-     verrät die Lösung nicht), rule (Regel nach dem Lösen), full (Lösungssatz), speak (englischer Text zum Anhören), m (Schwierigkeitsmaß) }.
+     verrät die Lösung nicht), rule (Regel nach dem Lösen), full (Lösungssatz), after (Bild erst nach dem Lösen), speak (englischer Text zum Anhören), m (Schwierigkeitsmaß) }.
    Die unabhängige Prüfung (eigene Regeln, eigenes Wörterbuch der Satzteile) steht in tests/lib/en-regeln.js.
    ========================================================================== */
 (function () {
@@ -92,7 +92,7 @@
   /** Gemeinsame Felder; alles Anzeigerelevante steht in p, damit „morgen wieder“ dieselbe Aufgabe ergibt */
   function fin(skill, lv, p) {
     const q = JSON.parse(JSON.stringify(p));
-    const t = { skill, lv, k: q.k, p, ui: q.ui || 'pick', q: q.q, fig: q.fig || null, opts: q.o, optKind: q.ok || 'text', a: q.a, tip: q.tip, rule: q.rule, full: q.full, speak: q.say || '', m: { d: q.d } };
+    const t = { skill, lv, k: q.k, p, ui: q.ui || 'pick', q: q.q, fig: q.fig || null, opts: q.o, optKind: q.ok || 'text', a: q.a, tip: q.tip, rule: q.rule, full: q.full, after: q.after || '', speak: q.say || '', m: { d: q.d } };
     if (q.rd && E.mode() === 'read') { // gleiche Aufgabe zum Lesen statt Hören
       const r = q.rd;
       t.q = r.q; t.fig = r.fig || null; t.opts = r.o || t.opts; t.optKind = r.ok || t.optKind; t.a = r.a !== undefined ? r.a : t.a; t.ui = r.ui || t.ui; t.tip = r.tip || t.tip;
@@ -102,14 +102,17 @@
   }
   /** Stand der Daten und Erzeuger: steht in jeder gespeicherten Aufgabe (p.dv). Eine Fehlaufgabe von gestern wird nur wiederholt, wenn der Stand noch derselbe ist;
       sonst käme ein inzwischen korrigierter Text noch einmal. GEN_REV bei jeder inhaltlichen Änderung der Erzeuger erhöhen. */
-  const GEN_REV = 'r2';
+  const GEN_REV = 'r4';
   E.versionOf = (ed) => {
-    const src = JSON.stringify([GEN_REV, ['V', 'SENT', 'ORD', 'QA', 'QA_CONFLICT', 'SIT', 'ACT_CLUSTER', 'TEXTS', 'RID', 'LEX', 'SYN', 'HOM', 'MISS', 'PLW', 'ODD_OVERLAP', 'TOPICS', 'NAMES'].map((k) => (ed || ED)[k] || null)]);
+    const src = JSON.stringify([GEN_REV, ['V', 'SENT', 'ORD', 'QA', 'QA_CONFLICT', 'SIT', 'ACT_CLUSTER', 'TEXTS', 'RID', 'RAET', 'LEX', 'SYN', 'HOM', 'MISS', 'PLW', 'ODD_OVERLAP', 'TOPICS', 'NAMES'].map((k) => (ed || ED)[k] || null)]);
     let h = 5381;
     for (let i = 0; i < src.length; i++) h = ((h * 33) ^ src.charCodeAt(i)) >>> 0;
     return h.toString(36);
   };
   E.dataVersion = E.versionOf();
+  /** Frühere Stände, deren gemerkte Aufgaben weiter stimmen (alles Nötige steht in p; geprüft in tests/suites/english.js). Bei einer echten Korrektur nicht ergänzen. */
+  const STILL_GOOD = ['6o8o0r'];
+  E.repeatable = (dv) => dv === E.dataVersion || STILL_GOOD.indexOf(dv) >= 0;
   const mk = (skill, lv, p) => { p.lv = lv; p.dv = E.dataVersion; return fin(skill, lv, p); };
   const TOPIC = (w) => ED.TOPICS[w.topic];
   const q = (s) => `„${s}“`;
@@ -119,23 +122,26 @@
   const tipTopic = (w) => `Das Wort gehört zum Thema „${TOPIC(w)}“. Sprich die Wörter leise vor und streiche aus, was du sicher nicht meinst.`;
 
   /* ======================= enwort ======================= */
+  /* wl: höchstens so schwere Wörter (wd); easy: Anteil der Aufgaben mit einem Wort der Wortstufe 1 (Anfangsunterricht), ohne Angabe beliebig; len: so viele Buchstaben mindestens
+     beim Schreiben (spell, letters), denn „dog“ und „egg“ ordnet ein Zehnjähriger auf einen Blick */
   const WORT = [null,
     { kinds: [['bild', 1]], wl: 1.5, n: 3 },
     { kinds: [['bild', 1], ['en2de', 1]], wl: 1.5, n: 3 },
     { kinds: [['en2de', 1], ['de2en', 1]], wl: 2, n: 3 },
-    { kinds: [['de2en', 1], ['odd', 1], ['bild', 1]], wl: 2, n: 4 },
+    { kinds: [['de2en', 1], ['odd', 1]], wl: 2, n: 4 },
     { kinds: [['spell', 2], ['de2en', 1]], wl: 2, n: 4 },
     { kinds: [['spell', 1], ['letters', 2]], wl: 2.5, n: 4 },
-    { kinds: [['letters', 2], ['odd', 1], ['spell', 1]], wl: 3, n: 4 },
-    { kinds: [['letters', 2], ['spell', 1], ['de2en', 1]], wl: 4, n: 4 },
+    { kinds: [['letters', 2], ['odd', 1], ['spell', 1]], wl: 3, n: 4, easy: 0.12, len: 5 },
+    { kinds: [['letters', 2], ['spell', 1], ['de2en', 1]], wl: 4, n: 4, easy: 0.1, len: 5 },
   ];
   const KB = { bild: 0, en2de: 0.4, odd: 1.3, de2en: 1.0, spell: 1.8, letters: 2.4 };
   const pickKind = (c) => { const bag = []; c.kinds.forEach(([k, w]) => { for (let i = 0; i < w; i++) bag.push(k); }); return pick(bag); };
-  const lexIn = (c, f) => V.filter((w) => wd(w) <= c.wl && (!f || f(w)));
+  const lexIn = (c, f) => V.filter((w) => wd(w) <= c.wl && (!c.only || c.only(w)) && (!f || f(w)));
 
   function genWort(lv) {
-    const c = WORT[lv];
+    const base = WORT[lv];
     for (let tries = 0; tries < 200; tries++) {
+      const c = base.easy === undefined ? base : Object.assign({}, base, chance(base.easy) ? { only: (w) => w.lv === 1 } : { only: (w) => w.lv > 1 });
       const k = pickKind(c);
       const p = wortOf(k, lv, c);
       if (p) return mk('enwort', lv, p);
@@ -156,7 +162,7 @@
       const o = others(w, nOpt - 1, near(w));
       if (!o) return null;
       const opts = shuffle([w].concat(o)).map(deOf);
-      return { k, w: w.en, ui: 'pick', q: `Was bedeutet ${q(w.en)}?`, fig: w.pic && lv < 4 ? { emoji: w.pic } : null, o: opts, a: w.de, say: w.en, tip: tipTopic(w), rule: ruleWord(w), full: `${w.en} = ${w.de}`, d: KB.en2de + 0.5 * wd(w) + 0.4 * (nOpt - 3) };
+      return { k, w: w.en, ui: 'pick', q: `Was bedeutet ${q(w.en)}?`, fig: null, after: w.pic, o: opts, a: w.de, say: w.en, tip: tipTopic(w), rule: ruleWord(w), full: `${w.en} = ${w.de}`, d: KB.en2de + 0.5 * wd(w) + 0.4 * (nOpt - 3) };
     }
     if (k === 'de2en') {
       const w = pick(lexIn(c, (x) => x.rev !== 0));
@@ -183,7 +189,7 @@
         rule: `${grp.map((x) => x.en).join(', ')} gehören zum Thema „${ED.TOPICS[tA]}“. ${q(odd.en)} (${odd.de}) gehört zu „${ED.TOPICS[tB]}“.`, full: odd.en, d: KB.odd + 0.5 * dAvg + 0.4 * (nOpt - 3) };
     }
     if (k === 'spell') {
-      const w = pick(lexIn(c, (x) => isWordLike(x) && hasMiss(x) && (x.rev !== 0 || x.pic) && x.en.length >= 3));
+      const w = pick(lexIn(c, (x) => isWordLike(x) && hasMiss(x) && (x.rev !== 0 || x.pic) && x.en.length >= (c.len || 3)));
       const miss = shuffle(ED.MISS[w.en]).slice(0, nOpt - 1);
       if (miss.length < nOpt - 1) return null;
       const opts = shuffle([w.en].concat(miss));
@@ -193,7 +199,7 @@
         rule: `Richtig geschrieben: ${q(w.en)} (${w.de}). Mit dem Finger in die Luft schreiben hilft beim Merken.`, full: w.en, d: KB.spell + 0.5 * wd(w) + 0.4 * (nOpt - 3) };
     }
     if (k === 'letters') {
-      const w = pick(lexIn(c, (x) => /^[a-z]{4,8}$/.test(x.en) && (x.rev !== 0 || x.pic) && !anagramClash(x.en)));
+      const w = pick(lexIn(c, (x) => /^[a-z]{4,8}$/.test(x.en) && x.en.length >= (c.len || 4) && (x.rev !== 0 || x.pic) && !anagramClash(x.en)));
       const letters = w.en.split('');
       let bank = shuffle(letters);
       for (let i = 0; i < 20 && bank.join('') === w.en; i++) bank = shuffle(letters);
@@ -278,9 +284,9 @@
   const ZAHL = [null,
     [['z2w', { max: 10 }], ['w2z', { max: 10 }]],
     [['z2w', { max: 20 }], ['w2z', { max: 20 }]],
-    [['w2z', { max: 20 }], ['z2w', { max: 20 }], ['folge', { set: 'day', modes: ['after'] }]],
-    [['z2w', { max: 100 }], ['w2z', { max: 100 }], ['rechnen', { max: 20, ops: ['plus'] }], ['uhr', { mset: SET_HALF }]],
-    [['rechnen', { max: 20, ops: ['plus', 'minus'] }], ['uhr', { mset: SET_Q }], ['folge', { set: 'day', modes: ['after', 'before', 'between'] }], ['w2z', { max: 100 }]],
+    [['w2z', { min: 11, max: 20 }], ['z2w', { min: 11, max: 20 }], ['folge', { set: 'day', modes: ['after'] }]],
+    [['z2w', { min: 11, max: 100 }], ['w2z', { min: 11, max: 100 }], ['rechnen', { max: 20, ops: ['plus'] }], ['uhr', { mset: SET_HALF }]],
+    [['rechnen', { max: 20, ops: ['plus', 'minus'] }], ['uhr', { mset: SET_Q }], ['folge', { set: 'day', modes: ['after', 'before', 'between'] }], ['w2z', { min: 21, max: 100 }]],
     [['ordnung', { max: 12 }], ['uhr2', { mset: SET_Q }], ['folge', { set: 'month', modes: ['after', 'before'] }], ['rechnen', { max: 100, ops: ['plus', 'minus'], tens: 1 }]],
     [['ordnung', { max: 31 }], ['uhr', { mset: SET_5 }], ['datum', { dir: 'd2w' }], ['folge', { set: 'month', modes: ['after', 'before', 'between'] }]],
     [['ordnung', { max: 31 }], ['datum', { dir: 'both' }], ['uhr2', { mset: SET_5 }], ['rechnen', { max: 100, ops: ['plus', 'minus', 'times'], tens: 1 }], ['folge', { set: 'month', modes: ['between'] }]],
@@ -303,7 +309,7 @@
     const n = nOptsZ(lv);
     if (k === 'z2w' || k === 'w2z') {
       const max = par.max;
-      const x = k === 'z2w' && max <= 10 ? rint(1, max) : rint(max <= 20 ? 1 : 11, max);
+      const x = rint(par.min || 1, max);
       const ds = numDistract(x, max, n - 1);
       if (!ds) return null;
       const nums = shuffle([x].concat(ds));
@@ -386,12 +392,12 @@
   const HOER = [null,
     [['hword', { pic: 1, n: 3, wl: 1.5 }]],
     [['hword', { pic: 1, n: 4, wl: 1.5 }], ['hnum', { max: 10, n: 3 }]],
-    [['hword', { pic: 0, n: 3, wl: 2 }], ['hnum', { max: 20, n: 3 }]],
-    [['hsent', { sl: 1, n: 3 }], ['hword', { pic: 0, n: 4, wl: 2 }], ['hnum', { max: 20, n: 4 }]],
-    [['htime', { mset: SET_HALF, n: 3 }], ['hsent', { sl: 2, n: 3 }], ['hnum', { max: 100, n: 4 }]],
-    [['dikt', { sl: 1, maxw: 5 }], ['hsent', { sl: 2, n: 4 }], ['htime', { mset: SET_Q, n: 4 }]],
-    [['dikt', { sl: 2, maxw: 7 }], ['hsent', { sl: 3, n: 4 }], ['htime', { mset: SET_5, n: 4 }], ['hnum', { max: 100, n: 4 }]],
-    [['dikt', { sl: 4, maxw: 12 }], ['hsent', { sl: 4, n: 4 }], ['htime', { mset: SET_5, n: 4 }]],
+    [['hword', { pic: 0, n: 3, wl: 2 }], ['hnum', { min: 11, max: 20, n: 3 }]],
+    [['hsent', { sl: 1, n: 3 }], ['hsent', { sl: 1, n: 4 }], ['hsent', { sl: 2, n: 3 }], ['hword', { pic: 0, n: 4, wl: 2 }], ['hnum', { min: 11, max: 20, n: 4 }]],
+    [['htime', { mset: SET_HALF, n: 3 }], ['hsent', { sl: 2, n: 3 }], ['hnum', { min: 21, max: 100, n: 4 }]],
+    [['dikt', { sl: 2, minw: 5, maxw: 6 }], ['hsent', { sl: 2, n: 4 }], ['htime', { mset: SET_Q, n: 4 }]],
+    [['dikt', { sl: 3, minw: 6, maxw: 8 }], ['hsent', { sl: 3, n: 4 }], ['htime', { mset: SET_5, n: 4 }], ['hnum', { min: 21, max: 100, n: 4 }]],
+    [['dikt', { sl: 4, minw: 7, maxw: 12 }], ['hsent', { sl: 4, n: 4 }], ['htime', { mset: SET_5, n: 4 }]],
   ];
   const HB = { hword: 0, hnum: 0.6, hsent: 1.5, htime: 1.7, dikt: 2.4 };
   const WAIT_TIP = 'Hör noch einmal zu, diesmal langsam. Achte auf den Anfang und das Ende.';
@@ -414,7 +420,7 @@
         rd: { q: `Was bedeutet ${q(w.en)}?`, fig: { text: w.en }, o: grp.map(deOf), a: w.de } };
     }
     if (k === 'hnum') {
-      const x = rint(1, par.max);
+      const x = rint(par.min || 1, par.max);
       const ds = numDistract(x, par.max, par.n - 1);
       if (!ds) return null;
       return { k, ui: 'pick', q: 'Höre die Zahl. Welche Zahl hast du gehört?', fig: { audio: numWords(x) }, o: shuffle([x].concat(ds)).map(String), a: String(x), say: numWords(x), tip: WAIT_TIP + ' „-teen“ (13 bis 19) und „-ty“ (30, 40 …) klingen verschieden: bei „-teen“ ist die Endung betont.', rule: `Du hast ${q(numWords(x))} gehört: ${x}.`, full: String(x), d: HB.hnum + (par.max <= 10 ? 0 : par.max <= 20 ? 0.6 : 1.4) + 0.3 * (par.n - 3),
@@ -429,7 +435,7 @@
         rd: { q: 'Lies die Uhrzeit. Welche Uhr passt?', fig: { text: timeWords(t0[0], t0[1]) } } };
     }
     if (k === 'hsent' || k === 'dikt') {
-      const pool = ED.SENT.filter((s) => (k === 'hsent' ? s[2] === par.sl : s[2] <= par.sl && s[2] >= Math.max(1, par.sl - 1) && tokens(s[0]).length <= par.maxw && tokens(s[0]).length >= 3));
+      const pool = ED.SENT.filter((s) => (k === 'hsent' ? s[2] === par.sl : s[2] <= par.sl && s[2] >= Math.max(1, par.sl - 1) && tokens(s[0]).length <= par.maxw && tokens(s[0]).length >= par.minw));
       if (!pool.length) return null;
       const s = pick(pool);
       if (k === 'hsent') {
@@ -493,9 +499,16 @@
     return Object.assign({ k, ui: 'pick', q: 'Welches Wort passt in die Lücke?', fig: { gap: t }, t, o: shuffle(opts), a, tip, rule, full: t.replace('__', a), d }, extra || {});
   }
   const phrasePerson = (S) => (S.h ? 'p' : 'a');
+  /** my, your, his … passend zum Subjekt; '' bei „the teacher“ und „my friend“: his oder her wäre beides möglich */
+  const POSS = { '1s': 'my', '2': 'your' };
+  const possOf = (S) => (S.pron && S.t === 'we' ? 'our' : S.per === 'pl' ? 'their' : POSS[S.per] || { m: 'his', f: 'her', n: 'its' }[S.g] || '');
+  /** Verb mit Ergänzung zum Subjekt. can: ohne „live“ und ohne Zustandsverben („I can like pizza“ sagt niemand); noStative: keine -ing-Form von like */
   function verbFor(S, can, noStative) {
-    const pool = L.verbs.filter((v) => (S.h || v[4] === 'a') && (!can || v[0] !== 'live') && !(noStative && L.stative.includes(v[0])));
-    return pick(pool);
+    const ps = possOf(S);
+    const pool = L.verbs.filter((v) => (S.h || v[4] === 'a') && (!can || v[0] !== 'live') && !((can || noStative) && L.stative.includes(v[0]))
+      && !(/\{poss\}/.test(v[3]) && (!ps || (S.adult && v[0] === 'help'))));
+    const v = pick(pool);
+    return v.map((x) => x.replace('{poss}', ps));
   }
   const verbPhrase = (v, form) => (v[3] ? `${form} ${v[3]}` : form);
 
@@ -512,7 +525,7 @@
     },
     hg(sl, n) {
       const S = subject(sl, { noAnimal: true });
-      const noun = pick(L.nounsSg.filter((x) => !['ice cream'].includes(x)));
+      const noun = pick(L.nounsSg.filter((x) => x !== 'ice cream' && !L.notMine.includes(x)));
       const hasForm = is3(S) ? 'has' : 'have';
       const t = `${S.first} __ got ${article(noun)} ${noun}.`;
       return gapP('hg', t, ['have', 'has', 'is'].slice(0, n), hasForm, '„have got“ (haben): Zu I, you, we, they und mehreren Personen passt „have“. Zu he, she, it und einer Person oder einem Tier passt „has“.', `${S.first} ${hasForm} got …: Zu ${S.t} passt ${q(hasForm)}.`, 0.7 + SUBJ_D(S) + 0.1 * (n - 2));
@@ -547,20 +560,16 @@
       return gapP('quest', t, [good].concat(wr.slice(0, n - 1)), good, 'Fragen im Präsens beginnen mit „Do“ (I, you, we, they, mehrere) oder „Does“ (he, she, it, eine Person). Das Verb bleibt in der Grundform.', `Zu ${S.t} passt ${q(good)}: ${good} ${S.t} ${v[0]} …?`, 1.6 + SUBJ_D(S) + 0.15 * (n - 2));
     },
     there(sl, n) {
-      const places = ['on the table', 'in the garden', 'in the park', 'in my bag', 'under the tree', 'in the kitchen', 'on the sofa'];
-      const kind = pick(['sg', 'pl', 'mass']);
-      const pl = pick(places);
-      const wide = pl === 'in the garden' || pl === 'in the park'; // nur dort passen große Dinge
-      const fits = (w) => !L.abstract.includes(w) && (wide || !L.big.includes(w)) && !(pl === 'in the park' && w === 'park');
-      let np, good;
-      if (kind === 'sg') { const x = pick(L.nounsSg.filter((y) => fits(y))); np = `${article(x)} ${x}`; good = 'is'; }
-      else if (kind === 'mass') { np = `some ${pick(L.mass)}`; good = 'is'; }
-      else { const pr = pick(L.plurals.filter((x) => x[0] !== x[1] && !/sheep|fish|man|woman|child|foot|tooth|mouse/.test(x[0]) && fits(x[0]) && fits(x[1]))); np = `${pick(['two', 'three', 'four', 'five'])} ${pr[1]}`; good = 'are'; }
+      const kind = pick(['sg', 'pl', 'mass']), col = { sg: 1, pl: 2, mass: 3 }[kind];
+      const g = pick(L.there.filter((x) => x[col].length));
+      const pl = pick(g[0]), x = pick(g[col]);
+      const np = kind === 'sg' ? `${article(x)} ${x}` : kind === 'mass' ? `some ${x}` : `${pick(['two', 'three', 'four', 'five'])} ${x}`;
+      const good = kind === 'pl' ? 'are' : 'is';
       return gapP('there', `There __ ${np} ${pl}.`, ['is', 'are'], good, '„There is“ (es gibt) steht bei einem Ding und bei nicht zählbaren Dingen (milk, water). „There are“ steht bei mehreren Dingen.', `Hier passt ${q(good)}: There ${good} ${np} ${pl}.`, 1.8 + (kind === 'mass' ? 0.4 : 0) + 0.1 * (n - 2));
     },
     art(sl, n) {
       const adjs = ['old', 'big', 'small', 'new', 'nice', 'funny', 'orange'].filter((x) => x !== 'orange');
-      const x = pick(L.nounsSg.filter((y) => !['ice cream', 'T-shirt'].includes(y)));
+      const x = pick(L.nounsSg.filter((y) => !['ice cream', 'T-shirt'].includes(y) && !L.notMine.includes(y)));
       const useAdj = chance(0.4);
       const adj = useAdj ? pick(adjs) : '';
       const word = adj || x;
@@ -663,8 +672,8 @@
     [['s3', 3, 3], ['neg', 2, 2], ['quest', 2, 2], ['plural', 2, 3], ['there', 1, 2], ['pron', 1, 4]],
     [['neg', 3, 3], ['quest', 3, 3], ['there', 1, 2], ['prep', 1, 3], ['poss', 1, 3], ['hg', 3, 3]],
     [['ordnen', 4, 5], ['quant', 1, 3], ['prep', 1, 3], ['cont', 2, 3], ['poss', 1, 4]],
-    [['ordnen', 5, 7], ['richtig', 1, 3], ['cont', 3, 3], ['quant', 1, 3], ['quest', 3, 3], ['be', 3, 3, 'q']],
-    [['ordnen', 7, 12], ['richtig', 1, 4], ['richtig', 1, 3], ['quant', 1, 3], ['neg', 3, 3], ['poss', 1, 4]],
+    [['ordnen', 6, 7], ['richtig', 1, 3], ['cont', 3, 3], ['quant', 1, 3], ['quest', 3, 3], ['be', 3, 3, 'q']],
+    [['ordnen', 8, 10], ['richtig', 1, 4], ['richtig', 1, 3], ['quant', 1, 3], ['neg', 3, 3], ['poss', 1, 4]],
   ];
   function genSatz(lv) {
     const specs = SATZLV[lv];
@@ -680,27 +689,28 @@
   }
 
   /* ======================= endialog ======================= */
+  /* lv: Stufe der Frage oder Situation (dazu eine darunter, außer min nennt eine andere Untergrenze); near: Ablenker klingen ähnlich (x in den Daten, bei Ja/Nein-Fragen andere Kurzantworten) */
   const DIAL = [null,
     [['antwort', { lv: 1, n: 3 }]],
     [['sit', { lv: 1, n: 3 }], ['antwort', { lv: 2, n: 3 }]],
     [['antwort', { lv: 2, n: 4 }], ['sit', { lv: 1, n: 4 }]],
     [['sit', { lv: 2, n: 4 }], ['antwort', { lv: 2, n: 4 }]],
-    [['antwort', { lv: 3, n: 4 }], ['sit', { lv: 2, n: 4 }]],
-    [['sit', { lv: 3, n: 4 }], ['antwort', { lv: 3, n: 4 }]],
-    [['antwort', { lv: 4, n: 4 }], ['sit', { lv: 3, n: 4 }]],
-    [['sit', { lv: 4, n: 4 }], ['antwort', { lv: 4, n: 4 }]],
+    [['antwort', { lv: 3, n: 4, near: 1 }], ['sit', { lv: 3, n: 4, near: 1 }]],
+    [['sit', { lv: 4, n: 4, near: 1 }], ['antwort', { lv: 3, min: 3, n: 4, near: 1 }]],
+    [['antwort', { lv: 4, n: 4, near: 1 }], ['sit', { lv: 4, n: 4, near: 1 }]],
+    [['sit', { lv: 4, min: 4, n: 4, near: 1 }], ['antwort', { lv: 4, min: 4, n: 4, near: 1 }]],
   ];
   const isYN = (it) => /^yn-/.test(it.t);
   function dialOf(k, par, lv) {
     const n = par.n;
     if (k === 'antwort') {
-      const pool = ED.QA.filter((x) => x.lv <= par.lv && x.lv >= Math.max(1, par.lv - 1));
+      const pool = ED.QA.filter((x) => x.lv <= par.lv && x.lv >= (par.min || Math.max(1, par.lv - 1)) && (!par.near || x.x || isYN(x)));
       const it = pick(pool);
       const cands = it.a.concat(it.neg || []);
       const good = isYN(it) ? pick(chance(0.5) ? it.a : it.neg) : pick(it.a);
       // Ablenker: Antworten anderer Fragetypen (gleicher Typ nie; bei Ja/Nein verschiedene Kurzantworten-Typen)
-      const others2 = shuffle(ED.QA.filter((x) => x.t !== it.t));
-      const wr = [];
+      const others2 = shuffle(ED.QA.filter((x) => x.t !== it.t && (!par.near || isYN(x)))); // near: zu einer Ja/Nein-Frage nur andere Kurzantworten
+      const wr = par.near && it.x ? shuffle(it.x).slice(0, n - 1) : [];
       const typesUsed = new Set([it.t]);
       const clash = (t1, t2) => ED.QA_CONFLICT.some((c) => (c[0] === t1 && c[1] === t2) || (c[0] === t2 && c[1] === t1));
       for (const x of others2) {
@@ -713,10 +723,11 @@
       }
       if (wr.length < n - 1) return null;
       return { k, ui: 'pick', q: 'Was antwortest du?', fig: { bubble: it.q }, o: shuffle([good].concat(wr)), a: good, say: it.q, tip: 'Achte auf das erste Wort der Frage (How, What, Where, Do, Can, Is …) und überlege, was gefragt wird. Eine Frage mit „Do you …?“ beantwortet man mit „Yes, I do.“ oder „No, I don’t.“',
-        rule: `Auf ${q(it.q)} passt ${q(good)}.`, full: `${it.q} – ${good}`, d: 0.8 + 0.5 * it.lv + 0.3 * (n - 3) + (isYN(it) ? 0.4 : 0) };
+        rule: `Auf ${q(it.q)} passt ${q(good)}.`, full: `${it.q} – ${good}`, d: 0.8 + 0.5 * it.lv + 0.3 * (n - 3) + (isYN(it) ? 0.4 : 0) + (par.near ? 0.3 : 0) };
     }
-    const pool = ED.SIT.filter((x) => x.lv <= par.lv && x.lv >= Math.max(1, par.lv - 1));
+    const pool = ED.SIT.filter((x) => x.lv <= par.lv && x.lv >= (par.min || Math.max(1, par.lv - 1)));
     const it = pick(pool);
+    if (par.near) return sitP(k, it, shuffle(it.x).slice(0, n - 1), n, 0.3);
     const cl = ED.ACT_CLUSTER.find((c) => c.includes(it.act)) || [];
     const wrong = [];
     for (const x of shuffle(ED.SIT.filter((y) => y.act !== it.act && y.u !== it.u))) {
@@ -726,9 +737,10 @@
       wrong.push(x);
     }
     if (wrong.length < n - 1) return null;
-    return { k, ui: 'pick', q: 'Was sagst du auf Englisch?', fig: { text: it.s }, o: shuffle([it.u].concat(wrong.map((x) => x.u))), a: it.u, say: it.u, tip: 'Überlege: Was willst du erreichen – grüßen, bitten, danken, sich entschuldigen, fragen? Welcher englische Satz macht genau das?',
-      rule: `Das sagt man hier: ${q(it.u)}.`, full: it.u, d: 1.2 + 0.5 * it.lv + 0.3 * (n - 3) };
+    return sitP(k, it, wrong.map((x) => x.u), n, 0);
   }
+  const sitP = (k, it, wrong, n, extra) => ({ k, ui: 'pick', q: 'Was sagst du auf Englisch?', fig: { text: it.s }, o: shuffle([it.u].concat(wrong)), a: it.u, say: it.u, tip: 'Überlege: Was willst du erreichen – grüßen, bitten, danken, sich entschuldigen, fragen? Welcher englische Satz macht genau das?',
+    rule: `Das sagt man hier: ${q(it.u)}`, full: it.u, d: 1.2 + 0.5 * it.lv + 0.3 * (n - 3) + extra });
   function genDial(lv) {
     const specs = DIAL[lv];
     for (let i = 0; i < 300; i++) {
@@ -741,14 +753,13 @@
 
   /* ======================= enlesen ======================= */
   const CLUE = {
-    legs: (n) => (n === 0 ? 'It has got no legs.' : `It has got ${numWords(n)} legs.`),
-    wings: () => 'It has got wings.', fly: (v) => (v ? 'It can fly.' : 'It cannot fly.'), farm: (v) => (v ? 'It is a farm animal.' : 'It is not a farm animal.'),
-    sound: (s) => `It says “${s}”.`,
+    legs: (n) => (n === 0 ? 'I have got no legs.' : `I have got ${numWords(n)} legs.`), fly: (v) => (v ? 'I can fly.' : 'I cannot fly.'), farm: (v) => (v ? 'I am a farm animal.' : 'I am not a farm animal.'),
+    water: (v) => (v ? 'I live in the water.' : 'I do not live in the water.'), grass: (v) => (v ? 'I eat grass.' : 'I do not eat grass.'), big: (v) => (v ? 'I am bigger than a dog.' : 'I am not bigger than a dog.'),
   };
   const RID = ED.RID;
   const clueFeatures = (a) => {
     const o = {};
-    ['legs', 'wings', 'fly', 'farm', 'sound'].forEach((f) => { if (RID[a][f] !== undefined && RID[a][f] !== null && !(f === 'sound' && !RID[a][f])) o[f] = RID[a][f]; });
+    Object.keys(CLUE).forEach((f) => { if (RID[a][f] !== undefined && RID[a][f] !== null) o[f] = RID[a][f]; });
     return o;
   };
   function ridOf(par) {
@@ -756,8 +767,7 @@
     for (let i = 0; i < 100; i++) {
       const tgt = pick(names);
       const opts = [tgt].concat(shuffle(names.filter((x) => x !== tgt)).slice(0, par.n - 1));
-      const feats = Object.entries(clueFeatures(tgt)).filter(([f]) => f !== 'wings' || true);
-      const order = shuffle(feats);
+      const order = shuffle(Object.entries(clueFeatures(tgt)));
       const chosen = [];
       let left = opts.slice();
       for (const [f, val] of order) {
@@ -774,29 +784,42 @@
     }
     return null;
   }
+  /** Rätsel über Tiere, Berufe, Orte und Dinge (ED.RAET, von Hand geschrieben) */
+  const RAETQ = { Tier: 'Wer bin ich?', Beruf: 'Was bin ich von Beruf?', Ort: 'Welcher Ort ist das?', Ding: 'Was bin ich?' };
+  function raetOf(par) {
+    const r = pick(ED.RAET.filter((x) => x.lv === par.rl));
+    const no = r.x.map(([w, i]) => `${q(w)} passt nicht zu ${q(r.t[i].replace(/\.$/, ''))}`);
+    return { k: 'raet', rid: r.id, ui: 'pick', q: RAETQ[r.art], fig: { text: r.t.join('\n') }, o: shuffle([r.a].concat(r.x.map((x) => x[0]))), a: r.a, say: r.a,
+      tip: 'Prüfe jede Antwort an jedem Satz. Passt ein Satz nicht, streiche die Antwort aus. Ein einziger Satz genügt nicht.',
+      rule: `${q(r.a)} heißt ${q(byEn[r.a].de)}. ${pick(no)}.`, full: r.a, d: 2.6 + 0.5 * r.lv + 0.1 * r.t.length };
+  }
+  /* tl: Stufe des Textes; n: Zahl der Antworten; zwei: 1 = nur Fragen, für die man zwei Textstellen braucht */
   const LESE = [null,
     [['tf', { tl: 1 }], ['mc', { tl: 1, n: 3 }]],
     [['mc', { tl: 1, n: 3 }], ['tf', { tl: 2 }]],
     [['mc', { tl: 2, n: 3 }], ['tf', { tl: 2 }]],
-    [['mc', { tl: 3, n: 3 }], ['tf', { tl: 3 }]],
-    [['rid', { n: 3, clues: 2 }], ['mc', { tl: 3, n: 3 }]],
-    [['mc', { tl: 4, n: 3 }], ['rid', { n: 4, clues: 2 }], ['tf', { tl: 4 }]],
-    [['rid', { n: 4, clues: 3 }], ['tf', { tl: 4 }], ['mc', { tl: 4, n: 3 }]],
-    [['rid', { n: 4, clues: 3 }], ['mc', { tl: 4, n: 3 }], ['rid', { n: 4, clues: 4 }]],
+    [['mc', { tl: 3, n: 3 }], ['tf', { tl: 3 }], ['mc', { tl: 4, n: 3 }], ['tf', { tl: 4 }]],
+    [['raet', { rl: 1 }], ['mc', { tl: 5, n: 4 }], ['mc', { tl: 5, n: 4 }], ['tf', { tl: 5 }], ['rid', { n: 4, clues: 2 }]],
+    [['raet', { rl: 1 }], ['mc', { tl: 5, n: 4, zwei: 1 }], ['mc', { tl: 6, n: 4 }], ['tf', { tl: 5 }], ['rid', { n: 4, clues: 3 }]],
+    [['raet', { rl: 2 }], ['mc', { tl: 6, n: 4 }], ['mc', { tl: 6, n: 4, zwei: 1 }], ['tf', { tl: 6 }]],
+    [['raet', { rl: 2 }], ['mc', { tl: 6, n: 4, zwei: 1 }], ['mc', { tl: 6, n: 4, zwei: 1 }], ['mc', { tl: 5, n: 4, zwei: 1 }], ['tf', { tl: 6, zwei: 1 }]],
   ];
   function leseOf(k, par) {
     if (k === 'rid') return ridOf(par);
+    if (k === 'raet') return raetOf(par);
     const texts = ED.TEXTS.filter((t) => t.lv === par.tl);
     const tx = pick(texts);
-    const cand = tx.qs.map((x, i) => [x, i]).filter(([x]) => (k === 'tf' ? x.tf !== undefined : x.tf === undefined));
+    const cand = tx.qs.map((x, i) => [x, i]).filter(([x]) => (k === 'tf' ? x.tf !== undefined : x.tf === undefined) && (!par.zwei || x.ev2));
     if (!cand.length) return null;
     const [qq, qi] = pick(cand);
     const words = tx.text.split(/\s+/).length;
     const base = { tid: tx.id, qi, fig: { text: tx.text, title: tx.title } };
+    const rule = `Im Text steht: ${q(qq.ev)}${qq.ev2 ? ` und ${q(qq.ev2)}` : ''}.`;
+    const more = qq.ev2 ? 0.5 : 0;
     if (k === 'tf') {
-      return Object.assign(base, { k, ui: 'pick', q: `Richtig oder falsch? „${qq.tf}“`, o: ['Richtig', 'Falsch'], a: qq.ok ? 'Richtig' : 'Falsch', tip: 'Suche im Text den Satz, der dazu passt. Steht dort dasselbe oder etwas anderes?', rule: `Im Text steht: „${qq.ev}“.`, full: qq.tf, d: 0.8 + 0.5 * par.tl + words / 60 });
+      return Object.assign(base, { k, ui: 'pick', q: `Richtig oder falsch? „${qq.tf}“`, o: ['Richtig', 'Falsch'], a: qq.ok ? 'Richtig' : 'Falsch', tip: qq.ev2 ? 'Eine Stelle im Text genügt hier nicht. Suche zwei Sätze, die dazu passen, und denke sie zusammen.' : 'Suche im Text den Satz, der dazu passt. Steht dort dasselbe oder etwas anderes?', rule, full: qq.tf, d: 0.8 + 0.5 * par.tl + words / 60 + more });
     }
-    return Object.assign(base, { k, ui: 'pick', q: qq.q, o: shuffle([qq.a].concat(qq.x)), a: qq.a, tip: 'Lies die Frage genau und suche im Text die passende Stelle. Die richtige Antwort steht dort fast wörtlich.', rule: `Im Text steht: „${qq.ev}“.`, full: qq.a, d: 1.1 + 0.5 * par.tl + words / 60 + 0.2 * (par.n - 3) });
+    return Object.assign(base, { k, ui: 'pick', q: qq.q, o: shuffle([qq.a].concat(qq.x)), a: qq.a, tip: qq.ev2 ? 'Für diese Frage brauchst du zwei Stellen im Text. Finde die erste Stelle, lies dann weiter und denke beide zusammen.' : 'Lies die Frage genau und suche im Text die passende Stelle. Die richtige Antwort steht dort fast wörtlich.', rule, full: qq.a, d: 1.1 + 0.5 * par.tl + words / 60 + 0.2 * (par.n - 3) + more });
   }
   function genLese(lv) {
     const specs = LESE[lv];
@@ -813,13 +836,13 @@
     id: 'enwort', title: 'Wörter', icon: '🔤',
     levels: [
       'Stufe 1: Bild und Wort: das passende englische Wort zum Bild wählen (drei Antworten, sehr häufige Wörter)',
-      'Stufe 2: dazu „Was bedeutet …?“ (englisch → deutsch), drei Antworten',
+      'Stufe 2: dazu „Was bedeutet …?“ (englisch → deutsch), drei Antworten; das Bild erscheint erst nach der Antwort',
       'Stufe 3: englisch → deutsch und deutsch → englisch mit häufigen Wörtern',
       'Stufe 4: vier Antworten; „Welches Wort passt nicht?“ (Wörter zu einem Thema)',
       'Stufe 5: Rechtschreibung: die richtig geschriebene Form wählen (Vertauschen, Doppelbuchstaben, Vokale), dazu deutsch → englisch',
       'Stufe 6: Wörter aus Buchstaben zusammensetzen, Rechtschreibung',
-      'Stufe 7: längere und seltenere Wörter, Buchstaben, Außenseiter, Rechtschreibung',
-      'Stufe 8: alle Wörter des Wortschatzes, Buchstaben ordnen, Rechtschreibung, deutsch → englisch',
+      'Stufe 7: längere und seltenere Wörter (kaum noch Anfängerwörter): Buchstaben, Außenseiter, Rechtschreibung',
+      'Stufe 8: die schwersten Wörter des Wortschatzes, Buchstaben ordnen, Rechtschreibung, deutsch → englisch',
     ],
     gen: genWort,
   });
@@ -828,8 +851,8 @@
     levels: [
       'Stufe 1: Wort hören, Bild wählen (drei Bilder)',
       'Stufe 2: vier Bilder; Zahlen von 1 bis 10 hören',
-      'Stufe 3: Wort hören, geschriebenes Wort wählen; Zahlen bis 20',
-      'Stufe 4: kurze Sätze hören und die deutsche Bedeutung wählen',
+      'Stufe 3: Wort hören, geschriebenes Wort wählen; Zahlen von 11 bis 20',
+      'Stufe 4: überwiegend kurze Sätze hören und die deutsche Bedeutung wählen, dazu Wörter und Zahlen von 11 bis 20',
       'Stufe 5: Uhrzeiten (o’clock, half past) hören und die Uhr wählen; Zahlen bis 100; Sätze',
       'Stufe 6: kurzes Diktat: Wörter eines Satzes in der richtigen Reihenfolge antippen; Viertelstunden',
       'Stufe 7: längere Sätze; Uhrzeiten in Fünf-Minuten-Schritten; Zahlen bis 100',
@@ -846,8 +869,8 @@
       'Stufe 4: Wortgruppen als Subjekt, doesn’t/don’t, Fragen mit Do/Does, unregelmäßige Mehrzahl, There is/There are, he/she/it/they',
       'Stufe 5: Verneinung und Fragen mit allen Subjekten, in/on/at bei Zeitangaben, his/her/their, have got',
       'Stufe 6: Wörter zu einem Satz ordnen (kurze Sätze), some/any, much/many, in/on/at, -ing-Form (Vorgriff auf Klasse 5), his/her',
-      'Stufe 7: längere Sätze ordnen, „Welcher Satz ist richtig?“, Fragen, -ing-Form, some/any',
-      'Stufe 8: lange Sätze ordnen, richtigen Satz unter vier wählen, gemischte Grammatik',
+      'Stufe 7: Sätze mit sechs und sieben Wörtern ordnen, „Welcher Satz ist richtig?“, Fragen, -ing-Form, some/any',
+      'Stufe 8: lange Sätze mit acht und neun Wörtern ordnen, richtigen Satz unter vier wählen, gemischte Grammatik',
     ],
     gen: genSatz,
   });
@@ -858,10 +881,10 @@
       'Stufe 2: dazu Situationen: Was sagst du, wenn du dich bedankst, dich entschuldigst, grüßt?',
       'Stufe 3: Wo wohnst du? Wie spät ist es? Ja/Nein-Fragen mit Kurzantworten (Yes, I do. No, I can’t.), vier Antworten',
       'Stufe 4: Situationen mit bitten, fragen und vorstellen',
-      'Stufe 5: Fragen zu Preis, Anzahl, Lieblingstier; Kurzantworten mit he/she/it',
-      'Stufe 6: Situationen mit einladen, willkommen heißen, nach Alter und Herkunft fragen',
-      'Stufe 7: alle Fragearten, Kurzantworten mit Does/Are/Have, vier Antworten',
-      'Stufe 8: alle Situationen und Fragen gemischt',
+      'Stufe 5: Fragen zu Preis, Anzahl, Schulweg; Situationen mit einladen und willkommen heißen; ab hier klingen die falschen Antworten ähnlich (How old are you? How are you? Who are you?)',
+      'Stufe 6: Situationen wie nach dem Weg fragen, einkaufen, loben, höflich ablehnen; Kurzantworten mit he/she/it',
+      'Stufe 7: alle Fragearten, Kurzantworten mit Does/Are/Have (Yes, he does. Yes, he is. Yes, he has.)',
+      'Stufe 8: die schwersten Situationen und Fragen gemischt (What are you doing? What do you do at the weekend?)',
     ],
     gen: genDial,
   });
@@ -870,7 +893,7 @@
     levels: [
       'Stufe 1: Zahlen von 1 bis 10: Ziffer und Zahlwort zuordnen',
       'Stufe 2: Zahlen bis 20 (thirteen und thirty!)',
-      'Stufe 3: Zahlwörter lesen, Wochentage: welcher kommt nach …?',
+      'Stufe 3: Zahlwörter von 11 bis 20, Wochentage: welcher kommt nach …?',
       'Stufe 4: Zahlen bis 100 (twenty-one), Plusaufgaben mit Zahlwörtern, volle und halbe Stunde (o’clock, half past)',
       'Stufe 5: Plus und minus, Viertelstunden (quarter past, quarter to), Wochentage vor/zwischen',
       'Stufe 6: Ordnungszahlen bis zwölf (first … twelfth), Uhrzeit wählen, Monate, Rechnen bis 100',
@@ -885,11 +908,11 @@
       'Stufe 1: sehr kurzer Text (Tom, Anna): richtig oder falsch, Frage mit drei Antworten',
       'Stufe 2: kurzer Text über die Familie oder ein Haustier',
       'Stufe 3: Text mit Alltag und Wetter, mehrere Fragen',
-      'Stufe 4: Schultag, Geburtstagsfeier: Fragen mit Zeit und Ort',
-      'Stufe 5: Rätsel „Wer bin ich?“ mit zwei Hinweisen und drei Tieren; Texte',
-      'Stufe 6: Einkaufen, Zoo: längere Texte; Rätsel mit vier Tieren',
-      'Stufe 7: Rätsel mit drei Hinweisen (Beine, Flügel, Bauernhoftier)',
-      'Stufe 8: schwierigere Rätsel mit vier Hinweisen, lange Texte',
+      'Stufe 4: Schultag, Geburtstagsfeier, Einkaufen, Zoo: Fragen mit Zeit und Ort',
+      'Stufe 5: Texte mit 50 bis 80 Wörtern, vier Antworten; Rätsel über Tiere, Berufe, Orte und Dinge',
+      'Stufe 6: längere Texte und Rätsel; für viele Fragen braucht man zwei Textstellen',
+      'Stufe 7: Tagesplan, Zoo-Tafel, Einkauf: Angaben suchen und verbinden; schwierigere Rätsel',
+      'Stufe 8: Fragen und Aussagen über zwei Textstellen, schwierige Rätsel',
     ],
     gen: genLese,
   });
@@ -968,5 +991,5 @@
   /** Schwierigkeitsmaß (nur Tests) */
   const SCALE = { enwort: 1.15, enhoer: 1, ensatz: 1, endialog: 1.6, enzahl: 1.15, enlesen: 1.6 }; // Einheiten der eigenen Skala (je Fertigkeit so gewählt, dass die Spanne über 8 Stufen ≥ 2,5 beträgt)
   E.metric = function (t) { return t.m.d * (SCALE[t.skill] || 1); };
-  E.parts = { numWords, ordWords, ordDigits, timeWords, wd, subject, SATZ, tokens };
+  E.parts = { numWords, ordWords, ordDigits, timeWords, wd, subject, SATZ, tokens, TAB: { enwort: WORT.map((c) => c && c.kinds), enhoer: HOER, ensatz: SATZLV, endialog: DIAL, enzahl: ZAHL, enlesen: LESE } }; // TAB: angekündigte Arten je Stufe (Prüfung)
 })();

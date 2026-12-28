@@ -269,6 +269,8 @@
     const v = LT.store.get(key(pic), null);
     return v && typeof v === 'object' && v.fills ? v.fills : {};
   };
+  /** Hat das Kind schon ein Bild gespeichert? */
+  const hatBilder = () => PICTURES.some((pic) => Object.keys(loadFills(pic)).length > 0);
   const saveFills = (pic, fills) => {
     if (Object.keys(fills).length) LT.store.set(key(pic), { fills, t: Date.now() });
     else LT.store.remove(key(pic));
@@ -306,6 +308,8 @@
     icon: '🖍️',
     type: 'free',
     levels: 1,
+    // Ab Klasse 4 nur noch für Kinder, die hier schon gemalt haben (niemand verliert seine Bilder)
+    sichtbar: (stage) => !LT.stages.atLeast(stage, 'klasse4') || hatBilder(),
     parent: {
       skill: 'Kreativität, Farben & Auge-Hand-Koordination',
       goal: 'Ihr Kind malt Bilder frei aus. Es wählt Farben bewusst, lernt Farbnamen (jede Farbe wird vorgelesen) und trifft gezielt auch kleine Flächen. Die Bilder werden gespeichert, damit es später weitermalen kann.',

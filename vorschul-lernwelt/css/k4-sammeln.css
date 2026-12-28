@@ -264,3 +264,43 @@ button.k4s-packline { min-height: 44px; background: #fff3c9; border: 2px solid #
 /* ---------- Elternbereich: sechs Reiter ohne zweite Zeile, im flachen Querformat nicht klebend ---------- */
 .stage-k4 .parents .tabs .tab { padding: 8px 12px; font-size: 15px; white-space: nowrap; }
 @media (max-height: 500px) { .stage-k4 .parents .tabs { position: static; } }
+
+/* ---------- Tagesabenteuer ab Klasse 4: Titel unter den Stationen ---------- */
+.daily.mit-namen .stations { align-items: flex-start; }
+.station-box { flex: 1 1 0; min-width: 0; max-width: 128px; display: flex; flex-direction: column; align-items: center; gap: 13px; }
+.station-box .station { flex: 0 0 auto; }
+.station-name { font-family: var(--font-ui, inherit); font-size: 13px; font-weight: 700; line-height: 1.15; text-align: center; color: #5d4300; cursor: pointer; hyphens: none; }
+.daily.mit-namen .station-arrow { align-self: flex-start; margin-top: 14px; }
+.daily.mit-namen { justify-content: center; }
+.daily.mit-namen .stations, .screen.is-map .daily.mit-namen .stations { flex: 0 1 auto; }
+/* flaches Querformat ohne 3D: neben dem Tagesabenteuer steht ab Klasse 4 nichts, also ganze Breite und eine Zeile */
+@media (max-height: 520px) and (orientation: landscape) {
+  body:not(.w3d) .screen.home .home-top:has(> .daily.mit-namen) { grid-template-columns: minmax(0, 1fr); }
+  body:not(.w3d) .screen.home .home-top .daily.mit-namen { flex-wrap: nowrap; }
+}
+/* schmal: Stationen in eigener Zeile über die ganze Breite, darüber Sonne und Kiste */
+@media (max-width: 520px) {
+  .home-top .daily.mit-namen, .screen.is-map .daily.mit-namen { flex-wrap: wrap; justify-content: space-between; row-gap: 10px; }
+  .home-top .daily.mit-namen .stations, .screen.is-map .daily.mit-namen .stations { order: 3; flex: 1 0 100%; gap: 2px; }
+  .daily.mit-namen .station-arrow { display: none; }
+  .station-name { font-size: 12.5px; }
+}
+@media (max-width: 359px) { .station-name { font-size: 12px; } }
+/* kleine 3D-Karte (Handy hoch und quer): eine Zeile aus Stationen und Kiste. Ein hoher Kopf nähme der Karte den Platz, dann zeigt sie alle Inseln auf einmal und die Schilder überlappen.
+   Die Sonne (nur Überschrift) bleibt für Vorleser. Spalten so breit wie ihr längstes Wort, der Rest gleichmäßig. */
+@media (max-width: 520px), (max-height: 520px) and (max-width: 800px) {
+  .screen.is-map .home-top > .daily.mit-namen { flex-wrap: nowrap; justify-content: center; gap: 4px; padding: 6px 6px 7px 8px; }
+  .screen.is-map .daily.mit-namen .daily-title { position: absolute; width: 1px; height: 1px; min-width: 0; min-height: 0; overflow: hidden; clip: rect(0 0 0 0); }
+  .screen.is-map .home-top .daily.mit-namen .stations { order: 0; flex: 1 1 0; min-width: 0; gap: 2px; }
+  .screen.is-map .daily.mit-namen .station-arrow { display: none; }
+  .screen.is-map .daily.mit-namen .station-box { min-width: min-content; }
+  .screen.is-map .daily.mit-namen .station-name { font-size: 12px; line-height: 1.1; }
+}
+@media (max-height: 520px) and (min-width: 600px) and (max-width: 800px) {
+  .screen.is-map .home-top > .daily.mit-namen { flex: 0 0 340px; }
+}
+@media (max-width: 359px) {
+  .screen.is-map .home-top > .daily.mit-namen { gap: 0; padding: 6px 2px 7px 4px; }
+  .screen.is-map .home-top .daily.mit-namen .stations { gap: 1px; }
+  .screen.is-map .daily.mit-namen .station-name { font-size: 11px; }
+}

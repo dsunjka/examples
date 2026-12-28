@@ -84,8 +84,9 @@
 
   /* ---------------- Glücksrad ---------------- */
   /** colors: Farbe je Feld, im Uhrzeigersinn ab oben; alle Felder gleich groß. */
-  S.wheel = (colors, name) => {
-    const n = colors.length, cx = 72, cy = 78, R = 58, W = 144, H = 146;
+  /** cap: Name sichtbar unter das Rad schreiben (nötig, wenn zwei Räder nebeneinander stehen) */
+  S.wheel = (colors, name, cap) => {
+    const n = colors.length, cx = 72, cy = 78, R = 58, W = 144, H = cap ? 162 : 146;
     const pt = (deg) => [cx + R * Math.cos((deg * Math.PI) / 180), cy + R * Math.sin((deg * Math.PI) / 180)].map((v) => Math.round(v * 100) / 100);
     let b = '';
     colors.forEach((c, i) => {
@@ -94,6 +95,7 @@
     });
     b += `<circle cx="${cx}" cy="${cy}" r="${R}" fill="none" stroke="${INK}" stroke-width="2"/><circle cx="${cx}" cy="${cy}" r="5" fill="${INK}"/>`;
     b += `<polygon class="kn-ptr" points="${cx - 8},6 ${cx + 8},6 ${cx},22" fill="${INK}"/>`;
+    if (cap) b += txt(cx, 156, name, 'kn-cap', ' text-anchor="middle"');
     const cnt = {}; colors.forEach((c) => { cnt[c] = (cnt[c] || 0) + 1; });
     return svg('kn-wheel', W, H, (name || 'Glücksrad') + ' mit ' + n + ' gleich großen Feldern: ' + Object.keys(cnt).map((c) => `${cnt[c]} ${S.colorWord(c)}`).join(', '), b);
   };

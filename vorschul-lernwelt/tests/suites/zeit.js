@@ -14,6 +14,7 @@ const fs = require('fs');
 const path = require('path');
 const { res, kid, open } = require('./profiles-lib');
 const props = require('../lib/zeit-props');
+const altstaende = require('../lib/deutsch4-altstaende');
 const lintVerben = require('../lint-verben');
 const lintZeit = require('../lint-zeit');
 const checker = require('../lib/zeit-pruefung');
@@ -117,6 +118,8 @@ module.exports = (part) => async function zeit(env) {
     const vd = lintVerben.load();
     const nodeTable = JSON.stringify(vd.VERBS.map((v) => [v.inf, v.typ, v.aux, v.pr, v.pt, v.pii, v.pre || '', v.kind || '']));
     add('Die Verbtabelle im Browser ist dieselbe wie die geprüfte (kein Laufzeit-Unterschied)', R.table === nodeTable && !!nodeZ, '');
+    const alte = await altstaende.check(page, 'zeit');
+    add(`Gespeicherte Fehlaufgaben früherer Fassungen (${alte.n}) lassen sich weiter aufbauen und haben dieselbe Antwort`, alte.n >= 150 && alte.bad.length === 0, alte.bad.slice(0, 3).join(' | '));
     // Aufgaben im Browser erzeugen, unabhängig in Node lösen
     const raw = await page.evaluate(`(${props.collect})(LT.k4.zeit, 130)`);
     const P = props.analyse(raw, 130);
@@ -411,7 +414,7 @@ module.exports = (part) => async function zeit(env) {
       stage().scrollTop = 0;
     };
   `;
-  const SCEN = [['zeit', 'zeit', 8], ['zeit', 'zeit', 3], ['bild', 'pers', 8], ['bild', 'vokal', 8], ['bild', 'futinf', 8], ['stamm', 'reihe', 8], ['stamm', 'inf', 8], ['hilf', 'aux', 8],
+  const SCEN = [['zeit', 'zeit', 8], ['zeit', 'zeit', 3], ['bild', 'pers', 2], ['bild', 'vokal', 8], ['bild', 'futinf', 8], ['stamm', 'reihe', 8], ['stamm', 'inf', 8], ['hilf', 'aux', 8],
     ['hilf', 'vaux', 8], ['trenn', 'wahl', 8], ['trenn', 'ptz', 8], ['trenn', 'klam', 8, 'slots'], ['reise', 'reise', 8, 'slots'], ['reise', 'reise', 8, 'pick'], ['reise', 'reise', 3, 'slots']];
   for (let vi = 0; vi < VIEWS.length; vi++) {
     const [vname, vp] = VIEWS[vi];

@@ -15,7 +15,7 @@
      rede  Wörtliche Rede (Doppelpunkt, Anführungszeichen, Komma, Schlusszeichen)
      text  Fehlerfahnder-Texte (kurze Texte mit gemischten Fehlern)
    Aufgabenarten (k): pick (richtige Schreibweise wählen), gap (Buchstabenkarte in die Lücke), trenn (Silbentrennung wählen),
-     fahnd (Fehler-Lupe: verdächtige Wörter antippen, dann die richtige Schreibung wählen), caps (Großgeschriebenes antippen),
+     falsch (unter mehreren Wörtern das falsch geschriebene finden, ab Stufe 5), fahnd (Fehler-Lupe: verdächtige Wörter antippen, dann die richtige Schreibung wählen), caps (Großgeschriebenes antippen),
      das (das oder dass), rede (richtigen Satz mit wörtlicher Rede wählen).
    Eine Aufgabe: { skill, lv, k, p (nur Zahlen/Texte/Listen, p.lv = Stufe), ui, q, a, tip („So geht’s“, verrät die Lösung nicht), key, … }.
    build(skill, k, p) erzeugt dieselbe Aufgabe aus Art + Parametern (Wiederholung von gestern). solve(task) bestimmt die Lösung UNABHÄNGIG
@@ -58,8 +58,17 @@
   };
   /** Wahrscheinlichkeiten der Wortstufen 1–4 je Spielstufe */
   const TIERW = [null, [1, 0, 0, 0], [0.7, 0.3, 0, 0], [0.3, 0.7, 0, 0], [0, 0.6, 0.4, 0], [0, 0.3, 0.6, 0.1], [0, 0.15, 0.5, 0.35], [0, 0.1, 0.4, 0.5], [0, 0.05, 0.3, 0.65]];
-  /** … und der Satzstufen (Sätze gibt es weniger, deshalb breiter gestreut) */
-  const SENTW = [null, [0.8, 0.2, 0, 0], [0.5, 0.5, 0, 0], [0.3, 0.5, 0.2, 0], [0.4, 0.4, 0.2, 0], [0.2, 0.4, 0.4, 0], [0, 0.3, 0.4, 0.3], [0, 0.2, 0.4, 0.4], [0, 0, 0.4, 0.6]];
+  /** … und der Satzstufen (Sätze gibt es weniger, deshalb breiter gestreut); die kurzen Sätze der Stufe 1 kommen ab Spielstufe 4 nicht mehr */
+  const SENTW = [null, [0.8, 0.2, 0, 0], [0.5, 0.5, 0, 0], [0.3, 0.5, 0.2, 0], [0, 0.7, 0.3, 0], [0, 0.4, 0.5, 0.1], [0, 0.2, 0.5, 0.3], [0, 0.1, 0.4, 0.5], [0, 0, 0.35, 0.65]];
+  /** Glaubwürdige Fehlschreibungen: Ab Stufe 4 fallen Formen weg, die sofort ins Auge springen (Knahl, Kuu, OOr, hihr, Hande, Baume); ab Stufe 5 kommen
+      Formen dazu, die an einer anderen Stelle des Wortes danebenliegen (FD.dritte). */
+  const SCHRILL = { dk: /^h/, ie: /ih/, h: /uu|^UU$|^(AA|EE|OO)$/, ae: /^a$/i, aeu: /^au$/ };
+  const wrongsAt = (w, lv) => {
+    const list = lv < 4 || !SCHRILL[w.g] ? w.wrongWords.slice() : w.wrongWords.filter((x, i) => !SCHRILL[w.g].test(w.alts[i]));
+    return lv >= 5 ? list.concat(FD.dritte.get(w.w) || []) : list;
+  };
+  const altsAt = (w, lv) => (lv < 4 || !SCHRILL[w.g] ? w.alts.slice() : w.alts.filter((a) => !SCHRILL[w.g].test(a)));
+  F.wrongsAt = wrongsAt;
   const OPTN = [null, 2, 2, 2, 3, 3, 3, 4, 4];
   /** Anzahl versteckter Fehler im Satz/Text */
   function errCount(lv, avail) {
@@ -105,8 +114,8 @@
   const own = (w) => !!w.beleg && w.beleg.replace(/-/g, '') === w.w;
   const syl = (w) => (/-/.test(w.beleg) ? w.beleg : '');
   const RULE = {
-    dk: (w) => ['Sprich das Wort in Silben und klatsche mit. Ist der Selbstlaut kurz? Dann folgt meist ein doppelter Mitlaut.',
-      `Kurzer Selbstlaut, danach ein doppelter Mitlaut: ${w.w}.${syl(w) ? ` Schwinge die Silben: ${syl(w)}.` : ''}`],
+    dk: (w) => ['Ist der Selbstlaut davor kurz? Suche die Silbengrenze: Gehört der Mitlaut zu beiden Silben, schreibt man ihn doppelt.',
+      `Kurzer Selbstlaut, danach ein doppelter Mitlaut: ${w.w}.${syl(w) ? ` Silbengrenze: ${syl(w)}.` : ''}`],
     ck: (w) => ['Ist der Selbstlaut kurz? Dann schreibt man nach ihm nicht k, sondern ck. Es gibt kein „kk“.',
       `Nach kurzem Selbstlaut steht ck, nicht kk: ${w.w}.`],
     tz: (w) => ['Ist der Selbstlaut kurz? Dann schreibt man nach ihm nicht z, sondern tz. Es gibt kein „zz“.',
@@ -119,9 +128,9 @@
       `Dieses Wort hat ein Dehnungs-h: ${w.w}.${w.beleg ? ` Wortfamilie: ${w.beleg}.` : ''} Das h merkt man sich.`],
     aa: () => ['Doppelte Selbstlaute (aa, ee, oo) gibt es nur in wenigen Wörtern. Es sind Merkwörter.',
       'Ein Merkwort mit doppeltem Selbstlaut.'],
-    ae: (w) => ['Suche ein verwandtes Wort mit a. Gibt es eines, schreibt man ä.',
+    ae: (w) => ['Suche ein verwandtes Wort mit a. Gibt es eines, schreibt man ä. Die anderen Buchstaben des Wortstamms bleiben gleich.',
       `${w.beleg ? `${w.beleg} – ${w.w}: ` : ''}Es gibt ein verwandtes Wort mit a, darum schreibt man ä.`],
-    aeu: (w) => ['Suche ein verwandtes Wort mit au. Gibt es eines, schreibt man äu.',
+    aeu: (w) => ['Suche ein verwandtes Wort mit au. Gibt es eines, schreibt man äu. Die anderen Buchstaben des Wortstamms bleiben gleich.',
       `${w.beleg ? `${w.beleg} – ${w.w}: ` : ''}Es gibt ein verwandtes Wort mit au, darum schreibt man äu.`],
     bdg: (w) => ['Verlängere das Wort (Mehrzahl oder Grundform) und höre genau hin: Welchen Laut hörst du am Ende des Wortstamms?',
       `Verlängere: ${w.beleg}. Du hörst ${w.frag}, darum schreibt man ${w.frag}: ${w.w}.`],
@@ -152,8 +161,8 @@
       `Merkwort: ${w.w}${w.beleg ? ` (${w.beleg})` : ''}.`],
   };
   const MARK_RULE = {
-    g: (r) => ['Nomen (Namenwörter) schreibt man groß. Probiere, ob „der, die, das“ davor passt.', `„${r}“ ist ein Nomen, darum schreibt man es groß.`],
-    k: (r) => ['Verben und Adjektive schreibt man klein, auch mitten im Satz.', `„${r}“ ist ein Verb oder Adjektiv (Tuwort oder Wiewort), darum schreibt man es klein.`],
+    g: (r) => ['Nomen schreibt man groß. Probiere, ob „der, die, das“ davor passt.', `„${r}“ ist ein Nomen, darum schreibt man es groß.`],
+    k: (r) => ['Verben und Adjektive schreibt man klein, auch mitten im Satz.', `„${r}“ ist hier ein Verb oder Adjektiv, darum schreibt man es klein.`],
     d: (r) => (/^dass$/i.test(r)
       ? ['Mache die Ersatzprobe: Kannst du „dieses“, „jenes“ oder „welches“ einsetzen? Dann ist es das. Wenn nicht: dass.', 'Hier passt „dieses“ nicht: Das Bindewort „dass“ leitet einen Nebensatz ein.']
       : ['Mache die Ersatzprobe: Kannst du „dieses“, „jenes“ oder „welches“ einsetzen? Dann ist es das. Wenn nicht: dass.', 'Hier passt „dieses“ oder „welches“: Es ist das Wort „das“ (Artikel oder Pronomen).']),
@@ -164,6 +173,23 @@
   };
   F.GROUP_TITLE = GROUP_TITLE;
   const wordRule = (w) => RULE[w.g](w);
+  /** Steckt der Fehler der Form f nicht an der Übungsstelle (FD.dritte: Tierartzt, gnurren)? Dann erklärt die Übungsregel ihn nicht. */
+  const daneben = (w, f) => (FD.dritte.get(w.w) || []).indexOf(f) >= 0;
+  F.daneben = daneben;
+  const einfach = (s) => s.replace(/([a-z])\1/g, '$1');
+  /** [Tipp, Erklärung] zu genau dieser Fehlform: Übungsregel oder die Stelle, an der sie abweicht */
+  function formRule(w, f) {
+    if (!daneben(w, f)) return wordRule(w);
+    const g = w.w;
+    let a = 0, b = 0;
+    while (a < g.length && a < f.length && g[a] === f[a]) a++;
+    while (b < g.length - a && b < f.length - a && g[g.length - 1 - b] === f[f.length - 1 - b]) b++;
+    const soll = g.slice(a, g.length - b), ist = f.slice(a, f.length - b), stelle = g.slice(Math.max(0, a - 2), g.length - Math.max(0, b - 1));
+    const grund = einfach(g) === einfach(f) && soll && ist ? 'Der falsche Mitlaut ist verdoppelt.'
+      : !soll ? `„${ist}“ ist zu viel.` : !ist ? `„${soll}“ fehlt.` : `Dort steht „${soll}“, nicht „${ist}“.`;
+    return ['Vergleiche jeden Buchstaben, nicht nur die Stelle, die du gerade übst. Sprich das Wort dabei langsam mit.', `Richtig ist ${g}. Achte auf die Stelle „${stelle}“: ${grund}`];
+  }
+  F.formRule = formRule;
 
   /* ======================= Sätze und Texte zerlegen ======================= */
   /** Quelle „Der {Hund} {liegt}.“ → Wörter; Marken: { kind: w|g|k|d, right, e } */
@@ -191,18 +217,18 @@
   const srcById = (id) => { const [k, i] = String(id).split(':'); return SOURCES[k] && SOURCES[k][Number(i)]; };
 
   /** Fehlschreibungen und Auswahl für eine Marke: [{ right, wrongs[] }] */
-  function markForms(x) {
+  function markForms(x, lv) {
     const m = x.mark;
     if (m.kind === 'w') {
       const w = byWord.get(m.right);
-      return { right: w.w, wrongs: w.wrongWords.slice(), word: w };
+      return { right: w.w, wrongs: wrongsAt(w, lv), word: w };
     }
     if (m.kind === 'g') return { right: m.right, wrongs: [low1(m.right)] };
     if (m.kind === 'k') return { right: m.right, wrongs: [cap1(m.right)] };
     const up = /^[A-ZÄÖÜ]/.test(m.right), isDass = /^dass$/i.test(m.right);
     return { right: m.right, wrongs: [up ? (isDass ? 'Das' : 'Dass') : (isDass ? 'das' : 'dass')] };
   }
-  const markRule = (x, forms) => (x.mark.kind === 'w' ? wordRule(forms.word) : MARK_RULE[x.mark.kind](x.mark.right));
+  const markRule = (x, forms, shown) => (x.mark.kind === 'w' ? formRule(forms.word, shown) : MARK_RULE[x.mark.kind](x.mark.right));
   const tagOf = (x) => (x.mark.kind === 'w' ? byWord.get(x.mark.right).g : x.mark.kind);
 
   /** Baut eine Fahnd-Aufgabe. errs: [[Tokenindex, gezeigte Fehlschreibung, [Auswahl in Reihenfolge]]] */
@@ -215,8 +241,8 @@
     });
     const list = [];
     errs.forEach(([ti, shown, opts]) => {
-      const x = src.toks[ti], f = markForms(x);
-      const [tip, rule] = markRule(x, f);
+      const x = src.toks[ti], f = markForms(x, lv);
+      const [tip, rule] = markRule(x, f, shown);
       toks[ti].core = shown;
       toks[ti].err = list.length;
       list.push({ ti, right: f.right, shown, opts: opts.slice(), tag: tagOf(x), tip, rule, kind: x.mark.kind });
@@ -225,19 +251,21 @@
     const p = { lv, s: src.id, e: errs.map(([ti, shown, opts]) => [ti, shown, opts.slice()]) };
     return {
       skill, lv, k: 'fahnd', p, ui: 'fahnd', key: skill,
-      q: n === 1 ? 'Hier ist ein Fehler versteckt. Finde ihn mit der Lupe.' : `Hier sind ${n} Fehler versteckt. Finde sie mit der Lupe.`,
+      // ab Stufe 6 bleibt offen, wie viele Fehler es sind
+      q: lv >= 6 ? 'Im Text sind Fehler versteckt. Finde sie alle mit der Lupe.' : n === 1 ? 'Hier ist ein Fehler versteckt. Finde ihn mit der Lupe.' : `Hier sind ${n} Fehler versteckt. Finde sie mit der Lupe.`,
       a: list.map((e) => e.ti).sort((x, y) => x - y), toks, errs: list, n,
       tip: 'Tippe auf ein Wort, das dir falsch vorkommt. Bei einem richtigen Wort passiert nichts Schlimmes. Lies Wort für Wort und denke an die Regeln.',
       speak: src.toks.map((x) => x.core).join(' '),
     };
   }
   function genFahnd(skill, lv, key) {
-    const pool = SOURCES[key].filter((s) => s.marks.length);
+    const taugt = (s) => s.marks.filter((ti) => markForms(s.toks[ti], lv).wrongs.length); // Stellen mit glaubwürdiger Fehlschreibung
+    const pool = SOURCES[key].filter((s) => taugt(s).length >= (lv >= 6 ? 2 : 1)); // „Fehler“ in der Mehrzahl: ab Stufe 6 mindestens zwei
     const src = pickTier(pool, SENTW[lv]) || pick(pool);
-    const n = errCount(lv, src.marks.length);
-    const chosen = shuffle(src.marks.slice()).slice(0, n);
+    const marks = taugt(src), n = errCount(lv, marks.length);
+    const chosen = shuffle(marks).slice(0, n);
     const errs = chosen.map((ti) => {
-      const f = markForms(src.toks[ti]);
+      const f = markForms(src.toks[ti], lv);
       const shown = pick(f.wrongs);
       const nopt = Math.min(OPTN[lv], 1 + f.wrongs.length);
       const others = shuffle(f.wrongs.filter((x) => x !== shown)).slice(0, nopt - 2);
@@ -249,15 +277,17 @@
   /* ======================= Wort-Aufgaben (pick, gap, trenn) ======================= */
   function poolFor(skill, lv) {
     const gs = AT[skill][lv - 1];
-    return FD.all.filter((w) => gs.indexOf(w.g) >= 0);
+    return FD.all.filter((w) => gs.indexOf(w.g) >= 0 && wrongsAt(w, lv).length);
   }
+  /** Für die Auswahl „Welche Schreibweise ist richtig?“: nur Formen, die der Regel im Tipp widersprechen */
+  const pickWrongs = (w, lv) => wrongsAt(w, lv).filter((o) => !(OK[w.g](o, w) && F.stammRegel(o, w)));
   const optsOf = (w, lv) => {
-    const n = Math.min(OPTN[lv], 1 + w.wrongWords.length);
-    return shuffle([w.w, ...shuffle(w.wrongWords.slice()).slice(0, n - 1)]);
+    const f = pickWrongs(w, lv), n = Math.min(OPTN[lv], 1 + f.length);
+    return shuffle([w.w, ...shuffle(f).slice(0, n - 1)]);
   };
   const cardsOf = (w, lv) => {
-    const n = Math.min(OPTN[lv], 1 + w.alts.length);
-    return shuffle([w.frag, ...shuffle(w.alts.slice()).slice(0, n - 1)]);
+    const f = altsAt(w, lv), n = Math.min(OPTN[lv], 1 + f.length);
+    return shuffle([w.frag, ...shuffle(f).slice(0, n - 1)]);
   };
   function makePick(skill, lv, w, opts) {
     const [tip, rule] = wordRule(w);
@@ -266,6 +296,21 @@
       q: 'Welche Schreibweise ist richtig?', a: w.w, opts: opts.slice(), word: w.id, tag: w.g, rule, tip,
       speak: 'Welche Schreibweise ist richtig?',
     };
+  }
+  /** Unter drei oder vier Wörtern das falsch geschriebene finden (p.f = gezeigte Fehlschreibung, p.o = alle Wörter der Reihe nach) */
+  function makeFalsch(skill, lv, w, f, opts) {
+    const [tip, rule] = formRule(w, f);
+    return {
+      skill, lv, k: 'falsch', p: { lv, w: w.id, f, o: opts.slice() }, ui: 'pick', key: skill,
+      q: 'Welches Wort ist falsch geschrieben?', a: f, opts: opts.slice(), word: w.id, full: w.w, tag: w.g, rule: `Falsch war „${f}“. ${rule}`, tip: `Prüfe jedes Wort einzeln. ${tip}`,
+      speak: 'Welches Wort ist falsch geschrieben?',
+    };
+  }
+  function genFalsch(skill, lv, w) {
+    // die übrigen Wörter kommen aus derselben Rechtschreibgruppe, dann passt die Regel im Tipp zu allen
+    const rest = shuffle(poolFor(skill, lv).filter((x) => x.g === w.g && x.w !== w.w && x.t > 1)).slice(0, OPTN[lv] - 1).map((x) => x.w);
+    const f = pick(wrongsAt(w, lv));
+    return makeFalsch(skill, lv, w, f, shuffle([f, ...rest]));
   }
   function makeGap(skill, lv, w, cards) {
     const [tip, rule] = wordRule(w);
@@ -310,7 +355,7 @@
     return {
       skill, lv, k: 'trenn', p: { lv, w: w.id, o: opts.slice() }, ui: 'pick', key: skill,
       q: `Wie trennt man „${w.w}“ am Zeilenende?`, a: w.beleg, opts: opts.slice(), word: w.id, tag: 'trenn',
-      tip: 'Sprich das Wort langsam in Silben und klatsche mit. Zwei gleiche Mitlaute werden getrennt; ein einzelner Mitlaut kommt zur nächsten Silbe.',
+      tip: 'Suche die Silbengrenze: Sprich das Wort langsam. Zwei gleiche Mitlaute werden getrennt; ein einzelner Mitlaut kommt zur nächsten Silbe.',
       rule: `Silben: ${w.beleg}. Doppelte Mitlaute trennt man in der Mitte, tz trennt man zwischen t und z, ein einzelner Mitlaut zwischen Selbstlauten kommt zur nächsten Silbe.`,
       speak: `Wie trennt man ${w.w} am Zeilenende?`,
     };
@@ -381,14 +426,16 @@
       return makePick(skill, lv, genWord(skill, lv), []);
     }
     const w = genWord(skill, lv);
+    // ab Stufe 5 immer mindestens drei Möglichkeiten: Gibt es nur eine glaubwürdige Fehlschreibung, ist das falsche Wort unter mehreren zu finden
+    if (lv >= 5 && ((k === 'gap' ? altsAt(w, lv) : pickWrongs(w, lv)).length < 2 || chance(0.25))) return genFalsch(skill, lv, w);
     if (k === 'gap') return makeGap(skill, lv, w, cardsOf(w, lv));
     return makePick(skill, lv, w, optsOf(w, lv));
   }
 
   /* ======================= Groß oder klein ======================= */
-  const GROSS = T.GROSS.map(([t, s], i) => {
+  const GROSS = T.GROSS.map(([t, s, ab], i) => {
     const toks = s.split(' ').map((x) => x.match(/^([„“"(]*)(.+?)([.,:;!?“”")]*)$/).slice(1, 4));
-    return { id: 'gross:' + i, t, src: s, toks: toks.map(([pre, core, post]) => ({ pre, core, post })) };
+    return { id: 'gross:' + i, t, ab: ab || 1, src: s, toks: toks.map(([pre, core, post]) => ({ pre, core, post })) };
   });
   F.gross = GROSS;
   function makeCaps(skill, lv, g) {
@@ -396,12 +443,16 @@
     const a = g.toks.map((x, i) => (/^[A-ZÄÖÜ]/.test(x.core) ? i : -1)).filter((i) => i >= 0);
     return {
       skill, lv, k: 'caps', p: { lv, s: g.id }, ui: 'caps', key: skill,
-      q: `Tippe alle Wörter an, die großgeschrieben werden (${a.length}).`, a, toks, n: a.length,
-      tip: 'Nomen (Namenwörter) erkennst du am Artikel: der, die, das. Namen und das erste Wort im Satz schreibt man auch groß. Verben und Adjektive bleiben klein.',
+      q: lv >= 5 ? 'Tippe alle Wörter an, die großgeschrieben werden.' : `Tippe alle Wörter an, die großgeschrieben werden (${a.length}).`, // ab Stufe 5 ohne Anzahl
+      a, toks, n: a.length,
+      tip: lv >= 7 ? 'Prüfe jedes Wort: Satzanfang, Name oder Nomen? Nach „das“, „beim“, „zum“, „etwas“, „nichts“ oder „viel“ können auch Verben und Adjektive zu Nomen werden. Tageszeiten nach „heute“ oder „gestern“ sind Nomen.'
+        : lv >= 5 ? 'Prüfe jedes Wort: Satzanfang, Name oder Nomen? Nomen erkennst du am Artikel. Nach „das“, „beim“, „zum“ oder „nach dem“ kann auch ein Verb zum Nomen werden.'
+          : 'Nomen erkennst du am Artikel: der, die, das. Namen und das erste Wort im Satz schreibt man auch groß. Verben und Adjektive bleiben klein.',
+      merk: lv >= 5 ? 'Groß schreibt man Satzanfänge, Namen und Nomen, auch Verben und Adjektive, die als Nomen gebraucht werden (das Laufen, etwas Neues).' : 'Nomen, Namen und der Satzanfang werden großgeschrieben.',
       rule: g.src, speak: g.toks.map((x) => x.core).join(' '),
     };
   }
-  function genCaps(skill, lv) { return makeCaps(skill, lv, pickTier(GROSS, SENTW[lv])); }
+  function genCaps(skill, lv) { return makeCaps(skill, lv, pickTier(GROSS.filter((g) => g.ab <= lv), SENTW[lv])); }
 
   /* ======================= das oder dass ======================= */
   const DASS = T.DASS.map(([t, s], i) => {
@@ -496,12 +547,12 @@
     levels: [
       'Stufe 1: Wörter mit mm, nn, ll, tt, pp (Auswahl aus zwei Schreibungen, Lücke mit Buchstabenkarten)',
       'Stufe 2: mehr Wörter mit doppeltem Mitlaut, erste Sätze mit einem versteckten Fehler',
-      'Stufe 3: dazu ck; Silbentrennung (Kan-ne), Auswahl aus drei Schreibungen',
+      'Stufe 3: dazu ck; Silbentrennung (Kan-ne)',
       'Stufe 4: dazu tz; Sätze mit zwei Fehlern',
-      'Stufe 5: dazu z nach l, n, r (Konzert, Glanz); längere Wörter',
-      'Stufe 6: Fehlerfahndung in Sätzen mit bis zu drei Fehlern, Auswahl aus vier Schreibungen',
+      'Stufe 5: dazu z nach l, n, r (Konzert, Glanz); unter drei Wörtern das falsch geschriebene finden',
+      'Stufe 6: Fehlerfahndung in Sätzen, die Zahl der Fehler wird nicht verraten',
       'Stufe 7: lange und zusammengesetzte Wörter, kaum Hilfen',
-      'Stufe 8: schwierigste Wörter und Sätze, Auswahl aus vier Schreibungen',
+      'Stufe 8: schwierigste Wörter und Sätze, unter vier Wörtern das falsche finden',
     ],
   });
   def({
@@ -524,7 +575,7 @@
       'Stufe 2: dazu äu oder eu (Bäume – Baum)',
       'Stufe 3: mehr Wörter mit ä und äu, erste Sätze mit einem Fehler',
       'Stufe 4: dazu b, d oder g am Wortende (Hund – Hunde), Auswahl aus drei Schreibungen',
-      'Stufe 5: Sätze mit zwei Fehlern, Verben (sagt – sagen)',
+      'Stufe 5: Sätze mit zwei Fehlern, Verben (sagt – sagen); der ganze Wortstamm muss stimmen (Schränke, nicht „Schräncke“)',
       'Stufe 6: längere Wörter, Fehlerfahndung mit bis zu drei Fehlern',
       'Stufe 7: seltene Wörter und Zusammensetzungen',
       'Stufe 8: schwierigste Sätze, Auswahl aus vier Schreibungen',
@@ -550,9 +601,9 @@
       'Stufe 2: dazu Namen und Wochentage',
       'Stufe 3: Eigennamen und Orte (München, Bodensee), längere Sätze',
       'Stufe 4: Verben und Adjektive bleiben klein, mehr Wörter im Satz',
-      'Stufe 5: Verben als Nomen (Das Schwimmen, Beim Lesen)',
+      'Stufe 5: Verben als Nomen (Das Schwimmen, Beim Lesen); die Anzahl der Wörter wird nicht mehr genannt',
       'Stufe 6: längere Sätze mit vielen kleinen Wörtern',
-      'Stufe 7: Nominalisierung und Eigennamen gemischt',
+      'Stufe 7: dazu Adjektive als Nomen (etwas Spannendes) und Tageszeiten (gestern Abend)',
       'Stufe 8: lange Sätze mit allen Fällen',
     ],
   });
@@ -616,7 +667,7 @@
       'Stufe 3: Texte mit ein bis zwei Fehlern, dazu Groß-/Kleinschreibung und das/dass',
       'Stufe 4: zwei Fehler, Auswahl aus drei Schreibungen',
       'Stufe 5: längere Texte mit gemischten Fehlerarten',
-      'Stufe 6: zwei bis drei Fehler, schwierigere Wörter',
+      'Stufe 6: zwei bis drei Fehler, schwierigere Wörter; die Zahl der Fehler wird nicht verraten',
       'Stufe 7: drei Fehler in längeren Texten',
       'Stufe 8: die schwierigsten Texte, drei Fehler, Auswahl aus vier Schreibungen',
     ],
@@ -635,6 +686,7 @@
   /* ---------------- Wiederaufbau aus Art + Parametern ---------------- */
   function buildTask(skill, lv, k, p) {
     if (k === 'pick') return makePick(skill, lv, byId.get(p.w), p.o);
+    if (k === 'falsch') return makeFalsch(skill, lv, byId.get(p.w), p.f, p.o);
     if (k === 'gap') return makeGap(skill, lv, byId.get(p.w), p.o);
     if (k === 'trenn') return makeTrenn(skill, lv, byId.get(p.w), p.o);
     if (k === 'fahnd') return makeFahnd(skill, lv, srcById(p.s), p.e);
@@ -677,9 +729,26 @@
     x: (o, w) => o.indexOf(w.frag) >= 0,
   };
   F.regel = OK;
+  /** Wortstamm bleibt gleich (Ableiten mit ä und äu): Buchstaben vor und nach dem Umlaut müssen zum verwandten Wort passen (Schrank – Schränke, nicht „Schräncke“) */
+  F.stammRegel = function (o, w) {
+    if (w.g !== 'ae' && w.g !== 'aeu') return true;
+    const teile = (s) => { const m = /^(.*?)(äu|ä|au|a)([^aeiouäöü]*)/.exec(s.toLowerCase()); return m && [m[1], m[3]]; };
+    const b0 = w.beleg.toLowerCase(), x = o.toLowerCase();
+    // im verwandten Wort zählt das letzte a oder au (Zusammenhang, Verkauf)
+    const bi = w.g === 'aeu' ? b0.lastIndexOf('au') : b0.lastIndexOf('a'), bv = b0.slice(0, bi), bn = /^[^aeiouäöü]*/.exec(b0.slice(bi + (w.g === 'aeu' ? 2 : 1)))[0];
+    const xi = x.search(/ä/); if (xi < 0) return false;
+    const t = [x.slice(0, xi), /^[^aeiouäöü]*/.exec(x.slice(xi + (w.g === 'aeu' ? 2 : 1)))[0]];
+    if (!t[0].endsWith(bv) && !bv.endsWith(t[0])) return false;
+    const n = bn.replace(/^(.)\1$/, '$1'); // schaffen – Geschäft
+    if (!t[1].startsWith(bn) && !t[1].startsWith(n + 't')) return false;
+    if (n && bn === n && t[1].charAt(n.length) === n.slice(-1)) return false; // ein Mitlaut zu viel
+    if (/^h/.test(t[1]) && !/^h/.test(bn)) return false;
+    return !/niss$|lig$/.test(x) && (!/dt/.test(x) || /dt/.test(b0));
+  };
   function solve(t) {
     switch (t.k) {
-      case 'pick': { const w = byId.get(t.word); return t.opts.filter((o) => OK[w.g](o, w))[0]; }
+      case 'pick': { const w = byId.get(t.word); return t.opts.filter((o) => OK[w.g](o, w) && F.stammRegel(o, w))[0]; }
+      case 'falsch': return t.opts.filter((o) => !byWord.has(o))[0]; // die Wortlisten enthalten nur richtige Schreibungen
       case 'gap': { const w = byId.get(t.word); return t.cards.filter((c) => OK[w.g](t.pre + c + t.suf, w))[0]; }
       case 'trenn': return t.opts.filter((h) => F.trennRegel(h))[0];
       case 'rede': return t.opts.filter((o) => F.redeRegel(o))[0];
@@ -714,6 +783,7 @@
     const wTier = (id) => { const w = byId.get(id); return w ? w.t : 2; };
     const nOpt = (t.opts || t.cards || []).length;
     switch (t.k) {
+      case 'falsch': return wTier(t.word) + 0.45 * (nOpt - 2) + wl(byId.get(t.word)) / 6 + 0.6;
       case 'pick': return wTier(t.word) + 0.45 * (nOpt - 2) + wl(byId.get(t.word)) / 6;
       case 'gap': return wTier(t.word) + 0.45 * (nOpt - 2) + wl(byId.get(t.word)) / 6 + 0.4;
       case 'trenn': return wTier(t.word) + 0.45 * (nOpt - 2) + 1;
@@ -777,10 +847,18 @@
       const w = byId.get(t.word);
       if (!w) return ['Wort fehlt'];
       const forms = t.k === 'pick' ? t.opts : t.cards.map((c) => t.pre + c + t.suf);
-      const hits = forms.filter((o) => OK[w.g](o, w));
+      const hits = forms.filter((o) => OK[w.g](o, w) && F.stammRegel(o, w));
       if (hits.length !== 1) bad.push(`${hits.length} Optionen erfüllen die Regel für ${w.w}`);
       forms.forEach((o) => { if (o !== w.w && byWord.has(o)) bad.push(`Falschoption ${o} ist ein anderes Wort der Liste`); });
       if (forms.indexOf(w.w) < 0) bad.push('richtiges Wort fehlt');
+    }
+    if (t.k === 'falsch') {
+      const w = byId.get(t.word);
+      if (!w || t.a === w.w) bad.push('falsch: Wort');
+      else if (OK[w.g](t.a, w) && F.stammRegel(t.a, w) && !(FD.dritte.get(w.w) || []).includes(t.a)) bad.push('falsch: Fehlform erfüllt die Regel: ' + t.a);
+      const n = t.opts.filter((o) => !byWord.has(o)).length;
+      if (n !== 1) bad.push(`falsch: ${n} Wörter stehen nicht in den Listen`);
+      if (t.opts.includes(w.w)) bad.push('falsch: das richtige Wort steht daneben');
     }
     if (t.k === 'trenn') {
       const w = byId.get(t.word);
@@ -799,8 +877,9 @@
         if (!/\{/.test(raw)) bad.push('Fehlerwort ohne Marke');
         if (e.kind === 'w') {
           const w = byWord.get(s.toks[e.ti].mark.right);
-          if (e.shown === w.w || w.wrongWords.indexOf(e.shown) < 0) bad.push('gezeigter Fehler steht nicht in der Fehlerliste: ' + e.shown);
-          if (OK[w.g](e.shown, w)) bad.push('gezeigter Fehler erfüllt die Regel: ' + e.shown);
+          const dritte = (FD.dritte.get(w.w) || []).includes(e.shown);
+          if (e.shown === w.w || (w.wrongWords.indexOf(e.shown) < 0 && !dritte)) bad.push('gezeigter Fehler steht nicht in der Fehlerliste: ' + e.shown);
+          if (!dritte && OK[w.g](e.shown, w)) bad.push('gezeigter Fehler erfüllt die Regel: ' + e.shown);
           e.opts.forEach((o) => { if (o !== w.w && byWord.has(o)) bad.push('Falschoption ist ein anderes Wort: ' + o); });
         }
       });

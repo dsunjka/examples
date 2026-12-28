@@ -75,6 +75,7 @@
   A.speechTexts = () => [].concat(Object.values(SAY), SAY_STARS, ...Object.values(ISLAND_SAY), Object.values(THEME_SAY));
   const islandSay = (id) => {
     const a = LT.areaById(id);
+    if (a && a.helloK4 && P.stageRank() >= 2) return [a.helloK4]; // eigener Text ab Klasse 4
     return ISLAND_SAY[id] ? ISLAND_SAY[id].slice() : a ? [a.hello] : [];
   };
   A.islandSay = islandSay;
@@ -516,7 +517,9 @@
     let left = total;
     // Countdown ohne Zahlen und Text: ein schrumpfender Ring mit ⏳ (für Vorleser: Sekunden im Label)
     const ring = el('div.break-ring', { role: 'timer', 'aria-label': `Noch ${left} Sekunden` }, U.emoji('⏳'));
-    const counter = el('p.p-muted.sr-only', '');
+    // Lesekinder (ab Klasse 4) sehen die Restzeit auch als Satz: So ist klar, warum der Knopf noch wartet
+    const liest = P.stageRank() >= 2;
+    const counter = el('p.p-muted' + (liest ? '.break-rest' : '.sr-only'), '');
     const ov = LT.ui.overlay([
       el('h2', 'Bewegungspause!'),
       el('span.break-emoji.emoji', icon),
@@ -530,7 +533,7 @@
     const show = () => {
       ring.style.setProperty('--p', String(Math.max(0, left / total)));
       ring.setAttribute('aria-label', left > 0 ? `Noch ${left} Sekunden` : 'Fertig');
-      counter.textContent = left > 0 ? `Noch ${left} ${left === 1 ? 'Sekunde' : 'Sekunden'} …` : 'Super gemacht!';
+      counter.textContent = left > 0 ? `Noch ${left} ${left === 1 ? 'Sekunde' : 'Sekunden'} …` : liest ? 'Die Pause ist geschafft.' : 'Super gemacht!';
     };
     show();
     const iv = setInterval(() => {
@@ -576,6 +579,8 @@
     LT.engine.stop();
     const { screen } = LT.ui.screen({ className: 'limit-screen', place: 'sky' });
     LT.ui.setMascot({ big: true });
+    const liest = P.stageRank() >= 2;
+    const satz = liest ? 'Die Spielzeit für heute ist um. Dein Fortschritt ist gespeichert, morgen geht es weiter.' : 'Flo ist müde und macht jetzt ein Nickerchen. 💤 Morgen spielen wir weiter!';
     // 3D: Nacht über der Inselwelt, Flo macht sein Nickerchen – beim nächsten Bildschirm wieder Tag
     const W = LT.w3d;
     if (world() && W.env && W.env.setMood) {
@@ -590,11 +595,13 @@
       el('div.splash',
         el('div.flo-big', { html: LT.ui.floSVG(), style: { animation: 'none', opacity: '0.9' } }),
         el('h1', { style: { fontSize: 'clamp(30px,6vmin,56px)' } }, 'Für heute ist Schluss!'),
-        el('p.limit-text', { style: { fontSize: 'clamp(18px,3vmin,26px)', maxWidth: '640px' } }, P.stageRank() >= 2 ? 'Die Spielzeit für heute ist um. Dein Fortschritt ist gespeichert, morgen geht es weiter.' : 'Flo ist müde und macht jetzt ein Nickerchen. 💤 Morgen spielen wir weiter!'),
+        el('p.limit-text', { style: { fontSize: 'clamp(18px,3vmin,26px)', maxWidth: '640px' } }, satz),
         el('button.p-btn.light.limit-more', { on: { click: () => parentGate(() => A.showMoreTime({ onDone: () => { A.screen = null; A.showHome(); } })) } }, '🔒 Eltern: Heute mehr Zeit')
       )
     );
-    LT.speech.say('Für heute ist Schluss! Flo ist müde und macht ein Nickerchen. Morgen spielen wir weiter!');
+    const gesagt = 'Für heute ist Schluss! ' + (liest ? satz : 'Flo ist müde und macht ein Nickerchen. Morgen spielen wir weiter!');
+    LT.speech.say(gesagt);
+    if (liest) LT.ui.onMascotTap = () => LT.speech.say(gesagt); // nicht den Hinweis der Weltkarte
   };
 
   /* ------------------------------------------------------------------
@@ -637,19 +644,52 @@
      An 2 bis 4 Tagen je Woche ist die erste davon eine längere Sache (adv.lang, LT.fokus.vorschlag: „Suchen“, „Geschichten“, sonst Wissensreise,
      Punkte verbinden, Nachspuren). Sie ist freiwillig: Die Schatzkiste öffnet sich auch ohne sie, und weil sie kein Preis sein soll, ist die Kiste an
      solchen Tagen erst zu sehen, wenn sie offen ist. Klasse 4 hat ihren Platz in den Missionen (js/games/klasse4/_sammeln.js).
-     adv.v: an welchen Tagen etwas Längeres dabei war.
+     adv.v: an welchen Tagen etwas Längeres dabei war ('JJJJ-MM-TT Spiel'); ab Klasse 4 die Auswahl der letzten 14 Tage ('JJJJ-MM-TT Spiel,Spiel,Spiel').
      ------------------------------------------------------------------ */
   /** Kiste bereit: alle Stationen geschafft; die längere darf offen bleiben (außer sie ist die einzige). */
   function chestReady(adv) {
     const rest = adv.done.filter((d, i) => adv.games[i] !== adv.lang);
     return rest.length ? rest.every(Boolean) : adv.done.every(Boolean);
   }
+  /**
+   * Ab Klasse 4 ist alles frei: Zuerst kommt, was am längsten nicht dran war (vorgeschlagen oder gespielt), so sind alle offenen Spiele in höchstens
+   * zwei Wochen einmal dabei. Übungsbedarf und fällige Wiederholungen ziehen ein Spiel um drei Tage vor, nur nicht das von gestern. Jede Station aus einer anderen
+   * Insel; ab Klasse 5 zuerst die des eigenen Jahrgangs (Mathe, Deutsch, Englisch). → Spiel-Ids
+   */
+  function abenteuerK4(today, adv, v) {
+    const letzter = {}; // Spiel → Tag, an dem es zuletzt dran war
+    const dran = (id, tag) => { if (tag <= today && !(letzter[id] > tag)) letzter[id] = tag; };
+    v.forEach((x) => x.slice(11).split(',').forEach((id) => dran(id, x.slice(0, 10))));
+    if (adv && Array.isArray(adv.games) && adv.date) adv.games.forEach((id) => dran(id, adv.date));
+    const eigener = P.stageRank() >= 3 ? LT.stages.grade(LT.contentStage()) : 0;
+    const ordered = LT.gameOrder.map((id) => LT.games[id])
+      .filter((g) => g.type !== 'free' && g.area !== 'kino' && !g.ruhig && LT.gameShown(g) && gameOpen(g.id)) // ruhige Übungen kommen über die Missionen
+      .map((g) => {
+        const rec = P.profile.games[g.id];
+        if (rec && rec.lastPlayed) dran(g.id, U.today(new Date(rec.lastPlayed)));
+        const her = letzter[g.id] ? Math.min(20, Math.round((Date.parse(today) - Date.parse(letzter[g.id])) / 86400000)) : 20;
+        const ueben = P.status(g.id) === 'practice' || !!(LT.k4 && LT.k4.dueKeys(g.skillKeys || []).length);
+        const w = her + Math.random() + (ueben && her > 1 ? 3 : 0) + (eigener && (LT.areaById(g.area) || {}).grade === eigener ? 100 : 0);
+        return { g, w };
+      })
+      .sort((a, b) => b.w - a.w);
+    const chosen = [], usedAreas = new Set();
+    ordered.forEach(({ g }) => { if (chosen.length < 3 && !usedAreas.has(g.area)) { chosen.push(g.id); usedAreas.add(g.area); } });
+    ordered.forEach(({ g }) => { if (chosen.length < 3 && !chosen.includes(g.id)) chosen.push(g.id); }); // weniger als drei Inseln mit Lernspielen
+    return chosen;
+  }
   function adventure() {
     const today = U.today();
     let adv = P.profile.adventure;
     const all = !real();
     const valid = adv && adv.date === today && adv.games.every((id) => LT.games[id] && gameOpen(id));
-    if (!valid) {
+    const vorher = (adv && Array.isArray(adv.v) ? adv.v.map(String) : []).filter((x) => x.slice(0, 10) !== today);
+    if (!valid && P.stageRank() >= 2) {
+      const games = abenteuerK4(today, adv, vorher);
+      adv = { date: today, games, done: games.map(() => false), rewarded: false, v: vorher.concat(today + ' ' + games.join()).slice(-14) };
+      P.profile.adventure = adv;
+      P.save();
+    } else if (!valid) {
       // Schulspiele (Klasse 1) nur, wenn die Schul-Reihe frei ist; Erklärfilme nie
       // (die stehen in Flos Kino und auf Flos Reise Teil 2).
       const school = schoolUnlocked();
@@ -670,8 +710,6 @@
           if (g.area === 'zahlen' || g.area === 'sprache') w += 1;
           // Schulkinder: Schulstoff bevorzugen
           if (k1 && isSchool(LT.areaById(g.area))) w += 3;
-          // Ab Klasse 5: zuerst je ein Spiel aus den Inseln des eigenen Jahrgangs (Klasse 5: Mathe, Deutsch, Englisch), dann Tüfteln, Malen oder Wiederholen
-          if (P.stageRank() >= 3 && (LT.areaById(g.area) || {}).grade === LT.stages.grade(LT.contentStage())) w += 100;
           return { g, w };
         })
         .sort((a, b) => b.w - a.w);
@@ -681,10 +719,10 @@
       // Längere Sache: nicht am Tag, an dem Flo das Tagesabenteuer samt Kiste erst vorstellt (S-F3)
       const F = LT.fokus;
       const art = (g) => (F ? F.art(g) : null);
-      const v = (adv && Array.isArray(adv.v) ? adv.v : []).filter((x) => String(x).slice(0, 10) !== today);
+      const v = vorher.filter((x) => !x.includes(',')); // ohne die Auswahl-Einträge aus Klasse 4 und höher (nach einem Zurückstellen)
       const flag = P.profile.unlocked && P.profile.unlocked.flags && P.profile.unlocked.flags.adventure;
       const neu = !all && (queued('adventure').length > 0 || (flag && U.today(new Date(flag)) === today));
-      const plan = !F || neu || P.stageRank() >= 2 ? { spiel: null, erlaubt: P.stageRank() >= 2 }
+      const plan = !F || neu ? { spiel: null, erlaubt: false }
         : F.vorschlag({ verlauf: v, offen: (g) => LT.gameShown(g) && gameOpen(g.id) && (school || !isSchool(LT.areaById(g.area))) && (!all || !LT.reise || !LT.reise.ready || LT.reise.ready(g.id)) });
       let lang = plan.spiel;
       const chosen = lang ? [lang] : [];
@@ -693,7 +731,7 @@
       for (const { g } of ordered) {
         if (chosen.length === 3) break;
         if (g.ruhig || usedAreas.has(g.area)) continue; // ruhige Übungen kommen nur über den Plan
-        if (P.stageRank() < 2 && art(g)) { // höchstens eine längere Sache am Tag, und nur, wenn die Woche noch Platz hat
+        if (art(g)) { // höchstens eine längere Sache am Tag, und nur, wenn die Woche noch Platz hat
           if (lang || !plan.erlaubt || (plan.eben || []).includes(art(g))) { spaeter.push(g); continue; }
           lang = g.id;
           chosen.unshift(g.id);
@@ -701,8 +739,6 @@
         usedAreas.add(g.area);
       }
       spaeter.forEach((g) => { if (chosen.length < 3 && !usedAreas.has(g.area)) { chosen.push(g.id); usedAreas.add(g.area); } }); // erst wenige Inseln offen
-      // Ab Klasse 5 gibt es womöglich weniger als drei Bereiche mit Lernspielen: dann mehrere aus demselben
-      if (P.stageRank() >= 3) ordered.forEach(({ g }) => { if (chosen.length < 3 && !g.ruhig && !chosen.includes(g.id)) chosen.push(g.id); });
       adv = { date: today, games: chosen, done: chosen.map(() => false), rewarded: false };
       if (lang) { adv.lang = lang; v.push(today + ' ' + lang); }
       if (v.length) adv.v = v.slice(-14);
@@ -810,12 +846,13 @@
         on: { click: () => LT.ui.previewTap(st, { say: gameSay(id).concat(SAY.T2), group: stations, go: () => { LT.sfx.play('click'); startGame(id, { from: 'home' }); } }) },
       }, U.emoji(g.icon), a ? el('span.station-isle', { 'aria-hidden': 'true' }, U.emoji(a.icon)) : null);
       if (a) LT.ui.applyArea(st, a);
-      stations.appendChild(st);
+      // Lesekinder (ab Klasse 4): der Titel steht darunter (für Vorleser schon als aria-label am Knopf)
+      stations.appendChild(P.stageRank() >= 2 ? el('div.station-box', st, el('span.station-name', { 'aria-hidden': 'true', on: { click: () => st.click() } }, g.title)) : st);
     });
     const chest = adv.lang && !ready && !adv.rewarded ? null : el('span.chest.emoji' + (ready && !adv.rewarded ? '.open' : ''), adv.rewarded ? '🎉' : '🎁');
     // Überschrift als Symbol: ☀️ antippen sagt, was das ist (Text nur für Vorleser)
     const head = el('button.daily-title', { type: 'button', 'aria-label': 'Tagesabenteuer', on: { click: () => { LT.sfx.play('pop'); LT.speech.say(SAY.T1); } } }, U.emoji('☀️'), el('span.sr-only', 'Tagesabenteuer'));
-    const box = el('div.daily' + (queued('adventure').length ? '.is-pending' : ''),
+    const box = el('div.daily' + (P.stageRank() >= 2 ? '.mit-namen' : '') + (queued('adventure').length ? '.is-pending' : ''),
       head,
       stations,
       chest ? el('span.station-arrow', '➜') : null,
@@ -949,6 +986,11 @@
     const map3d = world();
     const albumBtn = el('button.btn-round', { title: 'Sticker-Album', 'aria-label': 'Sticker-Album', on: { click: () => { LT.sfx.play('click'); A.showAlbum(); } } }, U.emoji('📒'));
     const parentBtn = el('button.btn-round', { title: 'Elternbereich', 'aria-label': 'Elternbereich', style: { opacity: '0.8' }, on: { click: () => parentGate(A.showParents) } }, U.emoji('🔒'));
+    if (stufeHinweis()) { // Lernstufe unter dem Alter: stiller Punkt, damit Eltern hineinschauen (was es ist, steht hinter dem Passwort)
+      parentBtn.classList.add('hat-hinweis');
+      parentBtn.setAttribute('aria-label', 'Elternbereich, ein Hinweis für Eltern');
+      parentBtn.appendChild(el('i.eltern-punkt', { 'aria-hidden': 'true' }));
+    }
     const k4Btn = LT.k4s && LT.k4s.ui ? LT.k4s.ui.homeButton() : null; // Klasse 4: 🃏 Sammlung
     const { screen } = LT.ui.screen({ className: 'home' + (map3d ? ' is-map' : ''), title: 'Lernwelt mit Flo', icon: '🦊', right: [LT.profilesUI ? LT.profilesUI.chip() : null, LT.ui.starCounter(), k4Btn, albumBtn, parentBtn], place: 'home', frame: homeFrame, live: true });
     screen.style.setProperty('--area', '#4a90e2');
@@ -1338,7 +1380,7 @@
     screen.appendChild(content);
     content.appendChild(el('div.area-hero', { 'aria-hidden': 'true' }));
     LT.ui.setMascot({ big: false });
-    LT.ui.onMascotTap = () => LT.speech.say(a.hello + ' Tippe auf ein Spiel!');
+    LT.ui.onMascotTap = () => LT.speech.say(LT.areaText(a, 'hello') + ' Tippe auf ein Spiel!');
 
     if (areaId === 'wissen' && hasBook()) {
       content.appendChild(
@@ -1369,7 +1411,8 @@
     // Nur freie Spiele (Reise-Reihenfolge). Bei „alles frei“: noch nicht „bereite“ Spiele
     // (Voraussetzung aus LT.reise.REQUIRES fehlt) dezent mit 🌱 hinten – nie gesperrt.
     const readyOf = (g) => isReal || !LT.reise || !LT.reise.ready || LT.reise.ready(g.id);
-    const list = isReal ? UL().openGames(areaId).map((id) => LT.games[id]).filter(Boolean) : LT.shownGamesOfArea(areaId);
+    const list = isReal && a.gamesK4 && P.stageRank() >= 2 ? LT.shownGamesOfArea(areaId).filter((g) => gameOpen(g.id)) // eigene Reihenfolge ab Klasse 4
+      : isReal ? UL().openGames(areaId).map((id) => LT.games[id]).filter(Boolean) : LT.shownGamesOfArea(areaId);
     const freshCards = [];
     const spiele = [];
     list.filter(readyOf).concat(list.filter((g) => !readyOf(g))).forEach((g) => {
@@ -1421,7 +1464,7 @@
     const lines = [];
     if (!A.greeted[areaId]) {
       A.greeted[areaId] = true;
-      lines.push(a.hello);
+      lines.push(LT.areaText(a, 'hello'));
       // allererster Besuch irgendeiner Insel: erklären, wie man hier auswählt
       if (LT.ui.previewOn() && !hint('islandHelp')) { hint('islandHelp', true); lines.push(SAY.I1); }
     } else lines.push('Was möchtest du spielen?');
@@ -1583,6 +1626,7 @@
      Elternbereich
      ------------------------------------------------------------------ */
   A.showParents = function (tab = 'overview') {
+    if (tab === 'lesen' && P.stageRank() >= 2) tab = 'overview'; // Lesekinder brauchen den Reiter „Lesen lernen“ nicht
     A.screen = 'parents';
     LT.engine.stop();
     LT.speech.stop();
@@ -1595,7 +1639,7 @@
     const tabs = [
       ['overview', '📊 Überblick'],
       ['progress', '📈 Lernstand'],
-      ['lesen', '📖 Lesen lernen'],
+      ...(P.stageRank() < 2 ? [['lesen', '📖 Lesen lernen']] : []),
       ...(k4Tab() ? [['klasse4', P.stageRank() >= 3 ? `🎒 ${LT.stages.LABEL[P.stage()]}` : '🎒 Klasse 3/4']] : []),
       ['settings', '⚙️ Einstellungen'],
       ['didactics', '🎓 Pädagogik'],
@@ -1629,8 +1673,70 @@
     return `${Math.floor(m / 60)} Std. ${m % 60} Min.`;
   }
 
+  /** Spiele einer Insel für den Elternbereich: ab Klasse 4 nur sichtbare oder schon gespielte (sonst stünden dort Kita-Spiele, die es für das Kind nicht gibt). */
+  const elternSpiele = (areaId) => LT.gamesOfArea(areaId).filter((g) => P.stageRank() < 2 || LT.gameShown(g) || (P.profile.games[g.id] || {}).rounds > 0);
+
+  /* Lernstufe unter dem Alter (LT.profiles.stufeZuNiedrig): Karte ganz oben im Überblick, dieselbe Frage nach dem Ändern des Alters. Umgestellt wird nur
+     auf Knopfdruck der Eltern. */
+  const stufeHinweis = () => (LT.profiles ? LT.profiles.stufeZuNiedrig(LT.profiles.active()) : null);
+  /** Was die Lesekind-Einstellungen (LT.profiles.READER_PRESET) außer der Lernstufe ändern, in Worten. */
+  function lesekindText() {
+    const bisher = P.settings().dailyLimit;
+    return 'Vorlesen nur auf Tipp, Text sichtbar, Vormachen, Wort-Einführung und Zwei-Tipp-Vorschau aus, Bewegungspause nach 30 Minuten und Tageslimit 45 Minuten'
+      + (bisher === 45 ? '' : ` (bisher ${bisher ? bisher + ' Minuten' : 'kein Limit'})`);
+  }
+  /** Satz, Erklärung und die beiden Knöpfe zum Hinweis; danach() läuft nach jeder Wahl. */
+  function stufeTeile(h, danach) {
+    const Pr = LT.profiles, ziel = LT.stages.LABEL[h.soll], lesekind = LT.stages.atLeast(h.soll, 'klasse4');
+    return {
+      satz: LT.profilesUI.stufeSatz(Pr.active(), h),
+      folge: lesekind ? `Beim Umstellen ändern sich: Lernstufe ${ziel}, ${lesekindText()}. Sterne, Sticker und Stufen bleiben.`
+        : `Beim Umstellen ändert sich nur die Lernstufe: Alle Kita-Spiele sind dann frei, dazu kommt ${ziel}. Pausen und Tageslimit bleiben, wie sie sind.`,
+      knoepfe: [
+        el('button.p-btn.light', { type: 'button', 'data-stufe': 'lassen', on: { click: () => { Pr.stufeLassen(Pr.activeId()); danach(); } } }, 'So lassen'),
+        el('button.p-btn', { type: 'button', 'data-stufe': 'um', on: { click: () => {
+          if (lesekind) A.applyReaderPreset(); else P.setSetting('stage', h.soll);
+          LT.ui.toast(`Auf ${ziel} umgestellt`, 2600, { say: false });
+          A.weltAngleichen();
+          danach();
+        } } }, `Auf ${ziel} umstellen`),
+      ],
+    };
+  }
+  /** Lernstufe ab Klasse 4, aber die Hilfen für Nichtleser stehen noch auf ihren Startwerten (von Hand umgestellt, bevor die App danach fragte)?
+      Was Eltern selbst eingestellt haben (Stempel in settingsT), wird nicht gemeldet; „So lassen“ gilt dauerhaft (settings.lesekindOk). */
+  const LESEKIND = ['speechMode', 'showText', 'demoFirst', 'wordIntro', 'previewTap'];
+  function lesekindOffen() {
+    if (!LT.profiles || P.stageRank() < 2 || P.settings().lesekindOk) return false;
+    const pre = LT.profiles.READER_PRESET(), t = P.profile.settingsT || {};
+    return LESEKIND.some((k) => P.settings()[k] !== pre[k] && !t[k]);
+  }
+  function lesekindKarte() {
+    const fertig = () => A.showParents('overview');
+    return el('div.p-card.p-lesekind', { role: 'status' }, el('h3', '📖 Auch die Lesekind-Einstellungen übernehmen?'),
+      el('p', `${LT.profiles.shownName(LT.profiles.active()) || 'Ihr Kind'} spielt auf Lernstufe ${LT.stages.LABEL[P.stage()]}, die Hilfen für Kinder, die noch nicht lesen, sind aber noch an.`),
+      el('p', `Empfohlen für Kinder, die selbst lesen: ${lesekindText()}. Lernstufe, Sterne und Sticker bleiben.`),
+      el('div.p-row',
+        el('button.p-btn.light', { type: 'button', 'data-lesekind': 'lassen', on: { click: () => { P.setSetting('lesekindOk', true); fertig(); } } }, 'So lassen'),
+        el('button.p-btn', { type: 'button', 'data-lesekind': 'um', on: { click: () => { A.applyReaderPreset(); LT.ui.toast('Lesekind-Einstellungen übernommen', 2600, { say: false }); fertig(); } } }, 'Übernehmen')));
+  }
+  /** Nach dem Ändern des Alters (Karte „Kinder“): dieselbe Wahl als Dialog; Escape entscheidet nichts, die Karte im Überblick bleibt. */
+  A.stufeFragen = function (danach) {
+    const h = stufeHinweis();
+    if (!h) return;
+    const t = stufeTeile(h, () => { ov.remove(); danach(); });
+    const ov = LT.ui.overlay([el('p.ask-text', t.satz), el('p', t.folge), el('div.ask-buttons', ...t.knoepfe)], { className: 'ask.stufe-frage', cancel: () => ov.remove() });
+  };
+
   function renderOverview(body) {
     const prof = P.profile;
+    const hinweis = stufeHinweis();
+    if (hinweis) {
+      const t = stufeTeile(hinweis, () => A.showParents('overview'));
+      body.appendChild(el('div.p-card.p-stufe', { role: 'status' }, el('h3', '🎒 Passt die Lernstufe noch?'), el('p', el('b', t.satz)), el('p', t.folge), el('div.p-row', ...t.knoepfe)));
+    }
+    if (lesekindOffen()) body.appendChild(lesekindKarte());
+    if (LT.profilesUI) LT.profilesUI.stufeZeilen(() => A.showParents('overview')).forEach((z) => body.appendChild(z));
     const games = Object.entries(prof.games);
     const rounds = U.sum(games.map(([, g]) => g.rounds || 0));
     const tasks = U.sum(games.map(([, g]) => g.tasks || 0));
@@ -1654,7 +1760,7 @@
       )
     );
     if (UL()) body.appendChild(el('div.p-card.p-unlock-overview', el('h3', '🔓 Freigeschaltet'), el('p', unlockStatsText()), el('p.p-muted', 'Ändern unter Einstellungen → Schritt für Schritt.')));
-    if (LT.reise) body.appendChild(renderReiseCard());
+    if (LT.reise && P.stageRank() < 2) body.appendChild(renderReiseCard());
     const maxSec = Math.max(60, ...week.map((w) => w.sec));
     body.appendChild(
       el('div.p-card',
@@ -1664,10 +1770,10 @@
     );
 
     // Empfehlungen (Spiele eines Jahrgangs ab Klasse 5 nur, wenn er angezeigt wird oder das Spiel schon gespielt wurde;
-    // ab Klasse 5 außerdem keine ausgeblendeten Kita-Spiele, die das Kind nie gespielt hat)
+    // ab Klasse 4 außerdem keine ausgeblendeten Kita-Spiele, die das Kind nie gespielt hat; gemeinsam üben lassen sich dort nur sichtbare)
     const all = LT.gameOrder.map((id) => LT.games[id]).filter((g) => g.type !== 'free'
-      && (LT.gameShown(g.id) || prof.games[g.id] || (!(g.grade >= 5) && P.stageRank() < 3)));
-    const practice = all.filter((g) => P.status(g.id) === 'practice');
+      && (LT.gameShown(g.id) || prof.games[g.id] || (!(g.grade >= 5) && P.stageRank() < 2)));
+    const practice = all.filter((g) => P.status(g.id) === 'practice' && (P.stageRank() < 2 || LT.gameShown(g)));
     const solid = all.filter((g) => P.status(g.id) === 'solid');
     const untried = all.filter((g) => P.status(g.id) === 'new');
     const rec = el('div.p-card', el('h3', 'Empfehlungen'));
@@ -1685,7 +1791,7 @@
     areaGroups().forEach((grp) => {
       if (grp.title) table.appendChild(el('tr.p-group-row', el('th', { colSpan: 4 }, grp.title)));
       grp.areas.forEach((a) => {
-      const gs = LT.gamesOfArea(a.id);
+      const gs = elternSpiele(a.id);
       if (!gs.length) return;
       const recs = gs.map((g) => prof.games[g.id]).filter(Boolean);
       const reached = U.sum(gs.map((g) => (prof.games[g.id] ? prof.games[g.id].maxLevelReached || 1 : 0)));
@@ -1860,7 +1966,7 @@
     if (dran) body.appendChild(dran);
     // Heute fällige Wiederholungen
     const dueGames = LT.gameOrder.map((id) => LT.games[id])
-      .filter((g) => g && P.profile.games[g.id] && P.profile.games[g.id].rounds)
+      .filter((g) => g && P.profile.games[g.id] && P.profile.games[g.id].rounds && (P.stageRank() < 2 || LT.gameShown(g)))
       .map((g) => ({ g, info: itemInfo(g.id) }))
       .filter((x) => x.info && x.info.due.length)
       .sort((a, b) => b.info.due.length - a.info.due.length);
@@ -1868,7 +1974,7 @@
     if (dueGames.length) {
       dueCard.appendChild(el('ul.p-due-list', dueGames.slice(0, 8).map(({ g, info }) => el('li', el('b', `${g.icon} ${g.title}`), ` (${info.due.length}): ${info.list(info.due, 6)}`))));
       if (dueGames.length > 8) dueCard.appendChild(el('p.p-muted', `… und ${dueGames.length - 8} weitere Spiele.`));
-      dueCard.appendChild(el('p.p-muted', 'Fällige Inhalte kommen beim nächsten Spielen automatisch dran; Flos Reise schlägt außerdem das Spiel mit den meisten fälligen Inhalten als Tipp vor.'));
+      dueCard.appendChild(el('p.p-muted', P.stageRank() >= 2 ? 'Fällige Inhalte kommen beim nächsten Spielen automatisch dran; das Tagesabenteuer zieht solche Spiele vor.' : 'Fällige Inhalte kommen beim nächsten Spielen automatisch dran; Flos Reise schlägt außerdem das Spiel mit den meisten fälligen Inhalten als Tipp vor.'));
     } else dueCard.appendChild(el('p', 'Heute ist nichts fällig.'));
     body.appendChild(dueCard);
     areaGroups().forEach((grp) => {
@@ -1876,10 +1982,11 @@
       body.appendChild(el('h2.p-group-head', grp.title));
       body.appendChild(el('p.p-muted', grp.grade >= 5
         ? `Schulstoff der Klasse ${grp.grade} (Gymnasium).`
+        : grp.grade === 4 ? 'Schulstoff der Klassen 3 und 4 (LehrplanPLUS Bayern).'
         : 'Schulstoff der ersten Klasse (Brücke von der Vorschule bis zum Ende von Klasse 1): Rechenschule, Leseschule, Sachkunde-Schule und Flos Kino mit Erklärfilmen.'));
     }
     grp.areas.forEach((a) => {
-      const gs = LT.gamesOfArea(a.id);
+      const gs = elternSpiele(a.id);
       if (!gs.length) return;
       const table = el('table.p-table.p-progress', el('tr', el('th', 'Spiel'), el('th', 'Stufe'), el('th', 'Runden'), el('th', 'Auf Anhieb'), el('th', 'Verlauf'), el('th', 'Status')));
       gs.forEach((g) => {
@@ -1968,6 +2075,16 @@
       LT.ui.toast('Lernstufe gespeichert');
       if (before !== P.stage()) A.weltAngleichen(); // andere Stufe, andere Inseln
       A.showParents('settings');
+      // Erst jetzt Klasse 4 oder höher: Die Hilfen für Nichtleser blieben sonst unbemerkt an (alles wird vorgelesen, Inseln öffnen erst beim zweiten Tipp)
+      const pre = LT.profiles ? LT.profiles.READER_PRESET() : {};
+      if (P.stageRank(before) < 2 && P.stageRank() >= 2 && LESEKIND.some((k) => k in pre && P.settings()[k] !== pre[k])) {
+        LT.ui.ask('Auch die Lesekind-Einstellungen' + kidOf().replace(' von ', ' für ') + ' übernehmen? Empfohlen für Kinder, die selbst lesen: ' + lesekindText() + '.', { yes: 'Übernehmen', no: 'Nur die Lernstufe' }).then((ok) => {
+          if (!ok) { P.setSetting('lesekindOk', true); return; } // entschieden: im Überblick nicht noch einmal fragen
+          A.applyReaderPreset();
+          LT.ui.toast('Lesekind-Einstellungen übernommen', 2600, { say: false });
+          A.showParents('settings');
+        });
+      }
     });
     stage.appendChild(row('Lernstufe', stageSel));
     if (P.stageRank() >= 3) {
@@ -1984,7 +2101,7 @@
       ? (P.stageRank() >= 1 ? 'freigeschaltet (Lernstufe „Klasse 1“ oder höher).' : 'freigeschaltet, weil Ihr Kind Flos Reise Teil 1 geschafft hat.')
       : 'noch nicht freigeschaltet.'));
     stage.appendChild(el('p.p-muted', '„Vorschule“ (Standard): Flos Reise startet mit Teil 1; die Kita-Inseln tauchen Schritt für Schritt auf, sobald Ihr Kind sie auf der Reise kennenlernt. Die Schul-Inseln (Rechenschule, Leseschule, Sachkunde-Schule, Flos Kino) kommen erst mit Teil 2. „Klasse 1“: Alle Spiele der Kita-Inseln sind sofort frei, Flos Reise Teil 2 „Schulabenteuer“ ist freigeschaltet und der Reise-Knopf öffnet direkt Teil 2; die Schul-Inseln erscheinen mit dem Kapitel „Erster Schultag“.' + (p1 ? '' : ' Sobald Ihr Kind Flos Reise Teil 1 geschafft hat, wird Teil 2 auch ohne diese Einstellung automatisch freigeschaltet.')));
-    stage.appendChild(el('p.p-muted', '„Klasse 4“ (für Lesekinder, Alter 9 bis 12): Die Kita- und Klasse-1-Inseln, Flos Reise und kleine Kinder-Hilfen (Vormachen, Wort-Einführung, Zwei-Tipp-Vorschau) sind ausgeblendet. Es erscheinen die Klasse-4-Inseln (Mathe-Arena …) und die Malwerkstatt; alle Aufgaben stehen als Text auf dem Schirm, Vorlesen geschieht nur auf Tipp, und die Schwierigkeit passt sich Fertigkeit für Fertigkeit automatisch dem Können Ihres Kindes an. Bei einem vorhandenen Kind: Knopf „Auf Lesekind-Einstellungen umstellen“ in der Karte „Lesen und Vorlesen“.'));
+    stage.appendChild(el('p.p-muted', '„Klasse 4“ (für Lesekinder, Alter 9 bis 12): Die Kita- und Klasse-1-Inseln und Flos Reise sind ausgeblendet. Es erscheinen die Klasse-4-Inseln (Mathe-Arena …) und die Malwerkstatt; alle Aufgaben stehen als Text auf dem Schirm, und die Schwierigkeit passt sich Fertigkeit für Fertigkeit automatisch dem Können Ihres Kindes an. Mit den Lesekind-Einstellungen wird außerdem nur auf Tipp vorgelesen, und die Hilfen für Kleinere (Vormachen, Wort-Einführung, Zwei-Tipp-Vorschau) entfallen: Beim Umstellen fragt die App danach, später geht es mit dem Knopf „Auf Lesekind-Einstellungen umstellen“ in der Karte „Lesen und Vorlesen“.'));
     stage.appendChild(el('p.p-muted', '„Klasse 5“ (Gymnasium in Bayern): Bisher gibt es Mathematik, Deutsch und Englisch. Auf der Insel „Mathe-Sternwarte“ stehen „Zahlen und Zahlenstrahl“, „Plus und Minus“ und „Größen-Markt 5“, in der „Deutsch-Bibliothek“ stehen „Wortarten-Sortierer“, „Satzglied-Werkstatt“, „Rechtschreib-Detektiv 5“ und „Zeichen-Setzer“, im „English Garden“ stehen „Words“, „Grammar Workshop“ und „Time Machine 5“. Die Tagesmissionen wechseln zwischen den drei Fächern, und das Tagesabenteuer enthält jeden Tag aus jedem Fach ein Spiel; die Tüftler-Insel und die Malwerkstatt bleiben. Die Klasse-4-Inseln sind ausgeblendet, bis Sie „Frühere Jahrgänge zum Wiederholen zeigen“ einschalten (empfohlen, solange die Sachfächer der Klasse 5 fehlen). Vorgelesen wird nur auf Tipp, mit der Stimme des Geräts; ohne deutsche Gerätestimme wird aus dem Diktat ein Abschreiben aus dem Gedächtnis. Englisch liest nur eine englische Gerätestimme vor; fehlt sie, fehlt der Knopf „Anhören“, und alle Aufgaben bleiben lösbar. Sterne, Sticker und Lernstände bleiben, und Sie können jederzeit zu Klasse 4 zurück.'));
     if (LT.stages.SELECTABLE.indexOf(curStage) < 0) stage.appendChild(el('p.p-muted', `„${LT.stages.LABEL[curStage]}“ lässt sich in diesem App-Stand noch nicht auswählen; die Einstellung stammt von einem Gerät oder einer Sicherung mit neuerem Stand. Gibt es hier noch keine eigenen Inhalte für diese Klasse, sieht Ihr Kind die der höchsten Klasse darunter, für die es welche gibt. Wählen Sie eine andere Stufe, kann „${LT.stages.LABEL[curStage]}“ auf diesem Gerät nicht wieder eingestellt werden.`));
     body.appendChild(stage);
@@ -2124,7 +2241,7 @@
     card.appendChild(el('p.p-muted', '„Nur auf Tipp“ ist für Kinder, die selbst lesen: Aufgaben stehen immer als Text auf dem Schirm, Flo (Tipp auf den Fuchs) und der 🔊-Knopf lesen sie auf Wunsch vor, sonst bleibt es still und es gibt keine Sprechpausen. Texte ohne Aufnahme liest die Stimme des Geräts (auf iPad/iPhone nach dem ersten Tipp).'));
     const btn = el('button.p-btn.light.p-reader-btn', { type: 'button', on: { click: () => {
       const keeps = P.stageRank() >= 3 ? `${LT.stages.LABEL[P.stage()]} (bleibt)` : 'Klasse 4';
-      LT.ui.ask('Die Einstellungen' + kidOf() + ' auf „Lesekind“ umstellen? Lernstufe ' + keeps + ', Vorlesen nur auf Tipp, Text sichtbar, Vormachen, Wort-Einführung und Zwei-Tipp-Vorschau aus, Bewegungspause nach 30 Minuten und Tageslimit 45 Minuten. Der Spielstand (Sterne, Sticker, Stufen) bleibt unverändert.', { yes: 'Umstellen' }).then((ok) => {
+      LT.ui.ask('Die Einstellungen' + kidOf() + ' auf „Lesekind“ umstellen? Lernstufe ' + keeps + ', ' + lesekindText() + '. Der Spielstand (Sterne, Sticker, Stufen) bleibt unverändert.', { yes: 'Umstellen' }).then((ok) => {
         if (!ok) return;
         A.applyReaderPreset();
         LT.ui.toast('Auf Lesekind-Einstellungen umgestellt', 2600, { say: false });
@@ -2332,9 +2449,9 @@
     areaGroups().forEach((grp) => {
     if (grp.title) body.appendChild(el('h2.p-group-head', grp.title));
     grp.areas.forEach((a) => {
-      const gs = LT.gamesOfArea(a.id);
+      const gs = elternSpiele(a.id);
       if (!gs.length) return;
-      const card = el('div.p-card', el('h3', `${a.icon} ${a.title}`), el('p', a.parent));
+      const card = el('div.p-card', el('h3', `${a.icon} ${a.title}`), el('p', LT.areaText(a, 'parent')));
       gs.forEach((g) => {
         const p = g.parent || {};
         card.appendChild(

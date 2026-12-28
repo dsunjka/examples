@@ -159,7 +159,7 @@
     if (lv === 2) return pick([[0, 100, 2], [0, 100, 2], [0, 50, 2], [0, 10, 2]]); // 0 – 1 000 (auch zwischen den Beschriftungen)
     if (lv === 3) return pick([[0, 1000, 2], [0, 1000, 2], [0, 500, 2]]); // 0 – 10 000, 0 – 5 000
     if (lv === 4) return [ri(1, 9) * 1000, 100, 5]; // Ausschnitt 3 000 – 4 000
-    if (lv === 5) return pick([[0, 10000, 2], [0, 10000, 2], [0, 5000, 2]]); // 0 – 100 000, 0 – 50 000
+    if (lv === 5) return pick([[0, 10000, 5], [0, 10000, 5], [0, 5000, 5]]); // 0 – 100 000, 0 – 50 000 (wie Stufe 4 und 6 nur jeder fünfte Strich beschriftet)
     if (lv === 6) return pick([[0, 100000, 5], [0, 100000, 5], [0, 50000, 5]]); // 0 – 1 000 000, 0 – 500 000
     if (lv === 7) return [ri(1, 9) * 10000, 1000, 5]; // Ausschnitt 30 000 – 40 000
     return chance(0.5) ? [ri(10, 99) * 10000, 1000, 5] : [ri(1, 18) * 50000, 5000, 5]; // Ausschnitt 340 000 – 350 000 oder 250 000 – 300 000

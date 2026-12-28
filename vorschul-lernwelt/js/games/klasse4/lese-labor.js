@@ -175,7 +175,7 @@
       if (!ctx.active) return;
     }
     const mixed = !R.skill;
-    const skill0 = R.skill || K.pick(G.ids, { last: R.last });
+    const skill0 = R.skill || G.gemischt(R.last);
     let t = nextTask(R, skill0, mixed);
     const skill = t.skill;
     R.last = skill;
@@ -197,7 +197,8 @@
     const main = el('div.ls-main', q);
     const input = el('div.ls-in');
     const fb = feedback(side);
-    if (t.ask) {
+    if (t.ask && t.ask.aussage) main.appendChild(el('div.ls-ask', el('span.ls-ask-l', 'Aussage'), el('span.ls-ask-t.is-a', t.ask.aussage)));
+    else if (t.ask) {
       main.appendChild(el('div.ls-ask', el('span.ls-ask-l', 'Frage'), el('span.ls-ask-t', t.ask.frage), el('span.ls-ask-l', 'Antwort'), el('span.ls-ask-t.is-a', t.ask.antwort)));
     }
     side.insertBefore(main, fb.el);
@@ -211,7 +212,7 @@
     wrap.appendChild(chip);
     wrap.appendChild(el('div.ls-split', view.box, side));
     if (t.k === 'zw') { view.paras[t.focus].classList.add('is-focus'); }
-    const speak = [t.q].concat(t.ask ? [t.ask.antwort] : [], t.ui === 'pick' ? t.opts : []).join('. ');
+    const speak = [t.q].concat(t.ask ? [t.ask.aussage || t.ask.antwort] : [], t.ui === 'pick' ? t.opts : []).join('. ');
     ctx.instruct(speak);
 
     let busy = false, resolveTask, finishedOnce = false;
@@ -402,17 +403,17 @@
     noDemo: true,
     skillKeys: G.ids,
     parent: {
-      skill: 'Lesen – mit Texten umgehen: Informationen im Text finden, die Belegstelle antippen, zwischen den Zeilen lesen (Schlüsse ziehen), Wortbedeutungen aus dem Zusammenhang erschließen, Reihenfolgen ordnen, Überschriften, Zwischenüberschriften und die Hauptaussage finden, Textsorten erkennen',
-      goal: 'Sicheres, genaues Lesen nach dem LehrplanPLUS Bayern (Jahrgangsstufe 3/4, Lesen – mit Texten und weiteren Medien umgehen): Das Kind entnimmt Texten Informationen, belegt Antworten mit einer Stelle im Text, zieht Schlüsse („Woran merkt man …?“), erschließt unbekannte Wörter aus dem Zusammenhang, bringt Handlungsschritte in die richtige Reihenfolge, ordnet Überschriften und Zwischenüberschriften zu, erkennt die Hauptaussage und unterscheidet Erzählung, Sachtext, Gedicht, Beschreibung, Anleitung und Brief oder E-Mail. Alle Texte sind selbst geschrieben (keine geschützten Texte); in den Sachtexten stehen nur überprüfte Tatsachen (Faktenblatt mit Quellen im README). Zu jeder Frage ist eine Belegstelle im Text hinterlegt, und jede Aufgabe hat genau eine richtige Antwort, die eine unabhängige Prüfung am Text nachrechnet: Die richtige Antwort ist durch die Belegstelle gedeckt, falsche Antworten sind nach dem Text nicht möglich. Das Spiel passt sich je Fertigkeit automatisch an (die Stufe ergibt sich aus Länge, Lesbarkeit und Schwierigkeit der Frage): nach drei richtigen Aufgaben in Folge wird es schwerer (am Anfang schneller), nach zwei falschen leichter. Fehlaufgaben kommen am nächsten Tag noch einmal. Nach dem ersten Fehler zeigt das Spiel, in welchem Absatz die Antwort steht (ohne sie zu verraten), nach dem zweiten Fehler die Lösung mit der Stelle im Text.',
+      skill: 'Lesen – mit Texten umgehen: Informationen im Text finden, Aussagen am Text prüfen (richtig, falsch, steht nicht im Text), die Belegstelle antippen, zwischen den Zeilen lesen (Schlüsse ziehen), Wortbedeutungen aus dem Zusammenhang erschließen, Reihenfolgen ordnen, Überschriften, Zwischenüberschriften und die Hauptaussage finden, Textsorten erkennen',
+      goal: 'Sicheres, genaues Lesen nach dem LehrplanPLUS Bayern (Jahrgangsstufe 3/4, Lesen – mit Texten und weiteren Medien umgehen): Das Kind entnimmt Texten Informationen, unterscheidet, was im Text steht und was nicht, belegt Antworten mit einer Stelle im Text, zieht Schlüsse („Woran merkt man …?“), erschließt unbekannte Wörter aus dem Zusammenhang, bringt Handlungsschritte in die richtige Reihenfolge, ordnet Überschriften und Zwischenüberschriften zu, erkennt die Hauptaussage und unterscheidet Erzählung, Sachtext, Gedicht, Beschreibung, Anleitung und Brief oder E-Mail. Alle Texte sind selbst geschrieben (keine geschützten Texte); in den Sachtexten stehen nur überprüfte Tatsachen (Faktenblatt mit Quellen im README). Zu jeder Frage ist eine Belegstelle im Text hinterlegt, und jede Aufgabe hat genau eine richtige Antwort, die eine unabhängige Prüfung am Text nachrechnet: Die richtige Antwort ist durch die Belegstelle gedeckt, falsche Antworten sind nach dem Text nicht möglich. Das Spiel passt sich je Fertigkeit automatisch an (die Stufe ergibt sich aus Länge, Lesbarkeit und dem, was die Frage verlangt): nach drei richtigen Aufgaben in Folge wird es schwerer (am Anfang schneller), nach zwei falschen leichter. Fehlaufgaben kommen am nächsten Tag noch einmal. Nach dem ersten Fehler zeigt das Spiel, in welchem Absatz die Antwort steht (ohne sie zu verraten), nach dem zweiten Fehler die Lösung mit der Stelle im Text.',
       levels: [
         'Stufe 1: sehr kurze Texte (etwa 30 bis 50 Wörter) mit einfachen Sätzen; eine Einzelheit finden, Textsorten an auffälligen Merkmalen erkennen',
         'Stufe 2: kurze Texte (etwa 40 bis 60 Wörter); Einzelheiten finden, einfache Reihenfolgen, Briefe und kurze Gedichte',
         'Stufe 3: Texte mit 50 bis 80 Wörtern; Fragen nach dem Warum, erste Zwischenüberschriften, Anleitungen und Beschreibungen',
         'Stufe 4: Texte mit 60 bis 100 Wörtern; mehrere Absätze, Wörter aus dem Zusammenhang erschließen, Hauptaussage und Überschrift wählen',
-        'Stufe 5: Texte mit 80 bis 115 Wörtern; die Stelle im Text antippen, Schlüsse aus zwei Stellen, Reihenfolgen mit vier Schritten',
-        'Stufe 6: Texte mit 90 bis 130 Wörtern und längeren Sätzen; zwischen den Zeilen lesen, Fachwörter erschließen, Zwischenüberschriften zuordnen',
-        'Stufe 7: längere Texte (etwa 110 bis 160 Wörter) mit Nebensätzen und Fremdwörtern; Schlüsse verbinden Absätze, Hauptaussage statt Einzelheit',
-        'Stufe 8: die längsten Texte (bis etwa 180 Wörter), auch Gedichte mit Bildern und förmliche E-Mails; Schlüsse aus mehreren Stellen, Hauptaussage und Lehre, Textsorte an feinen Merkmalen'
+        'Stufe 5: Texte mit 80 bis 180 Wörtern; die Stelle im Text antippen, Schlüsse ziehen, Reihenfolgen mit vier Schritten; hier enden die Fragen nach einzelnen Angaben und nach der Textsorte',
+        'Stufe 6: mehrere Textstellen verbinden; Aussagen prüfen: richtig, falsch oder steht nicht im Text; Fachwörter erschließen, Zwischenüberschriften zuordnen',
+        'Stufe 7: dazu lange Texte (250 bis 350 Wörter) mit fünf Absätzen; Schlüsse verbinden Absätze, Hauptaussage statt Einzelheit',
+        'Stufe 8: lange Texte (250 bis 350 Wörter); Schlüsse aus mehreren Stellen, schwierige Aussagen, Redewendungen und Wörter, die nicht jeder kennt, Hauptaussage und Lehre'
       ],
       tip: 'Lassen Sie Ihr Kind die Antwort immer am Text begründen: „Wo steht das?“ Beim Fehler zeigt das Spiel zuerst nur den Absatz mit der Stelle. Fragen mit „Woran merkt man …?“ stehen nicht wörtlich im Text; hier hilft die Frage „Was folgt daraus?“. Unbekannte Wörter lassen sich oft aus dem Satz davor und danach erschließen. Für die Hauptaussage hilft: Worum geht es in fast jedem Absatz? Eine Einzelheit kommt nur an einer Stelle vor. Bei Reihenfolgen sind Signalwörter wie „zuerst“, „danach“, „zum Schluss“ der Schlüssel. Texte und Fragen sind unabhängig von Gerät und Netz; der Text wird nicht vorgelesen, damit das Kind selbst liest (die Frage lässt sich auf Tipp vorlesen).',
     },

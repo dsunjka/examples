@@ -29,6 +29,21 @@ n Schwimmbad Schwimmbäder o | m Strand Strände o | f Stadt Städte o | n Dorf 
 m Abend Abende z | m Morgen Morgen z | m Nachmittag Nachmittage z | f Pause Pausen z | n Wochenende Wochenenden z | m Sommer Sommer z | m Winter Winter z
 m Montag Montage z | m Dienstag Dienstage z | m Mittwoch Mittwoche z | m Donnerstag Donnerstage z | m Freitag Freitage z | m Samstag Samstage z | m Sonntag Sonntage z
 n Essen Essen z | n Frühstück Frühstücke z
+f Trainerin Trainerinnen p | m Torwart Torwarte p | m Spieler Spieler p | f Spielerin Spielerinnen p | m Schiedsrichter Schiedsrichter p | f Schiedsrichterin Schiedsrichterinnen p
+m Forscher Forscher p | f Forscherin Forscherinnen p | m Reporter Reporter p | f Reporterin Reporterinnen p | m Sänger Sänger p | f Sängerin Sängerinnen p | m Zauberer Zauberer p
+m Kellner Kellner p | f Verkäuferin Verkäuferinnen p | m Gast Gäste p | f Cousine Cousinen p | f Klassensprecherin Klassensprecherinnen p | f Ärztin Ärztinnen p
+m Fuchs Füchse t | m Adler Adler t | m Biber Biber t | f Eidechse Eidechsen t | m Käfer Käfer t
+m Pokal Pokale d | f Medaille Medaillen d | n Trikot Trikots d | m Helm Helme d | f Kamera Kameras d | m Rucksack Rucksäcke d | f Fahrkarte Fahrkarten d
+f Eintrittskarte Eintrittskarten d | f Gitarre Gitarren d | m Schlüssel Schlüssel d | f Taschenlampe Taschenlampen d | m Kompass Kompasse d | f Landkarte Landkarten d
+f Truhe Truhen d | f Münze Münzen d | n Zelt Zelte d | n Fahrrad Fahrräder d | n Floß Flöße d | n Baumhaus Baumhäuser d | n Modell Modelle d | m Roboter Roboter d
+f Muschel Muscheln d | f Pflanze Pflanzen d | f Brücke Brücken d | f Burg Burgen d | m Krimi Krimis d | m Bericht Berichte d | f Nachricht Nachrichten d
+n Referat Referate d | m Versuch Versuche d | m Vortrag Vorträge d | m Ausflug Ausflüge d | f Reise Reisen d | m Trick Tricks d | f Skizze Skizzen d | m Comic Comics d
+m Film Filme d | n Hörspiel Hörspiele d | f Regel Regeln d | m Plan Pläne d | n Foto Fotos d | n Plakat Plakate d | n Paket Pakete d | n Rezept Rezepte d
+f Pizza Pizzen d | f Höhle Höhlen d | f Spur Spuren d | m Witz Witze d | n Heft Hefte d | f Regenjacke Regenjacken d | m Schrank Schränke d | m Schreibtisch Schreibtische d
+m Sportplatz Sportplätze o | f Sporthalle Sporthallen o | n Stadion Stadien o | m Computerraum Computerräume o | m Musikraum Musikräume o | n Museum Museen o
+n Labor Labore o | n Theater Theater o | f Bühne Bühnen o | n Kino Kinos o | n Restaurant Restaurants o | m Bahnhof Bahnhöfe o | m Zug Züge o | m Keller Keller o
+m Dachboden Dachböden o | f Werkstatt Werkstätten o | m Berg Berge o | m Campingplatz Campingplätze o | n Lagerfeuer Lagerfeuer o
+n Training Trainings z | m Unterricht - z | n Konzert Konzerte z
 `;
 const LEX = new Map(); // Wort → [{lemma, g, num, cls, mass, dat}]
 const LEMMA = new Map();
@@ -44,7 +59,9 @@ NOUN_SRC.split(/[|\n]/).map((s) => s.trim()).filter(Boolean).forEach((s) => {
 });
 LEX.set('Ferien', [{ lemma: 'Ferien', g: 'p', cls: 'z', mass: false, num: 'pl', cases: 'D' }]);
 const NAMES = ['Mia', 'Ben', 'Lena', 'Tom', 'Emma', 'Paul', 'Anna', 'Max', 'Lea', 'Finn', 'Nele', 'Jonas', 'Sophie', 'Leon'];
-const ADJ_STEMS = ['nett', 'freundlich', 'lustig', 'klug', 'alt', 'jung', 'klein', 'groß', 'braun', 'schnell', 'frech', 'neu', 'bunt', 'schön', 'lecker'];
+const ADJ_STEMS = ['erfahren', 'streng', 'geduldig', 'ungeduldig', 'mutig', 'ehrgeizig', 'aufmerksam', 'neugierig', 'berühmt', 'nervös', 'geheimnisvoll', 'hilfsbereit', 'älter', 'jünger',
+  'selten', 'scheu', 'fleißig', 'flink', 'wertvoll', 'stabil', 'wasserdicht', 'schwer', 'gültig', 'hell', 'zuverlässig', 'genau', 'gemütlich', 'giftig', 'seltsam', 'riesig', 'lang', 'kurz', 'schief',
+  'spannend', 'dick', 'ausführlich', 'gruselig', 'wichtig', 'geheim', 'schwierig', 'verblüffend', 'knifflig', 'einfach', 'scharf', 'heiß', 'frisch', 'nett', 'freundlich', 'lustig', 'klug', 'alt', 'jung', 'klein', 'groß', 'braun', 'schnell', 'frech', 'neu', 'bunt', 'schön', 'lecker'];
 
 /* Artikel: Form → mögliche (Geschlecht|Mehrzahl):Fall (N Nominativ, A Akkusativ, D Dativ) */
 const DEF = { der: 'm:N f:D', die: 'f:N f:A p:N p:A', das: 'n:N n:A', den: 'm:A p:D', dem: 'm:D n:D' };
@@ -72,9 +89,11 @@ const ADV_ORT = ['draußen', 'hier', 'dort', 'drinnen'];
 const ADV_ZEIT = ['heute', 'jetzt', 'gestern', 'vorhin', 'morgen'];
 const FIXED = { 'zu Hause': 'O', 'heute Morgen': 'Z', 'heute Abend': 'Z', 'um acht Uhr': 'Z' };
 const PLACE_N = ['Garten', 'Park', 'Wald', 'Wiese', 'Hof', 'See', 'Spielplatz', 'Küche', 'Wohnzimmer', 'Zimmer', 'Bad', 'Schule', 'Klassenzimmer', 'Schulhof', 'Bücherei',
-  'Turnhalle', 'Schwimmbad', 'Strand', 'Stadt', 'Dorf', 'Stall'];
+  'Turnhalle', 'Schwimmbad', 'Strand', 'Stadt', 'Dorf', 'Stall',
+  'Sportplatz', 'Sporthalle', 'Stadion', 'Computerraum', 'Musikraum', 'Museum', 'Labor', 'Theater', 'Bühne', 'Kino', 'Restaurant', 'Bahnhof', 'Zug', 'Keller', 'Dachboden',
+  'Werkstatt', 'Berg', 'Campingplatz', 'Lagerfeuer', 'Zelt'];
 const TIME_N = ['Abend', 'Morgen', 'Nachmittag', 'Pause', 'Wochenende', 'Ferien', 'Sommer', 'Winter', 'Montag', 'Dienstag', 'Mittwoch', 'Donnerstag', 'Freitag',
-  'Samstag', 'Sonntag', 'Essen', 'Frühstück', 'Schule'];
+  'Samstag', 'Sonntag', 'Essen', 'Frühstück', 'Schule', 'Training', 'Spiel', 'Unterricht', 'Konzert'];
 const PREP = { in: 'in', im: 'in dem', auf: 'auf', am: 'an dem', an: 'an', nach: 'nach', vor: 'vor', bei: 'bei', um: 'um', zur: 'zu der', zum: 'zu dem' };
 /* Wörter, die zu Nomen der Zeitreihe gehören ohne Ort: Präpositionen, die nur Zeitangaben bilden */
 const PREP_TIME_ONLY = ['nach', 'vor', 'um'];
@@ -87,13 +106,14 @@ const PRES_ONLY = ['jetzt'];
 /* Stelligkeit: erlaubte Rollenmuster (S Subjekt, D Dativobjekt, A Akkusativobjekt); von Hand getippt */
 const VAL = {};
 const val = (s, pats) => s.split(' ').forEach((v) => { VAL[v] = pats.split(' '); });
-val('lachen schlafen arbeiten baden tanzen turnen bellen lächeln wachsen mitspielen aufwachen einschlafen aufstehen fernsehen', 'S');
-val('spielen singen', 'S SA');
-val('malen zeichnen bauen basteln lesen essen fressen trinken kochen kaufen holen suchen finden sehen hören tragen werfen fangen schneiden nehmen rufen fragen besuchen füttern öffnen putzen rechnen vergessen bekommen aufräumen anrufen abholen anziehen aufmachen zumachen aufschreiben wegwerfen einkaufen', 'SA');
+val('lachen schlafen arbeiten baden tanzen turnen bellen lächeln wachsen mitspielen aufwachen einschlafen aufstehen fernsehen trainieren jubeln pfeifen zelten nachdenken telefonieren', 'S');
+val('spielen singen üben', 'S SA');
+val('malen zeichnen bauen basteln lesen essen fressen trinken kochen kaufen holen suchen finden sehen hören tragen werfen fangen schneiden nehmen rufen fragen besuchen füttern öffnen putzen rechnen vergessen bekommen aufräumen anrufen abholen anziehen aufmachen zumachen aufschreiben wegwerfen einkaufen gewinnen verlieren loben anfeuern reparieren untersuchen beobachten fotografieren begrüßen ausleihen vorbereiten planen lösen programmieren aufbauen einschalten entdecken bestellen ausprobieren', 'SA');
 val('schreiben mitbringen', 'SA SDA');
-val('helfen antworten zuhören danken gehören gefallen winken', 'SD');
-val('geben zeigen schenken bringen schicken erzählen leihen reichen erklären vorlesen', 'SDA');
-const SEP_PREFIX = { mitspielen: 'mit', aufwachen: 'auf', einschlafen: 'ein', aufstehen: 'auf', fernsehen: 'fern', anrufen: 'an', abholen: 'ab', mitbringen: 'mit', anziehen: 'an', aufmachen: 'auf', zumachen: 'zu', aufschreiben: 'auf', wegwerfen: 'weg', einkaufen: 'ein', zuhören: 'zu', vorlesen: 'vor', aufräumen: 'auf' };
+val('helfen antworten zuhören danken gehören gefallen winken gratulieren vertrauen', 'SD');
+val('geben zeigen schenken bringen schicken erzählen leihen reichen erklären vorlesen überreichen zurückgeben empfehlen verkaufen', 'SDA');
+const SEP_PREFIX = { mitspielen: 'mit', aufwachen: 'auf', einschlafen: 'ein', aufstehen: 'auf', fernsehen: 'fern', anrufen: 'an', abholen: 'ab', mitbringen: 'mit', anziehen: 'an', aufmachen: 'auf', zumachen: 'zu', aufschreiben: 'auf', wegwerfen: 'weg', einkaufen: 'ein', zuhören: 'zu', vorlesen: 'vor', aufräumen: 'auf',
+  nachdenken: 'nach', anfeuern: 'an', ausleihen: 'aus', vorbereiten: 'vor', aufbauen: 'auf', einschalten: 'ein', ausprobieren: 'aus', zurückgeben: 'zurück' };
 /* Verben ohne Hilfsverb „haben“ im Perfekt (Perfekt nur mit „haben“ in dieser Werkstatt) */
 const MODALS = {
   können: ['kann', 'kannst', 'kann', 'können', 'könnt', 'können'], wollen: ['will', 'willst', 'will', 'wollen', 'wollt', 'wollen'],
@@ -105,6 +125,18 @@ const THIRD = { // Verben, die in der Verbtabelle der Zeitreise fehlen: nur drit
   gefallen: { pr: [null, null, 'gefällt', null, null, 'gefallen'], pii: 'gefallen' }, reichen: { pr: [null, null, 'reicht', null, null, 'reichen'], pii: 'gereicht' },
   winken: { pr: [null, null, 'winkt', null, null, 'winken'], pii: 'gewinkt' },
 };
+/* Neue Verben der Werkstatt: schwache nach dem Regelkonjugator (verben-regeln.js, 'u'/'i' = Partizip ohne ge-), starke hier von Hand */
+const R = require('./verben-regeln');
+const NEU_SCHWACH = { trainieren: 'i', zelten: '', jubeln: '', üben: '', reparieren: 'i', untersuchen: 'u', beobachten: 'u', fotografieren: 'i', planen: '', programmieren: 'i', bestellen: 'u',
+  begrüßen: 'u', loben: '', lösen: '', gratulieren: 'i', vertrauen: 'u', überreichen: 'u', verkaufen: 'u' };
+Object.keys(NEU_SCHWACH).forEach((inf) => { const c = R.conj(inf, { kind: NEU_SCHWACH[inf] }); THIRD[inf] = { pr: c.pr, pii: c.pii }; });
+THIRD.jubeln.pr[0] = null; // „ich juble“ und „ich jubele“ sind beide richtig: kommt nicht vor
+THIRD.pfeifen = { pr: ['pfeife', 'pfeifst', 'pfeift', 'pfeifen', 'pfeift', 'pfeifen'], pii: 'gepfiffen' };
+THIRD.empfehlen = { pr: ['empfehle', 'empfiehlst', 'empfiehlt', 'empfehlen', 'empfehlt', 'empfehlen'], pii: 'empfohlen' };
+const NEU_TRENN = { anfeuern: [null, 'feuerst', 'feuert', 'feuern', 'feuert', 'feuern', 'angefeuert'], aufbauen: ['baue', 'baust', 'baut', 'bauen', 'baut', 'bauen', 'aufgebaut'],
+  ausprobieren: ['probiere', 'probierst', 'probiert', 'probieren', 'probiert', 'probieren', 'ausprobiert'], ausleihen: ['leihe', 'leihst', 'leiht', 'leihen', 'leiht', 'leihen', 'ausgeliehen'],
+  zurückgeben: ['gebe', 'gibst', 'gibt', 'geben', 'gebt', 'geben', 'zurückgegeben'] };
+Object.keys(NEU_TRENN).forEach((inf) => { THIRD[inf] = { pr: NEU_TRENN[inf].slice(0, 6), pii: NEU_TRENN[inf][6], pre: SEP_PREFIX[inf] }; });
 const HABEN = ['habe', 'hast', 'hat', 'haben', 'habt', 'haben'];
 const SEIN = ['bin', 'bist', 'ist', 'sind', 'seid', 'sind'];
 const WERDEN = ['werde', 'wirst', 'wird', 'werden', 'werdet', 'werden'];
@@ -113,7 +145,7 @@ const INF_FORMS = {}; // inf → {pr, pii}
 function vform(inf) {
   if (INF_FORMS[inf]) return INF_FORMS[inf];
   let f;
-  if (THIRD[inf]) f = { pr: THIRD[inf].pr, pii: THIRD[inf].pii, pre: '' };
+  if (THIRD[inf]) f = { pr: THIRD[inf].pr, pii: THIRD[inf].pii, pre: THIRD[inf].pre || '' };
   else { const z = Z.forms(inf); f = { pr: z.pr, pii: z.pii, pre: z.pre || '', aux: z.auxCode }; }
   INF_FORMS[inf] = f;
   return f;
@@ -140,7 +172,7 @@ function imperative(inf) {
 }
 const IMPS = new Map(); // Befehlsform (klein) → [inf]
 Object.keys(VAL).forEach((inf) => {
-  if (THIRD[inf]) return;
+  if (THIRD[inf] && !THIRD[inf].pr[1]) return; // nur dritte Person
   const w = imperative(inf);
   if (!IMPS.has(w)) IMPS.set(w, []);
   IMPS.get(w).push(inf);
@@ -171,8 +203,7 @@ function parseNP(ws, i) {
       if (det.type === 'ind' && n.num === 'pl') return;
       const tab = det.type === 'def' ? END_WEAK : END_MIX;
       for (const a of adj) {
-        const stem = ADJ_STEMS.find((s) => a.startsWith(s));
-        if (!stem || a.slice(stem.length) !== tab[gp][c]) return;
+        if (!ADJ_STEMS.some((s) => a === s + tab[gp][c])) return;
       }
       out.push({ num: n.num, g: n.g, case: c, person: n.num === 'sg' ? 3 : 6, cls: n.cls });
     });
@@ -420,6 +451,12 @@ function naturalOrder(out) {
     if (q.part || !q.chunk || q.chunk.kind !== 'np') continue;
     bad.push('Orts-/Zeitangabe direkt hinter einem Nomen: als Zusatz lesbar');
   }
+  // „in der Küche meiner Tante“, „nach dem Spiel der Trainerin“, „in den Ferien am See“: auch als ein einziges Satzglied lesbar
+  for (let i = 1; i < out.length; i++) {
+    const o = out[i], q = out[i - 1], vor = (q.words || []).join(' ').toLowerCase();
+    if (o.role === 'D' && /^(der|einer|meiner|deiner)$/i.test(o.words[0]) && ((q.role === 'O' && / /.test(vor) && vor !== 'zu hause') || (q.role === 'Z' && /^(in den ferien|in der pause|nach |vor )/.test(vor)))) bad.push('Wem-Objekt direkt hinter der Angabe: als Genitiv lesbar');
+    if (o.role === 'O' && vor === 'in den ferien') bad.push('„in den Ferien“ direkt vor der Ortsangabe: als Zusatz lesbar');
+  }
   const pos = (f) => mid.findIndex(f);
   const nonS = mid.filter((o) => o.role !== 'S');
   nonS.forEach((o, i) => nonS.slice(i + 1).forEach((q) => {
@@ -446,6 +483,23 @@ const T_WO = {
   Frosch: 'am See|im Garten|auf der Wiese|draußen|hier|dort', Fisch: 'am See|hier|dort', Pferd: 'auf der Wiese|auf dem Hof|im Stall|draußen|hier|dort', Kuh: 'auf der Wiese|auf dem Hof|im Stall|draußen|hier|dort',
   Schaf: 'auf der Wiese|auf dem Hof|im Stall|draußen|hier|dort', Esel: 'auf der Wiese|auf dem Hof|im Stall|draußen|hier|dort',
 };
+/** Zeit, Ort und Verb müssen zusammenpassen (eigene Regeln, getrennt von den Listen der Satzrahmen): „rechnet im Sommer“, „kocht im Zimmer“ … */
+const SCHULORT = /klassenzimmer|schulhof|computerraum|musikraum/i, SPORTORT = /sportplatz|sporthalle|stadion|turnhalle/i, FERIENORT = /campingplatz|see$|strand|bergen|wald$|zelt$|lagerfeuer/i;
+const DRAUSSEN_V = 'zelten baden beobachten fotografieren entdecken bauen aufbauen'.split(' ');
+const NUR_AN = { kochen: /küche|lagerfeuer|campingplatz/i, bestellen: /restaurant/i, ausleihen: /bücherei/i, programmieren: /computerraum|klassenzimmer|zu hause/i, baden: /see$|strand|bad$/i,
+  trainieren: SPORTORT, gewinnen: SPORTORT, anfeuern: SPORTORT, überreichen: SPORTORT, reparieren: /werkstatt|keller|zu hause/i, lösen: /klassenzimmer|bücherei/i, rechnen: /klassenzimmer|schule|zu hause/i };
+function passt(inf, ort, zeit) {
+  const bad = [];
+  if (zeit) {
+    if (/sommer|winter/.test(zeit) && !DRAUSSEN_V.includes(inf)) bad.push(`„${inf}“ passt nicht zu „${zeit}“`);
+    if (/pause|unterricht/.test(zeit) && ort && !SCHULORT.test(ort) && !/draußen|bücherei/.test(ort)) bad.push(`„${zeit}“ passt nicht zu „${ort}“`);
+    if (ort && SCHULORT.test(ort) && /samstag|sonntag|wochenende|ferien|sommer|winter|abend/i.test(zeit)) bad.push(`„${ort}“ passt nicht zu „${zeit}“`);
+    if (/ (spiel|training)$/i.test(zeit) && ort && !SPORTORT.test(ort) && !/park|hier|dort/.test(ort)) bad.push(`„${zeit}“ passt nicht zu „${ort}“`);
+    if (ort && FERIENORT.test(ort) && /unterricht|pause|schule/i.test(zeit)) bad.push(`„${zeit}“ passt nicht zu „${ort}“`);
+  }
+  if (ort && NUR_AN[inf] && !NUR_AN[inf].test(ort)) bad.push(`„${inf}“ passt nicht zu „${ort}“`);
+  return bad;
+}
 function senseCheck(R, e, ws) {
   const inf = R.v && R.v.inf;
   const nps = R.out.filter((o) => o.chunk && o.chunk.kind === 'np');
@@ -457,6 +511,7 @@ function senseCheck(R, e, ws) {
     if (ort && T_WO[tier] && !T_WO[tier].split('|').includes(lc(ort.words.join(' ')))) e.push(`Sinn: ${tier} nicht „${ort.words.join(' ')}“ („${ws.join(' ')}“)`);
   }
   if (ort && /^zu Hause$/i.test(ort.words.join(' ')) && R.out.some((o) => o.part === 'end' && o.words[0] === 'zu')) e.push(`„zu Hause“ vor dem Verbteil „zu“ („${ws.join(' ')}“)`);
+  passt(inf, ort && lc(ort.words.join(' ')), (R.out.filter((o) => o.role === 'Z').map((o) => lc(o.words.join(' '))))[0]).forEach((x) => e.push(`Sinn: ${x} („${ws.join(' ')}“)`));
   const nouns = nps.map((o) => o.chunk.noun).filter(Boolean);
   if (new Set(nouns).size !== nouns.length) e.push(`dasselbe Nomen in zwei Rollen („${ws.join(' ')}“)`);
 }
@@ -759,12 +814,59 @@ function check(t) {
   const out = check0(t, e0);
   return out.map((x) => `${t.skill}${t.lv} ${t.k} „${t.full || t.sentence}“ – ${x}`);
 }
+/* Aufgaben aus den handgeschriebenen Listen (Satzarten ab Stufe 5): eigene Regeln, die Daten werden nicht gelesen */
+const BEFEHL = { nimmst: 'Nimm', liest: 'Lies', gibst: 'Gib', hilfst: 'Hilf', wirfst: 'Wirf', räumt: 'Räumt', sprichst: 'Sprich', vergisst: 'Vergiss', trittst: 'Tritt', stellt: 'Stellt' };
+const W_FRAGE = /^(Wer|Wem|Was|Wo|Wohin|Wann|Warum|Woran|Wie|Welche)$/;
+const VERB_FRAGE = /^(Hast|Hörst|Ist|Fährst|Habt|Kannst|Bist|Fehlt|Hat|Blinkt|Findet|Kennst|Könntest|Würdest|Dürfte|Würden|Könnt|Könntet|Können|Weiß|Seit|Schaffst|Weißt|Möchtest|Siehst|Sind)$/;
+const BEFEHL_VORN = /^(Pack|Kommt|Frag|Schau|Lies|Hol|Haltet|Vergiss|Stellt|Ruf|Leg|Sag|Zieh|Such|Bleibt|Rühr|Probier|Trink|Schalte|Beeilt|Mach|Hört|Schreibt|Setzt|Setz|Schließ|Gebt|Zeig|Sprecht|Warte|Passt|Bring|Nimm|Erzähl|Steck|Rechne|Dreht|Gib|Geh|Faltet|Komm|Bleib|Packt|Rück|Öffne|Stell)$/;
+const satzzeichen = (s) => { const w = s.split(' ')[0]; return W_FRAGE.test(w) || VERB_FRAGE.test(w) ? '?' : BEFEHL_VORN.test(w) ? '!' : '.'; };
+const beutel = (s) => s.toLowerCase().replace(/[.?!]/g, '').split(' ').sort().join(' ');
+const LISTEN = {
+  umform(t, e) {
+    const ws = t.src.replace(/[.?!]$/, '').split(' '), end = (s) => s.slice(-1);
+    if (/Aufforderungssatz/.test(t.q)) {
+      if (!BEFEHL[ws[1]] || !/^(Du|Ihr)$/.test(ws[0])) { e.push('umform: Ausgangssatz unbekannt'); return; }
+      const soll = [BEFEHL[ws[1]]].concat(ws.slice(2)).join(' ') + '!';
+      if (t.a !== soll) e.push(`umform: „${t.a}“ ≠ „${soll}“`);
+      t.opts.forEach((o) => { if (o !== t.a && end(o) === '!' && Object.values(BEFEHL).includes(o.split(' ')[0])) e.push(`umform: „${o}“ ist auch richtig`); });
+      return;
+    }
+    const frage = /Fragesatz ohne Fragewort/.test(t.q), z = frage ? '?' : '.';
+    // gleiche Wörter, richtiges Zeichen; Frage: das gebeugte Verb (2. Satzglied der Aussage) vorn, Aussage: nicht mehr das Verb vorn
+    const ok = (o) => end(o) === z && beutel(o) === beutel(t.src) && o.split(' ')[0].toLowerCase() !== ws[0].toLowerCase() && (!frage || !W_FRAGE.test(o.split(' ')[0]));
+    const gut = t.opts.filter(ok);
+    if (gut.length !== 1 || gut[0] !== t.a) e.push(`umform: gültig wären ${JSON.stringify(gut)}`);
+  },
+  zweck(t, e) {
+    const s = t.sentence, z = s.slice(-1);
+    const soll = z === '!' ? /^Aufforderungssatz/ : z === '.' ? /^Aussagesatz/ : / bitte /.test(s) ? /^Fragesatz: Er bittet/ : /^Fragesatz: Er will/;
+    if (satzzeichen(s.slice(0, -1)) !== z) e.push(`zweck: Zeichen in „${s}“`);
+    if (t.opts.filter((o) => soll.test(o)).length !== 1 || !soll.test(t.a)) e.push(`zweck: „${s}“ → „${t.a}“`);
+  },
+  bitte(t, e) {
+    const inhalt = (s) => s.toLowerCase().replace(/[.?!]/g, '').split(' ').filter((w) => w.length > 3 && !/^(bitte|könnt|würde|dürfte|kannst|stellst)/.test(w)).map((w) => w.replace(/(en|e|t|st|est)$/, ''));
+    if (!/\?$/.test(t.a) || !/ bitte /.test(t.a) || !/!$/.test(t.src)) e.push(`bitte: „${t.a}“ ist keine höfliche Frage`);
+    if (!inhalt(t.src).some((w) => inhalt(t.a).some((x) => x.includes(w)))) e.push(`bitte: „${t.a}“ hat mit „${t.src}“ nichts gemeinsam`);
+    const auch = t.opts.filter((o) => /\?$/.test(o) && / bitte /.test(o));
+    // neben der richtigen genau eine zweite höfliche Frage: sie bittet um das Gegenteil oder etwas anderes
+    if (auch.length !== 2) e.push('bitte: Zahl der höflichen Fragen ' + auch.length);
+    if (!auch.some((o) => /wegräumen|aufmachen|ohne mich|meine Skizze|lauter|allein weiter|putzen|abholen|ausdenken|aus dem Schrank|trennen|überlassen|anlassen|zurückgeben|Haltestelle|spazieren|leer lassen|aufpumpen|anziehen|löschen/.test(o) && o !== t.a)) e.push('bitte: zweite Bitte unbekannt');
+  },
+  ztext(t, e) {
+    const saetze = t.sentence.split(/ \(\d\) ?/).filter(Boolean), soll = saetze.map(satzzeichen).join(' ');
+    if (saetze.length !== (t.lv >= 8 ? 4 : 3)) e.push('ztext: Zahl der Sätze ' + saetze.length);
+    if (soll !== t.a) e.push(`ztext: „${t.sentence}“ → ${soll} ≠ ${t.a}`);
+    const f = (s) => s.replace(/[.!]/g, 'x'); // Punkt und Ausrufezeichen sind oft beide möglich: falsch ist nur, was beim Fragezeichen abweicht
+    t.opts.forEach((o) => { if (o !== t.a && f(o) === f(t.a)) e.push(`ztext: ${o} wäre auch vertretbar`); });
+  },
+};
 function check0(t, e) {
   try {
     if (t.skill === 'sgart') {
       if (t.k === 'zeichen') checkers.zeichen(t, e);
       else if (t.k === 'art') checkArtZ(t, e);
       else if (t.k === 'welcher') checkWelcher(t, e);
+      else if (LISTEN[t.k]) LISTEN[t.k](t, e);
       else e.push('unbekannte Art ' + t.k);
       return e;
     }
@@ -807,27 +909,29 @@ function checkData(SD, VD) {
     const tab = dt === 'def' ? END_WEAK : END_MIX;
     if (tab[GP[g]][CS[c]] !== e) bad.push(`Adjektivendung ${dt}/${g}/${CS[c]}: -${e} ≠ -${tab[GP[g]][CS[c]]}`);
   })));
-  Object.keys(SD.ADJ).forEach((c) => SD.ADJ[c].forEach((a) => { if (!ADJ_STEMS.includes(a)) bad.push(`Adjektiv ${a} fehlt in der Prüferliste`); }));
+  Object.keys(SD.ADJ).forEach((c) => { if (!LEMMA.has(c)) bad.push(`Adjektive für unbekanntes Nomen ${c}`); SD.ADJ[c].forEach((a) => { if (!ADJ_STEMS.includes(a)) bad.push(`Adjektiv ${a} fehlt in der Prüferliste`); }); });
+  ['FAMILIE', 'EIGEN', 'NUR_SG'].forEach((l) => SD[l].forEach((x) => { if (!LEMMA.has(x)) bad.push(`${l}: Nomen ${x} unbekannt`); }));
   /* Modalverben, Verben mit nur dritter Person, Du-Befehl */
   Object.keys(SD.MODAL).forEach((m) => { if (!eq(SD.MODAL[m], MODALS[m])) bad.push(`Modalverb ${m}: Formen verschieden`); });
-  Object.keys(SD.EXTRA).forEach((k) => { if (!THIRD[k] || !eq(SD.EXTRA[k].pr, THIRD[k].pr) || SD.EXTRA[k].pii !== THIRD[k].pii) bad.push(`Verb ${k} (nur 3. Person): Formen verschieden`); });
+  Object.keys(SD.EXTRA).forEach((k) => { if (!THIRD[k] || !eq(SD.EXTRA[k].pr, THIRD[k].pr) || SD.EXTRA[k].pii !== THIRD[k].pii || (SD.EXTRA[k].pre || '') !== (THIRD[k].pre || '')) bad.push(`Verb ${k}: Formen verschieden`); });
   Object.keys(SD.IMP).forEach((inf) => { if (!VAL[inf]) bad.push(`Befehl: ${inf} nicht in der Stelligkeitstabelle`); else if (imperative(inf) !== SD.IMP[inf]) bad.push(`Befehlsform ${inf}: ${SD.IMP[inf]} ≠ ${imperative(inf)}`); });
   /* Orts- und Zeitangaben */
   const dup = (list, what) => { const t = list.map((x) => x[0]); if (new Set(t).size !== t.length) bad.push(what + ' doppelt'); };
-  dup(SD.ORT, 'Ortsangabe'); dup(SD.ZEIT, 'Zeitangabe');
-  SD.ORT.forEach(([t]) => { const ws = t.split(' '); const c = parseChunk(ws, 0); if (!c || c.end !== ws.length || c.sem !== 'O') bad.push(`Ortsangabe „${t}“ wird vom Prüfer nicht als Ortsangabe gelesen`); });
+  dup(SD.ORT.map((x) => [x]), 'Ortsangabe'); dup(SD.ZEIT, 'Zeitangabe');
+  SD.ORT.forEach((t) => { const ws = t.split(' '); const c = parseChunk(ws, 0); if (!c || c.end !== ws.length || c.sem !== 'O') bad.push(`Ortsangabe „${t}“ wird vom Prüfer nicht als Ortsangabe gelesen`); });
   SD.ZEIT.forEach(([t, fl]) => {
     const ws = t.split(' '); const c = parseChunk(ws, 0);
     if (!c || c.end !== ws.length || c.sem !== 'Z') { bad.push(`Zeitangabe „${t}“ wird vom Prüfer nicht als Zeitangabe gelesen`); return; }
     const own = { p: timeOk('pres', lc(t)) && timeOk('modal', lc(t)), f: timeOk('perf', lc(t)), u: timeOk('fut', lc(t)) };
     fl.split('').forEach((x) => { if (!own[x]) bad.push(`Zeitangabe „${t}“ mit Zeitform ${x} – der Prüfer hält das für falsch`); });
   });
-  const groups = new Set(SD.ORT.flatMap(([, g]) => g.split(' ')));
+  const zeiten = new Set(SD.ZEIT.map((x) => x[0]));
+  Object.keys(SD.WANN).forEach((g) => SD.WANN[g].forEach((t) => { if (!zeiten.has(t)) bad.push(`Zeitgruppe ${g}: „${t}“ fehlt in SD.ZEIT`); }));
   /* Satzrahmen */
   const keys = new Set();
   const vdIdx = new Map((VD.VERBS || []).map((v) => [v.inf, v]));
   SD.FRAMES.forEach((fr, i) => {
-    const key = JSON.stringify([fr.inf, fr.s, fr.a, fr.d]);
+    const key = JSON.stringify([!!fr.alt, fr.inf, fr.s, fr.a, fr.d]);
     if (keys.has(key)) bad.push(`Rahmen ${i} (${fr.inf}) doppelt`);
     keys.add(key);
     if (!VAL[fr.inf]) { bad.push(`Rahmen ${fr.inf}: nicht in der Stelligkeitstabelle des Prüfers`); return; }
@@ -838,16 +942,21 @@ function checkData(SD, VD) {
     fr.a.concat(fr.d).forEach((x) => { if (!LEMMA.has(x)) bad.push(`Rahmen ${fr.inf}: Nomen ${x} unbekannt`); });
     fr.d.forEach((x) => { const m = LEMMA.get(x); if (m && m.cls === 'd') bad.push(`Rahmen ${fr.inf}: Dativobjekt ${x} ist kein Lebewesen`); });
     fr.s.filter((x) => x.length === 1).forEach((x) => { if (!'PTD'.includes(x)) bad.push(`Rahmen ${fr.inf}: Subjektklasse ${x}`); });
-    fr.o.forEach((g) => { if (!groups.has(g)) bad.push(`Rahmen ${fr.inf}: Ortsgruppe ${g} gibt es nicht`); });
+    if (!fr.alt) {
+      fr.wer.forEach((x) => { if (!LEMMA.has(x)) bad.push(`Rahmen ${fr.inf}: Nomen ${x} unbekannt`); });
+      fr.wo.forEach((t) => { if (!SD.ORT.includes(t)) bad.push(`Rahmen ${fr.inf}: Ortsangabe „${t}“ gibt es nicht`); });
+      if (fr.wann && !SD.WANN[fr.wann]) bad.push(`Rahmen ${fr.inf}: Zeitgruppe ${fr.wann} gibt es nicht`);
+      (fr.wo.length ? fr.wo : [null]).forEach((o) => (SD.WANN[fr.wann] || [null]).forEach((z) => passt(fr.inf, o, z).forEach((x) => bad.push(`Rahmen ${i} (${fr.inf}): ${x}`))));
+    }
     if (SEP_PREFIX[fr.inf] && !(vform(fr.inf).pre === SEP_PREFIX[fr.inf])) bad.push(`Rahmen ${fr.inf}: Vorsilbe ${vform(fr.inf).pre} ≠ ${SEP_PREFIX[fr.inf]}`);
   });
-  /* Lücken: jede Ortsgruppe wird von mindestens einem Rahmen gebraucht */
-  groups.forEach((g) => { if (!SD.FRAMES.some((fr) => fr.o.includes(g))) bad.push(`Ortsgruppe ${g} wird von keinem Rahmen benutzt`); });
-  /* jedes Nomen der Rahmen-Listen kommt in einer Rolle vor; Nomen ohne Rolle sind unnötig */
-  const used = new Set(SD.FRAMES.flatMap((fr) => fr.s.concat(fr.a, fr.d)));
+  /* keine Karteileichen: jede Orts- und Zeitangabe und jedes Nomen wird gebraucht */
+  SD.ORT.forEach((t) => { if (!SD.FRAMES.some((fr) => !fr.alt && fr.wo.includes(t))) bad.push(`Ortsangabe „${t}“ wird von keinem Rahmen benutzt`); });
+  SD.ZEIT.forEach(([t]) => { if (!Object.values(SD.WANN).some((l) => l.includes(t))) bad.push(`Zeitangabe „${t}“ steht in keiner Zeitgruppe`); });
+  const used = new Set(SD.FRAMES.flatMap((fr) => fr.s.concat(fr.a, fr.d, fr.wer || [])));
   SD.NOUNS.forEach((n) => { if (!used.has(n.sg) && !used.has(CLS_LETTER[n.cls])) bad.push(`Nomen ${n.sg} wird in keinem Rahmen gebraucht`); });
   return bad;
 }
 const CLS_LETTER = { P: 'P', T: 'T', D: 'D' };
 
-module.exports = { checkData, check, analyse, roles, naturalOrder, senseCheck, LEX, LEMMA, VAL, imperative, vform };
+module.exports = { checkData, check, analyse, roles, naturalOrder, senseCheck, passt, LEX, LEMMA, VAL, imperative, vform };

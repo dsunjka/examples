@@ -50,6 +50,7 @@ module.exports = function zeppelinProps(n) {
         if (t.skill === 'wort' && t.k === 'z' && /Nur ein Wort passt zur Zahl/.test(t.q) && t.opts.filter((o) => Z.parseStrict(o) === t.p.n).length !== 1) bad.push(`wort${lv} „nur ein Wort passt“ stimmt nicht: ${t.q}`);
         // (2) Ablesen: der Pfeil zeigt nie auf einen beschrifteten Teilstrich (die Antwort stünde sonst direkt darunter)
         if (t.skill === 'strahl' && t.arrow && (t.ti % t.sc[2] === 0 || t.ti < 1 || t.ti > 9)) bad.push(`strahl${lv} Pfeil auf Beschriftung/Rand: Teilstrich ${t.ti}, Beschriftung alle ${t.sc[2]}`);
+        if (t.skill === 'strahl' && lv >= 4 && t.sc[2] !== 5) bad.push(`strahl${lv} [Beschriftung] ab Stufe 4 ist nur jeder fünfte Teilstrich beschriftet, hier alle ${t.sc[2]}`);
         // (3) Vergleichsterme bleiben im Zahlenraum bis eine Million
         if (t.cmp) t.cmp.join(' ').match(/\d+(?:\.\d{3})*/g).forEach((x) => { if (Number(x.replace(/\./g, '')) > 1000000) bad.push(`ordnen${lv} Zahl über einer Million im Term: ${t.cmp.join(' ? ')}`); });
         sum += Z.metric(t);

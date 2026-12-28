@@ -13,6 +13,13 @@
      node tests/smoke.js --real               # echte Mausklicks statt Klicks im Seitenkontext (langsamer)
      node tests/smoke.js --shots=/tmp/shots   # Screenshots je Spiel/Stufe (setzt --real)
      node tests/smoke.js --json=ergebnis.json # Ergebnisse als JSON
+     node tests/smoke.js --tempo=1            # ohne Zeitraffer (Standard: 6-fach, siehe tests/lib/tempo.js)
+     node tests/smoke.js --zeiten             # Laufzeiten je Prüfung in tests/lib/zeiten.json festhalten (lange zuerst)
+
+   Zeitraffer: Die meiste Zeit warten die Prüfungen auf Animationen und Rückmeldungen. Deshalb läuft die Uhr der App im Test
+   schneller; Reihenfolge und Verhältnis der Zeiten bleiben gleich. Prüfungen, die echte Zeit brauchen, tragen `tempo: 1`.
+   Zweiter Versuch: Was scheitert, läuft am Ende noch einmal allein und in echter Zeit. Nur wenn es wieder scheitert, zählt es als
+   Fehler; sonst steht es unter „Erst im zweiten Versuch bestanden“ (abschalten mit --kein-zweiter).
 
    Suiten: games (jedes Spiel auf jeder Stufe), app (Menüs, Reise, Kino,
    Forscherbuch, Elternbereich), data, unit, storage, klasse4 (Lesekind: Lernstufe,
@@ -38,6 +45,7 @@ const fs = require('fs');
 const os = require('os');
 const { chromium } = require('playwright');
 const serve = require('./lib/server');
+const tempo = require('./lib/tempo');
 const checks = require('./suites/checks');
 const appSuite = require('./suites/app');
 
@@ -55,6 +63,11 @@ const REAL = !!(args.real || args.shots);
 const WORKERS = Math.max(1, Number(args.workers || Math.min(6, Math.max(2, os.cpus().length))));
 const VIEW = { width: Number(args.w || 1180), height: Number(args.h || 820) };
 
+const TEMPO = Math.max(1, Number(args.tempo || 6));
+const ZEITEN = path.join(__dirname, 'lib', 'zeiten.json');
+const zeiten = (() => { try { return JSON.parse(fs.readFileSync(ZEITEN, 'utf8')); } catch (e) { return {}; } })();
+const dauer = {}; // gemessene Sekunden je Prüfung
+
 const t00 = Date.now();
 const fmt = (ms) => (ms / 1000).toFixed(1) + ' s';
 
@@ -63,7 +76,8 @@ const fmt = (ms) => (ms / 1000).toFixed(1) + ' s';
   const url = (p, host = 'localhost') => `http://${host}:${port}${p}`;
   const URL = url('/index.html?test');
   // WebGL per Software (SwiftShader) – für die Suite 3d; schadet den anderen Suiten nicht
-  const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
+  const launch = () => chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
+  const browser = await launch(); // je Arbeiter ein eigener Browser: Der Grafikprozess ist einfädig und würde sonst alle aufhalten
 
   /* Fehler pro Seite sammeln */
   const watch = (page, errors) => {
@@ -99,6 +113,9 @@ const fmt = (ms) => (ms / 1000).toFixed(1) + ' s';
   const queue = [];
   if (suites.includes('app')) queue.push({ kind: 'check', suite: 'app', name: 'app', run: null });
   for (const j of checks.jobs(suites)) if (!args.job || String(args.job).split(',').includes(j.name)) queue.push(Object.assign({ kind: 'check' }, j));
+  // Lange Prüfungen zuerst (Zeiten vom letzten Lauf mit --zeiten), damit am Ende keine allein übrig bleibt; Unbekanntes vorn
+  const key = (j) => j.suite + ':' + j.name;
+  queue.sort((a, b) => (zeiten[key(b)] == null ? 1e9 : zeiten[key(b)]) - (zeiten[key(a)] == null ? 1e9 : zeiten[key(a)]));
   const repeat = Number(args.repeat || 1);
   for (const g of games) {
     const levels = args.level ? [Number(args.level)].filter((l) => l <= g.levels) : Array.from({ length: g.levels }, (_, i) => i + 1);
@@ -112,7 +129,7 @@ const fmt = (ms) => (ms / 1000).toFixed(1) + ' s';
     else console.log(`${mark} [${r.suite}] ${r.name}${r.reason ? ' – ' + r.reason : ''}`);
     (r.errors || []).slice(0, 5).forEach((e) => console.log('     ↳', e.type, e.text.split('\n').slice(0, 3).join(' | ')));
   };
-  const push = (r) => { results.push(r); if (!args.quiet || !r.ok) print(r); };
+  const pushAll = (r) => { results.push(r); if (!args.quiet || !r.ok) print(r); };
 
   /* Ein Spiel durchspielen – schnell im Seitenkontext oder mit echten Klicks */
   async function playGame(page, errors, job) {
@@ -190,11 +207,16 @@ const fmt = (ms) => (ms / 1000).toFixed(1) + ' s';
   }
 
   /* Worker: je eigener Browser-Kontext, holt sich Aufgaben aus der Schlange */
-  async function worker() {
+  const nochmal = [];
+  async function worker(queue, zweiter) {
+    const push = (r) => { if (r.ok || zweiter || args['kein-zweiter']) { if (zweiter) r.zweiter = true; pushAll(r); } else fehl.push(r); };
+    let fehl = [];
+    const T = zweiter ? 1 : TEMPO;
     let ctx = null, page = null, errors = [];
+    const browser = await launch();
     const fresh = async () => {
       if (ctx) await ctx.close().catch(() => {});
-      ctx = await browser.newContext({ viewport: VIEW });
+      ctx = await tempo.context(await browser.newContext({ viewport: VIEW }), T);
       page = await ctx.newPage();
       errors = [];
       watch(page, errors);
@@ -202,6 +224,8 @@ const fmt = (ms) => (ms / 1000).toFixed(1) + ' s';
       await page.waitForFunction(() => window.LT && window.LT.test);
     };
     for (let job = queue.shift(); job; job = queue.shift()) {
+      if (fehl.length) { nochmal.push({ job: fehl.job, erst: fehl }); }
+      fehl = []; fehl.job = job;
       if (job.kind === 'game') {
         if (!page) await fresh();
         const r = await playGame(page, errors, job);
@@ -215,7 +239,7 @@ const fmt = (ms) => (ms / 1000).toFixed(1) + ' s';
       const checkErrors = [];
       const env = {
         root: ROOT, port, url,
-        newContext: async (opts = {}) => { const c = await browser.newContext(Object.assign({ viewport: VIEW }, opts)); contexts.push(c); return c; },
+        newContext: async (opts = {}) => { const c = await tempo.context(await browser.newContext(Object.assign({ viewport: VIEW }, job.stimmen ? { extraHTTPHeaders: { 'x-stimmen': 'echt' } } : {}, opts)), Math.min(T, job.tempo || T)); contexts.push(c); return c; },
         newPage: async (opts = {}) => { const c = await env.newContext(opts.viewport ? { viewport: opts.viewport } : {}); const p = await c.newPage(); watch(p, checkErrors); return p; },
         watch: (p) => watch(p, checkErrors),
       };
@@ -227,20 +251,32 @@ const fmt = (ms) => (ms / 1000).toFixed(1) + ' s';
           push({ kind: 'check', suite: 'app', name: 'App-Bildschirme (Start, Inseln, Flos Reise Teil 1 und 2, Kino, Forscherbuch, Album, Elternbereich)', ok: !errs.length, reason: errs.length ? 'Fehler in der Konsole' : '', errors: errs });
         } else {
           const list = await job.run(env);
-          for (const r of list) push(Object.assign({ kind: 'check', suite: job.suite }, r));
+          for (const r of list) push(Object.assign({ kind: 'check', suite: job.suite, job }, r));
           const errs = relevant(checkErrors);
-          push({ kind: 'check', suite: job.suite, name: `${job.name}: keine Fehler in der Konsole`, ok: !errs.length, reason: errs.length ? errs.length + ' Fehler' : '', errors: errs });
+          push({ kind: 'check', suite: job.suite, job, name: `${job.name}: keine Fehler in der Konsole`, ok: !errs.length, reason: errs.length ? errs.length + ' Fehler' : '', errors: errs });
         }
       } catch (e) {
-        push({ kind: 'check', suite: job.suite, name: job.name, ok: false, reason: String(e && e.message ? e.message : e).split('\n')[0] });
+        push({ kind: 'check', suite: job.suite, job, name: job.name, ok: false, reason: String(e && e.message ? e.message : e).split('\n')[0] });
       }
       for (const c of contexts) await c.close().catch(() => {});
+      if (!zweiter) dauer[job.suite + ':' + job.name] = Math.round((Date.now() - t0) / 100) / 10;
       if (args.verbose) console.log(`   (${job.name}: ${fmt(Date.now() - t0)})`);
     }
+    if (fehl.length) nochmal.push({ job: fehl.job, erst: fehl });
     if (ctx) await ctx.close().catch(() => {});
+    await browser.close().catch(() => {});
   }
 
-  await Promise.all(Array.from({ length: WORKERS }, worker));
+  await Promise.all(Array.from({ length: WORKERS }, () => worker(queue)));
+  const erste = nochmal.slice();
+  if (erste.length) {
+    console.log(`\nZweiter Versuch, allein und in echter Zeit: ${erste.map((x) => x.job.name || x.job.id + ' Stufe ' + x.job.level).join(', ')}`);
+    erste.forEach((x) => x.erst.forEach((f) => console.log('   beim ersten Mal:', f.name || f.id, '–', f.reason)));
+    // Ergebnisse des ersten Versuchs dieser Prüfungen verwerfen (die bestandenen Teile laufen noch einmal mit)
+    const namen = new Set(erste.map((x) => x.job.run && x.job));
+    for (let i = results.length - 1; i >= 0; i--) if (namen.has(results[i].job)) results.splice(i, 1);
+    await worker(erste.map((x) => x.job), true);
+  }
   await browser.close();
   server.close();
 
@@ -248,9 +284,11 @@ const fmt = (ms) => (ms / 1000).toFixed(1) + ' s';
   const bySuite = {};
   results.forEach((r) => { const s = r.kind === 'game' ? 'games' : r.suite; bySuite[s] = bySuite[s] || [0, 0]; bySuite[s][0]++; if (!r.ok) bySuite[s][1]++; });
   console.log('\n' + Object.entries(bySuite).map(([s, [n, f]]) => `${s}: ${n - f}/${n}`).join(' · '));
+  if (erste.length) console.log('Erst im zweiten Versuch bestanden: ' + (erste.filter((x) => !failed.some((f) => f.job === x.job || (f.kind === 'game' && f.id === x.job.id && f.level === x.job.level))).map((x) => x.job.name || x.job.id + ' Stufe ' + x.job.level).join(', ') || 'keine'));
   if (failed.length) { console.log('\nFehlgeschlagen:'); failed.forEach(print); }
   console.log(`\n${results.length - failed.length}/${results.length} bestanden in ${fmt(Date.now() - t00)} (${WORKERS} parallel).`);
-  if (args.json) fs.writeFileSync(args.json, JSON.stringify(results, null, 2));
+  if (args.json) fs.writeFileSync(args.json, JSON.stringify(results.map((r) => Object.assign({}, r, { job: undefined })), null, 2));
+  if (args.zeiten) fs.writeFileSync(ZEITEN, JSON.stringify(Object.fromEntries(Object.entries(Object.assign({}, zeiten, dauer)).sort()), null, 1) + '\n');
   process.exit(failed.length ? 1 : 0);
 })().catch((e) => {
   console.error(e);

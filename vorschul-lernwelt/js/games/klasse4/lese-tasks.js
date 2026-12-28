@@ -4,7 +4,7 @@
    Daten: LT.k4.ld (lese-texte.js, von Hand geschriebene Texte mit Fragen, Belegstellen und Prüfmerkmalen).
 
    Eine Aufgabe = ein Text und EINE Frage dazu. Der Text bleibt beim Antworten sichtbar. Sieben Fertigkeiten, je acht Stufen:
-     lsinfo    Informationen finden (Einzelheiten im Text)
+     lsinfo    Informationen finden (Einzelheiten im Text; ab Stufe 6 aus mehreren Stellen und Aussagen „richtig / falsch / steht nicht im Text“)
      lsbeleg   Die Stelle finden (den Satz antippen, der es verrät)
      lsschluss Zwischen den Zeilen lesen (Schlüsse ziehen)
      lswort    Wortbedeutungen aus dem Text erschließen
@@ -32,7 +32,7 @@
 
   /* ---------------- Fertigkeiten ---------------- */
   const SKILLS = [
-    { id: 'lsinfo', title: 'Informationen finden', icon: '🔍', kinds: ['info'] },
+    { id: 'lsinfo', title: 'Informationen finden', icon: '🔍', kinds: ['info', 'aussage'] },
     { id: 'lsbeleg', title: 'Die Stelle finden', icon: '📌', kinds: ['beleg', 'bel'] },
     { id: 'lsschluss', title: 'Zwischen den Zeilen', icon: '🕵️', kinds: ['schluss'] },
     { id: 'lswort', title: 'Wörter erschließen', icon: '💬', kinds: ['wort'] },
@@ -127,6 +127,14 @@
     return it;
   }
 
+  /** Aussage „richtig / falsch / steht nicht im Text“: near = Stelle, an der man suchen würde (auch wenn dort nichts dazu steht) */
+  const URTEIL = { r: 'richtig', f: 'falsch', n: 'steht nicht im Text' };
+  function aussageOf(tx, i, [art, satz, beleg]) {
+    const u = unitOf(tx, beleg, 'Aussage ' + i);
+    if (!URTEIL[art]) { G.dataErrors.push(`${tx.id}: Aussage ${i}: Art ${art}`); return null; }
+    return u < 0 ? null : { t: tx.id, q: 'a' + i, k: 'aussage', skill: 'lsinfo', ui: 'pick', lv: clampLv(tx.ts), ev: art === 'n' ? [] : [u], near: u, art, satz };
+  }
+
   /* ---------------- Merkmals-Erkenner der Textsorten (Erzeuger-Seite; der Prüfer hat eigene) ---------------- */
   const PAST = new Set('war waren hatte hatten wurde wurden sah sahen kam kamen ging gingen stand standen saß saßen rief riefen nahm nahmen fand fanden lief liefen lag lagen sagte fragte dachte holte legte stellte machte konnte wollte sollte musste durfte blieb fiel hielt zog gab trug ließ schrieb las sprang stieg setzte packte lachte atmete wachte hörte lauschte tastete zögerte nickte schaute schauten antwortete suchte entdeckte versuchte überlegte erzählte freute dankte klatschte zitterte starrte verschränkte brachten bauten wollten konnten mussten durften sollten brannten rollten setzten stellten legten machten holten suchten hörten zeigten glaubten lebten erzählten'.split(' '));
   const pastShare = (tx) => {
@@ -176,6 +184,16 @@
     TEXTS.push(tx);
     TEXT_BY[tx.id] = tx;
   });
+  const belItems = (tx) => tx.src.q.forEach((q, qi) => {
+    // „Tippe den Satz, der es verrät“ zu einer Informationsfrage: nur wenn genau eine Einheit alle Schlüssel der richtigen Antwort enthält
+    if (q.s !== 'info') return;
+    const it = ITEM_BY[tx.id + '#' + qi];
+    if (!it || it.ev.length !== 1) return;
+    const r = it.opts.find((o) => o.right);
+    const sup = tx.units.filter((u) => r.keys.every((kk) => hasKey(u.n, kk)));
+    if (sup.length !== 1 || sup[0].i !== it.ev[0]) return;
+    addItem({ t: tx.id, q: 'b' + qi, k: 'bel', skill: 'lsbeleg', ui: 'satz', lv: clampLv(q.l + 1), ev: it.ev.slice(), from: qi });
+  });
   TEXTS.forEach((tx) => {
     tx.src.q.forEach((q, qi) => { const it = itemOf(tx, qi, q); if (it) addItem(it); });
     // Zwischenüberschriften: eine Frage je Absatz
@@ -186,21 +204,13 @@
         addItem(it);
       });
     }
-    // Textsorten: Name und Merkmal
-    if (G.sorteOk(tx)) {
+    (tx.src.aus || []).forEach((a, i) => { const it = aussageOf(tx, i, a); if (it) addItem(it); });
+    // Textsorten: Name und Merkmal (nicht zu den langen Texten: Diese Frage bleibt auf den unteren Stufen)
+    if (!tx.src.lang && G.sorteOk(tx)) {
       addItem({ t: tx.id, q: 'sn', k: 'sn', skill: 'lssorte', ui: 'pick', lv: clampLv(tx.ts - 1), ev: [] });
       addItem({ t: tx.id, q: 'sm', k: 'sm', skill: 'lssorte', ui: 'pick', lv: clampLv(tx.ts + 1), ev: [] });
     }
-    // „Tippe den Satz, der es verrät“ zu einer Schlussfrage: nur wenn genau eine Einheit alle Schlüssel der richtigen Antwort enthält
-    tx.src.q.forEach((q, qi) => {
-      if (q.s !== 'info') return;
-      const it = ITEM_BY[tx.id + '#' + qi];
-      if (!it || it.ev.length !== 1) return;
-      const r = it.opts.find((o) => o.right);
-      const sup = tx.units.filter((u) => r.keys.every((kk) => hasKey(u.n, kk)));
-      if (sup.length !== 1 || sup[0].i !== it.ev[0]) return;
-      addItem({ t: tx.id, q: 'b' + qi, k: 'bel', skill: 'lsbeleg', ui: 'satz', lv: clampLv(q.l + 1), ev: it.ev.slice(), from: qi });
-    });
+    belItems(tx);
   });
   /* Texte der Lese-Expedition (lese-expedition-daten.js, LD.EXP): eigene Liste, damit Auswahl und Stufen des Labors unverändert bleiben. Bauen lassen sich ihre
      Fragen wie alle anderen (auch als „Wiederholung von gestern“). */
@@ -214,21 +224,50 @@
     src.q.forEach((q, qi) => { const it = itemOf(tx, qi, q); if (it) { EXP.push(it); ITEM_BY[it.t + '#' + it.q] = it; } });
   });
   G.expItems = EXP;
+  /* Aus der Expedition auch im Labor (Stufe 7 und 8), statt der Drachengeschichte: Fragen mit nur einer leichten Textstelle bleiben der Expedition vorbehalten. */
+  const LABOR_AUCH = ['erz-geldbeutel'];
+  G.LABOR_AUCH = LABOR_AUCH;
+  LABOR_AUCH.forEach((id) => {
+    const tx = TEXT_BY[id];
+    if (!tx) return;
+    EXP.filter((it) => it.t === id && !leicht(it)).forEach((it) => ITEMS.push(it));
+  });
   /* Die Stufe einer Frage ergibt sich aus dem Rang ihres Schwierigkeitsmaßes (G.metric: Länge und Lesbarkeit des Textes, Zahl der Belegstellen, Frageart)
-     innerhalb der Fertigkeit: acht gleich große Gruppen, Stufe 1 = leichteste. Die handgeschätzte Stufe in den Daten (q.l) dient nur dem Vergleich im Lint. */
+     innerhalb seiner Gruppe: gleich große Teile, Stufe 1 = leichteste. Die Gruppe legt fest, was die Frage dem Kind abverlangt (bereich): Eine einzelne Stelle
+     finden (auch „Tippe den Satz“ zu einer Angabe) und Textsorten benennen geht höchstens bis Stufe 5, mehrere Stellen verbinden, schwerere Schlüsse, Aussagen prüfen und
+     Sätze nach ihrer Aufgabe im Text finden (tief: Grund, Gegensatz, Irrtum …) beginnt bei Stufe 6. Bei den Wörtern zählt zuerst,
+     wie schwer das Wort ist (von Hand geschätzt, q.l), dann der Text. Sonst dient die handgeschätzte Stufe nur dem Vergleich im Lint. */
+  function mehrere(it) { return it.ev.length > 1 && TEXT_BY[it.t].ts >= 4; } // zwei Stellen in einem kurzen Text der Stufen 1 bis 3 hat man auf einen Blick
+  const schwer = (it) => mehrere(it) || (TEXT_BY[it.t].ts >= 6 && TEXT_BY[it.t].words >= 60); // Schlüsse: mehrere Stellen oder ein anspruchsvoller Text
+  function leicht(it) { return (it.k === 'info' && !mehrere(it)) || it.k === 'bel' || (it.k === 'beleg' && !it.raw.tief); }
+  function bereich(it) {
+    const src = TEXT_BY[it.t].src;
+    let lo = 1, hi = MAXL;
+    if (leicht(it) || it.k === 'sn' || it.k === 'sm' || (it.k === 'schluss' && !schwer(it))) hi = 5;
+    if (it.k === 'aussage' || (it.k === 'info' && mehrere(it)) || (it.k === 'schluss' && schwer(it)) || (it.k === 'beleg' && it.raw.tief)) lo = 6;
+    if (it.k !== 'wort' && (src.lang || LABOR_AUCH.includes(it.t))) { lo = 7; hi = MAXL; }
+    if (src.bis) { hi = Math.min(hi, src.bis); lo = Math.min(lo, hi); }
+    return [lo, hi];
+  }
   function calibrate() {
     SKILLS.forEach((sk) => {
       const list = ITEMS.filter((it) => it.skill === sk.id);
-      list.forEach((it) => { it.est = it.lv; it.score = G.metric(build(it, 1)); });
-      const order = list.slice().sort((a, b) => a.score - b.score || (a.t + a.q < b.t + b.q ? -1 : 1));
-      order.forEach((it, i) => { it.lv = 1 + Math.min(MAXL - 1, Math.floor((i * MAXL) / order.length)); });
+      const gruppen = {};
+      list.forEach((it) => { it.est = it.lv; it.score = G.metric(build(it, 1)); const b = bereich(it); (gruppen[b.join()] = gruppen[b.join()] || []).push(it); });
+      const rang = (it) => (it.k === 'wort' ? 100 * it.est : 0) + it.score;
+      Object.entries(gruppen).forEach(([b, g]) => {
+        const [lo, hi] = b.split(',').map(Number);
+        g.sort((a, b2) => rang(a) - rang(b2) || (a.t + a.q < b2.t + b2.q ? -1 : 1)).forEach((it, i) => { it.lv = lo + Math.min(hi - lo, Math.floor((i * (hi - lo + 1)) / g.length)); });
+      });
+      const order = list;
       // Expeditions-Fragen: Stufe nach der Stelle, an der ihr Maß in dieser Reihe stünde
-      EXP.filter((it) => it.skill === sk.id).forEach((it) => { it.est = it.lv; it.score = G.metric(build(it, 1)); it.lv = 1 + Math.min(MAXL - 1, Math.floor((order.filter((o) => o.score < it.score).length * MAXL) / order.length)); });
+      EXP.filter((it) => it.skill === sk.id && !list.includes(it)).forEach((it) => { it.est = it.lv; it.score = G.metric(build(it, 1)); it.lv = 1 + Math.min(MAXL - 1, Math.floor((order.filter((o) => o.score < it.score).length * MAXL) / order.length)); });
     });
   }
   /** Verrät eine schon gestellte Frage a (Frage, Antworten, Schritte) die Antwort der Frage b zum selben Text? Dann darf b nicht danach kommen. */
   G.reveals = function (a, b) {
     if (!a || !b || a.t !== b.t || a === b || a.k === 'titel' || a.k === 'haupt') return false; // Überschriften nennen nur das Thema
+    if (a.k === 'aussage' || b.k === 'aussage') return a.ev.some((e) => b.ev.includes(e)); // Aussagen: dieselbe Stelle nicht zweimal
     let keys = null;
     if (b.k === 'beleg') keys = b.keys;
     else if (b.k === 'bel') { const f = ITEM_BY[b.t + '#' + b.from]; const r = f && f.opts.find((o) => o.right); keys = r && r.keys; }
@@ -274,6 +313,7 @@
     info: 'Lies den markierten Absatz noch einmal genau. Welche Stelle passt zur Frage?',
     schluss: 'Der Text sagt es nicht ausdrücklich. Lies den markierten Absatz: Was folgt aus dem, was dort steht?',
     wort: 'Lies den Satz mit dem markierten Wort und die Sätze davor und danach. Welche Bedeutung passt dort?',
+    aussage: 'Suche die Stelle, die zur Aussage passen könnte. Sagt der Text genau das, etwas anderes oder gar nichts darüber? Es zählt nur, was im Text steht.',
     beleg: 'Die Stelle steht im markierten Absatz. Lies Satz für Satz und frage dich, welcher die Frage beantwortet.',
     bel: 'Die Stelle steht im markierten Absatz. Welcher Satz sagt genau das, was in der Antwort steht?',
     folge: 'Achte auf Wörter wie zuerst, dann, danach und zum Schluss. Die markierten Absätze zeigen, wo die Schritte stehen.',
@@ -323,15 +363,20 @@
       if (mixed.every((x, i) => x === it.steps[i])) mixed = mixed.slice(1).concat(mixed.slice(0, 1));
       t.q = it.raw.f; t.opts = mixed; t.a = it.steps.slice();
       t.rule = 'Die richtige Reihenfolge steht hier. Die Sätze im Text zeigen dir, wo jeder Schritt steht.';
+    } else if (it.k === 'aussage') {
+      const da = it.ev.length ? unitText(tx, it.ev[0]) : '';
+      t.q = 'Prüfe die Aussage. Was stimmt nach dem Text?'; t.ask = { aussage: it.satz }; t.a = URTEIL[it.art]; t.opts = [URTEIL.r, URTEIL.f, URTEIL.n]; t.evp = [tx.units[it.near].pi];
+      t.rule = it.art === 'r' ? `Das ist richtig. So steht es im Text: „${da}“` : it.art === 'f' ? `Das ist falsch. Im Text steht: „${da}“` : 'Darüber sagt der Text nichts. Ob es in Wirklichkeit stimmt, kann man mit diesem Text nicht entscheiden.';
     } else if (it.k === 'zw') {
       const own = it.head;
       const sibs = tx.src.zw.map((z, i) => ({ i, h: z.slice(0, z.indexOf('|')) })).filter((x) => x.i !== it.para).map((x) => x.h);
       const decoys = [];
-      TEXTS.forEach((o) => { if (o.id !== tx.id && o.src.zw) o.src.zw.forEach((z) => decoys.push({ h: z.slice(0, z.indexOf('|')), keys: z.slice(z.indexOf('|') + 1).trim().split(/\s+/).map(nrm) })); });
+      const thema = LD.THEMA[tx.id]; // fremde Überschriften nur zum selben Thema, sonst fallen sie sofort auf
+      TEXTS.forEach((o) => { if (o.id !== tx.id && thema && LD.THEMA[o.id] === thema && o.src.zw) o.src.zw.forEach((z) => decoys.push({ h: z.slice(0, z.indexOf('|')), keys: z.slice(z.indexOf('|') + 1).trim().split(/\s+/).map(nrm) })); });
       const good = decoys.filter((d) => d.keys.every((kk) => tx.norm.indexOf(' ' + kk) < 0));
       const r = rng(seed * 7 + 3);
-      const need = 3 - Math.min(2, sibs.length);
-      const wrongs = sshuffle(sibs, r).slice(0, 2).concat(sshuffle(good, r).slice(0, need).map((d) => d.h));
+      const eigene = sshuffle(sibs, r).slice(0, good.length ? 2 : 3);
+      const wrongs = eigene.concat(sshuffle(good, r).slice(0, 3 - eigene.length).map((d) => d.h));
       t.q = QTEXT.zw(it.para + 1); t.focus = it.para; t.evp = [it.para];
       t.opts = arrange(own, wrongs.slice(0, 3), seed); t.a = own;
       t.rule = 'Diese Überschrift nennt, worum es in dem Absatz geht. Die anderen passen zu anderen Absätzen oder zu anderen Texten.';
@@ -369,11 +414,13 @@
     return build(it, Number.isInteger(p.s) ? p.s : 1);
   };
   const randSeed = () => 1 + Math.floor(Math.random() * 2147483000);
+  /** Fragen im Fenster um die Stufe; Fertigkeiten, deren Fragen früher aufhören (Textsorten: Stufe 5), bleiben auf ihrer schwersten Stufe */
+  const nah = (skill, l, d) => { const list = G.pool(skill), top = Math.max(...list.map((it) => it.lv)); return list.filter((it) => Math.abs(it.lv - Math.min(l, top)) <= d); };
   /** Zufällige Aufgabe der Fertigkeit im Stufenfenster lv ± 1 (nahe Stufen häufiger) */
   G.gen = (skill, lv) => {
     const l = clampLv(lv);
-    let cand = G.pool(skill).filter((it) => Math.abs(it.lv - l) <= 1);
-    if (cand.length < 4) cand = G.pool(skill).filter((it) => Math.abs(it.lv - l) <= 2);
+    let cand = nah(skill, l, 1);
+    if (cand.length < 4) cand = nah(skill, l, 2);
     if (!cand.length) cand = G.pool(skill);
     const exact = cand.filter((it) => it.lv === l);
     const it = U.pick(U.chance(0.5) && exact.length ? exact : cand);
@@ -384,11 +431,18 @@
   const hash = (s) => { let h = 2166136261; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; };
   G.ring = (skill, lv) => {
     const l = clampLv(lv);
-    let cand = G.pool(skill).filter((it) => Math.abs(it.lv - l) <= 1);
-    if (cand.length < 6) cand = G.pool(skill).filter((it) => Math.abs(it.lv - l) <= 2);
+    let cand = nah(skill, l, 1);
+    if (cand.length < 6) cand = nah(skill, l, 2);
     return cand.slice().sort((a, b) => hash(skill + a.t + a.q) - hash(skill + b.t + b.q));
   };
   G.make = (it) => build(it, randSeed());
+  /** Nächste Fertigkeit in „Gemischt“: Textsorten ab Stufe 6 seltener, dort kommt nichts Schwereres mehr nach */
+  G.gemischt = function (last) {
+    let id = K.pick(G.ids, { last });
+    if (id !== 'lssorte' || K.level(id) < 6 || K.due(id) || U.chance(0.3)) return id;
+    for (let i = 0; i < 20 && id === 'lssorte'; i++) id = K.pick(G.ids, { last }); // immer dieselbe Liste: eine andere setzt die gemischte Serie in _k4.js zurück
+    return id;
+  };
 
   /* ---------------- Prüfen ---------------- */
   G.check = function (t, given) {
@@ -430,6 +484,7 @@
       case 'beleg': case 'bel': return it.ev.slice();
       case 'folge': return it.steps.slice();
       case 'zw': return it.head;
+      case 'aussage': return URTEIL[tx.src.aus[Number(it.q.slice(1))][0]];
       case 'sn': return LD.SORTEN[tx.sorte].name;
       case 'sm': return LD.SORTEN[tx.sorte].merk;
       default: return it.opts.filter((o) => o.right)[0].text;
@@ -444,7 +499,7 @@
     if (t.ui === 'satz' && !t.ev.length) bad.push('keine Belegstelle');
     return bad;
   };
-  const KIND_OFF = { info: 0, schluss: 0.8, wort: 0.5, folge: 0.4, titel: 0.3, haupt: 0.5, zw: 0, sn: -0.5, sm: 0.3, beleg: 0.3, bel: 0.3 };
+  const KIND_OFF = { info: 0, schluss: 0.8, wort: 0.5, folge: 0.4, titel: 0.3, haupt: 0.5, aussage: 1.2, zw: 0, sn: -0.5, sm: 0.3, beleg: 0.3, bel: 0.3 };
   G.metric = function (t) {
     const m = t.m;
     return 0.09 * (m.lix - 20) + 0.011 * m.words + 0.35 * (m.ev - 1) + (m.nopt >= 4 ? 0.1 : 0) + (KIND_OFF[t.k] || 0);

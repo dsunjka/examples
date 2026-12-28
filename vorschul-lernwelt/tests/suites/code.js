@@ -403,10 +403,10 @@ module.exports = async function code(env) {
     const page = await open(env, { picked: true, local: { profile: seedProfile() }, query: '&unlock=real' });
     await hook(page);
     await START(page);
-    const solveCur = async () => {
-      await page.evaluate(() => { const ui = LT.k4codeUI(); ui.loadSolution(); ui.run(false); });
-      await page.waitForSelector('.cl-win', { timeout: 8000 });
-      await page.click('.cl-continue');
+    const solveCur = async (pg = page) => {
+      await pg.evaluate(() => { const ui = LT.k4codeUI(); ui.loadSolution(); ui.run(false); });
+      await pg.waitForSelector('.cl-win', { timeout: 8000 });
+      await pg.click('.cl-continue');
     };
     // drei Level in einer Runde
     for (let i = 0; i < 3; i++) {
@@ -419,6 +419,23 @@ module.exports = async function code(env) {
     const re = await page.evaluate(() => ({ st: LT.progress.profile.k4.code.st, hi: LT.progress.profile.k4.code.hi, tasks: (LT.progress.profile.games['code-labor'] || {}).tasks }));
     add('Eine Runde = 3 Level (Weiter, Lösen, Weiter, …), dann Rundenende; drei Level gespeichert, Spiel-Fortschritt zählt', Object.keys(re.st).length === 3 && re.st['1-1'] === 3 && re.hi >= 3, JSON.stringify(re));
     await page.context().close();
+
+    // kurzer Weg: nach drei Sternen in 1-3 bietet „Weiter“ 2-1 an, danach 2-2 und 3-1; das Level ist auf der Karte offen, die ausgelassenen bleiben spielbar
+    const pk = await open(env, { picked: true, local: { profile: seedProfile({ k4: { v: 1, skills: { 'code-seq': { lv: 2, n: 3, ok: 3, streak: 0, t: 5 } }, code: { v: 1, st: { '1-1': 3, '1-2': 3, '1-3': 3 }, hi: 3, g: 0, skins: ['bot'] } } }) }, query: '&unlock=real' });
+    await hook(pk);
+    await START(pk);
+    const way = [];
+    for (let i = 0; i < 3; i++) {
+      await pk.waitForSelector('.cl-map', { timeout: 8000 });
+      way.push(await pk.evaluate(() => { const m = document.querySelector('.cl-tile.is-next'); return { next: document.querySelector('.cl-next').textContent, tile: m && m.dataset.id, off: !m || m.disabled, frei: [...document.querySelectorAll('.cl-tile[data-id="1-4"],.cl-tile[data-id="1-5"]')].every((t) => !t.disabled) }; }));
+      await pk.click('.cl-next');
+      await pk.waitForSelector('.cl-play');
+      await solveCur(pk);
+    }
+    const kst = await pk.evaluate(() => LT.progress.profile.k4.code);
+    add('Kurzer Weg: nach drei Sternen in 1-3 führt „Weiter“ über 2-1 und 2-2 zur ersten Schleife (3-1) und sagt, dass man vorspringen darf; 1-4 und 1-5 bleiben spielbar und ohne Sterne',
+      way.map((w) => w.tile).join() === '2-1,2-2,3-1' && way.every((w) => !w.off && w.frei) && /vorspringen/.test(way[0].next) && !/vorspringen/.test(way[1].next) && /vorspringen/.test(way[2].next) && !kst.st['1-4'] && !kst.st['2-3'] && kst.st['3-1'] === 3, JSON.stringify([way, kst]));
+    await pk.context().close();
 
     // adaptiv: starke Fertigkeit → Sprung; schwache → Übungslevel
     const p2 = await open(env, { picked: true, local: { profile: seedProfile({ k4: { v: 1, skills: { 'code-seq': { lv: 8, n: 12, ok: 12, streak: 4, t: 5 } }, code: { v: 1, st: { '1-1': 3, '1-2': 3, '1-3': 3, '1-4': 3, '1-5': 3 }, hi: 5, g: 0, skins: ['bot', 'mint'] } } }) }, query: '&unlock=real' });

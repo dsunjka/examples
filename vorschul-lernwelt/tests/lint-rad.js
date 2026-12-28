@@ -18,8 +18,8 @@ const props = require('./lib/rad-props');
     await page.goto(`http://127.0.0.1:${port}/index.html?test`);
     await page.waitForFunction(() => window.LT && window.LT.k4 && window.LT.k4.rad);
     const r = await page.evaluate(`(${props})(${N})`);
-    console.log('Fertigkeit  Stufe  verschieden  Schwierigkeitsmaß (Mittel)');
-    r.rows.forEach(([id, lv, d, m]) => console.log(`${id.padEnd(11)} ${String(lv).padStart(5)} ${String(d).padStart(12)} ${String(m).padStart(27)} `));
+    console.log('Fertigkeit  Stufe  verschieden  Inhalte  Schwierigkeitsmaß (Mittel)');
+    r.rows.forEach(([id, lv, d, m, c]) => console.log(`${id.padEnd(11)} ${String(lv).padStart(5)} ${String(d).padStart(12)} ${String(c).padStart(8)} ${String(m).padStart(27)} `));
     r.mono.forEach((m) => { console.log(`${m.id}: Spearman ${m.rho}, größter Rückgang ${m.drop}, Spanne ${m.span}`); if (m.rho < 0.75 || m.drop > 1 || m.span < 3) { r.bad.push(`${m.id}: Schwierigkeit steigt nicht gleichmäßig (${JSON.stringify(m)})`); } });
     console.log(`Aufgaben je Fertigkeit: ${JSON.stringify(r.total)}; unabhängig geprüft: ${r.stats.checked}`);
     if (errs.length) { console.log('Seitenfehler:', errs.slice(0, 3).join(' | ')); code = 1; }

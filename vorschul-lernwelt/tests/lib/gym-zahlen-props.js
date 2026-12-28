@@ -169,6 +169,7 @@
 
     'runden-wahl': (t) => { const r = round(nums(t.q)[0], places(t.q)[0]); return single(t, (o) => toInt(o.v) === r); },
     runden: (t) => String(round(nums(t.q)[0], places(t.q)[0])),
+    'runden-stelle': (t) => SOLVE.runden(t),
     'runden-gross': (t) => SOLVE.runden(t),
     'runden-sache': (t) => SOLVE.runden(t),
     'gerundet-zu': (t) => { const z = places(t.q)[0], x = nums(t.q)[0]; return multi(t, (o) => round(toInt(o.v), z) === x); },
@@ -305,6 +306,8 @@
             if (!t) { note(at, null, 'keine Aufgabe'); continue; }
             count++;
             kinds[s.id + '/' + lv + '/' + t.k] = (kinds[s.id + '/' + lv + '/' + t.k] || 0) + 1;
+            // Runden Stufe 2: Zahlen über 1.000 (kleinere sind Stoff der Grundschule)
+            if (s.id === 'm5-zahlen-runden' && lv === 2 && nums(t.q)[0] <= 1000) note(at, t, 'Zahl bis 1.000');
             const lint = G.lintTask(t);
             if (lint.length) { note(at, t, lint.join(', ')); continue; }
             const g = solve(t);

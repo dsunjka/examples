@@ -1161,7 +1161,7 @@
 
   /* ======================= Fertigkeiten ======================= */
   W.skills = [
-    { id: 'd5-wort-arten', title: 'Wortarten', icon: '🧺', gen: genArten,
+    { id: 'd5-wort-arten', title: 'Wortarten', icon: '🧺', start: 3, gen: genArten,
       card: { title: 'Wortarten bestimmen', text: ['Nomen, Verb, Adjektiv, Artikel, Pronomen und Numerale kann man beugen. Präposition, Adverb, Konjunktion und Subjunktion bleiben immer gleich.',
         'Entscheidend ist, was das Wort im Satz tut: Dasselbe Wort kann verschiedene Wortarten haben. Manchmal ist nur ein einziges Wort zu finden.'], example: ['Gestern (Adverb) fand (Verb) sie (Pronomen)', 'unter (Präposition) dem (Artikel) Bett (Nomen) zwei (Numerale) Münzen (Nomen).'] },
       levels: ['Nomen im Satz finden, Nomen, Verb und Adjektiv sortieren', 'Verben und Adjektive finden, Wörter in Großbuchstaben sortieren', 'Artikel und Pronomen', 'Präpositionen', 'Adverbien und Numeralien', 'Konjunktionen und Subjunktionen', 'alle Wortarten eines Satzes, mehrteilige Prädikate', 'gleiches Wort in verschiedener Wortart, ganzer Satz'] },

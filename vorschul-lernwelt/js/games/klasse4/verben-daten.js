@@ -353,7 +353,7 @@
   F('wissen', 'die Antwort | den Weg | die Lösung');
   F('sein', 'im Garten | müde | zu Hause');
   F('haben', 'einen Hund | viel Spaß | Hunger');
-  F('werden', 'müde | groß');
+  F('werden', 'müde | ungeduldig | nervös | ganz nass');
   /* trennbar: der Rest steht zwischen gebeugtem Verb und Vorsilbe */
   F('einsteigen', 'in den Bus | in den Zug | ins Auto');
   F('aussteigen', 'aus dem Bus | am Bahnhof | aus dem Zug');
@@ -392,7 +392,7 @@
 
   /* Zeitwort und Handlung müssen zusammenpassen: „Vorhin“ heißt vor ein paar Stunden, nicht „eine ganze Nacht lang“ oder „nach Spanien“; „Jetzt/Gerade/Im Moment“
      passt nicht zu „den ganzen Tag“. Rahmen mit langer Dauer, Reise oder Zustand bekommen deshalb andere Zeitwörter („Gestern“, „Letzte Woche“, „Heute“). */
-  const LONG = new Set(['wohnen', 'reisen', 'regnen', 'scheinen', 'wachsen', 'werden|groß', 'bellen|die ganze Nacht', 'schlafen|bis acht Uhr', 'fliegen|nach Spanien', 'fliegen|über die Berge',
+  const LONG = new Set(['wohnen', 'reisen', 'regnen', 'scheinen', 'wachsen', 'bellen|die ganze Nacht', 'schlafen|bis acht Uhr', 'fliegen|nach Spanien', 'fliegen|über die Berge',
     'fahren|nach Berlin', 'wandern|zum Gipfel', 'haben|einen Hund']);
   const DUR = new Set(['regnen|den ganzen Tag', 'bellen|die ganze Nacht', 'scheinen|den ganzen Tag', 'schlafen|bis acht Uhr']);
   VD.isLong = (fr) => LONG.has(fr.inf) || LONG.has(fr.inf + '|' + fr.rest);

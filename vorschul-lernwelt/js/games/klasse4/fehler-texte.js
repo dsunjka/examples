@@ -10,9 +10,10 @@
                    {d:das}     das oder dass (hier ist das Wort richtig „das“) – falsch ist im Text dann „dass“ und umgekehrt
                    {d:das|welches}  wie {d:das}, mit dem Ersatzwort für die Ersatzprobe (dieses, jenes, welches)
                  Satzzeichen stehen hinter der Klammer ({Brief}.“). Jedes Leerzeichen trennt ein antippbares Wort.
-     GROSS         ganzer Satz richtig geschrieben; das Spiel zeigt ihn komplett klein, das Kind tippt, was großgeschrieben wird.
+     GROSS         ganzer Satz richtig geschrieben; das Spiel zeigt ihn komplett klein, das Kind tippt, was großgeschrieben wird. Dritter Eintrag: erst ab dieser Stufe.
      DASS          Satz mit [dass] oder [das|Ersatzwort] (eine Lücke), Ersatzwort: dieses, jenes oder welches.
      REDE          [Stufe, Sprecher, Redeverb, Rede ohne Schlusszeichen, Schlusszeichen]
+   Alle Listen nur hinten ergänzen: Gespeicherte Wiederholungsaufgaben nennen die Nummer des Satzes.
    Alle Texte sind nach Duden (neue Rechtschreibung) geschrieben; Prüfung: tests/lint-fehler.js (Wörter, Marken, Rechtschreib-Gegenprobe).
    ========================================================================== */
 (function () {
@@ -37,6 +38,10 @@
         [3, 'Auf der {Tabelle} {gewinnen} die {Männer} vom Verein.'],
         [3, 'Am {Damm} {hoppeln} viele Hasen.'],
         [4, 'Die {Tabelle} zeigt: Wir {gewinnen} das {Doppel} und alle {Männer} {beginnen} zu jubeln.'],
+        [3, 'Beim {Treffen} der Band spielt Leon {Gitarre} und Emma {Trommel}.'],
+        [3, 'Im {Keller} hörten wir etwas {klirren} und {knurren}.'],
+        [4, 'Auf dem {Zettel} steht die {Nummer} vom {Koffer}, den Finn im {Tunnel} verloren hat.'],
+        [4, 'Nach dem {Gewitter} {schwimmen} nur noch ein {Brett} und ein {Koffer} auf dem {Wasser}.'],
       ],
       dehn: [
         [1, 'Das {Tier} liegt auf der {Wiese}.'],
@@ -53,6 +58,10 @@
         [3, 'Das {Fohlen} und die {Kuh} stehen {hier} auf der {Wiese}.'],
         [4, 'Am {Dienstag} {fahren} wir mit dem {Fahrrad} zum {Spielplatz}.'],
         [4, 'Der {Tierarzt} gibt dem {Fohlen} etwas {Sahne} und {Mehl}.'],
+        [3, 'Mein Bruder will sein {Fahrrad} selbst {reparieren} und danach {trainieren}.'],
+        [3, 'Zum {Frühstück} gibt es {Kaffee} für die Großen und {Tee} für uns.'],
+        [4, 'Wir {diskutieren}, ob wir am {Dienstag} mit der Bahn oder mit dem {Fahrrad} {fahren}.'],
+        [4, 'Es ist eine {Gewohnheit} von mir, vor dem {Frühstück} den {Briefkasten} zu {kontrollieren}.'],
       ],
       abl: [
         [1, 'Die {Hände} sind kalt.'],
@@ -69,6 +78,10 @@
         [3, 'Das neue {Gebäude} steht in einer der {Städte}.'],
         [4, 'Der {Händler} {sagt}, die {Äpfel} sind {gelb}.'],
         [4, 'Auf dem Weg zum {Ausflug} {liegt} ein {Gebäude}.'],
+        [3, 'Der {Verkäufer} {trägt} einen {Behälter} in das {Geschäft}.'],
+        [3, 'Vor dem {Gefängnis} {bleibt} der {Räuber} stehen.'],
+        [4, 'Unsere Trainerin hat {Verständnis} für die {Ängste} vor dem {Sprung}.'],
+        [4, 'Die {Eingänge} der {Gebäude} liegen im Schatten der {Bäume}.'],
       ],
       ssz: [
         [1, 'Ich trinke {Wasser} aus der {Tasse}.'],
@@ -85,6 +98,10 @@
         [3, 'Die {Prinzessin} sitzt im {Sessel} und trinkt {Wasser}.'],
         [3, 'Er {wusste}, dass er die Tür {schließen} musste.'],
         [4, 'Am {Fluss} {schließen} die Männer das {Schloss}.'],
+        [3, 'Der {Kompass} liegt auf dem {Sessel}, den {Schlüssel} habe ich {vergessen}.'],
+        [3, 'Nach der langen {Reise} {genießen} wir ein {Eis} am {Fluss}.'],
+        [4, 'Ich habe das {Passwort} {vergessen} und {außerdem} den {Schlüssel} verloren.'],
+        [4, 'Auf dem {Fußweg} zum {Wasserfall} war es {heiß}, und die {Straße} war staubig.'],
       ],
       bau: [
         [1, 'Ich will nichts {verlieren}.'],
@@ -101,6 +118,10 @@
         [3, 'Wegen der {Verspätung} bat er höflich um {Entschuldigung}.'],
         [3, 'Der {Vorname} des Lehrers ist {lustig}.'],
         [4, 'Die {Vorbereitung} auf die {Veränderung} brauchte {Gründlichkeit} und {Pünktlichkeit}.'],
+        [3, 'Nach der {Verletzung} war die {Enttäuschung} groß.'],
+        [3, 'Die {Einladung} zur {Ausstellung} kam {plötzlich}.'],
+        [4, 'Die {Untersuchung} der Höhle war {schwierig}, doch die {Entdeckung} machte alle {glücklich}.'],
+        [4, 'Bei der {Vorbereitung} des Versuchs sind {Sicherheit} und {Vorsicht} {wichtig}.'],
       ],
       merk: [
         [1, 'Mein Vater hat {viel} Zeit.'],
@@ -117,6 +138,10 @@
         [3, 'Die {Pflaume} und der {Pfirsich} schmecken {sehr} gut.'],
         [4, 'Der {Detektiv} liest im {Lexikon} einen {Text} über Dachse.'],
         [4, 'Zu {Pfingsten} {pflücken} wir {Veilchen}.'],
+        [3, 'Für das {Interview} hat Emma {sechs} Fragen in ihr Heft geschrieben.'],
+        [3, 'Der {Pfarrer} fährt im {November} mit dem {Taxi}.'],
+        [4, 'In der {Reserve} sitzen {vier} Spieler, die den {Wechsel} kaum erwarten können.'],
+        [4, 'Die {Eidechse} sonnt sich auf dem {Pflaster}, bis der {Dachs} auftaucht.'],
       ],
     },
     TEXT: [
@@ -143,6 +168,14 @@
       [4, 'Gestern gab es ein {Gewitter}. Im {Tunnel} hörten wir einen lauten {Knall}. Alle waren froh, dass wir sicher zu Hause ankamen.'],
       [4, 'Der {Detektiv} entdeckt im {Lexikon} einen {Text}. Er versucht {vorsichtig}, ihn zu {verstehen}.'],
       [4, 'Es ist schön, {d:dass} die Sonne scheint. Das ist das Haus, {d:das} ich meine.'],
+      [4, 'Im {Keller} der Burg fand Jonas einen alten {Schlüssel}. Er {glaubt}, {d:dass} er zu der schweren Truhe auf dem Dachboden passt.'],
+      [4, 'Nach der {Verletzung} der Torhüterin waren alle {traurig}. Dann kam Nele aus der {Reserve} und hielt sogar den letzten {g:Ball}.'],
+      [3, 'Für das {g:Referat} sucht Emma einen {Text} über einen {Vulkan}. Das Buch, {d:das|welches} ihr hilft, steht ganz oben im {g:Regal}.'],
+      [4, 'Der {Zug} kam {endlich} mit einer Stunde {Verspätung}. Das {g:Warten} war so {langweilig}, {d:dass} Ben auf seinem {Koffer} einschlief.'],
+      [4, 'Gestern Abend rief der {Detektiv} an. Er hatte eine {k:heiße} Spur: Das {Fahrrad}, {d:das|welches} seit {Dienstag} fehlt, stand im {Keller} der Schule.'],
+      [3, 'Beim {g:Klettern} ist {Vorsicht} {wichtig}. Unsere Trainerin {sagt}, {d:dass} wir jeden Knoten doppelt prüfen sollen.'],
+      [4, 'Die {Ausstellung} über das {Mammut} war {k:spannend}. Ich {wusste} nicht, {d:dass} diese Tiere so {k:riesig} waren.'],
+      [4, 'In der Nacht zog ein {Gewitter} über den Campingplatz. Zum {Frühstück} gab es {k:kalten} {Tee}, weil die Streichhölzer {g:Wasser} abbekommen hatten.'],
     ],
     GROSS: [
       [1, 'Der Hund läuft über die Wiese.'],
@@ -181,6 +214,27 @@
       [4, 'Das Zeichnen von Tieren fällt meiner Schwester im Urlaub leicht.'],
       [4, 'Beim Wandern durch die Berge entdecken wir oft seltene Pflanzen.'],
       [4, 'Zum Schluss lernen alle Kinder das Schreiben von Briefen.'],
+      [3, 'Auf der Klassenfahrt besuchen wir eine Burg und ein Museum.'],
+      [3, 'Meine Trainerin erklärt der Mannschaft vor dem Spiel die neue Taktik.'],
+      [3, 'Für das Referat sucht Jonas in der Bücherei nach einem Buch über Vulkane.'],
+      [3, 'Der Zug nach Regensburg hat heute wieder eine halbe Stunde Verspätung.'],
+      [3, 'Die Forscherin untersucht im Labor eine winzige Probe aus der Donau.'],
+      [3, 'Nach dem Klettern tun mir die Arme und die Finger weh.'],
+      [4, 'Das lange Warten am Bahnhof von Passau war für alle ziemlich anstrengend.'],
+      [4, 'Beim Einrichten der Werkstatt hat unsere Nachbarin viele alte Werkzeuge entdeckt.'],
+      [4, 'Zum Fotografieren der scheuen Tiere braucht man vor allem viel Geduld.'],
+      [4, 'Das laute Klopfen im Keller kam von einem alten Rohr der Heizung.'],
+      [4, 'Vor dem Überqueren der breiten Straße schauen wir nach links und rechts.'],
+      [4, 'Durch regelmäßiges Üben wird Leon auf seiner Gitarre immer sicherer.'],
+      // nur Stufe 7 und 8 (dritter Eintrag): Adjektive als Nomen und Tageszeiten nach „heute“, „gestern“, „morgen“
+      [4, 'Im Museum haben wir heute Morgen etwas Erstaunliches über die Römer erfahren.', 7],
+      [4, 'Zum Geburtstag wünscht sich meine Cousine in diesem Jahr etwas Spannendes.', 7],
+      [4, 'Gestern Abend hat der Reporter im Radio nichts Neues über den Sturm berichtet.', 7],
+      [4, 'Treffen wir uns morgen Nachmittag vor dem Eingang der Sporthalle?', 7],
+      [4, 'Auf der langen Wanderung haben wir viel Schönes und wenig Gefährliches erlebt.', 7],
+      [4, 'Das Schwierige an diesem Rätsel ist das genaue Lesen der Regeln.', 7],
+      [4, 'Heute Abend liest die Autorin in München etwas Lustiges aus ihrem Buch vor.', 7],
+      [4, 'Beim Aufräumen des Dachbodens fand Onkel Paul etwas Altes und sehr Wertvolles.', 7],
     ],
     DASS: [
       [1, 'Ich weiß, [dass] du heute Geburtstag hast.'],
@@ -222,6 +276,15 @@
       [4, 'Das Kind, [das|welches] am Fenster steht, winkt uns zu.'],
       [4, 'Er versprach, [dass] er pünktlich kommt.'],
       [4, 'Das Heft, [das|welches] auf dem Boden lag, war nass.'],
+      [3, 'Mein Trainer meint, [dass] ich schneller geworden bin.'],
+      [4, 'Die Forscherin ist sicher, [dass] das Fossil viele Millionen Jahre alt ist.'],
+      [4, 'Das Referat, [das|welches] wir gemeinsam vorbereitet haben, dauert zehn Minuten.'],
+      [4, '[Dass] der Zug ausfällt, hat uns am Bahnhof niemand gesagt.'],
+      [4, 'Der Reporter sagte, [dass] das Spiel, das gestern ausfiel, nachgeholt wird.'],
+      [4, 'Das Rätsel war so knifflig, [dass] selbst die Lehrerin lange nachdenken musste.'],
+      [4, 'Wir suchen das Zelt, [das|welches] seit dem Sommer im Keller liegt.'],
+      [4, 'Ich habe gehört, [dass] das Museum am Montag geschlossen bleibt.'],
+      [4, 'Kennst du [das|dieses] Gefühl, dass alle dich ansehen?'],
     ],
     REDE: [
       [1, 'Mia', 'sagt', 'Ich habe Hunger', '.'],
@@ -246,6 +309,14 @@
       [4, 'Die Ärztin', 'fragt', 'Tut dir der Fuß noch weh', '?'],
       [4, 'Tim', 'schreit', 'Pass auf den Ball auf', '!'],
       [4, 'Oma', 'erzählt', 'Im Winter haben wir Schlitten gebaut', '.'],
+      [4, 'Die Schiedsrichterin', 'erklärt', 'Der Ball war nicht hinter der Linie', '.'],
+      [4, 'Der Schaffner', 'fragt', 'Darf ich bitte eure Fahrkarten sehen', '?'],
+      [4, 'Die Forscherin', 'erzählt', 'In dieser Höhle haben früher Bären überwintert', '.'],
+      [4, 'Jonas', 'ruft', 'Vergiss deinen Kompass nicht', '!'],
+      [4, 'Emma', 'antwortet', 'Ich habe die Karte schon eingepackt', '.'],
+      [3, 'Der Reporter', 'fragt', 'Wie haben Sie das geschafft', '?'],
+      [3, 'Leon', 'flüstert', 'Da vorn bewegt sich etwas', '.'],
+      [4, 'Die Trainerin', 'meint', 'Mit etwas Glück gewinnen wir das Turnier', '.'],
     ],
   };
 })();

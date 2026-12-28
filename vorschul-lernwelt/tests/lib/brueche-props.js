@@ -174,6 +174,9 @@ module.exports = function brueche(n) {
         total[s.id]++;
         seen.add(JSON.stringify([t.q, t.opts, t.items, t.cmp, t.pics, t.line]));
         kinds[t.k] = (kinds[t.k] || 0) + 1;
+        // Altersgemäß: kein Strahl mit nur einem Strich zwischen 0 und Ende, ab Stufe 2 kein bloßes Antippen einer Kreishälfte
+        if (t.line && t.line.span * t.line.n <= 2) bad.push(`${s.id}${lv} [Strahl] nur ein Strich: ${t.q}`);
+        if (s.id === 'brfaerben' && lv >= 2 && t.pics.some((x) => x.s === 'kreis' && x.n === 2)) bad.push(`${s.id}${lv} [Hälfte] halbierter Kreis: ${t.q}`);
         const L = `${s.id}${lv}/${t.k}`;
         if (t.skill !== s.id || t.lv !== lv || t.key !== s.id) bad.push(`${L} Kopf`);
         const l = B.lint(t); if (l.length) { bad.push(`${L} lint ${l.join()} ${t.q}`); continue; }

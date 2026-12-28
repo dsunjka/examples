@@ -16,6 +16,7 @@ const fs = require('fs');
 const path = require('path');
 const { res, kid, open } = require('./profiles-lib');
 const props = require('../lib/satz-props');
+const altstaende = require('../lib/deutsch4-altstaende');
 const checker = require('../lib/satz-regeln');
 const lintSatz = require('../lint-satz');
 
@@ -136,6 +137,21 @@ module.exports = (part) => async function satz(env) {
     void G;
     add('Die Bausteine im Browser sind dieselben wie die geprüften (kein Laufzeit-Unterschied)', R.sd === JSON.stringify(SD), '');
 
+    const alte = await altstaende.check(page, 'satz');
+    add(`Gespeicherte Fehlaufgaben früherer Fassungen (${alte.n}) lassen sich weiter aufbauen und haben dieselbe Antwort`, alte.n >= 300 && alte.bad.length === 0, alte.bad.slice(0, 3).join(' | '));
+    add('Frühere Satzrahmen (alt: true) stehen unverändert vorn in der Liste: 81 Stück, danach nur neue', SD.FRAMES.filter((f) => f.alt).length === 81 && SD.FRAMES.slice(0, 81).every((f) => f.alt), '');
+    // „Gemischt“ ab Stufe 5: Satzarten seltener; gezogen wird immer aus derselben Liste (sonst setzt _k4.js die gemischte Serie zurück)
+    const mix = await page.evaluate(() => {
+      const K = LT.k4, G = K.satz, pick = K.pick, level = K.level, due = K.due, lists = new Set(), o = {};
+      K.pick = function (keys, opt) { lists.add(JSON.stringify(keys)); return pick.call(K, keys, opt); };
+      K.due = () => null;
+      const share = (lv) => { K.level = () => lv; let n = 0, last = null; for (let i = 0; i < 2100; i++) { last = G.gemischt(last); if (last === 'sgart') n++; } return n / 2100; };
+      o.lo = share(4); o.hi = share(7); o.lists = [...lists]; o.all = JSON.stringify(G.ids);
+      K.pick = pick; K.level = level; K.due = due;
+      return o;
+    });
+    add(`„Gemischt“: Satzarten ab Stufe 5 nur noch halb so oft (${(mix.lo * 100).toFixed(0)} % → ${(mix.hi * 100).toFixed(0)} %), immer aus der ganzen Liste gezogen`, mix.hi < 0.6 * mix.lo && mix.hi > 0.02 && mix.lists.length === 1 && mix.lists[0] === mix.all, JSON.stringify(mix));
+
     // Aufgaben im Browser erzeugen, unabhängig in Node prüfen
     const raw = await page.evaluate(`(${props.collect})(LT.k4.satz, 135)`);
     const P = props.analyse(raw, 135);
@@ -250,7 +266,7 @@ module.exports = (part) => async function satz(env) {
       let ans = null;
       if (t.ui === 'words' && t.tok) ans = wordsOf(t.a);
       else if (t.ui === 'blocks' && t.tok) ans = t.tok.filter((x) => x.g === t.a).map((x) => x.w).join(' ').toLowerCase();
-      else if ((t.k === 'wahl' || t.k === 'welcher') && typeof t.a === 'string') ans = t.a.toLowerCase().replace(/[.?!]$/, '');
+      else if ((['wahl', 'welcher', 'umform', 'bitte', 'ztext'].includes(t.k)) && typeof t.a === 'string') ans = t.a.toLowerCase().replace(/[.?!]$/, '');
       if (ans && ans.length >= 2 && !FUNC.includes(ans) && new RegExp('(^|[^a-zäöüß])' + ans.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '([^a-zäöüß]|$)').test(tip)) { const key = t.skill + t.k + tip; if (!seen.has(key)) { seen.add(key); reveal.push(`${t.skill}${t.lv} ${t.k}: Tipp enthält die Antwort „${ans}“`); } }
       if (!String(t.tip || '').length || !String(t.rule || '').length) reveal.push(`${t.skill}${t.lv} ${t.k}: Tipp oder Regel fehlt`);
       const txt = [t.q, t.q2, t.tip, t.rule, t.sentence, t.full, t.src].concat(t.opts || []).filter((x) => typeof x === 'string').join(' ');
@@ -318,7 +334,7 @@ module.exports = (part) => async function satz(env) {
     ['sgsubj', 'tap', 2, 'blocks'], ['sgsubj', 'tap', 7, 'words'], ['sgobj', 'tap', 3, 'blocks'], ['sgobj', 'tap', 7, 'words'], ['sgobj', 'art', 6, 'pick'], ['sgprae', 'tap', 2, 'blocks'], ['sgprae', 'tap', 6, 'words'],
     ['sgprae', 'teile', 6, 'pick'], ['sgprae', 'bilde', 7, 'pick'], ['sgadv', 'tap', 2, 'blocks'], ['sgadv', 'tap', 7, 'words'], ['sgadv', 'art', 5, 'pick'], ['sgfrage', 'ant', 3, 'blocks'], ['sgfrage', 'ant', 7, 'words'],
     ['sgfrage', 'fw', 6, 'pick'], ['sgumstell', 'anz', 7, 'pick'], ['sgumstell', 'grenz', 6, 'join'], ['sgumstell', 'vorn', 4, 'pick'], ['sgumstell', 'wahl', 5, 'pick'], ['sgart', 'zeichen', 2, 'pick'],
-    ['sgart', 'art', 5, 'pick'], ['sgart', 'welcher', 6, 'pick']];
+    ['sgart', 'art', 3, 'pick'], ['sgart', 'umform', 6, 'pick'], ['sgart', 'zweck', 5, 'pick'], ['sgart', 'bitte', 6, 'pick'], ['sgart', 'ztext', 8, 'pick']];
   if (only('spielen')) await guard('Spielen', async () => {
     const bad = [];
     for (const [skill, kind, lv, ui] of KINDS) {
@@ -557,6 +573,7 @@ module.exports = (part) => async function satz(env) {
     const V = await page.evaluate(() => {
       const isl = LT.w3d.islands.deutsch4, root = isl && (isl.group || isl), THREE = LT.w3d.THREE || window.THREE;
       if (!root || !THREE) return { err: 'keine Insel' };
+      root.rotation.y = 0; // ohne die Drehung zur Kamera (sie hängt vom Platz auf der Karte ab): sonst wächst der Quader um die gedrehte Werkbank in leere Ecken
       root.updateMatrixWorld(true);
       const me = root.children.find((c) => c.name === 'satzwerkstatt');
       if (!me) return { err: 'keine Werkbank' };

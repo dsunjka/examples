@@ -415,10 +415,10 @@
       [['f2n', 0, 0]], [['f2nT', 0, 0], ['f2s', 0, 0]], [['f2s', 0, 0], ['f2sL', 0, 0]], [['f3n', 0, 0]], [['f3s', 0, 0]], [['o3', 0, 0]], [['f3a', 0, 0], ['o3', 0, 0]], [['o4', 0, 0], ['o3a', 0, 0]],
     ],
     frabbiegen: [
-      [['hz', 0, 0], ['hand', 0, 0]], [['hz', 0, 0], ['hand', 0, 0]], [['hand', 0, 0], ['p1', 0, 0]], [['hand', 0, 0], ['w2R', 0, 0]], [['hand', 0, 0], ['w2L', 0, 0]], [['hand', 0, 0], ['p2', 0, 0], ['w2L', 0, 0]], [['hand', 0, 0], ['w3', 0, 0]], [['hand', 0, 0], ['w3L', 0, 0], ['p2s', 0, 0]],
+      [['hz', 0, 0], ['hand', 0, 0]], [['hz', 0, 0], ['hand', 0, 0]], [['hand', 0, 0], ['p1', 0, 0], ['w2R', 0, 0]], [['hand', 0, 0], ['w2R', 0, 0]], [['hand', 0, 0], ['w2L', 0, 0]], [['hand', 0, 0], ['p2', 0, 0], ['w2L', 0, 0]], [['hand', 0, 0], ['w3', 0, 0]], [['hand', 0, 0], ['w3L', 0, 0], ['p2s', 0, 0]],
     ],
     frrad: [
-      [['hand', 0, 0], ['fehlt1', 1, 1]], [['hand', 0, 0], ['fehlt1', 1, 1]], [['hand', 0, 0], ['fehlt1', 1, 2]], [['hand', 0, 0], ['fehlt1', 2, 3]], [['hand', 0, 0], ['fehlt1', 3, 3]], [['hand', 0, 0], ['fehlt2', 1, 2]], [['hand', 0, 0], ['fehlt2', 1, 3]], [['hand', 0, 0], ['fehlt2', 2, 3]],
+      [['hand', 0, 0], ['fehlt1', 1, 1]], [['hand', 0, 0], ['fehlt1', 1, 1]], [['hand', 0, 0], ['fehlt1', 1, 2]], [['hand', 0, 0], ['fehlt1', 2, 3], ['fehlt2', 1, 1]], [['hand', 0, 0], ['fehlt1', 3, 3], ['fehlt2', 1, 2]], [['hand', 0, 0], ['fehlt2', 1, 2]], [['hand', 0, 0], ['fehlt2', 1, 3]], [['hand', 0, 0], ['fehlt2', 2, 3]],
     ],
     frregeln: [[['hand', 0, 0]], [['hand', 0, 0]], [['hand', 0, 0]], [['hand', 0, 0]], [['hand', 0, 0]], [['hand', 0, 0]], [['hand', 0, 0]], [['hand', 0, 0]]],
     frszene: [
@@ -455,14 +455,14 @@
   A_.ids = SKILLS.map((s) => s.id);
   A_.build = (skill, k, p) => buildTask(skill, U.clamp(Math.round((p && p.lv) || 1), 1, 8), k, { s: (p && p.s) | 0 });
   /** Handaufgaben, die zu einer Stufe gezogen werden: die der Stufe und, damit sich in einer Runde nichts wiederholt, die der Nachbarstufen (mindestens ein Fünftel aller Aufgaben der Fertigkeit, wenigstens vier);
-      was zuletzt gezogen wurde, bleibt draußen, solange es Alternativen gibt. */
-  const RECENT_N = 4, RECENT_H = 2, recent = {};
+      was zuletzt gezogen wurde (höchstens der halbe Vorrat, höchstens sechs Fragen), bleibt draußen. */
+  const RECENT_N = 4, RECENT_H = 6, recent = {};
   function handPool(skill, lv) {
     const all = D.HAND[skill].slice().sort((a, b) => Math.abs(a.lv - lv) - Math.abs(b.lv - lv) || a.score - b.score);
     let n = all.filter((x) => x.lv === lv).length;
     const want = Math.max(4, Math.round(all.length / 5));
     while (n < all.length && n < want) { const d = Math.abs(all[n].lv - lv); while (n < all.length && Math.abs(all[n].lv - lv) === d) n++; }
-    const pool = all.slice(0, Math.max(n, 1)), rec = recent[skill] || (recent[skill] = []);
+    const pool = all.slice(0, Math.max(n, 1)), rec = (recent[skill] || []).slice(-Math.min(RECENT_H, Math.floor(pool.length / 2)));
     const fresh = pool.filter((x) => rec.indexOf(x.id) < 0), use = fresh.length ? fresh : pool;
     return use;
   }

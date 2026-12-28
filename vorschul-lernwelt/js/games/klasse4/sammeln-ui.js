@@ -20,7 +20,7 @@
   const fmtDate = (d) => { const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(d || '')); return m ? `${m[3]}.${m[2]}.${m[1]}` : ''; };
   const RLABEL = { g: 'gewöhnlich', s: 'selten', e: 'episch' };
   const RICON = { g: '⚪', s: '🔷', e: '💜' };
-  const CSHORT = { n: 'Natur', t: 'Technik', w: 'Weltall', g: 'Geschichte', m: 'Mathe' };
+  const CSHORT = { n: 'Natur', t: 'Technik', w: 'Weltall', g: 'Geschichte', m: 'Mathe', f: 'Forscher' };
   const sfx = (n) => { try { LT.sfx.play(n); } catch (e) { /* egal */ } };
 
   /* ---------------------------------------------------------------- Karten */
@@ -219,7 +219,7 @@
       const chip = (label, on, fn, test) => el('button.k4s-chip' + (on ? '.on' : ''), { type: 'button', 'aria-pressed': String(!!on), 'data-chip': test || '', on: { click: () => { sfx('click'); fn(); redraw(); } } }, label);
       filters.appendChild(el('span.k4s-fl', 'Reihe'));
       filters.appendChild(chip('Alle', !view.cat, () => { view.cat = ''; }, 'cat-'));
-      D().CATS.forEach((c) => filters.appendChild(chip(`${c.icon} ${CSHORT[c.id]}`, view.cat === c.id, () => { view.cat = c.id; }, 'cat-' + c.id)));
+      D().CATS.forEach((c) => filters.appendChild(chip(`${c.icon} ${CSHORT[c.id] || c.title}`, view.cat === c.id, () => { view.cat = c.id; }, 'cat-' + c.id)));
       content.appendChild(filters);
       const f2 = el('div.k4s-filters');
       f2.appendChild(el('span.k4s-fl', 'Seltenheit'));

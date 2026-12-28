@@ -278,8 +278,8 @@
   const ZEIT = [null,
     { pl: ['praet', 'pres', 'fut'], adv: 1, v: union(P.W1), pers: [3] },
     { pl: ['praet', 'pres', 'fut'], adv: 1, v: union(P.W1, P.S1n), pers: [1, 3, 4, 6] },
-    { pl: TENSES, adv: 1, v: union(P.W1, P.W2), pers: [3, 6] },
-    { pl: TENSES, adv: 0.6, v: union(P.W2, P.S1), pers: [1, 3, 4, 6] },
+    { pl: TENSES, adv: 0.65, v: union(P.W1, P.W2), pers: [3, 6] },
+    { pl: TENSES, adv: 0.45, v: union(P.W2, P.S1), pers: [1, 3, 4, 6] },
     { pl: TENSES, adv: 0.25, v: union(P.W2, P.S1, P.S2), pers: ALLP },
     { pl: TENSES, adv: 0, v: union(P.W2, P.S2, P.SEP1, P.WK), pers: ALLP },
     { pl: TENSES, adv: 0, v: union(P.S2, P.S3, P.SEP, P.WK, P.U), pers: ALLP },
@@ -355,21 +355,21 @@
   const BILD = [null,
     { k: ['pers'], v: union(P.W1), pers: [1, 3, 4], n: 3, adv: 0.5 },
     { k: ['pers'], v: union(P.W1, P.W2), pers: [1, 2, 3, 4, 5], n: 3, adv: 0.4 },
-    { k: ['prat', 'pers'], v: union(P.W1, P.W2, P.S1n), pers: [1, 3, 4, 6], n: 3, adv: 1 },
+    { k: ['prat', 'prat', 'vokal'], v: union(P.W1, P.W2, P.S1n), pers: [1, 3, 4, 6], n: 3, adv: 1, vokal: { v: union(P.S1, P.S2), pers: [2, 3] } },
     { k: ['prat', 'pii'], v: union(P.W2, P.S1n), pers: [1, 3, 4, 6], n: 3, adv: 1 },
     { k: ['vokal', 'prat', 'pii'], v: union(P.S1, P.S2, P.W2), pers: [2, 3, 5], n: 3, adv: 0.6 },
     { k: ['pii', 'futinf', 'prat', 'vokal'], v: union(P.S2), pers: ALLP, n: 4, adv: 0.5 },
-    { k: ['pii', 'futinf', 'prat', 'vokal', 'pers'], v: union(P.S2, P.S3, P.U, P.WK), pers: ALLP, n: 4, adv: 0.3 },
-    { k: ['pii', 'futinf', 'prat', 'vokal', 'pers'], v: union(P.S3, P.U, P.WK), pers: ALLP, n: 5, adv: 0 },
+    { k: ['pii', 'futinf', 'prat', 'vokal'], v: union(P.S2, P.S3, P.U, P.WK), pers: ALLP, n: 4, adv: 0.3 },
+    { k: ['pii', 'futinf', 'prat', 'vokal'], v: union(P.S3, P.U, P.WK), pers: ALLP, n: 5, adv: 0 },
   ];
   function genBild(lv) {
     const c = BILD[lv];
     for (let i = 0; i < 60; i++) {
-      const k = pick(c.k);
+      const k = pick(c.k), e = (k === 'vokal' && c.vokal) || c; // eigene Verben und Personen für diese Art
       const tense = TENSE_OF[k];
-      const persons = k === 'vokal' ? c.pers.filter((x) => [2, 3, 5].includes(x)) : c.pers;
+      const persons = k === 'vokal' ? e.pers.filter((x) => [2, 3, 5].includes(x)) : c.pers;
       if (!persons.length) continue;
-      const r = choose({ verbs: () => c.v().filter((v) => (k !== 'vokal' || v.wechsel) && !v.pre), tense, persons });
+      const r = choose({ verbs: () => e.v().filter((v) => (k !== 'vokal' || v.wechsel) && !v.pre), tense, persons });
       if (!r) continue;
       const p = { k, v: r.v.inf, r: r.fr.rest, s: r.s, a: k === 'pers' || k === 'vokal' ? '' : advOf(tense, c.adv, r.fr), n: c.n };
       if (k === 'pers' || k === 'vokal') p.a = advOf('pres', c.adv * 0.6, r.fr);
@@ -554,7 +554,7 @@
     { k: ['aux'], v: union(P.W1, P.S1n), pers: [3], n: 2, adv: 1 },
     { k: ['aux'], v: union(P.W1, P.W2, P.S1), pers: [1, 3, 4, 6], n: 2, adv: 0.7 },
     { k: ['aux'], v: union(P.W2, P.S1, P.S2, P.SEP1), pers: [1, 3, 4, 6], n: 3, adv: 0.5 },
-    { k: ['konj', 'aux'], v: union(P.AUX, P.S2), pers: ALLP, n: 3, adv: 0.5, tense: ['pres'] },
+    { k: ['konj', 'aux', 'aux', 'aux'], v: union(P.AUX, P.S2), pers: ALLP, n: 3, adv: 0.5, tense: ['pres'] },
     { k: ['konj', 'aux', 'fut'], v: union(P.AUX, P.S2, P.SEP), pers: ALLP, n: 3, adv: 0.4, tense: ['pres', 'praet'] },
     { k: ['fut', 'konj', 'aux', 'vaux'], v: union(P.AUX, P.S2, P.SEP, P.U), pers: ALLP, n: 4, adv: 0.4, tense: ['pres', 'praet'] },
     { k: ['fut', 'konj', 'aux', 'vaux'], v: union(P.AUX, P.S3, P.SEP, P.U, P.WK), pers: ALLP, n: 4, adv: 0.2, tense: ['pres', 'praet'] },
@@ -570,7 +570,8 @@
       }
       const tense = k === 'aux' ? 'perf' : k === 'fut' ? 'fut' : pick(c.tense || ['pres']);
       const r = choose({
-        verbs: () => (k === 'konj' ? P.AUX.filter((v) => v !== WERDEN || tense !== 'fut') : c.v().filter((v) => !AUXSKIP(v, k))),
+        verbs: () => (k === 'konj' ? P.AUX.filter((v) => tense === 'praet' || v === WERDEN) // im Präsens nur „werden“: ich bin, du hast sind für Zehnjährige keine Aufgabe mehr
+          : c.v().filter((v) => !AUXSKIP(v, k))),
         tense, persons: c.pers,
       });
       if (!r) continue;
@@ -787,8 +788,8 @@
     levels: [
       'Stufe 1: einfache Sätze, drei Zeiten (Gegenwart, Mitvergangenheit, Zukunft), ein Zeitwort am Satzanfang verrät die Zeit (gestern, jetzt, morgen)',
       'Stufe 2: dazu starke Verben, mehrere Personen',
-      'Stufe 3: vier Zeiten – dazu das Perfekt (vollendete Gegenwart); Zeitwort am Satzanfang',
-      'Stufe 4: häufige starke und schwache Verben, nicht mehr jeder Satz hat ein Zeitwort',
+      'Stufe 3: vier Zeiten – dazu das Perfekt (vollendete Gegenwart); nicht mehr jeder Satz hat ein Zeitwort',
+      'Stufe 4: häufige starke und schwache Verben, nur noch etwa jeder zweite Satz hat ein Zeitwort',
       'Stufe 5: alle Personen, kaum noch Zeitwörter, die Form des Verbs entscheidet',
       'Stufe 6: trennbare Verben (Vorsilbe am Satzende), Verben mit be-, ver-, er-, ent- und auf -ieren',
       'Stufe 7: längere Sätze, seltene Verben, Mehrzahl',
@@ -801,7 +802,7 @@
     levels: [
       'Stufe 1: Personalform im Präsens (ich, er, wir) mit schwachen Verben, Auswahl aus drei Formen',
       'Stufe 2: alle Personen (auch du und ihr), häufige Verben',
-      'Stufe 3: Mitvergangenheit (Präteritum) schwacher Verben',
+      'Stufe 3: Mitvergangenheit (Präteritum) schwacher Verben, dazu der Vokalwechsel (er fängt, du liest)',
       'Stufe 4: Partizip II (Perfekt) und Präteritum, dazu einfache starke Verben (gehen – ging – gegangen)',
       'Stufe 5: Vokalwechsel-Falle (du isst, du läufst, er liest) und starke Verben in allen Zeiten',
       'Stufe 6: Zukunft (nach „werden“ steht die Grundform), Auswahl aus vier Formen',
@@ -830,8 +831,8 @@
       'Stufe 1: haben oder sein im Perfekt (er hat gespielt, er ist gegangen), nur dritte Person, zwei Antworten',
       'Stufe 2: mehrere Personen (ich habe, wir sind), zwei Antworten',
       'Stufe 3: drei Antworten, dazu falsche Personen als Fallen; Verben der Bewegung und der Veränderung',
-      'Stufe 4: sein, haben und werden als eigenständige Verben (Präsens)',
-      'Stufe 5: dazu Mitvergangenheit (war, hatte, wurde) und das Hilfsverb „werden“ in der Zukunft',
+      'Stufe 4: alle Personen, häufige starke Verben; dazu die Formen von „werden“ (du wirst) als Vorbereitung auf die Zukunft',
+      'Stufe 5: dazu die Mitvergangenheit von sein, haben und werden (war, hatte, wurde) und das Hilfsverb „werden“ in der Zukunft',
       'Stufe 6: „Mit welchem Hilfsverb bildet man das Perfekt von …?“, vier Antworten',
       'Stufe 7: seltene Verben, trennbare und untrennbare Verben (ist eingeschlafen, hat besucht)',
       'Stufe 8: alles gemischt, vier Antworten, kein Zeitwort als Hilfe',

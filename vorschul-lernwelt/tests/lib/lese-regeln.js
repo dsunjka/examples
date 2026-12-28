@@ -107,6 +107,8 @@ const LIMITS = {
   maxWords: [60, 80, 100, 125, 150, 185, 215, 230],
 };
 const KINDS = ['info', 'beleg', 'schluss', 'wort', 'folge', 'titel', 'haupt'];
+const LANG = { min: 250, max: 350, minuten: 4.5 }; // lange Texte (lang: true), nur Stufe 7 und 8
+const URTEIL = { r: 'richtig', f: 'falsch', n: 'steht nicht im Text' };
 const READ_WPM = 100; // langsamer Leser der 4. Klasse: 100 Wörter je Minute (üblich 120–150)
 
 function checkData(LD, opts = {}) {
@@ -127,9 +129,10 @@ function checkData(LD, opts = {}) {
     if (!tx.titel || tx.titel.length < 3) W('Titel');
     const units = flat(tx.abs);
     const words = wordsOfText(tx.abs);
-    const lo = tx.sorte === 'gedicht' ? 25 : LIMITS.minWords[tx.ts - 1], hi = LIMITS.maxWords[tx.ts - 1];
+    const lo = tx.lang ? LANG.min : tx.sorte === 'gedicht' ? 25 : LIMITS.minWords[tx.ts - 1], hi = tx.lang ? LANG.max : LIMITS.maxWords[tx.ts - 1];
+    if (tx.lang && (tx.ts < 7 || !tx.aus || tx.aus.length < 6)) W('langer Text: Stufe 7 oder 8 und mindestens sechs Aussagen');
     if (words < lo || words > hi) W(`Länge ${words} Wörter passt nicht zu Stufe ${tx.ts} (${lo}–${hi})`);
-    if (words > 215) W('Text zu lang: ' + words);
+    if (words > 215 && !tx.lang) W('Text zu lang: ' + words);
     if (units.some((u) => count(u) > (tx.sorte === 'gedicht' ? 10 : 40))) W('Einheit zu lang');
     if (units.length !== new Set(units).size) W('doppelte Einheit');
     if (tx.q.length < 2) W('weniger als zwei Fragen');
@@ -181,6 +184,29 @@ function checkData(LD, opts = {}) {
         if (own !== keys.length) W(`Zwischenüberschrift ${pi + 1}: Schlüssel „${k}“ nicht alle im Absatz`);
         ptok.forEach((pt, pj) => { if (pj !== pi && keys.filter((kk) => hit(pt, kk)).length >= own) W(`Zwischenüberschrift ${pi + 1}: Schlüssel kommen auch in Absatz ${pj + 1} vor (nicht eindeutig)`); });
       });
+    }
+    // Aussagen „richtig / falsch / steht nicht im Text“
+    if (tx.aus) {
+      if (new Set(tx.aus.map((a) => a[1])).size !== tx.aus.length) W('Aussage doppelt');
+      const n = { r: 0, f: 0, n: 0 };
+      tx.aus.forEach(([art, satz, beleg, spec], i) => {
+        const A = (m) => W(`Aussage ${i} „${satz}“: ${m}`);
+        if (!URTEIL[art]) { A('Art ' + art); return; }
+        n[art]++;
+        spellOf(satz, known, `${tx.id} Aussage ${i}`, bad);
+        if (!/[.]$/.test(satz) || satz.length > 100) A('kein kurzer Aussagesatz');
+        const e = find(beleg, `Aussage ${i}`);
+        if (e < 0) return;
+        const [ks, ab] = String(spec || '').split('!');
+        const keys = ks.trim().split(/\s+/).filter(Boolean), absent = (ab || '').split(',').map((x) => x.trim()).filter(Boolean);
+        if (art !== 'n' && !keys.length) A('ohne Schlüssel in der Belegstelle');
+        if (art === 'n' && keys.length) A('„steht nicht im Text“ hat keine Schlüssel');
+        if ((art === 'r') !== !absent.length) A('Prüfwörter (!…) nur und immer bei „falsch“ und „steht nicht im Text“');
+        keys.forEach((kk) => { if (!hit(utok[e], kk)) A(`Schlüssel „${kk}“ steht nicht in der Belegstelle`); });
+        absent.forEach((a) => { const at = tokens(a).join(' '); if (allJoined.indexOf(' ' + at) >= 0) A(`„${a}“ kommt im Text vor`); if ((' ' + tokens(satz).join(' ')).indexOf(' ' + at) < 0) A(`„${a}“ fehlt in der Aussage`); });
+        if (units.some((u) => fold(u).includes(fold(satz).replace(/[.]$/, '')))) A('steht wörtlich im Text');
+      });
+      if (n.r !== n.f || n.f !== n.n) W('Aussagen: richtig, falsch und „steht nicht im Text“ gleich oft erwartet');
     }
     // Fragen
     const qs = new Set();
@@ -269,7 +295,7 @@ function checkData(LD, opts = {}) {
 /* ---------------- Einzelne Aufgabe ---------------- */
 function checkTask(t, LD) {
   const bad = [];
-  const src = LD.TEXTS.find((x) => x.id === t.p.t);
+  const src = LD.TEXTS.concat(LD.EXP || []).find((x) => x.id === t.p.t);
   if (!src) return ['Text fehlt ' + t.p.t];
   const where = `${t.p.t}#${t.p.q}`;
   const units = flat(src.abs);
@@ -289,6 +315,14 @@ function checkTask(t, LD) {
       if (q.s !== 'titel' && q.s !== 'haupt') right.keys.forEach((kk) => { if (!hit(evTok, kk)) bad.push(`${where}: Schlüssel „${kk}“ nicht in der Belegstelle`); });
       const allTok = ' ' + tokens(units.join(' ')).join(' ') + ' ';
       o.filter((x) => !x.right).forEach((x) => x.absent.forEach((a) => { if (allTok.indexOf(' ' + tokens(a).join(' ')) >= 0 && tokens(a).join(' ')) bad.push(`${where}: „${x.text}“ enthält „${a}“, das im Text steht`); }));
+    } else if (/^a\d+$/.test(t.p.q)) {
+      const [art, satz, beleg] = src.aus[Number(t.p.q.slice(1))];
+      const e = units.findIndex((u) => u.indexOf(beleg) >= 0);
+      if (t.a !== URTEIL[art]) bad.push(`${where}: Urteil „${t.a}“ ≠ Rohdaten`);
+      if (t.opts.join('|') !== 'richtig|falsch|steht nicht im Text') bad.push(where + ': Antworten der Aussage');
+      if (!t.ask || t.ask.aussage !== satz) bad.push(where + ': Aussage ≠ Rohdaten');
+      if (JSON.stringify(t.ev) !== JSON.stringify(art === 'n' ? [] : [e])) bad.push(where + ': Belegstelle der Aussage');
+      if (t.evp.length !== 1 || !src.abs[t.evp[0]].some((u) => u.indexOf(beleg) >= 0)) bad.push(where + ': Der Tipp muss auch bei „steht nicht im Text“ einen Absatz nennen (sonst verrät er die Antwort)');
     } else if (/^z\d+$/.test(t.p.q)) {
       const pi = Number(t.p.q.slice(1));
       const own = src.zw[pi].split('|')[0];
@@ -297,8 +331,9 @@ function checkTask(t, LD) {
       t.opts.filter((x) => x !== own).forEach((x) => {
         const sib = src.zw.findIndex((z) => z.split('|')[0] === x);
         if (sib < 0) { // fremde Überschrift: ihre Schlüssel dürfen im Text nicht vorkommen
-          let keys = [];
-          LD.TEXTS.forEach((o) => (o.zw || []).forEach((z) => { if (z.split('|')[0] === x) keys = z.split('|')[1].trim().split(/\s+/); }));
+          let keys = [], von = '';
+          LD.TEXTS.forEach((o) => (o.zw || []).forEach((z) => { if (z.split('|')[0] === x) { keys = z.split('|')[1].trim().split(/\s+/); von = o.id; } }));
+          if (!LD.THEMA[src.id] || LD.THEMA[von] !== LD.THEMA[src.id]) bad.push(`${where}: fremde Überschrift „${x}“ aus einem Text zu einem anderen Thema (${von})`);
           const tt = tokens(units.join(' '));
           if (!keys.length || keys.some((kk) => hit(tt, kk))) bad.push(`${where}: fremde Überschrift „${x}“ passt vielleicht zum Text`);
         }
@@ -339,9 +374,9 @@ function checkTask(t, LD) {
     if (JSON.stringify(t.opts) === JSON.stringify(t.a)) bad.push(where + ': Schritte schon geordnet');
   }
   // Lesezeit
-  const readWords = count(units.join(' ')) + count(t.q) + (t.opts || []).reduce((a, o) => a + count(o), 0) + (t.ask ? count(t.ask.frage) + count(t.ask.antwort) : 0);
+  const readWords = count(units.join(' ')) + count(t.q) + (t.opts || []).reduce((a, o) => a + count(o), 0) + (t.ask ? count(t.ask.aussage || t.ask.frage + ' ' + t.ask.antwort) : 0);
   const mins = readWords / READ_WPM;
-  if (mins >= 2.5) bad.push(`${where}: Lesezeit ${mins.toFixed(1)} min`);
+  if (mins >= (src.lang ? LANG.minuten : 2.5)) bad.push(`${where}: Lesezeit ${mins.toFixed(1)} min`);
   return bad;
 }
 

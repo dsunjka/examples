@@ -5,8 +5,8 @@
      1. Ergebnisbereiche: Aus je 60 Aufgaben der vier Fertigkeiten (mal, geteilt, plusminus, gesetze) auf der AKTUELLEN Stufe des Kindes
         entstehen die Grenzen so, dass jede der 6 Farben etwa gleich oft vorkommt (Quantile, auf „schöne“ Zahlen gerundet, streng steigend).
      2. Jede Fläche des Motivs hat eine Farbe (Feld 0 … 5 = Ergebnisbereich). Ihre Aufgabe kommt aus dem Dojo-Generator
-        (LT.k4.dojo): fällige Fehlaufgaben zuerst, dann Aufgaben auf der eigenen Stufe, dann Stufe ±1, ±2 …, zuletzt eine einfache
-        Ersatzaufgabe. Jede Aufgabe wird mit dem unabhängigen Löser des Dojos geprüft (D.solve(t) === t.a), ihr Ergebnis muss im
+        (LT.k4.dojo): fällige Fehlaufgaben zuerst, dann Aufgaben auf der eigenen Stufe, dann Stufe ±1, ±2 …, zuletzt eine
+        Ersatzaufgabe (Einmaleins ohne 2 und 10, Plus und Minus mit Zahlen ab 20). Jede Aufgabe wird mit dem unabhängigen Löser des Dojos geprüft (D.solve(t) === t.a), ihr Ergebnis muss im
         Bereich der Fläche liegen und ihr Text muss in das Textfeld der Fläche passen (layoutLabel).
      3. Richtig (oder nach dem zweiten Fehlversuch die gezeigte Lösung) färbt die Fläche in ihrer Farbe; „f“ wächst nur.
    Die Farbe einer Fläche steht fest im Motiv (nicht in der Aufgabe): so ist das fertige Bild immer dasselbe schöne Bild.
@@ -138,22 +138,24 @@
 
   const okFor = (t, range, box, used, fsMin) => sound(t) && t.a >= range[0] && t.a <= range[1] && !(used && used.has(t.q)) && !!RM.layoutLabel(t.q, box[0], box[1], fsMin);
 
-  /** Einfache Ersatzaufgabe (Einmaleins, Plus, Minus), wenn der Generator nichts Passendes liefert. */
+  /** Ersatzaufgabe, wenn der Generator nichts Passendes liefert: Malnehmen und Teilen ohne 2 und 10, Plus und Minus nur mit Zahlen ab 20. */
   function synthetic(range, box, used) {
-    const hi = Math.min(range[1], RM.MAX_BOUND + 4000), lo = Math.max(range[0], 1);
+    const hi = Math.min(range[1], RM.MAX_BOUND + 4000), lo = Math.max(range[0], 3);
     for (let i = 0; i < 900; i++) {
       let t;
       const r = Math.random();
       try {
         if (r < 0.4) {
-          const b = U.randInt(2, 9), a = U.randInt(Math.max(2, Math.ceil(lo / b)), Math.max(2, Math.min(999, Math.floor(hi / b))));
+          const b = U.randInt(3, 9), a = U.randInt(Math.max(3, Math.ceil(lo / b)), Math.max(3, Math.min(999, Math.floor(hi / b))));
+          if (a === 10) continue;
           t = D.build('mal', 'mul', { lv: K.level('mal'), a, b });
         } else if (r < 0.6) {
-          const b = U.randInt(2, 9), a = U.randInt(2, Math.max(2, Math.min(99, Math.floor(hi / b))));
+          const b = U.randInt(3, 9), a = U.randInt(lo, Math.max(lo, Math.min(99, hi)));
+          if (a === 10) continue;
           t = D.build('geteilt', 'div', { lv: K.level('geteilt'), a: a * b, b });
         } else {
-          const x = U.randInt(lo, Math.max(lo, hi)), a = U.randInt(1, Math.max(1, x - 1));
-          t = Math.random() < 0.5 ? D.build('plusminus', 'pm', { lv: K.level('plusminus'), e: `${a}+${x - a}` }) : D.build('plusminus', 'pm', { lv: K.level('plusminus'), e: `${x + a}-${a}` });
+          const x = U.randInt(lo, Math.max(lo, hi)), a = U.randInt(20, Math.max(79, x - 20));
+          t = x - a >= 20 && Math.random() < 0.5 ? D.build('plusminus', 'pm', { lv: K.level('plusminus'), e: `${a}+${x - a}` }) : D.build('plusminus', 'pm', { lv: K.level('plusminus'), e: `${x + a}-${a}` });
         }
       } catch (e) { continue; }
       t.synthetic = true;
@@ -189,7 +191,7 @@
     if (s) return s;
     // letzter Ausweg: ohne Schrift-Prüfung (kommt praktisch nicht vor; der Test zählt es)
     const x = Math.max(range[0], 2);
-    const t = D.build('plusminus', 'pm', { lv: 1, e: `${x - 1}+1` });
+    const t = D.build('plusminus', 'pm', { lv: 1, e: `${x + 28}-28` });
     t.synthetic = true;
     t.fit = false;
     return t;

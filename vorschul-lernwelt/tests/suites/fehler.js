@@ -14,6 +14,7 @@ const fs = require('fs');
 const path = require('path');
 const { res, kid, open } = require('./profiles-lib');
 const props = require('../lib/fehler-props');
+const altstaende = require('../lib/deutsch4-altstaende');
 
 const ROOT = path.resolve(__dirname, '..', '..');
 /** „Weiter“ antippen. Im Testlauf (Zeitraffer, Last) kann die Aufgabe schon von selbst weitergegangen sein; dann ist nichts mehr zu tippen. */
@@ -102,6 +103,8 @@ module.exports = (part) => async function fehler(env) {
     const D = await page.evaluate(`(${props.data})()`);
     add(`Wortlisten, Sätze, Texte (${D.info.words} Wörter, ${D.info.gross} Groß/klein-Sätze, ${D.info.dass} das/dass-Sätze): keine Doppelten, jede Fehlschreibung ist wirklich falsch und kein anderes gültiges Wort (Sperrliste), unabhängige Regelprüfer, Marken und Fehlerstellen stimmen, Belege (Verlängerung/Ableitung), Silbentrennung`,
       D.bad.length === 0, D.bad.slice(0, 3).join(' | '));
+    const alte = await altstaende.check(page, 'fehler');
+    add(`Gespeicherte Fehlaufgaben früherer Fassungen (${alte.n}) lassen sich weiter aufbauen und haben dieselbe Antwort`, alte.n >= 300 && alte.bad.length === 0, alte.bad.slice(0, 3).join(' | '));
     const P = await page.evaluate(`(${props.tasks})(120)`);
     const lowN = Object.entries(P.total).filter(([, n]) => n < 900);
     add(`Eigenschaftstests: je Fertigkeit ≥ 900 Aufgaben (${JSON.stringify(P.total)}), Lint, genau eine richtige Antwort, unabhängiger Löser stimmt, Wiederaufbau, falsche Antworten abgelehnt, keine ungewollten Änderungen am Text`,
@@ -113,7 +116,7 @@ module.exports = (part) => async function fehler(env) {
     const Q = await page.evaluate(() => {
       const K = LT.k4, F = K.fehler, FD = K.fd, o = {};
       const valid = 'Sone Muter Pupe Wane Kin Pile Wehle muren Papel Rise Saane Ku Han Sal Stat Al Feh Lander Halse Graser Jager Fanger Sterke Klenge Hauser Laufer Beuche Krauter Bauerin Hunt Munt Dink Rink Fas Nus Sesel Grus Mass Straus Roße Eiß forteilen Folk Fase Plicht Pad Peiler Kamp hüfen Forte Hechse Fux'.split(' ');
-      const wrong = new Set(); FD.all.forEach((w) => w.wrongWords.forEach((x) => wrong.add(x)));
+      const wrong = new Set(); FD.all.forEach((w) => w.wrongWords.concat(FD.dritte.get(w.w) || []).forEach((x) => wrong.add(x)));
       o.valid = valid.filter((x) => wrong.has(x));
       const belegOf = (w) => { const it = FD.all.find((x) => x.w === w); return it ? it.beleg : null; };
       o.beleg = { Kompass: belegOf('Kompass'), Verständnis: belegOf('Verständnis'), Ernährung: belegOf('Ernährung'), Anhänger: belegOf('Anhänger'), Träumer: belegOf('Träumer'), sehr: belegOf('sehr'), Esel: belegOf('Esel'), Ecke: belegOf('Ecke') };
@@ -185,7 +188,7 @@ module.exports = (part) => async function fehler(env) {
     }
     return t.ui;
   }, right);
-  const KINDS = [['dk', 'pick', 4], ['dehn', 'gap', 4], ['ssz', 'trenn', 4], ['dk', 'fahnd', 5], ['bau', 'fahnd', 6], ['text', 'fahnd', 6], ['gross', 'caps', 4], ['dass', 'das', 4], ['rede', 'rede', 4]];
+  const KINDS = [['dk', 'pick', 4], ['dehn', 'gap', 4], ['ssz', 'trenn', 4], ['dk', 'fahnd', 5], ['bau', 'fahnd', 6], ['text', 'fahnd', 6], ['gross', 'caps', 4], ['dass', 'das', 4], ['rede', 'rede', 4], ['dk', 'falsch', 6]];
   if (only('spielen')) await guard('Spielen', async () => {
     const bad = [];
     for (const [skill, kind, lv] of KINDS) {
@@ -308,6 +311,10 @@ module.exports = (part) => async function fehler(env) {
     await page.waitForFunction(() => LT.progress.profile.k4.skills.dk.n === 3, null, { timeout: 8000 });
     const s3 = await S('dk');
     if (s3.ok !== 1) bad.push('drei Fehlalarme zählen nicht als auf Anhieb ' + JSON.stringify(s3));
+    // Ab Stufe 6 verraten weder Auftrag noch Zähler, wie viele Fehler es sind
+    await START(page, { skill: 'dk', kind: 'fahnd', lv: 7 });
+    const o1 = await page.evaluate(() => ({ q: document.querySelector('.fh-q').textContent, c: document.querySelector('.fh-count').textContent, n: window.__ft.errs.length }));
+    if (/\d|\b(ein|zwei|drei|vier|fünf)\b/.test(o1.q) || o1.c.trim() !== 'Gefunden: 0' || o1.n < 2) bad.push('Stufe 7 verrät die Anzahl: ' + JSON.stringify(o1));
     add('Fehler-Lupe: Tippen auf ein richtiges Wort gibt nur den freundlichen Hinweis (kein Ton, kein Auswahlfeld, kein Fehlerpunkt); Hilfe in zwei Stufen; Regelkarten; „auf Anhieb“ gilt bei höchstens zwei Fehlalarmen und ohne Hilfe',
       bad.length === 0, bad.join(' | '));
     await page.context().close();
@@ -446,7 +453,7 @@ module.exports = (part) => async function fehler(env) {
       stage().scrollTop = 0;
     };
   `;
-  const SCEN = [['dk', 'pick', 8], ['dehn', 'gap', 8], ['ssz', 'trenn', 8], ['dk', 'fahnd', 8], ['text', 'fahnd', 8], ['merk', 'fahnd', 8], ['gross', 'caps', 8], ['gross', 'caps', 3], ['dass', 'das', 8], ['rede', 'rede', 8], ['rede', 'rede', 3]];
+  const SCEN = [['dk', 'pick', 8], ['dehn', 'gap', 8], ['ssz', 'trenn', 8], ['dk', 'fahnd', 8], ['text', 'fahnd', 8], ['merk', 'fahnd', 8], ['gross', 'caps', 8], ['gross', 'caps', 3], ['dass', 'das', 8], ['rede', 'rede', 8], ['rede', 'rede', 3], ['abl', 'falsch', 8]];
   for (let vi = 0; vi < VIEWS.length; vi++) {
     const [vname, vp] = VIEWS[vi];
     if (!only('layout' + vi)) continue;

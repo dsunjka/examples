@@ -172,6 +172,10 @@ module.exports = (part) => async function rad(env) {
     add('Schwierigkeit steigt je Fertigkeit mit der Stufe (Spearman ≥ 0,75, kein Rückgang > 1, Spanne ≥ 3): ' + P.mono.map((m) => `${m.id} ${m.rho}/${m.drop}/${m.span}`).join(', '), bm.length === 0, JSON.stringify(bm));
     add('Vielfalt: je Stufe mindestens 15 verschiedene Aufgaben (nach Frage, Bild und Antworten)', !P.bad.some((b) => /verschiedene/.test(b)), P.bad.filter((b) => /verschiedene/.test(b)).slice(0, 4).join(' | '));
 
+    const VR = await page.evaluate(() => { const A = LT.k4.rad, o = {}; ['frregeln', 'frabbiegen', 'frrad'].forEach((id) => { o[id] = { alle: A.HAND[id].length, stufe: [1, 2, 3, 4, 5, 6, 7, 8].map((lv) => A.HAND[id].filter((x) => x.lv === lv).length), arten: A.LV[id].map((r) => r.map((e) => e[0]).join('+')) }; }); return o; });
+    add(`Fragenvorrat: ${VR.frregeln.alle} Regel-Fragen (≥ 55), ${VR.frabbiegen.alle} zum Abbiegen und ${VR.frrad.alle} zum Rad (je ≥ 24); Abbiegen mischt ab Stufe 3 Kreuzungen mit Fahrzeugen bei, beim Rad fehlen ab Stufe 4 auch zwei Teile`,
+      VR.frregeln.alle >= 55 && VR.frabbiegen.alle >= 24 && VR.frrad.alle >= 24 && VR.frregeln.stufe.every((x) => x >= 7) && VR.frabbiegen.stufe.concat(VR.frrad.stufe).every((x) => x >= 3) && /w2R/.test(VR.frabbiegen.arten[2]) && /fehlt2/.test(VR.frrad.arten[3]), JSON.stringify(VR));
+
     // Bekannte Kreuzungsfälle gegen den Löser (von Hand nach Fahrschulbuch/Polizei-Merkblatt notiert)
     const KC = await page.evaluate(() => {
       const A = LT.k4.rad, o = [];
@@ -246,8 +250,8 @@ module.exports = (part) => async function rad(env) {
       A.ids.forEach((id) => { let rep = 0, tot = 0, worst = 0; for (let lv = 1; lv <= 8; lv++) for (let k = 0; k < 40; k++) { const seen = {}; let d = 0; for (let i = 0; i < 8; i++) { const t = A.gen(id, lv), key = JSON.stringify([t.k, t.q, t.fig, t.a]); if (seen[key]) d++; seen[key] = 1; } rep += d; tot += 8; worst = Math.max(worst, d); } o[id] = [Math.round((rep / tot) * 1000) / 10, worst]; });
       return o;
     });
-    add('Wiederholungen: in einer Runde mit 8 Aufgaben kommen je Fertigkeit höchstens 20 % doppelt vor, nie mehr als 4 in einer Runde (' + Object.keys(REP).map((k) => k + ' ' + REP[k][0] + ' %/' + REP[k][1]).join(', ') + ')',
-      Object.keys(REP).every((k) => REP[k][0] <= 20 && REP[k][1] <= 4), JSON.stringify(REP));
+    add('Wiederholungen: in einer Runde mit 8 Aufgaben kommen je Fertigkeit höchstens 20 % doppelt vor, nie mehr als 4 in einer Runde, bei den Regeln höchstens 6 % (' + Object.keys(REP).map((k) => k + ' ' + REP[k][0] + ' %/' + REP[k][1]).join(', ') + ')',
+      Object.keys(REP).every((k) => REP[k][0] <= 20 && REP[k][1] <= 4) && REP.frregeln[0] <= 6, JSON.stringify(REP)); // Regeln: vorher rund 10 %
     // Rechenzeit
     const T = await page.evaluate(() => { const A = LT.k4.rad; let max = 0; for (let i = 0; i < 480; i++) { const id = A.ids[i % 6], lv = 1 + (i % 8), t0 = performance.now(); A.gen(id, lv); max = Math.max(max, performance.now() - t0); } return Math.round(max); });
     add('Rechenzeit: eine neue Aufgabe braucht nie über 1 s (480 Aufgaben, längste ' + T + ' ms)', T < 1000, String(T));

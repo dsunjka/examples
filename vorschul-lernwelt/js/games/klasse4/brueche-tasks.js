@@ -467,7 +467,7 @@
     const cand = [];
     for (let i = 1; i < N; i++) {
       if (i % n === 0) continue;
-      for (const d of [2, 4, 8]) { // gleichwertige Brüche nur mit Nennern aus der Halbierungsreihe (Hälfte, Viertel, Achtel): Zähler und Nenner bleiben im Lehrplanrahmen
+      for (const d of s.d || [2, 4, 8]) { // gleichwertige Brüche nur mit Nennern aus der Halbierungsreihe (Hälfte, Viertel, Achtel): Zähler und Nenner bleiben im Lehrplanrahmen
         if (d === n) continue;
         // Wert i/n als Bruch mit Nenner d (nur wenn ganzzahlig)
         if ((i * d) % n === 0) cand.push([i, (i * d) / n, d]);
@@ -500,7 +500,7 @@
     ],
     brfaerben: [
       [W_('faerb', { combos: [['kreis', 2], ['kreis', 4], ['streifen', 2], ['streifen', 4], ['tafel', 2], ['tafel', 4]] }, 1)],
-      [W_('faerb', { combos: [['kreis', 2], ['kreis', 3], ['kreis', 4], ['streifen', 3], ['streifen', 4], ['tafel', 4]] }, 1)],
+      [W_('faerb', { combos: [['kreis', 3], ['kreis', 4], ['streifen', 3], ['streifen', 4], ['tafel', 4]] }, 1)],
       [W_('faerb', { combos: [['kreis', 3], ['kreis', 4], ['kreis', 5], ['kreis', 6], ['streifen', 5], ['streifen', 6], ['tafel', 6]] }, 3), W_('faerb', { combos: [['kreis', 4], ['streifen', 4], ['tafel', 4]], eq: true, q: [2] }, 1)],
       [W_('faerb', { combos: [['kreis', 5], ['kreis', 6], ['kreis', 8], ['tafel', 6], ['tafel', 8]] }, 2), W_('faerb', { combos: [['kreis', 4], ['kreis', 6], ['kreis', 8], ['streifen', 4], ['streifen', 6], ['tafel', 8]], eq: true, q: [2] }, 2)],
       [W_('faerb', { combos: [['kreis', 8], ['tafel', 8], ['tafel', 10]] }, 1), W_('faerb', { combos: [['kreis', 6], ['kreis', 8], ['tafel', 8], ['tafel', 10], ['tafel', 12]], eq: true, q: [2, 3, 4, 5] }, 2), W_('faerb', { combos: [['kreis', 4], ['kreis', 8], ['tafel', 8]], pre: true }, 1)],
@@ -539,14 +539,15 @@
       [W_('gmix', { n: [4, 5, 6, 8, 10], gmax: 2 }, 2), W_('gback', { n: [5, 6, 8, 10], gmax: 2 }, 2), W_('gganz', { n: [6, 8, 10], gmax: 4 }, 1)],
     ],
     brstrahl: [
-      [W_('lies', { n: [2, 4] }, 3), W_('setze', { n: [2, 4] }, 2)],
-      [W_('lies', { n: [2, 3, 4] }, 2), W_('setze', { n: [2, 3, 4] }, 3)],
+      // Halbe nie als Strahl mit einem einzigen Strich: 1/2 wird auf dem Strahl mit Vierteln gesucht
+      [W_('lies', { n: [4] }, 2), W_('setze', { n: [4] }, 2), W_('setzeq', { n: [4], d: [2] }, 1)],
+      [W_('lies', { n: [3, 4] }, 2), W_('setze', { n: [3, 4] }, 2), W_('setzeq', { n: [4], d: [2] }, 1)],
       [W_('lies', { n: [3, 4, 5, 6] }, 2), W_('setze', { n: [3, 4, 5, 6] }, 3)],
       [W_('lies', { n: [4, 5, 6, 8] }, 2), W_('setze', { n: [4, 5, 6, 8] }, 3)],
       [W_('lies', { n: [5, 6, 8, 10], red: true }, 2), W_('setze', { n: [5, 6, 8, 10] }, 3)],
-      [W_('lies', { n: [2, 4], spans: [2] }, 2), W_('setze', { n: [2, 4], spans: [2] }, 2), W_('setzeq', { n: [2, 4] }, 1)],
+      [W_('lies', { n: [2, 4], spans: [2] }, 2), W_('setze', { n: [2, 4], spans: [2] }, 2), W_('setzeq', { n: [4, 8] }, 1)],
       [W_('lies', { n: [2, 3, 4, 5], spans: [2] }, 2), W_('setze', { n: [3, 4, 5], spans: [2] }, 2), W_('setzeq', { n: [4, 5, 6, 8] }, 1)],
-      [W_('lies', { n: [3, 4, 5], spans: [2], red: true }, 1), W_('setze', { n: [3, 4, 5], spans: [2] }, 1), W_('setzeq', { n: [4, 5, 6, 8], spans: [1, 2] }, 3)],
+      [W_('lies', { n: [4, 5, 6, 8], spans: [2], red: true }, 1), W_('setze', { n: [4, 5, 6, 8], spans: [2] }, 1), W_('setzeq', { n: [4, 5, 6, 8], spans: [1, 2] }, 3)],
     ],
   };
   // „restm“ steht auf Stufe 6 für eine einfache Restaufgabe: Erzeuger = anw mit rest

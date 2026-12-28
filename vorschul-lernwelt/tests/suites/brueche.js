@@ -151,7 +151,7 @@ module.exports = (part) => async function brueche(env) {
     await page.context().close();
   });
 
-  /* [Startstufe Lehrplan] Ein neues Kind beginnt jede Fertigkeit der Bruch-Bäckerei auf Stufe 1 (Hälfte, Viertel, Dreiviertel), auch mit 9 bis 12 Jahren;
+  /* [Startstufe Lehrplan] Ein neues Kind beginnt jede Fertigkeit der Bruch-Bäckerei auf Stufe 2 (noch Hälfte, Viertel, Dreiviertel), auch mit 9 bis 12 Jahren;
      [Strahl-Nenner] gleichwertige Brüche am Strahl (anderer Nenner als die Teilstriche) nur mit Nennern 2, 4 und 8. */
   if (only('logik')) await guard('Startstufe und Strahl', async () => {
     const page = await open(env, { picked: true, local: { profile: k4kid() }, query: '&unlock=real' });
@@ -185,10 +185,10 @@ module.exports = (part) => async function brueche(env) {
     const bad = [];
     R.real.slice(0, 3).forEach((q) => bad.push('[Mengen glaubwürdig] ' + q));
     R.tipBad.slice(0, 3).forEach((q) => bad.push('[Tipp passt zur Antwort] ' + q));
-    R.start.forEach(([id, lv]) => { if (lv !== 1) bad.push(`${id} startet auf Stufe ${lv} statt 1`); });
+    R.start.forEach(([id, lv]) => { if (lv !== 2) bad.push(`${id} startet auf Stufe ${lv} statt 2`); });
     if (R.n < 20) bad.push('zu wenige gleichwertige Strahl-Aufgaben geprüft: ' + R.n);
     Object.keys(R.dens).forEach((d) => { if (!['2', '4', '8'].includes(d)) bad.push(`Strahl-Aufgabe mit Nenner ${d} (${R.dens[d]}x)`); });
-    add(`Startstufe der Bruch-Bäckerei: alle ${R.start.length} Fertigkeiten beginnen auf Stufe 1 (Lehrplan: Hälfte, Viertel, Dreiviertel); gleichwertige Brüche am Strahl nur mit Nennern 2, 4, 8 (${R.n} Aufgaben geprüft)`, bad.length === 0, bad.join(' | '));
+    add(`Startstufe der Bruch-Bäckerei: alle ${R.start.length} Fertigkeiten beginnen auf Stufe 2 (Lehrplan: Hälfte, Viertel, Dreiviertel); gleichwertige Brüche am Strahl nur mit Nennern 2, 4, 8 (${R.n} Aufgaben geprüft)`, bad.length === 0, bad.join(' | '));
     await page.context().close();
   });
 

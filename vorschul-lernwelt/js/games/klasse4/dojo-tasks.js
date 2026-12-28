@@ -127,6 +127,8 @@
   /** Zahl mit genau `d` Stellen (erste Ziffer ≠ 0). */
   const dig = (d) => ri(Math.pow(10, d - 1), Math.pow(10, d) - 1);
   const mkTask = (skill, lv, k, p, q, a, tip) => ({ skill, lv, k, p: Object.assign({ lv }, p), q, a, tip, key: skill });
+  /** Zwei Faktoren aus 3 bis 9; in gut der Hälfte der Fälle ist einer mindestens 6 (die 2er- und 10er-Reihe ist Stoff der 2. Klasse, wackelig sind 6 bis 9). */
+  const factors = () => { const f = [ri(3, 9), U.chance(0.5) ? ri(6, 9) : ri(3, 9)]; return U.chance(0.5) ? f : f.reverse(); };
   const ZEROS = (n, z) => n * Math.pow(10, z);
 
   /* ======================= Fertigkeiten ======================= */
@@ -143,11 +145,11 @@
       let a, b;
       if (lv === 1) { a = pick([2, 5, 10]); b = ri(1, 10); }
       else if (lv === 2) { a = pick([3, 4]); b = ri(1, 10); }
-      else if (lv === 3) { a = ri(2, 10); b = ri(2, 10); }
-      else if (lv === 4) { const x = ri(2, 10), y = ri(2, 10); return this.build(lv, 'gap', { a: x, c: x * y }); }
-      else if (lv === 5) { a = ri(2, 9) * 10; b = ri(2, 9); }
+      else if (lv === 3) { [a, b] = factors(); }
+      else if (lv === 4) { const [x, y] = factors(); return this.build(lv, 'gap', { a: x, c: x * y }); }
+      else if (lv === 5) { a = ri(2, 9) * 10; b = ri(3, 9); }
       else if (lv === 6) { a = ri(12, 99); b = ri(3, 9); }
-      else if (lv === 7) { a = pick([ri(2, 9) * 100, ri(2, 9) * 10]); b = a >= 100 ? ri(2, 9) : ri(2, 9) * 10; }
+      else if (lv === 7) { a = pick([ri(2, 9) * 100, ri(2, 9) * 10]); b = a >= 100 ? ri(3, 9) : ri(2, 9) * 10; }
       else { a = ri(101, 999); b = ri(2, 6); }
       if (U.chance(0.5)) [a, b] = [b, a];
       return this.build(lv, 'mul', { a, b });
@@ -182,10 +184,10 @@
       let b, r, z = 1;
       if (lv === 1) { b = pick([2, 5, 10]); r = ri(1, 10); }
       else if (lv === 2) { b = pick([3, 4, 6]); r = ri(1, 10); }
-      else if (lv === 3) { b = ri(2, 9); r = ri(2, 10); }
-      else if (lv === 4) { b = ri(2, 9); r = ri(2, 9); z = 10; }
+      else if (lv === 3) { [b, r] = factors(); }
+      else if (lv === 4) { [b, r] = factors(); z = 10; }
       else if (lv === 5) { b = ri(3, 9); r = ri(Math.ceil(100 / b), Math.floor(999 / b)); }
-      else if (lv === 6) { b = ri(2, 9); r = ri(2, 9) * 10; z = 10; if (U.chance(0.5)) { r = ri(2, 9); z = 100; } }
+      else if (lv === 6) { b = ri(3, 9); r = ri(2, 9) * 10; z = 10; if (U.chance(0.5)) { r = ri(2, 9); z = 100; } }
       else if (lv === 7) { b = ri(3, 9); r = ri(Math.ceil(1000 / b), Math.floor(9999 / b)); }
       else { b = ri(2, 9) * 10; r = ri(25, 199); }
       return this.build(lv, 'div', { a: b * r * z, b });
@@ -214,7 +216,7 @@
     build(lv, k, p) {
       const q = Math.floor(p.a / p.b);
       return mkTask('rest', lv, k, p, show(`${p.a}/${p.b}`) + ' = ?   (mit Rest)', [q, p.a % p.b],
-        `Suche das größte Vielfache von ${nf(p.b)}, das noch in ${nf(p.a)} passt (die ${nf(p.b)}er-Reihe). Der Rest ist das, was dann noch übrig bleibt – er ist immer kleiner als ${nf(p.b)}.`);
+        `Suche das größte Vielfache von ${nf(p.b)}, das noch in ${nf(p.a)} passt (die ${nf(p.b)}er-Reihe). Der Rest ist das, was dann noch übrig bleibt – er ist immer kleiner als ${nf(p.b)}.${p.a >= 500 ? ' Schreibe ruhig auf Papier mit.' : ''}`);
     },
     solve(t) { let n = 0, rem = t.p.a; while (rem >= t.p.b) { rem -= t.p.b; n++; } return [n, rem]; },
   });
