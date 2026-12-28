@@ -1,12 +1,13 @@
 /* Tastenwerk – Bühne: schwarzer Flügel, Notenbahn. 3D (three.js), sonst 2D auf Canvas.
-   API: range(lo, hi) · press(m, kind) · hint(m, finger) · bars(fn) · names(on) · onKey(m) */
+   API: range(lo, hi) · press(m, kind) · hint([{ m, f: Finger, h: Hand }]) · bars(fn) · names(on) · onKey(m) */
 (function () {
   'use strict';
   const TW = window.TW;
   const { isBlack, nameOf } = TW;
   const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const COL = { note: '#f0b352', dark: '#c77f2a', ok: '#3fd0b0', bad: '#ff5f56', ink: '#14161f' };
+  const COL = { note: '#f0b352', dark: '#c77f2a', left: '#6fa8ff', leftDark: '#4576d6', ok: '#3fd0b0', bad: '#ff5f56', ink: '#14161f' };
 
+  const colorOf = b => b.state || (b.h === 'L' ? (isBlack(b.m) ? 'leftDark' : 'left') : isBlack(b.m) ? 'dark' : 'note');
   // Lage der Tasten in Einheiten weißer Tastenbreiten
   function layout(lo, hi) {
     const keys = [];
@@ -75,21 +76,29 @@
     }
     const FONT = '"Bricolage Grotesque", system-ui, sans-serif';
 
-    let rig = null, keys = {}, picks = [], boardDir = null, boardTop = 10, W = 8, lo = 60, hi = 72, showNames = true, hinted = null;
+    let rig = null, keys = {}, picks = [], boardDir = null, boardTop = 10, W = 8, lo = 60, hi = 72, showNames = true, hinted = [];
     const barMats = {};
-    ['note', 'dark', 'ok', 'bad'].forEach(k => { barMats[k] = gloss(COL[k], { emissive: lin(COL[k]), emissiveIntensity: 0.3, roughness: 0.45, clearcoat: 0.4, envMapIntensity: 0.25 }); });
+    ['note', 'dark', 'left', 'leftDark', 'ok', 'bad'].forEach(k => { barMats[k] = gloss(COL[k], { emissive: lin(COL[k]), emissiveIntensity: 0.3, roughness: 0.45, clearcoat: 0.4, envMapIntensity: 0.25 }); });
     let barPool = [];
     const TILT = 62 * Math.PI / 180;
 
+    const nameTexes = {};
+    const nameTex = m => nameTexes[m % 12] || (nameTexes[m % 12] = tex(128, 128, g => {
+      g.fillStyle = '#4a4d5e'; g.textAlign = 'center'; g.textBaseline = 'middle';
+      g.font = '700 84px ' + FONT; g.fillText(nameOf(m), 64, 70);
+    }));
+
+    let unitPx = 40, per = 1.25; // Bahnlänge je Schlag, auf schmalen Tasten entsprechend mehr
     function build() {
       const pw = host.clientWidth, ph = host.clientHeight;
       if (!pw || !ph) return;
       renderer.setSize(pw, ph, false);
       if (rig) {
         scene.remove(rig);
+        rings.forEach(r => rig.remove(r));
         rig.traverse(o => {
           if (o.geometry) o.geometry.dispose();
-          if (o.material && !Object.values(barMats).includes(o.material)) { if (o.material.map) o.material.map.dispose(); o.material.dispose(); }
+          if (o.material && !Object.values(barMats).includes(o.material)) { o.material.dispose(); }
         });
       }
       rig = new T.Group();
@@ -98,9 +107,11 @@
       const lay = layout(lo, hi);
       W = lay.white;
       const unit = pw / W;               // Pixel je weiße Taste
+      unitPx = unit;
+      per = Math.max(1.25, 54 / unit);
       const elev = 50 * Math.PI / 180;
       // Tastenlänge füllt etwa die halbe Bühne
-      const L = Math.max(2.2, Math.min(9, (ph * 0.52) / (unit * Math.sin(elev))));
+      const L = Math.max(2.2, Math.min(unit < 16 ? 13 : 9, (ph * 0.52) / (unit * Math.sin(elev))));
       const add = (geo, mat, x, y, z, parent) => {
         const m = new T.Mesh(geo, mat);
         m.position.set(x, y, z);
@@ -120,13 +131,11 @@
         picks.push(mesh);
         const e = { pivot, mat, t: 0, kind: '', base: mat.color.clone(), black: k.black, x: X(k.x) };
         if (!k.black) {
-          const lab = new T.Mesh(new T.PlaneGeometry(0.7, 0.7), new T.MeshBasicMaterial({ transparent: true, map: tex(128, 128, g => {
-            g.fillStyle = '#4a4d5e'; g.textAlign = 'center'; g.textBaseline = 'middle';
-            g.font = '700 84px ' + FONT; g.fillText(nameOf(k.m), 64, 70);
-          }) }));
+          const big = unit < 22 ? 0.95 : 0.7, lab = new T.Mesh(new T.PlaneGeometry(big, big), new T.MeshBasicMaterial({ transparent: true, map: nameTex(k.m) }));
           lab.rotation.x = -Math.PI / 2;
           lab.position.set(0, 0.012, L - 0.62);
-          lab.visible = showNames;
+          e.tiny = unit < 14 && k.m % 12 !== 0; // auf sehr schmalen Tasten steht nur noch das C
+          lab.visible = showNames && !e.tiny;
           pivot.add(lab);
           e.lab = lab;
         }
@@ -145,6 +154,7 @@
       const front = new T.Vector3(0, 0, L);
       const dist = ((W + 0.25) / 2) / (tan * camera.aspect);
       camera.position.set(0, front.y + Math.sin(elev) * dist, front.z + Math.cos(elev) * dist);
+      camera.far = dist * 2 + 150;
       camera.lookAt(front);
       camera.updateMatrixWorld();
       camera.updateProjectionMatrix();
@@ -156,19 +166,20 @@
       boardDir = new T.Vector3(0, Math.sin(TILT), -Math.cos(TILT));
       boardTop = 3;
       const probe = new T.Vector3();
-      while (boardTop < 60) {
+      while (boardTop < 140) {
         probe.set(0, 0.6, -0.65).addScaledVector(boardDir, boardTop).project(camera);
         if (probe.y > 1.05) break;
         boardTop += 0.5;
       }
-      const board = new T.Mesh(new T.PlaneGeometry(W + 60, boardTop + 6), new T.MeshStandardMaterial({ color: lin('#191c2a'), roughness: 0.55 }));
+      const board = new T.Mesh(new T.PlaneGeometry(W * 3 + 60, boardTop + 6), new T.MeshStandardMaterial({ color: lin('#191c2a'), roughness: 0.55 }));
       board.rotation.x = -(Math.PI / 2 - TILT);
       board.position.set(0, 0.6, -0.65).addScaledVector(boardDir, (boardTop + 6) / 2);
       board.receiveShadow = true;
       rig.add(board);
+      const cEdges = new Set(lay.keys.filter(k => k.m % 12 === 0).map(k => k.x - 0.5));
       const laneMat = new T.MeshBasicMaterial({ color: lin('#2b3046') });
       for (let i = 0; i <= W; i++) {
-        const oct = (i % 7) === 0;
+        const oct = cEdges.has(i);
         const ln = new T.Mesh(new T.PlaneGeometry(oct ? 0.045 : 0.018, boardTop + 6), laneMat);
         ln.rotation.x = board.rotation.x;
         ln.position.set(X(i), 0.62, -0.64).addScaledVector(boardDir, (boardTop + 6) / 2);
@@ -177,24 +188,31 @@
       sun.position.set(-W * 0.4, 14, L + 8);
       sun.target.position.set(0, 0, 0);
       const r = W * 0.75 + 3;
-      Object.assign(sun.shadow.camera, { left: -r, right: r, top: r, bottom: -r, near: 1, far: 50 });
+      Object.assign(sun.shadow.camera, { left: -r, right: r, top: r, bottom: -r, near: 1, far: 60 + W });
       sun.shadow.camera.updateProjectionMatrix();
-      rig.add(ring);
+      rings.forEach(r => rig.add(r));
     }
 
     /* Marker auf der gesuchten Taste, bei Bedarf mit Fingerzahl */
     const markTex = {};
-    const mark = f => markTex[f] || (markTex[f] = tex(128, 128, g => {
-      g.beginPath(); g.arc(64, 64, 56, 0, 7); g.fillStyle = COL.note; g.fill();
+    const mark = (f, h) => markTex[h + f] || (markTex[h + f] = tex(128, 128, g => {
+      g.beginPath(); g.arc(64, 64, 56, 0, 7); g.fillStyle = h === 'L' ? COL.left : COL.note; g.fill();
       g.lineWidth = 7; g.strokeStyle = '#14161f'; g.stroke();
       g.fillStyle = '#14161f'; g.textAlign = 'center'; g.textBaseline = 'middle';
       g.font = '800 74px ' + FONT;
       if (f) g.fillText(String(f), 64, 69);
       else { g.beginPath(); g.moveTo(38, 48); g.lineTo(90, 48); g.lineTo(64, 90); g.fill(); }
     }));
-    const ring = new T.Sprite(new T.SpriteMaterial({ map: mark(0), transparent: true, depthTest: false }));
-    ring.renderOrder = 9;
-    ring.visible = false;
+    const rings = [];
+    function getRing(i) {
+      if (!rings[i]) {
+        const r = rings[i] = new T.Sprite(new T.SpriteMaterial({ map: mark(0, 'R'), transparent: true, depthTest: false }));
+        r.renderOrder = 9;
+        r.visible = false;
+        if (rig) rig.add(r);
+      }
+      return rings[i];
+    }
 
     const bits = [], bitGeo = new T.SphereGeometry(0.05, 6, 5), bitMat = new T.MeshBasicMaterial({ color: lin('#ffe3a8') });
     function sparks(x) {
@@ -240,12 +258,12 @@
 
     api.range = (a, b) => { if (a === lo && b === hi && rig) return; lo = a; hi = b; build(); };
     api.press = (m, kind) => { const k = keys[m]; if (!k) return; k.t = 1; k.kind = kind || ''; if (kind === 'ok') sparks(k.x); };
-    api.hint = (m, f) => { hinted = m; if (m) { ring.material.map = mark(f || 0); ring.material.needsUpdate = true; } };
-    api.names = on => { showNames = on; Object.values(keys).forEach(k => { if (k.lab) k.lab.visible = on; }); };
+    api.hint = list => { hinted = (list || []).map(x => Object.assign({ f: 0, h: 'R' }, x)); };
+    api.names = on => { showNames = on; Object.values(keys).forEach(k => { if (k.lab) k.lab.visible = on && !k.tiny; }); };
     let barsFn = null;
     api.bars = fn => { barsFn = fn; };
 
-    const cHint = lin(COL.note), cOk = lin(COL.ok), cBad = lin(COL.bad);
+    const cHint = lin(COL.note), cLeft = lin(COL.left), cOk = lin(COL.ok), cBad = lin(COL.bad);
     let last = performance.now(), skip = 0;
     function frame(now) {
       if (dead) return;
@@ -254,35 +272,37 @@
       const dt = Math.min(0.05, (now - last) / 1000), t = now / 1000;
       last = now;
       for (const m in keys) {
-        const k = keys[m], on = Number(m) === hinted;
+        const k = keys[m], on = hinted.find(x => x.m === Number(m)), cOn = on && on.h === 'L' ? cLeft : cHint;
         k.t = Math.max(0, k.t - dt * 3.2);
         k.pivot.rotation.x = k.t * 0.05;
         const c = k.kind === 'ok' ? cOk : k.kind === 'bad' ? cBad : cHint;
         const amt = k.t > 0 ? Math.min(1, k.t * 1.2) * (k.kind ? 0.9 : 0.55) : 0;
         const pulse = on ? 0.72 + 0.18 * Math.sin(t * 5) : 0;
-        k.mat.color.copy(k.base).lerp(amt > pulse ? c : cHint, Math.max(amt, pulse));
-        k.mat.emissive.copy(amt > pulse ? c : cHint);
+        k.mat.color.copy(k.base).lerp(amt > pulse ? c : cOn, Math.max(amt, pulse));
+        k.mat.emissive.copy(amt > pulse ? c : cOn);
         k.mat.emissiveIntensity = Math.max(amt * 0.3, pulse * 0.12);
       }
-      const h = hinted && keys[hinted];
-      ring.visible = !!h;
-      if (h) {
-        const s = h.black ? 0.62 : 0.78;
-        ring.scale.set(s, s, 1);
-        ring.position.set(h.x, (h.black ? 0.75 : 0.45) + (reduced ? 0 : Math.abs(Math.sin(t * 3)) * 0.2), h.black ? 2 : 2.75);
-        if (!h.black) ring.position.z = h.lab.position.z - 0.95;
-      }
+      hinted.forEach((q, i) => {
+        const r = getRing(i), h = keys[q.m];
+        r.visible = !!h;
+        if (!h) return;
+        const map = mark(q.f, q.h);
+        if (r.material.map !== map) { r.material.map = map; r.material.needsUpdate = true; }
+        const s = (h.black ? 0.62 : 0.78) * Math.max(1, Math.min(1.7, 24 / unitPx));
+        r.scale.set(s, s, 1);
+        r.position.set(h.x, (h.black ? 0.75 : 0.45) + (reduced ? 0 : Math.abs(Math.sin(t * 3)) * 0.2), h.black ? 2 : h.lab.position.z - 0.95);
+      });
+      for (let i = hinted.length; i < rings.length; i++) rings[i].visible = false;
       const list = barsFn ? barsFn() : [];
       let n = 0;
-      const PER = 1.25; // Bahnlänge je Schlag
       for (const b of list) {
         const k = keys[b.m];
         if (!k) continue;
-        const from = Math.max(0, b.at) * PER, to = Math.min(boardTop + 4, (b.at + b.len) * PER - 0.12);
+        const from = Math.max(0, b.at) * per, to = Math.min(boardTop + 4, (b.at + b.len) * per - 0.12);
         if (to <= 0.03 || from > boardTop + 2) continue;
         const o = getBar(n++);
         o.visible = true;
-        o.material = barMats[b.state || (k.black ? 'dark' : 'note')];
+        o.material = barMats[colorOf(b)];
         o.scale.set(k.black ? 0.5 : 0.8, to - from, 0.2);
         o.position.set(k.x, 0.66, -0.56).addScaledVector(boardDir, (from + to) / 2);
       }
@@ -305,7 +325,7 @@
     const c = document.createElement('canvas');
     host.appendChild(c);
     const g = c.getContext('2d');
-    let lo = 60, hi = 72, lay = layout(lo, hi), hinted = null, finger = 0, showNames = true, barsFn = null;
+    let lo = 60, hi = 72, lay = layout(lo, hi), hinted = [], showNames = true, barsFn = null;
     const lit = {};
     const geo = () => { const w = host.clientWidth, h = host.clientHeight; return { w, h, u: w / lay.white, top: h * 0.46 }; };
     const rect = (k, q) => k.black ? [k.x * q.u - q.u * 0.29, q.top, q.u * 0.58, (q.h - q.top) * 0.62] : [(k.x - 0.5) * q.u + 1, q.top, q.u - 2, q.h - q.top - 4];
@@ -317,7 +337,7 @@
     });
     api.range = (a, b) => { lo = a; hi = b; lay = layout(lo, hi); };
     api.press = (m, kind) => { lit[m] = { t: performance.now(), kind }; };
-    api.hint = (m, f) => { hinted = m; finger = f || 0; };
+    api.hint = list => { hinted = list || []; };
     api.names = on => { showNames = on; };
     api.bars = fn => { barsFn = fn; };
     (function frame() {
@@ -333,16 +353,16 @@
         const per = 46, y1 = q.top - Math.max(0, b.at) * per, y0 = q.top - (b.at + b.len) * per + 5;
         if (y1 <= y0 || y1 < 0) return;
         const w = q.u * (k.black ? 0.5 : 0.8);
-        g.fillStyle = COL[b.state || (k.black ? 'dark' : 'note')];
+        g.fillStyle = COL[colorOf(b)];
         g.fillRect(k.x * q.u - w / 2, y0, w, y1 - y0);
       });
       [...lay.keys].sort((a, b) => a.black - b.black).forEach(k => {
-        const [x, y, w, h] = rect(k, q), l = lit[k.m], on = l && performance.now() - l.t < 260;
-        g.fillStyle = on ? COL[l.kind || 'note'] : k.m === hinted ? COL.note : k.black ? '#101116' : '#f7f2e8';
+        const [x, y, w, h] = rect(k, q), l = lit[k.m], on = l && performance.now() - l.t < 260, tip = hinted.find(z => z.m === k.m);
+        g.fillStyle = on ? COL[l.kind || 'note'] : tip ? (tip.h === 'L' ? COL.left : COL.note) : k.black ? '#101116' : '#f7f2e8';
         g.fillRect(x, y, w, h);
         g.fillStyle = '#4a4d5e'; g.textAlign = 'center'; g.font = '700 ' + Math.min(22, q.u * 0.5) + 'px system-ui';
-        if (!k.black && showNames) g.fillText(nameOf(k.m), x + w / 2, y + h - 12);
-        if (k.m === hinted && finger) { g.fillStyle = '#14161f'; g.fillText(String(finger), x + w / 2, y + h - 44); }
+        if (!k.black && showNames && (q.u >= 14 || k.m % 12 === 0)) g.fillText(nameOf(k.m), x + w / 2, y + h - 12);
+        if (tip && tip.f) { g.fillStyle = '#14161f'; g.fillText(String(tip.f), x + w / 2, y + h - 44); }
       });
     })();
     return api;

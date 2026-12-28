@@ -1,26 +1,35 @@
 /* Tastenwerk – Töne und Stücke.
    Notation: Ton mit Oktave, optional ":Schläge" (sonst 1). R = Pause.
+   Zweihändige Stücke haben zusätzlich left (linke Hand), key (Vorzeichen) und unit (4 = Viertel, 8 = Achtel zählen).
    Alle Stücke sind gemeinfrei (traditionell oder Komponist lange verstorben). */
 (function () {
   'use strict';
-  const STEP = { C: 0, 'C#': 1, D: 2, 'D#': 3, E: 4, F: 5, 'F#': 6, G: 7, 'G#': 8, A: 9, 'A#': 10, B: 11 };
   const NAMES = ['C', 'Cis', 'D', 'Dis', 'E', 'F', 'Fis', 'G', 'Gis', 'A', 'B', 'H'];
   const LO = 60, HI = 84;
   const isBlack = m => [1, 3, 6, 8, 10].includes(m % 12);
-  const nameOf = m => NAMES[m % 12];
+  const FLAT = { 1: 'Des', 3: 'Es', 6: 'Ges', 8: 'As' };
+  const nameOf = (m, flat) => (flat && FLAT[m % 12]) || NAMES[m % 12];
   const freqOf = m => 440 * Math.pow(2, (m - 69) / 12);
 
-  function parse(line) {
+  const LETTER = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 }, ORDER = 'CDEFGAB';
+  /* Ein Ton wie "F#4" oder "Bb3": Taste (m), Stufe im Notensystem (s), Vorzeichen (a), deutscher Name */
+  function head(code, plain) {
+    const k = /^([A-G])([#b]?)(\d)$/.exec(code);
+    let letter = k[1], a = k[2] === '#' ? 1 : k[2] === 'b' ? -1 : 0;
+    const m = LETTER[letter] + a + (Number(k[3]) + 1) * 12;
+    if (plain && letter === 'A' && a === 1) { letter = 'B'; a = -1; } // einhändige Stücke schreiben B als A#
+    const base = letter === 'B' ? 'H' : letter;
+    const name = !a ? base : letter === 'B' && a < 0 ? 'B' : a > 0 ? base + 'is' : base + (base === 'E' || base === 'A' ? 's' : 'es');
+    return { m, s: Number(k[3]) * 7 + ORDER.indexOf(letter), a, name };
+  }
+  /* Notenzeile einer Hand. Ton "C4", Akkord "C4+E4", Dauer ":2", "~" hält den vorigen Ton weiter. */
+  function parse(line, plain) {
     let at = 0;
     const notes = [];
     line.trim().split(/\s+/).forEach(tok => {
-      const [p, d] = tok.split(':');
-      const len = d ? parseFloat(d) : 1;
-      if (p === 'R') notes.push({ m: null, d: len, at });
-      else {
-        const k = /^([A-G]#?)(\d)$/.exec(p);
-        notes.push({ m: STEP[k[1]] + (Number(k[2]) + 1) * 12, d: len, at });
-      }
+      const tie = tok[0] === '~', [p, d] = tok.slice(tie ? 1 : 0).split(':'), len = d ? parseFloat(d) : 1;
+      const sp = p === 'R' ? null : p.split('+').map(c => head(c, plain));
+      notes.push({ m: sp ? sp[0].m : null, sp, d: len, at, tie });
       at += len;
     });
     return { notes, len: at };
@@ -114,21 +123,69 @@
       'R:.5 C4:.5 E4:.5 A4:.5 B4',
       'R:.5 E4:.5 C5:.5 B4:.5 A4:2'] }
   ].concat((window.TW_SONGS || []).map(s => Object.assign({ kind: 'song' }, s))); // js/songs.js
-  const CATS = [['pop', 'Pop, Rock und Dance'], ['hits', 'Melodien aus Pop-Hits'], ['klassik', 'Klassik'], ['action', 'Spannung und Action'], ['jazz', 'Jazz und Blues'], ['welt', 'Aus aller Welt'], ['volk', 'Volkslieder'], ['fest', 'Feste und Weihnachten']];
+  const CATS = [['zwei', 'Beide Hände, mehr Tasten'], ['pop', 'Pop, Rock und Dance'], ['hits', 'Melodien aus Pop-Hits'], ['klassik', 'Klassik'], ['action', 'Spannung und Action'], ['jazz', 'Jazz und Blues'], ['welt', 'Aus aller Welt'], ['volk', 'Volkslieder'], ['fest', 'Feste und Weihnachten']];
+  /* Klingende Töne einer Zeile, nach Zeit geordnet. hand: 'R', 'L' oder 'B' (beide).
+     h: Hand, i: Stelle in der Notenzeile, d: Dauer samt Haltebögen */
+  function tones(line, hand) {
+    const out = [];
+    [['R', line.notes], ['L', line.left || []]].forEach(([h, list]) => {
+      if (hand !== 'B' && hand !== h) return;
+      let open = [];
+      list.forEach((n, i) => {
+        if (n.tie) { open.forEach(t => { t.d += n.d; }); return; }
+        open = (n.sp || []).map(x => ({ m: x.m, name: x.name, d: n.d, at: n.at, h, i }));
+        out.push(...open);
+      });
+    });
+    return out.sort((x, y) => x.at - y.at || x.m - y.m);
+  }
+
+  /* Leichte linke Hand aus den Akkorden der Band: Grundton, dann Quinte, dann Dreiklang, alles zwischen C3 und H3 */
+  const KIND = { '': [0, 4, 7], m: [0, 3, 7], 7: [0, 4, 10], m7: [0, 3, 10], maj7: [0, 4, 11], dim: [0, 3, 6], sus4: [0, 5, 7] };
+  const CODE = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
+  function leftFrom(p) {
+    const bars = p.chords.trim().split(/\s+/).map(b => b.split('-').map(c => {
+      const k = /^([A-G])(#?)(.*)$/.exec(c), root = LETTER[k[1]] + (k[2] ? 1 : 0), all = KIND[k[3]].map(s => (root + s) % 12);
+      return (p.level === 1 ? [root] : p.level === 2 ? [root, all[k[3] === 'dim' || /7/.test(k[3]) ? 1 : 2]] : all).sort((x, y) => x - y).map(x => CODE[x] + '3').join('+');
+    }));
+    return p.lines.map(l => {
+      const out = [], end = l.start + l.len;
+      let t = l.start;
+      while (t < end - 1e-6) {
+        const q = t - p.pickup, b = Math.floor(q / p.meter + 1e-6), chord = bars[b];
+        const cut = chord && chord.length > 1 ? p.meter / 2 : p.meter, pos = q - b * p.meter, fresh = Math.abs(pos % cut) < 1e-6;
+        let d = Math.min(cut - (pos % cut), end - t);
+        // nur Dauern, die sich als eine Note schreiben lassen
+        d = [4, 3, 2, 1.5, 1, 0.5].find(v => v <= d + 1e-6);
+        out.push((chord && fresh ? chord[Math.floor(pos / cut + 1e-6)] : 'R') + ':' + d);
+        t += d;
+      }
+      return parse(out.join(' '), true).notes;
+    });
+  }
+
   /* Rechnet aus den Notenzeilen alles aus, was Bühne, Notenzeile und Wertung brauchen. */
   function complete(p) {
-    p.lines = p.lines.map(parse);
+    const two = !!p.left; // als zweihändiges Stück gesetzt
+    p.lines = p.lines.map(l => parse(l, !two));
     p.pickup = p.pickup || 0;
+    p.unit = p.unit || 4;
+    p.key = p.key || 0;
+    p.two = two;
     p.len = p.lines.reduce((at, l) => { l.start = at; return at + l.len; }, 0);
-    const ms = p.lines.flatMap(l => l.notes).filter(n => n.m !== null).map(n => n.m);
-    p.keys = [...new Set(ms)];
-    p.max = Math.max(...ms);
-    p.count = ms.length;
-    p.small = p.max <= 72 && !ms.some(isBlack); // geht auf einem Klavier mit 8 weißen Tasten
-    p.fingers = p.max <= 67; // Fünf-Finger-Lage auf C
+    if (two) p.left.forEach((l, i) => { p.lines[i].left = parse(l).notes; });
+    else if (p.chords) leftFrom(p).forEach((l, i) => { p.lines[i].left = l; });
+    p.hands = p.lines[0].left ? ['B', 'R', 'L'] : ['R'];
+    p.span = {};
+    p.hands.forEach(h => {
+      const ts = p.lines.flatMap(l => tones(l, h)), keys = [...new Set(ts.map(t => t.m))];
+      p.span[h] = { keys, lo: Math.min(...keys), hi: Math.max(...keys), count: ts.length, short: Math.min(...ts.map(t => t.d)) };
+    });
+    p.small = !two && p.span.R.hi <= 72 && !p.span.R.keys.some(isBlack); // geht auf einem Klavier mit 8 weißen Tasten
+    p.fingers = !two && p.span.R.hi <= 67; // Fünf-Finger-Lage auf C
     return p;
   }
   PIECES.forEach(complete);
 
-  window.TW = { LO, HI, isBlack, nameOf, freqOf, PIECES, CATS, complete };
+  window.TW = { LO, HI, isBlack, nameOf, freqOf, PIECES, CATS, complete, tones };
 })();

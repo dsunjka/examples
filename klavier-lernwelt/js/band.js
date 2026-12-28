@@ -92,5 +92,30 @@
     if (peak > 0.95) for (let i = 0; i < to.length; i++) to[i] *= 0.95 / peak;
     return (last = { key, d: to, sr: SR });
   }
-  TW.band = { render };
+
+  /* Klavierspur: alle Töne der gewünschten Hände auf einmal berechnet. Hält auch bei Akkorden exakt den Takt. */
+  function piano(p, speed, hand) {
+    const beat = 60 / (p.bpm * speed), to = new Float32Array(Math.ceil((p.len * beat + 1.6) * SR));
+    p.lines.forEach(l => TW.tones(l, hand).forEach(n => {
+      const s = TW.sound.samples(n.m), step = s.sr / SR, from = Math.round((l.start + n.at) * beat * SR), hold = n.d * beat * SR, vol = n.h === 'L' ? 0.26 : 0.36;
+      const end = Math.min(to.length - from, Math.floor(s.d.length / step) - 1, Math.round(hold + SR * 0.4));
+      for (let i = 0; i < end; i++) {
+        const x = i * step, k = x | 0, v = s.d[k] + (s.d[k + 1] - s.d[k]) * (x - k);
+        to[from + i] += v * vol * (i < hold ? 1 : Math.exp((hold - i) / (SR * 0.09)));
+      }
+    }));
+    return to;
+  }
+  /* Mischt Klavier und Band zu einer Spur. hand: welche Hand die App spielt, band: mit Begleitband */
+  function mix(p, speed, hand, withBand) {
+    const drums = withBand ? render(p, speed).d : null;
+    if (!hand) return { d: drums, sr: SR };
+    const d = piano(p, speed, hand);
+    if (drums) for (let i = 0; i < d.length; i++) d[i] += (drums[i] || 0) * 0.55;
+    let peak = 0;
+    for (let i = 0; i < d.length; i++) peak = Math.max(peak, Math.abs(d[i]));
+    if (peak > 0.95) for (let i = 0; i < d.length; i++) d[i] *= 0.95 / peak;
+    return { d, sr: SR };
+  }
+  TW.band = { render, mix };
 })();

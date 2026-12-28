@@ -3,7 +3,7 @@
   'use strict';
   const TW = window.TW;
   const ios = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
-  let ctx = null, out = null, wet = null, micOn = false, silence = null, busyUntil = 0, meter = null;
+  let ctx = null, out = null, wet = null, micOn = false, silence = null, busyUntil = 0, trackEnd = 0, meter = null;
   const cache = {}, urls = {};
   // 'web': Web Audio, geringste Verzögerung. 'media': Audio-Elemente, laufen wie Musik oder Video.
   let route = 'web', pool = [], turn = 0, lastError = '', bandTag = null, bandUrl = '';
@@ -29,7 +29,7 @@
     if (route === 'media' && !pool.length) {
       // Elemente bei einer Berührung einmal starten, danach dürfen sie jederzeit spielen
       const quiet = wav(new Float32Array(2205), 22050);
-      for (let i = 0; i < 6; i++) { const e = new Audio(quiet); e.preload = 'auto'; tryPlay(e); pool.push(e); }
+      for (let i = 0; i < 12; i++) { const e = new Audio(quiet); e.preload = 'auto'; tryPlay(e); pool.push(e); }
       bandTag = new Audio(quiet);
       tryPlay(bandTag);
     }
@@ -77,21 +77,20 @@
   /* Klavierton: zehn leicht verstimmte Teiltöne, hohe klingen schneller aus, dazu das Hammergeräusch */
   function samples(m) {
     if (cache[m]) return cache[m];
-    const sr = ctx ? ctx.sampleRate : 44100, f0 = TW.freqOf(m), n = Math.round(sr * 2.6);
+    const sr = ctx ? ctx.sampleRate : 44100, f0 = TW.freqOf(m), n = Math.round(sr * Math.min(4.5, 2.6 * Math.max(1, Math.pow(261 / f0, 0.45))));
     const d = new Float32Array(n);
     const B = 0.0004;
     for (let k = 1; k <= 10; k++) {
       const f = f0 * k * Math.sqrt(1 + B * k * k);
       if (f > sr * 0.45) break;
       const amp = Math.pow(k, -1.25) * (k === 7 ? 0.4 : 1);
-      const tau = 0.95 / (1 + 0.38 * (k - 1)) * Math.pow(261 / f0, 0.45);
-      const w = (2 * Math.PI * f) / sr, w2 = w * 1.0007;
-      for (let i = 0; i < n; i++) {
-        const t = i / sr;
-        const e = Math.exp(-t / tau);
-        if (e < 0.0008) break;
-        d[i] += amp * e * (0.6 * Math.sin(w * i) + 0.4 * Math.sin(w2 * i));
-      }
+      const tau = 0.95 / (1 + 0.38 * (k - 1)) * Math.pow(261 / f0, 0.45), fall = Math.exp(-1 / (tau * sr));
+      // Abklingende Sinustöne als Drehung gerechnet: gleiches Ergebnis wie sin und exp, aber viel schneller
+      [[0.6, 1], [0.4, 1.0007]].forEach(([part, detune]) => {
+        const w = (2 * Math.PI * f * detune) / sr, c = Math.cos(w) * fall, s = Math.sin(w) * fall, end = Math.min(n, Math.round(7.1 * tau * sr));
+        let x = amp * part, y = 0;
+        for (let i = 0; i < end; i++) { d[i] += y; const z = x * c - y * s; y = x * s + y * c; x = z; }
+      });
     }
     let peak = 0;
     for (let i = 0; i < n; i++) {
@@ -100,7 +99,8 @@
       d[i] *= Math.min(1, t / 0.002);
       peak = Math.max(peak, Math.abs(d[i]));
     }
-    for (let i = 0; i < n; i++) d[i] /= peak;
+    const out = Math.round(sr * 0.3); // Ende ausblenden, sonst knackt ein lang gehaltener Ton
+    for (let i = 0; i < n; i++) d[i] *= Math.min(1, (n - i) / out) / peak;
     return (cache[m] = { d, sr });
   }
 
@@ -165,25 +165,27 @@
   }
 
   /* Fertige Tonspur (Band) zum Zeitpunkt when (performance.now) starten. Liefert die Stopp-Funktion. */
-  function track(t, when) {
+  function track(t, when, vol = 0.55) {
+    trackEnd = when + (t.d.length / t.sr) * 1000;
+    const quiet = () => { trackEnd = performance.now() + 350; };
     if (route === 'media') {
       keepAwake();
       if (bandUrl) URL.revokeObjectURL(bandUrl);
-      bandUrl = wav(t.d.map(x => x * 0.73), t.sr); // eingerechnet, weil iOS die Lautstärke von Elementen nicht regeln lässt
+      bandUrl = wav(t.d.map(x => x * Math.min(1, vol * 1.33)), t.sr); // eingerechnet, weil iOS die Lautstärke von Elementen nicht regeln lässt
       bandTag.src = bandUrl;
       bandTag.load();
       const timer = setTimeout(() => tryPlay(bandTag), Math.max(0, when - performance.now()));
-      return () => { clearTimeout(timer); bandTag.pause(); };
+      return () => { clearTimeout(timer); bandTag.pause(); quiet(); };
     }
     if (!ac()) return () => {};
     const buf = ctx.createBuffer(1, t.d.length, t.sr), s = ctx.createBufferSource(), g = ctx.createGain();
     buf.getChannelData(0).set(t.d);
     s.buffer = buf;
-    g.gain.value = 0.55;
+    g.gain.value = vol;
     s.connect(g); g.connect(out);
     const wait = (when - performance.now()) / 1000;
     s.start(ctx.currentTime + Math.max(0, wait), Math.max(0, -wait));
-    return () => { g.gain.setTargetAtTime(0, ctx.currentTime, 0.03); s.stop(ctx.currentTime + 0.2); };
+    return () => { g.gain.setTargetAtTime(0, ctx.currentTime, 0.03); s.stop(ctx.currentTime + 0.2); quiet(); };
   }
 
   /* Für die Hörprobe: Was gibt die App gerade wirklich aus? */
@@ -200,8 +202,8 @@
     'Stille Spur ' + (silence ? (silence.paused ? 'steht' : 'läuft') : 'keine'),
     'Fehler ' + (lastError || 'keiner'), navigator.userAgent].join(' | ');
 
-  TW.sound = { unlock() { ac(); keepAwake(); }, context: ac, session, note, track, prepare: m => { samples(m); }, click, level, report,
+  TW.sound = { unlock() { ac(); keepAwake(); }, context: ac, session, note, track, prepare: m => { samples(m); }, samples, click, level, report,
     route(r) { if (r) { route = r; lastError = ''; } return route; },
     blocked: () => route === 'web' && !!ctx && ctx.state !== 'running',
-    isBusy: () => performance.now() < busyUntil };
+    isBusy: () => performance.now() < Math.max(busyUntil, trackEnd) };
 })();

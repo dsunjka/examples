@@ -2,7 +2,7 @@
    Grundregel: Gelobt und gewertet wird nur, was die App wirklich geprüft hat. */
 (function () {
   'use strict';
-  const { LO, HI, isBlack, nameOf, PIECES, CATS, complete, band, sound, ear, drawStaff } = window.TW;
+  const { LO, isBlack, nameOf, PIECES, CATS, complete, tones, band, sound, ear, drawStaff } = window.TW;
   const $ = id => document.getElementById(id);
   const el = (tag, cls, text) => {
     const e = document.createElement(tag);
@@ -13,7 +13,7 @@
 
   /* ---------- Speicher (nur dieser Browser) ---------- */
   const STORE = 'tastenwerk.v2';
-  const state = { mode: null, best: {}, tpl: null, pending: null, names: true, help: true, tempo: 0.75, view: 0, echo: 0, cat: 'alle', small: false, band: true, own: [] };
+  const state = { mode: null, best: {}, tpl: null, pending: null, names: true, help: true, tempo: 0.75, view: 0, echo: 0, cat: 'alle', small: false, band: true, own: [], hands: {} };
   try { Object.assign(state, JSON.parse(localStorage.getItem(STORE)) || {}); } catch (e) {}
   const save = () => { try { localStorage.setItem(STORE, JSON.stringify(state)); } catch (e) {} };
   ear.setTemplates(state.tpl && state.tpl.t);
@@ -22,23 +22,47 @@
   const stage = window.TW.makeStage($('view'));
   stage.names(state.names);
 
-  /* ---------- Sichtbarer Tastenbereich ---------- */
-  let need = 72;
-  function fit(max) {
-    need = max || 72;
-    const auto = $('stage').clientWidth > $('stage').clientHeight * 1.25 ? 2 : 1;
-    const oct = need > 72 ? 2 : state.view || auto;
-    stage.range(LO, oct === 2 ? HI : 72);
-    $('oct').textContent = oct === 2 ? '2 Okt.' : '1 Okt.';
-    $('oct').disabled = need > 72;
-    return oct;
+  /* ---------- Sichtbarer Tastenbereich ----------
+     state.view: 0 = passend zum Stück, sonst eine feste Größe, sofern alle nötigen Tasten darauf liegen */
+  const SIZES = [{ id: 1, name: '1 Okt.', lo: 60, hi: 72 }, { id: 2, name: '2 Okt.', lo: 60, hi: 84 }, { id: 3, name: '3 Okt.', lo: 48, hi: 84 },
+    { id: 4, name: '4 Okt.', lo: 36, hi: 84 }, { id: 5, name: '5 Okt.', lo: 36, hi: 96 }, { id: 8, name: '88 Tasten', lo: 21, hi: 108 }];
+  let need = { lo: 60, hi: 72, exact: false }, shown = { lo: 60, hi: 72 };
+  const holds = z => z.lo <= need.lo && z.hi >= need.hi;
+  function autoSize() {
+    if (need.exact) { // zweihändig: genau der Bereich des Stücks, so werden die Tasten am größten
+      let { lo, hi } = need;
+      if (isBlack(lo)) lo--;
+      if (isBlack(hi)) hi++;
+      while (hi - lo < 16) { if (hi - lo < 16) { hi++; if (isBlack(hi)) hi++; } if (hi - lo < 16) { lo--; if (isBlack(lo)) lo--; } }
+      return { id: 0, name: 'Passend', lo, hi };
+    }
+    const wide = $('stage').clientWidth > $('stage').clientHeight * 1.25;
+    return SIZES.filter(holds).find(z => z.id >= (wide ? 2 : 1));
   }
+  const curSize = () => SIZES.find(z => z.id === state.view && holds(z)) || autoSize();
+  function fit(hi, lo, exact) {
+    need = { lo: lo || 60, hi: hi || 72, exact: !!exact };
+    const z = shown = curSize();
+    stage.range(z.lo, z.hi);
+    $('oct').textContent = z.name;
+  }
+  const fitPiece = (p, hand) => fit(p.span[hand].hi, p.span[hand].lo, p.two || hand !== 'R');
   $('oct').addEventListener('click', () => {
-    state.view = $('oct').textContent[0] === '2' ? 1 : 2;
+    const now = curSize(), auto = autoSize(), list = SIZES.filter(holds);
+    if (auto.id === 0) list.unshift(auto);
+    const next = list[(list.findIndex(z => z.id === now.id) + 1) % list.length];
+    state.view = next.id;
     save();
-    fit(need);
+    fit(need.hi, need.lo, need.exact);
+    // Auf schmalen Bildschirmen sind viele Tasten zum Tippen zu klein
+    if (tooSmall()) msg('So viele Tasten sind hier sehr schmal. Dreh das Gerät quer oder nimm ein Tablet.');
   });
-  window.addEventListener('resize', () => setTimeout(() => fit(need), 80));
+  const tooSmall = () => {
+    let white = 0;
+    for (let m = shown.lo; m <= shown.hi; m++) if (!isBlack(m)) white++;
+    return state.mode === 'screen' && $('stage').clientWidth / white < 20;
+  };
+  window.addEventListener('resize', () => setTimeout(() => fit(need.hi, need.lo, need.exact), 80));
 
   /* ---------- Abbrechbare Aktivitäten ---------- */
   const CANCEL = { cancel: true };
@@ -96,17 +120,24 @@
     o.appendChild(c);
     return c;
   }
-  function showStaff(piece, line) {
+  function showStaff(p, line, hand = 'R') {
     $('staff').hidden = false;
-    return drawStaff($('staff'), line, { names: state.names, meter: piece.meter, pickup: piece.pickup, last: line === piece.lines[piece.lines.length - 1] });
+    return drawStaff($('staff'), line, { hand, names: state.names, meter: p.meter, unit: p.unit, key: p.key, pickup: p.pickup, last: line === p.lines[p.lines.length - 1] });
   }
-  function markCell(cells, i, cls) {
-    cells.forEach(c => c.classList.remove('now'));
-    const c = cells[i];
+  /* Hebt die Noten der angegebenen Töne hervor und rollt sie in die Mitte */
+  function markNow(cells, list) {
+    [...cells.R, ...cells.L].forEach(c => c.classList.remove('now'));
+    const on = list.map(t => cells[t.h][t.i]).filter(Boolean);
+    on.forEach(c => c.classList.add('now'));
+    const s = $('staff'), svg = s.firstChild;
+    if (on[0] && s.scrollWidth > s.clientWidth) s.scrollLeft = on[0].getBBox().x * (svg.clientWidth || svg.getBoundingClientRect().width) / svg.viewBox.baseVal.width - s.clientWidth / 2;
+  }
+  /* Färbt eine Note: rot, sobald ein Ton falsch oder verpasst war, grün, wenn alle Töne des Griffs stimmen */
+  function paintCell(cells, t, all) {
+    const mates = all.filter(x => x.h === t.h && x.i === t.i && x.li === t.li), c = cells[t.h][t.i];
     if (!c) return;
-    c.classList.add(cls || 'now');
-    const s = $('staff'), b = c.getBBox();
-    if (s.scrollWidth > s.clientWidth) s.scrollLeft = b.x - s.clientWidth / 2;
+    c.classList.toggle('bad', mates.some(x => x.state === 'bad'));
+    c.classList.toggle('ok', mates.every(x => x.state === 'ok'));
   }
 
   /* ---------- Eingabe: Berührung, Computertastatur, Mikrofon ---------- */
@@ -119,8 +150,12 @@
   stage.onKey = m => { sound.unlock(); input(m, 'touch'); };
   ear.on('note', i => { if (state.tpl && state.mode === 'mic' && current !== 'calibrate') input(state.tpl.midi[i], 'mic'); });
   const KEYS = { KeyA: 60, KeyW: 61, KeyS: 62, KeyE: 63, KeyD: 64, KeyF: 65, KeyT: 66, KeyG: 67, KeyY: 68, KeyH: 69, KeyU: 70, KeyJ: 71, KeyK: 72, KeyO: 73, KeyL: 74, KeyP: 75, Semicolon: 76 };
+  // Ab drei Oktaven: zwei Reihen wie in Musikprogrammen, unten C3 (Taste Y), oben C4 (Taste Q)
+  const WIDE = {};
+  ['KeyZ', 'KeyS', 'KeyX', 'KeyD', 'KeyC', 'KeyV', 'KeyG', 'KeyB', 'KeyH', 'KeyN', 'KeyJ', 'KeyM'].forEach((k, i) => { WIDE[k] = 48 + i; });
+  ['KeyQ', 'Digit2', 'KeyW', 'Digit3', 'KeyE', 'KeyR', 'Digit5', 'KeyT', 'Digit6', 'KeyY', 'Digit7', 'KeyU', 'KeyI', 'Digit9', 'KeyO', 'Digit0', 'KeyP', 'BracketLeft', 'Equal', 'BracketRight'].forEach((k, i) => { WIDE[k] = 60 + i; });
   window.addEventListener('keydown', e => {
-    const m = KEYS[e.code];
+    const m = (shown.lo < 60 ? WIDE : KEYS)[e.code];
     if (!m || e.repeat || e.metaKey || e.ctrlKey || !$('overlay').hidden) return;
     sound.unlock();
     input(m, 'key');
@@ -225,7 +260,12 @@
     home();
   }
 
-  const canPlay = p => state.mode !== 'mic' || !state.tpl || p.keys.every(k => state.tpl.midi.includes(k));
+  const hasKeys = keys => state.mode !== 'mic' || !state.tpl || keys.every(k => state.tpl.midi.includes(k));
+  const handOf = p => (p.hands.includes(state.hands[p.id]) ? state.hands[p.id] : p.two ? 'B' : 'R');
+  const canPlay = p => hasKeys(p.span[handOf(p)].keys);
+  // Rekorde je Hand getrennt: Das Stück selbst gilt mit beiden Händen, einhändige Stücke mit der rechten
+  const scoreId = (p, hand) => (hand === (p.two ? 'B' : 'R') ? p.id : p.id + ':' + hand);
+  const HAND = { R: 'Rechte Hand', L: 'Linke Hand', B: 'Beide Hände' };
   const starText = n => '★★★'.slice(0, n) + '☆☆☆'.slice(n);
 
   let homeScroll = 0; // nach einem Stück wieder an derselben Stelle der Liste
@@ -272,8 +312,9 @@
     if (state.cat !== 'training') c.before(only);
     const pick = bar.querySelector('.on');
     bar.scrollLeft = pick.offsetLeft - bar.clientWidth / 2 + pick.offsetWidth / 2;
-    const LEVEL = { 1: 'Leicht', 2: 'Mittel', 3: 'Schwer' };
-    const pieceRow = p => row(p.title, (LEVEL[p.level] && p.kind === 'song' ? LEVEL[p.level] + ' · ' : '') + p.by + (canPlay(p) ? '' : ' · braucht mehr Tasten als eingelernt'), bestOf(p.id), () => piece(p), !canPlay(p));
+    const LEVEL = { 1: 'Leicht', 2: 'Mittel', 3: 'Schwer', 4: 'Konzert' };
+    const bestText = p => bestOf(p.id) || ['R', 'L'].map(h => { const b = p.two && state.best[p.id + ':' + h]; return b ? (h === 'R' ? 'rechts ' : 'links ') + b.acc + ' %' : ''; }).filter(Boolean).join(', ');
+    const pieceRow = p => row(p.title, (LEVEL[p.level] && p.kind === 'song' ? LEVEL[p.level] + ' · ' : '') + p.by + (p.two ? ' · ' + (p.span.B.hi - p.span.B.lo + 1) + ' Tasten' : '') + (canPlay(p) ? '' : ' · braucht mehr Tasten als eingelernt'), bestText(p), () => piece(p), !canPlay(p));
     cats.filter(([id]) => state.cat === 'alle' || state.cat === id).forEach(([id, name]) => group(name, songs.filter(p => p.cat === id).map(pieceRow)
       .concat(id === 'eigene' ? [row('Neuer Song', 'Dein Lieblingslied Ton für Ton eingeben', '+', () => songForm())] : [])));
     if (state.cat !== 'alle' && state.cat !== 'training') { $('overlay').scrollTop = homeScroll; return; }
@@ -281,6 +322,8 @@
       row('Tasten finden', 'Ein Name erscheint, du triffst die Taste', bestOf('find'), () => quiz('find')),
       row('Noten lesen: C bis G', 'Von der Notenzeile auf die Taste', bestOf('read1'), () => quiz('read1')),
       row('Noten lesen: ganze Oktave', 'C bis zum hohen C', bestOf('read2'), () => quiz('read2')),
+      row('Bassschlüssel: C bis G', 'Die Noten der linken Hand', bestOf('bass1'), () => quiz('bass1')),
+      row('Beide Schlüssel', 'Zwei Oktaven, Violin- und Bassschlüssel gemischt', bestOf('bass2'), () => quiz('bass2')),
       row('Nach Gehör', 'Nur hören, dann nachspielen. Jede Runde ein Ton mehr', state.echo ? 'Rekord ' + state.echo : '', echo)
     ].concat(PIECES.filter(p => p.kind === 'drill').map(pieceRow)));
     group('Frei spielen', [row('Studio', 'Spielen, aufnehmen, anhören', '', studio)]);
@@ -291,10 +334,13 @@
   function piece(p) {
     activity('piece', home, async a => {
       title(p.title);
-      fit(p.max);
-      showStaff(p, p.lines[0]);
-      p.keys.forEach((m, i) => { const t = setTimeout(() => sound.prepare(m), 60 * i); cleanups.push(() => clearTimeout(t)); });
-      msg(canPlay(p) ? p.by : 'Dieses Stück braucht Tasten, die nicht eingelernt sind. Fehlende Töne kannst du auf dem Bildschirm tippen.');
+      const hand = handOf(p), best = state.best[scoreId(p, hand)];
+      fitPiece(p, hand);
+      showStaff(p, p.lines[0], hand);
+      p.span[p.hands[0]].keys.forEach((m, i) => { const t = setTimeout(() => sound.prepare(m), 60 * i); cleanups.push(() => clearTimeout(t)); });
+      msg(!canPlay(p) ? 'Dieses Stück braucht Tasten, die nicht eingelernt sind. Fehlende Töne kannst du auf dem Bildschirm tippen.'
+        : tooSmall() ? 'Dreh das Gerät quer, dann werden die Tasten größer.'
+        : p.two && hand === 'B' && !best ? 'Üb zuerst jede Hand allein, dann beide zusammen.' : p.by);
       const tempo = button('', 'seg', () => {
         state.tempo = state.tempo === 0.5 ? 0.75 : state.tempo === 0.75 ? 1 : 0.5;
         save(); paint();
@@ -306,120 +352,155 @@
         help.setAttribute('aria-pressed', String(state.help));
       };
       const group = button('', 'seg', () => { state.band = !state.band; save(); paintBand(); });
-      const paintBand = () => { group.textContent = state.band ? 'Band an' : 'Band aus'; group.setAttribute('aria-pressed', String(state.band)); };
+      // Bei nur einer Hand kann die App die andere dazu spielen
+      const label = p.chords ? 'Band' : 'Begleitung';
+      const paintBand = () => { group.textContent = label + (state.band ? ' an' : ' aus'); group.setAttribute('aria-pressed', String(state.band)); };
       paintBand();
       paint();
       controls(
         button('Anhören', '', () => listen(p)),
-        button('Üben', state.best[p.id] ? '' : 'main', () => practise(p, 0)),
-        button('Vorspielen', state.best[p.id] ? 'main' : '', () => perform(p)),
-        tempo, help, p.chords ? group : null,
+        button('Üben', best ? '' : 'main', () => practise(p, 0)),
+        button('Vorspielen', best ? 'main' : '', () => perform(p)),
+        p.hands.length > 1 ? button(HAND[hand], 'seg hand-' + hand, () => {
+          state.hands[p.id] = p.hands[(p.hands.indexOf(hand) + 1) % p.hands.length];
+          save(); piece(p);
+        }) : null,
+        tempo, help, p.chords || (p.two && hand !== 'B') ? group : null,
         p.own ? button('Bearbeiten', 'seg', () => songForm(p.own)) : null
       );
     });
   }
 
-  const sounding = l => l.notes.map((n, i) => Object.assign({ i }, n)).filter(n => n.m !== null);
+  /* Töne nach Anschlag gebündelt: [{ at, list }] */
+  function steps(list) {
+    const out = [];
+    list.forEach(t => {
+      const s = out[out.length - 1];
+      if (s && Math.abs(s.at - t.at) < 1e-3) s.list.push(t); else out.push({ at: t.at, list: [t] });
+    });
+    return out;
+  }
+  const bar = (t, at, now, st) => ({ m: t.m, h: t.h, at: at - now, len: t.d, state: st });
+  /* Was die App selbst dazu spielt: Band, und bei nur einer Hand die andere */
+  function backing(p, hand, all) {
+    const other = all ? hand : state.band && hand !== 'B' && (p.two || hand === 'L') ? (hand === 'R' ? 'L' : 'R') : '';
+    const drums = !!p.chords && state.band;
+    return other || drums ? band.mix(p, state.tempo, other, drums) : null;
+  }
 
-  /* begin: gemeinsamer Startzeitpunkt des ganzen Stücks. Ohne ihn spielt die Zeile für sich. */
-  async function playLine(a, p, line, speed, begin) {
+  /* begin: gemeinsamer Startzeitpunkt des ganzen Stücks. Ohne ihn spielt die Zeile für sich.
+     mute: Der Ton kommt schon aus einer fertigen Spur */
+  async function playLine(a, p, line, speed, hand, begin, mute) {
     const beat = 60000 / (p.bpm * speed), whole = begin !== undefined;
-    const cells = showStaff(p, line);
+    const cells = showStaff(p, line, hand);
     const t0 = whole ? begin + line.start * beat : performance.now() + 350;
-    const lines = whole ? p.lines : [line], from = whole ? 0 : line.start;
-    const ahead = lines.flatMap(l => l.notes.filter(n => n.m !== null).map(n => ({ m: n.m, d: n.d, at: l.start - from + n.at })));
+    const from = whole ? 0 : line.start;
+    const ahead = (whole ? p.lines : [line]).flatMap(l => tones(l, hand).map(n => Object.assign({}, n, { at: l.start - from + n.at })));
     const zero = whole ? begin : t0;
     stage.bars(() => {
       const b = (performance.now() - zero) / beat;
-      return ahead.filter(n => n.at - b < 14 && n.at + n.d - b > 0).map(n => ({ m: n.m, at: n.at - b, len: n.d }));
+      return ahead.filter(n => n.at - b < 14 && n.at + n.d - b > 0).map(n => bar(n, n.at, b));
     });
-    for (let i = 0; i < line.notes.length; i++) {
-      const n = line.notes[i];
-      await a.wait(t0 + n.at * beat - performance.now());
-      markCell(cells, i);
-      if (n.m !== null) { sound.note(n.m, { len: (n.d * beat) / 1000 }); stage.press(n.m); }
+    for (const s of steps(tones(line, hand))) {
+      await a.wait(t0 + s.at * beat - performance.now());
+      markNow(cells, s.list);
+      s.list.forEach(n => { if (!mute) sound.note(n.m, { len: (n.d * beat) / 1000, vol: s.list.length > 2 ? 0.7 : 1 }); stage.press(n.m); });
     }
     await a.wait(t0 + line.len * beat - performance.now());
     if (!whole || line === p.lines[p.lines.length - 1]) stage.bars(null);
   }
 
   function listen(p) {
+    const hand = handOf(p);
     activity('listen', () => piece(p), async a => {
       title(p.title);
-      fit(p.max);
-      msg('Hör auf Rhythmus und Melodie.');
+      fitPiece(p, hand);
+      msg(hand === 'B' ? 'Hör auf das Zusammenspiel beider Hände.' : 'Hör auf Rhythmus und Melodie.');
       controls(button('Stopp', '', () => piece(p)));
-      const mix = p.chords && state.band ? band.render(p, state.tempo) : null;
+      await a.wait(30); // erst zeichnen, dann rechnen
+      // Mehrere Töne zugleich kommen aus einer fertigen Spur, einzelne Melodien direkt
+      const full = hand !== 'R' || p.two, mix = backing(p, hand, full);
       const begin = performance.now() + 500;
-      if (mix) cleanups.push(sound.track(mix, begin));
-      for (const l of p.lines) await playLine(a, p, l, state.tempo, begin);
+      if (mix) cleanups.push(sound.track(mix, begin, full ? 0.9 : 0.55));
+      for (const l of p.lines) await playLine(a, p, l, state.tempo, hand, begin, full);
       piece(p);
     });
   }
 
-  /* Üben: Zeile für Zeile. Es geht erst weiter, wenn der richtige Ton kommt.
+  /* Üben: Zeile für Zeile. Es geht erst weiter, wenn alle Töne eines Griffs gekommen sind.
      Eine Zeile gilt nur mit mindestens 80 % Treffern als geschafft. */
   function practise(p, from, done = []) {
+    const hand = handOf(p);
     activity('practise', () => piece(p), async a => {
       title(p.title);
-      fit(p.max);
+      fitPiece(p, hand);
       for (let li = from; li < p.lines.length; li++) {
-        const line = p.lines[li], notes = sounding(line);
+        const line = p.lines[li], notes = tones(line, hand), grips = steps(notes);
         const where = 'Zeile ' + (li + 1) + ' von ' + p.lines.length;
+        if (!notes.length) { done[li] = { ok: 0, bad: 0 }; continue; } // diese Hand pausiert hier
         for (;;) {
-          const cells = showStaff(p, line);
-          let k = 0, shown = notes[0].at, bad = 0, last = performance.now();
+          const cells = showStaff(p, line, hand);
+          let k = 0, open = [...grips[0].list], shownAt = grips[0].at, bad = 0, loose = 0, first = 0, last = performance.now();
           const lateHint = { t: 0 };
           cleanups.push(() => clearTimeout(lateHint.t));
           stage.bars(() => {
-            const now = performance.now(), target = k < notes.length ? notes[k].at : line.len;
-            shown += (target - shown) * Math.min(1, (now - last) / 90);
+            const now = performance.now(), target = k < grips.length ? grips[k].at : line.len;
+            shownAt += (target - shownAt) * Math.min(1, (now - last) / 90);
             last = now;
-            return notes.slice(k).map(n => ({ m: n.m, at: n.at - shown, len: n.d }));
+            return open.concat(...grips.slice(k + 1).map(g => g.list)).map(n => bar(n, n.at, shownAt));
           });
+          const finger = m => (p.fingers ? { 60: 1, 62: 2, 64: 3, 65: 4, 67: 5 }[m] || 0 : 0);
           const cue = () => {
             clearTimeout(lateHint.t);
-            const n = notes[k];
-            markCell(cells, n.i);
-            const show = () => stage.hint(n.m, p.fingers ? n.m === 60 ? 1 : n.m === 62 ? 2 : n.m === 64 ? 3 : n.m === 65 ? 4 : n.m === 67 ? 5 : 0 : 0);
+            markNow(cells, open);
+            const show = () => stage.hint(open.map(n => ({ m: n.m, h: n.h, f: finger(n.m) })));
             if (state.help) show(); else { stage.hint(null); lateHint.t = setTimeout(show, 6000); }
             $('score').textContent = (li + 1) + ' / ' + p.lines.length;
           };
+          const task = () => where + (grips[k].list.length > 1 ? ': spiel die markierten Töne zusammen.' : ': spiel die markierten Töne.');
           const result = await a.guard(new Promise(res => {
             controls(
               button('Zeile anhören', '', () => res('demo')),
               li ? button('◀ Zeile', 'seg', () => res('prev')) : null,
               state.mode === 'show' || li < p.lines.length - 1 ? button('Zeile ▶', 'seg', () => res('skip')) : null
             );
-            msg(state.mode === 'show'
-              ? 'Spiel die Zeile auf deinem Klavier. Die App kann dich hier nicht hören.'
-              : where + ': spiel die markierten Töne.');
+            msg(state.mode === 'show' ? 'Spiel die Zeile auf deinem Klavier. Die App kann dich hier nicht hören.' : task());
             cue();
             handler = m => {
-              const n = notes[k];
-              if (m === n.m) {
-                cells[n.i].classList.add('ok');
-                if (++k === notes.length) { handler = null; stage.hint(null); clearTimeout(lateHint.t); res('done'); }
-                else { cue(); msg(where + ': spiel die markierten Töne.'); }
+              const grip = grips[k], hit = open.findIndex(n => n.m === m);
+              if (hit >= 0) {
+                const n = open.splice(hit, 1)[0], now = performance.now();
+                n.state = n.state || 'ok';
+                paintCell(cells, n, notes);
+                if (open.length === grip.list.length - 1) first = now;
+                if (open.length) { cue(); return 'ok'; }
+                if (grip.list.length > 1 && now - first > 350) loose++;
+                if (++k === grips.length) { handler = null; stage.hint(null); clearTimeout(lateHint.t); res('done'); }
+                else { open = [...grips[k].list]; cue(); msg(task()); }
                 return 'ok';
               }
+              if (grip.list.some(n => n.m === m)) return ''; // Ton dieses Griffs noch einmal: weder Hilfe noch Fehler
               bad++;
-              cells[n.i].classList.add('bad');
-              msg('Das war ' + nameOf(m) + '. Gesucht ist ' + nameOf(n.m) + (m % 12 === n.m % 12 ? ' eine Oktave ' + (n.m > m ? 'höher' : 'tiefer') : n.m > m ? ', weiter rechts' : ', weiter links') + '.', 'bad');
+              const n = open.reduce((x, y) => (Math.abs(y.m - m) < Math.abs(x.m - m) ? y : x));
+              n.state = 'bad';
+              paintCell(cells, n, notes);
+              const side = grip.list.length > 1 || hand === 'B' ? (n.h === 'L' ? ' (linke Hand)' : ' (rechte Hand)') : '';
+              msg('Das war ' + nameOf(m, p.key < 0) + '. Gesucht ist ' + n.name + side + (m % 12 === n.m % 12 ? ', eine Oktave ' + (n.m > m ? 'höher' : 'tiefer') : n.m > m ? ', weiter rechts' : ', weiter links') + '.', 'bad');
               return 'bad';
             };
           }));
           handler = null;
           clearTimeout(lateHint.t);
           stage.hint(null);
-          if (result === 'demo') { controls(button('Stopp', '', () => practise(p, li, done))); msg('So klingt die Zeile.'); await playLine(a, p, line, state.tempo); continue; }
-          if (result === 'prev') { li -= 2; break; }
+          notes.forEach(n => { n.state = ''; });
+          if (result === 'demo') { controls(button('Stopp', '', () => practise(p, li, done))); msg('So klingt die Zeile.'); await playLine(a, p, line, state.tempo, hand); continue; }
+          if (result === 'prev') { li = Math.max(-1, li - 2); break; }
           if (result === 'skip') break;
           const acc = Math.round((100 * notes.length) / (notes.length + bad));
           if (acc >= 80) {
             done[li] = { ok: notes.length, bad };
-            msg(bad ? 'Zeile geschafft, ' + bad + (bad === 1 ? ' Fehler.' : ' Fehler.') : 'Zeile fehlerfrei.', 'ok');
-            await a.wait(1100);
+            msg((bad ? 'Zeile geschafft, ' + bad + ' Fehler.' : 'Zeile fehlerfrei.') + (loose > grips.length / 3 ? ' Nächstes Ziel: die Töne genau gleichzeitig.' : ''), 'ok');
+            await a.wait(loose > grips.length / 3 ? 2000 : 1100);
             break;
           }
           msg(bad + ' Fehler bei ' + notes.length + ' Tönen. Die Zeile sitzt noch nicht.', 'bad');
@@ -429,20 +510,24 @@
       }
       stage.bars(null);
       const res = p.lines.map((l, i) => done[i]);
+      let next = null;
       if (res.every(Boolean)) {
         const ok = res.reduce((s, r) => s + r.ok, 0), bad = res.reduce((s, r) => s + r.bad, 0);
         const acc = Math.round((100 * ok) / (ok + bad));
-        msg('Einmal durch: ' + acc + ' % richtig. ' + (acc >= 90 ? 'Bereit zum Vorspielen.' : 'Üb die schweren Zeilen noch einmal.'), acc >= 90 ? 'ok' : '');
+        if (acc >= 90 && p.two && hand !== 'B') next = hand === 'R' ? 'L' : 'B';
+        msg('Einmal durch: ' + acc + ' % richtig. ' + (next === 'L' ? 'Jetzt die linke Hand.' : next === 'B' ? 'Jetzt beide Hände zusammen.' : acc >= 90 ? 'Bereit zum Vorspielen.' : 'Üb die schweren Zeilen noch einmal.'), acc >= 90 ? 'ok' : '');
       } else msg('Ende des Stücks. Ohne alle Zeilen gibt es keine Auswertung.');
-      controls(button('Vorspielen', 'main', () => perform(p)), button('Nochmal üben', '', () => practise(p, 0)));
+      controls(next ? button(HAND[next] + ' üben', 'main', () => { state.hands[p.id] = next; save(); practise(p, 0); }) : null,
+        button('Vorspielen', next ? '' : 'main', () => perform(p)), button('Nochmal üben', '', () => practise(p, 0)));
     });
   }
 
   /* Vorspielen: im Takt, mit Wertung. Falsche und überzählige Töne kosten Punkte. */
   function perform(p) {
+    const hand = handOf(p);
     activity('perform', () => piece(p), async a => {
       title(p.title);
-      fit(p.max);
+      fitPiece(p, hand);
       const checked = state.mode !== 'show';
       if (state.mode === 'mic' && !ear.isOn()) {
         try { await a.guard(openMic('resume')); } catch (e) { if (e === CANCEL) throw e; return micProblem(e); }
@@ -450,19 +535,21 @@
       let deaf = false;
       const beat = 60000 / (p.bpm * state.tempo);
       const all = [];
-      p.lines.forEach((l, li) => sounding(l).forEach(n => all.push({ m: n.m, d: n.d, i: n.i, li, at: l.start + n.at, state: '' })));
-      let li = 0, cells = showStaff(p, p.lines[0]);
+      p.lines.forEach((l, li) => tones(l, hand).forEach(n => all.push(Object.assign({}, n, { li, at: l.start + n.at, state: '' }))));
+      let li = 0, cells = showStaff(p, p.lines[0], hand);
+      await a.wait(30);
       // Vorzähler: ein Takt (beim 2er zwei), mit Auftakt zusätzlich der angefangene Takt
       // Mit Mikrofon spielt die Band nicht mit: Sie würde als falscher Ton gehört
-      const mix = p.chords && state.band && state.mode !== 'mic' ? band.render(p, state.tempo) : null;
+      const mix = state.mode !== 'mic' ? backing(p, hand) : null;
       const lead = (p.meter === 2 ? 4 : p.meter) + (p.pickup ? p.meter - p.pickup : 0);
       const t0 = performance.now() + 900 + lead * beat;
       const now = () => (performance.now() - t0) / beat;
-      if (mix) cleanups.push(sound.track(mix, t0));
-      stage.bars(() => { const b = now(); return all.filter(n => n.at - b < 14 && n.at + n.d - b > 0).map(n => ({ m: n.m, at: n.at - b, len: n.d, state: n.state })); });
+      if (mix) cleanups.push(sound.track(mix, t0, 0.55));
+      stage.bars(() => { const b = now(); return all.filter(n => n.at - b < 14 && n.at + n.d - b > 0).map(n => bar(n, n.at, b, n.state)); });
       let hits = 0, perfect = 0, stray = 0, combo = 0, maxCombo = 0, points = 0;
       const paint = () => { $('score').textContent = checked ? points + ' P' + (combo > 2 ? '  ' + combo + '×' : '') : ''; };
-      const okWin = Math.min(260, beat * 0.45);
+      // Bei schnellen Noten wird das Zeitfenster enger, sonst zählte auch ein Ton zu früh oder zu spät
+      const okWin = Math.min(260, beat * 0.45, Math.max(110, p.span[hand].short * beat));
       handler = (m, src, at) => {
         const t = at - t0 - (src === 'mic' ? 160 : 0);
         if (t < -okWin) return '';
@@ -471,12 +558,12 @@
         const dist = best ? Math.abs(t - best.at * beat) : 0;
         if (!best) {
           stray++; combo = 0;
-          msg('Daneben: ' + nameOf(m), 'bad');
+          msg('Daneben: ' + nameOf(m, p.key < 0), 'bad');
           paint();
           return 'bad';
         }
         best.state = 'ok';
-        if (best.li === li) cells[best.i].classList.add('ok');
+        if (best.li === li) paintCell(cells, best, all);
         hits++; combo++; maxCombo = Math.max(maxCombo, combo);
         const top = dist < (src === 'mic' ? 130 : 90);
         if (top) perfect++;
@@ -497,22 +584,23 @@
           if (before) msg(String(inBar));
           else if (counting) { counting = false; msg(''); }
           // Während das Mikrofon hört, tickt es nur im Vorzähler
-          if (before || (state.mode !== 'mic' && !mix)) sound.click(inBar === 1);
+          if (before || (state.mode !== 'mic' && !(p.chords && state.band))) sound.click(inBar === 1);
           $('beat').classList.toggle('odd');
         }
-        const turn = x => { li = x.li; cells = showStaff(p, p.lines[li]); all.forEach(q => { if (q.li === li && q.state) cells[q.i].classList.add(q.state); }); };
+        const turn = x => { li = x.li; cells = showStaff(p, p.lines[li], hand); all.forEach(q => { if (q.li === li && q.state) paintCell(cells, q, all); }); };
         const next = all[idx + 1];
         if (next && next.li !== li && next.at - b <= 1) turn(next); // einen Schlag früher umblättern
         while (idx + 1 < all.length && all[idx + 1].at <= b + 0.08) {
-          const n = all[++idx];
+          const n = all[++idx], together = [n];
+          while (idx + 1 < all.length && Math.abs(all[idx + 1].at - n.at) < 1e-3) together.push(all[++idx]);
           if (n.li !== li) turn(n);
-          markCell(cells, n.i);
+          markNow(cells, together);
         }
         if (state.mode === 'mic' && !ear.isOn()) deaf = true;
         all.forEach(n => {
           if (!n.state && (b - n.at) * beat > okWin + (state.mode === 'mic' ? 200 : 30)) {
             n.state = 'bad';
-            if (checked) { combo = 0; if (n.li === li) cells[n.i].classList.add('bad'); paint(); }
+            if (checked) { combo = 0; if (n.li === li) paintCell(cells, n, all); paint(); }
           }
         });
         await a.wait(16);
@@ -531,13 +619,14 @@
       }
       const acc = Math.round((100 * hits) / (all.length + stray));
       const stars = acc >= 93 ? 3 : acc >= 80 ? 2 : acc >= 60 ? 1 : 0;
-      const old = state.best[p.id];
+      const id = scoreId(p, hand), old = state.best[id];
       const record = stars > 0 && (!old || acc > old.acc);
-      if (record) { state.best[p.id] = { stars, acc }; save(); }
+      if (record) { state.best[id] = { stars, acc }; save(); }
       $('staff').hidden = true;
       msg(stars === 3 ? 'Konzertreif.' : stars === 2 ? 'Stark gespielt.' : stars === 1 ? 'Geschafft. Da geht noch mehr.' : 'Noch nicht. Ab 60 % gibt es den ersten Stern.', stars ? 'ok' : 'bad');
       const c = sheet('result');
       stage.covered = false;
+      if (p.hands.length > 1) c.appendChild(el('p', '', HAND[hand]));
       c.appendChild(el('div', 'bigstars', starText(stars)));
       c.appendChild(el('div', 'bigacc', acc + ' %'));
       const dl = el('dl');
@@ -551,14 +640,14 @@
   }
 
   /* ================= Training ================= */
-  const POOL = { find: [60, 62, 64, 65, 67, 69, 71], read1: [60, 62, 64, 65, 67], read2: [60, 62, 64, 65, 67, 69, 71, 72] };
+  const POOL = { find: [60, 62, 64, 65, 67, 69, 71], read1: [60, 62, 64, 65, 67], read2: [60, 62, 64, 65, 67, 69, 71, 72], bass1: [48, 50, 52, 53, 55], bass2: [48, 50, 52, 53, 55, 57, 59, 60, 62, 64, 65, 67, 69, 71, 72] };
   function quiz(id) {
     activity('quiz', home, async a => {
-      const names = { find: 'Tasten finden', read1: 'Noten lesen', read2: 'Noten lesen' };
+      const names = { find: 'Tasten finden', read1: 'Noten lesen', read2: 'Noten lesen', bass1: 'Bassschlüssel', bass2: 'Beide Schlüssel' }, bass = id.startsWith('bass');
       title(names[id]);
-      fit(72);
+      fit(id === 'bass1' ? 60 : 72, bass ? 48 : 60, bass);
       if (state.mode === 'show') msg('Tipp die Antworten auf dem Bildschirm. Dein Klavier hört die App in dieser Spielart nicht.');
-      else msg(id === 'find' ? 'Zwölf Namen. Triff die Taste beim ersten Versuch.' : 'Zwölf Noten. Tipp: Das C sitzt auf der Hilfslinie unter dem Notensystem.');
+      else msg(id === 'find' ? 'Zwölf Namen. Triff die Taste beim ersten Versuch.' : bass ? 'Zwölf Noten. Tipp: Die zwei Punkte des Bassschlüssels sitzen um die Linie des F.' : 'Zwölf Noten. Tipp: Das C sitzt auf der Hilfslinie unter dem Notensystem.');
       // Namen auf den Tasten wären die Lösung
       stage.names(false);
       cleanups.push(() => stage.names(state.names));
@@ -574,7 +663,7 @@
         $('score').textContent = (q + 1) + ' / ' + N;
         let cells = null;
         if (id === 'find') msg('Spiel ' + nameOf(m), 'huge');
-        else { $('staff').hidden = false; cells = drawStaff($('staff'), { notes: [{ m, d: 1, at: 0 }], len: 1 }, {}); msg('Welche Taste ist das?'); }
+        else { $('staff').hidden = false; cells = drawStaff($('staff'), { notes: [{ m, d: 1, at: 0 }], len: 1 }, { hand: m < 60 ? 'L' : 'R' }); msg('Welche Taste ist das?'); }
         let bad = 0;
         await a.guard(new Promise(res => {
           handler = got => {
@@ -582,13 +671,13 @@
             if (got === m || (id === 'find' && got % 12 === m % 12)) { handler = null; res(); return 'ok'; }
             bad++;
             msg('Das war ' + nameOf(got) + '. ' + (bad > 1 ? 'Gesucht ist die markierte Taste, ' + nameOf(m) + '.' : id === 'find' ? 'Gesucht: ' + nameOf(m) : 'Schau genau auf die Linie.'), 'bad');
-            if (bad > 1) stage.hint(m);
+            if (bad > 1) stage.hint([{ m, h: m < 60 ? 'L' : 'R' }]);
             return 'bad';
           };
         }));
         stage.hint(null);
         if (!bad) first++;
-        if (cells) cells[0].classList.add(bad ? 'bad' : 'ok');
+        if (cells) (cells.R[0] || cells.L[0]).classList.add(bad ? 'bad' : 'ok');
         msg(nameOf(m) + (bad ? '' : ': richtig'), bad ? '' : 'ok');
         await a.wait(650);
       }
@@ -710,7 +799,10 @@
     g('Eigenes Klavier, die App hört zu und prüft jeden Ton',
       opt('Nur 8 weiße Tasten, C bis C', 'Einlernen dauert etwa eine Minute', () => calibrate(8)),
       opt('Eine Oktave mit schwarzen Tasten', '13 Tasten. Schwarze müssen wirklich klingen', () => calibrate(13)),
-      opt('Zwei Oktaven', '25 Tasten, für alle Stücke', () => calibrate(25)));
+      opt('Zwei Oktaven', '25 Tasten, für alle einhändigen Stücke', () => calibrate(25)),
+      opt('Drei Oktaven', '37 Tasten, ab dem C links vom mittleren', () => calibrate(37)),
+      opt('Vier Oktaven', '49 Tasten, dauert etwa drei Minuten', () => calibrate(49)),
+      opt('Fünf Oktaven oder mehr', '61 Tasten, dauert etwa vier Minuten', () => calibrate(61)));
     g('Ohne Mikrofon',
       opt('Auf dem Bildschirm spielen', 'Jeder Ton wird geprüft', () => pick('screen')),
       opt('Eigenes Klavier, App zeigt nur die Noten', 'Keine Prüfung, keine Sterne', () => pick('show')));
@@ -749,8 +841,8 @@
       title('Klavier einlernen');
       const midi = [];
       if (count === 8) [60, 62, 64, 65, 67, 69, 71, 72].forEach(m => midi.push(m));
-      else for (let m = LO; m < LO + count; m++) midi.push(m);
-      fit(midi[midi.length - 1]);
+      else { const low = count > 37 ? 36 : count > 25 ? 48 : LO; for (let m = low; m < low + count; m++) midi.push(m); }
+      fit(midi[midi.length - 1], midi[0], count > 25);
       msg('Erlaube das Mikrofon, wenn der Browser fragt.');
       try { await a.guard(openMic('calibrate', count)); }
       catch (e) { if (e === CANCEL) throw e; return micProblem(e); }
@@ -767,9 +859,9 @@
       controls(button('Von vorn', '', () => calibrate(count)));
       const t = [];
       for (let i = 0; i < midi.length; i++) {
-        stage.hint(midi[i]);
+        stage.hint([{ m: midi[i] }]);
         $('score').textContent = (i + 1) + ' / ' + midi.length;
-        msg('Spiel ' + nameOf(midi[i]) + (midi[i] === 72 ? ' (das hohe)' : midi[i] === 84 ? ' (das höchste)' : ''));
+        msg('Spiel ' + nameOf(midi[i]) + (i === midi.length - 1 ? ' (das höchste)' : i === 0 && count > 25 ? ' (das tiefste)' : midi[i] === 60 && count > 25 ? ' (das mittlere)' : ''));
         for (;;) {
           const f = await hit();
           // Klingt es wie eine frühere Taste, war es dieselbe
@@ -782,10 +874,10 @@
       }
       /* Gegenprobe: Erst wenn die App die Tasten sicher unterscheidet, wird gewertet */
       ear.setTemplates(t);
-      const test = midi.filter(m => !isBlack(m)).slice(0, 8);
+      const white = midi.filter(m => !isBlack(m)), test = white.length < 9 ? white : Array.from({ length: 8 }, (_, i) => white[Math.round(i * (white.length - 1) / 7)]);
       let miss = 0;
       for (let i = 0; i < test.length; i++) {
-        stage.hint(test[i]);
+        stage.hint([{ m: test[i] }]);
         $('score').textContent = 'Probe ' + (i + 1) + ' / ' + test.length;
         msg('Gegenprobe: spiel ' + nameOf(test[i]));
         const r = ear.classify(await hit(), t);
@@ -870,7 +962,7 @@
         if (tokens.length) {
           const p = ownPiece({ id: o.id, title: o.title, bpm: o.bpm, meter: o.meter, tokens });
           const l = p.lines[p.lines.length - 1], cells = showStaff(p, l);
-          markCell(cells, cells.length - 1);
+          markNow(cells, [{ h: 'R', i: cells.R.length - 1 }]);
         } else $('staff').hidden = true;
         const bar = total() % o.meter;
         $('score').textContent = 'Takt ' + (Math.floor(total() / o.meter) + 1);
