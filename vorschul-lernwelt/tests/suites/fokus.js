@@ -423,6 +423,7 @@ module.exports.drei = async function fokus3d(env) {
   const SLOW = { timeout: 120000 }, out = [];
   const add = (name, ok, reason) => out.push(res('3D: ' + name, ok, typeof reason === 'string' ? reason : JSON.stringify(reason)));
   const page = await env.newPage({ viewport: { width: 667, height: 375 } });
+  await require('../lib/drei').blind(page); // gezählt werden die Bilder, angesehen keines
   await page.goto(env.url('/index.html?test&3d=1'), Object.assign({ waitUntil: 'domcontentloaded' }, SLOW));
   await page.waitForFunction(() => window.LT && LT.app && LT.w3d && document.querySelector('#app').children.length, null, SLOW);
   await page.evaluate(() => {
@@ -430,8 +431,8 @@ module.exports.drei = async function fokus3d(env) {
     const g = { area: 'denken', icon: '🔍', levels: 2, rounds: 2, noDemo: true, task };
     LT.registerGame(Object.assign({}, g, { id: 't-ruhig', title: 'Ruhig', ruhig: true, festeStufe: true }));
     LT.registerGame(Object.assign({}, g, { id: 't-normal', title: 'Normal' }));
-    return LT.w3d.start();
   });
+  await require('../lib/drei').start(page);
   /** Wie viele Bilder der Welt entstehen in 900 ms (nach dem Einschwingen)? */
   const bilder = async (id) => {
     await page.evaluate((x) => LT.app.startGame(x, { from: 'area' }), id);

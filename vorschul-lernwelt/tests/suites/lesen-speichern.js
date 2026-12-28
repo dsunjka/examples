@@ -1,7 +1,6 @@
 /* ==========================================================================
    Lese-Treppe: Speichern und Zusammenführen (AP3, Konzept 6.4, 6.5 „Zusammenführen“ und „Karteikasten“, 4.7)
-   Job (in checks.js eingetragen, Suite storage):
-     lesen-speichern
+   Jobs (in checks.js eingetragen, Suite storage, Gruppe lesen-speichern): lesen-speichern-rechnung (A), lesen-speichern-browser (B)
        A  Node:    Zusammenführen von profile.lesen – die drei Gesetze (idempotent, vertauschbar, zusammensetzbar) mit 400 Zufallsständen
                    (einschließlich Belege b, gezeigt, teilung, seit, klein, kleinVoll,
                    kleinProbe, unbekannter Felder); Simulationen mit mehreren Geräten
@@ -15,6 +14,7 @@
    ========================================================================== */
 const path = require('path');
 const M = require('../../js/core/merge.js');
+const gemerkt = require('../lib/gemerkt');
 const props = require('../lib/lesetreppe-props');
 
 const res = (name, ok, reason = '') => ({ name: 'Lese-Treppe Speichern: ' + name, ok: !!ok, reason: ok ? '' : String(reason).slice(0, 500) });
@@ -699,16 +699,17 @@ async function browserTests(env, boot, add) {
 }
 
 /* ====================================================================== Einstieg */
-module.exports = async function lesenSpeichern(env, { boot } = {}) {
+module.exports = (teil) => async function lesenSpeichern(env, { boot } = {}) {
   const out = [];
   const add = (name, ok, reason) => out.push(res(name, ok, reason));
-  nodeTests(add);
+  if (teil !== 'browser') return gemerkt('tests/suites/lesen-speichern.js', 'rechnung');
   if (env && boot) {
     try { await browserTests(env, boot, add); } catch (e) { add('Browser-Teil abgebrochen', false, (e && e.stack) || e); }
   }
   return out;
 };
-module.exports.nodeTests = nodeTests;
+/** Teil A als Liste (läuft über tests/lib/gemerkt.js im eigenen Prozess und nur, wenn sich eine beteiligte Datei geändert hat) */
+module.exports.rechnung = () => { const out = []; nodeTests((name, ok, reason) => out.push(res(name, ok, reason))); return out; };
 
 if (require.main === module) {
   const out = [];

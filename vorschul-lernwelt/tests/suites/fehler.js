@@ -15,6 +15,7 @@ const path = require('path');
 const { res, kid, open } = require('./profiles-lib');
 const props = require('../lib/fehler-props');
 const altstaende = require('../lib/deutsch4-altstaende');
+const { seiten, lauer, runde, layout } = require('../lib/k4-hilfe');
 
 const ROOT = path.resolve(__dirname, '..', '..');
 /** „Weiter“ antippen. Im Testlauf (Zeitraffer, Last) kann die Aufgabe schon von selbst weitergegangen sein; dann ist nichts mehr zu tippen. */
@@ -23,6 +24,7 @@ const SETTINGS_K4 = { stage: 'klasse4', speechMode: 'tap', showText: true, daily
 const k4kid = (extra = {}) => kid(5, Object.assign({ name: 'Lea', settings: SETTINGS_K4 }, extra));
 const VIEWS = [['375×667', { width: 375, height: 667 }], ['390×844', { width: 390, height: 844 }], ['844×390', { width: 844, height: 390 }], ['844×340', { width: 844, height: 340 }],
   ['667×320', { width: 667, height: 320 }], ['768×1024', { width: 768, height: 1024 }], ['1024×768', { width: 1024, height: 768 }]];
+const QUER = { width: 1180, height: 820 }; // Standardgröße von smoke.js
 
 /** Läuft im Browser: erzwingt Aufgaben einer Fertigkeit, Art (und Stufe); wählt unter mehreren die mit dem meisten Text (ungünstigster Fall fürs Layout). */
 function FORCE(f) {
@@ -37,6 +39,7 @@ function FORCE(f) {
       if (f.errs && t.errs && t.errs.length !== f.errs) continue;
       const sc = JSON.stringify([t.q, t.opts, t.cards, t.toks, t.errs, t.before, t.after, t.ep]).length;
       if (sc > score) { best = t; score = sc; }
+      if (f.erste) break; // beim Durchspielen genügt die erste passende Aufgabe, die Suche nach der längsten ist nur fürs Layout wichtig
     }
     window.__ft = best || g(f.skill, f.lv);
     return window.__ft;
@@ -44,10 +47,11 @@ function FORCE(f) {
 }
 
 /** Teile (damit die Läufe parallel laufen): 'logik' (Quelltext, Anmeldung, Daten, Eigenschaftstests), 'spielen' (Durchspielen, Fehler-Lupe, Wiederholung, Runde, Zeitlimit),
-    'layout0' … 'layout6' (je eine Größe). */
+    'layout' (jede Station einmal spielen, alle sieben Größen messen). */
 module.exports = (part) => async function fehler(env) {
   const out = [];
   const only = (name) => part === name;
+  const seite = seiten((viewport) => open(env, { picked: true, local: { profile: k4kid() }, query: '&unlock=real', viewport })); // eine Seite für alle Abschnitte des Jobs
   const add = (name, ok, reason) => out.push(res('Fehlerfahnder: ' + name, ok, reason));
   const guard = async (n, fn) => { try { await fn(); } catch (e) { add('Abschnitt ' + n + ' abgebrochen', false, String((e && e.message) || e).split('\n').slice(0, 3).join(' ')); } };
 
@@ -78,7 +82,7 @@ module.exports = (part) => async function fehler(env) {
 
   /* ======================= Anmeldung, Daten und Eigenschaftstests ======================= */
   if (only('logik')) await guard('Logik', async () => {
-    const page = await open(env, { picked: true, local: { profile: k4kid() }, query: '&unlock=real' });
+    const page = await seite.hol(QUER);
     const R = await page.evaluate(() => {
       const g = LT.games.fehlerfahnder, K = LT.k4, F = K.fehler, o = {};
       o.def = g ? { area: g.area, grade: g.grade, stages: g.stages, adaptive: g.adaptive, kind: g.kind || 'lern', levels: g.levels, rounds: g.rounds, noDemo: g.noDemo, skillKeys: g.skillKeys,
@@ -135,7 +139,6 @@ module.exports = (part) => async function fehler(env) {
     add('Regelkarte ß: nennt die Bedingung „s klingt scharf“ und die Verlängerungsprobe (nicht jede Länge/jeder Zwielaut ergibt ß: Haus, Eis, Preis)', !!Q.szRule && /scharf/.test(Q.szRule) && /Verlänger/.test(Q.szTip + Q.szRule), String(Q.szRule).slice(0, 200));
     add('Abwechslung auf den oberen Stufen: 500 Aufgaben je dk 7/8, bau 8 mit ≥ 100 verschiedenen und keiner Aufgabe über 20 %, text 8 mit ≥ 12 verschiedenen (mehr Texte gibt es auf dieser Stufe nicht) und keiner über 20 %',
       Q.dist.dk8[0] >= 100 && Q.dist.dk8[1] <= 0.2 && Q.dist.dk7[0] >= 100 && Q.dist.dk7[1] <= 0.2 && Q.dist.bau8[0] >= 100 && Q.dist.bau8[1] <= 0.2 && Q.dist.text8[0] >= 12 && Q.dist.text8[1] <= 0.2, JSON.stringify(Q.dist));
-    await page.context().close();
   });
 
   /* ======================= Spielen durch Antippen ======================= */
@@ -192,15 +195,15 @@ module.exports = (part) => async function fehler(env) {
   if (only('spielen')) await guard('Spielen', async () => {
     const bad = [];
     for (const [skill, kind, lv] of KINDS) {
-      const page = await open(env, { picked: true, local: { profile: k4kid() }, query: '&unlock=real', viewport: { width: 1024, height: 768 } });
+      const page = await seite.hol({ width: 1024, height: 768 });
       try {
         // Fall 1: gleich richtig
-        await START(page, { skill, kind, lv });
+        await START(page, { skill, kind, lv, erste: true });
         const t1 = await page.evaluate(() => ({ ui: window.__ft.ui, k: window.__ft.k }));
         if (t1.k !== kind) bad.push(skill + kind + ' erzwungene Art ' + t1.k);
+        const weiter = await lauer(page, '.k4-next', { lies: `() => document.querySelector('.k4-fb').textContent`, klick: true }); // „Weiter“ geht nach der Lesezeit auch von selbst: sofort lesen und antippen
         await ANSWER(page, true);
-        await page.waitForSelector('.k4-next', { timeout: 8000 });
-        const fb1 = await page.evaluate(() => document.querySelector('.k4-fb').textContent);
+        const fb1 = await weiter();
         if (!/Richtig|gefunden/.test(fb1)) bad.push(skill + kind + ' keine Bestätigung ' + fb1.slice(0, 50));
         await tapNext(page);
         await page.waitForFunction((s) => { const x = LT.progress.profile.k4.skills[s]; return x && x.n === 1; }, skill, { timeout: 8000 });
@@ -218,10 +221,13 @@ module.exports = (part) => async function fehler(env) {
         if (await page.$('.k4-next')) bad.push(skill + kind + ' „Weiter“ schon nach dem ersten Fehler');
         await page.waitForTimeout(200);
         const second = await ANSWER(page, false);
+        let weg = false; // „Weiter“ schon angetippt
         if (second === 'keine falsche Antwort mehr') {
           // zwei Antworten: nach dem Tipp bleibt nur die richtige; das Fehlerzählen geht trotzdem weiter
+          const w = await lauer(page, '.k4-next', { klick: true });
           await ANSWER(page, true);
-          await page.waitForSelector('.k4-next', { timeout: 8000 });
+          await w();
+          weg = true;
         } else if (t2.ui === 'fahnd') {
           // die Lösung wird gezeigt (Regelkarte „is-shown“); bei mehreren Fehlern geht es mit den übrigen weiter
           await page.waitForSelector('.fh-rulecard.is-shown', { timeout: 6000 });
@@ -232,13 +238,11 @@ module.exports = (part) => async function fehler(env) {
           const miss = await page.evaluate(() => ({ fb: document.querySelector('.k4-fb').textContent, next: !!document.querySelector('.k4-next'), right: !!document.querySelector('.fh-opt.is-right, .fh-w.is-right') }));
           if (!/Lösung|richtig/.test(miss.fb) || !miss.next || !miss.right) bad.push(skill + kind + ' Lösung/Weiter fehlt: ' + JSON.stringify(miss).slice(0, 100));
         }
-        await page.waitForSelector('.k4-next', { timeout: 8000 });
-        await tapNext(page);
+        if (!weg) { await page.waitForSelector('.k4-next', { timeout: 8000 }); await tapNext(page); }
         await page.waitForFunction((s) => { const x = LT.progress.profile.k4.skills[s]; return x && x.n === 2; }, skill, { timeout: 8000 });
         const r2 = await page.evaluate((s) => { const x = LT.progress.profile.k4.skills[s]; return { n: x.n, ok: x.ok, rep: (x.rep || []).length, due: !!x.due, streak: x.streak }; }, skill);
         if (r2.n !== 2 || r2.ok !== 1 || r2.rep !== 1 || !r2.due || r2.streak !== -1) bad.push(skill + kind + ' Fehler gemerkt: ' + JSON.stringify(r2));
       } catch (e) { bad.push(skill + kind + ' abgebrochen: ' + String(e.message).split('\n')[0]); }
-      await page.context().close();
     }
     add('Durchspielen je Art (' + KINDS.length + ' Arten: Auswahl, Lücke mit Buchstabenkarten, Silbentrennung, Fehler-Lupe in Sätzen und Texten, Großgeschriebenes, das/dass, wörtliche Rede): richtig zählt auf Anhieb; falsch → Tipp ohne „Weiter“; nochmal falsch → Lösung + „Weiter“; Fehler ist gezählt und für morgen vorgemerkt',
       bad.length === 0, bad.slice(0, 4).join(' | '));
@@ -248,16 +252,15 @@ module.exports = (part) => async function fehler(env) {
     // Der Titel „Fehlerfahnder“ darf auf schmalen Handys nicht mitten im Wort umbrechen („Fehlerfahnde / r“) und nicht abgeschnitten sein
     const bad = [];
     for (const vp of [{ width: 375, height: 667 }, { width: 360, height: 640 }, { width: 390, height: 844 }]) {
-      const page = await open(env, { picked: true, local: { profile: k4kid() }, query: '&unlock=real', viewport: vp });
+      const page = await seite.hol(vp);
       await START(page);
       const r = await page.evaluate(() => { const ss = [...document.querySelectorAll('.topbar .title > span')], s = ss[ss.length - 1]; const g = document.createRange(); g.selectNodeContents(s); const tops = new Set([...g.getClientRects()].filter((x) => x.width > 0).map((x) => Math.round(x.top))); return { t: s.textContent, lines: tops.size, clipped: s.scrollWidth > s.clientWidth + 1 }; });
       if (r.t !== 'Fehlerfahnder' || r.lines !== 1 || r.clipped) bad.push(vp.width + ': ' + JSON.stringify(r));
-      await page.context().close();
     }
     add('Kopfzeile: „Fehlerfahnder“ steht auf 360, 375 und 390 px Breite in einer Zeile (kein Umbruch im Wort, nicht abgeschnitten)', bad.length === 0, bad.join(' | '));
   });
   if (only('spielen')) await guard('Fehler-Lupe', async () => {
-    const page = await open(env, { picked: true, local: { profile: k4kid() }, query: '&unlock=real', viewport: { width: 1024, height: 768 } });
+    const page = await seite.hol({ width: 1024, height: 768 });
     const bad = [];
     const S = (s) => page.evaluate((x) => LT.progress.profile.k4.skills[x] || null, s);
     // Aufgabe 1: zwei Fehlalarme (richtige Wörter antippen), dann alle Fehler richtig: zählt noch als auf Anhieb
@@ -281,11 +284,10 @@ module.exports = (part) => async function fehler(env) {
     const h2 = await page.evaluate(() => ({ near: document.querySelectorAll('.fh-w.is-near').length, hint: document.querySelectorAll('.fh-w.is-hint').length, err: !!document.querySelector('.fh-w.is-hint[data-test-err]') }));
     if (!(h1.near >= 1 && h1.hint === 0 && /Hilfe/.test(h1.fb))) bad.push('Hilfe Stufe 1 ' + JSON.stringify(h1));
     if (!(h2.hint === 1 && h2.near === 0 && h2.err)) bad.push('Hilfe Stufe 2 ' + JSON.stringify(h2));
+    const alle = await lauer(page, '.k4-next', { klick: true, lies: `() => ({ cards: document.querySelectorAll('.fh-rulecard').length, fixed: document.querySelectorAll('.fh-w.is-fixed').length, count: document.querySelector('.fh-count').textContent, help: document.querySelector('[data-act="help"]').hidden })` });
     await ANSWER(page, true);
-    await page.waitForSelector('.k4-next', { timeout: 8000 });
-    const cards = await page.evaluate(() => ({ cards: document.querySelectorAll('.fh-rulecard').length, fixed: document.querySelectorAll('.fh-w.is-fixed').length, count: document.querySelector('.fh-count').textContent, help: document.querySelector('[data-act="help"]').hidden }));
+    const cards = await alle();
     if (cards.cards !== 2 || cards.fixed !== 2 || !/Alle 2 Fehler/.test(cards.count) || !cards.help) bad.push('Regelkarten/Zähler nach dem Finden ' + JSON.stringify(cards));
-    await tapNext(page);
     await page.waitForFunction(() => { const x = LT.progress.profile.k4.skills.dk; return x && x.n === 1; }, null, { timeout: 8000 });
     const s1 = await S('dk');
     if (s1.ok !== 0) bad.push('mit Hilfe gilt nicht als auf Anhieb ' + JSON.stringify(s1));
@@ -294,9 +296,9 @@ module.exports = (part) => async function fehler(env) {
     await page.waitForTimeout(300);
     const i2 = await page.evaluate(() => { const t = window.__ft, errTi = t.errs.map((e) => e.ti); return t.toks.filter((x) => !errTi.includes(x.i)).map((x) => x.i); });
     await tapOk(i2[0]); await tapOk(i2[1]);
+    const w2 = await lauer(page, '.k4-next', { klick: true });
     await ANSWER(page, true);
-    await page.waitForSelector('.k4-next', { timeout: 8000 });
-    await tapNext(page);
+    await w2();
     await page.waitForFunction(() => LT.progress.profile.k4.skills.dk.n === 2, null, { timeout: 8000 });
     const s2 = await S('dk');
     if (s2.ok !== 1) bad.push('zwei Fehlalarme sind kein Fehler ' + JSON.stringify(s2));
@@ -305,9 +307,9 @@ module.exports = (part) => async function fehler(env) {
     await page.waitForTimeout(300);
     const i3 = await page.evaluate(() => { const t = window.__ft, errTi = t.errs.map((e) => e.ti); return t.toks.filter((x) => !errTi.includes(x.i)).map((x) => x.i); });
     for (const i of i3.slice(0, 3)) await tapOk(i);
+    const w3 = await lauer(page, '.k4-next', { klick: true });
     await ANSWER(page, true);
-    await page.waitForSelector('.k4-next', { timeout: 8000 });
-    await tapNext(page);
+    await w3();
     await page.waitForFunction(() => LT.progress.profile.k4.skills.dk.n === 3, null, { timeout: 8000 });
     const s3 = await S('dk');
     if (s3.ok !== 1) bad.push('drei Fehlalarme zählen nicht als auf Anhieb ' + JSON.stringify(s3));
@@ -317,11 +319,10 @@ module.exports = (part) => async function fehler(env) {
     if (/\d|\b(ein|zwei|drei|vier|fünf)\b/.test(o1.q) || o1.c.trim() !== 'Gefunden: 0' || o1.n < 2) bad.push('Stufe 7 verrät die Anzahl: ' + JSON.stringify(o1));
     add('Fehler-Lupe: Tippen auf ein richtiges Wort gibt nur den freundlichen Hinweis (kein Ton, kein Auswahlfeld, kein Fehlerpunkt); Hilfe in zwei Stufen; Regelkarten; „auf Anhieb“ gilt bei höchstens zwei Fehlalarmen und ohne Hilfe',
       bad.length === 0, bad.join(' | '));
-    await page.context().close();
   });
 
   if (only('spielen')) await guard('Ersatzprobe', async () => {
-    const page = await open(env, { picked: true, local: { profile: k4kid() }, query: '&unlock=real', viewport: { width: 1024, height: 768 } });
+    const page = await seite.hol({ width: 1024, height: 768 });
     await START(page, { skill: 'dass', kind: 'das', lv: 3 });
     const before = await page.evaluate(() => ({ ep: document.querySelector('.fh-ep').textContent, t: window.__ft.ep, a: window.__ft.a }));
     await page.click('[data-act="ersatz"]');
@@ -331,17 +332,16 @@ module.exports = (part) => async function fehler(env) {
     if (!/Ersatzprobe/.test(ep) || !ep.includes(before.t)) bad.push('Ersatzprobe-Text ' + ep.slice(0, 80));
     const lay = await page.evaluate(() => ({ gap: !!document.querySelector('.fh-gap'), opts: [...document.querySelectorAll('.fh-opt')].map((b) => b.dataset.opt) }));
     if (!lay.gap || lay.opts.sort().join() !== 'das,dass') bad.push('Lücke/Antworten ' + JSON.stringify(lay));
+    const fertig = await lauer(page, '.k4-next', { lies: `() => ({ gap: document.querySelector('.fh-gap').textContent, fb: document.querySelector('.k4-fb').textContent })` });
     await ANSWER(page, true);
-    await page.waitForSelector('.k4-next', { timeout: 8000 });
-    const done = await page.evaluate(() => ({ gap: document.querySelector('.fh-gap').textContent, fb: document.querySelector('.k4-fb').textContent }));
+    const done = await fertig();
     if (done.gap !== before.a || !/Richtig/.test(done.fb)) bad.push('nach richtiger Antwort ' + JSON.stringify(done));
     add('das oder dass: die Ersatzprobe erscheint erst auf Antippen (Probe-Satz + Regel), Lücke wird mit der richtigen Antwort gefüllt, Regel nach der Antwort', bad.length === 0, bad.join(' | '));
-    await page.context().close();
   });
 
   if (only('spielen')) await guard('Wiederholung', async () => {
     // Fehlaufgabe von gestern: kommt zuerst wieder, mit Hinweis
-    const page = await open(env, { picked: true, local: { profile: k4kid() }, query: '&unlock=real', viewport: { width: 1024, height: 768 } });
+    const page = await seite.hol({ width: 1024, height: 768 });
     await page.evaluate(() => {
       const F = LT.k4.fehler, t = F.gen('rede', 3);
       LT.progress.profile.k4.skills.rede = { lv: 3, n: 4, ok: 2, streak: -1, t: 1, due: 1, rep: [{ k: t.k, p: t.p }], mx: 3 };
@@ -353,11 +353,10 @@ module.exports = (part) => async function fehler(env) {
     await page.waitForSelector('.fh-q');
     const r = await page.evaluate(() => ({ review: !!document.querySelector('.k4-chip-review'), q: document.querySelector('.fh-q').textContent, want: window.__rt.q, opts: [...document.querySelectorAll('.fh-opt')].map((b) => b.dataset.opt).sort().join('|'), wantOpts: window.__rt.opts.slice().sort().join('|') }));
     add('Wiederholung von gestern: die vorgemerkte Fehlaufgabe kommt zuerst wieder (mit Hinweis „Wiederholung von gestern“), mit denselben Antworten', r.review && r.q === r.want && r.opts === r.wantOpts, JSON.stringify(r));
-    await page.context().close();
   });
 
   if (only('spielen')) await guard('Runde', async () => {
-    const page = await open(env, { picked: true, local: { profile: k4kid() }, query: '&unlock=real', viewport: { width: 1024, height: 768 } });
+    const page = await seite.hol({ width: 1024, height: 768 });
     await page.evaluate(() => { LT.ui.gateReset(); LT.app.screen = null; LT.test.start('fehlerfahnder'); });
     await page.waitForSelector('.k4-mix');
     const pick = await page.evaluate(() => ({ skills: document.querySelectorAll('.k4-skill').length, mix: !!document.querySelector('.k4-mix'),
@@ -368,23 +367,18 @@ module.exports = (part) => async function fehler(env) {
     await page.click('.k4-mix');
     await page.waitForSelector('.fh-q');
     const legs = new Set(), kinds = new Set();
-    for (let i = 0; i < 90; i++) {
-      const s = await page.evaluate(() => ({ st: LT.test.state(), leg: (document.querySelector('.fh-case-name') || {}).textContent || '', k: window.__lastK }));
-      if (s.st.ended) break;
+    for (const s of await runde(page, `() => ({ leg: (document.querySelector('.fh-case-name') || {}).textContent || '', k: window.__lastK })`, { schritte: 90 })) {
       if (s.leg) legs.add(s.leg);
-      if (s.st.hasSolver) await page.evaluate(() => LT.test.solve());
-      await page.waitForTimeout(150);
     }
     const end = await page.evaluate(() => ({ ended: LT.test.state().ended, rec: LT.progress.game('fehlerfahnder'), items: Object.keys((LT.progress.profile.items || {}).fehlerfahnder || {}), skills: Object.keys(LT.progress.profile.k4.skills) }));
     const ids = ['dk', 'dehn', 'abl', 'ssz', 'gross', 'dass', 'bau', 'merk', 'rede', 'text'];
     add('Runde „Gemischt“ mit dem Test-Löser: endet nach 8 Fällen, der Fall-Streifen zählt „Fall 1 bis 8 von 8“, Lerninhalte sind Fertigkeiten (kein Eintrag je Aufgabe), Fertigkeiten bekommen Stand',
       end.ended && end.rec.rounds === 1 && legs.size >= 7 && end.items.length >= 1 && end.items.every((k) => ids.includes(k)) && end.skills.filter((k) => !['mal', 'geteilt', 'rest', 'gesetze', 'runden', 'stellen', 'million', 'plusminus'].includes(k)).every((k) => ids.includes(k)), JSON.stringify([[...legs], end]));
     kinds.clear();
-    await page.context().close();
   });
 
   if (only('spielen')) await guard('Zeitlimit', async () => {
-    const p2 = await open(env, { picked: true, query: '&unlock=real', local: { profile: k4kid({ daily: {} }) } });
+    const p2 = await seite.hol(QUER);
     await p2.evaluate(() => { LT.app.graceSeconds = 1; LT.app.screen = null; LT.app.startGame('fehlerfahnder', { from: 'area' }); });
     await p2.waitForSelector('.k4-mix');
     await p2.click('.k4-mix');
@@ -393,22 +387,15 @@ module.exports = (part) => async function fehler(env) {
     await p2.waitForTimeout(3200);
     const t = await p2.evaluate(() => ({ q: !!document.querySelector('.fh-q'), limit: !!document.querySelector('.limit-screen'), screen: LT.app.screen }));
     add('Zeitlimit: das Aufgabenspiel wird mitten in der Runde nicht abgebrochen (das Tor greift am Rundenende, wie im Dojo)', t.q && !t.limit && t.screen === 'game', JSON.stringify(t));
-    await p2.context().close();
-    const page = await open(env, { picked: true, query: '&unlock=real', local: { profile: k4kid({ daily: {} }) } });
+    const page = await seite.hol(QUER);
     await page.evaluate(() => { LT.ui.gateReset(); LT.app.screen = null; LT.app.startGame('fehlerfahnder', { from: 'area' }); });
     await page.waitForSelector('.k4-mix');
-    for (let i = 0; i < 90; i++) {
-      const st = await page.evaluate(() => LT.test.state());
-      if (st.ended) break;
-      if (st.hasSolver) await page.evaluate(() => LT.test.solve());
-      await page.waitForTimeout(120);
-    }
+    await runde(page, undefined, { schritte: 90, pause: 120 });
     await page.evaluate(() => { LT.progress.profile.daily[LT.util.today()] = 46 * 60; LT.progress.save(true); });
     await page.click('.round-again');
     await page.waitForSelector('.limit-screen', { timeout: 5000 }).catch(() => {});
     const lim = await page.evaluate(() => ({ limit: !!document.querySelector('.limit-screen'), game: LT.engine.current && LT.engine.current.id, screen: LT.app.screen }));
     add('Zeitlimit: „Nochmal“ nach Ende der Zeit führt zum Limit-Bildschirm (keine neue Runde)', lim.limit && !lim.game && lim.screen === 'limit', JSON.stringify(lim));
-    await page.context().close();
   });
 
   /* ======================= Layout in sieben Größen ======================= */
@@ -454,66 +441,54 @@ module.exports = (part) => async function fehler(env) {
     };
   `;
   const SCEN = [['dk', 'pick', 8], ['dehn', 'gap', 8], ['ssz', 'trenn', 8], ['dk', 'fahnd', 8], ['text', 'fahnd', 8], ['merk', 'fahnd', 8], ['gross', 'caps', 8], ['gross', 'caps', 3], ['dass', 'das', 8], ['rede', 'rede', 8], ['rede', 'rede', 3], ['abl', 'falsch', 8]];
-  for (let vi = 0; vi < VIEWS.length; vi++) {
-    const [vname, vp] = VIEWS[vi];
-    if (!only('layout' + vi)) continue;
-    await guard('Layout ' + vname, async () => {
-      const page = await open(env, { picked: true, local: { profile: k4kid() }, viewport: vp, query: '&unlock=real' });
-      const bad = [];
-      const run = async (label, body) => { try { (await page.evaluate(`(async () => { ${LIB}\n${body}\n return bad; })()`)).forEach((m) => bad.push(label + ': ' + m)); } catch (e) { bad.push(label + ' abgebrochen: ' + String(e.message || e).split('\n')[0]); } };
-      // Auswahl
-      await page.evaluate(() => { LT.ui.gateReset(); LT.app.screen = null; LT.test.start('fehlerfahnder'); });
-      await page.waitForSelector('.k4-skill');
-      await run('Auswahl', `await wait(500); part('.k4-skill, .k4-mix', 'Auswahl'); noHScroll('Auswahl'); infinite($('.k4-pick'), 'Auswahl'); stage().scrollTop = 0; await wait(50); chk(R($('.k4-pick-title')).top >= R(stage()).top - 1, 'Titel oben abgeschnitten');`);
-      for (const [skill, kind, lv] of SCEN) {
-        const label = `${skill}/${kind}${lv}`;
-        try {
-          await page.evaluate(`(${FORCE})(${JSON.stringify({ skill, kind, lv, pool: 60 })})`);
-          await page.evaluate(() => { LT.ui.gateReset(); LT.app.screen = null; LT.test.start('fehlerfahnder'); });
-          await page.waitForSelector('.k4-skill');
-          await page.evaluate((id) => document.querySelector('.k4-skill[data-skill="' + id + '"]').click(), skill);
-          await page.waitForSelector('.fh-q');
-          await page.waitForTimeout(300);
-          await run(label, `await check('${label}');`);
-          if (kind === 'das') {
-            await page.click('[data-act="ersatz"]');
-            await run(label + ' Ersatzprobe', `await check('${label} Ersatzprobe'); chk($('.fh-ep').textContent.length > 20, 'Ersatzprobe leer');`);
-          }
-          if (kind === 'fahnd') {
-            // Fehlalarm, dann das Auswahlfeld eines Fehlers
-            await page.evaluate(() => { const t = window.__ft, e = t.errs.map((x) => x.ti); document.querySelector('.fh-w[data-i="' + t.toks.map((x) => x.i).find((i) => !e.includes(i)) + '"]').click(); });
-            await run(label + ' Fehlalarm', `await check('${label} Fehlalarm'); chk(/richtig geschrieben/.test($('.k4-fb').textContent), 'Hinweis fehlt');`);
-            await page.evaluate(() => document.querySelector('.fh-w[data-test-err="0"]').click());
-            await run(label + ' Auswahlfeld', `await check('${label} Auswahlfeld'); chk(!$('.fh-fix').hidden, 'Auswahlfeld fehlt'); part('.fh-fix .fh-opt', 'Schreibweise');`);
-          }
-          // falsch → Tipp → Lösung
-          await ANSWER(page, false);
-          await page.waitForSelector('.k4-fb.is-tip', { timeout: 6000 });
-          await run(label + ' nach Tipp', `await wait(600); await check('${label} Tipp'); const fb = $('.k4-fb'); chk(R(fb).left >= -1 && R(fb).right <= W + 1, 'Tipptext seitlich'); reachable($('.fh-opt, .fh-w, .fh-go'), 'Bedienung nach Tipp'); fb.scrollIntoView({block:'nearest'}); chk(R(fb).bottom <= H + 1 && R(fb).top >= -1 || R(fb).height > H - 60, 'Tipp nicht erreichbar ' + box(fb));`);
-          await page.waitForTimeout(250);
-          const second = await ANSWER(page, false);
-          let auto = false;
-          if (second === 'keine falsche Antwort mehr') {
-            // richtig nach dem Tipp: „Weiter“ geht nach der Lesezeit von selbst weiter; im Testmodus laufen die Zeiten im Zeitraffer, hier in Echtzeit
-            auto = true;
-            await page.evaluate(() => { LT.config.speed = 1; });
-            await ANSWER(page, true);
-            await page.waitForSelector('.k4-next', { timeout: 8000 });
-          } else if (kind === 'fahnd') {
-            await page.waitForSelector('.fh-rulecard.is-shown', { timeout: 6000 });
-            const left = await page.evaluate(() => [...document.querySelectorAll('.fh-w[data-test-err]')].filter((w) => !w.classList.contains('is-fixed')).length);
-            for (let i = 0; i < left; i++) await ANSWER(page, true);
-            await page.waitForSelector('.k4-next', { timeout: 8000 });
-          } else await page.waitForSelector('.k4-fb.is-miss', { timeout: 6000 });
-          await run(label + ' nach Lösung', `await wait(${auto ? 100 : 700}); await check('${label} Lösung'); reachable($('.k4-next'), 'Weiter'); const fb = $('.k4-fb'); chk(R(fb).left >= -1 && R(fb).right <= W + 1, 'Lösungstext seitlich');`);
-          if (auto) await page.evaluate(() => { LT.config.speed = 0.02; });
-        } catch (e) { bad.push(label + ' abgebrochen: ' + String(e.message || e).split('\n')[0]); }
-      }
-      add(`Layout ${vname}: Fehlerfahnder (Auswahl; Auswählen, Lücke, Silbentrennung, Fehler-Lupe in Sätzen und Texten mit Fehlalarm und Auswahlfeld, Großschreibung, das/dass mit Ersatzprobe, wörtliche Rede; nach Tipp und nach Lösung): alles im Bild oder per Scrollen erreichbar, Frage oben nicht abgeschnitten, Ziele ≥ 44 px, nichts unter Flo, kein seitliches Scrollen, keine endlose Animation`,
-        bad.length === 0, bad.slice(0, 6).join(' | '));
-      await page.context().close();
-    });
-  }
+  if (only('layout')) await guard('Layout', async () => {
+    const page = await seite.hol(VIEWS[0][1]);
+    const L = await layout({ page, views: VIEWS, LIB, game: 'fehlerfahnder', frage: '.fh-q', auswahlWarten: 500 });
+    for (const [skill, kind, lv] of SCEN) {
+      const label = `${skill}/${kind}${lv}`;
+      try {
+        await page.evaluate(`(${FORCE})(${JSON.stringify({ skill, kind, lv, pool: 420 })})`);
+        await L.aufgabe(skill);
+        await L.run(label, `await check('${label}');`);
+        if (kind === 'das') {
+          await page.click('[data-act="ersatz"]');
+          await L.run(label + ' Ersatzprobe', `await check('${label} Ersatzprobe'); chk($('.fh-ep').textContent.length > 20, 'Ersatzprobe leer');`);
+        }
+        if (kind === 'fahnd') {
+          // Fehlalarm, dann das Auswahlfeld eines Fehlers
+          await page.evaluate(() => { const t = window.__ft, e = t.errs.map((x) => x.ti); document.querySelector('.fh-w[data-i="' + t.toks.map((x) => x.i).find((i) => !e.includes(i)) + '"]').click(); });
+          await L.run(label + ' Fehlalarm', `await check('${label} Fehlalarm'); chk(/richtig geschrieben/.test($('.k4-fb').textContent), 'Hinweis fehlt');`);
+          await page.evaluate(() => document.querySelector('.fh-w[data-test-err="0"]').click());
+          await L.run(label + ' Auswahlfeld', `await check('${label} Auswahlfeld'); chk(!$('.fh-fix').hidden, 'Auswahlfeld fehlt'); part('.fh-fix .fh-opt', 'Schreibweise');`);
+        }
+        // falsch → Tipp → Lösung
+        await ANSWER(page, false);
+        await page.waitForSelector('.k4-fb.is-tip', { timeout: 6000 });
+        await page.waitForTimeout(600);
+        await L.run(label + ' nach Tipp', `await check('${label} Tipp'); const fb = $('.k4-fb'); chk(R(fb).left >= -1 && R(fb).right <= W + 1, 'Tipptext seitlich'); reachable($('.fh-opt, .fh-w, .fh-go'), 'Bedienung nach Tipp'); fb.scrollIntoView({block:'nearest'}); chk(R(fb).bottom <= H + 1 && R(fb).top >= -1 || R(fb).height > H - 60, 'Tipp nicht erreichbar ' + box(fb));`);
+        await page.waitForTimeout(250);
+        const second = await ANSWER(page, false);
+        let auto = false;
+        if (second === 'keine falsche Antwort mehr') {
+          // richtig nach dem Tipp: „Weiter“ geht nach der Lesezeit von selbst weiter; im Testmodus laufen die Zeiten im Zeitraffer, hier gestreckt, damit alle Größen gemessen sind, bevor es weitergeht
+          auto = true;
+          await page.evaluate(() => { LT.config.speed = 10; });
+          await ANSWER(page, true);
+          await page.waitForSelector('.k4-next', { timeout: 30000 });
+        } else if (kind === 'fahnd') {
+          await page.waitForSelector('.fh-rulecard.is-shown', { timeout: 6000 });
+          const left = await page.evaluate(() => [...document.querySelectorAll('.fh-w[data-test-err]')].filter((w) => !w.classList.contains('is-fixed')).length);
+          for (let i = 0; i < left; i++) await ANSWER(page, true);
+          await page.waitForSelector('.k4-next', { timeout: 8000 });
+        } else await page.waitForSelector('.k4-fb.is-miss', { timeout: 6000 });
+        await page.waitForTimeout(auto ? 100 : 700);
+        await L.run(label + ' nach Lösung', `await check('${label} Lösung'); reachable($('.k4-next'), 'Weiter'); const fb = $('.k4-fb'); chk(R(fb).left >= -1 && R(fb).right <= W + 1, 'Lösungstext seitlich');`);
+        if (auto) await page.evaluate(() => { LT.config.speed = 0.02; });
+      } catch (e) { L.G.bad.push(label + ' abgebrochen: ' + String(e.message || e).split('\n')[0]); }
+    }
+    L.G.ergebnis((vname, bad) => add(`Layout ${vname}: Fehlerfahnder (Auswahl; Auswählen, Lücke, Silbentrennung, Fehler-Lupe in Sätzen und Texten mit Fehlalarm und Auswahlfeld, Großschreibung, das/dass mit Ersatzprobe, wörtliche Rede; nach Tipp und nach Lösung): alles im Bild oder per Scrollen erreichbar, Frage oben nicht abgeschnitten, Ziele ≥ 44 px, nichts unter Flo, kein seitliches Scrollen, keine endlose Animation`,
+      bad.length === 0, bad.slice(0, 6).join(' | ')));
+  });
 
   return out;
 };

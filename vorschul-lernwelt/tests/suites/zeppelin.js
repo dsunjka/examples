@@ -16,12 +16,14 @@ const fs = require('fs');
 const path = require('path');
 const { res, kid, open, seedScript } = require('./profiles-lib');
 const props = require('../lib/zeppelin-props');
+const { seiten, runde, layout } = require('../lib/k4-hilfe');
 
 const ROOT = path.resolve(__dirname, '..', '..');
 const SETTINGS_K4 = { stage: 'klasse4', speechMode: 'tap', showText: true, dailyLimit: 45, breakMinutes: 30, demoFirst: false, wordIntro: false, previewTap: false };
 const k4kid = (extra = {}) => kid(5, Object.assign({ name: 'Lea', settings: SETTINGS_K4 }, extra));
 const VIEWS = [['375×667', { width: 375, height: 667 }], ['390×844', { width: 390, height: 844 }], ['844×390', { width: 844, height: 390 }], ['844×340', { width: 844, height: 340 }],
   ['667×320', { width: 667, height: 320 }], ['768×1024', { width: 768, height: 1024 }], ['1024×768', { width: 1024, height: 768 }]];
+const QUER = { width: 1180, height: 820 }; // Standardgröße von smoke.js
 
 /** Läuft im Browser: erzwingt Aufgaben einer Art (und Stufe); wählt unter mehreren die mit dem längsten Text (ungünstigster Fall fürs Layout). */
 function FORCE(f) {
@@ -35,16 +37,18 @@ function FORCE(f) {
       if (f.kind && t.k !== f.kind) continue;
       const sc = JSON.stringify([t.q, t.opts, t.items, t.cmp, t.chips, t.seq, t.tab]).length;
       if (sc > score) { best = t; score = sc; }
+      if (f.erste) break; // beim Durchspielen genügt die erste passende Aufgabe, die Suche nach der längsten ist nur fürs Layout wichtig
     }
     window.__zt = best || g(f.skill, f.lv);
     return window.__zt;
   };
 }
 
-/** Teile (damit die Läufe parallel laufen): 'logik' (Quelltext, Anmeldung, Eigenschaftstests), 'spielen' (Durchspielen, Strahl, Wiederholung, Runde, Zeitlimit), 'layout0' … 'layout6' (je eine Größe). */
+/** Teile (damit die Läufe parallel laufen): 'logik' (Quelltext, Anmeldung, Eigenschaftstests), 'spielen' (Durchspielen, Strahl, Wiederholung, Runde, Zeitlimit), 'layout' (jede Station einmal spielen, alle sieben Größen messen). */
 module.exports = (part) => async function zeppelin(env) {
   const out = [];
   const only = (name) => part === name;
+  const seite = seiten((viewport) => open(env, { picked: true, local: { profile: k4kid() }, query: '&unlock=real', viewport })); // eine Seite für alle Abschnitte des Jobs
   const add = (name, ok, reason) => out.push(res('Zahlen-Zeppelin: ' + name, ok, reason));
   const guard = async (n, fn) => { try { await fn(); } catch (e) { add('Abschnitt ' + n + ' abgebrochen', false, String((e && e.message) || e).split('\n').slice(0, 3).join(' ')); } };
 
@@ -71,7 +75,7 @@ module.exports = (part) => async function zeppelin(env) {
 
   /* ======================= Anmeldung und Eigenschaftstests ======================= */
   if (only('logik')) await guard('Logik', async () => {
-    const page = await open(env, { picked: true, local: { profile: k4kid() }, query: '&unlock=real' });
+    const page = await seite.hol(QUER);
     const R = await page.evaluate(() => {
       const g = LT.games['zahlen-zeppelin'], K = LT.k4, Z = K.zep, o = {};
       o.def = g ? { area: g.area, grade: g.grade, stages: g.stages, adaptive: g.adaptive, kind: g.kind || 'lern', levels: g.levels, rounds: g.rounds, noDemo: g.noDemo, skillKeys: g.skillKeys, parent: g.parent && [g.parent.skill, g.parent.goal, g.parent.tip, (g.parent.levels || []).length], title: g.title } : null;
@@ -114,7 +118,6 @@ module.exports = (part) => async function zeppelin(env) {
       return { bad: bad.slice(0, 5), cnt };
     });
     add(`Zahlenstrahl (${S.cnt} Aufgaben): 10 Teilstriche, Ziel liegt auf einem Teilstrich (nie am Rand), Toleranz (Einrasten auf ± ½ Teilstrich) kleiner als der Abstand zur nächsten Beschriftung, Auswahl liegt auf dem Strahl`, S.bad.length === 0, JSON.stringify(S.bad));
-    await page.context().close();
   });
 
   /* ======================= Spielen durch Antippen ======================= */
@@ -168,10 +171,10 @@ module.exports = (part) => async function zeppelin(env) {
   if (only('spielen')) await guard('Spielen', async () => {
     const bad = [], seen = {};
     for (const [skill, kind, lv] of KINDS) {
-      const page = await open(env, { picked: true, local: { profile: k4kid() }, query: '&unlock=real', viewport: { width: 1024, height: 768 } });
+      const page = await seite.hol({ width: 1024, height: 768 });
       try {
         // Aufgabe 1: gleich richtig
-        await START(page, { skill, kind, lv });
+        await START(page, { skill, kind, lv, erste: true });
         const t1 = await page.evaluate(() => ({ ui: window.__zt.ui, k: window.__zt.k, tip: window.__zt.tip, q: window.__zt.q }));
         seen[skill + '/' + kind] = t1.ui;
         if (t1.k !== kind) bad.push(skill + kind + ' erzwungene Art ' + t1.k);
@@ -200,14 +203,13 @@ module.exports = (part) => async function zeppelin(env) {
         const r2 = await page.evaluate((s) => { const x = LT.progress.profile.k4.skills[s]; return { n: x.n, ok: x.ok, rep: (x.rep || []).length, due: !!x.due, streak: x.streak }; }, skill);
         if (r2.n !== 2 || r2.ok !== 1 || r2.rep !== 1 || !r2.due || r2.streak !== -1) bad.push(skill + kind + ' Fehler gemerkt: ' + JSON.stringify(r2));
       } catch (e) { bad.push(skill + kind + ' abgebrochen: ' + String(e.message).split('\n')[0]); }
-      await page.context().close();
     }
     add('Durchspielen je Art (' + KINDS.length + ' Arten: Strahl setzen/ablesen, Zahlwort wählen/tippen, Ordnen, Vergleichen, Folgen, Tafel lesen/Karten/Bündeln/Anzahl): richtig zählt auf Anhieb; falsch → Tipp ohne „Weiter“; nochmal falsch → Lösung + „Weiter“; Fehler ist je Fertigkeit gezählt und für morgen vorgemerkt',
       bad.length === 0, bad.slice(0, 4).join(' | '));
   });
 
   if (only('spielen')) await guard('Strahl', async () => {
-    const page = await open(env, { picked: true, local: { profile: k4kid() }, query: '&unlock=real', viewport: { width: 768, height: 1024 } });
+    const page = await seite.hol({ width: 768, height: 1024 });
     await START(page, { skill: 'strahl', kind: 'pos', lv: 6 });
     const bad = [];
     const st = () => page.evaluate(() => { const m = document.querySelector('.zp-mark'), r = document.querySelector('.zp-line'); return { hidden: m.hidden, left: m.style.left, now: r.getAttribute('aria-valuenow'), go: document.querySelector('[data-act="done"]').disabled }; });
@@ -245,7 +247,6 @@ module.exports = (part) => async function zeppelin(env) {
     if (live) bad.push('Marke zeigt den Wert');
     add('Zahlenstrahl bedienen: Marke steht erst nach dem ersten Antippen, „Hier!“ erst dann aktiv; Antippen rastet auf den nächsten Teilstrich (± ½ Schritt), ◀ ▶ stellen genau, Ziehen, Antippen hinter dem Ende, Marke zeigt keinen Wert, Berührfläche ≥ 80 px hoch',
       bad.length === 0, bad.join(' | '));
-    await page.context().close();
   });
 
   /* Prüfbefunde: Wischen zum Scrollen darf die Marke nicht umstellen (echte Touch-Ereignisse über das Entwicklerprotokoll); Doppeltippen nach einem Fehler trifft keine andere Antwort */
@@ -298,7 +299,7 @@ module.exports = (part) => async function zeppelin(env) {
   });
 
   if (only('spielen')) await guard('Doppeltippen', async () => {
-    const page = await open(env, { picked: true, local: { profile: k4kid() }, query: '&unlock=real', viewport: { width: 390, height: 844 } });
+    const page = await seite.hol({ width: 390, height: 844 });
     await START(page, { skill: 'wort', kind: 'z', lv: 5 });
     await page.evaluate(() => { LT.config.speed = 1; }); // echte Zeiten: die Eingabesperre nach dem Tipp ist eine Zeitspanne
     const bad = [];
@@ -326,12 +327,11 @@ module.exports = (part) => async function zeppelin(env) {
     if (!/is-ok/.test(r.fb2)) bad.push('Nach der kurzen Sperre lässt sich die richtige Antwort nicht geben: ' + r.fb2);
     add('Doppeltippen nach einem Fehler: der Tipp verschiebt die Antworten, ein sofortiger zweiter Tipp wird ignoriert (500 ms Sperre), danach geht es normal weiter',
       bad.length === 0, bad.join(' | '));
-    await page.context().close();
   });
 
   if (only('spielen')) await guard('Wiederholung', async () => {
     // Fehlaufgabe von gestern: kommt zuerst wieder, mit Hinweis
-    const page = await open(env, { picked: true, local: { profile: k4kid() }, query: '&unlock=real', viewport: { width: 1024, height: 768 } });
+    const page = await seite.hol({ width: 1024, height: 768 });
     await page.evaluate(() => {
       const Z = LT.k4.zep, t = Z.gen('folge', 3);
       const sk = LT.progress.profile.k4.skills;
@@ -344,11 +344,10 @@ module.exports = (part) => async function zeppelin(env) {
     await page.waitForSelector('.zp-q');
     const r = await page.evaluate(() => ({ review: !!document.querySelector('.k4-chip-review'), q: document.querySelector('.zp-q').textContent, want: window.__rt.q }));
     add('Wiederholung von gestern: die vorgemerkte Fehlaufgabe kommt zuerst wieder (mit Hinweis „Wiederholung von gestern“)', r.review && r.q === r.want, JSON.stringify(r));
-    await page.context().close();
   });
 
   if (only('spielen')) await guard('Runde', async () => {
-    const page = await open(env, { picked: true, local: { profile: k4kid() }, query: '&unlock=real', viewport: { width: 1024, height: 768 } });
+    const page = await seite.hol({ width: 1024, height: 768 });
     await page.evaluate(() => { LT.ui.gateReset(); LT.app.screen = null; LT.test.start('zahlen-zeppelin'); });
     await page.waitForSelector('.k4-mix');
     const pick = await page.evaluate(() => ({ skills: document.querySelectorAll('.k4-skill').length, mix: !!document.querySelector('.k4-mix'), small: Math.min(...[...document.querySelectorAll('.k4-skill, .k4-mix')].map((b) => b.getBoundingClientRect().height)),
@@ -357,22 +356,17 @@ module.exports = (part) => async function zeppelin(env) {
     await page.click('.k4-mix');
     await page.waitForSelector('.zp-q');
     const pos = [];
-    for (let i = 0; i < 60; i++) {
-      const s = await page.evaluate(() => ({ st: LT.test.state(), leg: (document.querySelector('.zp-leg') || {}).textContent || '', left: (document.querySelector('.zp-ship') || { style: {} }).style.left }));
-      if (s.st.ended) break;
+    for (const s of await runde(page, `() => ({ leg: (document.querySelector('.zp-leg') || {}).textContent || '', left: (document.querySelector('.zp-ship') || { style: {} }).style.left })`, { schritte: 60 })) {
       if (s.leg) pos.push(s.leg + '@' + s.left);
-      if (s.st.hasSolver) await page.evaluate(() => LT.test.solve());
-      await page.waitForTimeout(150);
     }
     const end = await page.evaluate(() => ({ ended: LT.test.state().ended, rec: LT.progress.game('zahlen-zeppelin'), items: Object.keys((LT.progress.profile.items || {})['zahlen-zeppelin'] || {}), skills: Object.keys(LT.progress.profile.k4.skills) }));
     const legs = Array.from(new Set(pos.map((x) => x.split('@')[0])));
     add('Runde „Gemischt“ mit dem Test-Löser: endet nach 8 Aufgaben, Luftschiff zählt die Etappen (1 bis 8 von 8), Lerninhalte sind Fertigkeiten (kein Eintrag je Aufgabe), Fertigkeiten bekommen Stand',
       end.ended && end.rec.rounds === 1 && legs.length >= 6 && end.items.length >= 1 && end.items.every((k) => ['strahl', 'wort', 'ordnen', 'folge', 'tafel'].includes(k)) && end.skills.every((k) => ['strahl', 'wort', 'ordnen', 'folge', 'tafel'].includes(k)), JSON.stringify([legs, end]));
-    await page.context().close();
   });
 
   if (only('spielen')) await guard('Zeitlimit', async () => {
-    const p2 = await open(env, { picked: true, query: '&unlock=real', local: { profile: k4kid({ daily: {} }) } });
+    const p2 = await seite.hol(QUER);
     await p2.evaluate(() => { LT.app.graceSeconds = 1; LT.app.screen = null; LT.app.startGame('zahlen-zeppelin', { from: 'area' }); });
     await p2.waitForSelector('.k4-mix');
     await p2.click('.k4-mix');
@@ -381,22 +375,15 @@ module.exports = (part) => async function zeppelin(env) {
     await p2.waitForTimeout(3200);
     const t = await p2.evaluate(() => ({ q: !!document.querySelector('.zp-q'), limit: !!document.querySelector('.limit-screen'), screen: LT.app.screen }));
     add('Zeitlimit: das Aufgabenspiel wird mitten in der Runde nicht abgebrochen (das Tor greift am Rundenende, wie im Dojo)', t.q && !t.limit && t.screen === 'game', JSON.stringify(t));
-    await p2.context().close();
-    const page = await open(env, { picked: true, query: '&unlock=real', local: { profile: k4kid({ daily: {} }) } });
+    const page = await seite.hol(QUER);
     await page.evaluate(() => { LT.ui.gateReset(); LT.app.screen = null; LT.app.startGame('zahlen-zeppelin', { from: 'area' }); });
     await page.waitForSelector('.k4-mix');
-    for (let i = 0; i < 80; i++) {
-      const st = await page.evaluate(() => LT.test.state());
-      if (st.ended) break;
-      if (st.hasSolver) await page.evaluate(() => LT.test.solve());
-      await page.waitForTimeout(120);
-    }
+    await runde(page, undefined, { schritte: 80, pause: 120 });
     await page.evaluate(() => { LT.progress.profile.daily[LT.util.today()] = 46 * 60; LT.progress.save(true); });
     await page.click('.round-again');
     await page.waitForSelector('.limit-screen', { timeout: 5000 }).catch(() => {});
     const lim = await page.evaluate(() => ({ limit: !!document.querySelector('.limit-screen'), game: LT.engine.current && LT.engine.current.id, screen: LT.app.screen }));
     add('Zeitlimit: „Nochmal“ nach Ende der Zeit führt zum Limit-Bildschirm (keine neue Runde)', lim.limit && !lim.game && lim.screen === 'limit', JSON.stringify(lim));
-    await page.context().close();
   });
 
   /* ======================= Layout in sieben Größen ======================= */
@@ -458,43 +445,30 @@ module.exports = (part) => async function zeppelin(env) {
   `;
   const SCEN = [['strahl', 'pos', 6], ['strahl', 'pos', 8], ['strahl', 'rk', 8], ['strahl', 'rk', 5], ['strahl', 'rc', 5], ['wort', 'z', 8], ['wort', 'w', 8], ['ordnen', 's', 8], ['ordnen', 'c', 8], ['folge', 'n2', 8], ['folge', 'f2', 8],
     ['tafel', 'lese', 3], ['tafel', 'chips', 8], ['tafel', 'buend', 8], ['tafel', 'anz', 8]];
-  for (let vi = 0; vi < VIEWS.length; vi++) {
-    const [vname, vp] = VIEWS[vi];
-    if (!only('layout' + vi)) continue;
-    await guard('Layout ' + vname, async () => {
-      const page = await open(env, { picked: true, local: { profile: k4kid() }, viewport: vp, query: '&unlock=real' });
-      const bad = [];
-      const run = async (label, body) => { try { (await page.evaluate(`(async () => { ${LIB}\n${body}\n return bad; })()`)).forEach((m) => bad.push(label + ': ' + m)); } catch (e) { bad.push(label + ' abgebrochen: ' + String(e.message || e).split('\n')[0]); } };
-      // Auswahl
-      await page.evaluate(() => { LT.ui.gateReset(); LT.app.screen = null; LT.test.start('zahlen-zeppelin'); });
-      await page.waitForSelector('.k4-skill');
-      await run('Auswahl', `await wait(300); part('.k4-skill, .k4-mix', 'Auswahl'); noHScroll('Auswahl'); infinite($('.k4-pick'), 'Auswahl'); stage().scrollTop = 0; await wait(50); chk(R($('.k4-pick-title')).top >= R(stage()).top - 1, 'Titel oben abgeschnitten');`);
-      for (const [skill, kind, lv] of SCEN) {
-        const label = `${skill}/${kind}`;
-        try {
-          await page.evaluate(`(${FORCE})(${JSON.stringify({ skill, kind, lv, pool: 60 })})`);
-          await page.evaluate(() => { LT.ui.gateReset(); LT.app.screen = null; LT.test.start('zahlen-zeppelin'); });
-          await page.waitForSelector('.k4-skill');
-          await page.evaluate((id) => document.querySelector('.k4-skill[data-skill="' + id + '"]').click(), skill);
-          await page.waitForSelector('.zp-q');
-          await page.waitForTimeout(250);
-          await run(label, `await check('${label}');`);
-          if (['strahl/pos', 'wort/z', 'ordnen/s', 'tafel/chips', 'folge/n2', 'ordnen/c', 'strahl/rk'].includes(label) || kind === 'w') {
-            await ANSWER(page, false, 0);
-            await page.waitForSelector('.k4-fb.is-tip', { timeout: 5000 });
-            await run(label + ' nach Tipp', `await wait(900); await check('${label} Tipp'); const fb = $('.k4-fb'); stage().scrollTop = 0; chk(R(fb).left >= -1 && R(fb).right <= W + 1, 'Tipptext seitlich'); fb.scrollIntoView({block:'nearest'}); chk(R(fb).bottom <= H + 1 && R(fb).top >= -1 || R(fb).height > H - 60, 'Tipp nicht erreichbar ' + box(fb));`);
-            await page.waitForTimeout(250);
-            await ANSWER(page, false, 1);
-            await page.waitForSelector('.k4-fb.is-miss', { timeout: 5000 });
-            await run(label + ' nach Lösung', `await wait(900); await check('${label} Lösung'); reachable($('.k4-next'), 'Weiter'); const fb = $('.k4-fb'); chk(R(fb).left >= -1 && R(fb).right <= W + 1, 'Lösungstext seitlich');`);
-          }
-        } catch (e) { bad.push(label + ' abgebrochen: ' + String(e.message || e).split('\n')[0]); }
-      }
-      add(`Layout ${vname}: Zahlen-Zeppelin (Auswahl; Zahlenstrahl setzen/ablesen, Zahlwörter, Ordnen, Vergleichen, Folgen, Tafel; nach Tipp und nach Lösung): alles im Bild oder per Scrollen erreichbar, Frage oben nicht abgeschnitten, Ziele ≥ 44 px, Teilstriche ≥ 24 px (Ablesen mit Zahlenblock ≥ 12 px), kein seitliches Scrollen, nichts unter Flo, keine endlosen Animationen`,
-        bad.length === 0, bad.slice(0, 6).join(' | '));
-      await page.context().close();
-    });
-  }
+  if (only('layout')) await guard('Layout', async () => {
+    const page = await seite.hol(VIEWS[0][1]);
+    const L = await layout({ page, views: VIEWS, LIB, game: 'zahlen-zeppelin', frage: '.zp-q' });
+    for (const [skill, kind, lv] of SCEN) {
+      const label = `${skill}/${kind}`;
+      try {
+        await page.evaluate(`(${FORCE})(${JSON.stringify({ skill, kind, lv, pool: 420 })})`);
+        await L.aufgabe(skill);
+        await L.run(label, `await check('${label}');`);
+        if (['strahl/pos', 'wort/z', 'ordnen/s', 'tafel/chips', 'folge/n2', 'ordnen/c', 'strahl/rk'].includes(label) || kind === 'w') {
+          await ANSWER(page, false, 0);
+          await page.waitForSelector('.k4-fb.is-tip', { timeout: 5000 });
+          await page.waitForTimeout(900);
+          await L.run(label + ' nach Tipp', `await check('${label} Tipp'); const fb = $('.k4-fb'); stage().scrollTop = 0; chk(R(fb).left >= -1 && R(fb).right <= W + 1, 'Tipptext seitlich'); fb.scrollIntoView({block:'nearest'}); chk(R(fb).bottom <= H + 1 && R(fb).top >= -1 || R(fb).height > H - 60, 'Tipp nicht erreichbar ' + box(fb));`);
+          await ANSWER(page, false, 1);
+          await page.waitForSelector('.k4-fb.is-miss', { timeout: 5000 });
+          await page.waitForTimeout(900);
+          await L.run(label + ' nach Lösung', `await check('${label} Lösung'); reachable($('.k4-next'), 'Weiter'); const fb = $('.k4-fb'); chk(R(fb).left >= -1 && R(fb).right <= W + 1, 'Lösungstext seitlich');`);
+        }
+      } catch (e) { L.G.bad.push(label + ' abgebrochen: ' + String(e.message || e).split('\n')[0]); }
+    }
+    L.G.ergebnis((vname, bad) => add(`Layout ${vname}: Zahlen-Zeppelin (Auswahl; Zahlenstrahl setzen/ablesen, Zahlwörter, Ordnen, Vergleichen, Folgen, Tafel; nach Tipp und nach Lösung): alles im Bild oder per Scrollen erreichbar, Frage oben nicht abgeschnitten, Ziele ≥ 44 px, Teilstriche ≥ 24 px (Ablesen mit Zahlenblock ≥ 12 px), kein seitliches Scrollen, nichts unter Flo, keine endlosen Animationen`,
+      bad.length === 0, bad.slice(0, 6).join(' | ')));
+  });
 
   return out;
 };

@@ -7,6 +7,7 @@
    (weiter spielbar), Pause bei verstecktem Tab. Ein echtes iPhone/iPad-Safari ist damit NICHT geprüft (nur SwiftShader in Chromium).
    ========================================================================== */
 const { res, kid } = require('./profiles-lib');
+const drei = require('../lib/drei');
 
 const SETTINGS_K4 = { stage: 'klasse4', speechMode: 'tap', showText: true, dailyLimit: 45, breakMinutes: 30, demoFirst: false, wordIntro: false, previewTap: false };
 
@@ -22,7 +23,7 @@ module.exports = async function code3d(env) {
   await page.addInitScript((p) => { try { if (sessionStorage.getItem('__seeded')) return; sessionStorage.setItem('__seeded', '1'); sessionStorage.setItem('lt-picked', '1'); localStorage.setItem('lernwelt-test.profile', JSON.stringify(p)); } catch (e) { /* egal */ } }, kid(5, { name: 'Lea', settings: SETTINGS_K4 }));
   await page.goto(env.url('/index.html?test&3d=1&unlock=real'), Object.assign({ waitUntil: 'domcontentloaded' }, SLOW));
   await page.waitForFunction(() => window.LT && LT.app && LT.w3d && document.querySelector('#app').children.length, null, SLOW);
-  const started = await page.evaluate(() => LT.w3d.start());
+  const started = await drei.start(page); // die Welt dahinter grob; das Zeichenfeld des Code-Labors hat seine eigene Leinwand in voller Auflösung
   add('3D startet (W.start() true, three geladen)', started === true, String(started));
   if (!started) { await ctx.close(); return out; }
   await page.evaluate(() => { const cd = LT.k4.code.codeOf(LT.progress.profile.k4 || (LT.progress.profile.k4 = { v: 1, skills: {} }), true); cd.hi = 35; LT.k4codeUI = () => LT.k4.codeUI.cur; });
@@ -163,7 +164,7 @@ module.exports = async function code3d(env) {
   await p2.addInitScript((p) => { try { if (sessionStorage.getItem('__seeded')) return; sessionStorage.setItem('__seeded', '1'); sessionStorage.setItem('lt-picked', '1'); localStorage.setItem('lernwelt-test.profile', JSON.stringify(p)); } catch (e) { /* egal */ } }, kid(5, { name: 'Lea', settings: SETTINGS_K4 }));
   await p2.goto(env.url('/index.html?test&3d=1&unlock=real'), Object.assign({ waitUntil: 'domcontentloaded' }, SLOW));
   await p2.waitForFunction(() => window.LT && LT.app && LT.w3d && document.querySelector('#app').children.length, null, SLOW);
-  await p2.evaluate(() => LT.w3d.start());
+  await drei.start(p2);
   await p2.evaluate(() => { LT.k4codeUI = () => LT.k4.codeUI.cur; LT.app.screen = null; LT.app.startGame('code-labor', { from: 'area' }); });
   await p2.waitForSelector('.cl-map', SLOW);
   await p2.click('.cl-tile[data-id="1-1"]');

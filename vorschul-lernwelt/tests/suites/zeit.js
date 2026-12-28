@@ -18,6 +18,7 @@ const altstaende = require('../lib/deutsch4-altstaende');
 const lintVerben = require('../lint-verben');
 const lintZeit = require('../lint-zeit');
 const checker = require('../lib/zeit-pruefung');
+const { seiten, lauer, runde, layout } = require('../lib/k4-hilfe');
 
 const ROOT = path.resolve(__dirname, '..', '..');
 /** „Weiter“ antippen. Im Testlauf (Zeitraffer, Last) kann die Aufgabe schon von selbst weitergegangen sein; dann ist nichts mehr zu tippen. */
@@ -26,6 +27,7 @@ const SETTINGS_K4 = { stage: 'klasse4', speechMode: 'tap', showText: true, daily
 const k4kid = (extra = {}) => kid(5, Object.assign({ name: 'Lea', settings: SETTINGS_K4 }, extra));
 const VIEWS = [['375×667', { width: 375, height: 667 }], ['390×844', { width: 390, height: 844 }], ['844×390', { width: 844, height: 390 }], ['844×340', { width: 844, height: 340 }],
   ['667×320', { width: 667, height: 320 }], ['768×1024', { width: 768, height: 1024 }], ['1024×768', { width: 1024, height: 768 }]];
+const QUER = { width: 1180, height: 820 }; // Standardgröße von smoke.js
 const IDS = ['zeit', 'bild', 'stamm', 'hilf', 'trenn', 'reise'];
 
 /** Läuft im Browser: erzwingt Aufgaben einer Fertigkeit, Art, Oberfläche (und Stufe); wählt unter mehreren die mit dem meisten Text (ungünstigster Fall fürs Layout). */
@@ -42,6 +44,7 @@ function FORCE(f) {
       if (f.tense && t.tense !== f.tense) continue;
       const sc = JSON.stringify([t.q, t.opts, t.seg, t.src, t.tip, t.rule]).length;
       if (sc > score) { best = t; score = sc; }
+      if (f.erste) break; // beim Durchspielen genügt die erste passende Aufgabe, die Suche nach der längsten ist nur fürs Layout wichtig
     }
     window.__ft = best || g(f.skill, f.lv);
     return window.__ft;
@@ -49,10 +52,11 @@ function FORCE(f) {
 }
 
 /** Teile (damit die Läufe parallel laufen): 'logik' (Quelltext, Anmeldung, Daten, Eigenschaftstests), 'spielen' (Durchspielen, Satzklammer, Wiederholung, Runde, Zeitlimit),
-    'layout0' … 'layout6' (je eine Größe). */
+    'layout' (jede Station einmal spielen, alle sieben Größen messen). */
 module.exports = (part) => async function zeit(env) {
   const out = [];
   const only = (name) => part === name;
+  const seite = seiten((viewport) => open(env, { picked: true, local: { profile: k4kid() }, query: '&unlock=real', viewport })); // eine Seite für alle Abschnitte des Jobs
   const add = (name, ok, reason) => out.push(res('Zeitreise: ' + name, ok, reason));
   const guard = async (n, fn) => { try { await fn(); } catch (e) { add('Abschnitt ' + n + ' abgebrochen', false, String((e && e.message) || e).split('\n').slice(0, 3).join(' ')); } };
 
@@ -89,7 +93,7 @@ module.exports = (part) => async function zeit(env) {
       r.bad.length === 0 && r.info.verbs >= 120 && r.info.verbs <= 160 && r.info.onlineChecked >= 60, r.bad.slice(0, 4).join(' | '));
   });
   if (only('logik')) await guard('Logik', async () => {
-    const page = await open(env, { picked: true, local: { profile: k4kid() }, query: '&unlock=real' });
+    const page = await seite.hol(QUER);
     const R = await page.evaluate(() => {
       const g = LT.games.zeitreise, K = LT.k4, Z = K.zeit, o = {};
       o.def = g ? { area: g.area, grade: g.grade, stages: g.stages, adaptive: g.adaptive, kind: g.kind || 'lern', levels: g.levels, rounds: g.rounds, noDemo: g.noDemo, skillKeys: g.skillKeys,
@@ -152,7 +156,6 @@ module.exports = (part) => async function zeit(env) {
     const probes = [['Morgen gehe ich nach Hause.', 'gehen', 'pres'], ['Gestern hat Tom nach Hause gelaufen.', 'laufen', 'perf'], ['Tom ist im Garten gelaufen.', 'laufen', 'perf'], ['Du isst Brot.', 'essen', 'praet']];
     const probeOk = probes.every(([s, v, t]) => !checker.valid(s, v, t)) && checker.valid('Wir sahen einen Film.', 'sehen', 'praet') && checker.valid('Du isst Brot.', 'essen', 'pres');
     add(`Der unabhängige Löser erkennt Fehler (${caught} von ${tried} vertauschten Antworten; „Morgen gehe ich“ ist kein Präsens, „laufen“ ohne Richtung hat kein eindeutiges Hilfsverb)`, tried > 500 && caught === tried && probeOk, `${caught}/${tried} ${probeOk}`);
-    await page.context().close();
   });
 
   /* ======================= Spielen durch Antippen ======================= */
@@ -170,12 +173,11 @@ module.exports = (part) => async function zeit(env) {
     await page.evaluate(() => { window.__snd.length = 0; }); // der Klang der Auswahl gehört nicht zur Aufgabe
   };
   if (only('spielen')) await guard('Reise-Beschriftung', async () => {
-    const page = await open(env, { picked: true, local: { profile: k4kid() }, query: '&unlock=real', viewport: { width: 768, height: 1024 } });
+    const page = await seite.hol({ width: 768, height: 1024 });
     await START(page, { skill: 'reise', kind: 'reise', lv: 6, ui: 'slots' });
     const lab = await page.evaluate(() => ({ l: document.querySelector('.zt-src-l').textContent, s: document.querySelector('.zt-src-s').textContent, tn: LT.k4.zeit.TN[window.__ft.srcTense] }));
     add('Sätze umformen: der Ausgangssatz trägt die richtige Zeit („Der Satz steht in der vollendeten Gegenwart (Perfekt):“), nicht „Jetzt (Perfekt)“; beide Begriffe stehen da',
       /^Der Satz steht in der /.test(lab.l) && lab.l.includes(lab.tn.name) && lab.l.includes(lab.tn.term) && !/^Jetzt/.test(lab.l) && lab.s.length > 10, JSON.stringify(lab));
-    await page.context().close();
   });
 
   /** Richtige oder falsche Antwort durch Antippen der Oberfläche geben (Satzklammer: Bausteine setzen und „Prüfen“). */
@@ -203,16 +205,16 @@ module.exports = (part) => async function zeit(env) {
   if (only('spielen')) await guard('Spielen', async () => {
     const bad = [];
     for (const [skill, kind, lv, ui] of KINDS) {
-      const page = await open(env, { picked: true, local: { profile: k4kid() }, query: '&unlock=real', viewport: { width: 1024, height: 768 } });
+      const page = await seite.hol({ width: 1024, height: 768 });
       const nm = `${skill}/${kind}${lv}${ui ? '/' + ui : ''}`;
       try {
         // Fall 1: gleich richtig
-        await START(page, { skill, kind, lv, ui });
+        await START(page, { skill, kind, lv, ui, erste: true });
         const t1 = await page.evaluate(() => ({ ui: window.__ft.ui, k: window.__ft.k }));
         if (t1.k !== kind || (ui && t1.ui !== ui)) bad.push(nm + ' erzwungene Art ' + JSON.stringify(t1));
+        const weiter = await lauer(page, '.k4-next', { lies: `() => document.querySelector('.k4-fb').textContent`, klick: true }); // „Weiter“ geht nach der Lesezeit auch von selbst: sofort lesen und antippen
         await ANSWER(page, true);
-        await page.waitForSelector('.k4-next', { timeout: 8000 });
-        const fb1 = await page.evaluate(() => document.querySelector('.k4-fb').textContent);
+        const fb1 = await weiter();
         if (!/Richtig/.test(fb1)) bad.push(nm + ' keine Bestätigung ' + fb1.slice(0, 50));
         await tapNext(page);
         await page.waitForFunction((s) => { const x = LT.progress.profile.k4.skills[s]; return x && x.n === 1; }, skill, { timeout: 8000 });
@@ -234,29 +236,30 @@ module.exports = (part) => async function zeit(env) {
         }
         await page.waitForTimeout(200);
         const second = await ANSWER(page, false);
+        let weg = false; // „Weiter“ schon angetippt
         if (second === 'keine falsche Antwort mehr') {
+          const w = await lauer(page, '.k4-next', { klick: true });
           await ANSWER(page, true);
-          await page.waitForSelector('.k4-next', { timeout: 8000 });
+          await w();
+          weg = true;
         } else {
           await page.waitForSelector('.k4-fb.is-miss', { timeout: 6000 });
           const miss = await page.evaluate(() => ({ fb: document.querySelector('.k4-fb').textContent, next: !!document.querySelector('.k4-next'),
             right: !!document.querySelector('.zt-opt.is-right, .zt-plaque.is-right, .zt-slot.is-right') }));
           if (!/Die Lösung/.test(miss.fb) || !miss.next || !miss.right) bad.push(nm + ' Lösung/Weiter fehlt: ' + JSON.stringify(miss).slice(0, 100));
         }
-        await page.waitForSelector('.k4-next', { timeout: 8000 });
-        await tapNext(page);
+        if (!weg) { await page.waitForSelector('.k4-next', { timeout: 8000 }); await tapNext(page); }
         await page.waitForFunction((s) => { const x = LT.progress.profile.k4.skills[s]; return x && x.n === 2; }, skill, { timeout: 8000 });
         const r2 = await page.evaluate((s) => { const x = LT.progress.profile.k4.skills[s]; return { n: x.n, ok: x.ok, rep: (x.rep || []).length, due: !!x.due, streak: x.streak }; }, skill);
         if (r2.n !== 2 || r2.ok !== 1 || r2.rep !== 1 || !r2.due || r2.streak !== -1) bad.push(nm + ' Fehler gemerkt: ' + JSON.stringify(r2));
       } catch (e) { bad.push(nm + ' abgebrochen: ' + String(e.message).split('\n')[0]); }
-      await page.context().close();
     }
     add('Durchspielen je Art (' + KINDS.length + ' Fälle: Zeittafeln, Form für die Lücke, Stammformen-Zeile, Grundform, Zeile wählen, Hilfsverb, Satzklammer mit Bausteinen): richtig zählt auf Anhieb; falsch → Tipp ohne „Weiter“ (verrät die Lösung nicht); nochmal falsch → Lösung + „Weiter“; Fehler ist gezählt und für morgen vorgemerkt',
       bad.length === 0, bad.slice(0, 4).join(' | '));
   });
 
   if (only('spielen')) await guard('Satzklammer', async () => {
-    const page = await open(env, { picked: true, local: { profile: k4kid() }, query: '&unlock=real', viewport: { width: 1024, height: 768 } });
+    const page = await seite.hol({ width: 1024, height: 768 });
     await START(page, { skill: 'hilf', kind: 'aux', lv: 5 }); // Auswahl aus drei Antworten
     await page.evaluate(() => { LT.ui.gateReset(); LT.app.screen = null; LT.test.start('zeitreise'); });
     await page.waitForSelector('.k4-skill');
@@ -290,18 +293,17 @@ module.exports = (part) => async function zeit(env) {
     await page.evaluate((p) => document.querySelector('.zt-piece[data-piece="' + p + '"]').dispatchEvent(new MouseEvent('click', { bubbles: true })), extra);
     const s4 = await S();
     if (s4.slots.join('|') !== s0.a.join('|')) bad.push('dritter Baustein verändert die Lücken ' + JSON.stringify(s4));
+    const fertig = await lauer(page, '.k4-next', { lies: `() => ({ fb: document.querySelector('.k4-fb').textContent, right: document.querySelectorAll('.zt-slot.is-right').length, go: document.querySelector('[data-act="done"]').hidden })` });
     await page.click('[data-act="done"]');
-    await page.waitForSelector('.k4-next', { timeout: 8000 });
-    const done = await page.evaluate(() => ({ fb: document.querySelector('.k4-fb').textContent, right: document.querySelectorAll('.zt-slot.is-right').length, go: document.querySelector('[data-act="done"]').hidden }));
+    const done = await fertig();
     if (!/Richtig/.test(done.fb) || done.right !== 2 || !done.go) bad.push('nach richtiger Antwort ' + JSON.stringify(done));
     add('Satzklammer: Bausteine füllen die Lücken der Reihe nach, gesetzte Bausteine sind gesperrt, Antippen einer Lücke gibt den Baustein zurück, „Prüfen“ erst bei zwei gefüllten Lücken, ein dritter Baustein ändert nichts, richtig → beide Lücken grün',
       bad.length === 0, bad.join(' | '));
-    await page.context().close();
   });
 
   if (only('spielen')) await guard('Wiederholung', async () => {
     // Fehlaufgabe von gestern: kommt zuerst wieder, mit Hinweis
-    const page = await open(env, { picked: true, local: { profile: k4kid() }, query: '&unlock=real', viewport: { width: 1024, height: 768 } });
+    const page = await seite.hol({ width: 1024, height: 768 });
     await page.evaluate(() => {
       const Z = LT.k4.zeit, t = Z.gen('hilf', 4);
       LT.progress.profile.k4.skills.hilf = { lv: 4, n: 4, ok: 2, streak: -1, t: 1, due: 1, rep: [{ k: t.k, p: t.p }], mx: 4 };
@@ -315,11 +317,10 @@ module.exports = (part) => async function zeit(env) {
       opts: [...document.querySelectorAll('.zt-opt')].map((b) => b.dataset.opt).sort().join('|'), wantOpts: window.__rt.opts.slice().sort().join('|'),
       line: document.querySelector('.zt-sentence').textContent.replace(/\s+/g, ' ').trim(), wantLine: window.__rt.seg.map((x) => (x.gap !== undefined ? '＿＿' : x.s)).join(' ') }));
     add('Wiederholung von gestern: die vorgemerkte Fehlaufgabe kommt zuerst wieder (mit Hinweis „Wiederholung von gestern“), mit demselben Satz und denselben Antworten', r.review && r.q === r.want && r.opts === r.wantOpts && r.line === r.wantLine, JSON.stringify(r));
-    await page.context().close();
   });
 
   if (only('spielen')) await guard('Runde', async () => {
-    const page = await open(env, { picked: true, local: { profile: k4kid() }, query: '&unlock=real', viewport: { width: 1024, height: 768 } });
+    const page = await seite.hol({ width: 1024, height: 768 });
     await page.evaluate(() => { LT.ui.gateReset(); LT.app.screen = null; LT.test.start('zeitreise'); });
     await page.waitForSelector('.k4-mix');
     const pick = await page.evaluate(() => ({ skills: document.querySelectorAll('.k4-skill').length, mix: !!document.querySelector('.k4-mix'),
@@ -330,22 +331,17 @@ module.exports = (part) => async function zeit(env) {
     await page.click('.k4-mix');
     await page.waitForSelector('.zt-q');
     const legs = new Set();
-    for (let i = 0; i < 90; i++) {
-      const s = await page.evaluate(() => ({ st: LT.test.state(), leg: (document.querySelector('.zt-trip-name') || {}).textContent || '' }));
-      if (s.st.ended) break;
+    for (const s of await runde(page, `() => ({ leg: (document.querySelector('.zt-trip-name') || {}).textContent || '' })`, { schritte: 90 })) {
       if (s.leg) legs.add(s.leg);
-      if (s.st.hasSolver) await page.evaluate(() => LT.test.solve());
-      await page.waitForTimeout(150);
     }
     const end = await page.evaluate(() => ({ ended: LT.test.state().ended, rec: LT.progress.game('zeitreise'), items: Object.keys((LT.progress.profile.items || {}).zeitreise || {}), skills: Object.keys(LT.progress.profile.k4.skills) }));
     const ids = ['zeit', 'bild', 'stamm', 'hilf', 'trenn', 'reise'];
     add('Runde „Gemischt“ mit dem Test-Löser: endet nach 8 Reisen, der Streifen zählt „Reise 1 bis 8 von 8“, Lerninhalte sind Fertigkeiten (kein Eintrag je Aufgabe), Fertigkeiten bekommen Stand',
       end.ended && end.rec.rounds === 1 && legs.size >= 7 && end.items.length >= 1 && end.items.every((k) => ids.includes(k)) && end.skills.filter((k) => !['mal', 'geteilt', 'rest', 'gesetze', 'runden', 'stellen', 'million', 'plusminus'].includes(k)).every((k) => ids.includes(k)), JSON.stringify([[...legs], end]));
-    await page.context().close();
   });
 
   if (only('spielen')) await guard('Zeitlimit', async () => {
-    const p2 = await open(env, { picked: true, query: '&unlock=real', local: { profile: k4kid({ daily: {} }) } });
+    const p2 = await seite.hol(QUER);
     await p2.evaluate(() => { LT.app.graceSeconds = 1; LT.app.screen = null; LT.app.startGame('zeitreise', { from: 'area' }); });
     await p2.waitForSelector('.k4-mix');
     await p2.click('.k4-mix');
@@ -354,22 +350,15 @@ module.exports = (part) => async function zeit(env) {
     await p2.waitForTimeout(3200);
     const t = await p2.evaluate(() => ({ q: !!document.querySelector('.zt-q'), limit: !!document.querySelector('.limit-screen'), screen: LT.app.screen }));
     add('Zeitlimit: das Aufgabenspiel wird mitten in der Runde nicht abgebrochen (das Tor greift am Rundenende, wie im Dojo)', t.q && !t.limit && t.screen === 'game', JSON.stringify(t));
-    await p2.context().close();
-    const page = await open(env, { picked: true, query: '&unlock=real', local: { profile: k4kid({ daily: {} }) } });
+    const page = await seite.hol(QUER);
     await page.evaluate(() => { LT.ui.gateReset(); LT.app.screen = null; LT.app.startGame('zeitreise', { from: 'area' }); });
     await page.waitForSelector('.k4-mix');
-    for (let i = 0; i < 90; i++) {
-      const st = await page.evaluate(() => LT.test.state());
-      if (st.ended) break;
-      if (st.hasSolver) await page.evaluate(() => LT.test.solve());
-      await page.waitForTimeout(120);
-    }
+    await runde(page, undefined, { schritte: 90, pause: 120 });
     await page.evaluate(() => { LT.progress.profile.daily[LT.util.today()] = 46 * 60; LT.progress.save(true); });
     await page.click('.round-again');
     await page.waitForSelector('.limit-screen', { timeout: 5000 }).catch(() => {});
     const lim = await page.evaluate(() => ({ limit: !!document.querySelector('.limit-screen'), game: LT.engine.current && LT.engine.current.id, screen: LT.app.screen }));
     add('Zeitlimit: „Nochmal“ nach Ende der Zeit führt zum Limit-Bildschirm (keine neue Runde)', lim.limit && !lim.game && lim.screen === 'limit', JSON.stringify(lim));
-    await page.context().close();
   });
 
   /* ======================= Layout in sieben Größen ======================= */
@@ -416,57 +405,45 @@ module.exports = (part) => async function zeit(env) {
   `;
   const SCEN = [['zeit', 'zeit', 8], ['zeit', 'zeit', 3], ['bild', 'pers', 2], ['bild', 'vokal', 8], ['bild', 'futinf', 8], ['stamm', 'reihe', 8], ['stamm', 'inf', 8], ['hilf', 'aux', 8],
     ['hilf', 'vaux', 8], ['trenn', 'wahl', 8], ['trenn', 'ptz', 8], ['trenn', 'klam', 8, 'slots'], ['reise', 'reise', 8, 'slots'], ['reise', 'reise', 8, 'pick'], ['reise', 'reise', 3, 'slots']];
-  for (let vi = 0; vi < VIEWS.length; vi++) {
-    const [vname, vp] = VIEWS[vi];
-    if (!only('layout' + vi)) continue;
-    await guard('Layout ' + vname, async () => {
-      const page = await open(env, { picked: true, local: { profile: k4kid() }, viewport: vp, query: '&unlock=real' });
-      const bad = [];
-      const run = async (label, body) => { try { (await page.evaluate(`(async () => { ${LIB}\n${body}\n return bad; })()`)).forEach((m) => bad.push(label + ': ' + m)); } catch (e) { bad.push(label + ' abgebrochen: ' + String(e.message || e).split('\n')[0]); } };
-      // Auswahl
-      await page.evaluate(() => { LT.ui.gateReset(); LT.app.screen = null; LT.test.start('zeitreise'); });
-      await page.waitForSelector('.k4-skill');
-      await run('Auswahl', `await wait(500); part('.k4-skill, .k4-mix', 'Auswahl'); noHScroll('Auswahl'); infinite($('.k4-pick'), 'Auswahl'); stage().scrollTop = 0; await wait(50); chk(R($('.k4-pick-title')).top >= R(stage()).top - 1, 'Titel oben abgeschnitten');`);
-      for (const [skill, kind, lv, ui] of SCEN) {
-        const label = `${skill}/${kind}${lv}${ui ? '/' + ui : ''}`;
-        try {
-          await page.evaluate(`(${FORCE})(${JSON.stringify({ skill, kind, lv, ui, pool: 60 })})`);
-          await page.evaluate(() => { LT.ui.gateReset(); LT.app.screen = null; LT.test.start('zeitreise'); });
-          await page.waitForSelector('.k4-skill');
-          await page.evaluate((id) => document.querySelector('.k4-skill[data-skill="' + id + '"]').click(), skill);
-          await page.waitForSelector('.zt-q');
-          await page.waitForTimeout(300);
-          await run(label, `await check('${label}');`);
-          if ((ui || '') === 'slots') {
-            // eine Lücke gefüllt, dann beide
-            await page.evaluate(() => { const t = window.__ft; document.querySelector('.zt-piece[data-piece="' + t.a[0].replace(/"/g, '\\"') + '"]').click(); });
-            await run(label + ' halb gefüllt', `await check('${label} halb'); chk($$('.zt-slot.is-filled').length === 1, 'eine Lücke gefüllt');`);
-            await page.evaluate(() => { const t = window.__ft; document.querySelector('.zt-piece[data-piece="' + t.a[1].replace(/"/g, '\\"') + '"]').click(); });
-            await run(label + ' gefüllt', `await check('${label} gefüllt'); chk(!$('[data-act="done"]').disabled, 'Prüfen nicht freigegeben'); reachable($('[data-act="done"]'), 'Prüfen');`);
-          }
-          // falsch → Tipp → Lösung
-          await ANSWER(page, false);
-          await page.waitForSelector('.k4-fb.is-tip', { timeout: 6000 });
-          await run(label + ' nach Tipp', `await wait(600); await check('${label} Tipp'); const fb = $('.k4-fb'); chk(R(fb).left >= -1 && R(fb).right <= W + 1, 'Tipptext seitlich'); reachable($('.zt-opt, .zt-plaque, .zt-piece'), 'Bedienung nach Tipp'); fb.scrollIntoView({block:'nearest'}); chk(R(fb).bottom <= H + 1 && R(fb).top >= -1 || R(fb).height > H - 60, 'Tipp nicht erreichbar ' + box(fb)); stage().scrollTop = 0;`);
-          await page.waitForTimeout(250);
-          const second = await ANSWER(page, false);
-          let auto = false;
-          if (second === 'keine falsche Antwort mehr') {
-            // richtig nach dem Tipp: „Weiter“ geht nach der Lesezeit von selbst weiter; im Testmodus laufen die Zeiten im Zeitraffer, hier in Echtzeit
-            auto = true;
-            await page.evaluate(() => { LT.config.speed = 1; });
-            await ANSWER(page, true);
-            await page.waitForSelector('.k4-next', { timeout: 8000 });
-          } else await page.waitForSelector('.k4-fb.is-miss', { timeout: 6000 });
-          await run(label + ' nach Lösung', `await wait(${auto ? 100 : 700}); await check('${label} Lösung'); reachable($('.k4-next'), 'Weiter'); const fb = $('.k4-fb'); chk(R(fb).left >= -1 && R(fb).right <= W + 1, 'Lösungstext seitlich');`);
-          if (auto) await page.evaluate(() => { LT.config.speed = 0.02; });
-        } catch (e) { bad.push(label + ' abgebrochen: ' + String(e.message || e).split('\n')[0]); }
-      }
-      add(`Layout ${vname}: Zeitreise der Verben (Auswahl; Zeittafeln, Form wählen, Stammformen, Grundform, Zeile wählen, Hilfsverben, trennbar/Partizip, Satzklammer halb und ganz gefüllt, Sätze umformen; nach Tipp und nach Lösung): alles im Bild oder per Scrollen erreichbar, Frage oben nicht abgeschnitten, Ziele ≥ 44 px, nichts unter Flo, kein seitliches Scrollen, keine endlosen Animationen`,
-        bad.length === 0, bad.slice(0, 6).join(' | '));
-      await page.context().close();
-    });
-  }
+  if (only('layout')) await guard('Layout', async () => {
+    const page = await seite.hol(VIEWS[0][1]);
+    const L = await layout({ page, views: VIEWS, LIB, game: 'zeitreise', frage: '.zt-q', auswahlWarten: 500 });
+    for (const [skill, kind, lv, ui] of SCEN) {
+      const label = `${skill}/${kind}${lv}${ui ? '/' + ui : ''}`;
+      try {
+        await page.evaluate(`(${FORCE})(${JSON.stringify({ skill, kind, lv, ui, pool: 420 })})`);
+        await L.aufgabe(skill);
+        await L.run(label, `await check('${label}');`);
+        if ((ui || '') === 'slots') {
+          // eine Lücke gefüllt, dann beide
+          await page.evaluate(() => { const t = window.__ft; document.querySelector('.zt-piece[data-piece="' + t.a[0].replace(/"/g, '\\"') + '"]').click(); });
+          await L.run(label + ' halb gefüllt', `await check('${label} halb'); chk($$('.zt-slot.is-filled').length === 1, 'eine Lücke gefüllt');`);
+          await page.evaluate(() => { const t = window.__ft; document.querySelector('.zt-piece[data-piece="' + t.a[1].replace(/"/g, '\\"') + '"]').click(); });
+          await L.run(label + ' gefüllt', `await check('${label} gefüllt'); chk(!$('[data-act="done"]').disabled, 'Prüfen nicht freigegeben'); reachable($('[data-act="done"]'), 'Prüfen');`);
+        }
+        // falsch → Tipp → Lösung
+        await ANSWER(page, false);
+        await page.waitForSelector('.k4-fb.is-tip', { timeout: 6000 });
+        await page.waitForTimeout(600);
+        await L.run(label + ' nach Tipp', `await check('${label} Tipp'); const fb = $('.k4-fb'); chk(R(fb).left >= -1 && R(fb).right <= W + 1, 'Tipptext seitlich'); reachable($('.zt-opt, .zt-plaque, .zt-piece'), 'Bedienung nach Tipp'); fb.scrollIntoView({block:'nearest'}); chk(R(fb).bottom <= H + 1 && R(fb).top >= -1 || R(fb).height > H - 60, 'Tipp nicht erreichbar ' + box(fb)); stage().scrollTop = 0;`);
+        await page.waitForTimeout(250);
+        const second = await ANSWER(page, false);
+        let auto = false;
+        if (second === 'keine falsche Antwort mehr') {
+          // richtig nach dem Tipp: „Weiter“ geht nach der Lesezeit von selbst weiter; im Testmodus laufen die Zeiten im Zeitraffer, hier gestreckt, damit alle Größen gemessen sind, bevor es weitergeht
+          auto = true;
+          await page.evaluate(() => { LT.config.speed = 10; });
+          await ANSWER(page, true);
+          await page.waitForSelector('.k4-next', { timeout: 30000 });
+        } else await page.waitForSelector('.k4-fb.is-miss', { timeout: 6000 });
+        await page.waitForTimeout(auto ? 100 : 700);
+        await L.run(label + ' nach Lösung', `await check('${label} Lösung'); reachable($('.k4-next'), 'Weiter'); const fb = $('.k4-fb'); chk(R(fb).left >= -1 && R(fb).right <= W + 1, 'Lösungstext seitlich');`);
+        if (auto) await page.evaluate(() => { LT.config.speed = 0.02; });
+      } catch (e) { L.G.bad.push(label + ' abgebrochen: ' + String(e.message || e).split('\n')[0]); }
+    }
+    L.G.ergebnis((vname, bad) => add(`Layout ${vname}: Zeitreise der Verben (Auswahl; Zeittafeln, Form wählen, Stammformen, Grundform, Zeile wählen, Hilfsverben, trennbar/Partizip, Satzklammer halb und ganz gefüllt, Sätze umformen; nach Tipp und nach Lösung): alles im Bild oder per Scrollen erreichbar, Frage oben nicht abgeschnitten, Ziele ≥ 44 px, nichts unter Flo, kein seitliches Scrollen, keine endlosen Animationen`,
+      bad.length === 0, bad.slice(0, 6).join(' | ')));
+  });
 
   return out;
 };

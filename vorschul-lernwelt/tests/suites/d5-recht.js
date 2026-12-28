@@ -1,6 +1,6 @@
 /* ==========================================================================
    Station „Rechtschreib-Detektiv 5“ (D5.3): js/games/gym/d5-recht-daten.js, -texte.js, -tasks.js, d5-recht.js, css/gym-d5-recht.css.
-   Teile (Jobs der Suite „gym“): logik, spielen, layout0 … layout6.
+   Teile (Jobs der Suite „gym“): logik, spielen, layout.
 
    - logik: Quelltext (kein :hover, keine endlose Animation, Autokorrektur aus), Eigenschaftsprüfung in Node (tests/lib/d5-recht-props.js, auch
      node tests/lint-d5-recht.js) und LT.gym.lint im Browser
@@ -12,6 +12,7 @@
    ========================================================================== */
 const fs = require('fs');
 const path = require('path');
+const S = require('../lib/gym-spiel');
 const { res, kid, open } = require('./profiles-lib');
 
 const ROOT = path.resolve(__dirname, '..', '..');
@@ -21,8 +22,6 @@ const SKILLS = NAMES.map((n) => `${ID}-${n}`);
 const JS = ['daten', 'texte', 'tasks'].map((n) => `js/games/gym/d5-recht-${n}.js`).concat('js/games/gym/d5-recht.js');
 const CSS = 'css/gym-d5-recht.css';
 const SETTINGS = { stage: 'klasse4', jahrgang: 5, speechMode: 'tap', showText: true, dailyLimit: 45, breakMinutes: 30, demoFirst: false, wordIntro: false, previewTap: false };
-const VIEWS = [['375×667', { width: 375, height: 667 }], ['390×844', { width: 390, height: 844 }], ['844×390', { width: 844, height: 390 }], ['844×340', { width: 844, height: 340 }],
-  ['667×320', { width: 667, height: 320 }], ['768×1024', { width: 768, height: 1024 }], ['1024×768', { width: 1024, height: 768 }]];
 
 async function openStation(env, viewport) {
   const page = await open(env, { picked: true, viewport, local: { profile: kid(5, { name: 'Lea', settings: SETTINGS }) } });
@@ -30,7 +29,7 @@ async function openStation(env, viewport) {
     await page.evaluate(() => { if (!LT.areaDefs.deutsch5) LT.areaDefs.deutsch5 = Object.assign({}, LT.areaDefs.mathe5, { id: 'deutsch5', title: 'Deutsch 5', games: [] }); });
     for (const f of JS) await page.addScriptTag({ path: path.join(ROOT, f) });
   }
-  if (!(await page.$(`link[href="${CSS}"]`))) await page.addStyleTag({ path: path.join(ROOT, CSS) });
+  if (!(await page.$(`link[href="${CSS}"], style[data-href="${CSS}"]`))) await page.addStyleTag({ path: path.join(ROOT, CSS) });
   // Stufe festlegen (window.__lv) und bei Bedarf eine bestimmte Aufgabenart (window.__k): sonst zählt der gespeicherte Stand.
   // window.__ton: Gerätestimme vorhanden (true) oder nicht (false); gesprochene Texte landen in window.__say.
   await page.evaluate((id) => {
@@ -46,7 +45,7 @@ async function openStation(env, viewport) {
     const say = LT.speech.say;
     LT.speech.say = function (text, o) { window.__say.push([text, Object.assign({}, o)]); return say.apply(this, arguments); };
   }, ID);
-  return page;
+  return S.einbauen(page, { konstanten: { ID }, funktionen: { q, start, play, task, tippeFuge, clicks } });
 }
 async function start(page, skill, lv, k) {
   await page.evaluate(([l, kind, id]) => { window.__lv = l; window.__k = kind; LT.gym.now = null; LT.ui.gateReset(); LT.app.screen = null; LT.test.start(id); }, [lv || 0, k || null, ID]);
@@ -113,15 +112,11 @@ async function tippeFuge(page, p) {
   const xy = await page.evaluate((i) => { const r = document.querySelectorAll('.d5-recht-buchstabe')[i].getBoundingClientRect(); return [r.left + 1, r.top + r.height / 2]; }, p);
   await page.mouse.click(xy[0], xy[1]);
 }
-async function answer(page, t, given) {
-  try { await clicks(page, t, given); } catch (e) {
-    throw new Error(`Eingabe ${t.type} „${t.q}“ → ${JSON.stringify(given)}: ${String(e.message || e).split('\n')[0]}`);
-  }
-}
+const answer = S.antworten(clicks); // je Aufgabentyp zuerst echte Klicks, danach im Browser
 const nextTask = (page) => page.waitForFunction(() => document.querySelector('[data-test="round-end"]') || (LT.gym.now && LT.gym.now.task !== window.__prev && document.querySelector('.gy-wrap')), null, { timeout: 15000 });
 const mark = (page) => page.evaluate(() => { window.__prev = LT.gym.now && LT.gym.now.task; });
 const feedback = (page) => page.$eval('.gy-fb', (n) => n.textContent);
-const istOk = async (page) => { try { await page.waitForSelector('.gy-fb.is-ok', { timeout: 4000 }); return ''; } catch (e) { return (await feedback(page)) || 'keine Rückmeldung'; } };
+const istOk = async (page) => ((await S.rueckmeldung(page, 'ok', 4000)) ? '' : (await feedback(page)) || 'keine Rückmeldung');
 /** Beim zweiten Versuch: noch wählbare falsche Antwort (Auswahl) oder dieselbe falsche */
 const nochmalFalsch = async (page, t) => (t.type === 'd5-recht-wahl' ? page.$$eval('.gy-opt:not([disabled])', (l, a) => l.map((n) => n.dataset.v).find((v) => v !== a), t.solution) : t.wrong);
 
@@ -133,7 +128,7 @@ async function wrongTwice(page, t, label) {
   if (await page.$('.gy-fb.is-tip')) {
     const tip = await feedback(page);
     if (!/^Noch nicht\. .{5,}Tipp: .{8,}/.test(tip)) bad.push(label + ' Tipp: ' + tip);
-    await page.waitForTimeout(700);
+    await S.zweiterVersuch(page);
     await answer(page, t, await nochmalFalsch(page, t));
     await page.waitForSelector('.gy-fb.is-miss');
   }
@@ -145,7 +140,10 @@ async function wrongTwice(page, t, label) {
 module.exports = (part) => async function d5recht(env) {
   const out = [];
   const add = (name, ok, reason) => out.push(res('Rechtschreib-Detektiv 5: ' + name, ok, reason));
-  const guard = async (n, fn) => { try { await fn(); } catch (e) { add('Abschnitt ' + n + ' abgebrochen', false, String((e && e.message) || e).split('\n').slice(0, 4).join(' ')); } };
+  const guard = async (n, fn) => { try { await fn(); } catch (e) { add('Abschnitt ' + n + ' abgebrochen', false, String((e && e.message) || e).split('\n').slice(0, 4).join(' ')); await seite.weg(); } };
+  const seite = S.eineSeite(() => openStation(env, { width: 390, height: 844 })); // eine Seite für die Abschnitte von „spielen“
+  const start = (page, ...a) => S.ruf(page, 'start', ...a), play = (page, ...a) => S.ruf(page, 'play', ...a); // im Browser; echte Klicks prüft gym.js
+  answer.neu();
   const HOCH = { width: 390, height: 844 };
 
   /* ======================= Logik ======================= */
@@ -177,7 +175,7 @@ module.exports = (part) => async function d5recht(env) {
 
   /* ======================= Spielen ======================= */
   if (part === 'spielen') await guard('Text', async () => {
-    const page = await openStation(env, HOCH);
+    const page = await seite.holen();
     await play(page, ID + '-detektiv', 7);
     let t = await task(page);
     await page.waitForTimeout(500);
@@ -202,7 +200,7 @@ module.exports = (part) => async function d5recht(env) {
     await page.waitForSelector('.gy-fb.is-tip');
     const fb = await feedback(page);
     const stand = await page.evaluate(([a, b]) => [a, b].map((x) => document.querySelector(`.d5-recht-wort[data-i="${x}"]`).textContent), [i, heil]);
-    await page.waitForTimeout(700);
+    await S.zweiterVersuch(page);
     await answer(page, t, t.solution);
     const ok = await istOk(page);
     add('Text: verschlimmbessertes Wort wird erklärt und zurückgesetzt, richtige Verbesserungen bleiben, danach gelöst', fb.includes(`„${t.tokens[heil].w}“ war schon richtig`) && stand[0] === richtig && stand[1] === t.tokens[heil].w && !ok, JSON.stringify([fb, stand, ok]));
@@ -221,11 +219,10 @@ module.exports = (part) => async function d5recht(env) {
     const a0 = await wort(); await page.click('.d5-recht-wort[data-i="1"]'); const a1 = await wort(); await page.click('.d5-recht-wort[data-i="1"]'); const a2 = await wort();
     await answer(page, t, t.solution);
     add('Groß und klein: Antippen schaltet den Anfangsbuchstaben um und zurück', a0 === a2 && a0 !== a1 && a0.toLowerCase() === a1.toLowerCase() && !(await istOk(page)), JSON.stringify([a0, a1, a2]));
-    await page.context().close();
   });
 
   if (part === 'spielen') await guard('Strategie und Trennung', async () => {
-    const page = await openStation(env, HOCH);
+    const page = await seite.holen();
     await play(page, ID + '-detektiv', 5);
     let t = await task(page);
     await page.waitForTimeout(500);
@@ -234,7 +231,7 @@ module.exports = (part) => async function d5recht(env) {
     await answer(page, t, Object.assign({}, t.solution, { strategie: andere }));
     await page.waitForSelector('.gy-fb.is-tip');
     const fb = await feedback(page);
-    await page.waitForTimeout(700);
+    await S.zweiterVersuch(page);
     await answer(page, t, t.solution);
     add('Strategie: erst Strategie, dann Beweiswort, dann schreiben; falsche Strategie wird erklärt; danach gelöst', zu[0] && zu[1] && /hilft bei/.test(fb) && !(await istOk(page)), JSON.stringify([zu, fb]));
 
@@ -263,7 +260,6 @@ module.exports = (part) => async function d5recht(env) {
     await page.waitForTimeout(500);
     await answer(page, t, t.solution);
     add('Zeilenende: ein Strich, möglichst viel in der Zeile', !(await istOk(page)), JSON.stringify([t.w, t.platz, t.solution]));
-    await page.context().close();
   });
 
   // Bildschirmtastatur (nachgestellt: sie verkleinert nur visualViewport): das Feld muss darüber zu sehen sein, danach ist der Platz wieder weg
@@ -304,7 +300,7 @@ module.exports = (part) => async function d5recht(env) {
   });
 
   if (part === 'spielen') await guard('Diktat', async () => {
-    const page = await openStation(env, HOCH);
+    const page = await seite.holen();
     // ohne Stimme: ansehen, verdecken, schreiben
     await play(page, ID + '-diktat', 5);
     let t = await task(page);
@@ -320,7 +316,7 @@ module.exports = (part) => async function d5recht(env) {
     await answer(page, t, [worte.join(' ')]);
     await page.waitForSelector('.gy-fb.is-tip');
     const marke = await page.$$eval('.d5-recht-eigene .d5-recht-marke', (l) => l.map((n) => n.textContent));
-    await page.waitForTimeout(700);
+    await S.zweiterVersuch(page);
     await answer(page, t, [t.saetze[0].replace(/[.,?]/g, '')]); // Satzzeichen zählen nicht
     add('Diktat: falsches Wort wird im eigenen Satz markiert; ohne Satzzeichen gilt als richtig', JSON.stringify(marke) === JSON.stringify([worte[1].replace(/[.,]/g, '')]) && !(await istOk(page)), JSON.stringify([marke, worte[1]]));
 
@@ -346,11 +342,10 @@ module.exports = (part) => async function d5recht(env) {
     const w = await wrongTwice(page, t, 'Diktat');
     const sol = await page.$$eval('.gy-wrap [data-feld]', (l) => l.map((n) => n.value));
     add('Diktat mit Lücken falsch: Tipp, dann Lösung in den Lücken', !w.length && JSON.stringify(sol) === JSON.stringify(t.solution), JSON.stringify([w, sol]));
-    await page.context().close();
   });
 
   if (part === 'spielen') await guard('Runden', async () => {
-    const page = await openStation(env, HOCH);
+    const page = await seite.holen();
     const types = new Set(), bad = [];
     for (const name of NAMES) {
       await play(page, `${ID}-${name}`, 1);
@@ -359,7 +354,6 @@ module.exports = (part) => async function d5recht(env) {
         types.add(t.type);
         await mark(page);
         await page.evaluate((l) => { window.__lv = l; }, Math.min(8, i + 1));
-        await page.waitForTimeout(450);
         await answer(page, t, t.solution);
         try { await nextTask(page); } catch (e) { bad.push(`${name} „${t.q}“ → ${JSON.stringify(t.solution)}: ${await feedback(page)}`); break; }
       }
@@ -375,7 +369,7 @@ module.exports = (part) => async function d5recht(env) {
         skills.forEach((s, i) => { LT.k4.skills()[s] = { lv: 1 + ((round + i) % 8), n: 9, ok: 9, streak: 0, t: 0 }; });
         LT.ui.gateReset(); LT.app.screen = null; LT.test.start(id);
         const t0 = Date.now();
-        while (Date.now() - t0 < 30000 && !LT.test.state().ended) {
+        while (Date.now() - t0 < 30000 * (window.__tempo || 1) && !LT.test.state().ended) {
           const st = LT.test.state();
           const n = st.hasMark && document.querySelector('[data-test-correct]');
           if (n) n.click(); else if (st.hasSolver) LT.test.solve();
@@ -386,114 +380,42 @@ module.exports = (part) => async function d5recht(env) {
       return list;
     }, [ID, SKILLS]);
     add('Testmodus wie bei den anderen Spielen: sechs Runden laufen mit Markierung und Löser bis zum Ende', auto.every(Boolean), JSON.stringify(auto));
-    await page.context().close();
   });
 
   /* ======================= Layout in sieben Größen ======================= */
-  const LIB = `
-    const W = innerWidth, H = innerHeight, wait = (ms) => new Promise((r) => setTimeout(r, ms));
-    const R = (n) => n.getBoundingClientRect();
-    const bad = [];
-    const chk = (c, m) => { if (!c) bad.push(m); };
-    const $ = (sel) => document.querySelector(sel);
-    const $$ = (sel) => [...document.querySelectorAll(sel)];
-    const box = (n) => { const r = R(n); return [r.left, r.top, r.right, r.bottom].map(Math.round).join(','); };
-    const inV = (r) => r.left >= -1 && r.top >= -1 && r.right <= W + 1 && r.bottom <= H + 1;
-    const floHit = (n) => { const m = LT.ui.mascot && LT.ui.mascot(); if (!m || !n) return false; const mr = R(m), fr = { left: mr.left + mr.width * 0.08, right: mr.right - mr.width * 0.12, top: mr.top + mr.height * 0.04, bottom: mr.bottom }, r = R(n); return Math.min(r.right, fr.right) - Math.max(r.left, fr.left) > 2 && Math.min(r.bottom, fr.bottom, H) - Math.max(r.top, fr.top) > 2; };
-    const stage = () => $('.stage');
-    const reachable = (n, label) => {
-      const s = R(n);
-      chk(s.width >= 43.5 && s.height >= 43.5, label + ' zu klein ' + Math.round(s.width) + 'x' + Math.round(s.height));
-      const st = stage(); let okPos = false, last = '';
-      const sb = R(st);
-      for (const y of [0, st.scrollHeight, -1]) {
-        if (y < 0) { st.scrollTop = 0; const r0 = R(n); st.scrollTop = Math.max(0, Math.round(r0.top + r0.height / 2 - (sb.top + sb.height / 2))); } else st.scrollTop = y;
-        const r = R(n); if (inV(r) && r.top >= sb.top - 1 && r.bottom <= sb.bottom + 1 && !floHit(n)) { okPos = true; break; } last = (inV(r) ? 'unter Flo oder aus der Bühne ' : 'nicht im Bild ') + box(n);
-      }
-      st.scrollTop = 0;
-      chk(okPos, label + ' ' + last);
-    };
-    const check = async (label) => {
-      for (let i = 0; i < 40 && $('.k4-settling'); i++) await wait(50);
-      // Einblenden des Bildschirms abwarten (base.css screen-in, 12 px Versatz): sonst wird mitten in der Bewegung gemessen
-      await Promise.all(document.getAnimations().filter((a) => a.animationName === 'screen-in').map((a) => a.finished.catch(() => {})));
-      await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
-      stage().scrollTop = 0; await wait(40);
-      const sb = R(stage());
-      const top = $('.gy-q') || $('.gy-card-title') || $('.k4-pick-title');
-      chk(top && R(top).left >= -1 && R(top).right <= W + 1 && R(top).top >= sb.top - 1, label + ': Überschrift/Frage abgeschnitten ' + (top && box(top)) + ' Bühne ' + Math.round(sb.top));
-      if (stage().scrollHeight > stage().clientHeight + 1) chk(/auto|scroll/.test(getComputedStyle(stage()).overflowY), label + ' ragt über die Bühne, ohne zu scrollen');
-      chk(document.documentElement.scrollWidth <= W + 1 && document.body.scrollWidth <= W + 1 && stage().scrollWidth <= stage().clientWidth + 1, label + ' scrollt seitlich');
-      $$('.stage button, .stage input, .stage textarea, .stage .d5-recht-streifen').forEach((n) => { if (R(n).width > 0 && getComputedStyle(n).visibility !== 'hidden') reachable(n, label + ' ' + (n.getAttribute('class') || n.getAttribute('data-hit') || n.tagName)); });
-      $$('.gy-opt, .gy-row, .gy-key, .gy-chipbtn, .gy-field, .gy-card, .gy-fb, .k4-chip, .gy-q, .k4-skill, .gy-gap, .gy-cloze, .d5-recht-text, .d5-recht-wort, .d5-recht-panel, .d5-recht-satz, .d5-recht-streifen, .d5-recht-ergebnis, .d5-recht-chip, .d5-recht-lueckentext, .d5-recht-eigene, .d5-recht-schritt').forEach((n) => { if (R(n).width > 0) chk(n.scrollWidth <= n.clientWidth + 1, label + ' ' + n.className + ' Inhalt ragt heraus ' + n.scrollWidth + '>' + n.clientWidth); });
-      stage().scrollTop = 0;
-    };
-  `;
-  const vi = /^layout(\d)$/.test(part) ? Number(part.slice(6)) : -1;
-  if (vi >= 0) await guard('Layout ' + VIEWS[vi][0], async () => {
-    const [vname, vp] = VIEWS[vi];
-    const page = await openStation(env, vp);
-    const bad = [], bilder = env.shots;
-    const foto = async (n) => { if (bilder) { await page.evaluate(() => { document.querySelector('.stage').scrollTop = 0; }); await page.screenshot({ path: path.join(bilder, `d5-recht-${vi}-${n}.png`) }); } };
-    const run = async (label) => { (await page.evaluate(`(async () => { ${LIB}\n await check(${JSON.stringify(label)}); return bad; })()`)).forEach((m) => bad.push(m)); };
-    const fbSeen = async (label) => {
-      await page.waitForTimeout(100);
-      const fb = await page.evaluate(() => { const f = document.querySelector('.gy-fb').getBoundingClientRect(), s = document.querySelector('.stage').getBoundingClientRect(); return f.top >= s.top - 2 && (f.bottom <= s.bottom + 2 || f.top <= s.top + 24 || f.height > s.height - 24) ? '' : [f.top, f.bottom, s.top, s.bottom].map(Math.round).join(','); });
-      if (fb) bad.push(label + ': Rückmeldung nach dem Fehler nicht im Bild ' + fb);
-    };
-    await page.evaluate((id) => { window.__lv = 0; LT.ui.gateReset(); LT.app.screen = null; LT.test.start(id); }, ID);
-    await page.waitForSelector('.gy-pick');
-    await run('Auswahl');
-    await foto('auswahl');
-    const done = new Set();
-    for (const name of NAMES) {
-      for (let lv = 1; lv <= 8; lv++) {
-        const label = name + lv;
-        try {
-          await page.evaluate((v) => { window.__ton = v; }, lv % 2 === 0); // Diktat abwechselnd mit und ohne Stimme
-          await start(page, `${ID}-${name}`, lv);
-          await page.waitForSelector('.gy-card');
-          if (lv === 1) await run(label + ' Karte');
-          await page.click('.gy-card [data-act="start"]');
-          await page.waitForSelector('.gy-wrap');
-          await page.waitForTimeout(80);
-          const t = await task(page);
-          await run(`${label} ${t.type}`);
-          if (/^(gross|detektiv|silben|diktat)$/.test(name)) await foto(label);
-          if (t.type === 'd5-recht-text' && t.modus === 'schreiben') {
-            // Feld am ersten und am letzten Wort offen: im Bild, nichts verdeckt
-            for (const i of [0, t.tokens.length - 1]) {
-              await page.click(`.d5-recht-wort[data-i="${i}"]`);
-              const p = await page.evaluate(() => { const r = document.querySelector('.d5-recht-panel').getBoundingClientRect(), s = document.querySelector('.stage').getBoundingClientRect(); return r.top >= s.top - 2 && r.bottom <= s.bottom + 2 ? '' : [r.top, r.bottom, s.top, s.bottom].map(Math.round).join(); });
-              if (p && !(await page.evaluate(() => document.querySelector('.d5-recht-panel').getBoundingClientRect().height > document.querySelector('.stage').clientHeight - 60))) bad.push(`${label} Eingabefeld nicht im Bild ${p}`);
-              if (i) await run(`${label} Feld offen`);
-              if (i && lv === 8) await foto(label + '-feld');
-              await page.click(`.d5-recht-wort[data-i="${i}"]`);
-            }
+  if (part === 'layout') await guard('Layout', async () => {
+    const page = await openStation(env, S.VIEWS[0][1]);
+    const done = new Set(), stellen = [];
+    // Diktat abwechselnd mit und ohne Stimme
+    for (const name of NAMES) for (let lv = 1; lv <= 8; lv++) stellen.push({ label: name + lv, name, lv, start: [`${ID}-${name}`, lv], karte: lv === 1, setze: { __ton: lv % 2 === 0 } });
+    await S.layout(page, {
+      id: ID, stellen, art: (t) => t.type, nochmal: nochmalFalsch,
+      mass: {
+        css: CSS, malen: !!env.shots, nurSichtbar: true,
+        knoepfe: '.stage button, .stage input, .stage textarea, .stage .d5-recht-streifen',
+        ueberlauf: '.gy-opt, .gy-row, .gy-key, .gy-chipbtn, .gy-field, .gy-card, .gy-fb, .k4-chip, .gy-q, .k4-skill, .gy-gap, .gy-cloze, .d5-recht-text, .d5-recht-wort, .d5-recht-panel, .d5-recht-satz, .d5-recht-streifen, .d5-recht-ergebnis, .d5-recht-chip, .d5-recht-lueckentext, .d5-recht-eigene, .d5-recht-schritt',
+      },
+      zusatz: async (t, s, M) => {
+        const label = `${s.label} ${t.type}`;
+        // Feld am ersten und am letzten Wort offen: im Bild, nichts verdeckt. Es wird in jeder Größe neu geöffnet, denn die App stellt es unter die Zeile des Worts.
+        if (t.type === 'd5-recht-text' && t.modus === 'schreiben') await M.eigen(label, async (l, B) => {
+          const bad = [], buehne = document.querySelector('.stage'), n = document.querySelectorAll('.d5-recht-wort').length;
+          for (const i of [0, n - 1]) {
+            const wort = `.d5-recht-wort[data-i="${i}"]`;
+            await B.seite.click(wort);
+            const r = document.querySelector('.d5-recht-panel').getBoundingClientRect(), b = buehne.getBoundingClientRect();
+            if (!(r.top >= b.top - 2 && r.bottom <= b.bottom + 2) && !(r.height > buehne.clientHeight - 60)) bad.push(`${l} Eingabefeld nicht im Bild ${[r.top, r.bottom, b.top, b.bottom].map(Math.round).join()}`);
+            if (i) bad.push(...(await B.pruefe(l + ' Feld offen')));
+            await B.seite.click(wort);
           }
-          if (t.type === 'd5-recht-diktat' && (await page.$('[data-act="hide"]'))) { await page.click('[data-act="hide"]'); await run(`${label} verdeckt`); await foto(label + '-verdeckt'); }
-          // falsch bis zur Lösung: je Fertigkeit und Typ einmal, eigene Typen auch auf der höchsten Stufe
-          const key = `${name} ${t.type}`;
-          if (done.has(key) && !(lv === 8 && /^d5-recht/.test(t.type))) continue;
-          done.add(key);
-          await answer(page, t, t.wrong);
-          await page.waitForSelector('.gy-fb.is-tip, .gy-fb.is-miss');
-          await fbSeen(label);
-          await run(`${label} ${t.type} nach Fehler`);
-          if (await page.$('.gy-fb.is-tip')) {
-            await page.waitForTimeout(700);
-            await answer(page, t, await nochmalFalsch(page, t));
-            await page.waitForSelector('.gy-fb.is-miss');
-            await fbSeen(label + ' Lösung');
-            await run(`${label} ${t.type} Lösung`);
-            if (lv === 8 || t.type === 'd5-recht-schreib' || t.type === 'd5-recht-trenn') await foto(label + '-loesung');
-          }
-        } catch (e) { bad.push(label + ' abgebrochen: ' + String(e.message || e).split('\n').slice(0, 3).join(' ')); }
-      }
-    }
-    add(`Layout ${vname}: Auswahl, Karte, alle Fertigkeiten und Stufen (vor und nach dem Fehler, mit Lösung, Eingabefeld offen, Diktat verdeckt): alles erreichbar, Ziele ≥ 44 px, kein seitliches Scrollen, nichts unter Flo`,
-      !bad.length, bad.length + ' Funde: ' + Array.from(new Set(bad)).slice(0, 8).join(' | '));
-    if (bad.length && process.env.GYM_DEBUG) console.log(Array.from(new Set(bad)).join('\n'));
+          return bad;
+        });
+        if (t.type === 'd5-recht-diktat' && (await page.$('[data-act="hide"]'))) { await S.ruf(page, 'klick', '[data-act="hide"]'); await M.run(label + ' verdeckt'); }
+      },
+      // falsch bis zur Lösung: je Fertigkeit und Typ einmal, eigene Typen auch auf der höchsten Stufe
+      fehler: (t, s) => { const key = `${s.name} ${t.type}`; if (done.has(key) && !(s.lv === 8 && /^d5-recht/.test(t.type))) return false; done.add(key); return true; },
+    }, (groesse, ok, grund) => add(`Layout ${groesse}: Auswahl, Karte, alle Fertigkeiten und Stufen (vor und nach dem Fehler, mit Lösung, Eingabefeld offen, Diktat verdeckt): alles erreichbar, Ziele ≥ 44 px, kein seitliches Scrollen, nichts unter Flo`, ok, grund));
+    if (env.shots) await page.screenshot({ path: path.join(env.shots, 'd5-recht.png') });
     await page.context().close();
   });
 

@@ -8,9 +8,8 @@
    (4) daten(): Regeln für die gepflegten Daten (doppelte Einträge, Überschneidungen, zweite Lösung, zweite Wortartenbestimmung)
    Bei Wortschatzfragen (Synonyme, Homonyme, Präfixe, Sinn der Bindewörter) kann ein Programm nur Form und Überschneidungen prüfen: ob es
    wirklich nur eine vertretbare Lösung gibt, ist Lesearbeit (node tests/lint-d5-wort.js --zeigen=3). */
-const fs = require('fs');
 const path = require('path');
-const vm = require('vm');
+const laden = require('./app-laden');
 const X = require('./d5-wort-regeln');
 
 const ROOT = path.resolve(__dirname, '..', '..');
@@ -26,8 +25,8 @@ function load() {
     k4: { MAX_LEVEL: 8, FIXED_START: {}, skillInfo: () => null, registerSkills: () => {} },
     registerGame: () => {},
   };
-  const ctx = vm.createContext({ window, console: { log: () => {}, warn: (...a) => errors.push(a.join(' ')), error: (...a) => errors.push(a.join(' ')) } });
-  FILES.forEach((f) => vm.runInContext(fs.readFileSync(path.join(ROOT, f), 'utf8'), ctx, { filename: f }));
+  const ctx = { window, console: { log: () => {}, warn: (...a) => errors.push(a.join(' ')), error: (...a) => errors.push(a.join(' ')) } };
+  laden(ROOT, FILES, ctx);
   return { G: window.LT.gym, W: window.LT.gym.d5wort, D: window.LT.gym.d5wort.daten, VD: window.LT.k4.vd, errors };
 }
 

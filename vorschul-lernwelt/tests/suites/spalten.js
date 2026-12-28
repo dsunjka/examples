@@ -1,6 +1,6 @@
 /* ==========================================================================
    Klasse 4 – Spaltenrechner (js/games/klasse4/spalten-tasks.js, spaltenrechner.js, css/k4-spalten.css, js/world3d/islands/rechenmaschine.js).
-   Teil der Suite „klasse4“ (Jobs „spalten-logik“, „spalten-spielen“, „spalten-welt“, „spalten-layout0“ … „spalten-layout6“):
+   Teil der Suite „klasse4“ (Jobs „spalten-logik“, „spalten-spielen“, „spalten-layout“, 3D gemeinsam in „mathe4-welt“):
    node tests/smoke.js --suite=klasse4 --job=spalten-logik
 
    - Quelltext: kein :hover, keine endlose Animation im Stylesheet, keine Modellnamen, keine Umschreibungen (ue/oe/ae), Einbindung in index.html
@@ -18,12 +18,14 @@ const fs = require('fs');
 const path = require('path');
 const { res, kid, open } = require('./profiles-lib');
 const props = require('../lib/spalten-props');
+const { seiten, runde, beruhigung, layout, insel3d } = require('../lib/k4-hilfe');
 
 const ROOT = path.resolve(__dirname, '..', '..');
 const SETTINGS_K4 = { stage: 'klasse4', speechMode: 'tap', showText: true, dailyLimit: 45, breakMinutes: 30, demoFirst: false, wordIntro: false, previewTap: false };
 const k4kid = (extra = {}) => kid(5, Object.assign({ name: 'Lea', settings: SETTINGS_K4 }, extra));
 const VIEWS = [['375×667', { width: 375, height: 667 }], ['390×844', { width: 390, height: 844 }], ['844×390', { width: 844, height: 390 }], ['844×340', { width: 844, height: 340 }],
   ['667×320', { width: 667, height: 320 }], ['768×1024', { width: 768, height: 1024 }], ['1024×768', { width: 1024, height: 768 }]];
+const QUER = { width: 1180, height: 820 }; // Standardgröße von smoke.js
 const IDS = ['spadd', 'spsub', 'spmal', 'spgeteilt', 'spfehler', 'spluecke', 'spschaetz'];
 
 /** Läuft im Browser: erzwingt Aufgaben einer Art (und Stufe); wählt unter mehreren die mit dem größten Raster / längsten Text (ungünstigster Fall fürs Layout). */
@@ -32,6 +34,8 @@ function FORCE(f) {
   window.__sp = null;
   S.gen = (id, lv) => {
     if (!f) { const t = g(id, lv); window.__sp = t; return t; }
+    const F = window.__fest || (window.__fest = {}), fk = JSON.stringify(f); // fest: dieselbe (größte) Aufgabe für alle Größen, nur einmal gesucht
+    if (f.fest && F[fk]) { window.__sp = JSON.parse(F[fk]); return window.__sp; }
     let best = null, score = -1;
     for (let i = 0; i < (f.pool || 40); i++) {
       const t = g(f.skill, f.lv);
@@ -39,8 +43,10 @@ function FORCE(f) {
       if (f.nmin && (!t.grid || t.grid.n < f.nmin)) continue;
       const sc = (t.grid ? t.grid.n * 100 + t.grid.rows.length * 40 : 0) + JSON.stringify([t.q, t.opts, t.note]).length;
       if (sc > score) { best = t; score = sc; }
+      if (f.erste) break; // beim Durchspielen genügt die erste passende Aufgabe, die Suche nach der längsten ist nur fürs Layout wichtig
     }
     window.__sp = best || g(f.skill, f.lv);
+    if (f.fest) F[fk] = JSON.stringify(window.__sp);
     return window.__sp;
   };
 }
@@ -48,10 +54,11 @@ function FORCE(f) {
 /** FORCE erzeugt vor jeder Aufgabe bis zu 400 Stück am Stück (die Ergänz-Division je ~20 ms) – so lange steht die Seite im Test still. Das Spiel selbst erzeugt nur eine. */
 const GEN_WAIT = 60000;
 
-/** Teile (damit die Läufe parallel laufen): 'logik', 'spielen', 'welt' (3D), 'layout0' … 'layout6' (je eine Größe). */
+/** Teile (damit die Läufe parallel laufen): 'logik', 'spielen', 'welt' (3D), 'layout' (jede Station einmal spielen, alle sieben Größen messen). */
 module.exports = (part) => async function spalten(env) {
   const out = [];
   const only = (name) => part === name;
+  const seite = seiten((viewport) => open(env, { picked: true, local: { profile: k4kid() }, query: '&unlock=real', viewport })); // eine Seite für alle Abschnitte des Jobs
   const add = (name, ok, reason) => out.push(res('Spaltenrechner: ' + name, ok, reason));
   const guard = async (n, fn) => { try { await fn(); } catch (e) { add('Abschnitt ' + n + ' abgebrochen', false, String((e && e.message) || e).split('\n').slice(0, 3).join(' ')); } };
 
@@ -83,7 +90,7 @@ module.exports = (part) => async function spalten(env) {
 
   /* ======================= Anmeldung und Eigenschaftstests ======================= */
   if (only('logik')) await guard('Logik', async () => {
-    const page = await open(env, { picked: true, local: { profile: k4kid() }, query: '&unlock=real' });
+    const page = await seite.hol(QUER);
     const R = await page.evaluate(() => {
       const g = LT.games.spaltenrechner, K = LT.k4, S = K.sp, o = {};
       o.def = g ? { area: g.area, grade: g.grade, stages: g.stages, adaptive: g.adaptive, kind: g.kind || 'lern', levels: g.levels, rounds: g.rounds, noDemo: g.noDemo, skillKeys: g.skillKeys, parent: g.parent && [g.parent.skill, g.parent.goal, g.parent.tip, (g.parent.levels || []).length, (g.parent.levels || []).every((s) => s.length > 60)], title: g.title } : null;
@@ -115,7 +122,6 @@ module.exports = (part) => async function spalten(env) {
       JSON.stringify(P.extra.kinds) + P.bad.filter((b) => /verschiedene|Lücke:/.test(b)).join(' | '));
     add('Unabhängiger Löser: von Hand gerechnete Aufgaben (Addition, Subtraktion mit Entbündeln, mal einstellig, Division mit Rest, Lücken, Überschlag, Probe, Fehler finden) stimmen', P.hand.length === 0, P.hand.slice(0, 5).join(' | '));
     add('Unabhängiger Löser rät nie: unsinnige Aufgaben (Zahl im Raster weicht ab, mehrdeutige Lücke, Lücke ohne Lösung, Überschlag mit zwei oder ohne passende Antwort, zwei Proben, Rechnung ohne Fehler) werden abgelehnt', P.rejected.length === 0, P.rejected.slice(0, 5).join(' | '));
-    await page.context().close();
   });
 
   /* ======================= Spielen durch Antippen ======================= */
@@ -136,7 +142,7 @@ module.exports = (part) => async function spalten(env) {
       else click($('.sp-key[data-key="' + String((Number(t.a[0]) + 1 + (w || 0)) % 10) + '"]'));
     } else if (t.ui === 'find') {
       if (rightAns) click($('.sp-c.is-tap[data-test-correct]'));
-      else click($$('.sp-c.is-tap:not([data-test-correct]):not(.is-out)')[w || 0]);
+      else { const falsch = $$('.sp-c.is-tap:not([data-test-correct]):not(.is-out)'); click(falsch[w || 0] || falsch[0]); } // kurze Aufgaben haben nach dem ersten Fehler nur noch eine falsche Stelle
     } else {
       const o = rightAns ? t.a : t.opts.filter((x) => x !== t.a && !$$('.sp-opt.is-out').some((b) => b.dataset.opt === x))[0];
       click($('.sp-opt[data-opt="' + o.replace(/"/g, '\\"') + '"]'));
@@ -148,24 +154,23 @@ module.exports = (part) => async function spalten(env) {
     ['spschaetz', 'est', 3], ['spschaetz', 'probe', 4]];
   /* [Beruhigungszeit] Nach dem Aufbau einer Aufgabe nimmt der Eingabebereich kurz keine Berührung an (Doppeltippen auf die Vorgängerantwort), danach schon */
   if (only('spielen')) await guard('Beruhigungszeit', async () => {
-    const page = await open(env, { picked: true, local: { profile: k4kid() }, query: '&unlock=real', viewport: { width: 1024, height: 768 } });
-    await START(page, { skill: 'spadd', kind: 'add', lv: 3, pool: 60 });
+    const page = await seite.hol({ width: 1024, height: 768 });
+    await page.evaluate(`(${FORCE})(${JSON.stringify({ skill: 'spadd', kind: 'add', lv: 3, pool: 60 })})`);
+    await page.evaluate(() => { LT.ui.gateReset(); LT.app.screen = null; LT.test.start('spaltenrechner'); });
+    await page.waitForSelector('.k4-skill');
+    const [st0, st1] = await beruhigung(page, 'spadd', '.sp-in');
     const bad = [];
-    const st0 = await page.evaluate(() => { const n = document.querySelector('.sp-in'); return n && { cls: n.classList.contains('k4-settling'), pe: getComputedStyle(n).pointerEvents }; });
     if (!st0 || !st0.cls || st0.pe !== 'none') bad.push('Eingabebereich nimmt direkt nach dem Aufbau noch Berührungen an: ' + JSON.stringify(st0));
-    await page.waitForTimeout(900);
-    const st1 = await page.evaluate(() => { const n = document.querySelector('.sp-in'); return n && { cls: n.classList.contains('k4-settling'), pe: getComputedStyle(n).pointerEvents }; });
     if (!st1 || st1.cls || st1.pe === 'none') bad.push('Eingabebereich bleibt nach der Beruhigungszeit gesperrt: ' + JSON.stringify(st1));
     add('Beruhigungszeit: direkt nach dem Aufbau einer Aufgabe nimmt der Eingabebereich keine Berührung an (Doppeltippen), nach 0,7 s schon', bad.length === 0, bad.join(' | '));
-    await page.context().close();
   });
 
   if (only('spielen')) await guard('Spielen', async () => {
     const bad = [], seen = {};
     for (const [skill, kind, lv] of KINDS) {
-      const page = await open(env, { picked: true, local: { profile: k4kid() }, query: '&unlock=real', viewport: { width: 1024, height: 768 } });
+      const page = await seite.hol({ width: 1024, height: 768 });
       try {
-        await START(page, { skill, kind, lv, pool: 400 });
+        await START(page, { skill, kind, lv, pool: 400, erste: true });
         const t1 = await page.evaluate(() => ({ ui: window.__sp.ui, k: window.__sp.k }));
         seen[skill + '/' + kind] = t1.ui;
         if (t1.k !== kind) bad.push(skill + kind + ' erzwungene Art ' + t1.k);
@@ -205,7 +210,6 @@ module.exports = (part) => async function spalten(env) {
         const r2 = await page.evaluate((s) => { const x = LT.progress.profile.k4.skills[s]; return { n: x.n, ok: x.ok, rep: (x.rep || []).length, due: !!x.due, streak: x.streak }; }, skill);
         if (r2.n !== 2 || r2.ok !== 1 || r2.rep !== 1 || !r2.due || r2.streak !== -1) bad.push(skill + kind + ' Fehler gemerkt: ' + JSON.stringify(r2));
       } catch (e) { bad.push(skill + kind + lv + ' abgebrochen: ' + String(e.message).split('\n')[0]); }
-      await page.context().close();
     }
     add('Durchspielen je Art (' + KINDS.length + ' Arten: Addieren, Subtrahieren, mal einstellig/zweistellig, Dividieren, Fehler finden je Rechenart, Ziffern ergänzen je Rechenart, Überschlag, Probe): richtig zählt auf Anhieb; falsch → Tipp + „Stelle prüfen“ (ohne Ziffern) ohne „Weiter“; Rechnen/Ergänzen: dritter Fehler, Fehler finden/Auswahl: zweiter Fehler → Lösung + „Weiter“; Fehler ist je Fertigkeit gezählt und für morgen vorgemerkt',
       bad.length === 0, bad.slice(0, 4).join(' | '));
@@ -213,7 +217,7 @@ module.exports = (part) => async function spalten(env) {
 
   /* Merkzeile: freie Notiz, wird nie bewertet; Zelle antippen setzt die Eingabestelle; richtige Ziffer wird nicht „verraten“ */
   if (only('spielen')) await guard('Merkzeile und Zellen', async () => {
-    const page = await open(env, { picked: true, local: { profile: k4kid() }, query: '&unlock=real', viewport: { width: 390, height: 844 } });
+    const page = await seite.hol({ width: 390, height: 844 });
     await START(page, { skill: 'spadd', kind: 'add', lv: 3, pool: 200 });
     const bad = [];
     const R = await page.evaluate(async () => {
@@ -246,14 +250,13 @@ module.exports = (part) => async function spalten(env) {
     const sk = await page.evaluate(() => { const x = LT.progress.profile.k4.skills.spadd || {}; return { n: x.n, ok: x.ok }; });
     if (sk.ok !== 1) bad.push('Notizen zählen als Fehler: ' + JSON.stringify(sk));
     add('Merkzeile (Überträge): freie Notiz, wird nie bewertet (kein Fehler, kein Hinweis), Zellen lassen sich in freier Reihenfolge antippen, die Aufgabe zählt trotz Notizen auf Anhieb', bad.length === 0, bad.join(' | '));
-    await page.context().close();
   });
 
   /* Fehler finden: Stellenverschiebung (ganze Zeile antippen) und Ziffer in der Zeile (jede Zelle der Zeile gilt nur, wenn es die Stelle ist) */
   /* [Doppeltipp] Ein versehentliches zweites Antippen derselben Taste kurz nach einer richtigen Ziffer ist kein Fehler (kein Tipp, keine rote Zelle);
      dieselbe falsche Ziffer später (nach der Schutzzeit) zählt dagegen als Fehler. */
   if (only('spielen')) await guard('Doppeltipp', async () => {
-    const page = await open(env, { picked: true, local: { profile: k4kid() }, query: '&unlock=real', viewport: { width: 390, height: 844 } });
+    const page = await seite.hol({ width: 390, height: 844 });
     await START(page, { skill: 'spadd', kind: 'add', lv: 4, pool: 200 });
     const bad = [];
     const o = await page.evaluate(async () => {
@@ -280,11 +283,10 @@ module.exports = (part) => async function spalten(env) {
       if (o.late.bad !== 1 || !o.late.tip) bad.push('falsche Ziffer nach der Schutzzeit wird nicht als Fehler gezählt: ' + JSON.stringify(o.late));
     }
     add('Doppeltipp: dieselbe Taste kurz nach einer richtigen Ziffer ist kein Fehler (kein Tipp), schnell eingegebene richtige Ziffern gelten, dieselbe falsche Ziffer nach der Schutzzeit zählt als Fehler', bad.length === 0, bad.join(' | '));
-    await page.context().close();
   });
 
   if (only('spielen')) await guard('Fehler finden: Zeile', async () => {
-    const page = await open(env, { picked: true, local: { profile: k4kid() }, query: '&unlock=real', viewport: { width: 1024, height: 768 } });
+    const page = await seite.hol({ width: 1024, height: 768 });
     await page.evaluate(`(${FORCE})(null)`);
     const found = await page.evaluate(() => { const S = LT.k4.sp; for (let i = 0; i < 600; i++) { const t = S.genRaw('spfehler', 7); if (t.a.c === null) return { ok: true, q: t.q, a: t.a }; } return { ok: false }; });
     const bad = [];
@@ -294,11 +296,10 @@ module.exports = (part) => async function spalten(env) {
       if (!r) bad.push('Stellenverschiebung: nicht jede Zelle der Zeile gilt oder andere Zeile gilt');
     }
     add('Fehler finden: bei einer falsch eingerückten Zeile gilt jede Ziffer dieser Zeile, aber keine andere Zeile', bad.length === 0, bad.join(' | '));
-    await page.context().close();
   });
 
   if (only('spielen')) await guard('Wiederholung', async () => {
-    const page = await open(env, { picked: true, local: { profile: k4kid() }, query: '&unlock=real', viewport: { width: 1024, height: 768 } });
+    const page = await seite.hol({ width: 1024, height: 768 });
     await page.evaluate(() => {
       const S = LT.k4.sp, t = S.gen('spgeteilt', 4);
       const sk = LT.progress.profile.k4.skills;
@@ -311,11 +312,10 @@ module.exports = (part) => async function spalten(env) {
     await page.waitForSelector('.sp-q');
     const r = await page.evaluate(() => ({ review: !!document.querySelector('.k4-chip-review'), q: document.querySelector('.sp-q').textContent.replace(/\u00a0/g, ' '), want: window.__rt.q, same: JSON.stringify(window.__sp.grid) === JSON.stringify(window.__rt.grid) && JSON.stringify(window.__sp.a) === JSON.stringify(window.__rt.a) }));
     add('Wiederholung von gestern: die vorgemerkte Fehlaufgabe kommt zuerst wieder (mit Hinweis „Wiederholung von gestern“, Aufgabe unverändert)', r.review && r.q === r.want && r.same, JSON.stringify(r));
-    await page.context().close();
   });
 
   if (only('spielen')) await guard('Runde', async () => {
-    const page = await open(env, { picked: true, local: { profile: k4kid() }, query: '&unlock=real', viewport: { width: 1024, height: 768 } });
+    const page = await seite.hol({ width: 1024, height: 768 });
     await page.evaluate(() => { LT.ui.gateReset(); LT.app.screen = null; LT.test.start('spaltenrechner'); });
     await page.waitForSelector('.k4-mix');
     const pick = await page.evaluate(() => ({ skills: document.querySelectorAll('.k4-skill').length, mix: !!document.querySelector('.k4-mix'), small: Math.min(...[...document.querySelectorAll('.k4-skill, .k4-mix')].map((b) => b.getBoundingClientRect().height)),
@@ -324,25 +324,20 @@ module.exports = (part) => async function spalten(env) {
     await page.click('.k4-mix');
     await page.waitForSelector('.sp-q');
     const pos = []; let maxDone = 0; const uis = new Set();
-    for (let i = 0; i < 100; i++) {
-      const s = await page.evaluate(() => ({ st: LT.test.state(), leg: (document.querySelector('.sp-leg') || {}).textContent || '', done: document.querySelectorAll('.sp-gear.is-done').length, gears: document.querySelectorAll('.sp-gear').length, ui: window.__sp && window.__sp.ui }));
-      if (s.st.ended) break;
+    for (const s of await runde(page, `() => ({ leg: (document.querySelector('.sp-leg') || {}).textContent || '', done: document.querySelectorAll('.sp-gear.is-done').length, gears: document.querySelectorAll('.sp-gear').length, ui: window.__sp && window.__sp.ui })`, { schritte: 100 })) {
       if (s.leg) pos.push(s.leg);
       if (s.ui) uis.add(s.ui);
       maxDone = Math.max(maxDone, s.done);
       if (s.gears !== 8 && s.leg) pos.push('ZAHNRÄDER ' + s.gears);
-      if (s.st.hasSolver) await page.evaluate(() => LT.test.solve());
-      await page.waitForTimeout(150);
     }
     const end = await page.evaluate(() => ({ ended: LT.test.state().ended, rec: LT.progress.game('spaltenrechner'), items: Object.keys((LT.progress.profile.items || {}).spaltenrechner || {}), skills: Object.keys(LT.progress.profile.k4.skills) }));
     const legs = Array.from(new Set(pos));
     add('Runde „Gemischt“ mit dem Test-Löser: endet nach 8 Aufgaben, die Maschine zählt die Zahnräder (1 bis 8 von 8, immer 8 Zahnräder, sie drehen sich der Reihe nach), Lerninhalte sind Fertigkeiten (kein Eintrag je Aufgabe), Fertigkeiten bekommen Stand',
       end.ended && end.rec.rounds === 1 && legs.length >= 6 && !legs.some((l) => /ZAHNRÄDER/.test(l)) && maxDone >= 6 && end.items.length >= 1 && end.items.every((k) => IDS.includes(k)) && end.skills.every((k) => IDS.includes(k)), JSON.stringify([legs, maxDone, [...uis], end]));
-    await page.context().close();
   });
 
   if (only('spielen')) await guard('Zeitlimit', async () => {
-    const p2 = await open(env, { picked: true, query: '&unlock=real', local: { profile: k4kid({ daily: {} }) } });
+    const p2 = await seite.hol(QUER);
     await p2.evaluate(() => { LT.app.graceSeconds = 1; LT.app.screen = null; LT.app.startGame('spaltenrechner', { from: 'area' }); });
     await p2.waitForSelector('.k4-mix');
     await p2.click('.k4-mix');
@@ -351,38 +346,20 @@ module.exports = (part) => async function spalten(env) {
     await p2.waitForTimeout(3200);
     const t = await p2.evaluate(() => ({ q: !!document.querySelector('.sp-q'), limit: !!document.querySelector('.limit-screen'), screen: LT.app.screen }));
     add('Zeitlimit: das Aufgabenspiel wird mitten in der Runde nicht abgebrochen (das Tor greift am Rundenende, wie im Dojo)', t.q && !t.limit && t.screen === 'game', JSON.stringify(t));
-    await p2.context().close();
-    const page = await open(env, { picked: true, query: '&unlock=real', local: { profile: k4kid({ daily: {} }) } });
+    const page = await seite.hol(QUER);
     await page.evaluate(() => { LT.ui.gateReset(); LT.app.screen = null; LT.app.startGame('spaltenrechner', { from: 'area' }); });
     await page.waitForSelector('.k4-mix');
-    for (let i = 0; i < 100; i++) {
-      const st = await page.evaluate(() => LT.test.state());
-      if (st.ended) break;
-      if (st.hasSolver) await page.evaluate(() => LT.test.solve());
-      await page.waitForTimeout(120);
-    }
+    await runde(page, undefined, { schritte: 100, pause: 120 });
     await page.evaluate(() => { LT.progress.profile.daily[LT.util.today()] = 46 * 60; LT.progress.save(true); });
     await page.click('.round-again');
     await page.waitForSelector('.limit-screen', { timeout: 5000 }).catch(() => {});
     const lim = await page.evaluate(() => ({ limit: !!document.querySelector('.limit-screen'), game: LT.engine.current && LT.engine.current.id, screen: LT.app.screen }));
     add('Zeitlimit: „Nochmal“ nach Ende der Zeit führt zum Limit-Bildschirm (keine neue Runde)', lim.limit && !lim.game && lim.screen === 'limit', JSON.stringify(lim));
-    await page.context().close();
   });
 
   /* ======================= 3D: Rechenmaschine auf der Insel ======================= */
   if (only('welt')) await guard('Insel 3D', async () => {
-    const page = await open(env, { picked: true, local: { profile: k4kid() }, query: '&unlock=real&3d=1', viewport: { width: 1024, height: 768 } });
-    const errs = [];
-    page.on('pageerror', (e) => errs.push(e.message));
-    page.on('console', (m) => { if (m.type() === 'error') errs.push(m.text()); });
-    const SLOW = { timeout: 90000 };
-    await page.waitForFunction(() => window.LT && LT.w3d, null, SLOW);
-    const started = await page.evaluate(() => LT.w3d.start());
-    await page.waitForFunction(() => LT.w3d.stats.frames >= 2, null, SLOW).catch(() => {});
-    await page.evaluate(() => { LT.app.screen = null; LT.app.showArea('mathe4'); });
-    await page.waitForSelector('.game-card');
-    const f0 = await page.evaluate(() => LT.w3d.stats.frames);
-    await page.waitForFunction((f) => LT.w3d.stats.frames > f + 1, f0, SLOW).catch(() => {});
+    const { page, errs, started, f0 } = await insel3d(env, () => open(env, { picked: true, local: { profile: k4kid() }, query: '&unlock=real&3d=1', viewport: { width: 1024, height: 768 } }), 'mathe4');
     const R = await page.evaluate(() => {
       const isl = LT.w3d.islands.mathe4, names = []; let tris = 0;
       const root = isl && (isl.group || isl);
@@ -390,7 +367,6 @@ module.exports = (part) => async function spalten(env) {
       return { has: !!isl, maschine: names.filter((n) => n === 'rechenmaschine').length, stand: names.includes('markt-stand'), zeppelin: names.includes('zeppelin'), tris: Math.round(tris), frames: LT.w3d.stats.frames };
     });
     add('3D-Insel „Mathe-Arena“: die Rechenmaschine steht auf der Insel (ein einziges Mesh, Marktstand und Luftschiff bleiben), Bilder laufen, keine Fehler', started === true && R.has && R.maschine === 1 && R.stand && R.zeppelin && R.frames > f0 && R.tris < 3000 && errs.length === 0, JSON.stringify([started, R, f0]) + errs.join(' | '));
-    await page.context().close();
   });
 
   /* ======================= Layout in sieben Größen ======================= */
@@ -453,50 +429,52 @@ module.exports = (part) => async function spalten(env) {
   const SCEN = [['spadd', 'add', 8], ['spadd', 'add', 3], ['spsub', 'sub', 8], ['spmal', 'mal1', 5], ['spmal', 'mal2', 8], ['spgeteilt', 'div', 8], ['spgeteilt', 'div', 3], ['spfehler', 'fadd', 6], ['spfehler', 'fmal2', 7], ['spfehler', 'fdiv', 8],
     ['spluecke', 'gadd', 6], ['spluecke', 'gdiv', 8], ['spluecke', 'gmal1', 8], ['spschaetz', 'est', 7], ['spschaetz', 'probe', 8]];
   const WITH_HINT = ['spadd/add', 'spsub/sub', 'spmal/mal2', 'spgeteilt/div', 'spfehler/fmal2', 'spluecke/gdiv', 'spschaetz/probe'];
-  for (let vi = 0; vi < VIEWS.length; vi++) {
-    const [vname, vp] = VIEWS[vi];
-    if (!only('layout' + vi)) continue;
-    await guard('Layout ' + vname, async () => {
-      const page = await open(env, { picked: true, local: { profile: k4kid() }, viewport: vp, query: '&unlock=real' });
-      const bad = [];
-      const run = async (label, body) => { try { (await page.evaluate(`(async () => { ${LIB}\n${body}\n return bad; })()`)).forEach((m) => bad.push(label + ': ' + m)); } catch (e) { bad.push(label + ' abgebrochen: ' + String(e.message || e).split('\n')[0]); } };
-      await page.evaluate(() => { LT.ui.gateReset(); LT.app.screen = null; LT.test.start('spaltenrechner'); });
-      await page.waitForSelector('.k4-skill');
-      await run('Auswahl', `await wait(300); part('.k4-skill, .k4-mix', 'Auswahl'); noHScroll('Auswahl'); infinite($('.k4-pick'), 'Auswahl'); stage().scrollTop = 0; await wait(50); chk(R($('.k4-pick-title')).top >= R(stage()).top - 1, 'Titel oben abgeschnitten');`);
-      // [Auswahl gescrollt] Ist die Fertigkeits-Auswahl nach unten gescrollt, darf die neue Aufgabe nicht mitscrollen: die Frage steht oben im Bild
-      await page.evaluate(() => { const st = document.querySelector('.stage'); st.scrollTop = st.scrollHeight; [...document.querySelectorAll('.k4-skill')].pop().click(); });
-      await page.waitForSelector('.sp-q');
-      await page.waitForTimeout(300);
-      await run('Auswahl gescrollt', `const qn = $('.sp-q'); chk(R(qn).top >= R(stage()).top - 1, '[Auswahl gescrollt] Frage oben abgeschnitten ' + box(qn) + ' Bühne ' + Math.round(R(stage()).top) + ' scrollTop ' + stage().scrollTop);`);
-      await page.evaluate(() => { LT.ui.gateReset(); LT.app.screen = null; LT.test.start('spaltenrechner'); });
-      await page.waitForSelector('.k4-skill');
+  if (only('layout')) await guard('Layout', async () => {
+    const page = await seite.hol(VIEWS[0][1]);
+    // Ausgangsstellung: Die Station scrollt beim Aufbau (und nach dem Tipp) selbst, bis der Ziffernblock frei liegt. Das zeigt sich nur frisch aufgebaut, nicht nach dem Umstellen der Größe:
+    // alle drei Hochformate mit jeder Aufgabenart einzeln (im Querformat prüft padFree nichts, dort steht der Block in der Spalte rechts)
+    const vorab = [];
+    for (const [vname, vp] of VIEWS.filter(([, v]) => v.width < v.height)) {
+      await page.setViewportSize(vp);
       for (const [skill, kind, lv] of SCEN) {
         const label = `${skill}/${kind}${lv}`;
+        const frei = async (l) => (await page.evaluate(`(async () => { ${LIB}\n await padFree('${l}'); return bad; })()`)).forEach((m) => vorab.push(`${vname} ${l}: ${m}`));
         try {
-          await page.evaluate(`(${FORCE})(${JSON.stringify({ skill, kind, lv, pool: 120 })})`);
-          await page.evaluate(() => { LT.ui.gateReset(); LT.app.screen = null; LT.test.start('spaltenrechner'); });
-          await page.waitForSelector('.k4-skill');
-          await page.evaluate((id) => document.querySelector('.k4-skill[data-skill="' + id + '"]').click(), skill);
-          await page.waitForSelector('.sp-q');
-          await page.waitForTimeout(250);
-          await run(label + ' Ausgangsstellung', `await padFree('${label}');`);
-          await run(label, `await check('${label}');`);
-          if (WITH_HINT.includes(`${skill}/${kind}`)) {
-            await ANSWER(page, false, 0);
-            await page.waitForSelector('.k4-fb.is-tip', { timeout: 5000 });
-            await run(label + ' nach Tipp', `await wait(900); await padFree('${label} Tipp'); await check('${label} Tipp'); const fb = $('.k4-fb'); stage().scrollTop = 0; chk(R(fb).left >= -1 && R(fb).right <= W + 1, 'Tipptext seitlich'); fb.scrollIntoView({block:'nearest'}); chk(R(fb).bottom <= H + 1 && R(fb).top >= -1 || R(fb).height > H - 60, 'Tipp nicht erreichbar ' + box(fb));`);
-            const ui = await page.evaluate(() => window.__sp.ui);
-            if (ui === 'col' || ui === 'gap') { await page.waitForTimeout(700); await ANSWER(page, false, 0); await page.waitForTimeout(900); await ANSWER(page, false, 0); } else { await page.waitForTimeout(700); await ANSWER(page, false, 1); }
-            await page.waitForSelector('.k4-fb.is-miss', { timeout: 5000 });
-            await run(label + ' nach Lösung', `await wait(900); await check('${label} Lösung'); reachable($('.k4-next'), 'Weiter'); const fb = $('.k4-fb'); chk(R(fb).left >= -1 && R(fb).right <= W + 1, 'Lösungstext seitlich');`);
-          }
-        } catch (e) { bad.push(label + ' abgebrochen: ' + String(e.message || e).split('\n')[0]); }
+          await START(page, { skill, kind, lv, pool: skill === 'spluecke' ? 120 : 840, fest: true });
+          await frei(label);
+          if (!WITH_HINT.includes(`${skill}/${kind}`)) continue;
+          await ANSWER(page, false, 0);
+          await page.waitForSelector('.k4-fb.is-tip', { timeout: 5000 });
+          await page.waitForTimeout(900);
+          await frei(label + ' Tipp');
+        } catch (e) { vorab.push(`${vname} ${label} Ausgangsstellung abgebrochen: ` + String(e.message || e).split('\n')[0]); }
       }
-      add(`Layout ${vname}: Spaltenrechner (Auswahl; Addieren bis sechs Spalten, Subtrahieren, mal zweistellig, Dividieren, Fehler finden, Ziffern ergänzen, Überschlag, Probe; nach Tipp und nach Lösung): alles im Bild oder per Scrollen erreichbar, Frage oben nicht abgeschnitten, Ziele ≥ 44 px, kein seitliches Scrollen, nichts unter Flo, keine endlosen Animationen`,
-        bad.length === 0, bad.slice(0, 6).join(' | '));
-      await page.context().close();
-    });
-  }
+    }
+    await page.setViewportSize(VIEWS[0][1]);
+    const L = await layout({ page, views: VIEWS, LIB, game: 'spaltenrechner', frage: '.sp-q', gescrollt: true });
+    L.G.bad.push(...vorab);
+    for (const [skill, kind, lv] of SCEN) {
+      const label = `${skill}/${kind}${lv}`;
+      try {
+        await page.evaluate(`(${FORCE})(${JSON.stringify({ skill, kind, lv, pool: skill === 'spluecke' ? 120 : 840, fest: true })})`);
+        await L.aufgabe(skill);
+        await L.run(label, `await check('${label}');`);
+        if (WITH_HINT.includes(`${skill}/${kind}`)) {
+          await ANSWER(page, false, 0);
+          await page.waitForSelector('.k4-fb.is-tip', { timeout: 5000 });
+          await page.waitForTimeout(900);
+          await L.run(label + ' nach Tipp', `await check('${label} Tipp'); const fb = $('.k4-fb'); stage().scrollTop = 0; chk(R(fb).left >= -1 && R(fb).right <= W + 1, 'Tipptext seitlich'); fb.scrollIntoView({block:'nearest'}); chk(R(fb).bottom <= H + 1 && R(fb).top >= -1 || R(fb).height > H - 60, 'Tipp nicht erreichbar ' + box(fb));`);
+          const ui = await page.evaluate(() => window.__sp.ui);
+          if (ui === 'col' || ui === 'gap') { await page.waitForTimeout(700); await ANSWER(page, false, 0); await page.waitForTimeout(900); await ANSWER(page, false, 0); } else { await page.waitForTimeout(700); await ANSWER(page, false, 1); }
+          await page.waitForSelector('.k4-fb.is-miss', { timeout: 5000 });
+          await page.waitForTimeout(900);
+          await L.run(label + ' nach Lösung', `await check('${label} Lösung'); reachable($('.k4-next'), 'Weiter'); const fb = $('.k4-fb'); chk(R(fb).left >= -1 && R(fb).right <= W + 1, 'Lösungstext seitlich');`);
+        }
+      } catch (e) { L.G.bad.push(label + ' abgebrochen: ' + String(e.message || e).split('\n')[0]); }
+    }
+    L.G.ergebnis((vname, bad) => add(`Layout ${vname}: Spaltenrechner (Auswahl; Addieren bis sechs Spalten, Subtrahieren, mal zweistellig, Dividieren, Fehler finden, Ziffern ergänzen, Überschlag, Probe; nach Tipp und nach Lösung): alles im Bild oder per Scrollen erreichbar, Frage oben nicht abgeschnitten, Ziele ≥ 44 px, kein seitliches Scrollen, nichts unter Flo, keine endlosen Animationen`,
+      bad.length === 0, bad.slice(0, 6).join(' | ')));
+  });
 
   return out;
 };

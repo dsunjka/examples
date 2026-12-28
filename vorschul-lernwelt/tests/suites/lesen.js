@@ -222,6 +222,9 @@ async function eltern(env, { boot }) {
       for (let i = 0; i < deckSoll.length; i++) {
         window.__said.length = 0;
         face.click();
+        // die erste Aufnahme eines Pakets muss erst geladen werden: bis zu 3 s darauf warten, danach noch 30 ms (kommt eine zweite?)
+        const soll = LT.voice.split(o.sayFuer(deckSoll[i]) || '').some((s) => /[A-Za-zÄÖÜäöüß0-9]/.test(s));
+        for (let w = 0; soll && !window.__said.length && w < 100; w++) await new Promise((r) => setTimeout(r, 30));
         await new Promise((r) => setTimeout(r, 30));
         played.push([text.textContent, window.__said.slice()]);
         if (!next.disabled) next.click();

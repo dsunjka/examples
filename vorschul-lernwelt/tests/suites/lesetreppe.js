@@ -2,7 +2,7 @@
    Flos Lese-Treppe, Oberfläche der Stufen 1 bis 4b (AP5)
    Quelle: docs/LESEN-LERNEN-KONZEPT.md, Abschnitt 7 „AP5“, 4.4, 4.5, 4.6, 4.9, 5.4, 6.1
    Dateien: js/games/lesen/treppe-ui.js, js/games/lesen/lesetreppe.js, css/lesen-treppe.css
-   Aufruf:  node tests/smoke.js --suite=klasse4,layout --job=lesetreppe-logik,lesetreppe-spielen,lesetreppe-layout0 …
+   Aufruf:  node tests/smoke.js --suite=klasse4,layout --job=lesetreppe-logik,lesetreppe-spielen,lesetreppe-layout
             (die Durchläufe aller Stufen im Spiele-Test: node tests/smoke.js --suite=games --game=lesetreppe)
 
    - logik:    Quelltext (kein :hover, nichts Endloses, touch-action, dvh, keine Modellnamen, keine neuen Sprachmittel), EIN Sprechweg (nur UI.sag),
@@ -12,13 +12,14 @@
                Wahl nur blass), Belege sofort (erste Antwort bzw. Hilfe davor), Aufstieg nach Können ohne Wartezeit, Elternschranke vor „Zu zweit“,
                Hilfe-Leiter bis H4 samt Zwilling, Ratemuster (Pause, leichte Aufgabe, nichts wird gebucht), fehlende Clips (4b ohne Ü3/H3), Startkarte
                „Allein mit Flo“ / „Zu zweit“, Tagesgrenze, Hinweis ohne freigegebene Aufnahmen, Abbruch, Spiel im Menü der Insel Sprache
-   - layout0 … layout6: sieben Größen (375×667 bis 1180×820 und 844×390): nichts ragt seitlich heraus, Ziele ≥ 60 px und erreichbar (nicht unter Flo),
+   - layout:  einmal gespielt, an jeder Stelle sieben Größen gemessen (tests/lib/groessen.js) (375×667 bis 1180×820 und 844×390): nichts ragt seitlich heraus, Ziele ≥ 60 px und erreichbar (nicht unter Flo),
                Silben groß, nichts Endloses
-   Bilder zum Ansehen: Umgebungsvariable LESETREPPE_SHOTS=<Ordner> (nur in den Layout-Teilen).
+   Bilder zum Ansehen: Umgebungsvariable LESETREPPE_SHOTS=<Ordner> (nur im Layout-Teil).
    ========================================================================== */
 const fs = require('fs');
 const path = require('path');
 const { res, kid, open } = require('./profiles-lib');
+const H = require('../lib/station-hilfe');
 
 const ROOT = path.resolve(__dirname, '..', '..');
 const VIEWS = [['375×667', { width: 375, height: 667 }], ['390×844', { width: 390, height: 844 }], ['768×1024', { width: 768, height: 1024 }], ['820×1180', { width: 820, height: 1180 }],
@@ -35,7 +36,8 @@ const STATE = () => {
   if (!w) return { none: true };
   if (!w.__id) w.__id = ++window.__ltid;
   const k = [...w.classList].find((c) => /^lt-(start|pause|hinweis|feier)$/.test(c));
-  return { id: w.__id, u: w.dataset.uebung || null, nr: w.dataset.nr || '', karte: k ? k.slice(3) : null };
+  return { id: w.__id, u: w.dataset.uebung || null, nr: w.dataset.nr || '', karte: k ? k.slice(3) : null,
+    feier: k === 'lt-feier' ? { auf: (w.querySelector('[data-lt=feier]') || { dataset: {} }).dataset.aufstieg, cls: w.className, treppe: !!document.querySelector('.lt-treppe-flo svg') } : undefined };
 };
 /** Läuft im Browser: Beobachter für Ton, Satz und Gerätestimme. */
 const SPY = () => {
@@ -76,8 +78,11 @@ module.exports = (part) => async function lesetreppe(env) {
   const read = (p) => fs.readFileSync(path.join(ROOT, p), 'utf8');
   const profil = (extra) => kid(5, Object.assign({ name: 'Mia' }, extra || {}));
   // schrift: 'auto' schaltet die Schrift-Einstellung der Eltern auf „automatisch“ (altes Verhalten: Stufe 1 „M m“, später „Ma“, „ma“); ohne Angabe gilt die Vorgabe „nur Großbuchstaben“
-  const oeffne = async (viewport, extra, schrift) => {
-    const page = await open(env, { picked: true, local: { profile: profil(extra) }, viewport });
+  const seite = H.eineSeite((viewport) => open(env, { picked: true, local: { profile: profil() }, viewport }), ['LT', 'LT.leseTreppe', 'LT.leseTreppe.ui', 'LT.leseTreppe.tandem', 'LT.leseTreppe.check', 'LT.lesenAudio', 'LT.lesenAudio.STATUS', 'LT.config', 'LT.schrift', 'LT.sfx()', 'LT.speech()', 'LT.laut()', 'LT.progress()', 'LT.voice()', 'speechSynthesis()']);
+  // eine Seite für alle Abschnitte (Neuladen kostet rund 2 s Rechenzeit): jeder Aufruf gibt das frische Kind und die unveränderte App
+  const oeffne = async (viewport = { width: 1180, height: 820 }, extra, schrift) => {
+    const page = await seite(viewport, extra);
+    await page.evaluate(() => LT.voice.setEnabled(true));
     // „automatisch“ wirkt nur außerhalb von Vorschule/Klasse 1 (LT.schrift): für diesen Weg die Großbuchstaben-Vorgabe der Lernstufe aufheben
     if (schrift === 'auto') await page.evaluate(() => { LT.schrift.nurGross = () => false; LT.progress.setSetting('lesenSchrift', 'auto'); LT.schrift.apply(); });
     return page;
@@ -85,23 +90,7 @@ module.exports = (part) => async function lesetreppe(env) {
   const START = (page, level, params) => page.evaluate(([l, p]) => { LT.ui.gateReset(); LT.app.screen = null; return LT.test.start('lesetreppe', l, p || undefined); }, [level, params || null]);
 
   /** Spielt, bis die Runde zu Ende ist. hook(zustand) darf jede neue Aufgabe oder Karte selbst bedienen; 'stop' bricht ab. */
-  async function lauf(page, o) {
-    const seen = [];
-    const t0 = Date.now();
-    let last = -1;
-    for (;;) {
-      if (Date.now() - t0 > (o.maxMs || 90000)) throw new Error('Zeitüberschreitung nach ' + seen.length + ' Aufgaben, zuletzt ' + JSON.stringify(seen.slice(-2)));
-      const st = await page.evaluate(STATE);
-      if (st.end) break;
-      if (st.id && st.id !== last) {
-        last = st.id; seen.push(st);
-        if (o.hook) { const r = await o.hook(st, seen); if (r === 'stop') return { seen, stopped: true }; }
-      }
-      await page.evaluate(() => { const c = document.querySelector('[data-test-correct]'); if (c && !c.disabled) c.click(); });
-      await page.waitForTimeout(30);
-    }
-    return { seen };
-  }
+  const lauf = (page, o) => H.sitzung(page, STATE, o);
   const warteAuf = (page, sel, ms) => page.waitForSelector(sel, { timeout: ms || 6000 });
   /** Elternschranke (LT.ui.askPassword) wie ein Erwachsener bedienen: Passwort eintippen, Enter. */
   const eltern = async (page) => {
@@ -173,7 +162,6 @@ module.exports = (part) => async function lesetreppe(env) {
     add('Schrift automatisch (4.3): MA, Ma, ma; Schreibeinheiten bleiben zusammen („sch“)', JSON.stringify(s.ma) === '["M","a"]' && JSON.stringify(s.gross) === '["M","A"]' && JSON.stringify(s.buch) === '["m","a"]' && JSON.stringify(s.sch) === '["Sch","e"]'
       && s.m1 === 'gross' && s.m2 === 'Ma' && s.m3 === 'buch' && s.m4 === 'buch', JSON.stringify(s));
     add('Nur Großbuchstaben ist die Vorgabe: ohne Einstellung zeigt jede Stufe „gross“ (auch mit klein und kleinVoll), MA, OMA', s.e === 'gross' && s.g1 === 'gross' && s.g2 === 'gross' && s.g3 === 'gross' && JSON.stringify(s.z1) === '["M","A"]' && s.z2 === 'OMA', JSON.stringify(s));
-    await page.context().close();
   });
 
   /* ======================= Spielen ======================= */
@@ -194,12 +182,12 @@ module.exports = (part) => async function lesetreppe(env) {
         const kleinGesehen = [];
         const st0 = await sterne(page);
         await START(page, level);
-        let win = null, vor = [];
+        const vor = [];
         const { seen } = await lauf(page, { hook: async (st) => {
           // Stufe 1: Laute stehen immer groß UND klein nebeneinander („M m“, 4.3); jede Stufe stellt ihre neuen Grapheme (soweit es welche gibt) zuerst als Laut vor (Ü1)
           if (st.u === 'U1' || (level === 1 && st.u === 'U10')) vor.push({ u: st.u, nr: st.nr, t: await page.evaluate(() => [...document.querySelectorAll('.lt-karte .lt-bst')].map((n) => n.textContent)) });
-          if (gross && st.u) { await page.waitForTimeout(40); kleinGesehen.push(...(await page.evaluate(KLEIN_IM_DOM)).map((x) => st.u + ' ' + x)); }
-          if (st.karte === 'feier') { await page.waitForTimeout(150); win = await page.evaluate(() => window.__sfx.filter((n) => n === 'win' || n === 'levelup').length); } } });
+          if (gross && st.u) { await page.waitForTimeout(40); kleinGesehen.push(...(await page.evaluate(KLEIN_IM_DOM)).map((x) => st.u + ' ' + x)); } } });
+        const win = await page.evaluate(() => window.__sfx.filter((n) => n === 'win' || n === 'levelup').length);
         const st1 = await sterne(page);
         const formen = [...new Set(seen.map((s) => s.u).filter(Boolean))];
         const info = await page.evaluate(() => {
@@ -232,7 +220,6 @@ module.exports = (part) => async function lesetreppe(env) {
         else add(`${tag}Stufe ${sollStufe}: neue Grapheme werden zuerst als Laut vorgestellt (Ü1, groß und klein: ${ersteU1.map((v) => v.t[0]).join(', ')})` + (level === 1 ? ' und Ü10 zeigt „M m“' : ''),
           (info.neu === 0 || ersteU1.length >= 1) && ersteU1.every((v) => doppelt(v.t)) && (level !== 1 || vor.filter((v) => v.u === 'U10').every((v) => doppelt(v.t))), JSON.stringify(vor.slice(0, 6)));
         add(`${tag}Stufe ${sollStufe}: im Testmodus wird kein Clip wirklich abgespielt (nur vermerkt)`, info.play === 0, 'LT.laut.play ×' + info.play);
-        await page.context().close();
       }
      }
     });
@@ -275,15 +262,16 @@ module.exports = (part) => async function lesetreppe(env) {
           // eine falsche Blase wählen und bestätigen: nur blass, Vergleich, kein Fehlerton
           // erst wenn die Blasen antippbar sind (nach dem Satz der Aufgabe); die erste Wahl ist falsch: ihre Position muss gebucht werden
           await page.waitForFunction(() => { const b = document.querySelector('.lt-blase'); return !!b && !b.disabled; }, null, { timeout: 60000 });
+          // Blässe, Vergleich und wieder gezeigte Schrift stehen im Testlauf nur ein paar Millisekunden: im Browser mitschreiben
+          const verlauf = await H.spur(page, () => { const a = LT.leseTreppe.ui.aktuell; return { selbe: a.ziel.key === window.__aU5.ziel.key, aus: document.querySelectorAll('.lt-blase.ist-aus').length, rot: document.querySelectorAll('.is-wrong, .wrong, .ist-falsch').length,
+            sfx: window.__sfx.filter((n) => /wrong|error/.test(n)).length, vergleich: !!document.querySelector('.lt-vergleich'), zeigt: [...document.querySelectorAll('.lt-rutsche .lt-karte')].map((k) => k.textContent).join('').toLowerCase() === a.ziel.text.toLowerCase() }; });
           r.j = await page.evaluate(() => { const b = [...document.querySelectorAll('.lt-blase')].find((x) => !x.hasAttribute('data-test-correct')); b.click(); return Number(b.dataset.pos); });
           await page.waitForFunction(() => { const o = document.querySelector('.lt-ok'); return !!o && !o.disabled; }, null, { timeout: 60000 });
           await page.click('.lt-ok');
-          await warteAuf(page, '.lt-blase.ist-aus', 90000);
-          r.falsch = await page.evaluate(() => ({ aus: document.querySelectorAll('.lt-blase.ist-aus').length, rot: document.querySelectorAll('.is-wrong, .wrong, .ist-falsch').length, sfx: window.__sfx.filter((n) => /wrong|error/.test(n)).length }));
-          await warteAuf(page, '.lt-vergleich', 90000); // auf einem ausgelasteten Rechner (vier Seiten parallel) dauert die Sprechblasen-Phase länger: Bedingung abwarten, nicht Zeit schätzen
-          r.vergleich = true;
+          r.falsch = await verlauf.warte((z) => z.selbe && z.aus > 0, { timeout: 60000 });
+          r.vergleich = !!(await verlauf.warte((z) => z.selbe && z.vergleich, { timeout: 60000 }));
           // nach der (falschen) Antwort zeigt die Hilfe die Schrift wieder
-          r.wieder = await page.waitForFunction(() => [...document.querySelectorAll('.lt-rutsche .lt-karte')].map((k) => k.textContent).join('').toLowerCase() === LT.leseTreppe.ui.aktuell.ziel.text.toLowerCase(), null, { timeout: 30000 }).then(() => true, () => false);
+          r.wieder = await verlauf.warte((z) => z.selbe && z.aus > 0 && z.zeigt, { timeout: 30000 }).then(() => true, () => false);
         },
       });
       // Fehlerart aus der Oberfläche: die ERSTE Wahl (falsch) wird gebucht, nicht die letzte (richtige)
@@ -306,7 +294,6 @@ module.exports = (part) => async function lesetreppe(env) {
       add('Ü5 falsche erste Wahl: gebucht wird die erste Wahl (Position, nicht erstRichtig) samt Fehlerart des gewählten Ablenkers', bu && bu.e && bu.e.key === r.vorher.ziel && bu.e.uebung === 'U5' && bu.e.position === r.j && r.j !== bu.loesung && bu.e.erstRichtig === false
         && (bu.soll ? bu.e.art === bu.soll.art && bu.e.paar === bu.soll.paar : !bu.e.art), JSON.stringify(bu));
       add('Falsche Wahl: die Blase wird nur blass (kein Rot, kein Fehlerton), Gehörtes und Gesuchtes stehen zum Vergleich da', r && r.falsch && r.falsch.aus === 1 && r.falsch.rot === 0 && r.falsch.sfx === 0 && r.vergleich, JSON.stringify(r && r.falsch));
-      await page.context().close();
     });
 
     await guard('Ü10 Reihenfolge', async () => {
@@ -332,7 +319,6 @@ module.exports = (part) => async function lesetreppe(env) {
       const v = r && r.vor, m = r && r.mitte, n = r && r.nach;
       add('Ü10 vor „Fertig gelesen“: nur dieser Knopf ist da, „Hör nach“, „Hab ich auch so gesagt“ und „Anders“ sind unsichtbar, kein Clip', v && v.fertig && !v.flo && !v.ja && !v.anders && v.kl === 0, JSON.stringify(v));
       add('Ü10 nach „Fertig gelesen“: der Knopf verschwindet, „Hör nach“ erscheint, „Ja“ und „Anders“ erst nach dem Hören, vorher kein Clip', m && !m.fertig && m.flo && !m.ja && !m.anders && m.kl === 0 && n && n.ja && n.anders && n.kl >= 1, JSON.stringify([m, n]));
-      await page.context().close();
     });
 
     await guard('Rutsche, gesperrte Knöpfe, Bewegung', async () => {
@@ -366,7 +352,6 @@ module.exports = (part) => async function lesetreppe(env) {
       add('Ü3 Rutsche: die Karten liegen schräg (jede folgende tiefer), die Bahn ist eine schräge Linie, „Weiter“ ist gesperrt (gestrichelt, nicht gefüllt) und die erste Karte leuchtet', v && v.tops.length >= 2 && v.tops[1] > v.tops[0] + 4 && v.diag && v.gesperrt && v.rand === 'dashed' && v.glimm, JSON.stringify(v));
       add('Ü3 Rutsche: der erste Buchstabe gleitet nach dem Antippen auf die Höhe der letzten Karte hinunter, „Weiter“ wird gefüllt', v && n && v.bottoms[0] < v.bottoms[v.bottoms.length - 1] - 4 && Math.abs(n.bottoms[0] - n.bottoms[n.bottoms.length - 1]) <= 2 && n.rand === 'solid', JSON.stringify([v && v.bottoms, n]));
       add('Bewegung reduzieren: keine Übergänge der Karten, keine Hinweis-Animation', rm && rm.tr.split(',').every((x) => parseFloat(x) < 0.001) && rm.an === 'none', JSON.stringify(rm));
-      await page.context().close();
     });
 
     await guard('Treppenbild: Geländer und Podeste', async () => {
@@ -393,7 +378,6 @@ module.exports = (part) => async function lesetreppe(env) {
         u.drei.cls[0] === 'ist-fertig' && u.drei.cls[1] === 'ist-fertig' && u.drei.cls[2] === 'ist-jetzt' && offenAb(u.drei, 3) && u.drei.g[0] === '1.00' && u.drei.g[1] === '1.00' && u.drei.g[2] === '0.00' && u.drei.sterne === 2 && u.drei.flo === '3'
         && u.vierB.cls.slice(0, 3).every((c) => c === 'ist-fertig') && u.vierB.cls[3] === 'ist-jetzt' && offenAb(u.vierB, 4) && u.vierB.g[3] === '0.50' && u.vierB.sterne === 3
         && u.neu.cls[0] === 'ist-jetzt' && offenAb(u.neu, 1) && u.neu.sterne === 0, JSON.stringify(u));
-      await page.context().close();
     });
 
     await guard('Satz nur mit Aufnahme', async () => {
@@ -407,7 +391,6 @@ module.exports = (part) => async function lesetreppe(env) {
         return opts;
       });
       add('Anleitungssätze werden mit „nurAufnahme“ gesprochen: auch bei nicht geladenem Stimmpaket oder Abspielfehler nie die Gerätestimme', r.length === 1 && r[0].nurAufnahme === true, JSON.stringify(r));
-      await page.context().close();
     });
 
     await guard('Hilfe-Leiter und Zwilling', async () => {
@@ -436,7 +419,6 @@ module.exports = (part) => async function lesetreppe(env) {
       }, key);
       add('Hilfe-Leiter: Knopf viermal → H1 bis H4 in der Reihenfolge der Leiter', JSON.stringify(x.log) === '["H1","H2","H3","H4"]', JSON.stringify(x.log));
       add('Nach H4: Aufgabe zählt nicht als ohne Hilfe gelöst (Hilfestufe 4, Zwilling), die Zwillingsaufgabe steht im Plan', x.e && x.e.hilfe >= 3 && !x.e.ohneHilfe && x.e.zwilling === true && x.zw, JSON.stringify(x).slice(0, 300));
-      await page.context().close();
     });
 
     await guard('Ratemuster', async () => {
@@ -466,7 +448,6 @@ module.exports = (part) => async function lesetreppe(env) {
       const belege = Object.values(x.z.b || {});
       add('Ratemuster: die Sitzung zählt nicht als Sitzung (rs = 1, nicht vollständig), ihre ersten Antworten bleiben als Belege samt Fehlern, der Karteikasten ändert sich danach nicht mehr',
         x.z.rs === 1 && x.z.n === 0 && x.z.s === 0 && belege.length === 1 && belege[0].n >= 3 && belege[0].ok < belege[0].n && snap === x.kasten, JSON.stringify(x.z) + (snap === x.kasten ? '' : ' Kasten verändert'));
-      await page.context().close();
     });
 
     await guard('Fehlende Clips', async () => {
@@ -488,7 +469,6 @@ module.exports = (part) => async function lesetreppe(env) {
       });
       const x = await page.evaluate(() => ({ log: LT.leseTreppe.ui.hilfeLog.slice(), art: LT.leseTreppe.ui.klaenge.map((k) => k.art), n: LT.leseTreppe.verlauf.ergebnisse.length }));
       add('4b ohne gedehnte Clips: keine Ü3, kein Clip der Art gedehnt oder Teil, die Hilfe H3 entfällt, die Sitzung läuft trotzdem zu Ende', seen.every((s) => s.u !== 'U3') && x.art.every((a) => a !== 'g' && a !== 't') && x.log.indexOf('H3') < 0 && x.log.length >= 1 && x.n >= 8, JSON.stringify(x));
-      await page.context().close();
     });
 
     await guard('Karten', async () => {
@@ -524,7 +504,6 @@ module.exports = (part) => async function lesetreppe(env) {
       await page.evaluate(() => LT.engine.stop());
       const s1 = await sterne(page);
       add('Ohne Sitzung (Startkarte, „Zu zweit“, „Zurück“) ändern sich Sterne und Runden nicht, es erscheint kein Malspiel-Rundenende', s1.stars === s0.stars && s1.rounds === s0.rounds && !s1.rundenende, JSON.stringify([s0, s1]));
-      await page.context().close();
       page = await oeffne();
       await page.evaluate(() => { window.__t = null; LT.leseTreppe.tandem = { start: async (ctx, o) => { window.__t = o; } }; });
       await START(page, 1, { karte: true });
@@ -535,14 +514,12 @@ module.exports = (part) => async function lesetreppe(env) {
       const t = await page.evaluate(() => window.__t);
       const t1 = await sterne(page);
       add('„Zu zweit“ ruft LT.leseTreppe.tandem.start (Einstieg des Tandems, AP6) mit der Stufe auf, ohne dass die Engine Sterne oder ein Rundenende hinzufügt', t && t.stufe === '1' && t1.stars === t0.stars && t1.rounds === t0.rounds && !t1.rundenende, JSON.stringify([t, t0, t1]));
-      await page.context().close();
       page = await oeffne();
       await START(page, 1, { karte: true });
       await warteAuf(page, '[data-lt=allein]');
       await page.click('[data-lt=allein]');
       await warteAuf(page, '.lt-wrap[data-uebung]');
       add('„Allein mit Flo“ startet die erste Aufgabe', true, '');
-      await page.context().close();
     });
 
     await guard('Tagesgrenze, Hinweis, Aufstieg', async () => {
@@ -552,14 +529,12 @@ module.exports = (part) => async function lesetreppe(env) {
       await warteAuf(page, '[data-lt=pause][data-art=heute]');
       const p = await page.evaluate(() => ({ text: document.querySelector('.lt-wrap').textContent, aufgabe: !!document.querySelector('.lt-wrap[data-uebung]') }));
       add('Zwei Sitzungen am Tag sind genug: Pausenkarte „Das reicht für heute.“, keine Aufgabe', /Das reicht für heute/.test(p.text) && /Morgen wachsen die Lese-Muskeln weiter/.test(p.text) && !p.aufgabe, JSON.stringify(p));
-      await page.context().close();
       page = await oeffne();
       await page.evaluate(() => { LT.leseTreppe.ui.strictAudio = true; });
       await START(page, 3);
       await warteAuf(page, '[data-lt=ton-hinweis]');
       const h = await page.evaluate(() => ({ text: document.querySelector('.lt-wrap').textContent, aufgabe: !!document.querySelector('.lt-wrap[data-uebung]') }));
       add('Ohne freigegebene Aufnahmen: Hinweis für Erwachsene (Hörprobe), keine stumme Aufgabe', /Hörprobe/.test(h.text) && !h.aufgabe, JSON.stringify(h));
-      await page.context().close();
       // Gerätestimme gewählt (natürliche Stimme aus): eigener Hinweis statt stummer Aufgaben (Nachprüfung audio-2, ui-2)
       page = await oeffne();
       await page.evaluate(() => { LT.voice.setEnabled(false); });
@@ -567,7 +542,6 @@ module.exports = (part) => async function lesetreppe(env) {
       await warteAuf(page, '[data-lt=ton-hinweis]');
       const hv = await page.evaluate(() => ({ grund: document.querySelector('[data-lt=ton-hinweis]').dataset.grund, text: document.querySelector('.lt-wrap').textContent, aufgabe: !!document.querySelector('.lt-wrap[data-uebung]') }));
       add('Natürliche Stimme aus (Gerätestimme gewählt): Hinweis „Stimme ausgeschaltet“ für Erwachsene, keine stumme Aufgabe', hv.grund === 'aus' && /Stimme/.test(hv.text) && !hv.aufgabe && !/Hörprobe/.test(hv.text), JSON.stringify(hv));
-      await page.context().close();
       // Hörprobe gemacht, aber die Silben der Stufe 2 sind gesperrt: eigener Hinweis (zu zweit üben), „Zurück“ führt zur Startkarte (audio-1, ui-6)
       page = await oeffne();
       await page.evaluate(() => {
@@ -585,15 +559,14 @@ module.exports = (part) => async function lesetreppe(env) {
       await page.click('[data-lt=zurueck]');
       await warteAuf(page, '.lt-start');
       add('„Zurück“ auf der Hinweiskarte führt zur Startkarte (dort ist „Zu zweit“ ohne Hörprobe möglich), nicht zur Insel', true, '');
-      await page.context().close();
       page = await oeffne();
       await page.evaluate(SPY);
       await page.evaluate(() => { const f = LT.progress.lesenSitzungBuchen; LT.progress.lesenSitzungBuchen = (s) => { const r = f(s); r.ereignisse.push({ art: 'aufstieg', stufe: s.stufe }); return r; }; });
       await START(page, 2);
       let fe = null;
-      await lauf(page, { hook: async (st) => { if (st.karte === 'feier') fe = await page.evaluate(() => { const f = document.querySelector('[data-lt=feier]'); return { auf: f.dataset.aufstieg, cls: document.querySelector('.lt-feier').className, treppe: !!document.querySelector('.lt-treppe-flo svg'), sfx: window.__sfx.filter((n) => n === 'win' || n === 'levelup') }; }); } });
+      await lauf(page, { hook: async (st) => { if (st.karte === 'feier') fe = st.feier; } });
+      if (fe) fe.sfx = await page.evaluate(() => window.__sfx.filter((n) => n === 'win' || n === 'levelup'));
       add('Aufstieg: größere Feier mit Treppenbild und Flo, genau ein Signalton (levelup)', fe && fe.auf === '1' && /ist-aufstieg/.test(fe.cls) && fe.treppe && fe.sfx.length === 1 && fe.sfx[0] === 'levelup', JSON.stringify(fe));
-      await page.context().close();
     });
 
     await guard('Abbruch', async () => {
@@ -603,13 +576,11 @@ module.exports = (part) => async function lesetreppe(env) {
       const a = await lesen(page);
       const z = a.nachweis['2'] && Object.values(Object.values(a.nachweis['2'])[0])[0];
       add('Abbruch nach einer längeren Sitzung: gebucht, aber nie als vollständig', z && z.n >= 6 && z.s === 0, JSON.stringify(z));
-      await page.context().close();
       page = await oeffne();
       await START(page, 2);
       await lauf(page, { hook: async (st) => { if (st.nr !== '' && Number(st.nr) >= 2) { await page.evaluate(() => LT.engine.stop()); return 'stop'; } } });
       const b = await lesen(page);
       add('Abbruch nach wenigen Aufgaben: nichts gebucht, keine Tagessitzung verbraucht', Object.keys(b.tage).length === 0, JSON.stringify(b.tage));
-      await page.context().close();
     });
 
     await guard('Schrift in der Aufgabe', async () => {
@@ -619,7 +590,6 @@ module.exports = (part) => async function lesetreppe(env) {
       let t = null;
       await lauf(page, { hook: async (st) => { if ((st.u === 'U5' || st.u === 'U3') && !t) t = await page.evaluate(() => [...document.querySelectorAll('.lt-karte .lt-bst')].map((n) => n.textContent)); } });
       add('Schrift automatisch: nach „klein sicher“ erscheint „Ma“ (großer Anfang, Rest klein)', t && t.length >= 2 && t[0] === t[0].toUpperCase() && t.slice(1).every((x) => x === x.toLowerCase()), JSON.stringify(t));
-      await page.context().close();
       // Vorgabe „nur Großbuchstaben“: auch mit gesetztem `klein` (z. B. aus früheren Sitzungen mit „automatisch“) bleibt alles groß
       const page2 = await oeffne();
       await page2.evaluate(() => { const l = LT.progress.lesen(); l.klein = Date.now() - 3 * 86400000; l.kleinVoll = Date.now() - 86400000; LT.progress.lesenSetzen(l); });
@@ -627,7 +597,6 @@ module.exports = (part) => async function lesetreppe(env) {
       const t2 = []; const k2 = [];
       await lauf(page2, { hook: async (st) => { if (st.u) { t2.push(...(await page2.evaluate(() => [...document.querySelectorAll('.lt-karte .lt-bst')].map((n) => n.textContent)))); k2.push(...(await page2.evaluate(KLEIN_IM_DOM))); } } });
       add('Nur Großbuchstaben: auch mit gesetztem `klein` und `kleinVoll` (frühere Einstellung „automatisch“) steht in Stufe 3 alles in Großbuchstaben (MA, nicht Ma oder ma)', t2.length >= 6 && t2.every((x) => x === x.toUpperCase()) && k2.length === 0, JSON.stringify([t2.slice(0, 8), k2.slice(0, 3)]));
-      await page2.context().close();
     });
 
     // Aufstieg nach Können durch die echte Oberfläche (Konzept 4.7): keine Wartezeit, zwei Sitzungen am selben Tag genügen, ein früher gespeichertes Tempo
@@ -641,7 +610,7 @@ module.exports = (part) => async function lesetreppe(env) {
       const sitzung = async () => {
         await START(page, 2);
         let fe = null;
-        await lauf(page, { hook: async (st) => { if (st.karte === 'feier') fe = await page.evaluate(() => ({ auf: document.querySelector('[data-lt=feier]').dataset.aufstieg, ist: /ist-aufstieg/.test(document.querySelector('.lt-feier').className) })); } });
+        await lauf(page, { hook: async (st) => { if (st.karte === 'feier') fe = { auf: st.feier.auf, ist: /ist-aufstieg/.test(st.feier.cls) }; } });
         const l = await lesen(page);
         return { fe, sicher: !!(l.sicher && l.sicher['2']), belege: await page.evaluate(() => LT.leseTreppe.kern.belege(LT.progress.lesen(), '2').map((b) => [b.n, b.ok])), pruef: await page.evaluate(() => LT.leseTreppe.verlauf.ergebnisse.filter((r) => r.pruef).length) };
       };
@@ -649,7 +618,6 @@ module.exports = (part) => async function lesetreppe(env) {
       add('Erste Sitzung, alles richtig: noch kein Aufstieg (zwei Sitzungen), jede erste Antwort auf eine Prüfaufgabe ist genau ein Beleg', !a.sicher && a.fe && a.fe.auf !== '1' && a.belege.length === 1 && a.belege[0][0] === a.pruef && a.belege[0][1] === a.pruef && a.pruef >= 12, JSON.stringify(a));
       const b = await sitzung();
       add('Zweite Sitzung am selben Tag, alles richtig: Aufstieg mit Feier, ohne Wartetage; das früher gespeicherte Tempo „langsam“ ändert nichts', b.sicher && b.fe && b.fe.auf === '1' && b.fe.ist && b.belege.length === 2, JSON.stringify(b));
-      await page.context().close();
 
       // Abbruch nach wenigen Antworten: die Sitzung wird nicht gebucht, die Fehler bleiben trotzdem
       const p2 = await oeffne();
@@ -665,7 +633,6 @@ module.exports = (part) => async function lesetreppe(env) {
       const l2 = await lesen(p2);
       const bel = await p2.evaluate(() => LT.leseTreppe.kern.belege(LT.progress.lesen(), '2'));
       add('Abbruch: die erste (falsche) Antwort ist trotzdem gespeichert, obwohl die Sitzung nicht gebucht wird', Object.keys(l2.tage).length === 0 && bel.length === 1 && bel[0].n >= 1 && bel[0].ok === bel[0].n - 1, JSON.stringify([l2.tage, bel]));
-      await p2.context().close();
 
       // App vor dem Ende geschlossen: die Belege reichen schon, der nächste Start stuft auf
       const p3 = await oeffne();
@@ -680,7 +647,6 @@ module.exports = (part) => async function lesetreppe(env) {
       await warteAuf(p3, '.lt-start');
       const nach = await p3.evaluate(() => ({ sicher: !!LT.progress.lesen().sicher['2'], flo: document.querySelector('.lt-treppe').dataset.stufe }));
       add('Reichen die gesicherten Belege schon, steigt das Kind beim nächsten Start auf (Flo steht auf Stufe 3)', !(vor.sicher && vor.sicher['2']) && nach.sicher && nach.flo === '3', JSON.stringify([vor.sicher, nach]));
-      await p3.context().close();
     });
 
     await guard('Menü', async () => {
@@ -693,7 +659,6 @@ module.exports = (part) => async function lesetreppe(env) {
       let ok = true;
       try { await page.waitForSelector('.lt-wrap', { timeout: 8000 }); } catch (e) { ok = false; }
       add('Das Spiel startet aus dem Menü der Insel (Startkarte mit zwei Knöpfen oder erste Aufgabe)', ok, '');
-      await page.context().close();
     });
   }
 
@@ -761,15 +726,10 @@ module.exports = (part) => async function lesetreppe(env) {
       $$('.lt-wrap [data-lt=treppe] svg').forEach((s) => chk(R(s).width <= W + 1, label + ' Treppe zu breit'));
     }
   `;
-  for (let vi = 0; vi < VIEWS.length; vi++) {
-    if (!only('layout' + vi)) continue;
-    const [vname, vp] = VIEWS[vi];
-    await guard('Layout ' + vname, async () => {
-      if (SHOTS) fs.mkdirSync(SHOTS, { recursive: true });
-      const page = await oeffne(vp);
-      const bad = [];
-      const run = async (label, body) => { try { (await page.evaluate(`(async () => { ${LIB}\n${body}\n return bad; })()`)).forEach((m) => bad.push(m)); } catch (e) { bad.push(label + ' abgebrochen: ' + String(e.message || e).split('\n')[0]); } };
-      const shot = async (n) => { if (SHOTS) await page.screenshot({ path: path.join(SHOTS, `${vname.replace('×', 'x')}-${n}.png`) }).catch(() => {}); };
+  if (only('layout')) {
+    await guard('Layout', async () => {
+      const page = await oeffne(VIEWS[0][1]);
+      const G = H.layout(page, VIEWS, LIB, SHOTS), { bad, run, shot } = G; // G.naechste(): die nächste Aufgabe wird in einer anderen Größe aufgebaut
       const checkNow = async (label) => { await run(label, `await check(${JSON.stringify(label)});`); await shot(label.replace(/[^A-Za-z0-9]+/g, '-')); };
       // Startkarte und Platzhalter
       await START(page, 3, { karte: true });
@@ -783,9 +743,11 @@ module.exports = (part) => async function lesetreppe(env) {
       await warteAuf(page, '.lt-start');
       await page.evaluate(() => LT.engine.stop());
       for (let level = 1; level <= 5; level++) {
+        await G.naechste();
         await START(page, level);
         const gesehen = new Set();
         await lauf(page, {
+          maxMs: 300000,
           hook: async (st) => {
             const key = st.u || st.karte;
             if (!key || gesehen.has(key)) return;
@@ -821,6 +783,7 @@ module.exports = (part) => async function lesetreppe(env) {
               await checkNow(label);
               await run(label + ' ohne Scrollen', `await ohneScrollen(${JSON.stringify(label + ' ohne Scrollen')}, $$('.lt-wahlkarte').length, true);`);
             } else await checkNow(label);
+            await G.naechste();
           },
         });
       }
@@ -835,8 +798,7 @@ module.exports = (part) => async function lesetreppe(env) {
       await START(page, 3);
       await warteAuf(page, '[data-lt=ton-hinweis]');
       await checkNow('Hinweis');
-      add(`Layout ${vname}: Karten und alle Übungsformen aller Stufen: nichts ragt heraus, Ziele ≥ 60 px und erreichbar, Silben groß, nichts Endloses; in Ü2, „Silbe hören, geschriebene wählen“ und Ü5 (nach „Fertig gelesen“) liegen alle Antworten (vier als 2×2-Raster) ohne Scrollen im sichtbaren Bereich`, bad.length === 0, bad.slice(0, 6).join(' | '));
-      await page.context().close();
+      G.ergebnis((vname, bad) => add(`Layout ${vname}: Karten und alle Übungsformen aller Stufen: nichts ragt heraus, Ziele ≥ 60 px und erreichbar, Silben groß, nichts Endloses; in Ü2, „Silbe hören, geschriebene wählen“ und Ü5 (nach „Fertig gelesen“) liegen alle Antworten (vier als 2×2-Raster) ohne Scrollen im sichtbaren Bereich`, bad.length === 0, bad.length + ' Funde: ' + bad.slice(0, 6).join(' | ')));
     });
   }
   return out;

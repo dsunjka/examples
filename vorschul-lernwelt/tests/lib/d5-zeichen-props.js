@@ -9,9 +9,8 @@
    (4) Vorgaben der acht Stufen, Vielfalt, „Verbessere“-Aufgaben sind wirklich falsch.
    Grenze der Prüfung: Ob ein Satz natürlich klingt und ob ein Text eine zweite Satzgrenze zulässt, entscheidet ein Mensch. Die wenigen Stellen,
    an denen der Nachlöser eine zweite Grenze nicht ausschließen kann, stehen in VON_HAND (gelesen und als falsch beurteilt, mit Grund). */
-const fs = require('fs');
 const path = require('path');
-const vm = require('vm');
+const laden = require('./app-laden');
 const X = require('./d5-zeichen-regeln');
 
 const ROOT = path.resolve(__dirname, '..', '..');
@@ -27,8 +26,8 @@ function load() {
     k4: { MAX_LEVEL: 8, FIXED_START: {}, skillInfo: () => null, registerSkills: () => {} },
     registerGame: () => {},
   };
-  const ctx = vm.createContext({ window, console: { log: () => {}, warn: (...a) => errors.push(a.join(' ')), error: (...a) => errors.push(a.join(' ')) } });
-  FILES.forEach((f) => vm.runInContext(fs.readFileSync(path.join(ROOT, f), 'utf8'), ctx, { filename: f }));
+  const ctx = { window, console: { log: () => {}, warn: (...a) => errors.push(a.join(' ')), error: (...a) => errors.push(a.join(' ')) } };
+  laden(ROOT, FILES, ctx);
   return { G: window.LT.gym, Z: window.LT.gym.zeichen, D: window.LT.gym.zeichenDaten, errors };
 }
 

@@ -13,6 +13,7 @@
    - Layout in sieben Größen: nichts abgeschnitten, Knöpfe ≥ 44 px, kein seitliches Scrollen, nichts unter Flo, keine endlosen Animationen
    ========================================================================== */
 const { res, kid, open, seedScript } = require('./profiles-lib');
+const teile = require('../lib/teile');
 
 const SETTINGS_K4 = { stage: 'klasse4', speechMode: 'tap', showText: true, dailyLimit: 45, breakMinutes: 30, demoFirst: false, wordIntro: false, previewTap: false };
 const k4kid = (extra = {}) => kid(5, Object.assign({ name: 'Lea', settings: SETTINGS_K4 }, extra));
@@ -26,11 +27,20 @@ function noLifecycle() {
   document.addEventListener = (t, ...r) => (t === 'visibilitychange' ? undefined : od(t, ...r));
 }
 
-module.exports = async function mal(env) {
+const TEILE = {
+  // Abschnitte (guard) dieser Datei (siehe tests/lib/teile.js)
+  logik: [1, 2, 3, 4, 5, 6],
+  rechne: [7, 8],
+  spiegel: [9, 10, 11, 12, 13, 14],
+  layout: [15],
+};
+
+module.exports = (teil) => async function mal(env) {
+  const gehoert = teile(TEILE, teil);
   const out = [];
   const add = (name, ok, reason) => out.push(res('Mal-Atelier: ' + name, ok, reason));
   /** Ein Abschnitt, der abbricht (Zeitüberschreitung, Fehler), meldet sich selbst, statt alle anderen Ergebnisse zu verschlucken. */
-  const guard = async (n, fn) => { try { await fn(); } catch (e) { add('Abschnitt ' + n + ' abgebrochen', false, String((e && e.message) || e).split('\n').slice(0, 3).join(' ')); } };
+  const guard = async (n, fn) => { if (!gehoert(n)) return; try { await fn(); } catch (e) { add('Abschnitt ' + n + ' abgebrochen', false, String((e && e.message) || e).split('\n').slice(0, 3).join(' ')); } };
 
   /* ======================= Anmeldung der Spiele ======================= */
   await guard(1, async () => {
@@ -383,6 +393,9 @@ module.exports = async function mal(env) {
       // 1000 Aufgaben je Motiv und Stufe
       const stats = { total: 0, bad: [], synth: 0, off: 0, nofit: 0, due: 0, easy: [], perCombo: [], texts: 0 };
       const t0 = performance.now();
+      // Wer gerade spielt, ändert sich hier nicht: einmal lesen statt bei jeder Aufgabe aus dem Gerätespeicher (die Hälfte der Rechenzeit)
+      const aktiv = LT.profiles.active, wer = LT.profiles.active();
+      LT.profiles.active = () => wer;
       for (let lv = 1; lv <= 8; lv++) {
         RM.SKILLS.forEach((s) => { K.skills()[s] = { lv, n: 20, ok: 10, streak: 0, t: 0 }; });
         RM.motifs().forEach((m) => {
@@ -421,6 +434,7 @@ module.exports = async function mal(env) {
           stats.perCombo.push(n);
         });
       }
+      LT.profiles.active = aktiv;
       stats.ms = Math.round(performance.now() - t0);
       o.tasks = stats;
       // Stufe wirkt: bei Stufe 8 sind die Aufgaben schwerer als bei Stufe 1 (mittlere Zahlengröße der Ergebnisse)
@@ -871,7 +885,7 @@ module.exports = async function mal(env) {
 
   /* ======================= Oberfläche und Layout (sieben Größen) ======================= */
   const LIB = `
-    const W = innerWidth, H = innerHeight, wait = (ms) => new Promise((r) => setTimeout(r, ms));
+    const W = innerWidth, H = innerHeight, wait = async (ms) => { await new Promise((r) => setTimeout(r, ms)); await window.__ruhe(); }; // gemessen wird erst, wenn die Einblendungen fertig sind
     const R = (n) => n.getBoundingClientRect();
     const inV = (r) => r.left >= -1 && r.top >= -1 && r.right <= W + 1 && r.bottom <= H + 1;
     const bad = [];

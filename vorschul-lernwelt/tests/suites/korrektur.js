@@ -9,16 +9,25 @@
 const fs = require('fs');
 const path = require('path');
 const { res, kid, open } = require('./profiles-lib');
+const teile = require('../lib/teile');
 
 const ROOT = path.resolve(__dirname, '../..');
 const SETTINGS_K4 = { stage: 'klasse4', speechMode: 'tap', showText: true, dailyLimit: 45, breakMinutes: 30, demoFirst: false, wordIntro: false, previewTap: false };
 const k4kid = (extra = {}) => kid(5, Object.assign({ name: 'Lea', settings: SETTINGS_K4 }, extra));
 const read = (f) => fs.readFileSync(path.join(ROOT, f), 'utf8');
 
-module.exports = async function korrektur(env) {
+const TEILE = {
+  // Abschnitte (guard) dieser Datei (siehe tests/lib/teile.js)
+  logik: ['R-Logik', 'Sammeln-Logik', 'Sammeln-Sticker', 'Malen-Logik'],
+  ablauf: ['R-UI', 'Malen-Atelier'],
+  layout: ['R-Layout', 'Sammeln-Layout', 'Malen-Layout'],
+};
+
+module.exports = (teil) => async function korrektur(env) {
+  const gehoert = teile(TEILE, teil);
   const out = [];
   const add = (name, ok, reason) => out.push(res('Korrektur: ' + name, ok, reason));
-  const guard = async (n, fn) => { try { await fn(); } catch (e) { add('Abschnitt ' + n + ' abgebrochen', false, String((e && e.message) || e).split('\n').slice(0, 3).join(' ')); } };
+  const guard = async (n, fn) => { if (!gehoert(n)) return; try { await fn(); } catch (e) { add('Abschnitt ' + n + ' abgebrochen', false, String((e && e.message) || e).split('\n').slice(0, 3).join(' ')); } };
 
   /* ======================= Roboter: Spiellogik ohne Browser ======================= */
   await guard('R-Logik', async () => {
@@ -410,7 +419,7 @@ module.exports = async function korrektur(env) {
       const page = await open(env, { picked: true, local: { profile: k4kid() }, query: '&unlock=real', viewport: { width: w, height: h } });
       const r = await page.evaluate(async () => {
         const A = LT.app, S = LT.k4s, P = LT.progress, o = {};
-        const wait = (ms) => new Promise((r2) => setTimeout(r2, ms));
+        const wait = async (ms) => { await new Promise((r2) => setTimeout(r2, ms)); await window.__ruhe(); };
         P.profile.stars = 5; P.profile.stickers = LT.stickersFor().slice(0, 3).map((s) => s.id); P.profile.bonusStickers = 0;
         A.showAlbum(); await wait(300);
         const st = document.querySelector('.album-stars'), pr = document.querySelector('.album-progress');
@@ -566,6 +575,7 @@ module.exports = async function korrektur(env) {
       await page.click('.sa-card[data-slot="0"]');
       await page.waitForSelector('.sa-canvas');
       await page.waitForTimeout(400);
+      await page.evaluate(() => window.__ruhe());
       sizes[w + 'x' + h] = await page.evaluate(() => { const c = document.querySelector('.sa-canvas').getBoundingClientRect(); const tabs = !!document.querySelector('.sa-tab'); return { w: Math.round(c.width), h: Math.round(c.height), tabs, hs: document.documentElement.scrollWidth <= innerWidth + 1, bottom: Math.round(c.bottom), vh: innerHeight }; });
       await page.context().close();
     }

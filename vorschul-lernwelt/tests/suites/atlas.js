@@ -7,13 +7,14 @@
               Prüfer mit eigenen Tabellen und eigener Geometrie bestimmt jede Antwort neu), Gegenproben (eingebaute Fehler in Tabellen werden gefunden)
    - spielen: Auswahl, jede Aufgabenart durch Antippen (richtig, falsch mit Tipp, Lösung + „Weiter“), echtes Antippen der Karte, Ersatz bei zu kleinem Ziel,
               Beruhigungszeit gegen Doppeltippen, Auswahl oben nach dem Aufgabenwechsel, Wiederholung von gestern, Runde „Gemischt“, Zeitlimit
-   - welt:    2D-Insel und 3D-Wegweiser (Grundfläche frei, wie bei den anderen Wahrzeichen)
-   - layout0 … layout6: sieben Bildschirmgrößen: nichts abgeschnitten, Ziele ≥ 44 px (Tippkarten: siehe Ersatzregel), kein seitliches Scrollen, nichts unter Flo, keine endlosen Animationen
-   Bilder zum Ansehen: Umgebungsvariable ATLAS_SHOTS=<Ordner> (nur in den Layout-Teilen, sonst wird nichts geschrieben).
+   - welt, welt3d (Job k4-welt, für alle Stationen zusammen): 2D-Insel und 3D-Wegweiser (Grundfläche frei, wie bei den anderen Wahrzeichen)
+   - layout:  einmal gespielt, an jeder Stelle in sieben Bildschirmgrößen gemessen (tests/lib/groessen.js): nichts abgeschnitten, Ziele ≥ 44 px (Tippkarten: siehe Ersatzregel), kein seitliches Scrollen, nichts unter Flo, keine endlosen Animationen
+   Bilder zum Ansehen: Umgebungsvariable ATLAS_SHOTS=<Ordner> (nur im Layout-Teil, sonst wird nichts geschrieben).
    ========================================================================== */
 const fs = require('fs');
 const path = require('path');
 const { res, kid, open } = require('./profiles-lib');
+const H = require('../lib/station-hilfe');
 const props = require('../lib/atlas-props');
 
 const ROOT = path.resolve(__dirname, '..', '..');
@@ -33,6 +34,7 @@ function FORCE(f) {
   A.gen = (id, lv) => {
     window.__gens++; window.__used = [];
     if (!f) { const t = g(id, lv); window.__ft = t; return t; }
+    if (f.fest) return (window.__ft = window.__fest); // dieselbe Aufgabe noch einmal (Layout: je Größe neu aufgebaut)
     let best = null, score = -1;
     for (let i = 0; i < (f.pool || 30); i++) {
       const t = g(f.skill, f.lv);
@@ -75,7 +77,7 @@ function ANSWER(right) {
   return 'tap';
 }
 
-/** Teile (damit die Läufe parallel laufen): 'logik', 'spielen', 'welt', 'layout0' … 'layout6' (je eine Größe). */
+/** Teile (damit die Läufe parallel laufen): 'logik', 'spielen', 'welt', 'layout'. */
 module.exports = (part) => async function atlas(env) {
   const out = [];
   const only = (name) => part === name;
@@ -290,6 +292,9 @@ module.exports = (part) => async function atlas(env) {
   });
 
   /* ======================= Spielen durch Antippen ======================= */
+  const geladen = H.eineSeite((viewport) => open(env, { picked: true, local: { profile: k4kid() }, query: '&unlock=real', viewport }));
+  /** Eine Seite für alle Abschnitte, jeweils mit frischem Kind und ohne erzwungene Aufgabenart */
+  const seite = async (viewport, mehr) => { const page = await geladen(viewport, mehr); await page.evaluate(`(${FORCE})(null)`); return page; };
   const START = async (page, f) => {
     await page.evaluate(`(${FORCE})(${JSON.stringify(f || null)})`);
     await page.evaluate((g) => { LT.ui.gateReset(); LT.app.screen = null; LT.test.start(g); }, GAME);
@@ -301,11 +306,11 @@ module.exports = (part) => async function atlas(env) {
   const ANS = (page, right) => page.evaluate(`(${ANSWER})(${right})`);
 
   if (only('spielen')) await guard('Spielen', async () => {
-    const p0 = await open(env, { picked: true, local: { profile: k4kid() }, query: '&unlock=real', viewport: { width: 1024, height: 768 } });
-    await loadKinds(p0); await p0.context().close();
+    const p0 = await seite({ width: 1024, height: 768 });
+    await loadKinds(p0);
     const bad = [], fell = [];
     for (const [skill, kind, lv] of KINDS) {
-      const page = await open(env, { picked: true, local: { profile: k4kid() }, query: '&unlock=real', viewport: { width: 1024, height: 768 } });
+      const page = await seite({ width: 1024, height: 768 });
       const nm = `${skill}/${kind}${lv}`;
       try {
         await START(page, { skill, kind, lv, pool: 60 });
@@ -324,7 +329,7 @@ module.exports = (part) => async function atlas(env) {
         await page.waitForTimeout(300);
         const t2 = await page.evaluate(() => ({ tip: window.__ft.tip, alt: window.__ft.alt && window.__ft.alt.tip, why: window.__ft.why, an: window.__ft.an, ui: window.__ft.ui }));
         const w1 = await ANS(page, false);
-        if (w1 === 'keine falsche Antwort mehr') { bad.push(nm + ' keine falsche Antwort wählbar'); await page.context().close(); continue; }
+        if (w1 === 'keine falsche Antwort mehr') { bad.push(nm + ' keine falsche Antwort wählbar'); continue; }
         await page.waitForSelector('.k4-fb.is-tip', { timeout: 6000 });
         const tip = await page.evaluate(() => document.querySelector('.k4-fb').textContent);
         if (!/So geht’s/.test(tip) || !(tip.includes(t2.tip.slice(0, 20)) || (t2.alt && tip.includes(t2.alt.slice(0, 20))))) bad.push(nm + ' Tipp fehlt/abweichend: ' + tip.slice(0, 70));
@@ -346,7 +351,6 @@ module.exports = (part) => async function atlas(env) {
         const r2 = await page.evaluate((s) => { const x = LT.progress.profile.k4.skills[s]; return { n: x.n, ok: x.ok, rep: (x.rep || []).length, due: !!x.due, streak: x.streak }; }, skill);
         if (r2.n !== 2 || r2.ok !== 1 || r2.rep !== 1 || !r2.due || r2.streak !== -1) bad.push(nm + ' Fehler gemerkt: ' + JSON.stringify(r2));
       } catch (e) { bad.push(nm + ' abgebrochen: ' + String(e.message).split('\n')[0]); }
-      await page.context().close();
     }
     add(`Durchspielen je Art (${KINDS.length} Aufgabenarten aus der Stufentabelle, auf der höchsten Stufe der Art; ${fell.length} davon mit Ersatzaufgabe, weil das Ziel zu klein ist): richtig zählt auf Anhieb; falsch → Tipp ohne „Weiter“, der die Lösung nicht nennt; nochmal falsch → „Die Lösung“ mit Begründung + „Weiter“; Fehler für morgen gemerkt (rep, fällig, Serie −1)`,
       bad.length === 0 && KINDS.length >= 55, bad.slice(0, 4).join(' | ') + ' (Arten ' + KINDS.length + ')');
@@ -357,7 +361,7 @@ module.exports = (part) => async function atlas(env) {
     const bad = [];
     const CASES = [['atland', 'tapLand', 3], ['atland', 'tapCap', 5], ['atbayern', 'tapCity', 3], ['atbayern', 'tapRbz', 2], ['atrichtung', 'adj', 3], ['atkarte', 'raster', 3], ['ateuropa', 'tapMeer', 4], ['atkarte', 'legende', 2]];
     for (const [skill, kind, lv] of CASES) {
-      const page = await open(env, { picked: true, local: { profile: k4kid() }, query: '&unlock=real', viewport: { width: 1024, height: 768 } });
+      const page = await seite({ width: 1024, height: 768 });
       try {
         let tries = 0, ui = '';
         while (tries++ < 6) {
@@ -366,7 +370,7 @@ module.exports = (part) => async function atlas(env) {
           if (/is-tap/.test(ui)) break;
           await page.evaluate(() => LT.app.showHome && LT.app.showHome());
         }
-        if (!/is-tap/.test(ui)) { bad.push(kind + ': keine Tippaufgabe ' + ui); await page.context().close(); continue; }
+        if (!/is-tap/.test(ui)) { bad.push(kind + ': keine Tippaufgabe ' + ui); continue; }
         await page.waitForTimeout(900); // Beruhigungszeit
         // Ziel in Bildschirmpunkten (Mitte), dann echter Mausklick
         const pos = (wrong) => page.evaluate((w) => {
@@ -394,14 +398,13 @@ module.exports = (part) => async function atlas(env) {
         // erst falsch, dann richtig: nicht „auf Anhieb“
         if (r.n !== 1 || r.ok !== 0) bad.push(kind + ': nach falsch + richtig zählt der Treffer ' + JSON.stringify(r));
       } catch (e) { bad.push(kind + ' abgebrochen: ' + String(e.message).split('\n')[0]); }
-      await page.context().close();
     }
     add('Echtes Antippen mit der Maus (Land, Hauptstadt, Stadt, Regierungsbezirk, Nachbarort, Planfeld, Meer, Legendenzeichen): das Ziel liegt auf der Karte, ein falscher Tipp gibt den Hinweis, danach zählt der richtige Tipp („nicht auf Anhieb“)', bad.length === 0, bad.slice(0, 4).join(' | '));
   });
 
   /* [Ersatz] Ist ein Ziel zu klein, kommt dieselbe Frage als Auswahl */
   if (only('spielen')) await guard('Ersatz', async () => {
-    const page = await open(env, { picked: true, local: { profile: k4kid() }, query: '&unlock=real', viewport: { width: 667, height: 320 } });
+    const page = await seite({ width: 667, height: 320 });
     const bad = [];
     let fall = 0, tap = 0;
     for (let i = 0; i < 6; i++) {
@@ -412,26 +415,21 @@ module.exports = (part) => async function atlas(env) {
     }
     if (fall + tap !== 6) bad.push('Zählung ' + fall + '/' + tap);
     add('Ersatzregel auf kleinem Bildschirm (667×320): Länder, die als Fläche zu klein zum Antippen sind, werden als Auswahlfrage gestellt (vier Antworten, kein Tippen); große Länder bleiben Tippaufgaben (' + fall + ' Ersatz, ' + tap + ' Tippen in 6 Aufgaben)', bad.length === 0, bad.join(' | '));
-    await page.context().close();
   });
 
   /* [Beruhigungszeit] */
   if (only('spielen')) await guard('Beruhigungszeit', async () => {
-    const page = await open(env, { picked: true, local: { profile: k4kid() }, query: '&unlock=real', viewport: { width: 1024, height: 768 } });
-    await START(page, { skill: 'atland', kind: 'capDE', lv: 1, pool: 30 });
+    const page = await seite({ width: 1024, height: 768 });
     const bad = [];
-    const st0 = await page.evaluate(() => { const n = document.querySelector('.at-wrap'); return n && { cls: n.classList.contains('k4-settling'), pe: getComputedStyle(n).pointerEvents }; });
+    const [st0, st1] = await H.beruhigung(page, '.at-wrap', () => START(page, { skill: 'atland', kind: 'capDE', lv: 1, pool: 30 }));
     if (!st0 || !st0.cls || st0.pe !== 'none') bad.push('Eingabebereich nimmt direkt nach dem Aufbau noch Berührungen an: ' + JSON.stringify(st0));
-    await page.waitForTimeout(900);
-    const st1 = await page.evaluate(() => { const n = document.querySelector('.at-wrap'); return n && { cls: n.classList.contains('k4-settling'), pe: getComputedStyle(n).pointerEvents }; });
     if (!st1 || st1.cls || st1.pe === 'none') bad.push('Eingabebereich bleibt nach der Beruhigungszeit gesperrt: ' + JSON.stringify(st1));
     add('Beruhigungszeit: direkt nach dem Aufbau einer Aufgabe nimmt der Eingabebereich keine Berührung an (Doppeltippen), nach 0,7 s schon', bad.length === 0, bad.join(' | '));
-    await page.context().close();
   });
 
   /* [Anfang oben] */
   if (only('spielen')) await guard('Anfang oben', async () => {
-    const page = await open(env, { picked: true, local: { profile: k4kid() }, query: '&unlock=real', viewport: { width: 375, height: 667 } });
+    const page = await seite({ width: 375, height: 667 });
     await START(page, { skill: 'atkarte', kind: 'kombi', lv: 8, pool: 40 });
     const bad = [];
     await page.evaluate(() => { const st = document.querySelector('.stage'); st.scrollTop = st.scrollHeight; });
@@ -443,11 +441,10 @@ module.exports = (part) => async function atlas(env) {
     if (r.top !== 0) bad.push('Bühne nicht oben: ' + r.top + ' (vorher ' + sc + ')');
     if (r.qTop < r.stTop - 1) bad.push('Frage oben abgeschnitten: ' + JSON.stringify(r));
     add('Nach dem Aufgabenwechsel steht die Bühne ganz oben und die Frage ist sichtbar (375×667, vorher nach unten gescrollt)', bad.length === 0, bad.join(' | '));
-    await page.context().close();
   });
 
   if (only('spielen')) await guard('Wiederholung', async () => {
-    const page = await open(env, { picked: true, local: { profile: k4kid() }, query: '&unlock=real', viewport: { width: 1024, height: 768 } });
+    const page = await seite({ width: 1024, height: 768 });
     await page.evaluate(() => {
       const A = LT.k4.at;
       let t = A.gen('atbayern', 4), n = 0;
@@ -461,11 +458,10 @@ module.exports = (part) => async function atlas(env) {
     await page.waitForSelector('.at-q');
     const r = await page.evaluate(() => ({ review: !!document.querySelector('.k4-chip-review'), q: document.querySelector('.at-q').textContent, want: window.__rt.q, opts: [...document.querySelectorAll('.at-opt')].map((n) => n.textContent).join('|'), wantOpts: window.__rt.opts.join('|') }));
     add('Wiederholung von gestern: die vorgemerkte Fehlaufgabe kommt zuerst wieder (mit Hinweis „Wiederholung von gestern“), mit derselben Frage und denselben Antworten (aus Art + Bauplan neu aufgebaut)', r.review && r.q === r.want && r.opts === r.wantOpts, JSON.stringify(r));
-    await page.context().close();
   });
 
   if (only('spielen')) await guard('Runde', async () => {
-    const page = await open(env, { picked: true, local: { profile: k4kid() }, query: '&unlock=real', viewport: { width: 1024, height: 768 } });
+    const page = await seite({ width: 1024, height: 768 });
     await page.evaluate((g) => { LT.ui.gateReset(); LT.app.screen = null; LT.test.start(g); }, GAME);
     await page.waitForSelector('.k4-mix');
     const pick = await page.evaluate(() => ({ skills: document.querySelectorAll('.k4-skill').length, mix: !!document.querySelector('.k4-mix'),
@@ -475,22 +471,15 @@ module.exports = (part) => async function atlas(env) {
     await page.click('.k4-mix');
     await page.waitForSelector('.at-q');
     const skills = new Set();
-    for (let i = 0; i < 160; i++) {
-      const s = await page.evaluate(() => ({ st: LT.test.state(), sk: ((document.querySelector('.k4-chip-name') || {}).textContent) || '' }));
-      if (s.st.ended) break;
-      if (s.sk) skills.add(s.sk);
-      if (s.st.hasSolver) await page.evaluate(() => LT.test.solve());
-      await page.waitForTimeout(150);
-    }
+    (await H.loeseRunde(page, () => (document.querySelector('.k4-chip-name') || {}).textContent || '')).forEach((s) => { if (s) skills.add(s); });
     const end = await page.evaluate(() => ({ ended: LT.test.state().ended, rec: LT.progress.game('atlas'), items: Object.keys((LT.progress.profile.items || {}).atlas || {}), skills: Object.keys(LT.progress.profile.k4.skills) }));
     const mine = ['atrichtung', 'atkarte', 'atbayern', 'atland', 'ateuropa'];
     add('Runde „Gemischt“ mit dem Test-Löser (lösen über die Oberfläche: Auswahl, Tippen auf Karte/Plan, Weiter): endet nach 8 Aufgaben, Fertigkeiten bekommen Stand, mehrere Fertigkeiten kommen vor',
       end.ended && end.rec.rounds === 1 && skills.size >= 3 && end.items.length >= 1 && end.items.every((k) => mine.includes(k)) && end.skills.filter((k) => mine.includes(k)).length >= 3, JSON.stringify([[...skills], end]));
-    await page.context().close();
   });
 
   if (only('spielen')) await guard('Zeitlimit', async () => {
-    const p2 = await open(env, { picked: true, query: '&unlock=real', local: { profile: k4kid({ daily: {} }) } });
+    const p2 = await seite({ width: 1180, height: 820 }, { daily: {} });
     await p2.evaluate((g) => { LT.app.graceSeconds = 1; LT.app.screen = null; LT.app.startGame(g, { from: 'area' }); }, GAME);
     await p2.waitForSelector('.k4-mix');
     await p2.click('.k4-mix');
@@ -499,22 +488,15 @@ module.exports = (part) => async function atlas(env) {
     await p2.waitForTimeout(3200);
     const t = await p2.evaluate(() => ({ q: !!document.querySelector('.at-q'), limit: !!document.querySelector('.limit-screen'), screen: LT.app.screen }));
     add('Zeitlimit: das Aufgabenspiel wird mitten in der Runde nicht abgebrochen (das Tor greift am Rundenende, wie im Dojo)', t.q && !t.limit && t.screen === 'game', JSON.stringify(t));
-    await p2.context().close();
-    const page = await open(env, { picked: true, query: '&unlock=real', local: { profile: k4kid({ daily: {} }) } });
+    const page = await seite({ width: 1180, height: 820 }, { daily: {} });
     await page.evaluate((g) => { LT.ui.gateReset(); LT.app.screen = null; LT.app.startGame(g, { from: 'area' }); }, GAME);
     await page.waitForSelector('.k4-mix');
-    for (let i = 0; i < 160; i++) {
-      const st = await page.evaluate(() => LT.test.state());
-      if (st.ended) break;
-      if (st.hasSolver) await page.evaluate(() => LT.test.solve());
-      await page.waitForTimeout(120);
-    }
+    await H.loeseRunde(page);
     await page.evaluate(() => { LT.progress.profile.daily[LT.util.today()] = 46 * 60; LT.progress.save(true); });
     await page.click('.round-again');
     await page.waitForSelector('.limit-screen', { timeout: 5000 }).catch(() => {});
     const lim = await page.evaluate(() => ({ limit: !!document.querySelector('.limit-screen'), game: LT.engine.current && LT.engine.current.id, screen: LT.app.screen }));
     add('Zeitlimit: „Nochmal“ nach Ende der Zeit führt zum Limit-Bildschirm (keine neue Runde)', lim.limit && !lim.game && lim.screen === 'limit', JSON.stringify(lim));
-    await page.context().close();
   });
 
   /* ======================= Insel 2D und 3D ======================= */
@@ -537,19 +519,8 @@ module.exports = (part) => async function atlas(env) {
     add('Keine Fehler in der Konsole (Insel 2D)', errs.length === 0, errs.join(' | '));
     await page.context().close();
   });
-  if (only('welt')) await guard('Insel 3D', async () => {
-    const page = await open(env, { picked: true, local: { profile: k4kid() }, query: '&unlock=real&3d=1', viewport: { width: 1024, height: 768 } });
-    const errs = [];
-    page.on('pageerror', (e) => errs.push(e.message));
-    page.on('console', (m) => { if (m.type() === 'error') errs.push(m.text()); });
-    const SLOW = { timeout: 90000 };
-    await page.waitForFunction(() => window.LT && LT.w3d, null, SLOW);
-    const started = await page.evaluate(() => LT.w3d.start());
-    await page.waitForFunction(() => LT.w3d.stats.frames >= 2, null, SLOW).catch(() => {});
-    await page.evaluate(() => { LT.app.screen = null; LT.app.showArea('sach4'); });
-    await page.waitForSelector('.game-card');
-    const f0 = await page.evaluate(() => LT.w3d.stats.frames);
-    await page.waitForFunction((f) => LT.w3d.stats.frames > f + 1, f0, SLOW).catch(() => {});
+  if (only('welt3d')) await guard('Insel 3D', async () => {
+    const { page, errs, started, f0 } = await H.insel3d(env, () => open(env, { picked: true, local: { profile: k4kid() }, query: '&unlock=real&3d=1', viewport: { width: 1024, height: 768 } }), 'sach4');
     const R = await page.evaluate(() => {
       const isl = LT.w3d.islands.sach4, names = [];
       const root = isl && (isl.group || isl);
@@ -591,7 +562,6 @@ module.exports = (part) => async function atlas(env) {
     add('3D-Insel „Forscher-Labor“: der Wegweiser überdeckt kein anderes Wahrzeichen (Grundflächen frei)', hits.length === 0, hits.join('; ') + ' || ' + (me ? [me.x0, me.x1, me.z0, me.z1].map((v) => v.toFixed(1)).join('/') : '?') + ' alle: ' + (O.rows || []).map((r) => r.n + ':' + [r.x0, r.x1, r.z0, r.z1].map((v) => Math.round(v * 10) / 10).join('/')).join(' '));
     const size = me ? Math.max(me.w, me.d) : 99;
     add('3D-Insel „Forscher-Labor“: ein einziger kleiner Wegweiser (Grundfläche unter 2,2), die Insel bleibt vollständig (zusammengefasstes Gitter), Bilder laufen, keine Fehler', started === true && R.has && R.sign === 1 && size < 2.2 && R.frames > f0 && errs.length === 0, JSON.stringify([started, R, f0, size]) + errs.join(' | '));
-    await page.context().close();
   });
 
   /* ======================= Layout in sieben Größen ======================= */
@@ -674,11 +644,9 @@ module.exports = (part) => async function atlas(env) {
   `;
   const SHOTS = process.env.ATLAS_SHOTS || '';
   if (SHOTS) fs.mkdirSync(SHOTS, { recursive: true });
-  for (let vi = 0; vi < VIEWS.length; vi++) {
-    const [vname, vp] = VIEWS[vi];
-    if (!only('layout' + vi)) continue;
-    await guard('Layout ' + vname, async () => {
-      const page = await open(env, { picked: true, local: { profile: k4kid() }, viewport: vp, query: '&unlock=real' });
+  if (only('layout')) {
+    await guard('Layout', async () => {
+      const page = await seite(VIEWS[0][1]);
       await loadKinds(page);
       // je Aufbau (Ui, Bildart, Legende, Maßstabsleiste, Raster) eine Art; Tippaufgaben immer alle
       const sig = await page.evaluate((kinds) => {
@@ -692,45 +660,68 @@ module.exports = (part) => async function atlas(env) {
         });
         return keep;
       }, KINDS);
-      const bad = [];
-      let fallbacks = 0;
-      const run = async (label, body) => { try { (await page.evaluate(`(async () => { ${LIB}\n${body}\n return bad; })()`)).forEach((m) => bad.push(label + ': ' + m)); } catch (e) { bad.push(label + ' abgebrochen: ' + String(e.message || e).split('\n')[0]); } };
-      const shot = async (n) => { if (SHOTS) await page.screenshot({ path: path.join(SHOTS, `${vname.replace('×', 'x')}-${n}.png`) }).catch(() => {}); };
+      const fallbacks = {}; // je Größe
+      const G = H.layout(page, VIEWS, LIB, SHOTS), { bad, run, shot } = G;
       // Auswahl
       await page.evaluate((g) => { LT.ui.gateReset(); LT.app.screen = null; LT.test.start(g); }, GAME);
       await page.waitForSelector('.k4-skill');
-      await run('Auswahl', `await wait(500); $$('.k4-skill, .k4-mix').forEach((n, i) => reachable(n, 'Auswahl ' + i)); noHScroll('Auswahl'); infinite($('.k4-pick'), 'Auswahl'); stage().scrollTop = 0; await wait(50); chk(R($('.k4-pick-title')).top >= R(stage()).top - 1, 'Titel oben abgeschnitten'); const sr = $('.at-source'); chk(sr && R(sr).right <= W + 1 && R(sr).left >= -1, 'Quellenhinweis seitlich');`);
+      await run('Auswahl', `$$('.k4-skill, .k4-mix').forEach((n, i) => reachable(n, 'Auswahl ' + i)); noHScroll('Auswahl'); infinite($('.k4-pick'), 'Auswahl'); stage().scrollTop = 0; await wait(50); chk(R($('.k4-pick-title')).top >= R(stage()).top - 1, 'Titel oben abgeschnitten'); const sr = $('.at-source'); chk(sr && R(sr).right <= W + 1 && R(sr).left >= -1, 'Quellenhinweis seitlich');`, 500);
       await shot('auswahl');
+      /** Aufgabe aufbauen (im Browser, ohne Umweg); fest: dieselbe Aufgabe wie zuletzt. Liefert Oberfläche der Aufgabe und ob sie als Ersatz-Auswahl kam */
+      const baue = async (f) => {
+        await page.evaluate(`(${FORCE})(${JSON.stringify(f)})`);
+        return page.evaluate(async ([g, id]) => {
+          const da = async (s) => { for (let i = 0; i < 1500; i++) { const n = document.querySelector(s); if (n) return n; await new Promise((r) => setTimeout(r, 20)); } throw new Error(s + ' fehlt'); };
+          LT.ui.gateReset(); LT.app.screen = null; LT.test.start(g);
+          (await da('.k4-skill[data-skill="' + id + '"]')).click();
+          await da('.at-q');
+          window.__fest = window.__ft;
+          return { ui: window.__ft.ui, ersatz: /is-fallback/.test(document.querySelector('.at-wrap').className) };
+        }, [GAME, f.skill]);
+      };
+      /** Eine Aufgabe in den gegebenen Größen: am Anfang, nach dem Tipp, nach der Lösung. baue() ist schon gelaufen */
+      const spiele = async (label, run, nur) => {
+        await page.waitForTimeout(300);
+        await run(label, `await check('${label}');`);
+        await shot(label.replace(/\//g, '-') + '-1', null, nur);
+        // falsch → Tipp → Lösung
+        const w1 = await ANS(page, false);
+        if (w1 === 'keine falsche Antwort mehr') throw new Error('keine falsche Antwort');
+        await page.waitForSelector('.k4-fb.is-tip', { timeout: 6000 });
+        await run(label + ' nach Tipp', `await check('${label} Tipp'); const fb = $('.k4-fb'); chk(R(fb).left >= -1 && R(fb).right <= W + 1, 'Tipptext seitlich'); fb.scrollIntoView({block:'nearest'}); chk(R(fb).bottom <= H + 1 && R(fb).top >= -1 || R(fb).height > H - 60, 'Tipp nicht erreichbar ' + box(fb));`, 800);
+        await shot(label.replace(/\//g, '-') + '-2tip', null, nur);
+        const second = await ANS(page, false);
+        if (second === 'keine falsche Antwort mehr') return;
+        await page.waitForSelector('.k4-fb.is-miss', { timeout: 6000 });
+        await run(label + ' nach Lösung', `await check('${label} Lösung'); reachable($('.k4-next'), 'Weiter'); const fb = $('.k4-fb'); chk(R(fb).left >= -1 && R(fb).right <= W + 1, 'Lösungstext seitlich');`, 700);
+        await shot(label.replace(/\//g, '-') + '-3lsg', null, nur);
+      };
+      let nr = 0;
       for (const [skill, kind, lv] of sig) {
-        const label = `${skill}/${kind}${lv}`;
+        const label = `${skill}/${kind}${lv}`, dreh = nr++ % VIEWS.length, folge = VIEWS.slice(dreh).concat(VIEWS.slice(0, dreh)).map((v) => v[0]);
         try {
-          await page.evaluate(`(${FORCE})(${JSON.stringify({ skill, kind, lv, pool: 40 })})`);
-          await page.evaluate((g) => { LT.ui.gateReset(); LT.app.screen = null; LT.test.start(g); }, GAME);
-          await page.waitForSelector('.k4-skill');
-          await page.evaluate((id) => document.querySelector('.k4-skill[data-skill="' + id + '"]').click(), skill);
-          await page.waitForSelector('.at-q');
-          await page.waitForTimeout(300);
-          const fb0 = await page.evaluate(() => /is-fallback/.test(document.querySelector('.at-wrap').className));
-          if (fb0) fallbacks++;
-          await run(label, `await check('${label}');`);
-          await shot(label.replace(/\//g, '-') + '-1');
-          // falsch → Tipp → Lösung
-          const w1 = await ANS(page, false);
-          if (w1 === 'keine falsche Antwort mehr') { bad.push(label + ' keine falsche Antwort'); continue; }
-          await page.waitForSelector('.k4-fb.is-tip', { timeout: 6000 });
-          await run(label + ' nach Tipp', `await wait(600); await check('${label} Tipp'); const fb = $('.k4-fb'); chk(R(fb).left >= -1 && R(fb).right <= W + 1, 'Tipptext seitlich'); fb.scrollIntoView({block:'nearest'}); chk(R(fb).bottom <= H + 1 && R(fb).top >= -1 || R(fb).height > H - 60, 'Tipp nicht erreichbar ' + box(fb));`);
-          await shot(label.replace(/\//g, '-') + '-2tip');
-          await page.waitForTimeout(700);
-          const second = await ANS(page, false);
-          if (second === 'keine falsche Antwort mehr') { continue; }
-          await page.waitForSelector('.k4-fb.is-miss', { timeout: 6000 });
-          await run(label + ' nach Lösung', `await wait(700); await check('${label} Lösung'); reachable($('.k4-next'), 'Weiter'); const fb = $('.k4-fb'); chk(R(fb).left >= -1 && R(fb).right <= W + 1, 'Lösungstext seitlich');`);
-          await shot(label.replace(/\//g, '-') + '-3lsg');
+          await G.naechste(); // jede Aufgabe beginnt in einer anderen Größe, danach werden alle gemessen
+          const t = await baue({ skill, kind, lv, pool: 40 });
+          if (t.ui !== 'tap') { await spiele(label, run); continue; }
+          // Tippaufgabe: Ob sie als Ersatz-Auswahl kommt, entscheidet das Spiel beim Aufbau nach der Größe. Deshalb je Größe neu aufbauen und Tippen und Ersatz getrennt messen
+          const alt = page.viewportSize(), tippen = [], ersatz = [], fest = { skill, kind, lv, fest: true };
+          for (const n of folge) {
+            await page.setViewportSize(VIEWS.find((v) => v[0] === n)[1]);
+            ((await baue(fest)).ersatz ? ersatz : tippen).push(n);
+          }
+          await page.setViewportSize(alt);
+          ersatz.forEach((n) => { fallbacks[n] = (fallbacks[n] || 0) + 1; });
+          for (const [namen, soll] of [[tippen, false], [ersatz, true]]) {
+            if (!namen.length) continue;
+            await G.teil(namen, async (r) => {
+              if ((await baue(fest)).ersatz !== soll) namen.forEach((n) => bad.push(`${n} ${label}: beim zweiten Aufbau ${soll ? 'Tippen statt Ersatz' : 'Ersatz statt Tippen'}`));
+              else await spiele(label, r, namen);
+            });
+          }
         } catch (e) { bad.push(label + ' abgebrochen: ' + String(e.message || e).split('\n')[0]); }
       }
-      add(`Layout ${vname}: Kartenmeister (Auswahl; ${sig.length} Aufgabenarten mit unterschiedlichem Aufbau – Karte, Plan, Rose, Legende, Maßstab, nur Text – je am Anfang, nach dem Tipp und nach der Lösung; ${fallbacks} davon als Ersatz-Auswahl, weil das Tippziel zu klein ist): alles im Bild oder per Scrollen erreichbar, Frage oben nicht abgeschnitten, Knöpfe ≥ 44 px, Planfelder ≥ 44 px, Tippziele erreichbar und sicher antippbar, nichts unter Flo, kein seitliches Scrollen, kein Zoom-Sperrfehler (touch-action), keine endlosen Animationen`,
-        bad.length === 0, bad.slice(0, 6).join(' | '));
-      await page.context().close();
+      G.ergebnis((vname, bad) => add(`Layout ${vname}: Kartenmeister (Auswahl; ${sig.length} Aufgabenarten mit unterschiedlichem Aufbau – Karte, Plan, Rose, Legende, Maßstab, nur Text – je am Anfang, nach dem Tipp und nach der Lösung; ${fallbacks[vname] || 0} davon als Ersatz-Auswahl, weil das Tippziel zu klein ist): alles im Bild oder per Scrollen erreichbar, Frage oben nicht abgeschnitten, Knöpfe ≥ 44 px, Planfelder ≥ 44 px, Tippziele erreichbar und sicher antippbar, nichts unter Flo, kein seitliches Scrollen, kein Zoom-Sperrfehler (touch-action), keine endlosen Animationen`,
+        bad.length === 0, bad.length + ' Funde: ' + bad.slice(0, 6).join(' | ')));
     });
   }
 

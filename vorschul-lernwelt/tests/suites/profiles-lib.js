@@ -19,12 +19,13 @@ const kid = (stars, extra = {}) => Object.assign({
 const entry = (id, name, avatar, created, u) => ({ id, name, avatar, created, u: u == null ? created : u });
 const registry = (list, tombs = {}) => ({ v: 1, list, tombs, purged: {}, cpurged: {}, savedAt: 1 });
 
-/** Seite öffnen. o.local (physische Schlüssel), o.picked, o.query, o.viewport. */
+/** Seite öffnen. o.local (physische Schlüssel), o.picked, o.query, o.viewport. 3D-Seiten (&3d=1) starten blind (tests/lib/drei.js), bis sehend(page) kommt. */
 async function open(env, o = {}) {
   const ctx = await env.newContext(o.viewport ? { viewport: o.viewport } : {});
   const page = await ctx.newPage();
   env.watch(page);
   await page.addInitScript(seedScript, o);
+  if (/3d=1/.test(o.query || '')) await require('../lib/drei').blind(page);
   await page.goto(env.url('/index.html?test' + (o.query || '')));
   await page.waitForFunction(() => window.LT && window.LT.app && document.querySelector('#app') && document.querySelector('#app').children.length);
   return page;

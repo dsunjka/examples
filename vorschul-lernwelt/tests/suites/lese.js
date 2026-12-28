@@ -8,14 +8,15 @@
               Prüfer in Node (tests/lib/lese-regeln.js) prüft jede Aufgabe neu; Gegenproben (der Prüfer findet eingebaute Fehler), Tipps verraten die Lösung nicht
    - spielen: Auswahl, alle Aufgabenarten durch Antippen (richtig, falsch mit Tipp und markiertem Absatz, Lösung mit Belegstelle + „Weiter“), Beruhigungszeit
               gegen Doppeltippen, Auswahl oben nach dem Aufgabenwechsel, Textrahmen mit Scroll-Rand, Wiederholung von gestern, Runde „Gemischt“, Zeitlimit
-   - welt:    2D-Insel und 3D-Leselampe (Grundflächen frei, wie bei den anderen Wahrzeichen)
-   - layout0 … layout6: sieben Bildschirmgrößen: nichts abgeschnitten, Schrift im Text ≥ 16 px, Ziele ≥ 44 px, kein seitliches Scrollen, nichts unter Flo,
+   - welt, welt3d (Job k4-welt, für alle Stationen zusammen): 2D-Insel und 3D-Leselampe (Grundflächen frei, wie bei den anderen Wahrzeichen)
+   - layout:  einmal gespielt, an jeder Stelle in sieben Bildschirmgrößen gemessen (tests/lib/groessen.js): nichts abgeschnitten, Schrift im Text ≥ 16 px, Ziele ≥ 44 px, kein seitliches Scrollen, nichts unter Flo,
               keine endlosen Animationen, Textrahmen hoch genug und scrollbar
-   Bilder zum Ansehen: Umgebungsvariable LESE_SHOTS=<Ordner> (nur in den Layout-Teilen, sonst wird nichts geschrieben).
+   Bilder zum Ansehen: Umgebungsvariable LESE_SHOTS=<Ordner> (nur im Layout-Teil, sonst wird nichts geschrieben).
    ========================================================================== */
 const fs = require('fs');
 const path = require('path');
 const { res, kid, open } = require('./profiles-lib');
+const H = require('../lib/station-hilfe');
 const props = require('../lib/lese-props');
 const altstaende = require('../lib/deutsch4-altstaende');
 const checker = require('../lib/lese-regeln');
@@ -53,7 +54,7 @@ function FORCE(f) {
   G.ring = () => [best];
 }
 
-/** Teile (damit die Läufe parallel laufen): 'logik', 'spielen', 'welt', 'layout0' … 'layout6' (je eine Größe). */
+/** Teile (damit die Läufe parallel laufen): 'logik', 'spielen', 'welt', 'layout'. */
 module.exports = (part) => async function lese(env) {
   const out = [];
   const only = (name) => part === name;
@@ -333,6 +334,9 @@ module.exports = (part) => async function lese(env) {
   });
 
   /* ======================= Spielen durch Antippen ======================= */
+  const geladen = H.eineSeite((viewport) => open(env, { picked: true, local: { profile: k4kid() }, query: '&unlock=real', viewport }));
+  /** Eine Seite für alle Abschnitte, jeweils mit frischem Kind und ohne erzwungene Aufgabenart */
+  const seite = async (viewport, mehr) => { const page = await geladen(viewport, mehr); await page.evaluate(`(${FORCE})(null)`); return page; };
   const START = async (page, f) => {
     await page.evaluate(`(${FORCE})(${JSON.stringify(f || null)})`);
     await page.evaluate((g) => { LT.ui.gateReset(); LT.app.screen = null; LT.test.start(g); }, GAME);
@@ -377,7 +381,7 @@ module.exports = (part) => async function lese(env) {
   if (only('spielen')) await guard('Spielen', async () => {
     const bad = [];
     for (const [skill, k, ui] of KINDS) {
-      const page = await open(env, { picked: true, local: { profile: k4kid() }, query: '&unlock=real', viewport: { width: 1024, height: 768 } });
+      const page = await seite({ width: 1024, height: 768 });
       const nm = `${skill}/${k}/${ui}`;
       try {
         // Fall 1: gleich richtig
@@ -387,9 +391,10 @@ module.exports = (part) => async function lese(env) {
         if (t1.count !== 'Aufgabe 1 von 8') bad.push(nm + ' Anfang ' + JSON.stringify(t1));
         const pre = await page.evaluate(() => ({ ok: !!document.querySelector('.k4-fb.is-ok'), tip: !!document.querySelector('.k4-fb.is-tip'), hint: document.querySelectorAll('.ls-p.is-hint').length, ev: document.querySelectorAll('.is-ev').length, sel: document.querySelectorAll('.ls-u.is-sel').length }));
         if (pre.ok || pre.tip || pre.hint || pre.ev || pre.sel) bad.push(nm + ' Anfang unsauber ' + JSON.stringify(pre));
+        const spur = await H.spur(page);
         await ANSWER(page, true);
-        const fb1 = await page.evaluate(() => document.querySelector('.k4-fb').textContent);
-        if (!/Richtig/.test(fb1)) bad.push(nm + ' keine Bestätigung ' + fb1.slice(0, 50));
+        const fb1 = await spur.warte((z) => /is-ok/.test(z.cls)).catch(() => ({ fb: '' }));
+        if (!/Richtig/.test(fb1.fb)) bad.push(nm + ' keine Bestätigung ' + fb1.fb.slice(0, 50));
         await page.waitForFunction((s) => { const x = LT.progress.profile.k4.skills[s]; return x && x.n === 1; }, skill, { timeout: 15000 }).catch(() => tapNext(page));
         await page.waitForFunction((s) => { const x = LT.progress.profile.k4.skills[s]; return x && x.n === 1; }, skill, { timeout: 8000 });
         const r1 = await page.evaluate((s) => { const x = LT.progress.profile.k4.skills[s]; return { n: x.n, ok: x.ok, rep: (x.rep || []).length }; }, skill);
@@ -410,8 +415,11 @@ module.exports = (part) => async function lese(env) {
         await page.waitForTimeout(200);
         const second = await ANSWER(page, false);
         if (second === 'keine falsche Antwort mehr') {
+          await H.lesezeit(page, false);
+          await page.evaluate(() => { LT.config.speed = 1; });
           await ANSWER(page, true);
           await page.waitForSelector('.k4-next', { timeout: 8000 });
+          await page.evaluate(() => { LT.config.speed = 0.02; });
         } else {
           await page.waitForSelector('.k4-fb.is-miss', { timeout: 6000 });
           const miss = await page.evaluate(() => ({ fb: document.querySelector('.k4-fb').textContent, next: !!document.querySelector('.k4-next'), ev: document.querySelectorAll('.ls-u.is-ev').length, ord: document.querySelectorAll('.ls-ord').length,
@@ -428,7 +436,6 @@ module.exports = (part) => async function lese(env) {
         const r2 = await page.evaluate((s) => { const x = LT.progress.profile.k4.skills[s]; return { n: x.n, ok: x.ok, rep: (x.rep || []).length, due: !!x.due, streak: x.streak }; }, skill);
         if (r2.n !== 2 || r2.ok !== 1 || r2.rep !== 1 || !r2.due || r2.streak !== -1) bad.push(nm + ' Fehler gemerkt: ' + JSON.stringify(r2));
       } catch (e) { bad.push(nm + ' abgebrochen: ' + String(e.message).split('\n')[0]); }
-      await page.context().close();
     }
     add('Durchspielen je Art (' + KINDS.length + ' Fälle: Antwort wählen, Satz im Text antippen mit „Prüfen“, Schritte ordnen – Information, Belegsatz, Schluss, Wort, Reihenfolge, Titel, Hauptaussage, Zwischenüberschrift, Textsorte und Merkmal): richtig zählt auf Anhieb; falsch → Tipp mit markiertem Absatz („Schau in Absatz …“), ohne Lösung und ohne „Weiter“; nochmal falsch → Lösung mit Belegsätzen und Regel + „Weiter“; Fehler ist gezählt und für morgen vorgemerkt',
       bad.length === 0, bad.slice(0, 4).join(' | '));
@@ -436,21 +443,17 @@ module.exports = (part) => async function lese(env) {
 
   /* [Beruhigungszeit] Nach dem Aufbau einer Aufgabe nimmt der Eingabebereich kurz keine Berührung an (Doppeltippen auf die Vorgängerantwort), danach schon */
   if (only('spielen')) await guard('Beruhigungszeit', async () => {
-    const page = await open(env, { picked: true, local: { profile: k4kid() }, query: '&unlock=real', viewport: { width: 1024, height: 768 } });
-    await START(page, { skill: 'lsinfo', k: 'info' });
+    const page = await seite({ width: 1024, height: 768 });
     const bad = [];
-    const st0 = await page.evaluate(() => { const n = document.querySelector('.ls-wrap'); return n && { cls: n.classList.contains('k4-settling'), pe: getComputedStyle(n).pointerEvents }; });
+    const [st0, st1] = await H.beruhigung(page, '.ls-wrap', () => START(page, { skill: 'lsinfo', k: 'info' }));
     if (!st0 || !st0.cls || st0.pe !== 'none') bad.push('Eingabebereich nimmt direkt nach dem Aufbau noch Berührungen an: ' + JSON.stringify(st0));
-    await page.waitForTimeout(900);
-    const st1 = await page.evaluate(() => { const n = document.querySelector('.ls-wrap'); return n && { cls: n.classList.contains('k4-settling'), pe: getComputedStyle(n).pointerEvents }; });
     if (!st1 || st1.cls || st1.pe === 'none') bad.push('Eingabebereich bleibt nach der Beruhigungszeit gesperrt: ' + JSON.stringify(st1));
     add('Beruhigungszeit: direkt nach dem Aufbau einer Aufgabe nimmt der Eingabebereich keine Berührung an (Doppeltippen), nach 0,7 s schon', bad.length === 0, bad.join(' | '));
-    await page.context().close();
   });
 
   /* [Anfang oben] Nach dem Aufgabenwechsel steht die Bühne wieder ganz oben (auch wenn die vorige Aufgabe nach unten gescrollt war) und die Frage ist sichtbar */
   if (only('spielen')) await guard('Anfang oben', async () => {
-    const page = await open(env, { picked: true, local: { profile: k4kid() }, query: '&unlock=real', viewport: { width: 375, height: 667 } });
+    const page = await seite({ width: 375, height: 667 });
     await START(page, { skill: 'lsschluss', k: 'schluss' });
     const bad = [];
     await page.evaluate(() => { const st = document.querySelector('.stage'); st.scrollTop = st.scrollHeight; });
@@ -464,12 +467,11 @@ module.exports = (part) => async function lese(env) {
     if (r.top !== 0) bad.push('Bühne nicht oben: ' + r.top + ' (vorher ' + sc + ')');
     if (r.qTop < r.stTop - 1) bad.push('Kopf oben abgeschnitten: ' + JSON.stringify(r));
     add('Nach dem Aufgabenwechsel steht die Bühne ganz oben und der Kopf der Aufgabe ist sichtbar (375×667, vorher nach unten gescrollt)', bad.length === 0, bad.join(' | '));
-    await page.context().close();
   });
 
   /* [Tipp-Wortlaut] „Absätze 1, 2 und 3“ statt „1 und 2 und 3“; bei einem Text mit nur einem Absatz kein „Schau in Absatz 1“ */
   if (only('spielen')) await guard('Tipp-Wortlaut', async () => {
-    const page = await open(env, { picked: true, local: { profile: k4kid() }, query: '&unlock=real', viewport: { width: 1024, height: 768 } });
+    const page = await seite({ width: 1024, height: 768 });
     const bad = [];
     const tipOf = async (skill, id) => {
       await START(page, { skill, id });
@@ -486,12 +488,11 @@ module.exports = (part) => async function lese(env) {
     const c = await tipOf('lsinfo', 'sach-biber#0');
     if (!/Schau in Absatz 2\./.test(c.fb) || /unterstrichen/.test(c.fb)) bad.push('ein Absatz im Text mit mehreren: ' + c.fb.slice(-70));
     add('Tipp nennt die Absätze mit Komma und „und“ („Absätze 1, 2 und 3“), bei einem Text mit einem einzigen Absatz entfällt „Schau in Absatz 1“, bei mehreren Absätzen steht die Nummer', bad.length === 0, bad.join(' | '));
-    await page.context().close();
   });
 
   /* [Seitenspalte] Querformat 667×320: Frage und Antworten scrollen für sich; der Rand „▾ weiter unten“ zeigt, dass unten noch etwas kommt (wie beim Text) */
   if (only('spielen')) await guard('Seitenspalte', async () => {
-    const page = await open(env, { picked: true, local: { profile: k4kid() }, query: '&unlock=real', viewport: { width: 667, height: 320 } });
+    const page = await seite({ width: 667, height: 320 });
     await START(page, { skill: 'lsinfo', k: 'info' });
     const r = await page.evaluate(async () => {
       const wait = (ms) => new Promise((x) => setTimeout(x, ms));
@@ -508,12 +509,11 @@ module.exports = (part) => async function lese(env) {
       return o;
     });
     add('Seitenspalte bei 667×320: scrollt für sich, der Rand „▾ weiter unten“ erscheint, solange unten etwas verborgen ist, und verschwindet am Ende', r.scrolls && r.cls0 && r.shown0 && !r.cls1 && !r.shown1 && r.cls2, JSON.stringify(r));
-    await page.context().close();
   });
 
   /* [Textrahmen] langer Text: eigener Scroll, Rand „weiter unten“ erscheint nur, solange unten etwas verborgen ist; Tipp springt zum Absatz */
   if (only('spielen')) await guard('Textrahmen', async () => {
-    const page = await open(env, { picked: true, local: { profile: k4kid() }, query: '&unlock=real', viewport: { width: 375, height: 667 } });
+    const page = await seite({ width: 375, height: 667 });
     await START(page, { skill: 'lsinfo', k: 'info' });
     const r = await page.evaluate(async () => {
       const wait = (ms) => new Promise((x) => setTimeout(x, ms));
@@ -551,12 +551,11 @@ module.exports = (part) => async function lese(env) {
       if (!(j.top > 0 && j.inside)) bad.push('Tipp springt nicht zum Absatz ' + JSON.stringify(j));
     } else bad.push('keine Frage mit Beleg im dritten Absatz gefunden');
     add('Tipp nach dem ersten Fehler: der Text springt zum markierten Absatz (er liegt im sichtbaren Teil des Rahmens)', bad.length === 0, bad.join(' | '));
-    await page.context().close();
   });
 
   if (only('spielen')) await guard('Wiederholung', async () => {
     // Fehlaufgabe von gestern: kommt zuerst wieder, mit Hinweis
-    const page = await open(env, { picked: true, local: { profile: k4kid() }, query: '&unlock=real', viewport: { width: 1024, height: 768 } });
+    const page = await seite({ width: 1024, height: 768 });
     await page.evaluate(() => {
       const G = LT.k4.lese, t = G.make(G.ring('lsinfo', 4)[2]);
       LT.progress.profile.k4.skills.lsinfo = { lv: 4, n: 4, ok: 2, streak: -1, t: 1, due: 1, rep: [{ k: t.k, p: t.p }], mx: 4 };
@@ -569,11 +568,10 @@ module.exports = (part) => async function lese(env) {
     const r = await page.evaluate(() => ({ review: !!document.querySelector('.k4-chip-review'), q: document.querySelector('.ls-q').textContent, want: window.__rt.q,
       opts: [...document.querySelectorAll('.ls-opt')].map((n) => n.textContent).sort().join('|'), wantOpts: window.__rt.opts.slice().sort().join('|'), title: (document.querySelector('.ls-title') || {}).textContent }));
     add('Wiederholung von gestern: die vorgemerkte Fehlaufgabe kommt zuerst wieder (mit Hinweis „Wiederholung von gestern“), mit demselben Text, derselben Frage und denselben Antworten', r.review && r.q === r.want && r.opts === r.wantOpts, JSON.stringify(r));
-    await page.context().close();
   });
 
   if (only('spielen')) await guard('Runde', async () => {
-    const page = await open(env, { picked: true, local: { profile: k4kid() }, query: '&unlock=real', viewport: { width: 1024, height: 768 } });
+    const page = await seite({ width: 1024, height: 768 });
     await page.evaluate((g) => { LT.ui.gateReset(); LT.app.screen = null; LT.test.start(g); }, GAME);
     await page.waitForSelector('.k4-mix');
     const pick = await page.evaluate(() => ({ skills: document.querySelectorAll('.k4-skill').length, mix: !!document.querySelector('.k4-mix'),
@@ -582,48 +580,35 @@ module.exports = (part) => async function lese(env) {
     add('Auswahl: sieben Fertigkeiten mit Stufe + „Gemischt“, Tippflächen ≥ 44 px', pick.skills === 7 && pick.mix && pick.small >= 44 && pick.names.join() === TITLES.join(), JSON.stringify(pick));
     await page.click('.k4-mix');
     await page.waitForSelector('.ls-q');
-    const skills = new Set(), texts = new Set();
+    const skills = new Set();
     let n = 0;
-    for (let i = 0; i < 160; i++) {
-      const s = await page.evaluate(() => ({ st: LT.test.state(), c: (document.querySelector('.ls-count') || {}).textContent || '', cls: (document.querySelector('.ls-wrap') || { className: '' }).className, name: (document.querySelector('.k4-chip-name') || {}).textContent || '', t: window.__ft && window.__ft.p && window.__ft.p.t }));
-      if (s.st.ended) break;
+    (await H.loeseRunde(page, () => ({ c: (document.querySelector('.ls-count') || {}).textContent || '', name: (document.querySelector('.k4-chip-name') || {}).textContent || '' }))).forEach((s) => {
       if (s.name) skills.add(s.name);
       if (s.c) n = Math.max(n, Number((s.c.match(/Aufgabe (\d+)/) || [0, 0])[1]));
-      if (s.st.hasSolver) await page.evaluate(() => LT.test.solve());
-      await page.waitForTimeout(150);
-    }
-    texts.add(1);
+    });
     const end = await page.evaluate(() => ({ ended: LT.test.state().ended, rec: LT.progress.game('lese-labor'), items: Object.keys((LT.progress.profile.items || {})['lese-labor'] || {}), skills: Object.keys(LT.progress.profile.k4.skills) }));
     add('Runde „Gemischt“ mit dem Test-Löser: endet nach 8 Aufgaben, der Kopf zählt „Aufgabe 1 bis 8 von 8“, Fertigkeiten bekommen Stand, mindestens drei verschiedene Fertigkeiten kommen vor',
       end.ended && end.rec.rounds === 1 && n === 8 && skills.size >= 3 && end.skills.filter((k) => IDS.includes(k)).length >= 3, JSON.stringify([[...skills], n, end]));
-    await page.context().close();
   });
 
   /* [Folgefragen] Zu einem Text kommen höchstens drei Fragen hintereinander; dabei bleibt der Text, und Fragen verraten sich nicht gegenseitig */
   if (only('spielen')) await guard('Folgefragen', async () => {
-    const page = await open(env, { picked: true, local: { profile: k4kid() }, query: '&unlock=real', viewport: { width: 1024, height: 768 } });
+    const page = await seite({ width: 1024, height: 768 });
     await page.evaluate(`(${FORCE})(null)`); // nur mitschreiben, welche Aufgabe gezeigt wird
     await page.evaluate((g) => { LT.ui.gateReset(); LT.app.screen = null; LT.test.start(g); }, GAME);
     await page.waitForSelector('.k4-mix');
     await page.click('.k4-mix');
     await page.waitForSelector('.ls-q');
     const seq = [];
-    for (let i = 0; i < 160; i++) {
-      const s = await page.evaluate(() => ({ ended: LT.test.state().ended, hasSolver: LT.test.state().hasSolver, t: (window.__ft && window.__ft.p) ? window.__ft.p.t + '#' + window.__ft.p.q : '', title: (document.querySelector('.ls-title') || {}).textContent || '' }));
-      if (s.ended) break;
-      if (s.t && (!seq.length || seq[seq.length - 1] !== s.t)) seq.push(s.t);
-      if (s.hasSolver) await page.evaluate(() => LT.test.solve());
-      await page.waitForTimeout(120);
-    }
+    (await H.loeseRunde(page, () => ((window.__ft && window.__ft.p) ? window.__ft.p.t + '#' + window.__ft.p.q : ''))).forEach((t) => { if (t && seq[seq.length - 1] !== t) seq.push(t); });
     const run = {};
     let maxRun = 0, cur = '', len = 0, dup = 0;
     seq.forEach((x) => { const tid = x.split('#')[0]; if (tid === cur) len++; else { cur = tid; len = 1; } maxRun = Math.max(maxRun, len); run[x] = (run[x] || 0) + 1; if (run[x] > 1) dup++; });
     add('Folgefragen: zu einem Text kommen höchstens drei Fragen hintereinander, dieselbe Frage kommt in einer Runde nicht zweimal', maxRun <= 3 && dup === 0 && seq.length >= 6, JSON.stringify([seq, maxRun, dup]));
-    await page.context().close();
   });
 
   if (only('spielen')) await guard('Zeitlimit', async () => {
-    const p2 = await open(env, { picked: true, query: '&unlock=real', local: { profile: k4kid({ daily: {} }) } });
+    const p2 = await seite({ width: 1180, height: 820 }, { daily: {} });
     await p2.evaluate((g) => { LT.app.graceSeconds = 1; LT.app.screen = null; LT.app.startGame(g, { from: 'area' }); }, GAME);
     await p2.waitForSelector('.k4-mix');
     await p2.click('.k4-mix');
@@ -632,22 +617,15 @@ module.exports = (part) => async function lese(env) {
     await p2.waitForTimeout(3200);
     const t = await p2.evaluate(() => ({ q: !!document.querySelector('.ls-q'), limit: !!document.querySelector('.limit-screen'), screen: LT.app.screen }));
     add('Zeitlimit: das Aufgabenspiel wird mitten in der Runde nicht abgebrochen (das Tor greift am Rundenende, wie im Dojo)', t.q && !t.limit && t.screen === 'game', JSON.stringify(t));
-    await p2.context().close();
-    const page = await open(env, { picked: true, query: '&unlock=real', local: { profile: k4kid({ daily: {} }) } });
+    const page = await seite({ width: 1180, height: 820 }, { daily: {} });
     await page.evaluate((g) => { LT.ui.gateReset(); LT.app.screen = null; LT.app.startGame(g, { from: 'area' }); }, GAME);
     await page.waitForSelector('.k4-mix');
-    for (let i = 0; i < 160; i++) {
-      const st = await page.evaluate(() => LT.test.state());
-      if (st.ended) break;
-      if (st.hasSolver) await page.evaluate(() => LT.test.solve());
-      await page.waitForTimeout(120);
-    }
+    await H.loeseRunde(page);
     await page.evaluate(() => { LT.progress.profile.daily[LT.util.today()] = 46 * 60; LT.progress.save(true); });
     await page.click('.round-again');
     await page.waitForSelector('.limit-screen', { timeout: 5000 }).catch(() => {});
     const lim = await page.evaluate(() => ({ limit: !!document.querySelector('.limit-screen'), game: LT.engine.current && LT.engine.current.id, screen: LT.app.screen }));
     add('Zeitlimit: „Nochmal“ nach Ende der Zeit führt zum Limit-Bildschirm (keine neue Runde)', lim.limit && !lim.game && lim.screen === 'limit', JSON.stringify(lim));
-    await page.context().close();
   });
 
   /* ======================= Insel 2D und 3D ======================= */
@@ -670,19 +648,8 @@ module.exports = (part) => async function lese(env) {
     add('Keine Fehler in der Konsole (Insel 2D)', errs.length === 0, errs.join(' | '));
     await page.context().close();
   });
-  if (only('welt')) await guard('Insel 3D', async () => {
-    const page = await open(env, { picked: true, local: { profile: k4kid() }, query: '&unlock=real&3d=1', viewport: { width: 1024, height: 768 } });
-    const errs = [];
-    page.on('pageerror', (e) => errs.push(e.message));
-    page.on('console', (m) => { if (m.type() === 'error') errs.push(m.text()); });
-    const SLOW = { timeout: 90000 };
-    await page.waitForFunction(() => window.LT && LT.w3d, null, SLOW);
-    const started = await page.evaluate(() => LT.w3d.start());
-    await page.waitForFunction(() => LT.w3d.stats.frames >= 2, null, SLOW).catch(() => {});
-    await page.evaluate(() => { LT.app.screen = null; LT.app.showArea('deutsch4'); });
-    await page.waitForSelector('.game-card');
-    const f0 = await page.evaluate(() => LT.w3d.stats.frames);
-    await page.waitForFunction((f) => LT.w3d.stats.frames > f + 1, f0, SLOW).catch(() => {});
+  if (only('welt3d')) await guard('Insel 3D', async () => {
+    const { page, errs, started, f0 } = await H.insel3d(env, () => open(env, { picked: true, local: { profile: k4kid() }, query: '&unlock=real&3d=1', viewport: { width: 1024, height: 768 } }), 'deutsch4');
     const R = await page.evaluate(() => {
       const isl = LT.w3d.islands.deutsch4, names = [];
       const root = isl && (isl.group || isl);
@@ -727,7 +694,6 @@ module.exports = (part) => async function lese(env) {
     const size = me ? Math.max(me.w, me.d) : 99;
     add('3D-Insel „Sprach-Werkstatt“: die Leselampe steht auf der Insel (ein einziges Wahrzeichen, klein: Grundfläche unter 2,2; Werkbank und Zeitmaschine bleiben), Bilder laufen, keine Fehler',
       started === true && R.has && R.lampe === 1 && R.bank === 1 && R.zeit === 1 && size < 2.2 && R.frames > f0 && errs.length === 0, JSON.stringify([started, R, f0, size]) + errs.join(' | '));
-    await page.context().close();
   });
 
   /* ======================= Layout in sieben Größen ======================= */
@@ -784,22 +750,20 @@ module.exports = (part) => async function lese(env) {
   `;
   const SHOTS = process.env.LESE_SHOTS || '';
   if (SHOTS) fs.mkdirSync(SHOTS, { recursive: true });
-  for (let vi = 0; vi < VIEWS.length; vi++) {
-    const [vname, vp] = VIEWS[vi];
-    if (!only('layout' + vi)) continue;
-    await guard('Layout ' + vname, async () => {
-      const page = await open(env, { picked: true, local: { profile: k4kid() }, viewport: vp, query: '&unlock=real' });
-      const bad = [];
-      const run = async (label, body) => { try { (await page.evaluate(`(async () => { ${LIB}\n${body}\n return bad; })()`)).forEach((m) => bad.push(label + ': ' + m)); } catch (e) { bad.push(label + ' abgebrochen: ' + String(e.message || e).split('\n')[0]); } };
-      const shot = async (n) => { if (SHOTS) await page.screenshot({ path: path.join(SHOTS, `${vname.replace('×', 'x')}-${n}.png`) }).catch(() => {}); };
+  if (only('layout')) {
+    await guard('Layout', async () => {
+      const page = await seite(VIEWS[0][1]);
+      const HIN = `{ const f = document.querySelector('.k4-fb'); if (f) f.scrollIntoView({ block: 'nearest' }); }`;
+      const G = H.layout(page, VIEWS, LIB, SHOTS), { bad, run, shot } = G;
       // Auswahl
       await page.evaluate((g) => { LT.ui.gateReset(); LT.app.screen = null; LT.test.start(g); }, GAME);
       await page.waitForSelector('.k4-skill');
-      await run('Auswahl', `await wait(500); part('.k4-skill, .k4-mix', 'Auswahl'); noHScroll('Auswahl'); infinite($('.k4-pick'), 'Auswahl'); stage().scrollTop = 0; await wait(50); chk(R($('.k4-pick-title')).top >= R(stage()).top - 1, 'Titel oben abgeschnitten');`);
+      await run('Auswahl', `part('.k4-skill, .k4-mix', 'Auswahl'); noHScroll('Auswahl'); infinite($('.k4-pick'), 'Auswahl'); stage().scrollTop = 0; await wait(50); chk(R($('.k4-pick-title')).top >= R(stage()).top - 1, 'Titel oben abgeschnitten');`, 500);
       await shot('auswahl');
       for (const [skill, k, ui] of KINDS) {
         const label = `${skill}/${k}/${ui}`;
         try {
+          await G.naechste(); // jede Aufgabe beginnt in einer anderen Größe, danach werden alle gemessen
           await page.evaluate(`(${FORCE})(${JSON.stringify({ skill, k })})`);
           await page.evaluate((g) => { LT.ui.gateReset(); LT.app.screen = null; LT.test.start(g); }, GAME);
           await page.waitForSelector('.k4-skill');
@@ -817,27 +781,24 @@ module.exports = (part) => async function lese(env) {
           // falsch → Tipp → Lösung
           await ANSWER(page, false);
           await page.waitForSelector('.k4-fb.is-tip', { timeout: 6000 });
-          await run(label + ' nach Tipp', `await wait(600); await check('${label} Tipp'); const fb = $('.k4-fb'); chk(R(fb).left >= -1 && R(fb).right <= W + 1, 'Tipptext seitlich'); reachable($('.ls-opt:not(:disabled), .ls-step:not(:disabled), .ls-text.is-pick .ls-u:not(:disabled)'), 'Bedienung nach Tipp'); fb.scrollIntoView({block:'nearest'}); chk((R(fb).bottom <= H + 1 && R(fb).top >= -1) || R(fb).height > H - 60, 'Tipp nicht erreichbar ' + box(fb)); chk(!floHit(fb), 'Tipp liegt unter Flo ' + box(fb)); resetScroll();`);
-          if (SHOTS) await page.evaluate(() => { const f = document.querySelector('.k4-fb'); if (f) f.scrollIntoView({ block: 'nearest' }); });
-          await shot(label.replace(/\//g, '-') + '-2tip');
-          await page.waitForTimeout(250);
+          await run(label + ' nach Tipp', `await check('${label} Tipp'); const fb = $('.k4-fb'); chk(R(fb).left >= -1 && R(fb).right <= W + 1, 'Tipptext seitlich'); reachable($('.ls-opt:not(:disabled), .ls-step:not(:disabled), .ls-text.is-pick .ls-u:not(:disabled)'), 'Bedienung nach Tipp'); fb.scrollIntoView({block:'nearest'}); chk((R(fb).bottom <= H + 1 && R(fb).top >= -1) || R(fb).height > H - 60, 'Tipp nicht erreichbar ' + box(fb)); chk(!floHit(fb), 'Tipp liegt unter Flo ' + box(fb)); resetScroll();`, 800);
+          await shot(label.replace(/\//g, '-') + '-2tip', HIN);
           const second = await ANSWER(page, false);
           let auto = false;
           if (second === 'keine falsche Antwort mehr') {
             auto = true;
             await page.evaluate(() => { LT.config.speed = 1; });
+            await H.lesezeit(page, false); // „Weiter“ geht nach der Lesezeit von selbst weiter; solange gemessen wird, steht sie still
             await ANSWER(page, true);
             await page.waitForSelector('.k4-next', { timeout: 8000 });
           } else await page.waitForSelector('.k4-fb.is-miss', { timeout: 6000 });
-          await run(label + ' nach Lösung', `await wait(${auto ? 100 : 700}); await check('${label} Lösung'); reachable($('.k4-next'), 'Weiter'); const fb = $('.k4-fb'); chk(R(fb).left >= -1 && R(fb).right <= W + 1, 'Lösungstext seitlich');`);
-          if (SHOTS) await page.evaluate(() => { const f = document.querySelector('.k4-fb'); if (f) f.scrollIntoView({ block: 'nearest' }); });
-          await shot(label.replace(/\//g, '-') + '-3lsg');
-          if (auto) await page.evaluate(() => { LT.config.speed = 0.02; });
+          await run(label + ' nach Lösung', `await check('${label} Lösung'); reachable($('.k4-next'), 'Weiter'); const fb = $('.k4-fb'); chk(R(fb).left >= -1 && R(fb).right <= W + 1, 'Lösungstext seitlich');`, auto ? 100 : 700);
+          await shot(label.replace(/\//g, '-') + '-3lsg', HIN);
+          if (auto) { await H.lesezeit(page, true); await page.evaluate(() => { LT.config.speed = 0.02; }); }
         } catch (e) { bad.push(label + ' abgebrochen: ' + String(e.message || e).split('\n')[0]); }
       }
-      add(`Layout ${vname}: Lese-Labor (Auswahl; ${KINDS.length} Aufgabenarten – Antwort wählen, Satz antippen, Schritte ordnen – je am Anfang, nach dem Tipp und nach der Lösung, jeweils mit dem längsten Text): alles im Bild oder per Scrollen erreichbar, Textrahmen ≥ 140 px hoch und scrollbar, Schrift ≥ 16 px, Ziele ≥ 44 px, nichts unter Flo, kein seitliches Scrollen, keine endlosen Animationen`,
-        bad.length === 0, bad.slice(0, 6).join(' | '));
-      await page.context().close();
+      G.ergebnis((vname, bad) => add(`Layout ${vname}: Lese-Labor (Auswahl; ${KINDS.length} Aufgabenarten – Antwort wählen, Satz antippen, Schritte ordnen – je am Anfang, nach dem Tipp und nach der Lösung, jeweils mit dem längsten Text): alles im Bild oder per Scrollen erreichbar, Textrahmen ≥ 140 px hoch und scrollbar, Schrift ≥ 16 px, Ziele ≥ 44 px, nichts unter Flo, kein seitliches Scrollen, keine endlosen Animationen`,
+        bad.length === 0, bad.length + ' Funde: ' + bad.slice(0, 6).join(' | ')));
     });
   }
 

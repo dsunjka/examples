@@ -8,14 +8,15 @@
               Löser, Gegenproben (eingebaute Fehler in Daten, Löser, Erzeuger und Bildern werden gefunden)
    - spielen: Auswahl, jede Aufgabenart durch Antippen (richtig, falsch mit Tipp, Lösung + „Weiter“), echtes Antippen der Fahrzeuge im Bild, Beruhigungszeit gegen Doppeltippen,
               Bühne oben nach dem Aufgabenwechsel, Wiederholung von gestern, Runde „Gemischt“, Zeitlimit
-   - welt:    2D-Insel und 3D-Radweg-Schild (Grundfläche frei, wie bei den anderen Wahrzeichen)
-   - layout0 … layout6: sieben Bildschirmgrößen: nichts abgeschnitten, Knöpfe ≥ 44 px (Tippflächen im Bild: siehe Ersatzregel Buchstabenknöpfe), kein seitliches Scrollen,
+   - welt, welt3d (Job k4-welt, für alle Stationen zusammen): 2D-Insel und 3D-Radweg-Schild (Grundfläche frei, wie bei den anderen Wahrzeichen)
+   - layout:  einmal gespielt, an jeder Stelle in sieben Bildschirmgrößen gemessen (tests/lib/groessen.js): nichts abgeschnitten, Knöpfe ≥ 44 px (Tippflächen im Bild: siehe Ersatzregel Buchstabenknöpfe), kein seitliches Scrollen,
               nichts unter Flo, keine endlosen Animationen
-   Bilder zum Ansehen: Umgebungsvariable RAD_SHOTS=<Ordner> (nur in den Layout-Teilen, sonst wird nichts geschrieben).
+   Bilder zum Ansehen: Umgebungsvariable RAD_SHOTS=<Ordner> (nur im Layout-Teil, sonst wird nichts geschrieben).
    ========================================================================== */
 const fs = require('fs');
 const path = require('path');
 const { res, kid, open } = require('./profiles-lib');
+const H = require('../lib/station-hilfe');
 const props = require('../lib/rad-props');
 
 const ROOT = path.resolve(__dirname, '..', '..');
@@ -67,7 +68,7 @@ function ANSWER(right) {
   return 'scene';
 }
 
-/** Teile (damit die Läufe parallel laufen): 'logik', 'spielen', 'welt', 'layout0' … 'layout6' (je eine Größe). */
+/** Teile (damit die Läufe parallel laufen): 'logik', 'spielen', 'welt', 'layout'. */
 module.exports = (part) => async function rad(env) {
   const out = [];
   const only = (name) => part === name;
@@ -259,6 +260,9 @@ module.exports = (part) => async function rad(env) {
   });
 
   /* ======================= Spielen durch Antippen ======================= */
+  const geladen = H.eineSeite((viewport) => open(env, { picked: true, local: { profile: k4kid() }, query: '&unlock=real', viewport }));
+  /** Eine Seite für alle Abschnitte, jeweils mit frischem Kind und ohne erzwungene Aufgabenart */
+  const seite = async (viewport, mehr) => { const page = await geladen(viewport, mehr); await page.evaluate(`(${FORCE})(null)`); return page; };
   const START = async (page, f) => {
     await page.evaluate(`(${FORCE})(${JSON.stringify(f || null)})`);
     await page.evaluate((g) => { LT.ui.gateReset(); LT.app.screen = null; LT.test.start(g); }, GAME);
@@ -270,11 +274,11 @@ module.exports = (part) => async function rad(env) {
   const ANS = (page, right) => page.evaluate(`(${ANSWER})(${right})`);
 
   if (only('spielen')) await guard('Spielen', async () => {
-    const p0 = await open(env, { picked: true, local: { profile: k4kid() }, query: '&unlock=real', viewport: { width: 1024, height: 768 } });
-    await loadKinds(p0); await p0.context().close();
+    const p0 = await seite({ width: 1024, height: 768 });
+    await loadKinds(p0);
     const bad = [];
     for (const [skill, kind, lv] of KINDS) {
-      const page = await open(env, { picked: true, local: { profile: k4kid() }, query: '&unlock=real', viewport: { width: 1024, height: 768 } });
+      const page = await seite({ width: 1024, height: 768 });
       const nm = `${skill}/${kind}${lv}`;
       try {
         await START(page, { skill, kind, lv, pool: 60 });
@@ -293,7 +297,7 @@ module.exports = (part) => async function rad(env) {
         await page.waitForTimeout(300);
         const t2 = await page.evaluate(() => ({ tip: window.__ft.tip, why: window.__ft.why, an: window.__ft.an, ui: window.__ft.ui }));
         const w1 = await ANS(page, false);
-        if (w1 === 'keine falsche Antwort mehr') { bad.push(nm + ' keine falsche Antwort wählbar'); await page.context().close(); continue; }
+        if (w1 === 'keine falsche Antwort mehr') { bad.push(nm + ' keine falsche Antwort wählbar'); continue; }
         await page.waitForSelector('.k4-fb.is-tip', { timeout: 6000 });
         const tip = await page.evaluate(() => document.querySelector('.k4-fb').textContent);
         if (!/So geht’s/.test(tip) || !tip.includes(t2.tip.slice(0, 20))) bad.push(nm + ' Tipp fehlt/abweichend: ' + tip.slice(0, 70));
@@ -314,7 +318,6 @@ module.exports = (part) => async function rad(env) {
         const r2 = await page.evaluate((s) => { const x = LT.progress.profile.k4.skills[s]; return { n: x.n, ok: x.ok, rep: (x.rep || []).length, due: !!x.due, streak: x.streak }; }, skill);
         if (r2.n !== 2 || r2.ok !== 1 || r2.rep !== 1 || !r2.due || r2.streak !== -1) bad.push(nm + ' Fehler gemerkt: ' + JSON.stringify(r2));
       } catch (e) { bad.push(nm + ' abgebrochen: ' + String(e.message).split('\n')[0]); }
-      await page.context().close();
     }
     add(`Durchspielen je Art (${KINDS.length} Aufgabenarten aus der Stufentabelle, auf der höchsten Stufe der Art, dazu Handaufgaben): richtig zählt auf Anhieb, falsch zeigt den Tipp (ohne „Weiter“), zweimal falsch zeigt Lösung und Begründung mit „Weiter“, der Fehler wird für morgen gemerkt`,
       bad.length === 0 && KINDS.length >= 30, bad.slice(0, 4).join(' | ') + ' (Arten ' + KINDS.length + ')');
@@ -325,7 +328,7 @@ module.exports = (part) => async function rad(env) {
     const bad = [];
     const CASES = [['frvorfahrt', 'f2n', 1, 'first'], ['frvorfahrt', 'f3s', 5, 'first'], ['frvorfahrt', 'o3', 6, 'order'], ['frvorfahrt', 'o4', 8, 'order'], ['frvorfahrt', 'f3a', 7, 'first']];
     for (const [skill, kind, lv, ui] of CASES) {
-      const page = await open(env, { picked: true, local: { profile: k4kid() }, query: '&unlock=real', viewport: { width: 1024, height: 768 } });
+      const page = await seite({ width: 1024, height: 768 });
       try {
         await START(page, { skill, kind, lv, pool: 5 });
         await page.waitForTimeout(900); // Beruhigungszeit
@@ -349,28 +352,23 @@ module.exports = (part) => async function rad(env) {
         const r = await page.evaluate((s) => { const x = LT.progress.profile.k4.skills[s]; return { n: x.n, ok: x.ok }; }, skill);
         if (r.n !== 1 || r.ok !== 0) bad.push(kind + ': nach falsch + richtig zählt der Treffer ' + JSON.stringify(r));
       } catch (e) { bad.push(kind + ' abgebrochen: ' + String(e.message).split('\n')[0]); }
-      await page.context().close();
     }
     add('Echtes Antippen mit der Maus auf die Fahrzeuge im Kreuzungsbild („Wer zuerst?“ und „Reihenfolge“): die Tippfläche liegt obenauf, ein falscher Tipp gibt den Hinweis, danach zählt der richtige Tipp („nicht auf Anhieb“); die Reihenfolge wird nacheinander angetippt', bad.length === 0, bad.slice(0, 4).join(' | '));
   });
 
   /* [Beruhigungszeit] */
   if (only('spielen')) await guard('Beruhigungszeit', async () => {
-    const page = await open(env, { picked: true, local: { profile: k4kid() }, query: '&unlock=real', viewport: { width: 1024, height: 768 } });
-    await START(page, { skill: 'frrad', kind: 'hand', lv: 1, pool: 30 });
+    const page = await seite({ width: 1024, height: 768 });
     const bad = [];
-    const st0 = await page.evaluate(() => { const n = document.querySelector('.fr-wrap'); return n && { cls: n.classList.contains('k4-settling'), pe: getComputedStyle(n).pointerEvents }; });
+    const [st0, st1] = await H.beruhigung(page, '.fr-wrap', () => START(page, { skill: 'frrad', kind: 'hand', lv: 1, pool: 30 }));
     if (!st0 || !st0.cls || st0.pe !== 'none') bad.push('Eingabebereich nimmt direkt nach dem Aufbau noch Berührungen an: ' + JSON.stringify(st0));
-    await page.waitForTimeout(900);
-    const st1 = await page.evaluate(() => { const n = document.querySelector('.fr-wrap'); return n && { cls: n.classList.contains('k4-settling'), pe: getComputedStyle(n).pointerEvents }; });
     if (!st1 || st1.cls || st1.pe === 'none') bad.push('Eingabebereich bleibt nach der Beruhigungszeit gesperrt: ' + JSON.stringify(st1));
     add('Beruhigungszeit: direkt nach dem Aufbau einer Aufgabe nimmt der Eingabebereich keine Berührung an (Doppeltippen), nach 0,7 s schon', bad.length === 0, bad.join(' | '));
-    await page.context().close();
   });
 
   /* [Anfang oben] */
   if (only('spielen')) await guard('Anfang oben', async () => {
-    const page = await open(env, { picked: true, local: { profile: k4kid() }, query: '&unlock=real', viewport: { width: 375, height: 667 } });
+    const page = await seite({ width: 375, height: 667 });
     await START(page, { skill: 'frvorfahrt', kind: 'o4', lv: 8, pool: 20 });
     const bad = [];
     await page.waitForTimeout(800);
@@ -383,11 +381,10 @@ module.exports = (part) => async function rad(env) {
     if (r.top !== 0) bad.push('Bühne nicht oben: ' + r.top + ' (vorher ' + sc + ')');
     if (r.qTop < r.stTop - 1) bad.push('Frage oben abgeschnitten: ' + JSON.stringify(r));
     add('Nach dem Aufgabenwechsel steht die Bühne ganz oben und die Frage ist sichtbar (375×667, vorher nach unten gescrollt)', bad.length === 0, bad.join(' | '));
-    await page.context().close();
   });
 
   if (only('spielen')) await guard('Wiederholung', async () => {
-    const page = await open(env, { picked: true, local: { profile: k4kid() }, query: '&unlock=real', viewport: { width: 1024, height: 768 } });
+    const page = await seite({ width: 1024, height: 768 });
     await page.evaluate(() => {
       const A = LT.k4.rad;
       const t = A.build('frvorfahrt', 'f3s', { s: 424242, lv: 5 });
@@ -402,11 +399,10 @@ module.exports = (part) => async function rad(env) {
       picks: [...document.querySelectorAll('.fr-letterbtn')].map((n) => n.dataset.pick).join(''), wantPicks: window.__rt.opts.join(''),
       veh: [...document.querySelectorAll('.fr-veh')].map((n) => n.dataset.veh + n.dataset.arm + n.dataset.turn).join('|'), wantVeh: window.__rt.fig.scene.veh.map((v) => v.id + v.arm + v.turn).join('|') }));
     add('Wiederholung von gestern: die vorgemerkte Fehlaufgabe kommt zuerst wieder (mit Hinweis „Wiederholung von gestern“), mit derselben Frage und derselben Kreuzung (aus Art + Bauplan neu aufgebaut)', r.review && r.q === r.want && r.picks === r.wantPicks && r.veh === r.wantVeh, JSON.stringify(r));
-    await page.context().close();
   });
 
   if (only('spielen')) await guard('Runde', async () => {
-    const page = await open(env, { picked: true, local: { profile: k4kid() }, query: '&unlock=real', viewport: { width: 1024, height: 768 } });
+    const page = await seite({ width: 1024, height: 768 });
     await page.evaluate((g) => { LT.ui.gateReset(); LT.app.screen = null; LT.test.start(g); }, GAME);
     await page.waitForSelector('.k4-mix');
     const pick = await page.evaluate(() => ({ skills: document.querySelectorAll('.k4-skill').length, mix: !!document.querySelector('.k4-mix'),
@@ -416,21 +412,14 @@ module.exports = (part) => async function rad(env) {
     await page.click('.k4-mix');
     await page.waitForSelector('.fr-q');
     const skills = new Set();
-    for (let i = 0; i < 200; i++) {
-      const s = await page.evaluate(() => ({ st: LT.test.state(), sk: ((document.querySelector('.k4-chip-name') || {}).textContent) || '' }));
-      if (s.st.ended) break;
-      if (s.sk) skills.add(s.sk);
-      if (s.st.hasSolver) await page.evaluate(() => LT.test.solve());
-      await page.waitForTimeout(150);
-    }
+    (await H.loeseRunde(page, () => (document.querySelector('.k4-chip-name') || {}).textContent || '')).forEach((s) => { if (s) skills.add(s); });
     const end = await page.evaluate(() => ({ ended: LT.test.state().ended, rec: LT.progress.game('fahrrad-profi'), items: Object.keys((LT.progress.profile.items || {})['fahrrad-profi'] || {}), skills: Object.keys(LT.progress.profile.k4.skills) }));
     add('Runde „Gemischt“ mit dem Test-Löser (lösen über die Oberfläche: Auswahl, Buchstabenknöpfe, Weiter): endet nach 8 Aufgaben, Fertigkeiten bekommen Stand, mehrere Fertigkeiten kommen vor',
       end.ended && end.rec.rounds === 1 && skills.size >= 3 && end.items.length >= 1 && end.items.every((k) => IDS.includes(k)) && end.skills.filter((k) => IDS.includes(k)).length >= 3, JSON.stringify([[...skills], end]));
-    await page.context().close();
   });
 
   if (only('spielen')) await guard('Zeitlimit', async () => {
-    const p2 = await open(env, { picked: true, query: '&unlock=real', local: { profile: k4kid({ daily: {} }) } });
+    const p2 = await seite({ width: 1180, height: 820 }, { daily: {} });
     await p2.evaluate((g) => { LT.app.graceSeconds = 1; LT.app.screen = null; LT.app.startGame(g, { from: 'area' }); }, GAME);
     await p2.waitForSelector('.k4-mix');
     await p2.click('.k4-mix');
@@ -439,22 +428,15 @@ module.exports = (part) => async function rad(env) {
     await p2.waitForTimeout(3200);
     const t = await p2.evaluate(() => ({ q: !!document.querySelector('.fr-q'), limit: !!document.querySelector('.limit-screen'), screen: LT.app.screen }));
     add('Zeitlimit: das Aufgabenspiel wird mitten in der Runde nicht abgebrochen (das Tor greift am Rundenende, wie im Dojo)', t.q && !t.limit && t.screen === 'game', JSON.stringify(t));
-    await p2.context().close();
-    const page = await open(env, { picked: true, query: '&unlock=real', local: { profile: k4kid({ daily: {} }) } });
+    const page = await seite({ width: 1180, height: 820 }, { daily: {} });
     await page.evaluate((g) => { LT.ui.gateReset(); LT.app.screen = null; LT.app.startGame(g, { from: 'area' }); }, GAME);
     await page.waitForSelector('.k4-mix');
-    for (let i = 0; i < 200; i++) {
-      const st = await page.evaluate(() => LT.test.state());
-      if (st.ended) break;
-      if (st.hasSolver) await page.evaluate(() => LT.test.solve());
-      await page.waitForTimeout(120);
-    }
+    await H.loeseRunde(page);
     await page.evaluate(() => { LT.progress.profile.daily[LT.util.today()] = 46 * 60; LT.progress.save(true); });
     await page.click('.round-again');
     await page.waitForSelector('.limit-screen', { timeout: 5000 }).catch(() => {});
     const lim = await page.evaluate(() => ({ limit: !!document.querySelector('.limit-screen'), game: LT.engine.current && LT.engine.current.id, screen: LT.app.screen }));
     add('Zeitlimit: „Nochmal“ nach Ende der Zeit führt zum Limit-Bildschirm (keine neue Runde)', lim.limit && !lim.game && lim.screen === 'limit', JSON.stringify(lim));
-    await page.context().close();
   });
 
   /* ======================= Insel 2D und 3D ======================= */
@@ -477,19 +459,8 @@ module.exports = (part) => async function rad(env) {
     add('Keine Fehler in der Konsole (Insel 2D)', errs.length === 0, errs.join(' | '));
     await page.context().close();
   });
-  if (only('welt')) await guard('Insel 3D', async () => {
-    const page = await open(env, { picked: true, local: { profile: k4kid() }, query: '&unlock=real&3d=1', viewport: { width: 1024, height: 768 } });
-    const errs = [];
-    page.on('pageerror', (e) => errs.push(e.message));
-    page.on('console', (m) => { if (m.type() === 'error') errs.push(m.text()); });
-    const SLOW = { timeout: 90000 };
-    await page.waitForFunction(() => window.LT && LT.w3d, null, SLOW);
-    const started = await page.evaluate(() => LT.w3d.start());
-    await page.waitForFunction(() => LT.w3d.stats.frames >= 2, null, SLOW).catch(() => {});
-    await page.evaluate(() => { LT.app.screen = null; LT.app.showArea('sach4'); });
-    await page.waitForSelector('.game-card');
-    const f0 = await page.evaluate(() => LT.w3d.stats.frames);
-    await page.waitForFunction((f) => LT.w3d.stats.frames > f + 1, f0, SLOW).catch(() => {});
+  if (only('welt3d')) await guard('Insel 3D', async () => {
+    const { page, errs, started, f0 } = await H.insel3d(env, () => open(env, { picked: true, local: { profile: k4kid() }, query: '&unlock=real&3d=1', viewport: { width: 1024, height: 768 } }), 'sach4');
     const R = await page.evaluate(() => {
       const isl = LT.w3d.islands.sach4, names = [];
       const root = isl && (isl.group || isl);
@@ -531,7 +502,6 @@ module.exports = (part) => async function rad(env) {
     add('Fahrrad-Profi: 3D-Insel „Forscher-Labor“: das Radweg-Schild überdeckt kein anderes Wahrzeichen (Grundflächen frei)', hits.length === 0, hits.join('; ') + ' || ' + (me ? [me.x0, me.x1, me.z0, me.z1].map((v) => v.toFixed(1)).join('/') : '?') + ' alle: ' + (O.rows || []).map((r) => r.n + ':' + [r.x0, r.x1, r.z0, r.z1].map((v) => Math.round(v * 10) / 10).join('/')).join(' '));
     const size = me ? Math.max(me.w, me.d) : 99;
     add('Fahrrad-Profi: 3D-Insel „Forscher-Labor“: ein einziges kleines Radweg-Schild (Grundfläche unter 2,2), die Insel bleibt vollständig (zusammengefasstes Gitter), Bilder laufen, keine Fehler', started === true && R.has && R.sign === 1 && size < 2.2 && R.frames > f0 && errs.length === 0, JSON.stringify([started, R, f0, size]) + errs.join(' | '));
-    await page.context().close();
   });
 
   /* ======================= Layout in sieben Größen ======================= */
@@ -563,7 +533,8 @@ module.exports = (part) => async function rad(env) {
       chk(okPos, label + ' ' + last);
     };
     const inBox = (sel, label) => $$(sel).forEach((n, i) => chk(n.scrollWidth <= n.clientWidth + 1, label + ' ' + i + ' Text ragt heraus ' + n.scrollWidth + '>' + n.clientWidth));
-    window.__hitMin = window.__hitMin === undefined ? 999 : window.__hitMin;
+    const HM = window.__hitMin = window.__hitMin || {}, GR = W + '×' + H; // kleinste Tippfläche je Größe
+    if (HM[GR] === undefined) HM[GR] = 999;
     const check = async (label) => {
       stage().scrollTop = 0; await wait(80);
       const q = $('.fr-q'); const sb = R(stage());
@@ -582,7 +553,7 @@ module.exports = (part) => async function rad(env) {
         chk(!/none|pinch/.test(ta), label + ': touch-action ' + ta);
       }
       const hits = $$('.fr-letterbtn').length ? $$('.fr-hit') : [];
-      hits.forEach((h) => { const r = R(h); window.__hitMin = Math.min(window.__hitMin, Math.round(Math.min(r.width, r.height))); });
+      hits.forEach((h) => { const r = R(h); HM[GR] = Math.min(HM[GR], Math.round(Math.min(r.width, r.height))); });
       if (hits.length) { chk($$('.fr-letterbtn').length === hits.length, label + ': zu jedem Fahrzeug im Bild gibt es einen Buchstabenknopf'); chk(hits.every((h) => R(h).width > 10), label + ': Tippfläche im Bild winzig'); }
       noHScroll(label); infinite($('.fr-wrap'), label);
       stage().scrollTop = 0;
@@ -590,11 +561,9 @@ module.exports = (part) => async function rad(env) {
   `;
   const SHOTS = process.env.RAD_SHOTS || '';
   if (SHOTS) fs.mkdirSync(SHOTS, { recursive: true });
-  for (let vi = 0; vi < VIEWS.length; vi++) {
-    const [vname, vp] = VIEWS[vi];
-    if (!only('layout' + vi)) continue;
-    await guard('Layout ' + vname, async () => {
-      const page = await open(env, { picked: true, local: { profile: k4kid() }, viewport: vp, query: '&unlock=real' });
+  if (only('layout')) {
+    await guard('Layout', async () => {
+      const page = await seite(VIEWS[0][1]);
       await loadKinds(page);
       // je Aufbau (Bildart, Eingabeart, Länge der Frage, Zahl der Antworten, Fahrzeuge) eine Art
       const sig = await page.evaluate((kinds) => {
@@ -608,17 +577,16 @@ module.exports = (part) => async function rad(env) {
         });
         return keep;
       }, KINDS);
-      const bad = [];
-      const run = async (label, body) => { try { (await page.evaluate(`(async () => { ${LIB}\n${body}\n return bad; })()`)).forEach((m) => bad.push(label + ': ' + m)); } catch (e) { bad.push(label + ' abgebrochen: ' + String(e.message || e).split('\n')[0]); } };
-      const shot = async (n) => { if (SHOTS) await page.screenshot({ path: path.join(SHOTS, `${vname.replace('×', 'x')}-${n}.png`) }).catch(() => {}); };
+      const G = H.layout(page, VIEWS, LIB, SHOTS), { bad, run, shot } = G;
       // Auswahl
       await page.evaluate((g) => { LT.ui.gateReset(); LT.app.screen = null; LT.test.start(g); }, GAME);
       await page.waitForSelector('.k4-skill');
-      await run('Auswahl', `await wait(500); $$('.k4-skill, .k4-mix').forEach((n, i) => reachable(n, 'Auswahl ' + i)); noHScroll('Auswahl'); infinite($('.k4-pick'), 'Auswahl'); stage().scrollTop = 0; await wait(50); chk(R($('.k4-pick-title')).top >= R(stage()).top - 1, 'Titel oben abgeschnitten'); const sr = $('.fr-source'); chk(sr && R(sr).right <= W + 1 && R(sr).left >= -1, 'Hinweistext seitlich');`);
+      await run('Auswahl', `$$('.k4-skill, .k4-mix').forEach((n, i) => reachable(n, 'Auswahl ' + i)); noHScroll('Auswahl'); infinite($('.k4-pick'), 'Auswahl'); stage().scrollTop = 0; await wait(50); chk(R($('.k4-pick-title')).top >= R(stage()).top - 1, 'Titel oben abgeschnitten'); const sr = $('.fr-source'); chk(sr && R(sr).right <= W + 1 && R(sr).left >= -1, 'Hinweistext seitlich');`, 500);
       await shot('auswahl');
       for (const [skill, kind, lv] of sig) {
         const label = `${skill}/${kind}${lv}`;
         try {
+          await G.naechste(); // jede Aufgabe beginnt in einer anderen Größe, danach werden alle gemessen
           await page.evaluate(`(${FORCE})(${JSON.stringify({ skill, kind, lv, pool: 40 })})`);
           await page.evaluate((g) => { LT.ui.gateReset(); LT.app.screen = null; LT.test.start(g); }, GAME);
           await page.waitForSelector('.k4-skill');
@@ -631,20 +599,18 @@ module.exports = (part) => async function rad(env) {
           const w1 = await ANS(page, false);
           if (w1 === 'keine falsche Antwort mehr') { bad.push(label + ' keine falsche Antwort'); continue; }
           await page.waitForSelector('.k4-fb.is-tip', { timeout: 6000 });
-          await run(label + ' nach Tipp', `await wait(600); await check('${label} Tipp'); const fb = $('.k4-fb'); chk(R(fb).left >= -1 && R(fb).right <= W + 1, 'Tipptext seitlich'); fb.scrollIntoView({block:'nearest'}); chk(R(fb).bottom <= H + 1 && R(fb).top >= -1 || R(fb).height > H - 60, 'Tipp nicht erreichbar ' + box(fb));`);
+          await run(label + ' nach Tipp', `await check('${label} Tipp'); const fb = $('.k4-fb'); chk(R(fb).left >= -1 && R(fb).right <= W + 1, 'Tipptext seitlich'); fb.scrollIntoView({block:'nearest'}); chk(R(fb).bottom <= H + 1 && R(fb).top >= -1 || R(fb).height > H - 60, 'Tipp nicht erreichbar ' + box(fb));`, 800);
           await shot(label.replace(/\//g, '-') + '-2tip');
-          await page.waitForTimeout(800);
           const second = await ANS(page, false);
           if (second === 'keine falsche Antwort mehr') { continue; }
           await page.waitForSelector('.k4-fb.is-miss', { timeout: 6000 });
-          await run(label + ' nach Lösung', `await wait(700); await check('${label} Lösung'); reachable($('.k4-next'), 'Weiter'); const fb = $('.k4-fb'); chk(R(fb).left >= -1 && R(fb).right <= W + 1, 'Lösungstext seitlich');`);
+          await run(label + ' nach Lösung', `await check('${label} Lösung'); reachable($('.k4-next'), 'Weiter'); const fb = $('.k4-fb'); chk(R(fb).left >= -1 && R(fb).right <= W + 1, 'Lösungstext seitlich');`, 700);
           await shot(label.replace(/\//g, '-') + '-3lsg');
         } catch (e) { bad.push(label + ' abgebrochen: ' + String(e.message || e).split('\n')[0]); }
       }
       const hm = await page.evaluate(() => window.__hitMin);
-      add(`Layout ${vname}: Fahrrad-Profi (Auswahl; ${sig.length} Aufgabenarten mit unterschiedlichem Aufbau – Zeichen als Bild und als Antwort, Kreuzungen mit 2 bis 4 Fahrzeugen, Ampel, Fußgänger, Rad von der Seite, nur Text – je am Anfang, nach dem Tipp und nach der Lösung): alles im Bild oder per Scrollen erreichbar, Frage oben nicht abgeschnitten, Knöpfe ≥ 44 px, nichts unter Flo, kein seitliches Scrollen, keine endlose Animation; kleinste Tippfläche eines Fahrzeugs im Bild: ${hm} px (Ersatz: Buchstabenknöpfe ≥ 44 px)`,
-        bad.length === 0, bad.slice(0, 6).join(' | '));
-      await page.context().close();
+      G.ergebnis((vname, bad) => add(`Layout ${vname}: Fahrrad-Profi (Auswahl; ${sig.length} Aufgabenarten mit unterschiedlichem Aufbau – Zeichen als Bild und als Antwort, Kreuzungen mit 2 bis 4 Fahrzeugen, Ampel, Fußgänger, Rad von der Seite, nur Text – je am Anfang, nach dem Tipp und nach der Lösung): alles im Bild oder per Scrollen erreichbar, Frage oben nicht abgeschnitten, Knöpfe ≥ 44 px, nichts unter Flo, kein seitliches Scrollen, keine endlose Animation; kleinste Tippfläche eines Fahrzeugs im Bild: ${hm[vname]} px (Ersatz: Buchstabenknöpfe ≥ 44 px)`,
+        bad.length === 0, bad.length + ' Funde: ' + bad.slice(0, 6).join(' | ')));
     });
   }
 

@@ -1,6 +1,6 @@
 /* ==========================================================================
    Stationsrahmen Klasse 5 bis 7 (js/games/gym/*.js, css/gym.css). Suite „gym“:
-   node tests/smoke.js --suite=gym            Jobs gym-logik, gym-spielen, gym-layout0 … gym-layout6
+   node tests/smoke.js --suite=gym            Jobs gym-logik, gym-spielen, gym-layout
 
    Geprüft wird der Rahmen mit der Beispiel-Station tests/lib/gym-beispiel.js (alle sechs Aufgabentypen); die echten Stationen
    haben eigene Teile (gym-zahlen.js, m5-strich.js, gym-m5-groessen.js).
@@ -12,14 +12,13 @@
    ========================================================================== */
 const fs = require('fs');
 const path = require('path');
+const S = require('../lib/gym-spiel');
 const { res, kid, open } = require('./profiles-lib');
 const Z = require('../../js/games/gym/_zahl');
 
 const ROOT = path.resolve(__dirname, '..', '..');
 const SETTINGS_K4 = { stage: 'klasse4', speechMode: 'tap', showText: true, dailyLimit: 45, breakMinutes: 30, demoFirst: false, wordIntro: false, previewTap: false };
 const k4kid = () => kid(5, { name: 'Lea', settings: SETTINGS_K4 });
-const VIEWS = [['375×667', { width: 375, height: 667 }], ['390×844', { width: 390, height: 844 }], ['844×390', { width: 844, height: 390 }], ['844×340', { width: 844, height: 340 }],
-  ['667×320', { width: 667, height: 320 }], ['768×1024', { width: 768, height: 1024 }], ['1024×768', { width: 1024, height: 768 }]];
 const DEMO = 'm5-beispiel';
 const SKILLS = ['m5-beispiel-zahlen', 'm5-beispiel-teiler'];
 const FILES = ['js/games/gym/_zahl.js', 'js/games/gym/_eingabe.js', 'js/games/gym/_typen.js', 'js/games/gym/_rahmen.js'];
@@ -27,7 +26,7 @@ const FILES = ['js/games/gym/_zahl.js', 'js/games/gym/_eingabe.js', 'js/games/gy
 async function openDemo(env, viewport) {
   const page = await open(env, { picked: true, viewport, local: { profile: k4kid() } });
   await page.addScriptTag({ path: path.join(ROOT, 'tests/lib/gym-beispiel.js') });
-  return page;
+  return S.einbauen(page, { funktionen: { start, task, clicks } });
 }
 /** Die Aufgaben der Beispiel-Station auf eine Stufe (= einen Aufgabentyp) festlegen: window.__lv. */
 const forceLevels = (page) => page.evaluate((ids) => {
@@ -265,7 +264,7 @@ module.exports = (part) => async function gym(env) {
         const fb = await page.$eval('.gy-fb', (n) => n.textContent);
         if (!/^Noch nicht\. .{5,}Tipp: .{8,}/.test(fb)) bad.push(i + ' Tipp: ' + fb);
         if (await page.$('.gy-wrap [data-act="next"]')) bad.push(i + ' „Weiter“ schon beim ersten Fehler');
-        await page.waitForTimeout(800);
+        await S.zweiterVersuch(page);
         if (i % 2) { await answer(page, t, t.solution); await nextTask(page); missed.push(t); continue; }
         await answer(page, t, t.wrong);
         await page.waitForSelector('.gy-fb.is-miss');
@@ -355,7 +354,7 @@ module.exports = (part) => async function gym(env) {
         LT.ui.gateReset(); LT.app.screen = null; LT.test.start('m5-beispiel');
         const t0 = Date.now();
         let steps = 0;
-        while (Date.now() - t0 < 30000 && !LT.test.state().ended) {
+        while (Date.now() - t0 < 30000 * (window.__tempo || 1) && !LT.test.state().ended) {
           const st = LT.test.state();
           const n = st.hasMark && document.querySelector('[data-test-correct]');
           if (n) n.click(); else if (st.hasSolver) LT.test.solve();
@@ -371,89 +370,20 @@ module.exports = (part) => async function gym(env) {
   });
 
   /* ======================= Layout in sieben Größen ======================= */
-  const LIB = `
-    const W = innerWidth, H = innerHeight, wait = (ms) => new Promise((r) => setTimeout(r, ms));
-    const R = (n) => n.getBoundingClientRect();
-    const bad = [];
-    const chk = (c, m) => { if (!c) bad.push(m); };
-    const $ = (sel) => document.querySelector(sel);
-    const $$ = (sel) => [...document.querySelectorAll(sel)];
-    const box = (n) => { const r = R(n); return [r.left, r.top, r.right, r.bottom].map(Math.round).join(','); };
-    const inV = (r) => r.left >= -1 && r.top >= -1 && r.right <= W + 1 && r.bottom <= H + 1;
-    const floHit = (n) => { const m = LT.ui.mascot && LT.ui.mascot(); if (!m || !n) return false; const mr = R(m), fr = { left: mr.left + mr.width * 0.08, right: mr.right - mr.width * 0.12, top: mr.top + mr.height * 0.04, bottom: mr.bottom }, r = R(n); return Math.min(r.right, fr.right) - Math.max(r.left, fr.left) > 2 && Math.min(r.bottom, fr.bottom, H) - Math.max(r.top, fr.top) > 2; };
-    const stage = () => $('.stage');
-    /* Bedienelement: groß genug und bei ganz oben, ganz unten oder mittig gescrollter Bühne vollständig im Bild und nicht unter Flo */
-    const reachable = (n, label) => {
-      const s = R(n);
-      chk(s.width >= 43.5 && s.height >= 43.5, label + ' zu klein ' + Math.round(s.width) + 'x' + Math.round(s.height));
-      const st = stage(); let okPos = false, last = '';
-      const sb = R(st);
-      for (const y of [0, st.scrollHeight, -1]) {
-        if (y < 0) { st.scrollTop = 0; const r0 = R(n); st.scrollTop = Math.max(0, Math.round(r0.top + r0.height / 2 - (sb.top + sb.height / 2))); } else st.scrollTop = y;
-        const r = R(n); if (inV(r) && r.top >= sb.top - 1 && r.bottom <= sb.bottom + 1 && !floHit(n)) { okPos = true; break; } last = (inV(r) ? 'unter Flo oder aus der Bühne ' : 'nicht im Bild ') + box(n);
-      }
-      st.scrollTop = 0;
-      chk(okPos, label + ' ' + last);
-    };
-    const check = async (label) => {
-      for (let i = 0; i < 40 && $('.k4-settling'); i++) await wait(50);
-      // erst zwei Bilder abwarten: der Rahmen holt die Rückmeldung im nächsten Bild in die Ansicht (unter Last verspätet), danach erst nach oben
-      await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
-      stage().scrollTop = 0; await wait(40);
-      const sb = R(stage());
-      const top = $('.gy-q') || $('.gy-card-title') || $('.k4-pick-title');
-      chk(top && R(top).left >= -1 && R(top).right <= W + 1 && R(top).top >= sb.top - 1, label + ': Überschrift/Frage abgeschnitten ' + (top && box(top)) + ' Bühne ' + Math.round(sb.top));
-      if (stage().scrollHeight > stage().clientHeight + 1) chk(/auto|scroll/.test(getComputedStyle(stage()).overflowY), label + ' ragt über die Bühne, ohne zu scrollen');
-      chk(document.documentElement.scrollWidth <= W + 1 && document.body.scrollWidth <= W + 1 && stage().scrollWidth <= stage().clientWidth + 1, label + ' scrollt seitlich');
-      $$('.stage button, .stage input, .stage [data-hit]').forEach((n) => { if (R(n).width > 0 && getComputedStyle(n).visibility !== 'hidden') reachable(n, label + ' ' + (n.getAttribute('class') || n.getAttribute('data-hit') || n.tagName)); });
-      $$('.gy-opt, .gy-tile, .gy-slot, .gy-row, .gy-key, .gy-chipbtn, .gy-field, .gy-gap, .gy-card, .gy-cloze, .gy-fb, .k4-chip, .gy-q, .k4-skill').forEach((n) => { if (n.tagName !== 'INPUT') chk(n.scrollWidth <= n.clientWidth + 1, label + ' ' + n.className + ' Inhalt ragt heraus ' + n.scrollWidth + '>' + n.clientWidth); });
-      $$('.stage *').forEach((e) => { const c = getComputedStyle(e); if (c.animationName !== 'none' && c.animationIterationCount.split(',').includes('infinite')) bad.push(label + ' endlose Animation ' + e.getAttribute('class')); });
-      stage().scrollTop = 0;
-    };
-  `;
-  const vi = /^layout(\d)$/.test(part) ? Number(part.slice(6)) : -1;
-  if (vi >= 0) await guard('Layout ' + VIEWS[vi][0], async () => {
-    const [vname, vp] = VIEWS[vi];
-    const page = await openDemo(env, vp);
+  if (part === 'layout') await guard('Layout', async () => {
+    const page = await openDemo(env, S.VIEWS[0][1]);
     await forceLevels(page);
-    const bad = [];
-    const run = async (label) => { (await page.evaluate(`(async () => { ${LIB}\n await check(${JSON.stringify(label)}); return bad; })()`)).forEach((m) => bad.push(m)); };
-    await page.evaluate(() => { LT.ui.gateReset(); LT.app.screen = null; LT.test.start('m5-beispiel'); });
-    await page.waitForSelector('.gy-pick');
-    await run('Auswahl');
-    for (const skill of SKILLS) {
-      for (let lv = 1; lv <= 8; lv++) {
-        const label = skill.replace('m5-beispiel-', '') + lv;
-        try {
-          await start(page, skill, lv);
-          await page.waitForSelector('.gy-card');
-          if (lv === 1) await run(label + ' Karte');
-          await page.click('.gy-card [data-act="start"]');
-          await page.waitForSelector('.gy-wrap');
-          await page.waitForTimeout(100);
-          const t = await task(page);
-          await run(`${label} ${t.type}`);
-          await answer(page, t, t.wrong);
-          await page.waitForSelector('.gy-fb.is-tip, .gy-fb.is-miss');
-          await page.waitForTimeout(100);
-          const fb = await page.evaluate(() => { const f = document.querySelector('.gy-fb').getBoundingClientRect(), s = document.querySelector('.stage').getBoundingClientRect(); return f.top >= s.top - 2 && (f.bottom <= s.bottom + 2 || f.top <= s.top + 24 || f.height > s.height - 24) ? '' : [f.top, f.bottom, s.top, s.bottom].map(Math.round).join(','); });
-          if (fb) bad.push(label + ': Rückmeldung nach dem Fehler nicht im Bild (oben, unten, Bühne) ' + fb);
-          await run(`${label} ${t.type} nach Fehler`);
-          if (await page.$('.gy-fb.is-tip')) {
-            await page.waitForTimeout(800);
-            // bei „eine Antwort“ ist die erste falsche jetzt durchgestrichen: eine andere nehmen
-            const again = t.type === 'choice' && !Array.isArray(t.solution) ? await page.$$eval('.gy-opt:not([disabled])', (l, a) => l.map((n) => n.dataset.v).find((v) => v !== a), t.solution) : t.wrong;
-            await answer(page, t, again);
-            await page.waitForSelector('.gy-fb.is-miss');
-            await run(`${label} ${t.type} Lösung`);
-          }
-        } catch (e) { bad.push(label + ' abgebrochen: ' + String(e.message || e).split('\n').slice(0, 3).join(' ')); }
-      }
-    }
-    add(`Layout ${vname}: Auswahl, Karte, alle Aufgabenarten (vor und nach dem Fehler, mit Lösung): alles im Bild oder per Scrollen erreichbar, Ziele ≥ 44 px, kein seitliches Scrollen, nichts unter Flo, Rückmeldung sichtbar`,
-      !bad.length, bad.length + ' Funde: ' + Array.from(new Set(bad)).slice(0, 8).join(' | '));
-    if (bad.length && process.env.GYM_DEBUG) console.log(Array.from(new Set(bad)).join('\n'));
-    if (env.shots) await page.screenshot({ path: path.join(env.shots, `gym-${vi}.png`) });
+    const stellen = [];
+    for (const skill of SKILLS) for (let lv = 1; lv <= 8; lv++) stellen.push({ label: skill.replace('m5-beispiel-', '') + lv, start: [skill, lv], karte: lv === 1 });
+    await S.layout(page, {
+      id: DEMO, stellen, art: (t) => t.type, fehler: () => true,
+      mass: {
+        css: 'css/gym.css', malen: !!env.shots, endlos: true, ohneFelder: true,
+        knoepfe: '.stage button, .stage input, .stage [data-hit]',
+        ueberlauf: '.gy-opt, .gy-tile, .gy-slot, .gy-row, .gy-key, .gy-chipbtn, .gy-field, .gy-gap, .gy-card, .gy-cloze, .gy-fb, .k4-chip, .gy-q, .k4-skill',
+      },
+    }, (groesse, ok, grund) => add(`Layout ${groesse}: Auswahl, Karte, alle Aufgabenarten (vor und nach dem Fehler, mit Lösung): alles im Bild oder per Scrollen erreichbar, Ziele ≥ 44 px, kein seitliches Scrollen, nichts unter Flo, Rückmeldung sichtbar`, ok, grund));
+    if (env.shots) await page.screenshot({ path: path.join(env.shots, 'gym.png') });
     await page.context().close();
   });
 

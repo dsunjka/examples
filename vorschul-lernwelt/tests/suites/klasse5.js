@@ -180,11 +180,13 @@ module.exports = async function klasse5(env, { boot }) {
 module.exports.karte = async function karte(env) {
   const SLOW = { timeout: 90000 }, out = [];
   const page = await env.newPage({ viewport: { width: 390, height: 844 } });
+  await require('../lib/drei').blind(page); // erst zum Budget wird gezeichnet
   await page.goto(env.url('/index.html?test&3d=1'), Object.assign({ waitUntil: 'domcontentloaded' }, SLOW));
   await page.waitForFunction(() => window.LT && LT.app && LT.w3d && document.querySelector('#app').children.length, null, SLOW);
   for (const frueher of [false, true]) {
     await page.evaluate((f) => { LT.app.showSplash(); LT.progress.setSetting('stage', 'klasse5'); LT.progress.setSetting('showEarlier', f); }, frueher);
-    await page.evaluate(async () => { await LT.w3d.start(); if (LT.w3d.neueInseln) await LT.w3d.neueInseln(); LT.app.showHome(); });
+    await require('../lib/drei').start(page);
+    await page.evaluate(async () => { if (LT.w3d.neueInseln) await LT.w3d.neueInseln(); LT.app.showHome(); });
     await page.waitForFunction(() => document.querySelector('.w3d-map .area-card') && LT.w3d.canPan().on, null, SLOW);
     const ruhig = async () => { // Karte steht: zwei Mal dieselben Schilder
       let alt = '';
@@ -220,6 +222,7 @@ module.exports.karte = async function karte(env) {
   out.push(res(`English Garden auf der Weltkarte: ${budget.t} Dreiecke (höchstens 10 500), ${budget.n} Netze (höchstens 12)`, budget.t > 1000 && budget.t <= 10500 && budget.n > 0 && budget.n <= 12, JSON.stringify(budget)));
   // volle Karte (Klasse 5 mit den Klasse-4-Inseln) auf dem iPad quer: Budget wie in der Suite 3d
   await page.setViewportSize({ width: 1180, height: 820 });
+  await require('../lib/drei').sehend(page);
   await page.evaluate(() => { LT.app.showSplash(); LT.app.showHome(); });
   await page.evaluate(() => new Promise((r) => { const W = LT.w3d, f = W.stats.frames, t0 = performance.now(); (function p() { if (W.stats.frames >= f + 8 || performance.now() - t0 > 40000) r(); else setTimeout(p, 30); })(); }));
   const px = await page.evaluate(() => Object.assign({ inseln: Object.keys(LT.w3d.islands).length }, LT.w3d.debugPixels()));

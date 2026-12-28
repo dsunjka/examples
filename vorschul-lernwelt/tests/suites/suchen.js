@@ -1,13 +1,14 @@
 /* ==========================================================================
    „Suchen“ (js/games/denken1/suchen.js, docs/konzentration/KONZEPT.md 3.1)
-   Einzeln: node tests/smoke.js --suite=unit --job=suchen-logik,suchen-spielen,suchen-dauer   und   --suite=layout --job=suchen-layout0 … suchen-layout5
+   Einzeln: node tests/smoke.js --suite=unit --job=suchen-logik,suchen-spielen,suchen-dauer   und   --suite=layout --job=suchen-layout
    - logik: je Stufe 200 Blätter: Zielzahl, Menge, keine Verwechsler (eigene Regeln, nicht die des Spiels), kein Blatt doppelt; Raster; Sätze ganz aufgenommen
    - spielen: jede Stufe eine ganze Runde; Haken zu früh, zweiter Durchgang, Rest gezeigt, Fehltipp, Quote, Eintrag, Zwischenstand, Vormachen, Drehen
    - dauer: Rundendauer je Stufe gerechnet mit 1,75 s je Fund: Stufe 1 mindestens 3, Stufe 8 höchstens 9 Minuten
-   - layout: sechs Bildschirmgrößen, alle Stufen
+   - layout: sechs Bildschirmgrößen, alle Stufen (die Zahl der Dinge hängt von der Größe ab: jede Größe baut jede Stufe neu auf, alles auf einer Seite)
    ========================================================================== */
 const path = require('path');
 const ROOT = path.resolve(__dirname, '..', '..');
+const H = require('../lib/station-hilfe');
 const res = (name, ok, reason = '') => ({ name: 'Suchen: ' + name, ok: !!ok, reason: ok ? '' : (typeof reason === 'string' ? reason : JSON.stringify(reason)).slice(0, 500) });
 const VIEWS = [[320, 568], [375, 667], [390, 664], [667, 320], [820, 1180], [1180, 820]];
 
@@ -250,12 +251,19 @@ async function dauer(env, { boot }) {
   return out;
 }
 
-const layout = (nr) => async function layoutLauf(env, { boot }) {
-  const [w, h] = VIEWS[nr], out = [], errs = [], shots = [];
+async function layout(env, { boot }) {
+  const out = [], [w0, h0] = VIEWS[0];
+  const page = await boot(env, { viewport: { width: w0, height: h0 } });
+  await H.einrichten(page);
+  let errs = [];
+  page.on('pageerror', (e) => errs.push(e.message));
+  for (const [w, h] of VIEWS) { errs = []; await eineGroesse(page, w, h, out); out.push(res(`${w}x${h}: keine Seitenfehler`, !errs.length, errs.slice(0, 3))); }
+  return out;
+}
+async function eineGroesse(page, w, h, out) {
   for (const reduced of [false, true]) {
-    const page = await boot(env, { viewport: { width: w, height: h } });
-    if (reduced) await page.emulateMedia({ reducedMotion: 'reduce' });
-    page.on('pageerror', (e) => errs.push(e.message));
+    await H.frisch(page, { viewport: { width: w, height: h } }); // Kind und Einstellungen wie frisch geladen
+    await page.emulateMedia({ reducedMotion: reduced ? 'reduce' : 'no-preference' });
     if (reduced) {
       const r = await page.evaluate(async () => {
         LT.test.start('suchen', 5); await new Promise((x) => setTimeout(x, 200)); LT.config.speed = 1;
@@ -287,14 +295,11 @@ const layout = (nr) => async function layoutLauf(env, { boot }) {
         const n = document.querySelectorAll('.su-ding').length, fuell = Math.max(p.width / f.clientWidth, p.height / f.clientHeight);
         return { bad: bad.slice(0, 5), text, n, soll: Math.min(LT.suchen.STUFEN[lv - 1].n, LT.suchen.platz(f.clientWidth - 10, f.clientHeight - 10)), fuell, total: LT.test.session().total, eng: f.classList.contains('su-eng'), sichtbar: document.querySelector('.bubble') && getComputedStyle(document.querySelector('.bubble')).display !== 'none' };
       }, lv);
-      shots.push(r.n);
       out.push(res(`${w}x${h}, Stufe ${lv}: alles sichtbar, antippbar, mindestens 44 px, nichts unter Flo`, !r.bad.length && !r.eng && !r.sichtbar && !r.text, r));
       out.push(res(`${w}x${h}, Stufe ${lv}: Blatt füllt die Bühne (${r.n} Dinge)`, r.n === r.soll && r.fuell > 0.8, r));
       await page.evaluate(() => LT.engine.stop());
     }
   }
-  out.push(res(`${w}x${h}: keine Seitenfehler`, !errs.length, errs.slice(0, 3)));
-  return out;
-};
+}
 
-module.exports = (teil) => (teil === 'logik' ? logik : teil === 'spielen' ? spielen : teil === 'dauer' ? dauer : layout(Number(teil.replace('layout', ''))));
+module.exports = (teil) => (teil === 'logik' ? logik : teil === 'spielen' ? spielen : teil === 'dauer' ? dauer : layout);

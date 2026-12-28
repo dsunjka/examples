@@ -1,9 +1,9 @@
 /* ==========================================================================
    Klasse 4 – Code-Labor („Roboter“): js/games/klasse4/code-*.js, css/k4-code.css, js/world3d/islands/tueftler.js.
-   Teil der Suite „klasse4“ (Job „code“): node tests/smoke.js --suite=klasse4 --job=code
+   Teil der Suite „klasse4“ (Jobs „code-…“, alle zusammen: --job=code): node tests/smoke.js --suite=klasse4 --job=code
 
    - Spielregeln, Kampagne (36 Level), Erzeuger (≥ 1000 Level je Stufe), Simulator gegen eine unabhängige zweite Umsetzung, Optimum gegen
-     vollständige Suche, Bearbeitungsmodell, Fortschritt: tests/lib/code-props.js (läuft hier in Kindprozessen, auch einzeln: node tests/lint-code.js)
+     vollständige Suche, Bearbeitungsmodell, Fortschritt: tests/lib/code-props.js (Jobs code-regeln1 bis 4, nur bei Änderungen neu gerechnet, siehe tests/lib/gemerkt.js; auch einzeln: node tests/lint-code.js)
    - Anmeldung (Spiel, Insel Tüftler, Dateien in index.html, ohne :hover/Doppelklick/Modellnamen, CACHE-Name unverändert)
    - Zusammenführen von profile.k4.code in der echten Seite (Gesetze), Konto (frisch, Fortschrittswert), Export/Import
    - Oberfläche in der flachen Darstellung (Testmodus): Levelwahl, Karten antippen, Auswählen/Früher/Später/Löschen/Ziehen, Wiederhole, Wenn, Funktion,
@@ -11,8 +11,8 @@
    - Zeitlimit wie in Stufe A (Gnadenfrist, kein Abbruch mitten im Programm)
    - Layout in sieben Größen: nichts abgeschnitten, Knöpfe ≥ 44 px, kein seitliches Scrollen, nichts unter Flo, Programmbereich scrollt innen
    ========================================================================== */
-const path = require('path');
-const { fork } = require('child_process');
+const gemerkt = require('../lib/gemerkt');
+const teile = require('../lib/teile');
 const { res, kid, open, reload } = require('./profiles-lib');
 
 const SETTINGS_K4 = { stage: 'klasse4', speechMode: 'tap', showText: true, dailyLimit: 45, breakMinutes: 30, demoFirst: false, wordIntro: false, previewTap: false };
@@ -20,32 +20,30 @@ const k4kid = (extra = {}) => kid(5, Object.assign({ name: 'Lea', settings: SETT
 const VIEWS = [['375×667', { width: 375, height: 667 }], ['390×844', { width: 390, height: 844 }], ['844×390', { width: 844, height: 390 }], ['844×340', { width: 844, height: 340 }],
   ['667×320', { width: 667, height: 320 }], ['768×1024', { width: 768, height: 1024 }], ['1024×768', { width: 1024, height: 768 }]];
 
-/** Eine Gruppe der Eigenschaftstests im Kindprozess ausführen (schwere Rechnungen blockieren so die Prüfung der Oberfläche nicht). */
-function props(job) {
-  return new Promise((resolve) => {
-    const c = fork(path.resolve(__dirname, '../lint-code.js'), ['--child', JSON.stringify(job)], { stdio: ['ignore', 'ignore', 'inherit', 'ipc'] });
-    let got = null;
-    c.on('message', (m) => { got = m; });
-    c.on('exit', (code) => resolve(got || [{ name: 'Gruppe ' + JSON.stringify(job), ok: false, reason: 'Kindprozess endete mit Code ' + code }]));
-  });
+/* Eigenschaftstests der Spiellogik: je Teil einige Gruppen aus tests/lib/code-props.js (Gruppe, Stufe, Anzahl). Stufe 6 und 8 rechnen am längsten. */
+const REGELN = {
+  regeln1: [['generated', 6, 1000]],
+  regeln2: [['generated', 8, 1000]],
+  regeln3: [['generated', 4, 1000], ['generated', 7, 1000], ['generated', 3, 1000], ['generated', 5, 1000], ['generated', 1, 1000], ['generated', 2, 1000]],
+  regeln4: [['campaign'], ['editModel'], ['mergeLaws'], ['progress']].concat([1, 2, 3, 4, 5, 6, 7, 8].map((s) => ['simulator', s, 50])),
+};
+const TEILE = {
+  // Abschnitte (guard) dieser Datei (siehe tests/lib/teile.js)
+  ablauf: [1, 2, 3, 4, 5],
+  runde: [6, 7, 8],
+  layout: ['Layout'],
+};
+async function regeln(teil) {
+  const out = [];
+  for (const [gruppe, ...werte] of REGELN[teil]) for (const r of await gemerkt('tests/lib/code-props.js', gruppe, ...werte)) out.push(Object.assign(res('Code-Labor: ' + r.name, r.ok, r.reason), { gemerkt: r.gemerkt }));
+  return out;
 }
 
-module.exports = async function code(env) {
+module.exports = (teil) => (REGELN[teil] ? () => regeln(teil) : async function code(env) {
+  const gehoert = teile(TEILE, teil);
   const out = [];
   const add = (name, ok, reason) => out.push(res('Code-Labor: ' + name, ok, reason));
-  const guard = async (n, fn) => { try { await fn(); } catch (e) { add('Abschnitt ' + n + ' abgebrochen', false, String((e && e.message) || e).split('\n').slice(0, 3).join(' ')); } };
-
-  /* ======================= Eigenschaftstests (Kindprozesse, nebenher) ======================= */
-  const jobs = [['gen', 6, 1000], ['gen', 8, 1000], ['gen', 4, 1000], ['gen', 7, 1000], ['gen', 3, 1000], ['gen', 5, 1000], ['gen', 1, 1000], ['gen', 2, 1000], ['campaign'], ['editModel'], ['mergeLaws'], ['progress']];
-  for (let s = 1; s <= 8; s++) jobs.push(['sim', s, 50]);
-  const propsDone = (async () => {
-    if (process.env.CODE_NOPROPS) return []; // nur zum schnellen Wiederholen der Oberflächenprüfungen: CODE_NOPROPS=1 node tests/smoke.js …
-    const all = [];
-    // höchstens zwei gleichzeitig: die Oberflächenprüfungen laufen währenddessen im selben Rechner
-    const queue = jobs.slice();
-    await Promise.all([0, 1].map(async () => { while (queue.length) { const j = queue.shift(); const r = await props(j); all.push(...r); } }));
-    return all;
-  })();
+  const guard = async (n, fn) => { if (!gehoert(n)) return; try { await fn(); } catch (e) { add('Abschnitt ' + n + ' abgebrochen', false, String((e && e.message) || e).split('\n').slice(0, 3).join(' ')); } };
 
   /* ======================= Anmeldung ======================= */
   await guard(1, async () => {
@@ -512,7 +510,7 @@ module.exports = async function code(env) {
 
   /* ======================= Layout (sieben Größen) ======================= */
   const LIB = `
-    const W = innerWidth, H = innerHeight, wait = (ms) => new Promise((r) => setTimeout(r, ms));
+    const W = innerWidth, H = innerHeight, wait = async (ms) => { await new Promise((r) => setTimeout(r, ms)); await window.__ruhe(); }; // gemessen wird erst, wenn die Einblendungen fertig sind
     const R = (n) => n.getBoundingClientRect();
     const inV = (r) => r.left >= -1 && r.top >= -1 && r.right <= W + 1 && r.bottom <= H + 1;
     const bad = [];
@@ -589,8 +587,5 @@ module.exports = async function code(env) {
     });
   }
 
-  /* ======================= Eigenschaftstests: Ergebnisse einsammeln ======================= */
-  const pr = await propsDone;
-  pr.forEach((r) => out.push(res('Code-Labor: ' + r.name, r.ok, r.reason)));
   return out;
-};
+});
