@@ -670,7 +670,7 @@
           if (g.area === 'zahlen' || g.area === 'sprache') w += 1;
           // Schulkinder: Schulstoff bevorzugen
           if (k1 && isSchool(LT.areaById(g.area))) w += 3;
-          // Ab Klasse 5: zuerst je ein Spiel aus den Inseln des eigenen Jahrgangs (Mathe und Deutsch), dann Tüfteln, Malen oder Wiederholen
+          // Ab Klasse 5: zuerst je ein Spiel aus den Inseln des eigenen Jahrgangs (Klasse 5: Mathe, Deutsch, Englisch), dann Tüfteln, Malen oder Wiederholen
           if (P.stageRank() >= 3 && (LT.areaById(g.area) || {}).grade === LT.stages.grade(LT.contentStage())) w += 100;
           return { g, w };
         })
@@ -984,7 +984,15 @@
     if (map3d) {
       // Schilder-Ebene über der Leinwand; Inseln selbst sind auch antippbar (core: W.interactive)
       const map = el('div.w3d-map', { role: 'group', 'aria-label': 'Weltkarte' }, grid, school);
-      const pan = (dx) => { if (LT.w3d.pan(dx)) LT.sfx.play('click'); };
+      const pan = (dx) => {
+        // Ab Klasse 5 (mit „Frühere Jahrgänge“ neun Inseln): nie an einer Insel vorbei, deren Schild noch nicht zu sehen war
+        if (P.stageRank() >= 3) {
+          const { x, breite } = LT.w3d.canPan(), dir = Math.sign(dx);
+          const weit = [...map.querySelectorAll(`.area-card[data-w3d-off="${dx < 0 ? 'left' : 'right'}"]`)].map((c) => LT.w3d.islands[c.dataset.area]).filter(Boolean).map((I) => (I.pos.x - x) * dir).filter((d) => d > 1);
+          if (weit.length && breite) dx = dir * Math.min(Math.abs(dx), Math.min(...weit) / breite);
+        }
+        if (LT.w3d.pan(dx)) LT.sfx.play('click');
+      };
       map.appendChild(el('button.w3d-pan-btn.is-left', { type: 'button', 'aria-label': 'Karte nach links', title: 'Karte nach links', on: { click: () => pan(-0.6) } }, el('span', { 'aria-hidden': 'true' }, '‹')));
       map.appendChild(el('button.w3d-pan-btn.is-right', { type: 'button', 'aria-label': 'Karte nach rechts', title: 'Karte nach rechts', on: { click: () => pan(0.6) } }, el('span', { 'aria-hidden': 'true' }, '›')));
       screen.appendChild(map);
@@ -1948,7 +1956,7 @@
 
     const stage = el('div.p-card', el('h3', '🎒 Lernstufe'));
     const stageSel = el('select', { 'aria-label': 'Lernstufe' });
-    const STAGE_OPTION = { vorschule: 'Vorschule (Kita)', klasse1: 'Klasse 1 (Schulkind)', klasse4: 'Klasse 4 (Lesekind, 9–12 Jahre)', klasse5: 'Klasse 5 (Gymnasium, Mathe und Deutsch)' };
+    const STAGE_OPTION = { vorschule: 'Vorschule (Kita)', klasse1: 'Klasse 1 (Schulkind)', klasse4: 'Klasse 4 (Lesekind, 9–12 Jahre)', klasse5: 'Klasse 5 (Gymnasium: Mathe, Deutsch, Englisch)' };
     const curStage = P.stage();
     // Angeboten werden nur LT.stages.SELECTABLE; eine höhere Stufe (von einem neueren Gerät) steht als zusätzlicher Eintrag da, damit die Auswahl nichts Falsches zeigt
     const offered = LT.stages.SELECTABLE.indexOf(curStage) >= 0 ? LT.stages.SELECTABLE : LT.stages.SELECTABLE.concat(curStage);
@@ -1977,7 +1985,7 @@
       : 'noch nicht freigeschaltet.'));
     stage.appendChild(el('p.p-muted', '„Vorschule“ (Standard): Flos Reise startet mit Teil 1; die Kita-Inseln tauchen Schritt für Schritt auf, sobald Ihr Kind sie auf der Reise kennenlernt. Die Schul-Inseln (Rechenschule, Leseschule, Sachkunde-Schule, Flos Kino) kommen erst mit Teil 2. „Klasse 1“: Alle Spiele der Kita-Inseln sind sofort frei, Flos Reise Teil 2 „Schulabenteuer“ ist freigeschaltet und der Reise-Knopf öffnet direkt Teil 2; die Schul-Inseln erscheinen mit dem Kapitel „Erster Schultag“.' + (p1 ? '' : ' Sobald Ihr Kind Flos Reise Teil 1 geschafft hat, wird Teil 2 auch ohne diese Einstellung automatisch freigeschaltet.')));
     stage.appendChild(el('p.p-muted', '„Klasse 4“ (für Lesekinder, Alter 9 bis 12): Die Kita- und Klasse-1-Inseln, Flos Reise und kleine Kinder-Hilfen (Vormachen, Wort-Einführung, Zwei-Tipp-Vorschau) sind ausgeblendet. Es erscheinen die Klasse-4-Inseln (Mathe-Arena …) und die Malwerkstatt; alle Aufgaben stehen als Text auf dem Schirm, Vorlesen geschieht nur auf Tipp, und die Schwierigkeit passt sich Fertigkeit für Fertigkeit automatisch dem Können Ihres Kindes an. Bei einem vorhandenen Kind: Knopf „Auf Lesekind-Einstellungen umstellen“ in der Karte „Lesen und Vorlesen“.'));
-    stage.appendChild(el('p.p-muted', '„Klasse 5“ (Gymnasium in Bayern): Bisher gibt es Mathematik und Deutsch. Auf der Insel „Mathe-Sternwarte“ stehen „Zahlen und Zahlenstrahl“, „Plus und Minus“ und „Größen-Markt 5“, in der „Deutsch-Bibliothek“ stehen „Wortarten-Sortierer“, „Satzglied-Werkstatt“, „Rechtschreib-Detektiv 5“ und „Zeichen-Setzer“. Die Tagesmissionen wechseln zwischen den beiden Fächern; die Tüftler-Insel und die Malwerkstatt bleiben. Die Klasse-4-Inseln sind ausgeblendet, bis Sie „Frühere Jahrgänge zum Wiederholen zeigen“ einschalten (empfohlen, solange Englisch und die Sachfächer der Klasse 5 fehlen). Vorgelesen wird nur auf Tipp, mit der Stimme des Geräts; ohne deutsche Gerätestimme wird aus dem Diktat ein Abschreiben aus dem Gedächtnis. Sterne, Sticker und Lernstände bleiben, und Sie können jederzeit zu Klasse 4 zurück.'));
+    stage.appendChild(el('p.p-muted', '„Klasse 5“ (Gymnasium in Bayern): Bisher gibt es Mathematik, Deutsch und Englisch. Auf der Insel „Mathe-Sternwarte“ stehen „Zahlen und Zahlenstrahl“, „Plus und Minus“ und „Größen-Markt 5“, in der „Deutsch-Bibliothek“ stehen „Wortarten-Sortierer“, „Satzglied-Werkstatt“, „Rechtschreib-Detektiv 5“ und „Zeichen-Setzer“, im „English Garden“ stehen „Words“, „Grammar Workshop“ und „Time Machine 5“. Die Tagesmissionen wechseln zwischen den drei Fächern, und das Tagesabenteuer enthält jeden Tag aus jedem Fach ein Spiel; die Tüftler-Insel und die Malwerkstatt bleiben. Die Klasse-4-Inseln sind ausgeblendet, bis Sie „Frühere Jahrgänge zum Wiederholen zeigen“ einschalten (empfohlen, solange die Sachfächer der Klasse 5 fehlen). Vorgelesen wird nur auf Tipp, mit der Stimme des Geräts; ohne deutsche Gerätestimme wird aus dem Diktat ein Abschreiben aus dem Gedächtnis. Englisch liest nur eine englische Gerätestimme vor; fehlt sie, fehlt der Knopf „Anhören“, und alle Aufgaben bleiben lösbar. Sterne, Sticker und Lernstände bleiben, und Sie können jederzeit zu Klasse 4 zurück.'));
     if (LT.stages.SELECTABLE.indexOf(curStage) < 0) stage.appendChild(el('p.p-muted', `„${LT.stages.LABEL[curStage]}“ lässt sich in diesem App-Stand noch nicht auswählen; die Einstellung stammt von einem Gerät oder einer Sicherung mit neuerem Stand. Gibt es hier noch keine eigenen Inhalte für diese Klasse, sieht Ihr Kind die der höchsten Klasse darunter, für die es welche gibt. Wählen Sie eine andere Stufe, kann „${LT.stages.LABEL[curStage]}“ auf diesem Gerät nicht wieder eingestellt werden.`));
     body.appendChild(stage);
     body.appendChild(renderReaderCard(s));

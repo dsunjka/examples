@@ -21,7 +21,7 @@
     zahlen: 'hof', sprache: 'wald', formen: 'garten', denken: 'schloss', welt: 'meer', werkstatt: 'fest', wissen: 'weltall',
     mathe1: 'markt', deutsch1: 'buecherei', sach1: 'ausflug',
     mathe4: 'berge', tueftler: 'labor', deutsch4: 'schloss', sach4: 'ausflug', englisch4: 'eis', mathe5: 'weltall',
-    deutsch5: 'buecherei',
+    deutsch5: 'buecherei', englisch5: 'garten',
   };
   /** Flos Station je Insel (nur für diese Sitzung): das zuletzt angetippte bzw. gespielte Spiel */
   const zuletzt = {};

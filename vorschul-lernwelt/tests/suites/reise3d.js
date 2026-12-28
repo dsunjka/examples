@@ -501,7 +501,7 @@ module.exports.inseln = async function inseln3d(env) {
       }
     }
   }
-  add(`jede Insel der drei Lernstufen erscheint in 3D (${gesehen.size})`, !ohne.length && gesehen.size >= 17, 'ohne 3D: ' + ohne.join(', '));
+  add(`jede Insel der drei Lernstufen erscheint in 3D (${gesehen.size})`, !ohne.length && gesehen.size >= 18, 'ohne 3D: ' + ohne.join(', '));
   add('je Spiel eine Station mit seiner Karte als Schild', !fehlt.length, fehlt.slice(0, 5).join(' | '));
   add('jedes Spiel hat seinen eigenen Gegenstand am Weg', !geschenk.length, geschenk.join(' | '));
   add('kein Kartenraster, keine Kiste, kein Tor, Flo nur in der Szene', !raster.length, raster.slice(0, 3).join(' | '));

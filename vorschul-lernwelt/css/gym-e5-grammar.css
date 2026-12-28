@@ -1,0 +1,107 @@
+/* ==========================================================================
+   Station „Grammar Workshop“ (js/games/gym/e5-grammar.js, Klassen .e5-grammar-*). Ergänzt css/gym.css (nach ihr einbinden).
+   Touch zuerst: Ziele ≥ 44 px, kein Hover, keine Animation, Hoch- und Querformat, normale Druckschrift.
+   ========================================================================== */
+.e5-grammar-view, .e5-grammar-seite, .e5-grammar-bau { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; width: 100%; justify-items: center; }
+.e5-grammar-bau { gap: 4px; }
+
+/* ---------- Satz, Lücke, Markierung ---------- */
+.e5-grammar-satz {
+  width: 100%; box-sizing: border-box; padding: 12px 14px; border-radius: 16px; background: var(--card, #fff); color: var(--ink, #2b2d42); font-size: 1.25rem; font-weight: 600; line-height: 1.65;
+  text-align: center; overflow-wrap: anywhere; box-shadow: var(--shadow-press, 0 2px 0 rgba(43, 45, 66, 0.14));
+}
+.e5-grammar-satz.is-kurz { font-size: 1.45rem; }
+.e5-grammar-satz.is-oben { background: var(--sand, #fff4dc); }
+.e5-grammar-satz.is-lang { font-size: 1.08rem; line-height: 1.6; }
+.e5-grammar-mark { padding: 1px 6px; border-radius: 7px; background: #ffe9a8; color: inherit; font-weight: 800; box-shadow: inset 0 -3px 0 #e0a100; -webkit-box-decoration-break: clone; box-decoration-break: clone; }
+.e5-grammar-luecke { display: inline-block; min-width: 3.2em; border-bottom: 3px solid var(--area, #4a90e2); color: var(--ink-soft, #5c6080); line-height: 1.1; }
+.e5-grammar-de { box-sizing: border-box; max-width: 100%; padding: 0 6px; font-size: 1.05rem; line-height: 1.5; color: var(--ink, #2b2d42); overflow-wrap: anywhere; }
+.e5-grammar-label { font-size: 0.92rem; font-weight: 700; color: var(--ink-soft, #5c6080); }
+.e5-grammar-zahl { min-height: 1.4em; text-align: center; }
+.e5-grammar-antwort { font-size: 1.2rem; font-weight: 700; color: var(--ink, #2b2d42); overflow-wrap: anywhere; }
+.e5-grammar-neu { padding: 4px 14px; border-radius: 12px; background: var(--area-soft, #e3efff); color: var(--ink, #2b2d42); font-size: 1.15rem; }
+.e5-grammar-ton[hidden], .e5-grammar-pool[hidden] { display: none; }
+.e5-grammar-bild { width: min(100%, 420px); }
+.e5-grammar-bild svg { display: block; width: 100%; height: auto; max-height: 30vh; margin: 0 auto; }
+
+/* ---------- Bausteine ---------- */
+.e5-grammar-zeile {
+  display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 6px; width: 100%; min-height: 64px; box-sizing: border-box; padding: 8px;
+  border-radius: 16px; background: var(--card, #fff); box-shadow: var(--shadow-press, 0 2px 0 rgba(43, 45, 66, 0.14));
+}
+.e5-grammar-pool { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; width: 100%; }
+.e5-grammar-stein, .e5-grammar-wort, .e5-grammar-ort {
+  min-height: 44px; min-width: 44px; max-width: 100%; padding: 4px 10px; border: 2px solid var(--line, #d5d9ea); border-radius: 12px; background: #fff; color: var(--ink, #2b2d42);
+  font: inherit; font-size: 1.15rem; font-weight: 700; line-height: 1.25; overflow-wrap: anywhere; cursor: pointer; touch-action: manipulation; -webkit-tap-highlight-color: transparent; -webkit-user-select: none; user-select: none;
+}
+.e5-grammar-stein { padding: 4px 12px; border-color: #c99a5b; border-bottom-width: 4px; background: #fff8ea; }
+.e5-grammar-stein:disabled, .e5-grammar-wort:disabled, .e5-grammar-ort:disabled { cursor: default; color: var(--ink, #2b2d42); opacity: 1; }
+.e5-grammar-pool .e5-grammar-stein:disabled { opacity: 0.55; }
+.e5-grammar-pool .e5-grammar-stein.is-weg { opacity: 0.25; }
+.e5-grammar-stein.is-drin { border-color: var(--area, #3a7bd5); background: var(--area-soft, #e3efff); }
+.e5-grammar-stein.is-gut, .e5-grammar-stein.is-right { border-color: var(--ok, #22b26b); background: #e3f7ec; }
+.e5-grammar-platz { min-width: 2.4em; color: var(--ink-soft, #5c6080); text-align: center; border-bottom: 3px solid var(--area, #4a90e2); line-height: 1.1; }
+.e5-grammar-ende, .e5-grammar-zeichen { font-size: 1.35rem; font-weight: 800; color: var(--ink, #2b2d42); }
+
+/* ---------- Schreiben ---------- */
+.e5-grammar-feld {
+  box-sizing: border-box; min-height: 44px; width: 6.4em; max-width: 100%; padding: 4px 8px; border: 3px solid var(--line, #c9cde0); border-radius: 12px; background: #fff; color: var(--ink, #2b2d42);
+  font: inherit; font-size: max(16px, 1.15rem); font-weight: 700; line-height: 1.3; text-align: center; -webkit-appearance: none; appearance: none;
+}
+.e5-grammar-feld:focus { outline: none; border-color: var(--area, #4a90e2); box-shadow: 0 0 0 3px rgba(74, 144, 226, 0.25); }
+.e5-grammar-feld.is-weit { width: 11.5em; }
+.e5-grammar-feld.e5-grammar-gross { display: block; width: 100%; min-height: 84px; padding: 10px 12px; text-align: left; line-height: 1.4; resize: none; }
+.e5-grammar-feld.is-bad { border-color: #d9486e; background: var(--soft-wrong-bg, #fff1e3); }
+.e5-grammar-feld.is-right { border-color: var(--ok, #22b26b); background: #e3f7ec; }
+.e5-grammar-satz.e5-grammar-text { line-height: 2.6; }
+.e5-grammar-gap { display: inline-flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 0 5px; max-width: 100%; margin: 0 3px; vertical-align: middle; line-height: 1.3; }
+.e5-grammar-hint { font-size: 1rem; color: var(--ink-soft, #5c6080); }
+
+/* ---------- Fehler finden, Stelle finden ---------- */
+.e5-grammar-worte { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 6px 5px; width: 100%; box-sizing: border-box; padding: 8px; border-radius: 16px; background: var(--card, #fff); box-shadow: var(--shadow-press, 0 2px 0 rgba(43, 45, 66, 0.14)); }
+.e5-grammar-paar { display: inline-flex; align-items: center; max-width: 100%; }
+.e5-grammar-paar .e5-grammar-zeichen { padding: 0 3px 0 2px; }
+.e5-grammar-wort.is-sel, .e5-grammar-ort.is-sel { border-color: var(--area, #3a7bd5); background: var(--area-soft, #e3efff); box-shadow: inset 0 0 0 1px var(--area, #3a7bd5); }
+.e5-grammar-wort.is-out, .e5-grammar-ort.is-out { border-style: dashed; opacity: 0.45; }
+.e5-grammar-wort.is-right { border-color: #d9486e; border-style: dashed; background: var(--soft-wrong-bg, #fff1e3); text-decoration: line-through; }
+.e5-grammar-ort { padding: 4px 6px; border: 2px dashed var(--area, #4a90e2); background: transparent; color: var(--area-dark, #2f6fc2); }
+.e5-grammar-ort.is-sel { border-style: solid; color: var(--ink, #2b2d42); }
+.e5-grammar-ort.is-right, .e5-grammar-ort.is-right:disabled { border-style: solid; border-color: var(--ok, #22b26b); background: #e3f7ec; color: var(--ink, #2b2d42); box-shadow: none; }
+.e5-grammar-fest { font-size: 1.2rem; font-weight: 700; color: var(--ink, #2b2d42); overflow-wrap: anywhere; }
+
+/* ---------- Beispieltafel der Erklärkarten ---------- */
+.e5-grammar-tafel.e5-grammar-tafel { display: block; width: 100%; height: auto; }
+
+.gy-wrap.is-miss .e5-grammar-pool { display: none; }
+
+/* ---------- Querformat: Antworten rechts neben Frage und Satz ---------- */
+@media (orientation: landscape) and (max-height: 820px) {
+  .gy-wrap.is-e5-grammar-wahl, .gy-wrap.is-e5-grammar-bauen, .gy-wrap.is-e5-grammar-tippen {
+    grid-template-columns: minmax(0, 1fr) minmax(min(212px, 46%), min(400px, 48%)); grid-template-areas: 'head head' 'main side'; gap: 8px 18px; align-items: start;
+  }
+  .gy-wrap.is-e5-grammar-wahl > .gy-main, .gy-wrap.is-e5-grammar-wahl > .gy-side, .gy-wrap.is-e5-grammar-bauen > .gy-main, .gy-wrap.is-e5-grammar-bauen > .gy-side,
+  .gy-wrap.is-e5-grammar-tippen > .gy-main, .gy-wrap.is-e5-grammar-tippen > .gy-side { width: 100%; }
+}
+@media (orientation: landscape) and (max-height: 500px) {
+  .gy-wrap.is-e5-grammar-wahl, .gy-wrap.is-e5-grammar-bauen, .gy-wrap.is-e5-grammar-tippen { grid-template-areas: 'head side' 'main side'; grid-template-rows: auto 1fr; }
+  .e5-grammar-view, .e5-grammar-seite { gap: 6px; }
+  .e5-grammar-satz { padding: 6px 10px; font-size: 1.1rem; line-height: 1.5; }
+  .e5-grammar-satz.is-kurz { font-size: 1.25rem; }
+  .e5-grammar-satz.is-lang { font-size: 0.98rem; line-height: 1.45; }
+  .e5-grammar-satz.e5-grammar-text { line-height: 2.4; }
+  .e5-grammar-de { font-size: 0.98rem; line-height: 1.4; }
+  .e5-grammar-zeile { min-height: 56px; padding: 5px; }
+  .e5-grammar-pool { gap: 6px; }
+}
+@media (orientation: landscape) and (max-height: 500px) and (min-width: 760px) {
+  .gy-wrap.is-e5-grammar-luecken, .gy-wrap.is-e5-grammar-fehler, .gy-wrap.is-e5-grammar-stelle { grid-template-columns: minmax(0, 1fr) minmax(190px, 230px); grid-template-areas: 'head head' 'main side'; gap: 8px 14px; align-items: start; }
+  .gy-wrap.is-e5-grammar-luecken > .gy-main, .gy-wrap.is-e5-grammar-fehler > .gy-main, .gy-wrap.is-e5-grammar-stelle > .gy-main { width: 100%; }
+}
+@media (orientation: portrait) and (max-height: 720px) {
+  .e5-grammar-view, .e5-grammar-seite { gap: 6px; }
+  .e5-grammar-satz { padding: 8px 10px; font-size: 1.15rem; line-height: 1.55; }
+  .e5-grammar-satz.is-kurz { font-size: 1.3rem; }
+  .e5-grammar-satz.is-lang { font-size: 1rem; line-height: 1.5; }
+  .e5-grammar-satz.e5-grammar-text { line-height: 2.5; }
+  .e5-grammar-de { font-size: 1rem; line-height: 1.4; }
+}

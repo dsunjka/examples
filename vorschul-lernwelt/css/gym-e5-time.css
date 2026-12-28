@@ -1,0 +1,176 @@
+/* ==========================================================================
+   Station „Time Machine 5“ (js/games/gym/e5-time.js, Klassen .e5-time-*). Ergänzt css/gym.css (nach ihr einbinden).
+   Touch zuerst: Knöpfe ≥ 44 px, kein Hover, keine Animation, Hoch- und Querformat, normale Druckschrift.
+   ========================================================================== */
+.e5-time-view, .e5-time-seite { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; width: 100%; justify-items: center; }
+.e5-time-view [hidden], .e5-time-seite [hidden] { display: none; }
+.e5-time-satz, .e5-time-text {
+  width: 100%; box-sizing: border-box; padding: 12px 14px; border-radius: 16px; background: var(--card, #fff); color: var(--ink, #2b2d42); font-size: 1.2rem; font-weight: 600; line-height: 1.6;
+  text-align: center; overflow-wrap: break-word; box-shadow: var(--shadow-press, 0 2px 0 rgba(43, 45, 66, 0.14));
+}
+.e5-time-satz.is-kurz { font-size: 1.45rem; }
+.e5-time-satz.is-lang { font-size: 1.08rem; }
+.e5-time-satz.e5-time-vorher { padding: 8px 14px; background: transparent; box-shadow: none; font-size: 1.08rem; }
+.e5-time-mark { padding: 1px 6px; border-radius: 7px; background: #ffe9a8; color: inherit; font-weight: 800; box-shadow: inset 0 -3px 0 #e0a100; -webkit-box-decoration-break: clone; box-decoration-break: clone; }
+.e5-time-luecke { display: inline-block; min-width: 3.4em; border-bottom: 3px solid var(--area, #4a90e2); color: var(--ink-soft, #5c6080); line-height: 1.1; }
+.e5-time-wort { font-size: 0.95rem; font-weight: 600; line-height: 1.4; color: var(--ink-soft, #4d5170); text-align: center; }
+.e5-time-hoeren { min-height: 44px; }
+.e5-time-titel { font-size: 1.15rem; font-weight: 800; color: var(--ink, #2b2d42); }
+
+/* Tafel auf der Erklärkarte: Höhe nach Zeilenzahl, nicht nach Bildschirm */
+.gy-pic svg.e5-time-tafel { max-height: none; max-width: 420px; }
+
+/* ---------- Form bauen ---------- */
+.e5-time-form { white-space: nowrap; }
+.e5-time-stueck { display: inline-block; min-width: 0.6em; padding: 0 4px; border-radius: 7px; background: var(--area-soft, #e3efff); font-weight: 800; line-height: 1.35; }
+.e5-time-stueck.is-offen { min-width: 2.2em; margin: 0 2px; background: transparent; color: var(--ink-soft, #5c6080); border-bottom: 3px solid var(--area, #4a90e2); border-radius: 0; }
+.e5-time-stueck.is-offen.is-bad { border-bottom-color: #d9486e; }
+.e5-time-stueck.is-right { background: #e3f7ec; box-shadow: inset 0 -3px 0 var(--ok, #22b26b); }
+.e5-time-reihen { display: grid; gap: 8px; width: 100%; }
+.e5-time-reihe { display: grid; grid-template-columns: minmax(0, 1fr); gap: 3px; min-width: 0; }
+.e5-time-label { display: block; text-align: center; font-size: 0.95rem; font-weight: 700; color: var(--ink-soft, #4d5170); line-height: 1.25; }
+.e5-time-opts { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; }
+.e5-time-teil { min-height: 46px; min-width: 56px; padding: 4px 12px; font-size: 1.1rem; }
+.e5-time-teil.is-sel { border-color: var(--area, #3a7bd5); background: var(--area-soft, #e3efff); }
+
+/* ---------- Legen ---------- */
+.e5-time-legelinie { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 6px; width: 100%; box-sizing: border-box; padding: 10px; border-radius: 16px; background: var(--card, #fff); box-shadow: var(--shadow-press, 0 2px 0 rgba(43, 45, 66, 0.14)); }
+.e5-time-platz {
+  min-height: 46px; min-width: 52px; max-width: 100%; padding: 4px 10px; border: 3px dashed var(--line, #c9cde0); border-radius: 12px; background: transparent; color: var(--ink, #2b2d42);
+  font: inherit; font-size: 1.12rem; font-weight: 700; line-height: 1.3; overflow-wrap: break-word; cursor: pointer; touch-action: manipulation; -webkit-tap-highlight-color: transparent; -webkit-user-select: none; user-select: none;
+}
+.e5-time-platz.is-filled { border-style: solid; background: var(--area-soft, #e3efff); }
+.e5-time-platz.is-bad { border-color: #d9486e; }
+.e5-time-platz.is-right { border-color: var(--ok, #22b26b); background: #e3f7ec; }
+.e5-time-nach { font-size: 1.12rem; font-weight: 700; color: var(--ink, #2b2d42); }
+.e5-time-legelinie.is-buchstaben .e5-time-platz { min-width: 44px; padding: 4px; font-size: 1.4rem; }
+.e5-time-karte { min-height: 48px; padding: 4px 12px; font-size: 1.1rem; }
+
+/* ---------- Tippen ---------- */
+.e5-time-text { text-align: left; line-height: 1.9; }
+.e5-time-text .e5-time-zeile + .e5-time-zeile { margin-top: 4px; }
+.e5-time-gap { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 0 5px; max-width: 100%; margin: 2px 3px; vertical-align: middle; line-height: 1.3; }
+.e5-time-hinweis { white-space: nowrap; font-size: 1rem; font-weight: 700; color: #7a4a00; }
+.e5-time-input {
+  box-sizing: border-box; width: 8.4em; max-width: 100%; min-height: 46px; padding: 4px 8px; border: 3px solid var(--line, #c9cde0); border-radius: 12px; background: #fff; color: var(--ink, #2b2d42);
+  font: inherit; font-size: max(16px, 1.1rem); font-weight: 700; line-height: 1.3; text-align: center; -webkit-appearance: none; appearance: none;
+}
+.e5-time-input:focus { outline: none; border-color: var(--area, #4a90e2); box-shadow: 0 0 0 3px rgba(74, 144, 226, 0.25); }
+.e5-time-input:disabled { opacity: 1; -webkit-text-fill-color: var(--ink, #2b2d42); background: #f4f5fa; }
+.e5-time-input.is-bad { border: 3px dashed #d9486e; background: var(--soft-wrong-bg, #fff1e3); }
+.e5-time-input.is-right { border-color: var(--ok, #22b26b); background: #e3f7ec; }
+.e5-time-text.is-ganz { padding: 0; background: transparent; box-shadow: none; }
+.e5-time-text.is-ganz .e5-time-gap { display: block; margin: 0; }
+.e5-time-input.is-satz { display: block; width: 100%; min-height: 84px; text-align: left; resize: none; }
+.e5-time-text.is-tabelle .e5-time-zeile { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); gap: 8px; align-items: center; margin-top: 0; padding: 4px 0; }
+.e5-time-text.is-tabelle .e5-time-zeile + .e5-time-zeile { border-top: 2px solid var(--line, #e4e7f2); }
+.e5-time-text.is-tabelle .e5-time-gap { display: block; margin: 0; }
+.e5-time-text.is-tabelle .e5-time-input { width: 100%; }
+.e5-time-zelle { text-align: center; font-size: 1.2rem; font-weight: 800; }
+.e5-time-pfeil { color: var(--ink-soft, #5c6080); }
+@media (max-width: 359px) { /* kleines iPhone: understand und understood brauchen die ganze Spalte */
+.e5-time-text.is-tabelle { padding-left: 8px; padding-right: 8px; }
+.e5-time-text.is-tabelle .e5-time-zeile { gap: 4px; }
+.e5-time-text.is-tabelle .e5-time-input { padding-left: 1px; padding-right: 1px; border-width: 2px; font-size: 16px; }
+.e5-time-zelle { font-size: 1.05rem; }
+}
+.e5-time-tasten { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 10px; width: 100%; }
+.e5-time-key {
+  min-height: 50px; min-width: 54px; padding: 0 12px; border: 3px solid var(--line, #c9cde0); border-radius: 14px; background: var(--sand, #fff4dc); color: var(--ink, #2b2d42);
+  font: inherit; font-size: 1.6rem; font-weight: 800; line-height: 1; cursor: pointer; touch-action: manipulation; -webkit-tap-highlight-color: transparent; -webkit-user-select: none; user-select: none;
+}
+.e5-time-key:disabled { opacity: 0.4; cursor: default; }
+.gy-wrap.is-miss .e5-time-key, .gy-wrap.is-miss .e5-time-pool { display: none; }
+
+/* ---------- Fehler finden ---------- */
+.e5-time-chips { display: grid; gap: 8px; width: 100%; }
+.e5-time-chipzeile { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 5px 4px; padding: 7px; border-radius: 14px; background: var(--card, #fff); box-shadow: var(--shadow-press, 0 2px 0 rgba(43, 45, 66, 0.14)); }
+.e5-time-chip {
+  min-height: 44px; min-width: 44px; max-width: 100%; padding: 4px 8px; border: 2px solid var(--line, #d5d9ea); border-radius: 12px; background: #fff; color: var(--ink, #2b2d42);
+  font: inherit; font-size: 1.1rem; font-weight: 700; line-height: 1.25; cursor: pointer; touch-action: manipulation; -webkit-tap-highlight-color: transparent; -webkit-user-select: none; user-select: none;
+}
+.e5-time-chip:disabled { cursor: default; }
+.e5-time-mitzeichen { display: inline-flex; align-items: center; max-width: 100%; }
+.e5-time-zeichen { padding: 0 4px 0 2px; font-size: 1.3rem; font-weight: 800; color: var(--ink, #2b2d42); }
+.e5-time-chip.is-sel { border-color: var(--area, #3a7bd5); background: var(--area-soft, #e3efff); box-shadow: inset 0 0 0 1px var(--area, #3a7bd5); }
+.e5-time-chip.is-bad { border-color: #d9486e; border-style: dashed; background: var(--soft-wrong-bg, #fff1e3); }
+.e5-time-chip.is-right { border-color: var(--ok, #22b26b); background: #e3f7ec; box-shadow: inset 0 0 0 1px var(--ok, #22b26b); }
+.e5-time-besser { display: grid; gap: 6px; width: 100%; justify-items: center; }
+.e5-time-input.is-besser { width: min(100%, 13em); flex: 0 1 13em; min-width: 0; }
+
+/* ---------- Zeitleiste und Körbe ---------- */
+.e5-time-pool .e5-time-karte.is-weg { display: none; }
+.e5-time-pool.is-lang .e5-time-karte { width: 100%; font-size: 1.04rem; text-align: left; }
+.e5-time-rest { display: none; font-size: 0.95rem; font-weight: 700; color: var(--ink-soft, #4d5170); }
+.e5-time-karte.is-cur { border-color: var(--area, #3a7bd5); background: var(--area-soft, #e3efff); box-shadow: 0 0 0 3px rgba(74, 144, 226, 0.25); }
+.e5-time-karte.is-bad:not(.is-cur) { border-color: #d9486e; background: var(--soft-wrong-bg, #fff1e3); }
+.e5-time-zonen { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; width: 100%; }
+.e5-time-zonen.is-lang { grid-template-columns: minmax(0, 1fr); }
+.e5-time-zone { display: flex; flex-direction: column; min-width: 0; border: 3px solid #b9a06f; border-radius: 16px; background: var(--sand, #fff4dc); overflow: hidden; cursor: pointer; }
+.e5-time-zone.is-past { border-color: #a98a5a; background: #f7ead2; }
+.e5-time-zone.is-jetzt { border-color: #5a9c6d; background: #e4f5e6; }
+.e5-time-zone.is-oft { border-color: #5b87c4; background: #e3eefb; }
+.e5-time-kopf {
+  display: grid; justify-items: center; align-content: center; gap: 1px; width: 100%; min-height: 50px; padding: 4px 6px; border: 0; background: transparent; color: var(--ink, #2b2d42);
+  font: inherit; font-size: 1.05rem; line-height: 1.2; cursor: pointer; touch-action: manipulation; -webkit-tap-highlight-color: transparent;
+}
+.e5-time-kopf:disabled { color: var(--ink, #2b2d42); opacity: 1; cursor: default; }
+.e5-time-kopf small { font-size: 0.86rem; font-weight: 600; color: #4a4d66; }
+.e5-time-pfeilbild { display: block; width: min(100%, 190px); }
+.e5-time-pfeilbild svg { display: block; width: 100%; height: auto; }
+.e5-time-zonen.is-linie.is-lang .e5-time-kopf { grid-template-columns: minmax(96px, 150px) minmax(0, 1fr); gap: 0 12px; justify-items: start; text-align: left; }
+.e5-time-zonen.is-linie.is-lang .e5-time-pfeilbild { grid-row: 1 / span 2; align-self: center; }
+.e5-time-inhalt { display: flex; flex-wrap: wrap; justify-content: center; gap: 5px; padding: 0 6px 6px; }
+.e5-time-inhalt:empty { padding-bottom: 0; }
+.e5-time-drin {
+  min-height: 44px; min-width: 44px; max-width: 100%; padding: 2px 9px; border: 2px solid var(--line, #d5d9ea); border-radius: 10px; background: #fff; color: var(--ink, #2b2d42);
+  font: inherit; font-size: 1rem; font-weight: 700; line-height: 1.25; overflow-wrap: break-word; cursor: pointer; touch-action: manipulation; -webkit-tap-highlight-color: transparent;
+}
+.e5-time-drin:disabled { cursor: default; }
+.e5-time-drin.is-right { border-color: var(--ok, #22b26b); background: #e3f7ec; }
+
+/* ---------- Verben-Album ---------- */
+.e5-time-album { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; width: 100%; justify-items: center; }
+.e5-time-albumseite { display: flex; flex-wrap: wrap; justify-content: center; gap: 5px; padding: 10px; border-radius: 16px; background: var(--card, #fff); }
+.e5-time-sticker { padding: 3px 8px; border: 2px dashed var(--line, #c9cde0); border-radius: 9px; font-size: 0.95rem; font-weight: 700; line-height: 1.3; color: var(--ink-soft, #5c6080); }
+.e5-time-sticker.is-da { border-style: solid; border-color: #5b87c4; background: #e3eefb; color: var(--ink, #2b2d42); }
+.e5-time-sticker.is-stern { border-style: solid; border-color: #c79200; background: #fff1c2; color: var(--ink, #2b2d42); }
+
+/* ---------- Querformat: Antworten rechts neben Frage und Satz ---------- */
+@media (orientation: landscape) and (max-height: 820px) {
+  .gy-wrap.is-e5-time-wahl, .gy-wrap.is-e5-time-teile, .gy-wrap.is-e5-time-legen, .gy-wrap.is-e5-time-fehler, .gy-wrap.is-e5-time-linie {
+    grid-template-columns: minmax(0, 1fr) minmax(min(230px, 46%), min(420px, 48%)); grid-template-areas: 'head head' 'main side'; gap: 8px 18px; align-items: start;
+  }
+  .gy-wrap.is-e5-time-wahl > .gy-main, .gy-wrap.is-e5-time-wahl > .gy-side, .gy-wrap.is-e5-time-teile > .gy-main, .gy-wrap.is-e5-time-teile > .gy-side,
+  .gy-wrap.is-e5-time-legen > .gy-main, .gy-wrap.is-e5-time-legen > .gy-side, .gy-wrap.is-e5-time-fehler > .gy-main, .gy-wrap.is-e5-time-fehler > .gy-side,
+  .gy-wrap.is-e5-time-linie > .gy-main, .gy-wrap.is-e5-time-linie > .gy-side { width: 100%; }
+}
+@media (orientation: landscape) and (max-height: 500px) {
+  .gy-wrap.is-e5-time-wahl, .gy-wrap.is-e5-time-teile, .gy-wrap.is-e5-time-legen, .gy-wrap.is-e5-time-fehler, .gy-wrap.is-e5-time-linie { grid-template-areas: 'head side' 'main side'; grid-template-rows: auto 1fr; }
+  .e5-time-view, .e5-time-seite { gap: 6px; }
+  .e5-time-satz, .e5-time-text { padding: 6px 10px; font-size: 1.05rem; line-height: 1.5; }
+  .e5-time-text { line-height: 1.7; }
+  .e5-time-satz.is-kurz { font-size: 1.25rem; }
+  .e5-time-satz.is-lang { font-size: 0.98rem; }
+  .e5-time-wort { font-size: 0.88rem; }
+  .e5-time-zonen { grid-template-columns: repeat(auto-fit, minmax(118px, 1fr)); gap: 6px; }
+  .e5-time-kopf { min-height: 46px; padding: 2px 4px; font-size: 0.96rem; }
+  .e5-time-zonen.is-linie.is-lang .e5-time-kopf { grid-template-columns: minmax(60px, 92px) minmax(0, 1fr); gap: 0 8px; }
+  .e5-time-reihen { gap: 5px; }
+}
+@media (orientation: landscape) and (max-height: 500px) and (min-width: 760px) {
+  .gy-wrap.is-e5-time-text, .gy-wrap.is-e5-time-paare { grid-template-columns: minmax(0, 1fr) minmax(150px, 210px); grid-template-areas: 'head head' 'main side'; gap: 8px 14px; align-items: start; }
+  .gy-wrap.is-e5-time-text > .gy-main, .gy-wrap.is-e5-time-paare > .gy-main { width: 100%; }
+}
+/* Schmale Bildschirme: ganze Sätze einzeln zeigen, damit die Zeitleiste ohne Scrollen erreichbar bleibt */
+@media (max-width: 600px), (max-height: 500px) {
+  .e5-time-pool.is-lang .e5-time-karte:not(.is-cur) { display: none; }
+  .e5-time-rest:not([hidden]) { display: block; }
+}
+@media (orientation: portrait) and (max-height: 720px) {
+  .e5-time-view, .e5-time-seite { gap: 6px; }
+  .e5-time-satz, .e5-time-text { padding: 8px 10px; font-size: 1.1rem; line-height: 1.5; }
+  .e5-time-text { line-height: 1.75; }
+  .e5-time-satz.is-lang { font-size: 1rem; }
+  .e5-time-kopf { min-height: 46px; padding: 2px 6px; }
+}

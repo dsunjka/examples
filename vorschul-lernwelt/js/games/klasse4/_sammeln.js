@@ -443,6 +443,9 @@
     ['d5satz', '✂️', 'Satzglied-Profi', 'Alle Fertigkeiten der Satzglied-Werkstatt geübt (je mindestens 5 Aufgaben).', () => stationDone('d5-satz')],
     ['d5recht', '🔍', 'Rechtschreib-Profi', 'Alle Fertigkeiten des Rechtschreib-Detektivs 5 geübt (je mindestens 5 Aufgaben).', () => stationDone('d5-recht')],
     ['d5zeichen', '✒️', 'Komma-Meister', 'Alle Fertigkeiten des Zeichen-Setzers geübt (je mindestens 5 Aufgaben).', () => stationDone('d5-zeichen')],
+    ['e5words', '📇', 'Wörter-Sammler', 'Alle Fertigkeiten der Station „Words“ geübt (je mindestens 5 Aufgaben).', () => stationDone('e5-words')],
+    ['e5grammar', '🔧', 'Grammatik-Mechaniker', 'Alle Fertigkeiten des Grammar Workshop geübt (je mindestens 5 Aufgaben).', () => stationDone('e5-grammar')],
+    ['e5time', '🕰️', 'Zeitmaschinist', 'Alle Fertigkeiten der Time Machine 5 geübt (je mindestens 5 Aufgaben).', () => stationDone('e5-time')],
   ].map(([id, icon, title, desc, test]) => ({ id, icon, title, desc, test }));
   const every = () => badges.list.concat(badges.k5);
   /** Die Abzeichen, die dieses Kind sieht. */
@@ -504,7 +507,7 @@
     if (!isObj(s)) return 0;
     return Object.keys(s).reduce((n, k) => { const r = s[k]; return n + (!hiddenSkill(k) && isObj(r) && Array.isArray(r.rep) && r.rep.length && num(r.due) <= now ? r.rep.length : 0); }, 0);
   };
-  /** Ab Klasse 5 wechselt die Mission „Stärken“ von Tag zu Tag das Fach (Mathe, Deutsch …). → { keys: die sichtbaren Fertigkeiten des Fachs, das an diesem
+  /** Ab Klasse 5 wechselt die Mission „Stärken“ von Tag zu Tag das Fach (Mathe, Deutsch, Englisch …). → { keys: die sichtbaren Fertigkeiten des Fachs, das an diesem
       Tag dran ist (mit „Frühere Jahrgänge“ auch die älteren Klassen desselben Fachs), neu: davon die des eigenen Jahrgangs, falls noch nichts geübt ist }.
       Bis Klasse 4 und ohne eigene Insel des Jahrgangs bleiben alle Fertigkeiten; „neu“ sind dann die des Dojos. */
   const fachVon = (S.fachVon = (area) => String(area || '').replace(/\d+$/, '')); // auch für „Lernrunde starten“ (sammeln-ui.js)
