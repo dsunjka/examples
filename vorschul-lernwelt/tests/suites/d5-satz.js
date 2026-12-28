@@ -141,6 +141,12 @@ async function ziehe(page, v, auf) {
   await page.mouse.down();
   await page.mouse.move((r[0][0] + r[1][0]) / 2, (r[0][1] + r[1][1]) / 2, { steps: 6 });
   await page.mouse.move(r[1][0] - r[1][2] / 2 + 4, r[1][1], { steps: 8 });
+  // stehen die Blöcke in mehreren Zeilen, rückt die Zeile beim Ziehen neu zusammen: wie ein Kind dem Zielblock hinterherziehen, bis der Block davor liegt
+  for (let i = 0; i < 3; i++) {
+    const z = await page.evaluate(([x, y]) => { const l = [...document.querySelectorAll('.d5-satz-b')], n = l.find((k) => k.dataset.v === y), g = n.getBoundingClientRect(); return l.findIndex((k) => k.dataset.v === x) < l.indexOf(n) ? null : [g.left + 4, g.top + g.height / 2]; }, [v, auf]);
+    if (!z) break;
+    await page.mouse.move(z[0], z[1], { steps: 6 });
+  }
   await page.mouse.up();
   await page.waitForTimeout(60);
 }
