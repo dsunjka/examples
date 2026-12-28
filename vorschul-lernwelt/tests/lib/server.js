@@ -12,6 +12,22 @@ const TYPES = {
   '.woff2': 'font/woff2', '.mp4': 'video/mp4', '.txt': 'text/plain; charset=utf-8', '.webmanifest': 'application/manifest+json',
 };
 
+/* Leichte Stimmpakete: Die Aufnahmen (100 MB als Text) machen drei Viertel jedes Seitenaufrufs aus. Für Prüfungen, die nicht auf die
+   Aufnahmen selbst schauen, bekommt jeder Eintrag denselben kurzen Klang; Schlüssel und Aufbau der Pakete bleiben. Prüfungen mit
+   `stimmen: true` (checks.js) bekommen die echten Pakete: smoke.js schickt dann den Kopf x-stimmen mit. */
+const leicht = new Map();
+const KLANG = /"[A-Za-z0-9+/=]{400,}"/g;
+let kurz = null; // der kürzeste Klang des ersten Pakets steht für alle
+function leichtesPaket(file, st) {
+  const k = file + st.mtimeMs;
+  if (!leicht.has(k)) {
+    const t = fs.readFileSync(file, 'utf8');
+    if (!kurz) for (const m of t.match(KLANG) || []) if (!kurz || m.length < kurz.length) kurz = m;
+    leicht.set(k, Buffer.from(kurz ? t.replace(KLANG, kurz) : t));
+  }
+  return leicht.get(k);
+}
+
 module.exports = function serve(root, extra = {}) {
   const server = http.createServer((req, res) => {
     const url = decodeURIComponent(req.url.split('?')[0]);
@@ -24,6 +40,11 @@ module.exports = function serve(root, extra = {}) {
     fs.stat(file, (err, st) => {
       if (err || !st.isFile()) { res.writeHead(404); return res.end(); }
       const headers = { 'content-type': TYPES[path.extname(file)] || 'application/octet-stream', 'content-length': st.size };
+      if (/^\/js\/voice\/.+\.js$/.test(url) && st.size > 60000 && !req.headers['x-stimmen']) {
+        const b = leichtesPaket(file, st);
+        res.writeHead(200, Object.assign(headers, { 'content-length': b.length }));
+        return res.end(req.method === 'HEAD' ? undefined : b);
+      }
       // Videos: einfache Range-Unterstützung (Browser fragt Teilstücke an)
       const range = req.headers.range && /bytes=(\d*)-(\d*)/.exec(req.headers.range);
       if (range) {

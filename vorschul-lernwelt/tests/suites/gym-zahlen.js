@@ -9,6 +9,7 @@
    ========================================================================== */
 const fs = require('fs');
 const path = require('path');
+const groessen = require('../lib/groessen');
 const { res, kid, open } = require('./profiles-lib');
 
 const ROOT = path.resolve(__dirname, '..', '..');
@@ -426,13 +427,12 @@ module.exports = (part) => async function gymZahlen(env) {
     await page.context().close();
   });
 
-  const vi = /^layout(\d)$/.test(part) ? Number(part.slice(6)) : -1;
-  if (vi >= 0) await guard('Layout ' + VIEWS[vi][0], async () => {
-    const [vname, vp] = VIEWS[vi];
-    const page = await openStation(env, vp);
+  if (part === 'layout') await guard('Layout', async () => {
+    const page = await openStation(env, VIEWS[0][1]);
     const list = await kinds(page, 80);
-    const bad = [];
-    const run = async (label) => { (await page.evaluate(`(async () => { ${LIB}\n await check(${JSON.stringify(label)}); return bad; })()`)).forEach((m) => bad.push(m)); };
+    const G = groessen(page, VIEWS);
+    const bad = G.bad;
+    const run = (label) => G.jede(label, `(async () => { ${LIB}\n await check(LABEL); return bad; })()`);
     await page.evaluate((id) => { LT.ui.gateReset(); LT.app.screen = null; LT.test.start(id); }, ID);
     await page.waitForSelector('.gy-pick');
     await run('Auswahl');
@@ -440,6 +440,7 @@ module.exports = (part) => async function gymZahlen(env) {
     for (const e of list) {
       const label = `${e.skill.replace('m5-zahlen-', '')}${e.lv} ${e.k}`;
       try {
+        await G.naechste(); // jede Aufgabe beginnt in einer anderen Größe, danach werden alle gemessen
         await force(page, e);
         await page.evaluate(() => { LT.progress.profile.k4.skills = {}; }); // keine Wiederholungen aus früheren Fehlern
         await start(page, e.skill);
@@ -460,11 +461,11 @@ module.exports = (part) => async function gymZahlen(env) {
           await page.waitForSelector('.gy-fb.is-miss');
           await run(label + ' Lösung');
         }
-        if (env.shots) { await page.evaluate(() => { document.querySelector('.stage').scrollTop = 0; }); await page.screenshot({ path: path.join(env.shots, `zahlen-${vi}-${e.lv}-${e.k}.png`) }); }
+        if (env.shots) { await page.evaluate(() => { document.querySelector('.stage').scrollTop = 0; }); await page.screenshot({ path: path.join(env.shots, `zahlen-${e.lv}-${e.k}.png`) }); }
       } catch (err) { bad.push(label + ' abgebrochen: ' + String(err.message || err).split('\n').slice(0, 3).join(' ')); }
     }
-    add(`Layout ${vname}: Karten und alle ${list.length} Aufgabenarten (vor und nach dem Fehler, mit Lösung): alles erreichbar, Ziele ≥ 44 px, kein seitliches Scrollen, Schrift in Zeichnungen ≥ 10 px`,
-      !bad.length, bad.length + ' Funde: ' + Array.from(new Set(bad)).slice(0, 8).join(' | '));
+    G.ergebnis((vname, b) => add(`Layout ${vname}: Karten und alle ${list.length} Aufgabenarten (vor und nach dem Fehler, mit Lösung): alles erreichbar, Ziele ≥ 44 px, kein seitliches Scrollen, Schrift in Zeichnungen ≥ 10 px`,
+      !b.length, b.length + ' Funde: ' + Array.from(new Set(b)).slice(0, 8).join(' | ')));
     if (bad.length && process.env.GYM_DEBUG) console.log(Array.from(new Set(bad)).join('\n'));
     await page.context().close();
   });

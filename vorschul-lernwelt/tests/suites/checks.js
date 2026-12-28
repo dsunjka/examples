@@ -2536,7 +2536,7 @@ module.exports = {
       ['storage', { name: 'profiles-ui', run: (env) => require('./profiles-ui')(env, { boot }) }],
       ['storage', { name: 'profiles-cloud', run: (env) => require('./profiles-cloud')(env, { boot }) }],
       ...['logik', 'spielen', 'layout0', 'layout1', 'layout2', 'layout3', 'layout4', 'layout5', 'layout6'].map((p) => ['gym', { name: 'gym-' + p, run: (env) => require('./gym')(p)(env) }]),
-      ...['logik', 'spielen', 'layout0', 'layout1', 'layout2', 'layout3', 'layout4', 'layout5', 'layout6'].map((p) => ['gym', { name: 'gym-zahlen-' + p, run: (env) => require('./gym-zahlen')(p)(env) }]),
+      ...['logik', 'spielen', 'layout'].map((p) => ['gym', { name: 'gym-zahlen-' + p, run: (env) => require('./gym-zahlen')(p)(env) }]),
       ...['logik', 'spielen', 'layout0', 'layout1', 'layout2', 'layout3', 'layout4', 'layout5', 'layout6'].map((p) => ['gym', { name: 'm5-strich-' + p, run: (env) => require('./m5-strich')(p)(env) }]),
       ...['logik', 'spielen', 'layout0', 'layout1', 'layout2', 'layout3', 'layout4', 'layout5', 'layout6'].map((p) => ['gym', { name: 'gym-m5-groessen-' + p, run: (env) => require('./gym-m5-groessen')(p)(env) }]),
       ...['logik', 'spielen', 'layout0', 'layout1', 'layout2', 'layout3', 'layout4', 'layout5', 'layout6'].map((p) => ['gym', { name: 'd5-wort-' + p, run: (env) => require('./d5-wort')(p)(env) }]),
