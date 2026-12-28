@@ -315,9 +315,10 @@
     title('Übersicht');
     msg('Was spielst du heute?');
     const c = sheet('list');
-    const row = (name, sub, right, fn, dim) => {
+    const row = (name, sub, right, fn, dim, id) => {
       const b = el('button', 'row' + (dim ? ' dim' : ''));
       b.type = 'button';
+      if (id) b.dataset.id = id;
       const t = el('span', 'rt');
       t.appendChild(el('b', '', name));
       t.appendChild(el('small', '', sub));
@@ -353,7 +354,7 @@
     bar.scrollLeft = pick.offsetLeft - bar.clientWidth / 2 + pick.offsetWidth / 2;
     const LEVEL = { 1: 'Leicht', 2: 'Mittel', 3: 'Schwer', 4: 'Konzert' };
     const bestText = p => bestOf(p.id) || ['R', 'L'].map(h => { const b = p.two && state.best[p.id + ':' + h]; return b ? (h === 'R' ? 'rechts ' : 'links ') + b.acc + ' %' : ''; }).filter(Boolean).join(', ');
-    const pieceRow = p => row(p.title, (LEVEL[p.level] && p.kind === 'song' ? LEVEL[p.level] + ' · ' : '') + p.by + (p.two ? ' · ' + (p.span.B.hi - p.span.B.lo + 1) + ' Tasten' : '') + (canPlay(p) ? '' : ' · braucht mehr Tasten als eingelernt'), bestText(p), () => piece(p), !canPlay(p));
+    const pieceRow = p => row(p.title, (LEVEL[p.level] && p.kind === 'song' ? LEVEL[p.level] + ' · ' : '') + (p.cat === 'zwei' ? 'Beide Hände · ' : '') + p.by + (p.two ? ' · ' + (p.span.B.hi - p.span.B.lo + 1) + ' Tasten' : '') + (canPlay(p) ? '' : ' · braucht mehr Tasten als eingelernt'), bestText(p), () => piece(p), !canPlay(p), p.id);
     cats.filter(([id]) => state.cat === 'alle' || state.cat === id).forEach(([id, name]) => group(name, songs.filter(p => p.cat === id).map(pieceRow)
       .concat(id === 'eigene' ? [row('Neuer Song', 'Dein Lieblingslied Ton für Ton eingeben', '+', () => songForm())] : [])));
     if (state.cat !== 'alle' && state.cat !== 'training') { $('overlay').scrollTop = homeScroll; return; }
@@ -580,10 +581,10 @@
       p.lines.forEach((l, li) => tones(l, hand).forEach(n => all.push(Object.assign({}, n, { li, at: l.start + n.at, state: '' }))));
       let li = 0, cells = showStaff(p, p.lines[0], hand);
       await a.wait(30);
-      // Vorzähler: ein Takt (beim 2er zwei), mit Auftakt zusätzlich der angefangene Takt
+      // Vorzähler: ein Takt (beim 2er zwei), mit Auftakt zusätzlich der angefangene Takt (bei langen Takten nur dieser)
       // Mit Mikrofon spielt die Band nicht mit: Sie würde als falscher Ton gehört
       const mix = !mic ? backing(p, hand) : null;
-      const lead = (p.meter === 2 ? 4 : p.meter) + (p.pickup ? p.meter - p.pickup : 0);
+      const lead = (p.meter === 2 ? 4 : p.pickup && p.meter > 6 ? 0 : p.meter) + (p.pickup ? p.meter - p.pickup : 0);
       const t0 = performance.now() + 900 + lead * beat;
       const now = () => (performance.now() - t0) / beat;
       if (mix) cleanups.push(sound.track(mix, t0, 0.55));
@@ -912,6 +913,7 @@
         stage.hint([{ m: midi[i] }]);
         $('score').textContent = (i + 1) + ' / ' + midi.length;
         msg('Spiel ' + nameOf(midi[i]) + (i === midi.length - 1 ? ' (das höchste)' : i === 0 && count > 25 ? ' (das tiefste)' : midi[i] === 60 && count > 25 ? ' (das mittlere)' : ''));
+        let twins = 0;
         for (;;) {
           const f = await hit();
           // Klingt es wie eine frühere Taste, war es dieselbe
@@ -919,6 +921,12 @@
           if (same < 0) { t.push(f); stage.press(midi[i], 'ok'); break; }
           msg('Das klingt wie ' + nameOf(midi[same]) + '. Spiel ' + nameOf(midi[i]) + ', die markierte Taste.', 'bad');
           await a.wait(500);
+          if (++twins < 2) continue;
+          // Viele Tasten klingen manchmal zum Verwechseln ähnlich: Dann entscheidet das Kind
+          msg('Klingt wieder sehr ähnlich wie ' + nameOf(midi[same]) + '. War es wirklich die markierte Taste?');
+          const sure = await choose(a, [['Ja, die markierte', 'yes', 'main'], ['Nochmal spielen', 'again', '']]);
+          controls(button('Von vorn', '', () => calibrate(count)));
+          if (sure === 'yes') { t.push(f); break; }
         }
         await a.wait(550);
       }

@@ -99,7 +99,7 @@
       c.pre += c.bar ? 7 : 0;
       return c;
     });
-    const sig = Math.abs(o.key) * 9, left = 44 + sig + (o.meter ? 34 : 18);
+    const sig = Math.abs(o.key) * 10 + (o.meter > 9 ? 7 : 0), left = 44 + sig + (o.meter ? 34 + (o.meter > 9 ? 5 : 0) : 18); // zweistellige Taktart braucht mehr Platz
     const need = cols.reduce((s, c) => s + c.pre + c.min, 0), sum = cols.reduce((s, c) => s + c.weight, 0);
 
     /* 3. Höhe: hohe und tiefe Hilfslinien brauchen Platz */
@@ -109,7 +109,7 @@
       const sounding = plan[h].filter(p => p.heads.length);
       const hi = Math.max(8, ...sounding.map(p => Math.max(p.hi + 1, p.up ? p.hi + 6.6 : 0))), lo = Math.min(0, ...sounding.map(p => Math.min(p.lo - 1, p.up ? 0 : p.lo - 6.6)));
       const rows = o.names ? Math.max(1, ...sounding.map(p => p.heads.length)) : 0;
-      base[h] = grand ? H + 10 + hi * HALF : Math.max(82, 6 + hi * HALF);
+      base[h] = grand ? H + Math.max(10 + hi * HALF, i ? 0 : 4 * GAP + (o.key > 2 ? 23 : 17)) : Math.max(82, 6 + hi * HALF);
       rowY[h] = base[h] - lo * HALF + (grand ? 13 : 14);
       H = rowY[h] + (rows - 1) * nameH + 5;
       if (!grand) { rowY[h] = Math.max(rowY[h], 120); H = Math.max(124, rowY[h] + (rows - 1) * nameH + 4); }
@@ -127,9 +127,9 @@
       for (let i = 0; i < 5; i++) svg.appendChild(make('line', { x1: 8, x2: W - 8, y1: b - i * GAP, y2: b - i * GAP, class: 'ln' }));
       svg.appendChild(make('path', { d: h === 'L' ? BASS : CLEF, transform: 'translate(10 ' + b + ')', class: 'clef' }));
       (o.key > 0 ? SHARPS : FLATS).slice(0, Math.abs(o.key)).forEach((s, i) => {
-        svg.appendChild(make('path', { d: SIGN[o.key > 0 ? '♯' : '♭'], class: 'clef', transform: 'translate(' + (43 + i * 9) + ' ' + (b - (s - (h === 'L' ? 2 : 0)) * HALF + 5.7) + ')' }));
+        svg.appendChild(make('path', { d: SIGN[o.key > 0 ? '♯' : '♭'], class: 'clef', transform: 'translate(' + (43 + i * 10) + ' ' + (b - (s - (h === 'L' ? 2 : 0)) * HALF + 5.7) + ')' }));
       });
-      if (o.meter) [[o.meter, b - 2 * GAP - 1], [o.unit, b - 1]].forEach(([t, y]) => svg.appendChild(make('text', { x: 54 + sig, y, class: 'time', 'text-anchor': 'middle' }, String(t))));
+      if (o.meter) [[o.meter, b - 2 * GAP - 1], [o.unit, b - 1]].forEach(([t, y]) => svg.appendChild(make('text', { x: 56 + sig, y, class: 'time', 'text-anchor': 'middle' }, String(t))));
     });
     let x = left;
     cols.forEach(c => {
