@@ -59,6 +59,7 @@ header button:disabled { opacity: .45; }
 .nt .nm { font: 700 13px var(--body); }
 .nt.ok { color: #0b8a70; }
 .nt.bad { color: #cf352b; }
+.nt.unk { color: #7a7f95; }
 .nt.now { color: #b06a00; }
 .nt.now .full, .nt.now .open { stroke: #f0b352; stroke-width: 5; paint-order: stroke; }
 
