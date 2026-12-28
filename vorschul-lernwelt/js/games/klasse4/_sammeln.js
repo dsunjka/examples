@@ -348,10 +348,12 @@
   const facts = () => {
     const rows = skillRows();
     const mx = (r) => Math.max(num(r.mx), num(r.lv));
+    // erreichte Stufen zählen, nicht der feste Startwert (Klasse 5: „Rechenstrecke“ und „Silben“ beginnen schon auf Stufe 6)
+    const sk = peek().skills, weiter = Object.keys(isObj(sk) ? sk : {}).filter((k) => isObj(sk[k]) && mx(sk[k]) > ((K.FIXED_START || {})[k] || 0)).map((k) => mx(sk[k]));
     const dojoN = K.dojo && K.dojo.ids ? K.dojo.ids.length : 8;
     return {
       ok: rows.reduce((s, r) => s + Math.max(0, num(r.ok)), 0),
-      lv: rows.reduce((m, r) => Math.max(m, mx(r)), 0),
+      lv: Math.max(0, ...weiter),
       lv8: rows.filter((r) => mx(r) >= 8).length,
       played: dojoPlayed(), // nur die Fertigkeiten des Kopfrechen-Dojos („Allrounder“); Code-Labor-Fertigkeiten zählen hier nicht mit
       dojoN,
@@ -484,7 +486,7 @@
   const ms = (S.missions = {});
   const POOL_C = [
     { t: 'tasks', n: 12, icon: '✏️', title: 'Fleißig', desc: 'Löse 12 Aufgaben.' },
-    { t: 'good', n: 1, icon: '🎯', title: 'Sichere Runde', desc: 'Schaffe eine Runde mit mindestens drei Vierteln auf Anhieb richtig.' },
+    { t: 'good', n: 1, icon: '🛡️', title: 'Sichere Runde', desc: 'Schaffe eine Runde mit mindestens drei Vierteln auf Anhieb richtig.' },
     { t: 'series', n: 5, icon: '🔥', title: 'Fünf in Folge', desc: 'Löse 5 Aufgaben hintereinander auf Anhieb richtig.' },
     { t: 'mix', n: 3, icon: '🧩', title: 'Vielseitig', desc: 'Übe 3 verschiedene Fertigkeiten.' },
     { t: 'rounds', n: 2, icon: '🔁', title: 'Doppelrunde', desc: 'Spiele 2 Lernrunden.' },

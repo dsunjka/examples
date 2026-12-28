@@ -2553,6 +2553,8 @@ module.exports = {
       ...['logik', 'spielen', 'dauer'].map((p) => ['unit', { name: 'suchen-' + p, run: (env) => require('./suchen')(p)(env, { boot }) }]),
       ...['layout0', 'layout1', 'layout2', 'layout3', 'layout4', 'layout5'].map((p) => ['layout', { name: 'suchen-' + p, run: (env) => require('./suchen')(p)(env, { boot }) }]),
       ['klasse4', { name: 'klasse4', run: (env) => require('./klasse4')(env, { boot }) }],
+      ['klasse4', { name: 'rundherum', run: (env) => require('./rundherum')(env) }],
+      ['klasse4', { name: 'stufenlogik', run: (env) => require('./stufenlogik')(env) }],
       ['klasse4', { name: 'sammeln', run: (env) => require('./sammeln')(env, { boot }) }],
       ['klasse4', { name: 'mal', run: (env) => require('./mal')(env, { boot }) }],
       ['klasse4', { name: 'korrektur', run: (env) => require('./korrektur')(env, { boot }) }],

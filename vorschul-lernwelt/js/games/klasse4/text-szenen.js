@@ -13,7 +13,9 @@
      X       Angaben, die nie zusammen in einem Text stehen (sie würden dasselbe doppelt sagen)
      sib     Ziele, deren Fragen sich so ähnlich lesen, dass sie nie zusammen als Auswahl erscheinen
      decoys  Fragen, die sich mit keiner Angabe der Szene beantworten lassen (für „Welche Frage passt?“)
-     dl      Kurznamen von Angaben ohne Zahl (für „Was fehlt?“)
+     nah     nahe Fragen: Sie handeln von den Dingen im Text, aber zum Ausrechnen fehlt etwas. need: die nötigen Angaben (null = steht nie im Text).
+             „Nah“ ist eine Frage im Text, wenn GENAU EINE nötige Angabe fehlt; ab Stufe 5 braucht jede Aufgabe mindestens zwei davon.
+     no (am Ziel)  Kernangaben, die bei „Was fehlt?“ nicht zur Wahl stehen, weil sie fast die gesuchte Größe selbst sind
    Ausdrucksbaum: ['+', a, b] ['-', a, b] ['*', a, b] ['/', a, b] (geht ohne Rest auf), ['div', a, b] (ganze Teilung, Rest egal),
    ['mod', a, b] (Rest), ['ceil', a, b] (aufrunden: „mindestens gebraucht“), Blatt = Id einer Angabe.
    Regeln für alle Texte: kurz, keine Zahl 1 (sonst „1 Hefte“), „mehr als“ immer mit Bezug, nur Ziffern für Mengen, ein Satz je Angabe,
@@ -52,6 +54,8 @@
   /** Ziel: Baum oder Liste von Bäumen (Wege), Frage (v → Text), Einheit, Tipp (v → Text ohne Ziffern), Schwierigkeit 1..3, Zusätze */
   const tg = (a, ask, u, tip, d, extra) => Object.assign({ a: Array.isArray(a) && Array.isArray(a[0]) ? a : [a], ask, u, tip, d }, extra || {});
   const lbl = (s) => () => s;
+  /** nahe Frage: Text (v → Text), nötige Angaben (null = steht nie im Text) */
+  const nq = (ask, ...need) => ({ ask, need });
 
   X.SCENES = [];
   const scene = (s) => { s.sib = s.sib || []; s.X = s.X || []; X.SCENES.push(s); return s; };
@@ -99,14 +103,16 @@
       e: tg(add('p1', 'p2'), (v) => `Wie viel Euro kosten ein ${ITEMS[v.i1].sg} und ein ${ITEMS[v.i2].sg} zusammen?`, '€', lbl('Zähle die beiden Einzelpreise zusammen.'), 1),
       r1: tg(sub('pay', mul('n1', 'p1')), (v) => `Wie viel Euro Rückgeld bekommt ${N(v)}?`, '€', lbl('Rechne zuerst aus, was der Einkauf kostet. Das Rückgeld ist der Rest vom bezahlten Geld.'), 1),
       h1: tg(sub('has', mul('n1', 'p1')), (v) => `Wie viel Euro hat ${N(v)} nach dem Einkauf noch?`, '€', lbl('Rechne zuerst aus, was der Einkauf kostet. Ziehe das vom Geld ab, das zu Beginn da war.'), 1),
-      b: tg(add(mul('n1', 'p1'), mul('n2', 'p2')), lbl('Wie viel Euro kostet der ganze Einkauf?'), '€', lbl('Rechne erst für jede Sorte aus, was sie zusammen kostet. Dann zählst du beide Beträge zusammen.'), 2),
+      b: tg(add(mul('n1', 'p1'), mul('n2', 'p2')), (v) => `Wie viel Euro kosten die ${ITEMS[v.i1].pl} und die ${ITEMS[v.i2].pl} zusammen?`, '€', lbl('Rechne erst für jede Sorte aus, was sie zusammen kostet. Dann zählst du beide Beträge zusammen.'), 2),
       diff: tg(sub(mul('n1', 'p1'), mul('n2', 'p2')), (v) => `Wie viel Euro kosten die ${ITEMS[v.i1].pl} mehr als die ${ITEMS[v.i2].pl}?`, '€', lbl('Rechne für beide Sorten aus, was sie zusammen kosten. Der Unterschied der beiden Beträge ist gesucht.'), 3),
       r2: tg(sub('pay', add(mul('n1', 'p1'), mul('n2', 'p2'))), (v) => `Wie viel Euro Rückgeld bekommt ${N(v)} für den ganzen Einkauf?`, '€', lbl('Berechne zuerst, was alles zusammen kostet. Das Rückgeld bekommst du, wenn du das vom bezahlten Geld abziehst.'), 2),
     },
     sib: [['r1', 'r2'], ['r1', 'h1'], ['r2', 'h1'], ['c1', 'c2'], ['c1', 'b'], ['c2', 'b']],
     decoys: [(v) => `Wie alt ist ${N(v)}?`, lbl('Wie viele Kunden sind im Laden?'), lbl('Wie weit ist der Weg zum Laden?'), lbl('Wie viele Verkäuferinnen arbeiten im Laden?')],
     decd: ['d2', null, 'd3', 'd4'],
-    dl: [lbl('die Farbe der Einkaufstasche'), lbl('der Name des Ladens'), lbl('der Wochentag des Einkaufs')],
+    nah: [nq((v) => `Wie schwer sind alle ${ITEMS[v.i1].pl} zusammen?`, 'n1', null), nq((v) => `Wie viele ${ITEMS[v.i1].pl} hat der Laden nach dem Einkauf noch?`, 'n1', null),
+      nq((v) => `Wie schwer sind alle ${ITEMS[v.i2].pl} zusammen?`, 'n2', null),
+      nq((v) => `Wie viel Euro kostet der Einkauf, wenn ${N(v)} noch einen Radiergummi dazulegt?`, 'n1', 'p1', 'n2', 'p2', null)],
   });
 
   /* ======================================================================================================= */
@@ -149,14 +155,16 @@
     T: {
       e1: tg(mul('n1', 'p1'), (v) => `Wie viel Euro nimmt die Klasse ein, wenn alle ${GOODS[v.i1].pl} verkauft sind?`, '€', lbl('Alle kosten gleich viel. Rechne: Anzahl mal Preis.'), 1),
       e2: tg(mul('n2', 'p2'), (v) => `Wie viel Euro nimmt die Klasse ein, wenn alle ${GOODS[v.i2].pl} verkauft sind?`, '€', lbl('Alle kosten gleich viel. Rechne: Anzahl mal Preis.'), 1),
-      ein: tg(add(mul('n1', 'p1'), mul('n2', 'p2')), lbl('Wie viel Euro nimmt die Klasse insgesamt ein?'), '€', lbl('Berechne zuerst, was jede Sorte einbringt. Dann zählst du beide Beträge zusammen.'), 2),
+      ein: tg(add(mul('n1', 'p1'), mul('n2', 'p2')), (v) => `Wie viel Euro nimmt die Klasse mit den ${GOODS[v.i1].pl} und den ${GOODS[v.i2].pl} zusammen ein?`, '€', lbl('Berechne zuerst, was jede Sorte einbringt. Dann zählst du beide Beträge zusammen.'), 2),
       g1: tg(sub(mul('n1', 'p1'), 'z'), (v) => `Wie viel Euro bleiben von den Einnahmen für die ${GOODS[v.i1].pl} übrig, wenn die Zutaten bezahlt sind?`, '€', lbl('Berechne zuerst, was die Klasse eingenommen hat. Davon bezahlst du die Zutaten.'), 2),
       g: tg(sub(add(mul('n1', 'p1'), mul('n2', 'p2')), 'z'), lbl('Wie viel Euro bleiben von allen Einnahmen übrig, wenn die Zutaten bezahlt sind?'), '€', lbl('Berechne zuerst die Einnahmen von beiden Sorten und zähle sie zusammen. Davon bezahlst du die Zutaten.'), 3),
     },
     sib: [['e1', 'e2'], ['e1', 'ein'], ['e2', 'ein'], ['g1', 'g']],
     decoys: [lbl('Wie viele Gäste kommen zum Schulfest?'), lbl('Wie lange dauert das Schulfest?'), lbl('Wie viele Kinder helfen am Stand mit?'), lbl('Wie lang ist der Stand?')],
     decd: [null, 'd2', 'd1', 'd3'],
-    dl: [lbl('die Farbe der Schürzen'), lbl('der Name des Stands'), lbl('das Wetter am Festtag')],
+    nah: [nq((v) => `Wie viele ${GOODS[v.i1].pl} sind am Ende noch übrig?`, 'n1', null), nq((v) => `Wie viele ${GOODS[v.i2].pl} sind am Ende noch übrig?`, 'n2', null),
+      nq(lbl('Wie viel Euro nimmt die Klasse mehr ein als im letzten Jahr?'), 'n1', 'p1', 'n2', 'p2', null),
+      nq(lbl('Wie viel Euro bekommt jedes Kind der Klasse, wenn alle Einnahmen gleich verteilt werden?'), 'n1', 'p1', 'n2', 'p2', 'd4')],
   });
 
   /* ======================================================================================================= */
@@ -171,7 +179,7 @@
         const pr = a + w * t + extra;
         const g = extra + ri(2, extra + 3);
         if (pr > 120 || g > 30 || Math.ceil((pr - a) / w) <= t) return null;
-        return { nm: rname(), a, w, t, pr, g, d1: ri(8, 11), d2: ri(6, 10), d3: ri(4, 16), d4: ri(20, 90) };
+        return { nm: rname(), a, w, t, pr, g, d1: ri(8, 11), d2: ri(6, 10), d3: ri(4, 16), d4: ri(5, 30) };
       });
     },
     F: {
@@ -195,12 +203,13 @@
       ges: tg(add('a', mul('w', 't')), (v) => `Wie viel Euro hat ${N(v)} nach dieser Zeit in der Spardose?`, '€', lbl('Berechne zuerst, wie viel in dieser Zeit dazukommt. Dann zählst du das schon gesparte Geld dazu.'), 2),
       fehl: tg(sub('pr', add('a', mul('w', 't'))), (v) => `Wie viel Euro fehlen ${N(v)} noch für das Spiel, wenn die Zeit des Sparens vorbei ist?`, '€', lbl('Berechne zuerst, wie viel Geld nach dieser Zeit in der Spardose ist. Der Rest bis zum Preis fehlt noch.'), 3),
       rest: tg(sub(add(add('a', mul('w', 't')), 'g'), 'pr'), (v) => `Wie viel Euro bleiben ${N(v)} übrig, wenn das Spiel gekauft ist?`, '€', lbl('Zähle zusammen, wie viel Geld insgesamt da ist. Davon bezahlst du das Spiel.'), 3),
-      wo: tg(ceil(sub('pr', 'a'), 'w'), (v) => `Wie viele Wochen muss ${N(v)} mindestens sparen, bis das Geld für das Spiel reicht?`, 'Wochen', lbl('Berechne zuerst, wie viel Geld noch fehlt. Wie oft passt der Wochenbetrag hinein? Bleibt etwas übrig, braucht es eine Woche mehr.'), 2),
+      wo: tg(ceil(sub('pr', 'a'), 'w'), (v) => `Wie viele Wochen muss ${N(v)} mindestens sparen, bis das Geld für das Spiel reicht?`, 'Wochen', lbl('Berechne zuerst, wie viel Geld noch fehlt. Wie oft passt der Wochenbetrag hinein? Bleibt etwas übrig, braucht es eine Woche mehr.'), 2, { no: ['t'] }),
     },
     sib: [['f2', 'fehl'], ['ges', 'rest'], ['m', 'rest'], ['sp', 'ges']],
     decoys: [(v) => `Wie alt ist ${N(v)}?`, lbl('Wie heißt das Spiel?'), lbl('Wie viele Spieler können mitspielen?'), lbl('Wie viele Spielfiguren hat das Spiel?')],
     decd: ['d1', null, 'd3', 'd3'], // „Wie viele Spieler?“ wäre mit der Zahl der Spielfiguren zu erraten: nie zusammen
-    dl: [lbl('der Name des Spiels'), lbl('die Farbe der Spardose'), lbl('der Name der Oma')],
+    nah: [nq((v) => `Wie viel Euro spart ${N(v)} von heute bis zu den Ferien?`, 'w', null), nq((v) => `Wie viel Euro spart ${N(v)}, wenn das Spiel im Angebot ist?`, 'pr', null),
+      nq((v) => `Wie viel Euro hat ${N(v)} mehr in der Spardose als die Schwester?`, 'a', null)],
   });
 
   /* ======================================================================================================= */
@@ -246,7 +255,8 @@
     sib: [['ka', 'kk'], ['ka', 'all'], ['kk', 'all'], ['all', 'rest'], ['ka', 'mehr'], ['kk', 'mehr'], ['dp', 'mehr']],
     decoys: [lbl('Wann beginnt der Film?'), lbl('Wie viele Plätze hat der Kinosaal?'), lbl('Wie heißt der Film?'), lbl('Wie lange dauert der Film?')],
     decd: [null, null, null, 'd1'],
-    dl: [lbl('der Name des Films'), lbl('die Uhrzeit der Vorstellung'), lbl('die Nummer des Kinosaals')],
+    nah: [nq(lbl('Wie viele Plätze bleiben im Kinosaal frei?'), 'na', 'nk', null), nq(lbl('Wie viel Euro kosten die Getränke für alle zusammen?'), 'na', 'nk', null),
+      nq((v) => `Wie viel Euro spart die ${v.g ? 'Schule' : 'Gruppe'} am Kinotag mit günstigeren Karten?`, 'na', 'nk', 'pa', 'pk', null)],
   });
 
   /* ======================================================================================================= */
@@ -264,7 +274,7 @@
         if (b < 2 || b * pl <= k + e) return null;
         // Fahrtdauer und Strecke passen zusammen (Durchschnitt 40, 50 oder 60 km/h): d1 = 6 · x Minuten, d2 = d1 · Tempo / 60 ist ganzzahlig
         const d1 = 6 * ri(5, 20), tempo = pick([4, 5, 6]);
-        return { g, k, e, pl, a, b, d1, d2: (d1 / 6) * tempo, d3: ri(8, 10), d4: ri(2, 6) };
+        return { g, k, e, pl, a, b, d1, d2: (d1 / 6) * tempo, d3: g ? ri(10, 11) : ri(8, 10), d4: ri(2, 6) };
       });
     },
     F: {
@@ -278,26 +288,27 @@
     D: {
       d1: { t: (v) => `Die Fahrt dauert ${v.d1} Minuten.`, l: lbl('die Dauer der Fahrt') },
       d2: { t: (v) => `Das Ziel ist ${v.d2} km entfernt.`, l: lbl('die Entfernung zum Ziel') },
-      d3: { t: (v) => `Die Kinder sind ${v.d3} Jahre alt.`, l: lbl('das Alter der Kinder') },
+      d3: { t: (v) => (v.g ? `Das älteste Kind ist ${v.d3} Jahre alt.` : `Die Kinder sind ${v.d3} Jahre alt.`), l: (v) => (v.g ? 'das Alter des ältesten Kindes' : 'das Alter der Kinder') },
       d4: { t: (v) => `Jeder Bus hat ${v.d4} Türen.`, l: lbl('die Anzahl der Türen eines Busses') },
     },
     T: {
-      alle: tg(add('k', 'e'), lbl('Wie viele Personen gehören zum Ausflug?'), 'Personen', lbl('Zähle Kinder und Erwachsene zusammen.'), 1),
+      alle: tg(add('k', 'e'), lbl('Wie viele Kinder und Erwachsene gehören zusammen zum Ausflug?'), 'Personen', lbl('Zähle Kinder und Erwachsene zusammen.'), 1),
       kmit: tg(sub('k', 'a'), lbl('Wie viele Kinder fahren mit, wenn die kranken Kinder zu Hause bleiben?'), 'Kinder', lbl('Ziehe die kranken Kinder von allen Kindern ab.'), 1),
       plz: tg(mul('b', 'pl'), lbl('Wie viele Personen haben in allen Bussen zusammen Platz?'), 'Personen', lbl('Alle Busse sind gleich groß. Rechne: Anzahl der Busse mal Plätze.'), 1),
       mit: tg(add(sub('k', 'a'), 'e'), lbl('Wie viele Personen fahren mit, wenn die kranken Kinder zu Hause bleiben?'), 'Personen', lbl('Berechne zuerst, wie viele Kinder mitfahren. Dann kommen die Erwachsenen dazu.'), 2),
-      busse: tg(ceil(add('k', 'e'), 'pl'), lbl('Wie viele Busse werden mindestens gebraucht?'), 'Busse', lbl('Berechne zuerst, wie viele Personen mitfahren. Wie oft passt die Zahl der Plätze hinein? Bleibt etwas übrig, braucht man einen Bus mehr.'), 2),
+      busse: tg(ceil(add('k', 'e'), 'pl'), lbl('Wie viele Busse werden mindestens gebraucht?'), 'Busse', lbl('Berechne zuerst, wie viele Personen mitfahren. Wie oft passt die Zahl der Plätze hinein? Bleibt etwas übrig, braucht man einen Bus mehr.'), 2, { no: ['b'] }),
       frei: tg(sub(mul('b', 'pl'), add('k', 'e')), lbl('Wie viele Plätze bleiben frei?'), 'Plätze', lbl('Berechne zuerst, wie viele Plätze es gibt und wie viele Personen mitfahren. Der Unterschied bleibt frei.'), 3),
       frei2: tg(sub(mul('b', 'pl'), add(sub('k', 'a'), 'e')), lbl('Wie viele Plätze bleiben frei, wenn die kranken Kinder nicht mitfahren?'), 'Plätze', lbl('Berechne zuerst, wie viele Plätze es gibt. Dann berechnest du, wie viele Personen wirklich mitfahren. Der Unterschied bleibt frei.'), 3),
     },
     sib: [['alle', 'mit'], ['kmit', 'mit'], ['frei', 'frei2'], ['plz', 'frei'], ['plz', 'frei2'], ['alle', 'busse'], ['plz', 'busse']],
     decoys: [lbl('Wie schnell fährt der Bus?'), lbl('Wie viel kostet die Fahrt?'), lbl('Wie lange dauert die Fahrt?'), lbl('Wie weit ist das Ziel entfernt?')],
     decd: [['d1', 'd2'], null, 'd1', 'd2'], // „Wie schnell?“ lässt sich beantworten, wenn Dauer UND Strecke im Text stehen
-    dl: [lbl('der Name des Busfahrers'), lbl('die Farbe der Busse'), lbl('das Ziel des Ausflugs')],
+    nah: [nq(lbl('Wie viel Euro kostet die Fahrt für alle zusammen?'), 'k', 'e', null), nq((v) => `Wie viele Mädchen gehören zur ${v.g ? 'Schule' : 'Klasse'}?`, 'k', null),
+      nq(lbl('Wie viele Kinder sind es mehr als beim letzten Ausflug?'), 'k', null)],
   });
 
   /* ======================================================================================================= */
-  /* 6. Radtour am Wochenende (mit „mehr als“) */
+  /* 6. Radtour am Wochenende (mit „mehr als“). Tour minus Samstag ergäbe auch den Sonntag: „ziel“ steht bei „Was fehlt?“ nie zur Wahl. */
   scene({
     id: 'rad', u: 'km', lv: [1, 8],
     intro: (v) => `${N(v)} macht eine Radtour.`,
@@ -325,15 +336,16 @@
     },
     X: [['so', 'mehr']],
     T: {
-      son: tg([add('sa', 'mehr')], (v) => `Wie viele Kilometer fährt ${N(v)} am Sonntag?`, 'km', lbl('Der Sonntag ist länger als der Samstag. Zähle zur Strecke vom Samstag das Mehr dazu.'), 1, { eq: 'so' }),
-      unt: tg([sub('so', 'sa')], (v) => `Wie viele Kilometer fährt ${N(v)} am Sonntag mehr als am Samstag?`, 'km', lbl('Vergleiche die Strecken der beiden Tage: Wie groß ist der Unterschied?'), 1, { eq: 'mehr' }),
+      son: tg([add('sa', 'mehr')], (v) => `Wie viele Kilometer fährt ${N(v)} am Sonntag?`, 'km', lbl('Der Sonntag ist länger als der Samstag. Zähle zur Strecke vom Samstag das Mehr dazu.'), 1, { eq: 'so', no: ['ziel'] }),
+      unt: tg([sub('so', 'sa')], (v) => `Wie viele Kilometer fährt ${N(v)} am Sonntag mehr als am Samstag?`, 'km', lbl('Vergleiche die Strecken der beiden Tage: Wie groß ist der Unterschied?'), 1, { eq: 'mehr', no: ['ziel'] }),
       ges: tg([add('sa', 'so'), add('sa', add('sa', 'mehr'))], (v) => `Wie viele Kilometer fährt ${N(v)} an den beiden Tagen zusammen?`, 'km', lbl('Zähle die Strecken beider Tage zusammen. Ist die Strecke eines Tages nur mit „mehr als“ angegeben, rechne sie zuerst aus.'), 2),
       noch: tg([sub('ziel', add('sa', 'so')), sub('ziel', add('sa', add('sa', 'mehr')))], (v) => `Wie viele Kilometer muss ${N(v)} nach diesen beiden Tagen noch fahren?`, 'km', lbl('Berechne zuerst, wie weit die beiden Tage zusammen waren. Der Rest bis zum Ziel fehlt noch.'), 3),
     },
     sib: [['son', 'ges'], ['son', 'unt'], ['ges', 'noch']],
     decoys: [(v) => `Wie alt ist ${N(v)}?`, lbl('Wie schnell fährt das Fahrrad?'), lbl('Wie lange dauert die Fahrt am Samstag?'), lbl('Wie viele Gänge hat das Fahrrad?')],
     decd: ['d2', null, null, 'd1'],
-    dl: [lbl('der Name des Zielortes'), lbl('die Farbe des Fahrrads'), lbl('das Wetter an den beiden Tagen')],
+    nah: [nq((v) => `Wie viele Kilometer schafft ${N(v)} am Samstag in einer Stunde?`, 'sa', null), nq((v) => `Wie viele Kilometer ist ${N(v)} am Samstag bis zum Mittag gefahren?`, 'sa', null),
+      nq(lbl('Wie viele Kilometer ist die Tour länger als die Tour im letzten Jahr?'), 'ziel', null)],
   });
   /* ======================================================================================================= */
   /* 7. Ein Buch lesen (Reste: Tage aufrunden) */
@@ -344,7 +356,8 @@
       return tries(80, () => {
         const t = V(lv, 8, 14, 22, 45), tg0 = V(lv, 3, 5, 6, 12), s = t * tg0 + ri(Math.round(t * 1.5), t * 5) + ri(1, t - 1);
         if (s % t === 0 || s > 999 || s < 40) return null;
-        return { nm: rname(), s, t, tg0, d1: ri(12, 30), d2: ri(8, 12), d3: ri(2, 9) * 50, d4: ri(5, 25) };
+        // glaubwürdig: ein Kapitel hat 10 bis 20 Seiten, 100 Seiten wiegen 100 bis 160 g
+        return { nm: rname(), s, t, tg0, d1: Math.max(3, Math.min(40, Math.round(s / ri(10, 20)))), d2: ri(8, 12), d3: Math.round((s * ri(10, 16)) / 100) * 10, d4: ri(5, 25) };
       });
     },
     F: {
@@ -356,7 +369,7 @@
     D: {
       d1: { t: (v) => `Das Buch hat ${v.d1} Kapitel.`, l: lbl('die Anzahl der Kapitel') },
       d2: { t: (v) => `${N(v)} ist ${v.d2} Jahre alt.`, l: (v) => `das Alter von ${N(v)}` },
-      d3: { t: (v) => `Das Buch wiegt ${v.d3} g.`, l: lbl('das Gewicht des Buchs') },
+      d3: { t: (v) => `Das Buch wiegt ${nf(v.d3)} g.`, l: lbl('das Gewicht des Buchs') },
       d4: { t: (v) => `Das Buch hat ${v.d4} Bilder.`, l: lbl('die Anzahl der Bilder im Buch') },
     },
     T: {
@@ -368,7 +381,8 @@
     sib: [['tage', 'noch'], ['ge', 'fehl']],
     decoys: [(v) => `Wie alt ist ${N(v)}?`, lbl('Wie heißt das Buch?'), lbl('Wie viel kostet das Buch?'), lbl('Wie viele Kapitel hat das Buch?')],
     decd: ['d2', null, null, 'd1'],
-    dl: [lbl('der Titel des Buchs'), lbl('der Preis des Buchs'), lbl('der Name des Autors')],
+    nah: [nq((v) => `Wie viele Minuten liest ${N(v)} jeden Tag?`, 't', null), nq((v) => `Wie viele Seiten hat ${N(v)} mehr gelesen als die Schwester?`, 't', 'tg0', null), nq(lbl('Wie viele Seiten hat das längste Kapitel?'), 's', null),
+      nq((v) => `Wie viele Seiten muss ${N(v)} jeden Tag lesen, um bis zum Geburtstag fertig zu werden?`, 's', 't', 'tg0', null)],
   });
 
   /* ======================================================================================================= */
@@ -399,17 +413,17 @@
     },
     T: {
       platz: tg(mul('f', 'p'), lbl('Wie viele Bücher passen insgesamt in das Regal?'), 'Bücher', lbl('Alle Fächer sind gleich groß. Rechne: Fächer mal Bücher pro Fach.'), 1),
-      voll: tg(div('b', 'p'), lbl('Wie viele Fächer sind ganz voll, wenn die Klasse ihre Bücher einsortiert?'), 'Fächer', lbl('Wie oft passt die Zahl der Bücher eines Fachs ganz in die Zahl aller Bücher? Der Rest zählt nicht mit.'), 1),
-      fach: tg(ceil('b', 'p'), lbl('Wie viele Fächer werden mindestens gebraucht, um alle Bücher der Klasse einzusortieren?'), 'Fächer', lbl('Wie oft passt die Zahl der Bücher eines Fachs in die Zahl aller Bücher? Bleibt etwas übrig, braucht man ein Fach mehr.'), 2),
+      voll: tg(div('b', 'p'), lbl('Wie viele Fächer sind ganz voll, wenn die Klasse ihre Bücher einsortiert?'), 'Fächer', lbl('Wie oft passt die Zahl der Bücher eines Fachs ganz in die Zahl aller Bücher? Der Rest zählt nicht mit.'), 1, { no: ['f'] }),
+      fach: tg(ceil('b', 'p'), lbl('Wie viele Fächer werden mindestens gebraucht, um alle Bücher der Klasse einzusortieren?'), 'Fächer', lbl('Wie oft passt die Zahl der Bücher eines Fachs in die Zahl aller Bücher? Bleibt etwas übrig, braucht man ein Fach mehr.'), 2, { no: ['f'] }),
       mit: tg(add('b', 'nb'), lbl('Wie viele Bücher hat die Klasse nach den neuen Büchern?'), 'Bücher', lbl('Zähle die Bücher der Klasse und die neuen Bücher zusammen.'), 1),
-      frei: tg(sub(mul('f', 'p'), add('b', 'nb')), lbl('Wie viele Plätze im Regal bleiben frei, wenn alle Bücher einsortiert sind?'), 'Plätze', lbl('Berechne zuerst, wie viele Bücher in das Regal passen und wie viele Bücher da sind. Der Unterschied bleibt frei.'), 3),
-      letzt: tg(mod(add('b', 'nb'), 'p'), lbl('Wie viele Bücher stehen im letzten, nicht ganz vollen Fach, wenn alle Bücher einsortiert sind?'), 'Bücher', lbl('Berechne zuerst, wie viele Bücher es insgesamt sind. Wie viele bleiben übrig, wenn alle ganz vollen Fächer besetzt sind?'), 3),
-      fach2: tg(ceil(add('b', 'nb'), 'p'), lbl('Wie viele Fächer werden mindestens gebraucht, wenn die neuen Bücher auch einsortiert werden?'), 'Fächer', lbl('Berechne zuerst, wie viele Bücher es insgesamt sind. Wie oft passt die Zahl der Bücher eines Fachs hinein? Bleibt etwas übrig, braucht man ein Fach mehr.'), 3),
+      frei: tg(sub(mul('f', 'p'), add('b', 'nb')), lbl('Wie viele Plätze im Regal bleiben frei, wenn auch die neuen Bücher einsortiert sind?'), 'Plätze', lbl('Berechne zuerst, wie viele Bücher in das Regal passen und wie viele Bücher da sind. Der Unterschied bleibt frei.'), 3),
+      letzt: tg(mod(add('b', 'nb'), 'p'), lbl('Wie viele Bücher stehen im letzten, nicht ganz vollen Fach, wenn auch die neuen Bücher einsortiert sind?'), 'Bücher', lbl('Berechne zuerst, wie viele Bücher es insgesamt sind. Wie viele bleiben übrig, wenn alle ganz vollen Fächer besetzt sind?'), 3),
+      fach2: tg(ceil(add('b', 'nb'), 'p'), lbl('Wie viele Fächer werden mindestens gebraucht, wenn die neuen Bücher auch einsortiert werden?'), 'Fächer', lbl('Berechne zuerst, wie viele Bücher es insgesamt sind. Wie oft passt die Zahl der Bücher eines Fachs hinein? Bleibt etwas übrig, braucht man ein Fach mehr.'), 3, { no: ['f'] }),
     },
     sib: [['fach', 'fach2'], ['voll', 'fach'], ['voll', 'fach2'], ['mit', 'frei'], ['letzt', 'fach2'], ['platz', 'frei']],
     decoys: [lbl('Wie hoch ist das Regal?'), lbl('Wie viele Kinder lesen gern?'), lbl('Wie viel hat das Regal gekostet?'), lbl('Wie schwer ist das Regal?')],
     decd: ['d2', null, null, null],
-    dl: [lbl('die Farbe des Regals'), lbl('das Gewicht eines Buchs'), lbl('der Preis des Regals')],
+    nah: [nq(lbl('Wie viele Sachbücher hat die Klasse?'), 'b', null), nq(lbl('Wie viele Bücher hat die Klasse mehr als die Nachbarklasse?'), 'b', null), nq(lbl('Wie viele Bücher sind gerade ausgeliehen?'), 'b', null)],
   });
 
   /* ======================================================================================================= */
@@ -450,7 +464,8 @@
     sib: [['kist', 'voll'], ['kist', 'kist2'], ['voll', 'kist2'], ['ges', 'bleib'], ['rest', 'voll'], ['rest', 'kist']],
     decoys: [lbl('Wie viel kostet ein Kilogramm Äpfel?'), lbl('Wie viele Birnen werden geerntet?'), lbl('Wie lange dauert die Ernte?'), lbl('Wie viele Kinder helfen bei der Ernte?')],
     decd: [null, null, 'd4', 'd3'],
-    dl: [lbl('die Sorte der Äpfel'), lbl('der Preis pro Kilogramm'), lbl('der Name des Gartenbesitzers')],
+    nah: [nq(lbl('Wie viel Euro bringt der Verkauf der Äpfel auf dem Markt ein?'), 'vk', null), nq(lbl('Wie viele Kilogramm Äpfel sind es mehr als im letzten Jahr?'), 'bm', 'k', null),
+      nq(lbl('Wie viel Euro kosten alle Kisten für die Ernte?'), 'bm', 'k', 'ki', null)],
   });
 
   /* ======================================================================================================= */
@@ -492,7 +507,8 @@
     sib: [['kart', 'voll'], ['kart', 'kart2'], ['voll', 'kart2'], ['lose', 'voll'], ['lose', 'kart'], ['geld', 'voll'], ['ges', 'bleib']],
     decoys: [lbl('Wie schwer ist ein Ei?'), lbl('Wie viele Hähne leben auf dem Hof?'), lbl('Wie viele Kühe hat der Hof?'), lbl('Wie viele Hühner legen keine Eier?')],
     decd: [null, 'd1', 'd3', null],
-    dl: [lbl('die Farbe der Eier'), lbl('der Name des Bauern'), lbl('die Rasse der Hühner')],
+    nah: [nq(lbl('Wie viel Euro kostet das Futter für alle Hühner in der Woche?'), 'h', null), nq(lbl('Wie viele Eier sind es mehr als in der letzten Woche?'), 'h', 'e', null),
+      nq(lbl('Wie viel Euro kosten die leeren Kartons für alle Eier einer Woche?'), 'h', 'e', 'c', null)],
   });
 
   /* ======================================================================================================= */
@@ -521,18 +537,18 @@
       d4: { t: (v) => `Das Album ist ${v.d4} cm hoch.`, l: lbl('die Höhe des Albums') },
     },
     T: {
-      plz: tg(mul('p', 'sei'), lbl('Wie viele Sticker passen in das ganze Album?'), 'Sticker', lbl('Alle Seiten sind gleich groß. Rechne: Sticker pro Seite mal Seiten.'), 1),
-      voll: tg(div('s', 'p'), (v) => `Wie viele Seiten sind mit den Stickern von ${N(v)} ganz voll?`, 'Seiten', lbl('Wie oft passt die Zahl der Sticker einer Seite ganz in die Zahl aller Sticker? Der Rest zählt nicht mit.'), 1),
+      plz: tg(mul('p', 'sei'), lbl('Wie viele Sticker passen in das ganze Album?'), 'Sticker', lbl('Alle Seiten sind gleich groß. Rechne: Sticker pro Seite mal Seiten.'), 1, { no: ['s'] }),
+      voll: tg(div('s', 'p'), (v) => `Wie viele Seiten sind mit den Stickern von ${N(v)} ganz voll?`, 'Seiten', lbl('Wie oft passt die Zahl der Sticker einer Seite ganz in die Zahl aller Sticker? Der Rest zählt nicht mit.'), 1, { no: ['sei'] }),
       alle: tg(add('s', 'g'), (v) => `Wie viele Sticker hat ${N(v)} mit dem Geschenk?`, 'Sticker', lbl('Zähle die Sticker und das Geschenk zusammen.'), 1),
-      seit: tg(ceil(add('s', 'g'), 'p'), (v) => `Wie viele Seiten braucht ${N(v)} mindestens, wenn alle Sticker mit dem Geschenk eingeklebt werden?`, 'Seiten', lbl('Berechne zuerst, wie viele Sticker es sind. Wie oft passt die Zahl der Sticker einer Seite hinein? Bleibt etwas übrig, braucht man eine Seite mehr.'), 2),
+      seit: tg(ceil(add('s', 'g'), 'p'), (v) => `Wie viele Seiten braucht ${N(v)} mindestens, wenn alle Sticker mit dem Geschenk eingeklebt werden?`, 'Seiten', lbl('Berechne zuerst, wie viele Sticker es sind. Wie oft passt die Zahl der Sticker einer Seite hinein? Bleibt etwas übrig, braucht man eine Seite mehr.'), 2, { no: ['sei'] }),
       fehl: tg(sub(mul('p', 'sei'), add('s', 'g')), (v) => `Wie viele Sticker fehlen ${N(v)} noch, bis das ganze Album voll ist?`, 'Sticker', lbl('Berechne zuerst, wie viele Sticker in das Album passen und wie viele schon da sind. Der Unterschied fehlt noch.'), 3),
-      letzt: tg(mod(add('s', 'g'), 'p'), (v) => `Wie viele Sticker kommen auf die Seite, die nicht ganz voll wird, wenn ${N(v)} alle Sticker einklebt?`, 'Sticker', lbl('Berechne zuerst, wie viele Sticker es sind. Wie viele bleiben übrig, wenn alle ganz vollen Seiten beklebt sind?'), 2),
+      letzt: tg(mod(add('s', 'g'), 'p'), (v) => `Wie viele Sticker kommen auf die Seite, die nicht ganz voll wird, wenn ${N(v)} alle Sticker mit dem Geschenk einklebt?`, 'Sticker', lbl('Berechne zuerst, wie viele Sticker es sind. Wie viele bleiben übrig, wenn alle ganz vollen Seiten beklebt sind?'), 2),
       leer: tg(sub('sei', ceil(add('s', 'g'), 'p')), (v) => `Wie viele Seiten bleiben leer, wenn ${N(v)} alle Sticker mit dem Geschenk einklebt?`, 'Seiten', lbl('Berechne zuerst, wie viele Seiten gebraucht werden. Der Unterschied zu allen Seiten bleibt leer.'), 3),
     },
     sib: [['seit', 'voll'], ['seit', 'leer'], ['letzt', 'voll'], ['letzt', 'seit'], ['alle', 'fehl'], ['plz', 'fehl']],
     decoys: [(v) => `Wie alt ist ${N(v)}?`, lbl('Wie viel kostet das Album?'), lbl('Wie viele Tüten kauft die Klasse?'), lbl('Wie hoch ist das Album?')],
     decd: ['d1', null, null, 'd4'],
-    dl: [lbl('der Name des Albums'), lbl('das Motiv der Sticker'), lbl('der Preis des Albums')],
+    nah: [nq((v) => `Wie viel Euro haben die Sticker von ${N(v)} gekostet?`, 's', null), nq((v) => `Wie viele Sticker hat ${N(v)} doppelt?`, 's', null), nq((v) => `Wie viele Sticker hat ${N(v)} mehr als die Schwester?`, 's', null)],
   });
 
   /* ======================================================================================================= */
@@ -544,7 +560,7 @@
       return tries(80, () => {
         const b = V(lv, 8, 12, 18, 30), n = V(lv, 2, 3, 5, 9), t = pick([6, 8, 10, 12]), ges = b * n, ess = ri(2, Math.round(ges * 0.2));
         if (ges % t === 0 || (ges - ess) % t === 0 || ges > 400 || ges - ess < t * 2) return null;
-        return { nm: rname(), b, n, t, ess, d1: ri(150, 300), d2: ri(10, 20), d3: ri(2, 4), d4: ri(8, 14) };
+        return { nm: rname(), b, n, t, ess, d1: 10 * ri(16, 20), d2: ri(10, 20), d3: ri(2, 4), d4: ri(8, 14) };
       });
     },
     F: {
@@ -572,7 +588,8 @@
     sib: [['tue', 'tue2'], ['tue', 'tue3'], ['tue2', 'tue4'], ['tue3', 'tue4'], ['tue', 'tue4'], ['tue2', 'tue3'], ['rest', 'tue'], ['rest', 'tue2'], ['ges', 'bleib']],
     decoys: [lbl('Wie lange müssen die Plätzchen abkühlen?'), lbl('Wie viel Mehl braucht der Teig?'), lbl('Wie viele Eier gehören zum Teig?'), lbl('Wie heiß ist der Ofen?')],
     decd: [null, null, 'd3', 'd1'],
-    dl: [lbl('die Sorte der Plätzchen'), lbl('die Farbe der Tüten'), lbl('die Menge an Mehl')],
+    nah: [nq(lbl('Wie viele Plätzchen bekommt jedes Kind der Klasse?'), 'b', 'n', null), nq(lbl('Wie viel Euro kosten die Zutaten für alle Bleche?'), 'n', null),
+      nq(lbl('Wie viele Minuten dauert das Backen für alle Bleche zusammen?'), 'n', 'd2')],
   });
 
   /* ======================================================================================================= */

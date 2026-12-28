@@ -73,6 +73,31 @@ module.exports = {
       if (w.g === 'heit' && /keit$/.test(w.w) && !/(ig|lich|bar|sam)keit$/.test(w.w)) bad.push('-keit nicht nach ig/lich/bar/sam: ' + w.w);
       if (w.g === 'heit' && /heit$/.test(w.w) && /(ig|lich|bar|sam)heit$/.test(w.w)) bad.push('-heit nach ig/lich/bar/sam: ' + w.w);
     });
+    /* Zusätzliche Fehlschreibungen ab Stufe 5 (FD.dritte): Wort steht in den Listen, die Form ist kein gültiges Wort, keine Doppelten, nichts Schrilles */
+    info.dritte = FD.dritte.size;
+    FD.dritte.forEach((forms, right) => {
+      const w = F.byWord.get(right);
+      if (!w) { bad.push('Zusatzform zu unbekanntem Wort: ' + right); return; }
+      forms.forEach((x) => {
+        if (wrongAll.has(x) || x === right || rightSet.has(x.toLowerCase())) bad.push(`Zusatzform doppelt oder richtiges Wort: ${x} (${right})`);
+        if (safe.has(x.toLowerCase())) bad.push(`Zusatzform ${x} (${right}) steht auf der Sperrliste gültiger Wörter`);
+        if (!/^[A-ZÄÖÜa-zäöüß]+$/.test(x)) bad.push('Zeichen in Zusatzform: ' + x);
+        if (/ih|uu/i.test(x)) bad.push('Zusatzform springt ins Auge: ' + x);
+        if (['ae', 'aeu', 'bdg'].includes(w.g) && F.regel[w.g](x, w) && F.stammRegel(x, w)) bad.push(`Zusatzform ${x} (${right}) widerspricht der Regel nicht`);
+        wrongAll.add(x);
+        // Der Fehler sitzt neben der Übungsstelle: Die Erklärung nennt das richtige Wort und genau die Stelle, an der die Form abweicht
+        const [tipp, regel] = F.formRule(w, x), m = /Achte auf die Stelle „([^“]+)“: (.+)$/.exec(regel);
+        if (!m || !regel.includes(right) || !right.includes(m[1])) bad.push(`Erklärung zu ${x} (${right}) nennt die Stelle nicht: ${regel}`);
+        else {
+          const zuviel = /^„(.+)“ ist zu viel\.$/.exec(m[2]), fehlt = /^„(.+)“ fehlt\.$/.exec(m[2]), statt = /^Dort steht „(.+)“, nicht „(.+)“\.$/.exec(m[2]);
+          const an = (s, i, weg, neu) => s.slice(0, i) + neu + s.slice(i + weg.length);
+          const passt = (weg, neu) => { for (let i = 0; i <= right.length; i++) if (right.startsWith(weg, i) && an(right, i, weg, neu) === x) return true; return false; };
+          if (!(zuviel ? passt('', zuviel[1]) : fehlt ? passt(fehlt[1], '') : statt ? passt(statt[1], statt[2]) : /verdoppelt/.test(m[2]))) bad.push(`Erklärung zu ${x} (${right}) beschreibt den Fehler falsch: ${regel}`);
+        }
+        if (tipp.includes(right)) bad.push(`Tipp zu ${x} verrät ${right}`);
+      });
+    });
+    all.forEach((w) => { if (!F.stammRegel(w.w, w)) bad.push(`Stammregel lehnt richtiges Wort ab: ${w.w} (${w.beleg})`); });
     // die Zahl der Wörter je Gruppe, Stufen je Gruppe
     info.tiers = {};
     all.forEach((w) => { const k = w.t; info.tiers[k] = (info.tiers[k] || 0) + 1; });
@@ -129,7 +154,10 @@ module.exports = {
     // Gross
     info.gross = T.GROSS.length;
     if (T.GROSS.length < 20) bad.push('Groß/klein: weniger als 20 Sätze');
-    T.GROSS.forEach(([t, s], i) => {
+    T.GROSS.forEach(([t, s, ab], i) => {
+      // „etwas Schönes“ und „heute Abend“ erst auf Stufe 7 und 8 (Stoff ab Klasse 5)
+      const spaet = /(etwas|nichts|viel|wenig) [A-ZÄÖÜ][a-zäöüß]+es\b|([Hh]eute|[Gg]estern|[Mm]orgen) (Morgen|Vormittag|Mittag|Nachmittag|Abend|Nacht)|^Das Schwierige/.test(s);
+      if (spaet !== (ab === 7)) bad.push(`gross:${i} Stufe ab ${ab}: ${s}`);
       if (!/^[A-ZÄÖÜ]/.test(s) || !/[.!?]$/.test(s)) bad.push(`gross:${i} Satzanfang/-ende`);
       if (/\{|\[/.test(s)) bad.push(`gross:${i} Marke`);
       if (s.split(' ').length < 4 || s.split(' ').length > 14) bad.push(`gross:${i} Länge`);
@@ -182,7 +210,7 @@ module.exports = {
 
   /** n Aufgaben je Fertigkeit und Stufe: Schema, Eindeutigkeit, unabhängiger Löser, Wiederaufbau, falsche Antworten werden abgelehnt, Vielfalt, Schwierigkeit steigt. */
   tasks: function fehlerProps(n) {
-    const K = window.LT.k4, F = K.fehler, bad = [], rows = [], mono = [], total = {}, kindsAll = {};
+    const K = window.LT.k4, F = K.fehler, FD = K.fd, bad = [], rows = [], mono = [], total = {}, kindsAll = {};
     const rank = (a) => a.map((v) => a.filter((x) => x < v).length + (a.filter((x) => x === v).length - 1) / 2);
     const spear = (a) => { const r = rank(a), l = a.map((_, i) => i), mr = (a.length - 1) / 2; let nn = 0, d1 = 0, d2 = 0; r.forEach((x, i) => { nn += (x - mr) * (l[i] - mr); d1 += (x - mr) ** 2; d2 += (l[i] - mr) ** 2; }); return nn / Math.sqrt(d1 * d2); };
     const wrongOf = (t) => {
@@ -223,6 +251,16 @@ module.exports = {
             t.toks.forEach((x, ti) => { if (x.err === undefined && x.core !== src.toks[ti].core) bad.push(`${s.id}${lv} unmarkiertes Wort verändert ${x.core}`); });
             if (t.toks.length !== src.toks.length) bad.push(`${s.id}${lv} Wortzahl`);
           }
+          // Altersgemäß: ab Stufe 4 keine Fehlschreibung, die sofort ins Auge springt, und keine Sätze der Klasse 1; ab Stufe 5 mindestens drei Schreibungen; ab Stufe 5/6 keine Anzahl
+          const paare = t.k === 'fahnd' ? t.errs.filter((e) => e.kind === 'w').map((e) => [e.right, e.opts, e.tag]) : t.k === 'pick' ? [[t.a, t.opts, t.tag]] : t.k === 'falsch' ? [[t.full, [t.a], t.tag]] : t.k === 'gap' ? [[t.full, t.cards.map((c) => t.pre + c + t.suf), t.tag]] : [];
+          paare.forEach(([right, opts, g]) => opts.forEach((o) => {
+            if (o === right || lv < 4) return;
+            if ((/ih|uu/i.test(o) && !/ieh/.test(right)) || (g === 'dk' && /h[bdfgklmnprst]/.test(o) && !/h[bdfgklmnprst]/.test(right)) || (['ae', 'aeu'].includes(g) && o.toLowerCase() === right.toLowerCase().replace('ä', 'a'))) bad.push(`${s.id}${lv} Fehlschreibung springt ins Auge: ${o} (${right})`);
+          }));
+          if (lv >= 5 && ['pick', 'gap', 'falsch'].includes(t.k) && (t.opts || t.cards).length < 3) bad.push(`${s.id}${lv} ${t.k}: nur zwei Möglichkeiten ${t.word}`);
+          if (lv >= 4 && t.p.s) { const [sk, si] = t.p.s.split(':'); const e = (FD.T.SENT[sk] || { text: FD.T.TEXT, gross: FD.T.GROSS, dass: FD.T.DASS, rede: FD.T.REDE }[sk])[Number(si)]; if (e[0] < 2) bad.push(`${s.id}${lv} Satz der untersten Stufe: ${t.p.s}`); if (e[2] === 7 && sk === 'gross' && lv < 7) bad.push(`${s.id}${lv} Satz erst ab Stufe 7: ${t.p.s}`); }
+          if (((t.k === 'caps' && lv >= 5) || (t.k === 'fahnd' && lv >= 6)) && /\d|\bein\b/.test(t.q)) bad.push(`${s.id}${lv} Frage verrät die Anzahl: ${t.q}`);
+          if (/klatsche|Namenw|Tuwort|Wiewort|Schwinge/.test([t.tip, t.rule].concat((t.errs || []).map((e) => e.tip + e.rule)).join(' '))) bad.push(`${s.id}${lv} kindlicher Ton: ${t.tip}`);
           sum += F.metric(t);
         }
         means.push(sum / n);

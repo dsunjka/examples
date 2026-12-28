@@ -334,6 +334,42 @@ function progress() {
     }
   }
   out.push(res('Fortschritt: 30 Zufallsverläufe à 90 Schritte – nie ein gesperrtes Level vorgeschlagen, Sterne/Freigabe/Roboter wachsen nur, höchstens 2 Übungslevel in Folge, Sprünge höchstens 3 weit', !bad.length, bad.slice(0, 3).join('; ')));
+  // Kurzer Weg (C.nextLevel): nach drei Sternen in 1-3 über 2-1 und 2-2 zur ersten Schleife
+  {
+    const walk = (o) => { // spielt nach Vorschlag; o.stars(id) Sterne, o.weak(id) mühsam gelöst; o.st: Ausgangsstand, o.n Schritte; → gespielte Kennungen
+      const code = C.codeOf({ v: 1, skills: {} }, true), seq = [], streak = {}, bad2 = [];
+      Object.assign(code.st, o.st || {}); code.hi = o.hi || 0;
+      let pr = 0;
+      const lv = () => (Object.keys(code.st).length < 5 ? 2 : 4); // Können wie bei einem Kind, das ohne Fehler durchspielt: nach Welt 1 etwa Stufe 4
+      for (let step = 0; step < o.n; step++) {
+        const before = JSON.stringify(code.st), hi = code.hi;
+        const s = C.nextLevel(code, lv, { practiceRun: pr, rnd, schwach: (k) => streak[k] < 0 });
+        if (JSON.stringify(code.st) !== before || code.hi !== hi) bad2.push('Vorschlag verändert den Spielstand');
+        if (s.kind !== 'campaign') { seq.push('übung'); pr++; if (s.kind === 'endless') break; continue; }
+        pr = 0;
+        const d = C.CAMPAIGN[s.index], k = C.skillOf(d.stage), w = !!(o.weak && o.weak(d.id));
+        if (s.unlock) code.hi = Math.max(code.hi, s.unlock);
+        if (!C.isUnlocked(code, s.index)) bad2.push('gesperrt vorgeschlagen: ' + d.id);
+        streak[k] = w ? -1 : 1;
+        C.record(code, { index: s.index, stars: o.stars ? o.stars(d.id) : 3, good: !w, lv: lv() });
+        seq.push(d.id);
+      }
+      if (bad2.length) seq.push(...bad2);
+      return { seq: seq.join(' '), code };
+    };
+    const strong = walk({ n: 7 });
+    const slow = walk({ n: 6, stars: (id) => (id === '1-3' ? 2 : 3) });
+    const hard = walk({ n: 6, weak: (id) => id === '1-3' });
+    const mid = walk({ n: 7, stars: (id) => (id === '2-2' ? 1 : 3) });
+    const old = walk({ n: 2, st: { '1-1': 3, '1-2': 3, '1-3': 3, '1-4': 3 }, hi: 4 });
+    const open45 = [3, 4, 7, 8, 9].every((i) => C.isUnlocked(strong.code, i) && !C.starsOf(strong.code, i));
+    const all = walk({ n: 110 });
+    const want = { strong: '1-1 1-2 1-3 2-1 2-2 3-1', slow: '1-1 1-2 1-3 1-4 1-5 2-1', hard: '1-1 1-2 1-3 1-4 2-1 2-2', mid: '1-1 1-2 1-3 2-1 2-2 2-3 2-4', old: '2-1 2-2' };
+    const okAll = !/1-4|1-5|2-[345]/.test(all.seq) && /8-4/.test(all.seq) && all.seq.endsWith('übung') && !/gesperrt|verändert/.test(all.seq);
+    out.push(res('Code-Labor kurzer Weg: drei Sterne in 1-3 → 2-1, 2-2, dann 3-1 (ohne Übungslevel davor); mit zwei Sternen in 1-3 oder einem Stern in 2-2 gilt der gewohnte Weg, nach mühsamem Lösen kommt erst 1-4; ausgelassene Level bleiben frei, ohne geschenkte Sterne, und werden später nicht aufgezwungen',
+      strong.seq.startsWith(want.strong) && slow.seq === want.slow && hard.seq === want.hard && mid.seq === want.mid && old.seq === want.old && open45 && okAll,
+      JSON.stringify({ strong: strong.seq, slow: slow.seq, hard: hard.seq, mid: mid.seq, old: old.seq, open45, all: all.seq })));
+  }
   // Adaption an Fällen
   {
     const k4 = { v: 1, skills: {} }; const code = C.codeOf(k4, true);

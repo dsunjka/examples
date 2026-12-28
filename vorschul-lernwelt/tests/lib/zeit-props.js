@@ -54,9 +54,18 @@ function analyse(res, n, opts) {
     (by[t.skill + '|' + t.lv] = by[t.skill + '|' + t.lv] || []).push(t);
     total[t.skill] = (total[t.skill] || 0) + 1;
     kinds[t.skill + ':' + t.k] = (kinds[t.skill + ':' + t.k] || 0) + 1;
+    // Altersgemäß: „ich mache, du machst“ nur auf Stufe 1 und 2, im Präsens von den Hilfsverben nur noch „werden“
+    if (t.k === 'pers' && t.lv > 2) bad.push(`${t.skill}${t.lv}: Personalform einfacher Verben über Stufe 2`);
+    if (t.k === 'konj' && t.tense === 'pres' && t.verb !== 'werden') bad.push(`${t.skill}${t.lv}: Präsens von „${t.verb}“`);
+    if (/\bgroß\b/.test(t.full || '')) bad.push(`${t.skill}${t.lv}: „${t.full}“ (Erwachsene werden nicht groß)`);
     P.check(t).forEach((m) => { if (bad.length < 200) bad.push('Prüfer: ' + m); });
   });
   const ids = Array.from(new Set(res.tasks.map((t) => t.skill)));
+  // „Zeit erkennen“: Ab Stufe 3 verrät nicht mehr in jedem Satz eine Zeitangabe die Lösung
+  [[3, 0.4, 0.85], [4, 0.2, 0.7]].forEach(([lv, lo, hi]) => {
+    const ts = by['zeit|' + lv] || [], q = ts.filter((t) => t.p.a).length / (ts.length || 1);
+    if (ts.length >= 100 && (q < lo || q > hi)) bad.push(`zeit${lv}: ${Math.round(q * 100)} % der Sätze mit Zeitangabe`);
+  });
   ids.forEach((id) => {
     const ms = [];
     for (let lv = 1; lv <= 8; lv++) {

@@ -376,9 +376,9 @@
         options: opts.map((x) => ({ v: String(x), text: num(x), why: x === other ? `Rechts neben der ${stelleOf(p)} steht eine ${d}: ${d >= 5 ? 'ab 5 wird aufgerundet' : 'bis 4 wird abgerundet'}.` : `${num(x)} ist nicht der nächste ${PLACE[p]} neben ${num(n)}. Schau am Strahl, welche beiden in Frage kommen.` })),
         a: String(right), tip: RULE, sol: `${num(n)} liegt zwischen ${num(lower)} und ${num(lower + p)} und wird zu ${num(right)}.` };
     },
-    /* 2 Eingabe bis Tausender */ (R) => {
-      const p = R.pick([10, 100, 1000]), n = notMultiple(R, 2 * p, 95 * p, p);
-      return roundInput('runden', `Runde ${num(n)} auf ${PLACE[p]}.`, n, p);
+    /* 2 Eingabe bis Tausender, immer mit Zahlen über 1.000 */ (R) => {
+      const p = R.pick([10, 100, 1000]), n = notMultiple(R, Math.max(1001, 2 * p), p === 1000 ? 95 * p : 9890, p);
+      return roundInput('runden-stelle', `Runde ${num(n)} auf ${PLACE[p]}.`, n, p);
     },
     /* 3 große Zahlen */ (R) => {
       const p = R.pick([1000, 10000, 100000, 1000000]), n = notMultiple(R, 2 * p, Math.min(990 * p, 99000000), p);
@@ -455,6 +455,14 @@
         sol: `${num(bad)}: erst ${num(roundTo(bad, p1))}, dann ${num(roundTo(roundTo(bad, p1), p2))}. Sofort gerundet: ${num(roundTo(bad, p2))}.` };
     },
   ];
+
+  /* Abgelöst (Stufe 2 mit Zahlen ab 20): nur noch für gespeicherte Fehlaufgaben */
+  const rundenFrueher = {
+    runden: (R) => {
+      const p = R.pick([10, 100, 1000]), n = notMultiple(R, 2 * p, 95 * p, p);
+      return roundInput('runden', `Runde ${num(n)} auf ${PLACE[p]}.`, n, p);
+    },
+  };
 
   /* ======================= Fertigkeit 4: Ordnen ======================= */
   /** Erklärt die erste falsche Nachbarschaft; val: Wert je v, show: Anzeige je v */
@@ -758,10 +766,10 @@
         { title: 'Große Zahlen', text: ['Jede Stelle ist zehnmal so viel wert wie die Stelle rechts daneben.', 'Je drei Stellen bilden eine Gruppe: Einer, Tausender, Millionen, Milliarden, Billionen.', 'Es gibt keine größte Zahl: Zu jeder Zahl kannst du noch 1 dazuzählen.'], example: ['1.000.000 = eine Million', '1.000 Millionen = eine Milliarde', '1.000 Milliarden = eine Billion'] }),
       skill('m5-zahlen-strahl', 'Zahlenstrahl', '📏', strahl,
         ['Zahlen bis 100 setzen und ablesen', 'Ausschnitte bis zur Tausend', 'Einteilung bei großen Zahlen ablesen', 'negative Zahlen am Strahl', 'ungewohnte Beschriftungen', 'Einteilung selbst wählen', 'mit der Lupe genau setzen und ablesen', 'negative Einteilung, Mitte, Lupe'],
-        { title: 'Der Zahlenstrahl', text: ['Alle Abstände zwischen zwei Teilstrichen sind gleich viel wert.', 'So findest du den Wert: Unterschied zweier beschrifteter Zahlen geteilt durch die Zahl der Abstände dazwischen.', 'Tippe auf den Strahl, um die Marke zu setzen. Mit ◀ ▶ rückst du sie genau.'], example: ['von 0 bis 50 in 10 Abständen: ein Abstand ist 5'], pic: demoLine }),
+        { title: 'Der Zahlenstrahl', text: ['Alle Abstände zwischen zwei Teilstrichen sind gleich viel wert.', 'So findest du den Wert: Unterschied zweier beschrifteter Zahlen geteilt durch die Zahl der Abstände dazwischen.', 'Tippe auf den Strahl, um die Marke zu setzen. Mit ◀ ▶ rückst du sie genau.'], example: ['von 0 bis 50 in 10 Abständen: ein Abstand ist 5'], pic: demoLine }, { start: 3 }),
       skill('m5-zahlen-runden', 'Runden', '🎯', runden,
-        ['auf Zehner und Hunderter am Bild', 'bis auf Tausender runden', 'große Zahlen runden', 'Sachaufgaben mit Übertrag', 'welche Zahlen ergeben gerundet …', 'rückwärts: größte und kleinste Zahl', 'beide Grenzen bestimmen', 'mehrfaches Runden, Gegenbeispiel'],
-        { title: 'Runden', text: ['Suche die Stelle, auf die gerundet wird. Schau nur auf die Ziffer rechts daneben.', 'Bei 0, 1, 2, 3, 4 wird abgerundet, bei 5, 6, 7, 8, 9 aufgerundet. Rechts von der Rundungsstelle stehen danach Nullen.', 'Runde immer in einem Schritt, nicht nacheinander.'], example: ['4.738 auf Hunderter: 4.700', '4.750 auf Hunderter: 4.800'] }),
+        ['auf Zehner und Hunderter am Bild', 'Zahlen über 1.000 bis auf Tausender runden', 'große Zahlen runden', 'Sachaufgaben mit Übertrag', 'welche Zahlen ergeben gerundet …', 'rückwärts: größte und kleinste Zahl', 'beide Grenzen bestimmen', 'mehrfaches Runden, Gegenbeispiel'],
+        { title: 'Runden', text: ['Suche die Stelle, auf die gerundet wird. Schau nur auf die Ziffer rechts daneben.', 'Bei 0, 1, 2, 3, 4 wird abgerundet, bei 5, 6, 7, 8, 9 aufgerundet. Rechts von der Rundungsstelle stehen danach Nullen.', 'Runde immer in einem Schritt, nicht nacheinander.'], example: ['4.738 auf Hunderter: 4.700', '4.750 auf Hunderter: 4.800'] }, { frueher: rundenFrueher }),
       skill('m5-zahlen-ordnen', 'Ordnen', '📶', ordnen,
         ['Zahlen bis 1.000 ordnen', 'große Zahlen mit ähnlichen Ziffern', 'vergleichen über die Million', 'negative Zahlen ordnen', 'Temperaturen und Höhen', 'passende Ziffern für die Lücke', 'ganze Zahlen in einem Bereich', 'Beträge, Gegenzahlen, Zahlen zählen'],
         { title: 'Ordnen und vergleichen', text: ['Bei natürlichen Zahlen gilt: Mehr Stellen heißt größer. Bei gleich vielen entscheidet die erste Ziffer von links, die verschieden ist.', 'Bei negativen Zahlen ist es umgekehrt: −8 liegt links von −3 und ist kleiner.'], example: ['320.541 > 302.541', '−8 < −3 < 0'] }),

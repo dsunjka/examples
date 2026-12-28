@@ -110,14 +110,14 @@
     for (let i = 0; i < n; i++) s += arc(X[i], X[i + 1], 56, jumps[i]);
     return svg(w, 96, s);
   }
-  /** Zahlenstrahl mit allen Teilstrichen; Start markiert, ein Bogen mit Beschriftung (Ziel unmarkiert). */
-  function strahl(lo, hi, from, d) {
+  /** Zahlenstrahl mit allen Teilstrichen; Start markiert, ein Bogen mit Beschriftung (Ziel unmarkiert). unit: Wert eines Abstands. */
+  function strahl(lo, hi, from, d, unit = 1) {
     const w = 360, step = 330 / (hi - lo), X = (v) => Math.round((15 + (v - lo) * step) * 10) / 10;
     let s = `<line x1="4" y1="56" x2="356" y2="56" stroke="${INK}" stroke-width="2"/>`;
     // bei vielen Strichen stehen die Zahlen abwechselnd in zwei Zeilen: so bleiben sie auch auf dem Handy groß genug
     const two = step < 30;
-    for (let v = lo; v <= hi; v++) s += `<line x1="${X(v)}" y1="50" x2="${X(v)}" y2="62" stroke="${INK}" stroke-width="${v === 0 ? 4 : 2}"/>` + txt(X(v), two && v % 2 ? 94 : 77, F(v), 15);
-    s += `<circle cx="${X(from)}" cy="56" r="6" fill="#d9480f"/>` + arc(X(from), X(from + d), 48, S(d));
+    for (let v = lo; v <= hi; v++) s += `<line x1="${X(v)}" y1="50" x2="${X(v)}" y2="62" stroke="${INK}" stroke-width="${v === 0 ? 4 : 2}"/>` + txt(X(v), two && v % 2 ? 94 : 77, F(v * unit), 15);
+    s += `<circle cx="${X(from)}" cy="56" r="6" fill="#d9480f"/>` + arc(X(from), X(from + d), 48, S(d * unit));
     return svg(w, two ? 100 : 90, s);
   }
   /** Thermometer (liegend) von −15 bis 15 Grad */
@@ -336,35 +336,38 @@
   }
   /** Zahl in ihre Stellenteile: 148 → [100, 40, 8] */
   const parts = (n) => String(n).split('').map((d, i, l) => Number(d) * 10 ** (l.length - 1 - i)).filter(Boolean);
-  function stops(start, jumps, k) {
+  function stops(start, jumps, k, tip) {
     let at = start;
     const list = jumps.map((j, i) => ({ label: i === jumps.length - 1 ? 'Ziel' : `${i + 1}. Halt`, a: (at += j), how: `Rechne vom vorigen Halt aus ${S(j)}. ${DIR}`,
       cands: [[at - 2 * j, 'Falsche Richtung bei diesem Sprung. ' + DIR]] }));
     const back = jumps.map((j) => j < 0);
     return multi(k, `Rechne ${F(start)} ${jumps[0] < 0 ? '−' : '+'} ${F(abs(sum(jumps)))} in Sprüngen.\nStart ${F(start)}, Sprünge: ${jumps.map(S).join(', ')}.\nWo landest du jedes Mal?`,
-      list, 'Rechne jeden Sprung einzeln vom letzten Halt aus.', `Halte: ${[start].concat(list.map((f) => f.a)).map(F).join(' → ')}.`,
+      list, tip || 'Rechne jeden Sprung einzeln vom letzten Halt aus.', `Halte: ${[start].concat(list.map((f) => f.a)).map(F).join(' → ')}.`,
       { pic: strecke([F(start)].concat(jumps.map(() => '?')), jumps.map(S), back) });
   }
+  const ZUR_NULL = 'Springe zuerst bis zur Null und dann mit dem Rest weiter.';
+  const HALT_NULL = 'Rechne jeden Sprung einzeln vom letzten Halt aus. Liegt die Null dazwischen, springe erst bis zur Null und dann weiter.';
   const strecke1 = [
     (R) => {
-      const from = R.int(-6, 6), d = signed(R, 2, 6), a = from + d;
-      const lo = Math.min(from, a, 0) - 2, hi = Math.max(from, a, 0) + 2;
-      return inp('ablesen', `Du startest bei ${F(from)} und springst ${F(abs(d))} nach ${d < 0 ? 'links' : 'rechts'}. Wo landest du?`, a, STRECKE_TIP,
-        `Von ${F(from)} aus ${F(abs(d))} Einerschritte nach ${d < 0 ? 'links' : 'rechts'}: ${F(a)}.`, 'Zähle vom roten Punkt aus jeden Schritt von Strich zu Strich.',
-        [[from - d, 'Du bist in die falsche Richtung gesprungen.'], [a - sgn(d), 'Zähle die Schritte zwischen den Strichen, der Startstrich zählt nicht mit.']], { pic: strahl(lo, hi, from, d) });
-    },
-    (R) => { const d = signed(R, 4, 14); return sprungTask('springen', R.int(-6, 14), d, [5, 1], abs(d)); },
-    (R) => {
-      const minus = R.chance(0.5);
-      const b = R.int(1, 4) * 10 + R.int(2, 9);
-      const a = minus ? R.int(b + 11, 99) : R.int(21, 99 - 10);
-      return stops(a, parts(b).map((x) => (minus ? -x : x)), 'halte2');
+      const unit = R.pick([10, 20, 25, 50, 100]), side = R.pick([1, -1]), i = side * R.int(1, 5), j = -side * R.int(1, 5), from = i * unit, d = (j - i) * unit;
+      return inp('ablesen-null', `Du startest bei ${F(from)} und springst ${F(abs(d))} nach ${d < 0 ? 'links' : 'rechts'}. Wo landest du?`, from + d, ZUR_NULL,
+        `Bis zur 0 sind es ${F(abs(from))}, danach noch ${F(abs(d) - abs(from))} weiter nach ${d < 0 ? 'links' : 'rechts'}: ${F(from + d)}.`, 'Springe erst bis zur Null. Wie viel ist dann vom Sprung noch übrig?',
+        [[from - d, 'Du bist in die falsche Richtung gesprungen.']], { pic: strahl(Math.min(i, j) - 1, Math.max(i, j) + 1, i, j - i, unit) });
     },
     (R) => {
-      const minus = R.chance(0.6);
-      const b = R.int(1, 3) * 100 + R.int(1, 8) * 10 + R.int(1, 9);
-      const a = minus ? R.int(b + 20, 990) : R.int(110, 690);
-      return stops(a, parts(b).map((x) => (minus ? -x : x)), 'halte3');
+      const d = signed(R, 11, 38), n = abs(d), below = R.chance(0.3); // below: der ganze Weg liegt unter null
+      const start = below ? (d < 0 ? -R.int(1, 30) : -n - R.int(1, 30)) : (d < 0 ? R.int(2, n - 2) : -R.int(2, n - 2));
+      const n1 = (x) => greedy(x, [10, 5, 1]).length;
+      const max = Math.max(n1(d) + 3, below ? 0 : n1(-start) + n1(start + d) + 1); // der Weg über die Null, den der Tipp nennt, muss mit einem Sprung Reserve reichen
+      return sprungTask('springen-null', start, d, [10, 5, 1], max, below ? null : ZUR_NULL);
+    },
+    (R) => {
+      const minus = R.chance(0.6), b = R.int(3, 9) * 10 + R.int(2, 9), a = R.int(12, b - 5);
+      return stops(minus ? a : -a, parts(b).map((x) => (minus ? -x : x)), 'halte2-null', HALT_NULL);
+    },
+    (R) => {
+      const minus = R.chance(0.6), b = R.int(2, 8) * 100 + R.int(1, 9) * 10 + R.int(1, 9), a = R.int(105, b - 15);
+      return stops(minus ? a : -a, parts(b).map((x) => (minus ? -x : x)), 'halte3-null', HALT_NULL);
     },
     (R) => {
       const minus = R.chance(0.6);
@@ -394,6 +397,41 @@
         { pic: strecke(['?', '', F(end)], [S(j1), S(j2)], [j1 < 0, j2 < 0]) });
     },
     (R) => {
+      const minus = R.chance(0.65), s = minus ? -1 : 1, unit = R.pick([100, 1000]), h = R.int(3, unit === 100 ? 14 : 8) * unit;
+      const e = R.int(1, unit === 100 ? 6 : 25) * (R.chance(0.7) ? 1 : -1), b = h - e; // e > 0: der glatte Sprung geht zu weit
+      const from = -s * (unit === 100 ? R.int(105, h - 60) : R.int(21, h / 10 - 20) * 10), mid = from + s * h, z = from + s * b;
+      return multi('geschickt-null', `Rechne ${F(from)} ${minus ? '−' : '+'} ${F(b)} geschickt: Runde ${F(b)} auf ${PLACE[unit]}, springe so weit und korrigiere dann.`, [
+        { label: 'nach dem glatten Sprung', a: mid, how: `Springe die gerundete Zahl nach ${minus ? 'links' : 'rechts'}, zuerst bis zur Null und dann mit dem Rest weiter.`,
+          cands: [[from - s * h, 'Falsche Richtung. ' + DIR], [z, 'Hier ist erst der Halt nach dem glatten Sprung gefragt, noch ohne Korrektur.']] },
+        { label: 'Ergebnis', a: z, how: `Vergleiche den glatten Sprung mit ${F(b)}: Bist du zu weit oder noch nicht weit genug gesprungen? Genau um dieses Stück korrigierst du.`,
+          cands: [[mid + s * e, 'Du hast in die falsche Richtung korrigiert. Überlege noch einmal: War der glatte Sprung zu lang oder zu kurz?'], [mid, 'Hier fehlt noch die Korrektur.']] },
+      ], 'Der glatte Sprung ist ein kleines Stück zu lang oder zu kurz. Wie groß ist das Stück, und in welche Richtung musst du noch?',
+      `${F(from)} ${minus ? '−' : '+'} ${F(h)} = ${F(mid)}. Der Sprung war ${F(abs(e))} zu ${e > 0 ? 'lang' : 'kurz'}, also noch ${S(-s * e)}: ${F(z)}.`);
+    },
+  ];
+  /* Abgelöst (Stufen 1 bis 4 und 8 ohne den Weg über die Null): nur noch für gespeicherte Fehlaufgaben */
+  const strecke1Frueher = {
+    ablesen: (R) => {
+      const from = R.int(-6, 6), d = signed(R, 2, 6), a = from + d;
+      const lo = Math.min(from, a, 0) - 2, hi = Math.max(from, a, 0) + 2;
+      return inp('ablesen', `Du startest bei ${F(from)} und springst ${F(abs(d))} nach ${d < 0 ? 'links' : 'rechts'}. Wo landest du?`, a, STRECKE_TIP,
+        `Von ${F(from)} aus ${F(abs(d))} Einerschritte nach ${d < 0 ? 'links' : 'rechts'}: ${F(a)}.`, 'Zähle vom roten Punkt aus jeden Schritt von Strich zu Strich.',
+        [[from - d, 'Du bist in die falsche Richtung gesprungen.'], [a - sgn(d), 'Zähle die Schritte zwischen den Strichen, der Startstrich zählt nicht mit.']], { pic: strahl(lo, hi, from, d) });
+    },
+    springen: (R) => { const d = signed(R, 4, 14); return sprungTask('springen', R.int(-6, 14), d, [5, 1], abs(d)); },
+    halte2: (R) => {
+      const minus = R.chance(0.5);
+      const b = R.int(1, 4) * 10 + R.int(2, 9);
+      const a = minus ? R.int(b + 11, 99) : R.int(21, 99 - 10);
+      return stops(a, parts(b).map((x) => (minus ? -x : x)), 'halte2');
+    },
+    halte3: (R) => {
+      const minus = R.chance(0.6);
+      const b = R.int(1, 3) * 100 + R.int(1, 8) * 10 + R.int(1, 9);
+      const a = minus ? R.int(b + 20, 990) : R.int(110, 690);
+      return stops(a, parts(b).map((x) => (minus ? -x : x)), 'halte3');
+    },
+    geschickt: (R) => {
       const minus = R.chance(0.5), h = R.int(1, 6) * 100, e = R.int(1, 4), b = h - e;
       const a = minus ? R.int(b + 111, 995) : R.int(105, 895);
       const mid = minus ? a - h : a + h, z = minus ? a - b : a + b;
@@ -402,7 +440,7 @@
         { label: 'Ergebnis', a: z, how: `Du bist ${F(e)} zu weit gesprungen: In welche Richtung geht es zurück?`, cands: [[minus ? mid - e : mid + e, `Du bist ${F(e)} zu weit gesprungen. Zurück geht es in die Gegenrichtung.`]] },
       ], 'Der erste Sprung ist ein Stück zu lang. Wie viel bist du zu weit gegangen?', `${F(a)} ${minus ? '−' : '+'} ${F(h)} = ${F(mid)}, dann ${F(e)} zurück: ${F(z)}.`);
     },
-  ];
+  };
 
   /* ======================= 2: schriftlich ======================= */
   const spalten2 = [
@@ -601,17 +639,19 @@
     return Object.assign(t, extra || {});
   }
   const PLUSSED = 'Du hast in dieselbe Richtung weitergerechnet statt umgekehrt.';
+  /** zwei verschiedene Fünferzahlen, zusammen höchstens 1.000 */
+  const zwei = (R) => { const a = R.int(13, 110) * 5, b = R.int(13, 200 - a / 5) * 5; return a === b ? [a, b + (a + b < 1000 ? 5 : -5)] : [a, b]; };
   const gleichung5 = [
     (R) => {
-      const a = R.int(3, 14), b = R.int(3, 14), first = R.chance(0.5);
-      return eqTask('platz-plus', first ? `□ + ${b}` : `${b} + □`, a + b, a, `Umkehraufgabe: ${a + b} − ${b} = ${a}.`, null, [[a + 2 * b, PLUSSED]],
-        { pic: streifen(String(a + b), first ? '?' : String(b), first ? String(b) : '?', (first ? a : b) / (a + b)) });
+      const [a, b] = zwei(R), first = R.chance(0.5);
+      return eqTask('platz-plus-gross', first ? `□ + ${b}` : `${b} + □`, a + b, a, `Umkehraufgabe: ${F(a + b)} − ${b} = ${a}.`, null, [[a + 2 * b, PLUSSED]],
+        { pic: streifen(F(a + b), first ? '?' : String(b), first ? String(b) : '?', (first ? a : b) / (a + b)) });
     },
     (R) => {
-      const a = R.int(3, 14), b = R.int(3, 14);
-      if (R.chance(0.5)) return eqTask('platz-minus', `□ − ${b}`, a, a + b, `Umkehraufgabe: ${a} + ${b} = ${a + b}.`, null, [[abs(a - b), PLUSSED]], { pic: streifen('?', String(b), String(a), b / (a + b)) });
-      return eqTask('platz-weg', `${a + b} − □`, a, b, `Was fehlt von ${a} bis ${a + b}? ${a + b} − ${a} = ${b}.`, 'Die gesuchte Zahl wird abgezogen: Wie weit ist es vom Ergebnis bis zur ersten Zahl?',
-        [[2 * a + b, 'Du hast addiert.']], { pic: streifen(String(a + b), '?', String(a), b / (a + b)) });
+      const [a, b] = zwei(R);
+      if (R.chance(0.5)) return eqTask('platz-minus-gross', `□ − ${b}`, a, a + b, `Umkehraufgabe: ${a} + ${b} = ${F(a + b)}.`, null, [[abs(a - b), PLUSSED]], { pic: streifen('?', String(b), String(a), b / (a + b)) });
+      return eqTask('platz-weg-gross', `${F(a + b)} − □`, a, b, `Was fehlt von ${a} bis ${F(a + b)}? ${F(a + b)} − ${a} = ${b}.`, 'Die gesuchte Zahl wird abgezogen: Wie weit ist es vom Ergebnis bis zur ersten Zahl?',
+        [[2 * a + b, 'Du hast addiert.']], { pic: streifen(F(a + b), '?', String(a), b / (a + b)) });
     },
     (R) => {
       const x = R.int(12, 400), b0 = R.int(12, 400), b = b0 === x ? x + 1 : b0, form = R.int(0, 2); // b ≠ x, sonst zwei gleiche Möglichkeiten
@@ -624,8 +664,12 @@
         'Überlege: Was steht für das Ganze, was für die Teile?', `x = ${right}. Probe durch Einsetzen.`, { shuffle: true });
     },
     (R) => {
+      if (R.chance(0.4)) { // erst mit natürlichen Zahlen, dann unter null
+        const [x, b] = zwei(R), first = R.chance(0.5);
+        return eqTask('x-plus', first ? `x + ${b}` : `${b} + x`, x + b, x, `x = ${F(x + b)} − ${b} = ${F(x)}.`, null, [[x + 2 * b, PLUSSED]]);
+      }
       const b = signed(R, 2, 40), x = -R.int(1, 30), c = x + b, first = R.chance(0.5);
-      return eqTask('neg-plus', first ? `x + ${N(b)}` : `${F(b)} + x`, c, x, `x = ${F(c)} − ${N(b)} = ${F(x)}.`, null,
+      return eqTask('neg-plus-x', first ? `x + ${N(b)}` : `${F(b)} + x`, c, x, `x = ${F(c)} − ${N(b)} = ${F(x)}.`, null,
         [[c + b, PLUSSED], [b - c, 'Die Reihenfolge in der Umkehraufgabe stimmt nicht: Vom Ergebnis wird die bekannte Zahl abgezogen.']]);
     },
     (R) => {
@@ -664,6 +708,26 @@
         'Beginne beim Ergebnis und kehre jeden Schritt um: Addieren wird zu Subtrahieren.', [[c - m + p, 'Du hast die Schritte noch einmal gemacht statt umgekehrt.']]);
     },
   ];
+  /* Abgelöst (Stufen 1 und 2 mit Zahlen bis 28, Stufe 4 nur unter null): nur noch für gespeicherte Fehlaufgaben */
+  const gleichung5Frueher = {
+    'platz-plus': (R) => {
+      const a = R.int(3, 14), b = R.int(3, 14), first = R.chance(0.5);
+      return eqTask('platz-plus', first ? `□ + ${b}` : `${b} + □`, a + b, a, `Umkehraufgabe: ${a + b} − ${b} = ${a}.`, null, [[a + 2 * b, PLUSSED]],
+        { pic: streifen(String(a + b), first ? '?' : String(b), first ? String(b) : '?', (first ? a : b) / (a + b)) });
+    },
+    'platz-minus': (R) => {
+      const a = R.int(3, 14), b = R.int(3, 14);
+      if (R.chance(0.5)) return eqTask('platz-minus', `□ − ${b}`, a, a + b, `Umkehraufgabe: ${a} + ${b} = ${a + b}.`, null, [[abs(a - b), PLUSSED]], { pic: streifen('?', String(b), String(a), b / (a + b)) });
+      return eqTask('platz-weg', `${a + b} − □`, a, b, `Was fehlt von ${a} bis ${a + b}? ${a + b} − ${a} = ${b}.`, 'Die gesuchte Zahl wird abgezogen: Wie weit ist es vom Ergebnis bis zur ersten Zahl?',
+        [[2 * a + b, 'Du hast addiert.']], { pic: streifen(String(a + b), '?', String(a), b / (a + b)) });
+    },
+    'neg-plus': (R) => {
+      const b = signed(R, 2, 40), x = -R.int(1, 30), c = x + b, first = R.chance(0.5);
+      return eqTask('neg-plus', first ? `x + ${N(b)}` : `${F(b)} + x`, c, x, `x = ${F(c)} − ${N(b)} = ${F(x)}.`, null,
+        [[c + b, PLUSSED], [b - c, 'Die Reihenfolge in der Umkehraufgabe stimmt nicht: Vom Ergebnis wird die bekannte Zahl abgezogen.']]);
+    },
+  };
+  gleichung5Frueher['platz-weg'] = gleichung5Frueher['platz-minus'];
 
   /* ======================= 6: geschickt rechnen ======================= */
   /** Paare mit glatten Summen; signs: Vorzeichen je Paar */
@@ -943,6 +1007,11 @@
   const optText = (t) => t.options.map((o) => o.v);
   const byValue = (t, v) => optText(t).filter((o) => evalTerm(o) === v)[0];
   const SOLVERS = {
+    'ablesen-null': (t) => SOLVERS.ablesen(t), 'halte2-null': (t) => stopsOf(t.q), 'halte3-null': (t) => stopsOf(t.q),
+    'geschickt-null': (t) => {
+      const m = /^Rechne (\S+) ([+−]) (\S+) geschickt: .* auf (\S+), springe/.exec(t.q), from = numsOf(m[1])[0], s = m[2] === '+' ? 1 : -1, b = numsOf(m[3])[0];
+      return [from + s * roundTo(b, Number(Object.keys(PLACE).find((p) => PLACE[p] === m[4]))), from + s * b];
+    },
     ablesen: (t) => { const [from, d] = numsOf(t.q); return from + (/nach links/.test(t.q) ? -d : d); },
     halte2: (t) => stopsOf(t.q), halte3: (t) => stopsOf(t.q),
     weit: (t) => { const [x, y] = numsOf(t.q); return y - x; },
@@ -1058,15 +1127,15 @@
   }, extra || {});
   const skills = [
     skill('strecke', 'Rechenstrecke', '↔️', strecke1,
-      ['einen Sprung am Zahlenstrahl ablesen (auch unter null)', 'selbst in Fünfern und Einern springen', 'zweistellig in zwei Sprüngen rechnen', 'dreistellig in drei Sprüngen rechnen',
-        'Tausender, Hunderter und Zehner geschickt springen', 'Abstand zweier Zahlen bestimmen (auch über die Null)', 'Sprünge rückwärts gehen und den Start finden', 'glatt springen und dann zurück (298 als 300 − 2)'],
+      ['einen Sprung über die Null am Zahlenstrahl ablesen', 'selbst springen: Start oder Ziel unter null', 'zweistellig in zwei Sprüngen über die Null', 'dreistellig in drei Sprüngen über die Null',
+        'Tausender, Hunderter und Zehner geschickt springen', 'Abstand zweier Zahlen bestimmen (auch über die Null)', 'Sprünge rückwärts gehen und den Start finden', 'mit einem glatten Sprung über die Null und dann korrigieren'],
       card('Die Rechenstrecke', ['Auf der Rechenstrecke springst du von der Startzahl aus. Bei Plus geht es nach rechts, bei Minus nach links.', 'Große Zahlen zerlegst du in bequeme Sprünge: erst die Hunderter, dann die Zehner, dann die Einer.'],
-        ['532 − 148: 532 → 432 → 392 → 384'])),
+        ['532 − 148: 532 → 432 → 392 → 384']), { start: 6, frueher: strecke1Frueher }),
     skill('spalten', 'Schriftlich rechnen', '📝', spalten2,
       ['dreistellig addieren, ein Übertrag', 'dreistellig subtrahieren, einmal entbündeln', 'vier- und fünfstellig addieren', 'subtrahieren mit Nullen oben', 'drei Zahlen bis in die Millionen addieren',
         'Millionen subtrahieren', 'zwei Zahlen auf einmal abziehen', 'mehrere große Zahlen bis zu den Milliarden'],
       card('Schriftlich rechnen', ['Schreibe die Zahlen stellenrichtig untereinander und beginne rechts bei den Einern.', 'Beim Subtrahieren ziehst du unten von oben ab (Abziehverfahren). Reicht die obere Ziffer nicht, entbündelst du eine Einheit der nächsten Stelle.',
-        'Die Merk-Zeile ist deine Notiz für Überträge und Entbündeltes. Sie wird nicht bewertet.'], ['63 − 27: 13 − 7 = 6, dann 5 − 2 = 3, also 36'])),
+        'Die Merk-Zeile ist deine Notiz für Überträge und Entbündeltes. Sie wird nicht bewertet.'], ['63 − 27: 13 − 7 = 6, dann 5 − 2 = 3, also 36']), { start: 3 }),
     skill('vorzeichen', 'Vorzeichen', '🌡️', vorzeichen3,
       ['Temperaturen steigen und fallen', 'unter null rechnen (mit Bild)', 'ganze Zahlen addieren', 'doppelte Vorzeichen zusammenfassen', 'mit doppelten Vorzeichen rechnen', 'längere Ketten mit Vorzeichen', 'große ganze Zahlen', 'Terme und Werte zuordnen'],
       card('Vorzeichen und Rechenzeichen', ['Gleiche Vorzeichen: Beträge addieren und das Vorzeichen behalten.', 'Verschiedene Vorzeichen: Beträge voneinander abziehen; das Vorzeichen der Zahl mit dem größeren Betrag gilt.',
@@ -1076,18 +1145,18 @@
       card('Terme und Klammern', ['Klammern werden zuerst ausgerechnet, bei mehreren zuerst die innerste. Sonst rechnest du von links nach rechts.', 'Summand + Summand ergibt den Wert der Summe. Minuend − Subtrahend ergibt den Wert der Differenz.'],
         ['20 − (5 + 8) = 20 − 13 = 7', '20 − 5 + 8 = 15 + 8 = 23'])),
     skill('gleichung', 'Gleichungen', '⚖️', gleichung5,
-      ['Platzhalter in Plus-Aufgaben', 'Platzhalter in Minus-Aufgaben', 'passende Umkehraufgabe wählen', 'x in Plus-Aufgaben mit negativen Zahlen', 'x minus Zahl', 'Zahl minus x', 'x mit doppelten Vorzeichen', 'zwei Schritte rückwärts und Zahlenrätsel'],
+      ['Platzhalter in Plus-Aufgaben bis 1.000', 'Platzhalter in Minus-Aufgaben bis 1.000', 'passende Umkehraufgabe wählen', 'x in Plus-Aufgaben, auch mit negativen Zahlen', 'x minus Zahl', 'Zahl minus x', 'x mit doppelten Vorzeichen', 'zwei Schritte rückwärts und Zahlenrätsel'],
       card('Gleichungen durch Umkehren', ['Eine Gleichung fragt nach einer Zahl. Du findest sie durch Probieren oder mit der Umkehraufgabe: Plus und Minus machen sich gegenseitig rückgängig.',
-        'Setze deine Zahl zum Schluss immer ein und prüfe, ob beide Seiten gleich sind.'], ['x + 7 = 3, also x = 3 − 7 = −4', 'Probe: −4 + 7 = 3'])),
+        'Setze deine Zahl zum Schluss immer ein und prüfe, ob beide Seiten gleich sind.'], ['x + 7 = 3, also x = 3 − 7 = −4', 'Probe: −4 + 7 = 3']), { start: 3, frueher: gleichung5Frueher }),
     skill('vorteil', 'Geschickt rechnen', '💡', vorteil6,
       ['Partner für 100 finden', 'vier Summanden paarweise zusammenfassen', 'fast glatte Zahlen geschickt rechnen', 'sechs Summanden paarweise zusammenfassen', 'Vertauschungs- und Verbindungsgesetz erkennen',
         'zusammenfassen mit Minuszeichen', 'zweimal abziehen auf einmal', 'große Zahlen mit Vorzeichen bündeln'],
       card('Geschickt rechnen', ['Beim Addieren darfst du die Reihenfolge tauschen (Kommutativgesetz) und Klammern verschieben (Assoziativgesetz).', 'Eine Differenz kannst du als Summe lesen: 9 − 4 ist 9 + (−4). Dann darfst du auch die Minus-Zahlen mit ihrem Zeichen umstellen.'],
-        ['37 + 58 + 63 = (37 + 63) + 58 = 158'])),
+        ['37 + 58 + 63 = (37 + 63) + 58 = 158']), { start: 3 }),
     skill('ueberschlag', 'Überschlag', '🎯', ueber7,
       ['auf Zehner runden', 'auf Hunderter runden und addieren', 'auf Tausender runden und subtrahieren', 'das mögliche Ergebnis erkennen', 'Millionen überschlagen', 'vier Zahlen überschlagen', 'überschlagen mit negativen Zahlen', 'zu groß oder zu klein geschätzt?'],
       card('Überschlag', ['Beim Überschlag rundest du zuerst jede Zahl und rechnest dann im Kopf. So merkst du, ob ein Ergebnis stimmen kann.', 'Ist die Ziffer rechts von der Rundungsstelle 5 oder größer, rundest du auf, sonst ab.'],
-        ['487 + 312 ≈ 500 + 300 = 800'])),
+        ['487 + 312 ≈ 500 + 300 = 800']), { start: 3 }),
     skill('fehler', 'Fehler finden', '🔍', fehler8,
       ['falsche Ziffer in einer Addition', 'vergessener Übertrag', 'Fehler beim Subtrahieren', 'Fehlerzeile mit doppeltem Vorzeichen', 'Fehlerzeile mit Klammer', 'Fehlerzeile in einer Gleichung', 'falsche Rechnung verbessern', 'den Fehler benennen'],
       card('Fehler finden', ['Rechne selbst nach und vergleiche Schritt für Schritt.', 'Bei Rechnungen in Zeilen muss jede Zeile denselben Wert haben wie die Zeile davor. Die erste Zeile, bei der sich der Wert ändert, enthält den Fehler.'],

@@ -45,6 +45,11 @@ module.exports = async function klasse4(env) {
             // Wiederaufbau aus Art + Parametern (Wiederholung von gestern) gibt dieselbe Aufgabe
             const again = D.build(s.id, t.k, t.p);
             if (again.q !== t.q || JSON.stringify(again.a) !== JSON.stringify(t.a)) o.bad.push(s.id + lv + ' build');
+            // Einmaleins ab Stufe 3 ohne die Faktoren 1, 2 und 10 (Stoff der 2. Klasse)
+            if ((s.id === 'mal' || s.id === 'geteilt') && (lv === 3 || lv === 4)) {
+              const f = s.id === 'mal' ? (t.k === 'gap' ? [t.p.a, t.p.c / t.p.a] : [t.p.a, t.p.b]) : [t.p.b, t.p.a / t.p.b / (lv === 4 ? 10 : 1)];
+              if (f.some((x) => x < 3 || x > 9)) o.bad.push(s.id + lv + ' Faktor nicht zwischen 3 und 9 ' + t.q);
+            }
             sum += D.metric(t);
           }
           if (K.lint.repeats(seq).length) o.rep.push(s.id + lv);
@@ -247,7 +252,7 @@ module.exports = async function klasse4(env) {
     // Freischaltung: Klasse 4 → alle K4-Spiele frei ohne Reise (&unlock=real), Klasse-4-Spiel in Klasse 1 unsichtbar
     const page = await open(env, { picked: true, query: '&unlock=real', local: { profile: k4kid() } });
     const U = await page.evaluate(() => ({ open: LT.unlock.isGameOpen('kopfrechen-dojo'), island: LT.unlock.isIslandOpen('mathe4'), kita: LT.unlock.isIslandOpen('zahlen'), queue: LT.unlock.queue().length, shown: LT.gameShown('kopfrechen-dojo'), shownK1: LT.gameShown('kopfrechen-dojo', 'klasse1'), brush: LT.shownGamesOfArea('werkstatt').map((g) => g.id) }));
-    add('Freischaltung (Regel U8): Klasse 4 → Mathe-Arena und ihre Spiele frei ohne Reise, keine Freischalt-Feier; Kita-Inseln aus; in Klasse 1 ist das Dojo unsichtbar; Malwerkstatt nur mit Ausmalen und den beiden Mal-Atelier-Spielen', U.open && U.island && !U.kita && U.queue === 0 && U.shown && !U.shownK1 && U.brush.join() === 'ausmalen,rechne-male,spiegel-atelier', JSON.stringify(U));
+    add('Freischaltung (Regel U8): Klasse 4 → Mathe-Arena und ihre Spiele frei ohne Reise, keine Freischalt-Feier; Kita-Inseln aus; in Klasse 1 ist das Dojo unsichtbar; Malwerkstatt nur mit den beiden Mal-Atelier-Spielen', U.open && U.island && !U.kita && U.queue === 0 && U.shown && !U.shownK1 && U.brush.join() === 'rechne-male,spiegel-atelier', JSON.stringify(U));
     await page.context().close();
   }
 

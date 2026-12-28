@@ -167,6 +167,25 @@ function run(o = {}) {
       }
     }
   }
+  // abgelöste Arten (Schätzen 5 bis 8 vor dem Rechenweg) bauen gespeicherte Fehlaufgaben weiter auf und bleiben lösbar
+  const est = def.skills.find((s) => s.id === 'm5-groessen-schaetzen');
+  ['zuordnen', 'einheit', 'rechnen', 'pruefen'].forEach((k, j) => {
+    for (let i = 1; i <= 60; i++) {
+      const at = `früher/${k} Startwert ${i * 7907}`;
+      try {
+        const t = G.build(def, est.id, 5 + j, i * 7907, { k }), again = G.build(def, est.id, 5 + j, i * 7907, Object.assign({ k }, t.p));
+        if (t.k !== k) bad.push(`${at}: baut ${t.k}`);
+        if (G.lintTask(t).length) fail(t, at, G.lintTask(t).join(', '));
+        if (JSON.stringify(t) !== JSON.stringify(again)) fail(t, at, 'nicht wiederholbar');
+        if (!G.check(t, L.solve(t)).ok) fail(t, at, 'Löser widerspricht');
+      } catch (e) { bad.push(at + ': ' + e.message); }
+    }
+  });
+  // Schätzen ab Stufe 5 verlangt eine Rechnung: keine Frage nach der Größe eines einzelnen Dings mehr
+  [5, 6, 7, 8].forEach((lv) => {
+    const old = (kinds[est.id + '/' + lv] ? Array.from(kinds[est.id + '/' + lv]) : []).filter((x) => /:(schaetzen|zuordnen|einheit|rechnen|pruefen)$/.test(x));
+    if (old.length) bad.push(`Schätzen Stufe ${lv} zieht wieder ${old.join(', ')}`);
+  });
   return { bad, count: r.count, checked, rows: r.rows, traps, kinds: Object.fromEntries(Object.entries(kinds).map(([k, v]) => [k, Array.from(v)])) };
 }
 

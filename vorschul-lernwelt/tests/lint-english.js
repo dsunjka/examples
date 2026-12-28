@@ -4,7 +4,8 @@
       (alle Anordnungen durchprobiert), falsche Schreibformen (unbekannt im Wörterbuch).
    2. Wörterbuch: ist Hunspell mit en_GB und en_US verfügbar (Umgebungsvariable EN_DICT = Ordner mit en_GB.aff/.dic und en_US.aff/.dic, oder ein installiertes
       Hunspell), werden alle englischen Texte geprüft: in en_GB bekannt, amerikanische Schreibungen nur als Fehler. Sonst Hinweis und Überspringen.
-   3. Aufgaben: je Fertigkeit und Stufe n Aufgaben (beide Modi: hören/lesen), Lint, Wiederaufbau, UNABHÄNGIGE Prüfung (tests/lib/en-regeln.js) und Schwierigkeit
+   3. Stufen: Jede in den Tabellen des Erzeugers angekündigte Art kommt auf ihrer Stufe wirklich vor; Untergrenzen (Zahlen ab 11, kaum Anfängerwörter ab Stufe 7, lange Sätze, lange Texte …).
+   4. Aufgaben: je Fertigkeit und Stufe n Aufgaben (beide Modi: hören/lesen), Lint, Wiederaufbau, UNABHÄNGIGE Prüfung (tests/lib/en-regeln.js) und Schwierigkeit
       steigt (Spearman ≥ 0,75, Rückgang ≤ 1, Spanne ≥ 2,5 – eigene Skala).
    Rückgabe 0 bei Erfolg, 1 bei Fehlern. */
 const fs = require('fs');
@@ -33,7 +34,7 @@ function load() {
 /* ---------------- Datenprüfung ---------------- */
 const POS = ['n', 'nu', 'np', 'v', 'adj', 'adv', 'prep', 'num', 'x', 'prop'];
 const AMERICAN = ['color', 'colors', 'favorite', 'soccer', 'gray', 'mom', 'candy', 'cookie', 'cookies', 'movie', 'movies', 'vacation', 'apartment', 'fall', 'liter', 'math', 'sidewalk', 'trash', 'truck', 'elevator', 'pants', 'sneakers', 'diaper', 'french fries', 'eraser', 'recess', 'zip code', 'gas'];
-const FUNCTION_WORDS = `children teeth feet men women mice people time well get up munich berlin london paris first second third fourth fifth sixth seventh eighth ninth tenth doing animals baker nurse a an the i you he she it we they me him her us them my your his its our their this that these those am is are was be do does did not no yes can cannot have has got and or but so too very of in on at to from with by for under behind next between near up down out after before when where what who how why which many much some any one all every each there here please thank thanks oh o’clock clock past quarter half then today now just also don’t doesn’t isn’t aren’t haven’t hasn’t can’t i’m let s about than more most only again always never often sometimes would like want lot lots other another into over off back away`.split(/\s+/);
+const FUNCTION_WORDS = `children teeth feet men women mice people time well get up munich berlin london paris first second third fourth fifth sixth seventh eighth ninth tenth doing animals baker nurse a an the i you he she it we they me him her us them my your his its our their this that these those am is are was be do does did not no yes can cannot have has got and or but so too very of in on at to from with by for under behind next between near up down out after before when where what who how why which many much some any one all every each there here please thank thanks oh o’clock clock past quarter half then today now just also don’t doesn’t isn’t aren’t haven’t hasn’t can’t i’m let s about than more most only again always never often sometimes would like want lot lots other another into over off back away bigger smaller soon done flies`.split(/\s+/);
 const PLACE_NAMES = ['Munich', 'Berlin', 'London', 'Paris', 'Max', 'Lucy', 'Kate', 'Emma', 'Leo', 'Mrs', 'Mr', 'Brown', 'Green', 'Anna', 'Tom', 'Ben', 'Mia', 'Lily', 'Jack', 'Paul'];
 
 function dataLint(K) {
@@ -127,6 +128,10 @@ function dataLint(K) {
       if (!R.fits(qt, R.aType(a))) bad.push(`QA „${it.q}“ – „${a}“: Prüfer sieht die Antwort nicht als passend (${qt} / ${R.aType(a)})`);
     });
     closed(it.q, 'QA');
+    // ähnlich klingende Ablenker (ab Stufe 5): jeder vom Prüfer eingeordnet, keiner passt auf die Frage
+    if (it.x && (it.x.length < 3 || new Set(it.x.concat(it.a)).size !== it.x.length + it.a.length)) bad.push(`QA „${it.q}“: zu wenige oder doppelte Ablenker`);
+    if (it.lv >= 3 && !it.x && !it.neg) bad.push(`QA „${it.q}“: Ablenker (x) fehlen`);
+    (it.x || []).forEach((a) => { closed(a, 'QA x'); const at = R.aType(a); if (!at) bad.push(`QA „${it.q}“: Prüfer kennt den Ablenker „${a}“ nicht`); else if (R.fits(qt, at)) bad.push(`QA „${it.q}“: Ablenker „${a}“ passt auch`); });
   });
   const allAnswers = [];
   ED.QA.forEach((it) => it.a.concat(it.neg || []).forEach((a) => allAnswers.push([it.q, a])));
@@ -149,6 +154,8 @@ function dataLint(K) {
     const a = R.actOf(s.u);
     if (!a) bad.push(`SIT „${s.u}“: Prüfer kennt die Äußerung nicht`);
     else if (a !== s.act) bad.push(`SIT „${s.u}“: Handlung ${s.act} ≠ ${a}`);
+    if (s.lv >= 2 && (!s.x || s.x.length < 3 || new Set(s.x.concat(s.u)).size !== s.x.length + 1)) bad.push(`SIT „${s.u}“: drei verschiedene Ablenker (x) fehlen`);
+    (s.x || []).forEach((u) => { closed(u, 'SIT x'); const b = R.actOf(u); if (!b) bad.push(`SIT „${s.u}“: Prüfer kennt den Ablenker „${u}“ nicht`); else if (R.sameAct(a, b)) bad.push(`SIT „${s.u}“: Ablenker „${u}“ passt auch`); });
     if (acts.has(s.act)) bad.push('SIT: Handlung doppelt ' + s.act); acts.add(s.act);
     // Handlungen, die sich überschneiden, müssen in ED.ACT_CLUSTER stehen (sonst gäbe es zwei passende Äußerungen)
     if (R.sameAct(s.act, 'greet') && !ED.ACT_CLUSTER.some((c) => c.includes(s.act))) bad.push('SIT: überschneidende Handlung nicht in ED.ACT_CLUSTER: ' + s.act);
@@ -159,23 +166,45 @@ function dataLint(K) {
     if (ids.has(t.id)) bad.push('TEXT id doppelt ' + t.id); ids.add(t.id);
     closed(t.text, 'TEXT ' + t.id);
     if (!t.qs.length) bad.push('TEXT ohne Fragen ' + t.id);
+    const words = t.text.split(/\s+/).length;
+    if (t.lv >= 5 && (words < 50 || words > 80)) bad.push(`TEXT ${t.id}: ${words} Wörter (Stufe 5 bis 8: 50 bis 80)`);
+    if (t.lv >= 5 && t.qs.filter((q) => q.ev2).length < 2) bad.push(`TEXT ${t.id}: weniger als zwei Fragen über zwei Textstellen`);
     t.qs.forEach((q, i) => {
       if (!t.text.includes(q.ev)) bad.push(`TEXT ${t.id} Frage ${i + 1}: Zitat „${q.ev}“ steht nicht im Text`);
+      if (q.ev2 !== undefined && (!t.text.includes(q.ev2) || q.ev.includes(q.ev2) || q.ev2.includes(q.ev))) bad.push(`TEXT ${t.id} Frage ${i + 1}: zweites Zitat „${q.ev2}“ fehlt im Text oder ist dieselbe Stelle`);
+      if (t.lv >= 5 && q.tf === undefined && q.x.length !== 3) bad.push(`TEXT ${t.id} Frage ${i + 1}: drei falsche Antworten nötig`);
       closed(q.q || q.tf, `TEXT ${t.id} Frage`);
       if (q.tf === undefined) {
         const all = [q.a].concat(q.x);
         if (new Set(all).size !== all.length || q.x.length < 2) bad.push(`TEXT ${t.id} Frage ${i + 1}: Antworten doppelt oder zu wenige`);
         all.forEach((a) => closed(a, `TEXT ${t.id} Antwort`));
-        // der Beleg darf nicht zugleich eine falsche Antwort stützen: falsche Antworten kommen nicht wörtlich im Beleg vor
-        q.x.forEach((x) => { const core = x.replace(/[.]$/, '').toLowerCase(); if (core.length > 3 && q.ev.toLowerCase().includes(core)) bad.push(`TEXT ${t.id} Frage ${i + 1}: falsche Antwort „${x}“ steht im Beleg`); });
+        // der Beleg darf nicht zugleich eine falsche Antwort stützen: falsche Antworten kommen nicht wörtlich im Beleg vor.
+        // Bei zwei Textstellen darf eine Stelle allein auf die falsche Fährte führen (nur wer beide liest, findet die Lösung), aber nicht beide.
+        q.x.forEach((x) => { const core = x.replace(/[.]$/, '').toLowerCase(); if (core.length > 3 && q.ev.toLowerCase().includes(core) && (!q.ev2 || q.ev2.toLowerCase().includes(core))) bad.push(`TEXT ${t.id} Frage ${i + 1}: falsche Antwort „${x}“ steht im Beleg`); });
       } else if (![0, 1].includes(q.ok)) bad.push(`TEXT ${t.id}: ok fehlt`);
     });
   });
+  if (ED.TEXTS.filter((t) => t.lv >= 5).length < 6) bad.push('TEXTS: weniger als sechs lange Texte (Stufe 5 bis 8)');
+  { const long = (n) => ED.ORD.filter((o) => o[0].split(' ').length >= n).length; if (long(7) < 20 || long(8) < 15) bad.push(`ORD: zu wenige lange Sätze (ab 7 Wörtern ${long(7)}, ab 8 Wörtern ${long(8)})`); }
+  // Rätsel über Tiere, Berufe, Orte, Dinge
+  const rids = new Set();
+  ED.RAET.forEach((r) => {
+    const w = 'RAET ' + r.id;
+    if (rids.has(r.id)) bad.push(w + ' doppelt'); rids.add(r.id);
+    if (![1, 2].includes(r.lv) || !['Tier', 'Beruf', 'Ort', 'Ding'].includes(r.art) || r.t.length < 3 || r.t.length > 4 || r.x.length !== 3) bad.push(w + ': Aufbau');
+    r.t.forEach((l) => { closed(l, w); if (new RegExp('\\b' + r.a + '\\b', 'i').test(l)) bad.push(`${w}: Hinweis nennt die Lösung`); });
+    if (/woof|miaow|moo\b|neigh|quack|oink|tweet/i.test(r.t.join(' '))) bad.push(`${w}: Tierlaut als Hinweis`);
+    [r.a].concat(r.x.map((x) => x[0])).forEach((x) => { if (!seenEn.has(x.toLowerCase())) bad.push(`${w}: ${x} nicht im Wortschatz`); });
+    if (new Set([r.a].concat(r.x.map((x) => x[0]))).size !== 4 || r.x.some((x) => !r.t[x[1]])) bad.push(w + ': Ablenker doppelt oder ohne Hinweis');
+    if (new Set(r.x.map((x) => x[1])).size < 2) bad.push(w + ': ein einziger Hinweis schließt schon alle Ablenker aus');
+  });
+  [['Tier', 8], ['Beruf', 8], ['Ort', 6], ['Ding', 8]].forEach(([a, n]) => { if (ED.RAET.filter((r) => r.art === a).length < n) bad.push(`RAET: zu wenige Rätsel „${a}“`); });
+  [1, 2].forEach((lv) => { if (ED.RAET.filter((r) => r.lv === lv).length < 12) bad.push('RAET: zu wenige Rätsel der Stufe ' + lv); });
   // Rätsel: Tabelle vollständig für die benutzten Eigenschaften, Wörter im Wortschatz
   Object.entries(ED.RID).forEach(([k, o]) => {
     if (!seenEn.has(k)) bad.push('RID: ' + k + ' nicht im Wortschatz');
-    ['legs', 'fly', 'farm'].forEach((f) => { if (o[f] === undefined) bad.push(`RID ${k}: ${f} fehlt`); });
-    if (o.wings === undefined && !('wings' in o)) { /* wird unten ergänzt */ }
+    ['legs', 'fly', 'farm', 'water', 'grass', 'big'].forEach((f) => { if (o[f] === undefined) bad.push(`RID ${k}: ${f} fehlt`); });
+    if (o.sound !== undefined) bad.push(`RID ${k}: Tierlaute sind kein Hinweis mehr`);
   });
   // Britisch und idiomatisch (Prüfbericht): Amerikanismen in ganzen Sätzen, uneinheitliches „have got“, unnatürliche Fragen
   const SENT_BAD = [[/\btake a (shower|bath)\b/i, 'take a shower/bath ist amerikanisch (britisch: have a shower)'], [/\b(do|does) (you|he|she|they|we) have a\b/i, 'Do you have a …? uneinheitlich zu have got (britisch: Have you got a …?)'],
@@ -184,8 +213,9 @@ function dataLint(K) {
   const allTexts = [];
   ED.V.forEach((w) => allTexts.push(['Wort ' + w.en, w.ex]));
   ED.SENT.concat(ED.ORD).forEach((x) => allTexts.push(['Satz', x[0]]));
-  ED.QA.forEach((x) => { allTexts.push(['QA', x.q]); x.a.concat(x.neg || []).forEach((a) => allTexts.push(['QA', a])); });
-  ED.SIT.forEach((x) => allTexts.push(['SIT', x.u]));
+  ED.QA.forEach((x) => { allTexts.push(['QA', x.q]); x.a.concat(x.neg || [], x.x || []).forEach((a) => allTexts.push(['QA', a])); });
+  ED.SIT.forEach((x) => [x.u].concat(x.x || []).forEach((u) => allTexts.push(['SIT', u])));
+  ED.RAET.forEach((r) => r.t.forEach((l) => allTexts.push(['RAET ' + r.id, l])));
   ED.TEXTS.forEach((t) => { allTexts.push(['TEXT ' + t.id, t.text]); t.qs.forEach((x) => allTexts.push(['TEXT ' + t.id, x.q || x.tf])); });
   allTexts.forEach(([where, txt]) => SENT_BAD.forEach(([re, why]) => { if (txt && re.test(txt)) bad.push(`${where}: „${txt}“: ${why}`); }));
   // Gleichbedeutende deutsche Wörter (gehen = zu Fuß gehen): die englischen Wörter dürfen nie zusammen angeboten werden (ED.SYN)
@@ -217,8 +247,9 @@ function dictLint(K) {
   ED.V.forEach((w) => { texts.push(['Wort ' + w.en, w.en]); texts.push(['Beispiel ' + w.en, w.ex]); });
   ED.SENT.forEach((s) => texts.push(['SENT', s[0]]));
   ED.ORD.forEach((s) => texts.push(['ORD', s[0]]));
-  ED.QA.forEach((q) => { texts.push(['QA', q.q]); q.a.concat(q.neg || []).forEach((a) => texts.push(['QA', a])); });
-  ED.SIT.forEach((s) => texts.push(['SIT', s.u]));
+  ED.QA.forEach((q) => { texts.push(['QA', q.q]); q.a.concat(q.neg || [], q.x || []).forEach((a) => texts.push(['QA', a])); });
+  ED.SIT.forEach((s) => [s.u].concat(s.x || []).forEach((u) => texts.push(['SIT', u])));
+  ED.RAET.forEach((r) => texts.push(['RAET ' + r.id, r.t.join(' ')]));
   ED.TEXTS.forEach((t) => { texts.push(['TEXT ' + t.id, t.text]); t.qs.forEach((q) => { texts.push(['TEXT', q.q || q.tf]); (q.x || []).concat(q.a || []).forEach((a) => texts.push(['TEXT', a])); }); });
   const L = ED.LEX;
   Object.values(L).forEach((v) => (Array.isArray(v) ? v : []).forEach((x) => { if (typeof x === 'string') texts.push(['LEX', x]); else if (Array.isArray(x)) x.forEach((y) => { if (typeof y === 'string') texts.push(['LEX', y]); }); }));
@@ -245,17 +276,64 @@ function dictLint(K) {
   return { bad, note };
 }
 
+/* ---------------- Stufenprüfung: Kommt jede angekündigte Art vor? Sind die Untergrenzen eingehalten? ---------------- */
+function levelLint(K, n = 600) {
+  const E = K.en, ED = K.ed, bad = [], info = {};
+  const share = (l, f) => l.filter(f).length / (l.length || 1);
+  const numOf = (t) => (t.k === 'hnum' ? Number(t.a) : t.k === 'z2w' ? Number(t.fig.text) : Number(t.a));
+  const voice = E.voice;
+  E.voice = 'hear';
+  for (const id of E.ids) for (let lv = 1; lv <= 8; lv++) {
+    const spec = (E.parts.TAB[id] || [])[lv];
+    if (!spec) { bad.push(`${id}${lv}: keine Tabelle der Arten`); continue; }
+    const ts = Array.from({ length: n }, () => E.gen(id, lv));
+    const want = Array.from(new Set(spec.map((x) => x[0]))).sort(), got = Array.from(new Set(ts.map((t) => t.k))).sort();
+    want.filter((k) => !got.includes(k)).forEach((k) => bad.push(`${id}${lv}: angekündigte Art „${k}“ kommt nie vor`));
+    got.filter((k) => !want.includes(k)).forEach((k) => bad.push(`${id}${lv}: Art „${k}“ ist nicht angekündigt`));
+    const of = (...ks) => ts.filter((t) => ks.includes(t.k));
+    const say = (ok, msg) => { if (!ok) bad.push(`${id}${lv}: ${msg}`); };
+    if (id === 'enzahl' && lv >= 3) say(of('z2w', 'w2z').every((t) => numOf(t) >= 11), 'Zahlwort unter 11');
+    if (id === 'enhoer' && lv >= 3) say(of('hnum').every((t) => numOf(t) >= 11), 'gehörte Zahl unter 11');
+    if (id === 'enhoer' && lv === 4) { info.saetze4 = share(ts, (t) => t.k === 'hsent'); say(info.saetze4 > 0.5, `nur ${Math.round(info.saetze4 * 100)} % Sätze (gewollt: überwiegend)`); }
+    if (id === 'enwort' && lv >= 4) say(!of('bild').length, 'Bild antippen gehört auf Stufe 1 und 2');
+    if (id === 'enwort') of('en2de').forEach((t) => { const w = ED.byEn[t.p.w]; if (t.fig || (w.pic || '') !== t.after) bad.push(`${id}${lv}: „Was bedeutet …?“ zeigt das Bild vor der Antwort (${t.p.w})`); });
+    if (id === 'enwort' && lv >= 7) { info['leicht' + lv] = share(ts, (t) => ED.byEn[t.p.w].lv === 1); say(info['leicht' + lv] <= 0.2, `${Math.round(info['leicht' + lv] * 100)} % Anfängerwörter (höchstens ein Fünftel)`); say(info['leicht' + lv] > 0, 'gar keine leichten Wörter mehr'); }
+    if (id === 'enwort' && lv >= 7) say(of('spell', 'letters').every((t) => t.p.w.length >= 5), 'Wort mit weniger als fünf Buchstaben zu schreiben');
+    if (id === 'enhoer' && lv >= 6) { // Diktat: Stufe 6 ab fünf, Stufe 7 ab sechs, Stufe 8 ab sieben Wörtern
+      const o = of('dikt'); say(o.every((t) => t.a.length >= lv - 1), 'Satz zum Diktat zu kurz'); info['diktat' + lv] = new Set(o.map((t) => t.full)).size; say(info['diktat' + lv] >= 14, `nur ${info['diktat' + lv]} verschiedene Sätze zum Diktat`);
+    }
+    if (id === 'ensatz' && lv >= 7) { const o = of('ordnen'); say(o.every((t) => t.a.length >= lv - 1), 'Satz zum Ordnen zu kurz'); info['ordnen' + lv] = new Set(o.map((t) => t.full)).size; say(info['ordnen' + lv] >= 14, `nur ${info['ordnen' + lv]} verschiedene Sätze zum Ordnen`); }
+    if (id === 'endialog' && lv >= 5) ts.forEach((t) => { // ab Stufe 5 nur ähnlich klingende Ablenker
+      const it = t.k === 'sit' ? ED.SIT.find((x) => x.u === t.a) : ED.QA.find((x) => x.q === t.fig.bubble);
+      if (!t.opts.every((o) => o === t.a || (it.x ? it.x.includes(o) : /^(Yes|No), /.test(o)))) bad.push(`${id}${lv}: fremder Ablenker bei „${it.q || it.u}“: ${t.opts.join(' | ')}`);
+    });
+    if (id === 'enlesen' && lv >= 5) {
+      say(!ts.some((t) => /woof|miaow|moo\b|neigh|quack|oink|tweet| says “/.test(t.k === 'rid' || t.k === 'raet' ? t.fig.text : '')), 'Tierlaut als Hinweis');
+      of('mc', 'tf').forEach((t) => { const c = t.fig.text.split(/\s+/).length; if (c < 50 || c > 80) bad.push(`${id}${lv}: Text mit ${c} Wörtern`); });
+      const two = share(of('mc', 'tf'), (t) => { const x = ED.TEXTS.find((y) => y.id === t.p.tid).qs[t.p.qi]; return !!x.ev2; });
+      info['zwei' + lv] = two;
+      say(two >= (lv === 8 ? 1 : 0.4), `nur ${Math.round(two * 100)} % Fragen über zwei Textstellen`);
+      if (lv >= 5) say(of('raet').length > 0, 'keine Rätsel über Berufe, Orte und Dinge');
+    }
+  }
+  E.voice = voice;
+  return { bad: Array.from(new Set(bad)), info };
+}
+
 if (require.main === module) {
   const N = Math.max(20, Number(process.argv[2] || 120));
   const K = load();
   let fail = 0;
   const d = dataLint(K);
-  console.log(`Daten: ${K.ed.V.length} Wörter, ${K.ed.SENT.length} Sätze, ${K.ed.ORD.length} Sätze zum Ordnen, ${K.ed.QA.length} Fragen, ${K.ed.SIT.length} Situationen, ${K.ed.TEXTS.length} Texte, ${Object.keys(K.ed.RID).length} Rätseltiere`);
+  console.log(`Daten: ${K.ed.V.length} Wörter, ${K.ed.SENT.length} Sätze, ${K.ed.ORD.length} Sätze zum Ordnen, ${K.ed.QA.length} Fragen, ${K.ed.SIT.length} Situationen, ${K.ed.TEXTS.length} Texte, ${Object.keys(K.ed.RID).length} Rätseltiere, ${K.ed.RAET.length} Rätsel`);
   d.note.forEach((n) => console.log('  Hinweis: ' + n));
   if (d.bad.length) { fail = 1; console.log(`${d.bad.length} Datenfehler:`); d.bad.slice(0, 60).forEach((b) => console.log('  ✗ ' + b)); }
   const w = dictLint(K);
   w.note.forEach((n) => console.log('  ' + n));
   if (w.bad.length) { fail = 1; console.log(`${w.bad.length} Wörterbuchfehler:`); w.bad.slice(0, 40).forEach((b) => console.log('  ✗ ' + b)); }
+  const lvl = levelLint(K);
+  console.log('Stufen: ' + Object.entries(lvl.info).map(([k, v]) => `${k} ${v < 1.01 ? Math.round(v * 100) + ' %' : v}`).join(', '));
+  if (lvl.bad.length) { fail = 1; console.log(`${lvl.bad.length} Stufenfehler:`); lvl.bad.slice(0, 40).forEach((b) => console.log('  ✗ ' + b)); }
   const res = props.analyse(props.collect(K.en, N), N);
   console.log('Fertigkeit  Stufe  verschieden  Schwierigkeitsmaß (Mittel)  Arten');
   res.rows.forEach(([id, lv, dd, m, k]) => console.log(`${id.padEnd(9)} ${String(lv).padStart(5)} ${String(dd).padStart(12)} ${String(m).padStart(27)}  ${k}`));
@@ -265,4 +343,4 @@ if (require.main === module) {
   if (fail) process.exit(1);
   console.log('\nIn Ordnung.');
 }
-module.exports = { load, dataLint, dictLint };
+module.exports = { load, dataLint, dictLint, levelLint };

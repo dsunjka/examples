@@ -124,14 +124,15 @@ module.exports = function knobelProps(n) {
     return t.opts.find((o) => COLN[o] === w[0]);
   };
   INDEP.vergl2 = (t) => {
-    const ds = svgs(t.fig), want = COLW[/eine (rote|blaue|gelbe|grüne) Kugel/.exec(t.ask)[1]];
-    const rt = ds.map((d) => { const b = [...d.querySelectorAll('.kn-ball')].map((e) => e.getAttribute('data-c')); return [b.filter((x) => x === want).length, b.length]; });
+    const rad = /Glücksrad/.test(t.ask), ds = svgs(t.fig), want = rad ? { Rot: 'rot' }[/auf (Rot) stehen/.exec(t.ask)[1]] : COLW[/eine (rote|blaue|gelbe|grüne) Kugel/.exec(t.ask)[1]];
+    const rt = ds.map((d) => { const b = [...d.querySelectorAll(rad ? '.kn-field' : '.kn-ball')].map((e) => e.getAttribute('data-c')); return [b.filter((x) => x === want).length, b.length]; });
     const l = rt[0][0] * rt[1][1], r = rt[1][0] * rt[0][1];
-    return l > r ? 'Urne A' : l < r ? 'Urne B' : 'Gleich groß';
+    return l > r ? (rad ? 'Glücksrad A' : 'Urne A') : l < r ? (rad ? 'Glücksrad B' : 'Urne B') : 'Gleich groß';
   };
   INDEP.wuerfel1 = (t) => {
     const s = /gilt: Die Zahl ist (.*)\?$/.exec(t.ask)[1]; let c = 0;
-    for (let x = 1; x <= 6; x++) { let m; const ok = s === 'gerade' ? x % 2 === 0 : s === 'ungerade' ? x % 2 === 1 : (m = /^größer als (\d+)$/.exec(s)) ? x > +m[1] : (m = /^kleiner als (\d+)$/.exec(s)) ? x < +m[1] : (m = /^durch (\d+) teilbar$/.exec(s)) ? x % +m[1] === 0 : null; if (ok === null) throw new Error('Bedingung'); if (ok) c++; }
+    const holds = (w, x) => { let m; const ok = w === 'gerade' ? x % 2 === 0 : w === 'ungerade' ? x % 2 === 1 : (m = /^größer als (\d+)$/.exec(w)) ? x > +m[1] : (m = /^kleiner als (\d+)$/.exec(w)) ? x < +m[1] : (m = /^durch (\d+) teilbar$/.exec(w)) ? x % +m[1] === 0 : null; if (ok === null) throw new Error('Bedingung'); return ok; };
+    for (let x = 1; x <= 6; x++) if (s.split(' und ').every((w) => holds(w, x))) c++;
     return [String(c)];
   };
   INDEP.wuerfel2 = (t) => { const s = +/Summe (\d+) entstehen/.exec(t.ask)[1]; let c = 0; for (let a = 6; a >= 1; a--) for (let b = 1; b <= 6; b++) if (a + b === s) c++; return [String(c)]; };
@@ -152,6 +153,8 @@ module.exports = function knobelProps(n) {
     return out;
   }
   INDEP.ausw = (t) => {
+    // „Welche Zahl …?“ → „Es ist die 1.“ (nicht „Es sind 1.“)
+    if (/^Welche Zahl/.test(t.ask) !== /^Es ist die [1-6]\.$/.test(t.show) || /^Es sind 1\./.test(t.show)) throw new Error('Lösungssatz passt nicht zur Frage: ' + t.ask + ' ' + t.show);
     const v = chartValues(t.fig), a = t.ask; let m;
     if ((m = /Wie oft wurde die (\d+) gewürfelt/.exec(a))) return [String(v[+m[1] - 1])];
     if ((m = /Wie oft wurde eine Zahl kleiner als (\d+) gewürfelt/.exec(a))) return [String(v.filter((_, i) => i + 1 < +m[1]).reduce((x, y) => x + y, 0))];
@@ -548,10 +551,16 @@ module.exports = function knobelProps(n) {
   H('Summe 2 mit zwei Würfeln', 'knzufall', 'wuerfel2', { s: 2 }, ['1']);
   H('Würfel gerade', 'knzufall', 'wuerfel1', { c: ['even'] }, ['3']);
   H('Würfel größer als 4', 'knzufall', 'wuerfel1', { c: ['gt', 4] }, ['2']);
+  H('Würfel gerade und größer als 2', 'knzufall', 'wuerfel1', { c: ['even'], c2: ['gt', 2] }, ['2']);
+  H('Würfel gerade und durch 3 teilbar', 'knzufall', 'wuerfel1', { c: ['even'], c2: ['div', 3] }, ['1']);
+  H('Glücksräder 3 von 6 gegen 4 von 6', 'knzufall', 'vergl2', { src: 'wheel', other: 'blau', A: ['rot', 'blau', 'rot', 'blau', 'rot', 'blau'], B: ['rot', 'rot', 'rot', 'blau', 'rot', 'blau'] }, 'Glücksrad B');
+  H('Urnen 2 von 5 gegen 3 von 7', 'knzufall', 'vergl2', { other: 'blau', A: ['rot', 'blau', 'rot', 'blau', 'blau'], B: ['rot', 'rot', 'rot', 'blau', 'blau', 'blau', 'blau'] }, 'Urne B');
   H('mindestens ziehen blau', 'knzufall', 'schub', { cols: ['gelb', 'blau', 'gruen'], cnt: { gelb: 2, blau: 3, gruen: 5 }, type: 'color', tgt: 'blau' }, ['8']);
   H('mindestens ziehen Paar', 'knzufall', 'schub', { cols: ['gelb', 'blau', 'gruen'], cnt: { gelb: 2, blau: 3, gruen: 5 }, type: 'pair', tgt: 'blau' }, ['4']);
   H('Zahlenfolge +4', 'knmuster', 'num', { h: { k: 'add', c: 4 }, a1: 3, L: 5, ask: 'next' }, ['23']);
   H('Zahlenfolge mal 3 mit Lücke', 'knmuster', 'num', { h: { k: 'mul', c: 3 }, a1: 2, L: 5, ask: 'gap' }, null);
+  // 0 ist das Doppelte von 0: Zu diesen Hinweisen passen 424 und 400, die Aufgabe darf nicht als eindeutig gelten
+  if (!N.verify(N.build('knzahl', 'gesucht', { lv: 6, max: 500, hints: [['gt', 373], ['dbl', 0], ['lt', 441], ['div', 8]], x: 424 })).length) rejected.push('[Gedachte Zahl eindeutig] 424 und 400 passen beide, das fällt nicht auf');
   H('gedachte Zahl', 'knzahl', 'gesucht', { max: 50, hints: [['gt', 41], ['div', 4], ['lt', 46]], x: 44 }, ['44']);
   H('drei aufeinanderfolgende, mittlere', 'knzahl', 'sd', { kind: 'consec', x: 39, ask: 'mittlere' }, ['39']); // Summe 117, 117 : 3 = 39
   H('Ziffernkarten 4 5 9 Unterschied', 'knzahl', 'ziffkarte', { cards: [4, 5, 9], ask: 'diff' }, ['495']);
@@ -632,6 +641,14 @@ module.exports = function knobelProps(n) {
   { let n = 0; for (let i = 0; i < 400; i++) { const t = N.gen('knzufall', 1 + (i % 4), { kind: 'smu' }); n++;
       if (/Du ziehst/.test(t.intro) && /Du ziehst/.test(t.ask)) rejected.push('[Ziehung nicht doppelt] ' + t.intro + ' ' + t.ask);
       if (/bleibt/.test(t.intro) && /bleibt/.test(t.ask)) rejected.push('[Ziehung nicht doppelt] ' + t.intro + ' ' + t.ask); } }
+  // [Einstieg Klasse 4] Ab Stufe 3 (Startstufe mit 9 und 10 Jahren) kein Stoff der 1. und 2. Klasse mehr: Kästchen abzählen, „sicher, möglich, unmöglich“, häufigste Farbe, eine Zahl ablesen; Würfelzahlen immer mit zwei Bedingungen
+  for (let i = 0; i < 1200; i++) {
+    const lv = 3 + (i % 6), z = N.gen('knzufall', lv), k = N.gen('knkombi', lv);
+    if (k.k === 'baumz') rejected.push(`[Einstieg Klasse 4] Kästchen abzählen auf Stufe ${lv}`);
+    if (z.k === 'smu' || z.k === 'meist') rejected.push(`[Einstieg Klasse 4] ${z.ask} auf Stufe ${lv}`);
+    if (z.k === 'ausw' && !/^Wie (viel öfter|oft wurde (insgesamt|eine))/.test(z.ask)) rejected.push(`[Einstieg Klasse 4] nur ablesen auf Stufe ${lv}: ${z.ask}`);
+    if (z.k === 'wuerfel1' && !/ und /.test(z.ask)) rejected.push(`[Einstieg Klasse 4] nur eine Bedingung auf Stufe ${lv}: ${z.ask}`);
+  }
   // Auswertungen mit Gleichstand
   thr('Strichliste mit zwei höchsten Zeilen', () => { const t = N.gen('knzufall', 3); for (let i = 0; i < 400; i++) { const u = N.gen('knzufall', 4 + (i % 3)); if (u.k === 'ausw' && u.ui === 'choice') { const p = JSON.parse(J(u.p)); const mx = Math.max.apply(null, p.counts); p.counts[(p.counts.indexOf(mx) + 1) % 6] = mx; const w = N.build('knzufall', 'ausw', p); if (!N.verify(w).length) return; throw new Error(N.verify(w)[0]); } } throw new Error('keine passende Aufgabe'); });
   // Mauer: ein bekanntes Feld wird zum Fragefeld → nicht bestimmt

@@ -242,3 +242,10 @@
 @keyframes who-da { from { opacity: 0; transform: scale(.94); } to { opacity: 1; transform: none; } }
 @media (max-height: 480px) { .who-titel { display: none; } }
 @media (prefers-reduced-motion: reduce) { .who-flo, .who-tier, .who-wechsel { animation: none; } }
+
+/* ---------- Lernstufe unter dem Alter: Karte im Elternüberblick, stiller Punkt am 🔒 ---------- */
+.p-stufe, .p-lesekind { border: 2px solid #b9d9fb; background: #f3f9ff; }
+.p-stufe p, .p-lesekind p { margin: 6px 0; }
+.stufe-frage .ask-text { margin-bottom: 8px; }
+.hat-hinweis { position: relative; }
+.eltern-punkt { position: absolute; top: 5px; right: 5px; width: 10px; height: 10px; border-radius: 50%; background: #7d8bb0; border: 2px solid #fff; pointer-events: none; }

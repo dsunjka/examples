@@ -341,6 +341,21 @@
   function confirmSwitch(e) {
     return LT.ui.ask('Zu ' + UI.tag(e) + ' wechseln? Der Spielstand von ' + UI.tag(Pr.active()) + ' wird vorher gesichert.', { yes: 'Wechseln' }).then((ok) => { if (ok) Pr.switchTo(e.id); return ok; });
   }
+  /** „Mia ist 10, spielt aber auf Lernstufe Klasse 1 …“ (für Eltern, siehe Pr.stufeZuNiedrig). */
+  UI.stufeSatz = (e, h) => (Pr.shownName(e) || 'Ihr Kind') + ' ist ' + e.age + ', spielt aber auf Lernstufe ' + STAGE_LABEL[h.ist] + ({ vorschule: ' und bekommt deshalb Kita-Aufgaben', klasse1: ' und bekommt deshalb Aufgaben für Kita und Klasse 1' }[h.ist] || '') + '.';
+  /** Für ein Kind, das gerade nicht spielt. Das Konto gleicht nur das spielende Kind ab: Mit Konto kann dieses Gerät also einen alten Stand haben. */
+  const stufeZeile = (e, h) => (LT.cloud && LT.cloud.available && LT.cloud.available()
+    ? 'Auf diesem Gerät steht ' + Pr.label(e) + ' (' + e.age + ' Jahre) noch auf Lernstufe ' + STAGE_LABEL[h.ist] + '. Wurde das auf einem anderen Gerät schon umgestellt, genügt es, einmal zu ' + Pr.label(e) + ' zu wechseln. Sonst nach dem Wechsel den Elternbereich öffnen und umstellen.'
+    : UI.stufeSatz(e, h) + ' Zum Umstellen erst wechseln, dann den Elternbereich öffnen.');
+  /** Eine Zeile je Kind, das gerade nicht spielt und dessen Lernstufe unter seinem Alter liegt: umstellen lässt sie sich erst nach dem Wechsel. */
+  UI.stufeZeilen = (redraw) => Pr.shown().filter((e) => e.id !== Pr.activeId()).map((e) => {
+    const h = Pr.stufeZuNiedrig(e);
+    return h && el('div.kid-hint', { role: 'status', 'data-stufe-kind': e.id },
+      el('p', stufeZeile(e, h)),
+      el('div.kid-actions',
+        el('button.p-btn.light.small', { type: 'button', 'data-stufe-wechseln': e.id, on: { click: () => confirmSwitch(e) } }, 'Zu ' + Pr.label(e) + ' wechseln'),
+        el('button.p-btn.light.small', { type: 'button', 'data-stufe-lassen': e.id, on: { click: () => { Pr.stufeLassen(e.id); redraw(); } } }, 'So lassen')));
+  }).filter(Boolean);
   /** Kind zum Wechseln auswählen (Kopfzeile im Elternbereich). */
   UI.pickKid = function () {
     const act = Pr.activeId();
@@ -432,6 +447,7 @@
         '⚠️ Im Konto sind mehr als ' + Pr.MAX + ' Kinder bekannt. Angezeigt werden die ' + Pr.MAX + ' ältesten Profile. Nicht angezeigt (aber nicht gelöscht): ' + extra.map((x) => x.avatar + ' ' + (x.name || 'ohne Namen')).join(', ') + '. Löschen Sie ein Kind, dann rückt das nächste nach.'));
     }
 
+    UI.stufeZeilen(redraw).forEach((z) => card.appendChild(z));
     // Neue Kinder: Einstellungen gelten je Kind
     Pr.hints().forEach((e) => {
       const isActive = e.id === activeId;
@@ -456,8 +472,15 @@
       Pr.AGES.concat(e.age > Pr.AGE_MAX ? [e.age] : []).forEach((n) => ageSel.appendChild(el('option', { value: String(n), selected: e.age === n }, n + ' Jahre')));
       ageSel.addEventListener('change', () => {
         if (!ageSel.value) return;
+        const vorher = Pr.stufeZuNiedrig(Pr.get(e.id));
         Pr.setAge(e.id, Number(ageSel.value));
-        toast('Alter gespeichert – Lernstufe und Zeiten bleiben, wie sie sind');
+        const tief = Pr.stufeZuNiedrig(Pr.get(e.id));
+        if (tief && isActive) { LT.app.stufeFragen(redraw); return; } // ohne Kurzmeldung: Sie läge auf kleinen Handys über dem Text der Frage
+        toast('Alter gespeichert – ' + (tief ? 'die Lernstufe liegt darunter' : 'Lernstufe und Zeiten bleiben, wie sie sind'));
+        if (isActive || (!vorher && !tief)) return;
+        redraw(); // der Hinweis kommt, geht oder nennt ein anderes Alter; danach nicht oben auf der Seite landen
+        const ziel = document.querySelector('.kids-card [data-stufe-kind="' + e.id + '"]') || document.querySelector('.kids-card [data-kid="' + e.id + '"]');
+        if (ziel) ziel.scrollIntoView({ block: 'center' });
       });
       // Platzhalter-p1 (unbenannt, nie gespielt): in „Wer spielt?“ ausgeblendet, hier sichtbar (Name eintragen = echtes Kind). Löschen (Grabstein p1!)
       // nur, wenn das Konto gelesen wurde (oder es keins gibt): sonst könnte dort ein p1 „Anna“ liegen, das der Grabstein auf allen Geräten löschen würde.

@@ -122,6 +122,23 @@
     if (/^weniger als/.test(value)) return q[0].v >= hi && lo === 0;
     return q[0].v >= lo && q[0].v <= hi;
   }
+  /* Schätzen mit Rechenweg: aus eigenen Grenzen für EIN Stück folgt ein Bereich für das Ganze. [Stichwort, (Zahl im Satz) → [von, bis]] */
+  const FERMI = [
+    [/in einem ([\d.]+) km langen Stau/i, (n) => [n * 1000 / 9, n * 1000 / 5]], [/in ([\d.]+) h(?:, wenn| ruhigem)/i, (n) => [n * 60 * 65, n * 60 * 110]],
+    [/auf einem ([\d.]+) km langen Weg/i, (n) => [n * 1000 / 0.8, n * 1000 / 0.4]], [/Stapel aus ([\d.]+) Blatt/, (n) => [n * 0.08, n * 0.12]],
+    [/auf einen ([\d.]+) m hohen Turm/i, (n) => [n / 0.21, n / 0.16]], [/Packung mit ([\d.]+) g/, (n) => [n / 0.03, n / 0.015]],
+    [/Kiste mit ([\d.]+) kg/, (n) => [n / 0.25, n / 0.12]], [/in ([\d.]+) h Schlaf/i, (n) => [n * 60 * 14, n * 60 * 24]], [/eine ([\d.]+) km lange Menschenkette/, (n) => [n * 1000 / 1.5, n * 1000 / 0.8]],
+  ];
+  /** Bereich für die Anzahl (beim Papierstapel: Höhe in mm) und die Zahl dazu aus dem Text value */
+  function fermi(text, value) {
+    const hit = FERMI.filter(([re]) => re.test(text));
+    need(hit.length === 1, 'Schätzfrage „' + text + '“');
+    const [lo, hi] = hit[0][1](int(hit[0][0].exec(text)[1]));
+    const x = /Stapel/.test(text) ? one(value) : int(/ungefähr ([\d.]+) [A-ZÄÖÜ]/.exec(value)[1]);
+    // jede falsche Zahl liegt weit außerhalb: höchstens ein Drittel oder mindestens das Dreifache
+    need((x >= lo && x <= hi) || x * 3 <= lo || x >= hi * 3, 'zu knapp daneben: ' + value + ' bei ' + text);
+    return x >= lo && x <= hi;
+  }
   const only = (list, msg) => { need(list.length === 1, 'nicht eindeutig (' + msg + '): ' + list.length); return list[0]; };
 
   /* ---------------- Auswahl, Zuordnen, Ordnen, Lückentext, Tabelle ---------------- */
@@ -135,12 +152,14 @@
       return only(unit.filter((x) => x.p === min), q).v;
     }
     if (q === 'Welche Angaben können stimmen? Wähle alle aus.') return opts.filter((o) => { const [label, value] = o.text.split(': '); return fits(value, rangeOf(label)); }).map((o) => o.v);
+    if (q === 'Welche Behauptungen können stimmen? Rechne nach und wähle alle aus.') return opts.filter((o) => fermi(o.text, /Stapel/.test(o.text) ? o.text.split(' ist ')[1] : o.text)).map((o) => o.v);
     if (/Dreisatz NICHT/.test(q)) {
       const NOT = /Ei braucht|cm groß\. Wie groß|Lied dauert|Handtuch|Fahrgästen|Schuhgröße|Film dauert|Bäumchen/;
       return only(opts.filter((o) => NOT.test(o.text)), q).v;
     }
     if (/Was bedeutet das\?$/.test(q)) { const K = ratioIn(q); return only(opts.filter((o) => { const x = /^1 cm auf (?:der Karte|dem Plan|der Zeichnung) sind ([\d.]+) cm in Wirklichkeit\.$/.exec(o.text); return x && int(x[1]) === K; }), q).v; }
     if ((m = /: Wie lang sind (\d+) cm auf (?:der Karte|dem Plan|der Zeichnung) in Wirklichkeit\?$/.exec(q))) { const want = Number(m[1]) * ratioIn(q) * 10; return only(opts.filter((o) => one(o.text) === want), q).v; }
+    if (/^Wie (viele|oft|hoch) .*(ungefähr)/.test(q) && opts.every((o) => /^ungefähr /.test(o.text))) return only(opts.filter((o) => fermi(q, o.text)), q).v;
     const range = rangeOf(q);
     return only(opts.filter((o) => fits(o.text, range)), q).v;
   }
@@ -238,6 +257,14 @@
     if ((m = /^(\d+) cm auf einem Plan sind in Wirklichkeit (.+)\. Welcher Maßstab/.exec(q))) return String(whole(one(m[2]) / (Number(m[1]) * 10), 'Maßstab'));
     if ((m = /im Maßstab (\d+)\s:\s1 ist ein \S+ (.+) lang\. Wie lang ist er in Wirklichkeit/.exec(q))) return A(whole(one(m[2]) / Number(m[1]), 'Original'));
     if ((m = /ist ein Rundweg (\d+) cm lang\. Lea geht (\d+) km in 1 h/.exec(q))) return A(whole((Number(m[1]) * 10 * ratioIn(q) * 3600) / (Number(m[2]) * F.km), 'Gehzeit'));
+    /* Schätzen in einem und in zwei Schritten */
+    if ((m = /^(?:In einem Stau braucht jedes Auto mit Abstand|Ein Reiskorn wiegt|Eine Treppenstufe ist|Ein Kinderschritt ist|Ein Apfel wiegt|Ein zehnjähriges Kind wiegt|Ein Bleistift ist) ungefähr (\S+ \S+?)(?: hoch| lang)?\. (Wie viele .+\?)$/.exec(q))) return String(whole(one(m[2]) / one(m[1]), 'Stückzahl'));
+    if ((m = /^Ein Stau ist (\S+ km) lang\. Die Autos stehen auf (\d) Spuren, jedes braucht mit Abstand ungefähr (\d m)\. Wie viele/.exec(q))) return String(whole((one(m[1]) / one(m[3])) * Number(m[2]), 'Autos'));
+    if ((m = /ungefähr (\d+ m) in 1 min\. Dein Schulweg dauert (\d+) min\. .* an (\d) Schultagen, hin und zurück/.exec(q))) return A(one(m[1]) * Number(m[2]) * Number(m[3]) * 2);
+    if ((m = /^Ungefähr (\d+)-mal in 1 min .+\. Wie oft ungefähr in (.+)\?$/.exec(q))) return String((Number(m[1]) * one(m[2])) / 60);
+    if ((m = /^Ein Blatt Papier wiegt ungefähr (\d+ g)\. Ein großes Buch hat ([\d.]+) Seiten, jedes Blatt hat zwei Seiten/.exec(q))) return A(whole((one(m[1]) * int(m[2])) / 2, 'Buch'));
+    if ((m = /^Im Treppenhaus steigst du (\d+) Stockwerke hinauf\. Jedes ist ungefähr (\d m) hoch, eine Stufe ungefähr (\d+ cm)/.exec(q))) return String(whole((Number(m[1]) * one(m[2])) / one(m[3]), 'Stufen'));
+    if ((m = /trinkt jeden Tag ungefähr (\d+) große Flaschen Wasser\. Eine volle Flasche wiegt ungefähr (.+)\. Wie viel wiegen ungefähr alle Flaschen für (\d) Wochen/.exec(q))) return A(Number(m[1]) * one(m[2]) * 7 * Number(m[3]));
     /* Überschlag mit Vergleichsgröße */
     if ((m = /ungefähr ([\d.]+) (?:Blätter|Herzschläge|volle Flaschen|Eier)\?$/.exec(q) || /mit ([\d.]+) (?:Stockwerken|Schritten|Stufen)\?$/.exec(q) || /aus ([\d.]+) Schulbüchern\?$/.exec(q))) {
       const per = one(/ungefähr (\d+ (?:m|g|cm|s|kg))\b/.exec(q)[1]);

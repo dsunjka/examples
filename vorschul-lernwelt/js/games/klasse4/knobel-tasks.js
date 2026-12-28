@@ -67,7 +67,7 @@
       'zwei Gruppen (2 bis 3) zusammenstellen, Baum ergänzen und Äste zählen', 'Outfits, Eis und Wege (bis 4 mal 4), Ziffernkarten ohne Wiederholung', 'größere Mengen, Baum mit Ziffernkarten', 'drei Gruppen, Reihenfolgen von 3, Handschläge bei 4',
       'Reihenfolgen und Platzierungen, Handschläge bei 5, Zahlenschloss', 'Null auf Ziffernkarten, doppelte Karten, Turniere', 'Platz 1 bis 3, Hin- und Rückspiele, Ausschlüsse', 'Mischungen mit großen Zahlen und mehreren Bedingungen'] },
     { id: 'knzufall', title: 'Zufall und Chance', icon: '🎲', levels: [
-      'sicher, möglich, unmöglich bei Urne und Würfel', 'Glücksrad, Würfel mit Bedingungen', 'wahrscheinlichste und seltenste Farbe, Strichliste lesen', 'Säulen lesen, günstige Würfelzahlen, zwei Urnen mit gleich vielen Kugeln',
+      'sicher, möglich, unmöglich bei Urne und Würfel', 'Glücksrad, Würfel mit Bedingungen, Strichliste lesen', 'zwei Urnen oder Glücksräder vergleichen, Strichliste auswerten', 'Säulen auswerten, Würfelzahlen mit zwei Bedingungen, zwei Urnen mit gleich vielen Kugeln',
       'Auswerten mit Summen, zwei Urnen mit gleich vielen roten', 'Urnen mit „genau die Hälfte“, mindestens ziehen', 'zwei Würfel: Augensummen zählen, Auswertungen mit mehreren Zahlen', 'wahrscheinlichste Augensumme, Mischungen'] },
     { id: 'knmuster', title: 'Muster und Folgen', icon: '🔁', levels: [
       'einfache Zahlenfolgen (immer gleich viel dazu), Formenreihen', 'Lücken in Folgen, immer mal 2', 'Regel wählen, abwechselnd zwei Schritte, Figuren aus Kästchen', 'immer mal 3 oder durch 2, Lücken',
@@ -305,7 +305,7 @@
   const KOMBI = {
     1: [['prod2', 3], ['baum', 3], ['baumz', 2]],
     2: [['prod2', 3], ['baum', 2], ['ziff', 2], ['baumz', 1]],
-    3: [['prod2', 3], ['ziff', 2], ['baum', 2], ['baumz', 1]],
+    3: [['prod2', 3], ['ziff', 3], ['baum', 2]], // Kästchen abzählen (baumz) nur bis Stufe 2
     4: [['prod3', 2], ['reihe', 2], ['paar', 2], ['prod2', 1], ['ziff', 1]],
     5: [['reihe', 2], ['paar', 2], ['schloss', 2], ['prod3', 1], ['ziff', 2]],
     6: [['ziff', 3], ['paar', 2], ['verbot', 2], ['schloss', 1], ['prod3', 1]],
@@ -416,7 +416,7 @@
 
   GEN.vergl2 = (lv) => {
     const mode = lv <= 4 ? 'total' : lv === 5 ? pick(['red', 'red', 'total']) : lv === 6 ? pick(['half', 'red', 'total']) : pick(['half', 'red', 'total', 'half']);
-    const other = pick(['blau', 'gelb', 'gruen']);
+    const rad = chance(0.35), other = pick(rad ? ['blau', 'gelb'] : ['blau', 'gelb', 'gruen']);
     const mk = (r, o) => ({ r, o });
     let A, B;
     if (mode === 'total') { const T = ri(6, 9); let ra = ri(2, T - 2), rb = ri(2, T - 2); if (ra === rb) rb = ra === T - 2 ? ra - 1 : ra + 1; A = mk(ra, T - ra); B = mk(rb, T - rb); }
@@ -424,33 +424,45 @@
     else { const h = ri(2, 4), h2 = ri(2, 4); A = mk(h, h); const t2 = ri(5, 9); let rb = ri(2, t2 - 2); if (chance(0.3) && h2 !== h) rb = h2; B = chance(0.3) ? mk(h2, h2) : mk(rb, t2 - rb); }
     if (chance(0.5)) { const x = A; A = B; B = x; }
     const ord = (u) => shuffle([].concat(Array(u.r).fill('rot'), Array(u.o).fill(other)));
-    return { other, A: ord(A), B: ord(B) };
+    return Object.assign({ other, A: ord(A), B: ord(B) }, rad ? { src: 'wheel' } : null);
   };
-  const VG = ['Urne A', 'Urne B', 'Gleich groß'];
+  const VG = ['Urne A', 'Urne B', 'Gleich groß'], VGR = ['Glücksrad A', 'Glücksrad B', 'Gleich groß'];
   const fracCmp = (r1, t1, r2, t2) => { const l = r1 * t2, r = r2 * t1; return l > r ? 1 : l < r ? -1 : 0; }; // kleine Zahlen: exakt
   REN.vergl2 = (s) => {
     const rA = s.A.filter((c) => c === 'rot').length, rB = s.B.filter((c) => c === 'rot').length, cmp = fracCmp(rA, s.A.length, rB, s.B.length);
+    if (s.src === 'wheel') return { ui: 'choice', fig: `<div class="kn-pair">${S.wheel(s.A, VGR[0], true)}${S.wheel(s.B, VGR[1], true)}</div>`,
+      intro: 'Beide Glücksräder haben rote und andersfarbige Felder. Auf jedem Rad sind alle Felder gleich groß.', ask: 'Du gewinnst, wenn der Zeiger auf Rot stehen bleibt. Mit welchem Glücksrad ist deine Chance größer?',
+      opts: VGR.slice(), a: VGR[cmp > 0 ? 0 : cmp < 0 ? 1 : 2], tip: 'Zähle auf jedem Rad alle Felder und die roten. Wo sind die roten ein größerer Teil aller Felder?',
+      show: `Glücksrad A: ${rA} rote von ${s.A.length} Feldern. Glücksrad B: ${rB} rote von ${s.B.length} Feldern.` };
     return { ui: 'choice', fig: `<div class="kn-pair">${S.urn(s.A, 'Urne A')}${S.urn(s.B, 'Urne B')}</div>`, intro: 'In beiden Urnen liegen rote und andersfarbige Kugeln. Du ziehst ohne hinzusehen eine Kugel.',
       ask: 'Du willst eine rote Kugel ziehen. Aus welcher Urne ziehst du mit der größeren Chance?', opts: VG.slice(), a: VG[cmp > 0 ? 0 : cmp < 0 ? 1 : 2],
       tip: 'Zähle in jeder Urne alle Kugeln und die roten. Wo sind die roten ein größerer Teil aller Kugeln?',
       show: `Urne A: ${rA} rote von ${s.A.length}. Urne B: ${rB} rote von ${s.B.length}.` };
   };
   SOL.vergl2 = (t) => {
-    const parts = t.fig.split('<svg').slice(1).map((x) => '<svg' + x), cnt = (p) => { const r = (p.match(/class="kn-ball" data-c="rot"/g) || []).length, a = (p.match(/class="kn-ball"/g) || []).length; return [r, a]; };
-    if (parts.length !== 2 || !/>Urne A</.test(parts[0]) || !/>Urne B</.test(parts[1])) throw new Error('zwei Urnen erwartet');
+    const parts = t.fig.split('<svg').slice(1).map((x) => '<svg' + x), cnt = (p) => { const r = (p.match(/class="kn-(?:ball|field)" data-c="rot"/g) || []).length, a = (p.match(/class="kn-(?:ball|field)"/g) || []).length; return [r, a]; };
+    const V = /Glücksrad/.test(t.ask) ? VGR : VG;
+    if (parts.length !== 2 || parts.some((p, i) => !p.includes(`>${V[i]}<`))) throw new Error('zwei Urnen oder Glücksräder erwartet');
     const [r1, t1] = cnt(parts[0]), [r2, t2] = cnt(parts[1]);
-    const c = fracCmp(r1, t1, r2, t2); return c > 0 ? VG[0] : c < 0 ? VG[1] : VG[2];
+    const c = fracCmp(r1, t1, r2, t2); return V[c > 0 ? 0 : c < 0 ? 1 : 2];
   };
 
   const CONDS = [['even'], ['odd'], ['gt', 3], ['gt', 2], ['lt', 5], ['lt', 4], ['div', 3], ['gt', 1]];
   const condAdj = (c) => (c[0] === 'even' ? 'gerade' : c[0] === 'odd' ? 'ungerade' : c[0] === 'lt' ? `kleiner als ${c[1]}` : c[0] === 'gt' ? `größer als ${c[1]}` : `durch ${c[1]} teilbar`);
-  GEN.wuerfel1 = (lv) => ({ c: pick(CONDS.filter((c) => lv >= 5 || c[0] !== 'div')) });
-  REN.wuerfel1 = (s) => { const k = [1, 2, 3, 4, 5, 6].filter((x) => condTest(s.c, x)).length; return padParts([''], [k], {
-    intro: 'Du würfelst einmal mit einem normalen Spielwürfel. Auf den Seiten stehen die Zahlen 1 bis 6.', ask: `Bei wie vielen der Zahlen 1 bis 6 gilt: Die Zahl ist ${condAdj(s.c)}?`,
-    tip: 'Gehe die Zahlen 1 bis 6 der Reihe nach durch und prüfe jede einzeln.', show: `Es sind ${k} Zahlen.`, way: [[1, 2, 3, 4, 5, 6].filter((x) => condTest(s.c, x)).join(', ') + ' passen.'] }); };
+  const dice = (...cs) => [1, 2, 3, 4, 5, 6].filter((x) => cs.every((c) => condTest(c, x)));
+  /** Paare von Bedingungen, bei denen wirklich beide zählen (keine ist überflüssig, mindestens eine Zahl passt) */
+  const COND2 = CONDS.flatMap((a, i) => CONDS.slice(i + 1).map((b) => [a, b])).filter(([a, b]) => { const k = dice(a, b).length; return k > 0 && k < Math.min(dice(a).length, dice(b).length); });
+  GEN.wuerfel1 = (lv) => { if (lv < 4) return { c: pick(CONDS.filter((c) => c[0] !== 'div')) }; const [c, c2] = pick(COND2); return { c, c2 }; };
+  REN.wuerfel1 = (s) => { const hit = dice(...[s.c, s.c2].filter(Boolean)), k = hit.length; return padParts([''], [k], {
+    intro: 'Du würfelst einmal mit einem normalen Spielwürfel. Auf den Seiten stehen die Zahlen 1 bis 6.', ask: `Bei wie vielen der Zahlen 1 bis 6 gilt: Die Zahl ist ${condAdj(s.c)}${s.c2 ? ' und ' + condAdj(s.c2) : ''}?`,
+    tip: 'Gehe die Zahlen 1 bis 6 der Reihe nach durch und prüfe jede einzeln.' + (s.c2 ? ' Es müssen beide Bedingungen stimmen.' : ''), show: k === 1 ? 'Es ist nur eine Zahl.' : `Es sind ${k} Zahlen.`, way: [hit.join(', ') + (k === 1 ? ' passt.' : ' passen.')] }); };
   SOL.wuerfel1 = (t) => {
-    const m = /gilt: Die Zahl ist (gerade|ungerade|kleiner als (\d+)|größer als (\d+)|durch (\d+) teilbar)\?/.exec(t.ask); if (!m) throw new Error('Bedingung nicht lesbar');
-    let c = 0; for (let x = 1; x <= 6; x++) { const ok = m[2] !== undefined ? x < +m[2] : m[3] !== undefined ? x > +m[3] : m[4] !== undefined ? x % +m[4] === 0 : m[1] === 'gerade' ? x % 2 === 0 : x % 2 === 1; if (ok) c++; }
+    const q = /gilt: Die Zahl ist (.+)\?$/.exec(t.ask); if (!q) throw new Error('Bedingung nicht lesbar');
+    const tests = q[1].split(' und ').map((w) => {
+      const m = /^(?:(gerade)|(ungerade)|kleiner als (\d+)|größer als (\d+)|durch (\d+) teilbar)$/.exec(w); if (!m) throw new Error('Bedingung nicht lesbar');
+      return (x) => (m[1] ? x % 2 === 0 : m[2] ? x % 2 === 1 : m[3] ? x < +m[3] : m[4] ? x > +m[4] : x % +m[5] === 0);
+    });
+    let c = 0; for (let x = 1; x <= 6; x++) if (tests.every((f) => f(x))) c++;
     return [String(c)];
   };
 
@@ -488,7 +500,7 @@
   /* Strichliste und Säulendiagramm auswerten */
   GEN.ausw = (lv) => {
     const form = lv <= 3 ? 'tally' : pick(['bars', 'tally', 'bars']);
-    const qs = lv <= 3 ? ['read'] : lv <= 4 ? ['read', 'most', 'least'] : lv <= 5 ? ['read', 'total', 'most', 'even'] : lv <= 6 ? ['total', 'diff', 'even', 'less', 'least'] : ['total', 'diff', 'even', 'less', 'most', 'least'];
+    const qs = lv <= 2 ? ['read', 'most', 'least'] : lv <= 3 ? ['diff', 'total', 'even'] : ['total', 'diff', 'even', 'less']; // nur ablesen: höchstens Stufe 2 (Stoff der 1. und 2. Klasse)
     for (let tries = 0; tries < 300; tries++) {
       const counts = Array.from({ length: 6 }, () => ri(form === 'tally' ? 2 : 3, form === 'tally' ? 14 : 18));
       const mx = Math.max.apply(null, counts), mn = Math.min.apply(null, counts);
@@ -515,7 +527,7 @@
     else if (q.k === 'diff') { ask = `Wie viel öfter wurde die ${q.f1} als die ${q.f2} gewürfelt?`; a = c[q.f1 - 1] - c[q.f2 - 1]; tip = 'Lies beide Zahlen ab. Wie groß ist der Unterschied?'; way = [`${c[q.f1 - 1]} − ${c[q.f2 - 1]} = ${a}`]; }
     else if (q.k === 'even') { ask = 'Wie oft wurde eine gerade Zahl gewürfelt?'; a = c[1] + c[3] + c[5]; tip = 'Gerade Zahlen auf dem Würfel sind 2, 4 und 6. Lies sie ab und zähle zusammen.'; way = [`${c[1]} + ${c[3]} + ${c[5]} = ${a}`]; }
     else { ask = `Wie oft wurde eine Zahl kleiner als ${q.n} gewürfelt?`; a = c.slice(0, q.n - 1).reduce((x, y) => x + y, 0); tip = `Welche Zahlen sind kleiner als ${q.n}? Lies sie ab und zähle zusammen.`; way = [c.slice(0, q.n - 1).join(' + ') + ' = ' + a]; }
-    return padParts([''], [a], { fig, intro: `${s.name} hat einen Würfel mehrmals geworfen. Das Ergebnis steht ${s.form === 'tally' ? 'in der Strichliste' : 'im Säulendiagramm'}.`, ask, tip, show: `Es sind ${a}.`, way });
+    return padParts([''], [a], { fig, intro: `${s.name} hat einen Würfel mehrmals geworfen. Das Ergebnis steht ${s.form === 'tally' ? 'in der Strichliste' : 'im Säulendiagramm'}.`, ask, tip, show: q.k === 'most' || q.k === 'least' ? `Es ist die ${a}.` : a === 1 ? 'Einmal.' : `Es sind ${a}.`, way });
   };
   /** Daten aus der Zeichnung lesen: Striche zählen bzw. Säulenhöhe an den Gitterlinien messen. */
   function readChart(fig) {
@@ -578,10 +590,10 @@
 
   const ZUF = {
     1: [['smu', 5], ['meist', 1]],
-    2: [['smu', 4], ['meist', 2]],
-    3: [['meist', 2], ['smu', 2], ['ausw', 3]],
-    4: [['ausw', 3], ['wuerfel1', 2], ['vergl2', 2], ['meist', 1]],
-    5: [['ausw', 3], ['vergl2', 2], ['wuerfel1', 2], ['smu', 1]],
+    2: [['smu', 3], ['meist', 2], ['ausw', 2]],
+    3: [['vergl2', 3], ['ausw', 3]], // ab hier Klasse 3/4: „sicher, möglich, unmöglich“ und reines Ablesen bleiben auf Stufe 1 und 2
+    4: [['ausw', 3], ['wuerfel1', 2], ['vergl2', 2]],
+    5: [['ausw', 3], ['vergl2', 3], ['wuerfel1', 2]],
     6: [['vergl2', 2], ['schub', 2], ['ausw', 2], ['wuerfel1', 1]],
     7: [['wuerfel2', 3], ['schub', 2], ['ausw', 2], ['vergl2', 1]],
     8: [['wuerfelmax', 2], ['wuerfel2', 2], ['vergl2', 2], ['schub', 2], ['ausw', 1]],
@@ -1167,7 +1179,7 @@
     three: { t: () => 'Sie ist dreistellig.', re: /^Sie ist dreistellig\.$/, f: (x) => x >= 100 && x <= 999 },
     tgo: { t: () => 'Ihre Zehnerziffer ist größer als ihre Einerziffer.', re: /^Ihre Zehnerziffer ist größer als ihre Einerziffer\.$/, f: (x, n, cv) => { const t = tensOf(x, cv); return t !== null && t > x % 10; } },
     tlo: { t: () => 'Ihre Zehnerziffer ist kleiner als ihre Einerziffer.', re: /^Ihre Zehnerziffer ist kleiner als ihre Einerziffer\.$/, f: (x, n, cv) => { const t = tensOf(x, cv); return t !== null && t < x % 10; } },
-    dbl: { t: () => 'Ihre Einerziffer ist doppelt so groß wie ihre Zehnerziffer.', re: /^Ihre Einerziffer ist doppelt so groß wie ihre Zehnerziffer\.$/, f: (x, n, cv) => { const t = tensOf(x, cv); return t !== null && t > 0 && x % 10 === 2 * t; } },
+    dbl: { t: () => 'Ihre Einerziffer ist doppelt so groß wie ihre Zehnerziffer.', re: /^Ihre Einerziffer ist doppelt so groß wie ihre Zehnerziffer\.$/, f: (x, n, cv) => { const t = tensOf(x, cv); return t !== null && x % 10 === 2 * t; } }, // auch 200 (0 ist das Doppelte von 0): sonst gäbe es zwei Lösungen
   };
   const hintText = (h) => HINT[h[0]].t(h[1]);
   function parseHint(s) { for (const k of Object.keys(HINT)) { const m = HINT[k].re.exec(s); if (m) return [k, m[1] === undefined ? 0 : Number(m[1])]; } throw new Error('Hinweis nicht lesbar: ' + s); }
@@ -1187,6 +1199,7 @@
         else if (k === 'ones') pool.push(['ones', x % 10]);
         else if (k === 'tens' && x >= 10) pool.push(['tens', Math.floor(x / 10) % 10]);
         else if (k === 'qs') pool.push(['qs', digitSum(x)]);
+        else if (k === 'dbl' && x % 10 === 0) return; // „doppelt so groß“ nie bei Nullen
         else if (HINT[k].f(x, 0, 0) && ['even', 'odd', 'two', 'three', 'tgo', 'tlo', 'dbl'].includes(k)) pool.push([k, 0]);
       });
       if (pool.filter((h) => h[0] === 'tens' && h[1] === 0).length) continue;
@@ -1638,7 +1651,7 @@
   MET.smu = (t) => ({ dice: 1.2, urn: 1.4, wheel: 1.6 }[t.p.src]) + (t.p.ev.length > 1 ? 0.3 : 0);
   MET.meist = (t) => 1.3 + 0.5 * (t.p.cols.length - 2) + (t.p.dir === 'min' ? 0.4 : 0) + (t.p.src === 'wheel' ? 0.2 : 0);
   MET.vergl2 = (t) => 3.2 + ({ total: 0, red: 0.5, half: 1.3 }[t.p.A.length === t.p.B.length ? 'total' : 'red'] || 0) + 0.05 * (t.p.A.length + t.p.B.length);
-  MET.wuerfel1 = (t) => 2 + (t.p.c[0] === 'div' ? 0.7 : 0);
+  MET.wuerfel1 = (t) => 2 + (t.p.c[0] === 'div' ? 0.7 : 0) + (t.p.c2 ? 1.2 : 0);
   MET.wuerfel2 = () => 4.5;
   MET.wuerfelmax = () => 5.3;
   MET.ausw = (t) => ({ read: 1.2, most: 1.8, least: 1.8, even: 2.4, total: 2.8, less: 2.9, diff: 3.1 }[t.p.q.k]) + (t.p.form === 'bars' ? 0.5 : 0.2);

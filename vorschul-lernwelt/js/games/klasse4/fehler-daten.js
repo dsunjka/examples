@@ -1275,6 +1275,31 @@
 2 Bo[x/chs/ks/cks]er
 `;
 
+  /* Zusätzliche glaubwürdige Fehlschreibungen ab Stufe 5 (Wort:Fehlform/Fehlform): Sie stimmen an der Übungsstelle oder weichen an einer anderen Stelle ab,
+     „ä“ oder „äu“ allein verrät die Lösung also nicht. Eigene Liste, damit die Wortzeilen oben (und gespeicherte Aufgaben) unverändert bleiben. */
+  const DRITTE = `
+    Gläser:Gläßer Städte:Stähdte Länder:Lännder Nächte:Näschte Wälder:Wällder Schränke:Schräncke Mäntel:Männtel Plätze:Pläze Schätze:Schäze
+    Kräfte:Kräffte Gräser:Gräßer Lämmer:Lämer wärmer:wärrmer länger:lännger stärker:stärcker härter:härrter schläft:schläfft wächst:wäckst
+    Jäger:Jähger Händler:Hänndler Träger:Trähger Schläger:Schlähger Fänger:Fännger Kälber:Kälper Länge:Lännge Schärfe:Schärffe Pläne:Plähne
+    Schäfer:Schähfer Näpfe:Näppfe Gräber:Gräper Fläche:Flähche Klänge:Klänke/Klännge Anfänge:Anfännge Schläge:Schlähge Verträge:Ferträge
+    schärfer:schärffer schwächer:schwähcher Ärmel:Ärrmel Schwäche:Schwähche Ängste:Änkste/Enkste Geschäft:Geschähft Gewächs:Gewäcks
+    Gefängnis:Gefängniss Ernährung:Ernärung Behälter:Behällter Verhältnis:Verhältniss Zusammenhänge:Zusamenhänge Abhänge:Aphänge Ausgänge:Außgänge
+    Eingänge:Eingännge Wäsche:Wähsche Verständnis:Verständniss Bestände:Bestännde Anhänger:Anhännger Gänse:Gännse fängt:fänkt Äpfel:Äppfel trägt:träkt
+    Bräute:Bräutte Häuser:Häußer Läufer:Läuffer Träume:Träumme Räuber:Räuper Käufer:Käuffer Bäuche:Bäuhche/Beusche Fäuste:Fäußte Kräuter:Kräutter
+    Häuschen:Häußchen Mäuschen:Mäußchen Bäumchen:Bäummchen Verkäufer:Ferkäufer Schläuche:Schläusche Gebäude:Gebäudte Träumer:Träummer Sträuße:Sträusse
+    Mäuler:Mäuller Bäuerin:Bäuherin Läufe:Läuffe räuchern:räuschern Bräuche:Bräusche Verläufe:Ferläufe Einkäufe:Einkäuffe Anläufe:Anläuffe
+    Zeiträume:Zeiträumme Nebengebäude:Nebengebäudte bläulich:bläulig läuft:läufft Bäume:Bäumme
+    Schild:Schilld Krebs:Kräbs halb:hallb gelb:gälb grob:grohb taub:tauhb fragt:frahgt sagt:sahgt wagt:wahgt jagt:jahgt siegt:sigt schiebt:schibt
+    liebt:libt lebt:lehbt hebt:hehbt webt:wehbt lobt:lohbt glaubt:glauppt raubt:rauppt bleibt:blaibt schreibt:schraibt treibt:traibt reibt:raibt
+    Schritt:Schriett Tunnel:Tunell Kommode:Komodde glatt:gladt hell:häll Knall:Gnall Männer:Menner gewinnen:gewiennen Tennis:Tenniss Kapelle:Kappelle
+    beginnen:begiennen Gewitter:Gewietter Splitter:Splietter Brett:Brätt Tabelle:Tabbelle Damm:Tamm hoppeln:hobbeln Doppel:Dobbel Keller:Käller
+    Zettel:Zättel Paar:Paahr Tee:Teeh Meer:Meehr Lehrer:Lährer Sahne:Saahne kühl:kühll Brief:Brieff frieren:vrieren spielen:schpielen hier:hiehr
+    Wiese:Wieße Dienstag:Dienstak Spielplatz:Spielplaz Tierarzt:Tierartzt Ziel:Ziehl tief:tiev kontrollieren:kontrolieren/controllieren telefonieren:tellefonieren
+    marschieren:marchieren passieren:pasieren Sessel:Sässel weiß:waiß entdecken:endecken
+    Entscheidung:Entschaidung Topf:Toppf Veilchen:Veilschen verstehen:versteen Trommel:Tromell Gitarre:Gittarre Koffer:Kovfer Nummer:Nommer
+    klirren:klierren knurren:gnurren schwimmen:schwiemen reparieren:repparieren trainieren:treinieren Frühstück:Frühstük diskutieren:diskuttieren
+    Briefkasten:Briefkassten Kompass:Kommpass Reise:Raise Passwort:Passwordt Pforte:Pfordte Treffen:Träffen Enttäuschung:Entäuschung Mammut:Mammud`;
+
   /** Eine Zeile zerlegen. → { t, pre, right, wrong[], suf, beleg, w, wrongWords[] } oder wirft einen Fehler */
   function parseLine(line, g) {
     const m = /^([1-4]) ([^\[\]~]*)\[([^\[\]~]+)\]([^\[\]~]*?)(?: ~ (.+))?$/.exec(line);
@@ -1303,4 +1328,5 @@
     FD.all.push(it);
   });
   FD.parseLine = parseLine;
+  FD.dritte = new Map(DRITTE.trim().split(/\s+/).map((x) => { const [w, f] = x.split(':'); return [w, f.split('/')]; }));
 })();

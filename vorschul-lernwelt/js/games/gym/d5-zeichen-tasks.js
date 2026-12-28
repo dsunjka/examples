@@ -769,7 +769,7 @@
 
   /* ======================= Fertigkeiten ======================= */
   API.skills = [
-    { id: ID + '-schluss', title: 'Satzschlusszeichen', icon: '❗', gen: gen('schluss'), minVariety: 25,
+    { id: ID + '-schluss', title: 'Satzschlusszeichen', icon: '❗', start: 4, gen: gen('schluss'), minVariety: 25,
       levels: ['drei Sätze: Punkt oder Fragezeichen', 'drei Sätze: Punkt, Fragezeichen oder Ausrufezeichen', 'vier Sätze: Frage oder Ausruf, auch wenn beide mit „wie“ oder „was“ beginnen', 'Frage im Nebensatz: Punkt oder Fragezeichen',
         'Text mit drei Sätzen: Satzenden finden, die Großschreibung hilft', 'drei Sätze ohne Großschreibung: Satzenden finden', 'vier Sätze ohne Großschreibung', 'fünf Sätze ohne Großschreibung oder einen Text verbessern'],
       card: { title: 'Satzschlusszeichen', text: ['Ein Aussagesatz endet mit einem Punkt, ein Fragesatz mit einem Fragezeichen. Nach einem Ausruf und nach einer nachdrücklichen Aufforderung steht ein Ausrufezeichen.',

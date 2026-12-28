@@ -44,6 +44,9 @@ function collect(G, n) {
   return { tasks, bad };
 }
 
+/* Wörter der früheren Kindersätze („Lena rechnet im Sommer zu Hause deine schöne Aufgabe.“): kommen in neu gezogenen Aufgaben nicht mehr vor */
+const KINDERWORT = /(^| )(Mütze|Apfel|Kuchen|Sandburg|Esel|Kuh|Schaf|Spielplatz|Baby|[Dd]rinnen|bellt|turnt|malt|bastelt|lustigen?|netten?|braunen?|schönen?|schönes)(?=[ .?!]|$)/;
+
 function analyse(res, n, opts) {
   const P = require('./satz-regeln');
   const bad = res.bad.slice();
@@ -53,6 +56,10 @@ function analyse(res, n, opts) {
     (by[t.skill + '|' + t.lv] = by[t.skill + '|' + t.lv] || []).push(t);
     total[t.skill] = (total[t.skill] || 0) + 1;
     kinds[t.skill + ':' + t.k] = (kinds[t.skill + ':' + t.k] || 0) + 1;
+    const kind = KINDERWORT.exec([t.sentence, t.full, t.src].filter((x) => typeof x === 'string').join(' '));
+    if (kind) bad.push(`${t.skill}${t.lv}: Kinderwort „${kind[2]}“ in „${t.sentence || t.full}“`);
+    // Satzarten ab Stufe 5 (Stufe 5 noch einzelne „Welche Satzart?“): umformen, Zweck, höfliche Bitte, Zeichen im Text statt „Welches Zeichen fehlt?“
+    if (t.skill === 'sgart' && (['zeichen', 'welcher'].includes(t.k) || (t.k === 'art' && t.lv > 5)) && t.lv >= 5) bad.push(`sgart${t.lv}: Aufgabenart „${t.k}“ der unteren Stufen`);
     P.check(t).forEach((m) => { if (bad.length < 300) bad.push('Prüfer: ' + m); });
   });
   const ids = Array.from(new Set(res.tasks.map((t) => t.skill)));
@@ -66,6 +73,12 @@ function analyse(res, n, opts) {
       const ks = Array.from(new Set(ts.map((t) => t.k))).join(',');
       rows.push([id, lv, distinct, Number(m.toFixed(2)), ks]);
       ms.push(m);
+      if (id === 'sgart' && ts.length >= 200) { // handgeschriebene Listen: genug Verschiedenes, keine Art überwiegt
+        const listen = {}; ts.forEach((t) => { if (Number.isInteger(t.p.i)) (listen[t.k] = listen[t.k] || []).push(t.p.i); });
+        if (lv >= 7 && listen.ztext && new Set(listen.ztext).size < 18) bad.push(`sgart${lv}: nur ${new Set(listen.ztext).size} verschiedene Texte ohne Satzzeichen`);
+        if (listen.bitte && new Set(listen.bitte).size < 16) bad.push(`sgart${lv}: nur ${new Set(listen.bitte).size} verschiedene Bitten`);
+        if (lv === 8 && (listen.ztext || []).length > ts.length * 0.5) bad.push(`sgart8: ${Math.round(((listen.ztext || []).length / ts.length) * 100)} % Texte ohne Satzzeichen (höchstens die Hälfte)`);
+      }
       if (ts.length >= 200 && distinct < o.distinct) bad.push(`${id}${lv}: nur ${distinct} verschiedene Aufgaben`);
     }
     let drop = 0;

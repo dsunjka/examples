@@ -90,6 +90,21 @@ module.exports = function groessenProps(n) {
         unitWords.forEach((w) => { if (/^[a-z]{1,3}$/.test(w) && !/^(an|in|um|zu|je|da|er|es|ob|so|im|am|ab|zum)$/.test(w)) bad.push(`${s.id}${lv} fremde Einheit „${w}“ in ${t.q}`); });
         // Dezimalzahlen nur bei Größen: im Text steht ein Komma nur direkt vor einer Einheit (3,25 m), nie als nackte Zahl
         (t.q.match(/\d+,\d+(?!\d)(?!\s?(km|mm|ml|cm|dm|kg|ct|min|m|g|t|l|h|s|€))/g) || []).forEach((x) => bad.push(`${s.id}${lv} Dezimalzahl ohne Einheit „${x}“ in ${t.q}`));
+        // Altersgemäß: geteilt wird nur durch 2 bis 10; ab Stufe 7 Hinweis auf Papier und Stift bei Rechnungen
+        const by = / : (\d+) =/.exec(t.q); if (by && (Number(by[1]) < 2 || Number(by[1]) > 10)) bad.push(`${s.id}${lv} [Teiler] geteilt durch ${by[1]}: ${t.q}`);
+        if (t.k === 'rx' && / [·:+−] /.test(t.q) && /Papier und Stift/.test(t.note || '') !== (lv >= 7)) bad.push(`${s.id}${lv} [Papier] Hinweis fehlt oder steht zu früh: ${t.q}`);
+        // Wochentage: weiter als eine Woche, damit man ganze Wochen abziehen muss
+        if (t.k === 'zwd' && Number(/(\d+) Tagen/.exec(t.q)[1]) <= 7) bad.push(`${s.id}${lv} [Wochentag] zu leicht: ${t.q}`);
+        // Lastwagen ab Stufe 7: keine glatten Tonnen
+        if (t.k === 's:laster' && lv >= 7 && !/schon \d+ t \d+ kg/.test(t.q)) bad.push(`${s.id}${lv} [Lastwagen] glatte Tonnen: ${t.q}`);
+        if (t.k === 's:vergleich') {
+          // [Flaschen] die größere kostet mehr, die Literpreise liegen höchstens ein Viertel auseinander und zwischen 1 € und 5 €
+          const ml = (x) => { const m = /^(?:(\d+) l)? ?(?:(\d+) ml)?$/.exec(x); return Number(m[1] || 0) * 1000 + Number(m[2] || 0); };
+          const b2 = [...t.q.matchAll(/Flasche mit (.+?) kostet (\d+),(\d\d) €/g)].map((m) => ({ w: ml(m[1]), c: Number(m[2]) * 100 + Number(m[3]) }));
+          const lit = b2.map((x) => (x.c * 1000) / x.w);
+          if (b2.length !== 2 || (b2[0].w - b2[1].w) * (b2[0].c - b2[1].c) <= 0) bad.push(`${s.id}${lv} [Flaschen] größere Flasche kostet nicht mehr: ${t.q}`);
+          if (Math.max(...lit) > 1.251 * Math.min(...lit) || Math.min(...lit) < 100 || Math.max(...lit) > 500) bad.push(`${s.id}${lv} [Flaschen] Literpreise ${lit.join(' / ')}: ${t.q}`);
+        }
         sum += G.metric(t);
       }
       means.push(sum / n);
@@ -132,9 +147,16 @@ module.exports = function groessenProps(n) {
     ['s:zaun', 'Ein rechteckiger Garten ist 22 m lang und 15 m breit. Der Zaun verläuft einmal rund um den ganzen Garten. Wie lang ist der Zaun? Antwort: ? m', ['74']],
     ['s:rezept', 'Für einen Kuchenteig braucht man 250 g Zucker. Finn macht 4 solche Teige. Wie viel Zucker braucht er insgesamt? Antwort mit Komma: ? kg', ['1']],
     ['s:gefaess', 'In einem Kanister sind 1,25 l Saft. Finn füllt Gläser mit je 125 ml und lässt 250 ml im Kanister. Wie viele Gläser füllt er? Antwort: ?', ['8']],
+    ['s:laster', 'Ein Lastwagen darf höchstens 8 t laden. Er hat schon 6 t 120 kg geladen. Wie viel darf noch dazukommen? Antwort: ? t ? kg', ['1', '880']],
     ['cnt', 'Ein Brötchen kostet 0,60 €. Paul hat 3,50 €. Wie viele Brötchen kann er höchstens kaufen? Antwort: ?', ['5']],
   ];
   const hand = [];
+  // Auswahlaufgaben von Hand: Flaschen (Kreuzprobe je Liter), Wochentage (auch der alte Wortlaut „ist vor“ aus gespeicherten Wiederholungen)
+  const FL = ['Die erste Flasche', 'Die zweite Flasche', 'Beide kosten für dieselbe Menge gleich viel'], TAGE = ['Montag', 'Dienstag', 'Mittwoch', 'Donnerstag', 'Freitag', 'Samstag', 'Sonntag'];
+  const bottle = (a, pa, b2, pb) => `Saft: Eine Flasche mit ${a} kostet ${pa} €. Eine andere Flasche mit ${b2} kostet ${pb} €. Welche Flasche ist für dieselbe Menge Saft günstiger?`;
+  [['s:vergleich', bottle('500 ml', '0,90', '750 ml', '1,50'), FL, FL[0]], ['s:vergleich', bottle('2 l', '4,80', '500 ml', '1,00'), FL, FL[1]], ['s:vergleich', bottle('1 l', '1,60', '750 ml', '1,20'), FL, FL[2]],
+    ['zwd', 'Heute ist Mittwoch. Welcher Wochentag ist in 17 Tagen?', TAGE, 'Samstag'], ['zwd', 'Heute ist Sonntag. Welcher Wochentag war vor 19 Tagen?', TAGE, 'Dienstag'], ['zwd', 'Heute ist Samstag. Welcher Wochentag ist vor 3 Tagen?', TAGE, 'Mittwoch'],
+  ].forEach(([k, q, opts, a]) => { let sol; try { sol = G.solve({ k, q, opts }); } catch (e) { sol = 'FEHLER ' + e.message; } if (sol !== a) hand.push(`${q} → ${sol} ≠ ${a}`); });
   H.forEach(([k, q, a]) => { let sol; try { sol = G.solve({ k, q }); } catch (e) { sol = 'FEHLER ' + e.message; } if (JSON.stringify(sol) !== JSON.stringify(a)) hand.push(`${q} → ${JSON.stringify(sol)} ≠ ${JSON.stringify(a)}`); });
   /* ---- Gegenprobe: unsinnige Texte müssen der Löser ablehnen (nie raten) ---- */
   const REJ = [['rx', 'Wandle um: 3 m 25 cm = ? kg'], ['rx', 'Wandle um: 325 cm = ? m'], ['rx', 'Wandle um: 3,5 = ? cm'], ['rx', 'Rechne: 3 m + 2 kg = ? m'], ['rx', 'Rechne: 5 m − 7 m = ? m'], ['rx', 'Rechne: 7 m : 2 = ? m'],

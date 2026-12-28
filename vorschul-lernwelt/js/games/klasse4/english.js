@@ -178,11 +178,12 @@
     const skill = R.skill || K.pick(E.ids, { last: R.last });
     R.last = skill;
     const due = K.due(skill); // fällige Fehlaufgabe von gestern zuerst
-    let t = null;
+    let t = null, ersatz = false;
     if (due) {
-      // nur wiederholen, wenn die Daten seit dem Merken unverändert sind (sonst käme ein inzwischen korrigierter Text noch einmal): dann eine neue Aufgabe
-      if (due.p && due.p.dv === E.dataVersion) { try { t = E.build(skill, due.k, due.p); t.review = true; } catch (e) { t = null; } }
-      if (t && (typeof t.q !== 'string' || !Array.isArray(t.opts))) t = null; // beschädigter Merkzettel: einfach eine neue Aufgabe
+      // nur aus bekanntem Datenstand wiederholen (sonst käme ein inzwischen korrigierter Text noch einmal)
+      if (due.p && E.repeatable(due.p.dv)) { try { t = E.build(skill, due.k, due.p); t.review = true; } catch (e) { t = null; } }
+      if (t && (typeof t.q !== 'string' || !Array.isArray(t.opts))) t = null; // beschädigter Merkzettel
+      if (!t) { K.forgetDue(skill); ersatz = true; } // eine neue Aufgabe derselben Fertigkeit tritt an ihre Stelle, auch für die Mission „Auffrischer“
       if (t && R.recent.slice(-3).includes(sig(t))) t = null;
       if (t) R.recent.push(sig(t));
     }
@@ -222,7 +223,7 @@
       if (ms) ctx.timeout(done, ms);
       return b;
     }
-    const ruleEl = () => el('span.en-rule', t.rule);
+    const ruleEl = () => el('span.en-rule', t.after ? [U.emoji(t.after), ' '] : [], t.rule); // das Bild zum Wort erst nach der Antwort: vorher verriete es die Lösung
     /** Nach dem Lösen: Aussprache anhören (nur mit englischer Stimme; nie vorher, damit die Antwort nicht verraten wird) */
     const afterSolved = () => {
       if (hearing() && t.speak && !(t.fig && t.fig.audio)) fb.el.appendChild(speakBtn(t.speak, 'Aussprache anhören'));
@@ -365,7 +366,7 @@
     await finished;
     if (!ctx.active) return;
     const firstTry = ctx.wrongCount === 0;
-    const rep = K.report(skill, firstTry, { k: t.k, p: t.p, review: !!t.review });
+    const rep = K.report(skill, firstTry, { k: t.k, p: t.p, review: !!t.review || ersatz });
     ctx.track(skill, firstTry);
     if (rep.change > 0 && rep.newMax && ctx.active) LT.ui.toast(`Stufe ${rep.lv} in „${def.title}“`, 1800, { say: false });
   }
@@ -387,13 +388,13 @@
       goal: 'Sicherer, spielerischer Umgang mit dem englischen Grundwortschatz und einfachen Satzmustern nach dem LehrplanPLUS Bayern (Fachlehrplan Englisch, Jahrgangsstufe 3/4). Das Kind ordnet Wörter und Bilder zu, hört Wörter, Zahlen, Uhrzeiten und Sätze (britische Gerätestimme, nur nach einem Tipp auf ▶), ergänzt Sätze (I am, she has got, he plays, don’t/doesn’t, a/an, Mehrzahl, in/on/at), ordnet Wörter zu Sätzen, wählt im Gespräch die passende Antwort („Do you like pizza?“ – „Yes, I do.“), liest die Uhr (half past two, quarter to five), sagt das Datum (the third of May) und liest kurze Texte. Die Stufen 6 bis 8 sind Zusatz und Förderung und gehen bewusst über den Lehrplan hinaus (Ordnungszahlen und Datum bis 31, Zahlen über 20, Malnehmen, Gegenwart mit -ing, some/any, much/many, Uhrzeit in Fünf-Minuten-Schritten); der Pflichtstoff steht in den Stufen 1 bis 5. Der Wortschatz (rund 450 Wörter) und alle Beispiele sind von Hand geschrieben, durchgehend britisch (colour, Mum, football, have got) und mit Hunspell (en_GB) geprüft; mehrdeutige Wörter, Gleichklänge und amerikanische Formen kommen als Antwortmöglichkeit nie vor. Bei Lückensätzen prüft eine unabhängige Regelprüfung, dass genau eine Antwort grammatisch ist; bei „Wörter ordnen“ ist belegt, dass nur eine Anordnung einen gültigen Satz ergibt. Das Spiel passt sich je Fertigkeit automatisch an: nach drei richtigen Aufgaben in Folge wird es schwerer (am Anfang schneller), nach zwei falschen leichter. Fehlaufgaben kommen am nächsten Tag noch einmal. Nach dem ersten Fehler gibt es einen Tipp, der die Lösung nicht verrät (bei Hörübungen: noch einmal langsam). Hat das Gerät keine englische Stimme oder ist das Vorlesen ausgeschaltet, erscheinen die Hörübungen zum Lesen. Der Lehrplan nennt keine feste Grammatikliste: die Satzmuster sind eine behutsame Auswahl; die -ing-Form kommt nur als Vorgriff auf Klasse 5 vor.',
       levels: [
         'Stufe 1: Wörter und Bilder zuordnen (drei Antworten), Wort hören und das Bild wählen, Zahlen von 1 bis 10, I am / he is / we are, a und an, einfache Fragen und Antworten (How are you? What is your name?), sehr kurzer Text (Tom, Anna)',
-        'Stufe 2: englisch → deutsch, Zahlen bis 10 hören, have got / has got, Namen im Satz, erste Situationen (danken, sich entschuldigen, grüßen), kurzer Text',
-        'Stufe 3: deutsch → englisch, geschriebene Wörter hören, Zahlen bis 20 (thirteen oder thirty?), Verben mit -s (plays), can + Grundform, Mehrzahl (boxes, babies), Wochentage in der Reihe',
-        'Stufe 4: vier Antworten, „Welches Wort passt nicht?“, kurze Sätze hören und verstehen, Zahlen bis 100, don’t / doesn’t, Fragen mit Do / Does, There is / There are, volle und halbe Stunde, Plusaufgaben',
-        'Stufe 5: Rechtschreibung wählen, Uhrzeit hören und die Uhr wählen, Viertelstunden (quarter past, quarter to), in / on / at, his / her / their, Rätsel „Wer bin ich?“, Texte über Alltag und Wetter',
-        'Stufe 6 (Zusatz über den Lehrplan hinaus): Wörter aus Buchstaben zusammensetzen, kurzes Diktat durch Antippen, Wörter zu Sätzen ordnen, some / any, much / many, Ordnungszahlen bis zwölf, Monate, Uhrzeit wählen, Einkaufen und Zoo-Texte',
-        'Stufe 7 (Zusatz über den Lehrplan hinaus): längere Sätze ordnen, „Welcher Satz ist richtig?“, Uhrzeiten in Fünf-Minuten-Schritten, Ordnungszahlen bis 31, Datum (the third of May), Rätsel mit drei Hinweisen',
-        'Stufe 8 (Zusatz über den Lehrplan hinaus): lange Diktate und Sätze, vier Sätze zur Auswahl, Datum in beide Richtungen, Malnehmen (times), alle Uhrzeiten, Rätsel mit vier Hinweisen'
+        'Stufe 2: englisch → deutsch (das Bild kommt erst nach der Antwort), Zahlen bis 10 hören, have got / has got, Namen im Satz, erste Situationen (danken, sich entschuldigen, grüßen), kurzer Text',
+        'Stufe 3: deutsch → englisch, geschriebene Wörter hören, Zahlen von 11 bis 20 (thirteen oder thirty?), Verben mit -s (plays), can + Grundform, Mehrzahl (boxes, babies), Wochentage in der Reihe',
+        'Stufe 4: vier Antworten, „Welches Wort passt nicht?“, vor allem kurze Sätze hören und verstehen, Zahlen bis 100, don’t / doesn’t, Fragen mit Do / Does, There is / There are, volle und halbe Stunde, Plusaufgaben',
+        'Stufe 5: Rechtschreibung wählen, Uhrzeit hören und die Uhr wählen, Viertelstunden (quarter past, quarter to), in / on / at, his / her / their, Dialoge mit ähnlich klingenden falschen Antworten (How old are you? How are you?), Texte mit 50 bis 80 Wörtern, Rätsel über Tiere, Berufe, Orte und Dinge',
+        'Stufe 6 (Zusatz über den Lehrplan hinaus): Wörter aus Buchstaben zusammensetzen, kurzes Diktat durch Antippen, Wörter zu Sätzen ordnen, some / any, much / many, Ordnungszahlen bis zwölf, Monate, Uhrzeit wählen, Nach dem Weg fragen und Einkaufen, Fragen über zwei Textstellen',
+        'Stufe 7 (Zusatz über den Lehrplan hinaus): seltenere Wörter, Sätze mit sechs und sieben Wörtern ordnen, „Welcher Satz ist richtig?“, Uhrzeiten in Fünf-Minuten-Schritten, Ordnungszahlen bis 31, Datum (the third of May), schwierigere Rätsel',
+        'Stufe 8 (Zusatz über den Lehrplan hinaus): lange Diktate, Sätze mit acht und neun Wörtern ordnen, vier Sätze zur Auswahl, Datum in beide Richtungen, Malnehmen (times), alle Uhrzeiten, Texte, bei denen man zwei Stellen verbinden muss'
       ],
       tip: 'Lassen Sie Ihr Kind englische Wörter und Sätze laut nachsprechen, auch wenn es sie nicht ganz richtig ausspricht: Mut zum Sprechen ist wichtiger als Perfektion. Die Hörübungen nutzen die englische Stimme Ihres Geräts (nur nach dem Tippen auf ▶; auf iPad und iPhone unter Einstellungen > Bedienungshilfen > Gesprochene Inhalte > Stimmen lassen sich englische Stimmen laden). Ohne englische Stimme gibt es dieselben Aufgaben zum Lesen. Hilfreich sind kleine Rituale im Alltag: Wochentag und Datum auf Englisch sagen, die Uhrzeit auf Englisch ablesen, beim Einkaufen Preise auf Englisch nennen. Das Spiel verwendet durchgehend britisches Englisch.',
     },

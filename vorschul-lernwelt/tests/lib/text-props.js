@@ -137,7 +137,28 @@ module.exports = function textProps(n) {
             if (v.pr > 120 || v.g > 30 || v.w > 8 || v.a > 50 || v.d3 < 4 || v.d3 > 16) rb('[Sparen glaubwürdig] Preis ' + v.pr + ', Geschenk ' + v.g + ', Woche ' + v.w + ', Spardose ' + v.a + ', Spielfiguren ' + v.d3);
             if (t.k === 'frage' && t.opts.includes('Wie viele Spieler können mitspielen?') && t.have.includes('d3')) rb('[Sparen Spieler] „Wie viele Spieler?“ wäre mit den Spielfiguren zu erraten');
           }
+          if (t.sc === 'sparen' && (v.d4 < 5 || v.d4 > 30)) rb('[Sparen glaubwürdig] der Spielwarenladen ist ' + v.d4 + ' Minuten entfernt');
+          if (t.sc === 'backen' && (v.d1 < 160 || v.d1 > 200)) rb('[Backen glaubwürdig] der Ofen hat ' + v.d1 + ' Grad');
+          if (t.k === 'frage' && lv >= 5) {
+            // [Fragen nah] mindestens zwei falsche Fragen, zu denen GENAU EINE Angabe fehlt (eigene Zählung aus den Szenendaten)
+            const sc = X.scene(t.sc), miss = (list) => list.filter((x) => !t.have.includes(x)).length;
+            const lvs = (d) => (typeof d === 'string' ? [d] : [...new Set(d.slice(1).flatMap(lvs))]);
+            const one = t.opts.filter((o) => o !== t.a && (sc.nah.some((x) => x.ask(v) === o && miss(x.need) === 1) || Object.values(sc.T).some((T) => T.ask(v) === o && Math.min(...T.a.map((d) => miss(lvs(d)))) === 1))).length;
+            if (one < 2) rb('[Fragen nah] nur ' + one + ' nahe Fragen: ' + t.opts.join(' / '));
+          }
+          if (t.k === 'fehlt') {
+            // [Fehlt glaubwürdig] höchstens eine falsche Antwort ist eine Nebensache, alle anderen sind Kernangaben der Szene
+            const sc = X.scene(t.sc), core = Object.values(sc.F).map((f) => cap(f.l(v)));
+            const side = t.opts.filter((o) => !core.includes(o)); if (side.length > 1) rb('[Fehlt glaubwürdig] ' + side.join(' / '));
+          }
           if (t.sc === 'kauf' && v.pay !== undefined && (v.pay > 100 || v.pay > 3 * Math.min(v.n1 * v.p1, v.n2 * v.p2))) rb('[Kauf glaubwürdig] bezahlt ' + v.pay + ' € für ' + v.n1 * v.p1 + ' und ' + v.n2 * v.p2 + ' €');
+          // [Fehlt eindeutig] Mit der Länge der ganzen Tour ließen sich Sonntag und Unterschied ebenfalls ausrechnen (Tour − Samstag)
+          if (t.k === 'fehlt' && t.sc === 'rad' && /am Sonntag/.test(t.q) && t.opts.includes('Die Länge der ganzen Tour')) rb('[Fehlt eindeutig] auch die Länge der Tour würde helfen');
+          if (t.sc === 'bus' && v.g && /Die Kinder sind \d+ Jahre alt/.test(t.q)) rb('[Schule glaubwürdig] eine ganze Schule ist nicht gleich alt');
+          if (t.sc === 'lesen' && v.d3 !== undefined && (v.d3 < v.s - 10 || v.d3 > 2 * v.s)) rb('[Buch glaubwürdig] ' + v.d3 + ' g bei ' + v.s + ' Seiten');
+          // [Wortlaut] Diese Fragen ließen offen, was mitzählt: nur die Neuen oder alle, nur eine Sorte oder beide
+          const alles = [t.q].concat(t.opts || []).join(' ');
+          if (/nimmt die Klasse insgesamt ein|kostet der ganze Einkauf|wenn alle Bücher einsortiert sind|alle Sticker einklebt|Wie viele Personen gehören zum Ausflug/.test(alles)) rb('[Wortlaut] mehrdeutige Frage');
           if (t.sc === 'rad' && (v.so > 60 || v.ziel > 120)) rb('[Rad glaubwürdig] Sonntag ' + v.so + ' km, Tour ' + v.ziel + ' km');
         }
         if (/Von jedem Baum|Freundinnen/.test(t.q)) bad.push(`${s.id}${lv} [Wortlaut] mehrdeutig oder falsches Genus: ${t.q}`);
@@ -203,7 +224,7 @@ module.exports = function textProps(n) {
     sc.sib.forEach((pr) => { if (pr.length !== 2 || !sc.T[pr[0]] || !sc.T[pr[1]]) scn.push(id + ': sib-Paar ' + pr); });
     if (!Array.isArray(sc.decoys) || sc.decoys.length < 3 || !Array.isArray(sc.decd) || sc.decd.length !== sc.decoys.length) scn.push(id + ': decoys/decd');
     else sc.decd.forEach((d) => { (d === null ? [] : Array.isArray(d) ? d : [d]).forEach((x) => { if (dids.indexOf(x) < 0) scn.push(id + ': decd ' + x); }); });
-    if (!Array.isArray(sc.dl) || sc.dl.length < 2) scn.push(id + ': dl');
+    if (!Array.isArray(sc.nah) || sc.nah.length < 3 || sc.nah.some((o) => typeof o.ask !== 'function' || !Array.isArray(o.need) || o.need.length < 2 || o.need.filter((x) => x === null).length > 1 || o.need.some((x) => x !== null && ids.concat(dids).indexOf(x) < 0))) scn.push(id + ': nah');
     if (Object.keys(sc.T).length < 4 || dids.length < 3 || ids.length < 3) scn.push(id + ': zu wenig Ziele/Angaben');
     let evaluated = 0;
     for (let lv = 1; lv <= 8; lv++) {
@@ -223,8 +244,8 @@ module.exports = function textProps(n) {
           if (!/^[A-ZÄÖÜ0-9].*[.]$/.test(t)) scn.push(`${id} ${f}: Satz beginnt klein/endet ohne Punkt „${t}“`);
         });
         if (/\d/.test(sc.intro(v))) scn.push(id + ': Zahl in der Einleitung');
-        sc.dl.forEach((d) => { const l = cap(d(v)); if (/\d/.test(l) || labs.has(l)) scn.push(`${id} dl doppelt/mit Ziffer „${l}“`); labs.add(l); });
         const asks = allAsk(sc, v);
+        sc.nah.forEach((o) => { const q = o.ask(v); if (asks.indexOf(q) >= 0 || sc.decoys.some((d) => d(v) === q) || /\d/.test(q) || !/\?$/.test(q)) scn.push(`${id} nahe Frage „${q}“`); });
         if (new Set(asks).size !== asks.length) scn.push(`${id}${lv} Fragen doppelt ${asks.join(' | ')}`);
         sc.decoys.forEach((d) => { const q = d(v); if (asks.indexOf(q) >= 0) scn.push(`${id} Nicht-Frage ist eine echte Frage „${q}“`); if (/\d/.test(q) || !/\?$/.test(q)) scn.push(`${id} Nicht-Frage „${q}“`); });
         Object.keys(sc.T).forEach((tid) => {
@@ -503,7 +524,7 @@ module.exports = function textProps(n) {
   /* ============================ Rechtschreibung ============================ */
   const corpus = new Set();
   X.SKILLS.forEach((s) => { for (let lv = 1; lv <= 8; lv++) { for (let i = 0; i < 40; i++) { const t = X.gen(s.id, lv); [t.q, t.tip, t.show, t.a && t.a.join, ...(t.opts || []), ...(t.way || []), (t.fig && t.fig.head)].forEach((x) => { if (typeof x === 'string') corpus.add(x); }); } } });
-  X.SCENES.forEach((sc) => { const v = sc.gen(5); if (!v) return; corpus.add(sc.intro(v)); Object.keys(sc.F).forEach((k) => corpus.add(sc.F[k].t(v) + ' ' + sc.F[k].l(v))); Object.keys(sc.D).forEach((k) => corpus.add(sc.D[k].t(v) + ' ' + sc.D[k].l(v))); Object.keys(sc.T).forEach((k) => { corpus.add(sc.T[k].ask(v)); corpus.add(sc.T[k].tip(v)); }); sc.decoys.forEach((d) => corpus.add(d(v))); sc.dl.forEach((d) => corpus.add(d(v))); });
+  X.SCENES.forEach((sc) => { const v = sc.gen(5); if (!v) return; corpus.add(sc.intro(v)); Object.keys(sc.F).forEach((k) => corpus.add(sc.F[k].t(v) + ' ' + sc.F[k].l(v))); Object.keys(sc.D).forEach((k) => corpus.add(sc.D[k].t(v) + ' ' + sc.D[k].l(v))); Object.keys(sc.T).forEach((k) => { corpus.add(sc.T[k].ask(v)); corpus.add(sc.T[k].tip(v)); }); sc.decoys.forEach((d) => corpus.add(d(v))); sc.nah.forEach((o) => corpus.add(o.ask(v))); });
   X.CHARTS.forEach((c) => { corpus.add(c.head); corpus.add(c.unit); c.pool.forEach((x) => corpus.add(x)); });
   X.PRICES.forEach((p) => { corpus.add(p.head); p.items.forEach((i) => { corpus.add(i[0]); corpus.add(i[1]); }); });
   X.TABLES.forEach((tb2) => { corpus.add(tb2.head); corpus.add(tb2.unit); tb2.rows.forEach((x) => corpus.add(x)); tb2.cols.forEach((x) => corpus.add(x)); });

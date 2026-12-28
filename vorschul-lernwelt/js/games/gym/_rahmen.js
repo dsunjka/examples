@@ -24,7 +24,9 @@
        gen(lv, R, fix) { return aufgabe; },
        solve(t) { return antwort; },  // optional, empfohlen: UNABHÄNGIGER Löser (liest die Aufgabe, nicht den Erzeuger) → given, siehe unten
        minVariety: 8,                 // optional: so viele verschiedene Aufgaben verlangt lint je Stufe (bei 40 Versuchen)
-       start: 2,                      // optional: Startstufe (Standard 2)
+       start: 2,                      // optional: Startstufe (Standard 2). Zurück geht es bis Stufe 2, bei Start 2 bis Stufe 1.
+       frueher: { 'alte-art': (R, fix, lv) => aufgabe }, // optional: Erzeuger abgelöster Arten (Schlüssel = altes aufgabe.k). Sie werden
+                                      // nicht mehr gezogen, bauen aber gespeicherte Fehlaufgaben genau so wieder auf, wie sie waren.
      }],
    });                                // eigene Aufgabentypen vorher mit LT.gym.type(…) anmelden
 
@@ -122,7 +124,9 @@
   G.build = function (station, skillId, lv, seed, fix) {
     const def = stationOf(station), skill = def && skillOf(def, skillId);
     if (!skill) throw new Error('unbekannte Station oder Fertigkeit: ' + skillId);
-    const t = skill.gen(lv, G.rng(seed), fix && fix.id != null ? { id: fix.id } : {});
+    const old = fix && skill.frueher && Object.prototype.hasOwnProperty.call(skill.frueher, fix.k) ? skill.frueher[fix.k] : null;
+    const R = G.rng(seed), f = fix && fix.id != null ? { id: fix.id } : {};
+    const t = old ? old(R, f, lv) : skill.gen(lv, R, f);
     if (!t) return null;
     t.skill = skill.id;
     t.lv = lv;
@@ -153,14 +157,11 @@
     const p = due.p || {};
     let t = null;
     try {
-      if (Number.isInteger(p.lv) && p.lv >= 1 && p.lv <= K.MAX_LEVEL && Number.isFinite(p.s)) t = G.build(def, skillId, p.lv, p.s, p);
+      if (Number.isInteger(p.lv) && p.lv >= 1 && p.lv <= K.MAX_LEVEL && Number.isFinite(p.s)) t = G.build(def, skillId, p.lv, p.s, Object.assign({}, p, { k: due.k }));
       if (t && G.lintTask(t).length) t = null;
     } catch (e) { t = null; console.warn('Wiederholung nicht aufbaubar', skillId, e); }
     if (!t) {
-      const r = K.skills()[skillId];
-      r.rep.shift();
-      if (!r.rep.length) { delete r.rep; delete r.due; }
-      LT.progress.save(true);
+      K.forgetDue(skillId);
       return null;
     }
     t.review = true;

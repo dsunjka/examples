@@ -91,6 +91,11 @@
       parent:
         'Feinmotorik und Graphomotorik als Vorbereitung auf das Schreiben: Schwungübungen, Ziffern und Buchstaben in richtiger Schreibrichtung nachspuren, Zahlen der Reihe nach verbinden, kreatives Ausmalen.',
       games: ['nachspuren', 'punkte-verbinden', 'ausmalen', 'rechne-male', 'spiegel-atelier'],
+      // Ab Klasse 4 (…K4): ohne Nachspuren und Punkte-verbinden, die beiden Klasse-4-Spiele zuerst
+      helloK4: 'Willkommen in der Malwerkstatt! Hier malst du mit Rechenaufgaben und zeichnest Spiegelmuster.',
+      parentK4:
+        'Kreatives mit Mathematik der Klasse 4: „Rechne & male“ übt Kopfrechnen (Einmaleins, Teilen, Plus und Minus, Rechentricks) auf der aktuellen Stufe Ihres Kindes, das Ergebnis bestimmt die Farbe. Im „Spiegel-Atelier“ entstehen eigene Muster mit Achsen- und Drehsymmetrie.',
+      gamesK4: ['rechne-male', 'spiegel-atelier', 'ausmalen'],
     },
     /* ---- Schule (Brücke Vorschule → Ende Klasse 1). grade:1 = eigene Reihe auf der Weltkarte ---- */
     {
@@ -158,7 +163,7 @@
       soft: '#e5dbff',
       hello: 'Willkommen in der Sprach-Werkstatt! Hier knobeln wir an Wörtern, Sätzen und der Rechtschreibung.',
       parent:
-        'Deutsch Klasse 3/4 (LehrplanPLUS Bayern: Sprechen und Zuhören, Lesen, Schreiben, Sprache und Sprachgebrauch untersuchen): Rechtschreibstrategien, Wortarten (Nomen, Verb, Adjektiv), Zeitformen, Satzglieder (Subjekt, Prädikat, Objekt), Texte verstehen und längeres Dranbleiben an mehreren Texten.',
+        'Deutsch Klasse 3/4 (LehrplanPLUS Bayern: Lesen, Richtig schreiben, Sprache und Sprachgebrauch untersuchen): Rechtschreibstrategien, Zeitformen der Verben, Satzarten und Satzglieder (Subjekt, Prädikat, Objekt, Orts- und Zeitangabe), Texte verstehen und längeres Dranbleiben an mehreren Texten. Noch nicht dabei: Wortarten bestimmen und die vier Fälle. Eigene Texte (Aufsatz) und frei formulierte Antworten übt die App nicht; das braucht Heft und Stift.',
       games: [],
     },
     sach4: {
@@ -271,26 +276,27 @@
     const a = typeof areaId === 'object' ? areaId : LT.areaById(areaId);
     return !!a && stageOk(a.stages, stage, a.id);
   };
-  /** Ist das Spiel für die Lernstufe sichtbar? (def.stages, sonst die Insel) */
+  /** Ist das Spiel für die Lernstufe sichtbar? (def.stages, sonst die Insel; def.sichtbar(stage) kann es zusätzlich ausblenden) */
   LT.gameShown = function (gameId, stage) {
     const g = typeof gameId === 'object' ? gameId : LT.games[gameId];
     if (!g) return false;
+    if (typeof g.sichtbar === 'function' && !g.sichtbar(stage || stageNow())) return false;
     if (Array.isArray(g.stages) && g.stages.length) return stageOk(g.stages, stage, g.area);
     return LT.areaShown(g.area, stage);
   };
 
   LT.areaById = (id) => LT.areas.find((a) => a.id === id) || null;
-  /** Inseln in Anzeige-Reihenfolge (Karte 2D und 3D). Ab Klasse 5 steht der höchste Jahrgang vorn; darunter unverändert LT.areas. */
-  LT.orderedAreas = () => {
-    let high = false;
-    try { high = LT.progress.stageRank() >= 3; } catch (e) { high = false; }
-    return high ? LT.areas.slice().sort((a, b) => (b.grade || 0) - (a.grade || 0)) : LT.areas;
-  };
+  /** Spielt das Kind auf Klasse 4 oder höher? */
+  const ab4 = () => LT.stages.atLeast(stageNow(), 'klasse4');
+  /** Text einer Insel für das spielende Kind (feld: 'hello' | 'parent'); ab Klasse 4 gilt der eigene (…K4), falls es einen gibt. */
+  LT.areaText = (a, feld) => (ab4() && a[feld + 'K4']) || a[feld];
+  /** Inseln in Anzeige-Reihenfolge (Karte 2D und 3D). Ab Klasse 4 steht der höchste Jahrgang vorn, die Malwerkstatt hinten; darunter unverändert LT.areas. */
+  LT.orderedAreas = () => (ab4() ? LT.areas.slice().sort((a, b) => (b.grade || 0) - (a.grade || 0)) : LT.areas);
   /** Vorhandene Spiele eines Bereichs in Anzeige-Reihenfolge. */
   LT.gamesOfArea = function (areaId) {
     const a = LT.areaById(areaId);
     if (!a) return [];
-    const ordered = a.games.filter((id) => LT.games[id]);
+    const ordered = ((ab4() && a.gamesK4) || a.games).filter((id) => LT.games[id]);
     // Spiele, die registriert, aber nicht in der Liste sind, hinten anfügen
     LT.gameOrder.forEach((id) => {
       if (LT.games[id].area === areaId && !ordered.includes(id)) ordered.push(id);

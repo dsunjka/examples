@@ -41,15 +41,23 @@ module.exports = function radProps(n) {
     'ab-arm-rechts': /^Mit dem rechten Arm$/, 'ab-indirekt-warum': /rechten Rand.*Verkehr aus beiden Richtungen/, 'ab-rechts-rand': /^Am rechten Rand/, 'ab-mitte-warten': /^Ich warte, bis er vorbei ist$/,
     'rd-hupe': /Glocke/, 'rd-hinten-rot': /^Rot$/, 'rd-nebel': /^Ja, bei schlechter Sicht/,
     'sz-spiel': /Schrittgeschwindigkeit.*Rücksicht/, 'sz-rvl': /^Ich lasse das Auto zuerst/, 'sz-ampel-fuss': /^Ich warte, denn/,
-    'rg-lenker': /^An den Lenker$/, 'rg-zebra-wer': /^Die Fußgänger$/, 'rg-gehweg-frei': /^Ich darf dort fahren, muss aber langsam/, 'rg-land-zwei': /^Sie fahren hintereinander.*mindestens 2 Meter/,
+    'rg-lenker': /hält den Lenker/, 'rg-zebra-wer': /^Die Fußgänger$/, 'rg-gehweg-frei': /^Ich darf dort fahren, muss aber langsam/, 'rg-land-zwei': /^Sie fahren hintereinander.*mindestens 2 Meter/,
     'ab-ankuendigen': /Rechtzeitig und deutlich/, 'ab-wozu-hand': /früh sehen/, 'ab-rechts': /nach hinten.*Arm/, 'ab-erst': /nach hinten/, 'ab-warum-schulter': /von hinten ein Fahrzeug/, 'ab-einordnen': /^B$/,
     'ab-nochmal': /noch einmal nach hinten/, 'ab-indirekt': /rechten Rand anhalten/, 'ab-gegen': /^Das Auto, ich warte$/, 'ab-fussgaenger': /warte, bis sie/,
     'rd-bremsen': /^Zwei$/, 'rd-klingel': /Glocke/, 'rd-farbe': /Vorn weiß, hinten rot/, 'rd-wann': /Dämmerung.*Dunkelheit/, 'rd-blinken': /^Nein/, 'rd-pedal': /^Gelb$/, 'rd-seite': /Reflexstreifen|Speichenstrahler/,
     'rd-akku': /Batterie und Akku sind erlaubt/, 'rd-abnehmbar': /Dämmerung und Dunkelheit/, 'rd-nicht-pflicht': /[Hh]elm/,
     'sz-tuer': /genug Abstand/, 'sz-lkw': /hinter ihm/, 'sz-lkw-ampel': /^Hinter den Lkw/, 'sz-zebra': /halte an.*Fußgänger/, 'sz-rot': /Haltlinie.*warte/, 'sz-gelb': /halte.*an/, 'sz-handy': /halte.*an.*dann/,
-    'sz-kopf': /Besser nicht.*Hupen/ };
+    'sz-kopf': /Besser nicht.*Hupen/,
+    'rg-gehweg7-radweg': /^Auf dem Gehweg oder auf diesem Radweg$/, 'rg-gehweg-geschwister': /^Nur Paul$/, 'rg-gehweg-grenze': /10\. Geburtstag/, 'rg-240': /muss den Weg benutzen und auf Fußgänger Rücksicht/, 'rg-241': /Seite.*Fahrrad zeigt/,
+    'rg-radweg-ohne': /darf den Radweg benutzen, muss aber nicht/, 'rg-239': /schieben$/, 'rg-250': /^Fahren ist verboten, schieben ist erlaubt$/, 'rg-254': /^Nur für den Radverkehr$/, 'rg-102': /rechts vor links/, 'rg-stopp-anders': /^Anhalten$/,
+    'rg-stopp-linie': /andere Straße gut überblicken/, 'rg-267-ziel': /nicht hinein/, 'rg-325-wer': /^Die Fußgänger$/, 'rg-abstand-mehr': /^Einen halben Meter mehr$/, 'rg-sicht': /^Ich halte an/, 'rg-205-links': /^Das Auto, ich warte$/, 'rg-306-rechts': /^Ich, denn hier regeln die Schilder/,
+    'ab-klingeln': /^Nein.*Arm/, 'ab-arm-links': /^Mit dem linken Arm$/, 'ab-zu-spaet': /zu spät/, 'ab-hand-lenker': /^Eine Hand bleibt am Lenker$/, 'ab-rechts-schulter': /^Ja, vor jedem/, 'ab-wie-oft': /^Zweimal/, 'ab-auto-ueberholt': /lasse es vorbei/,
+    'ab-gegenfahrbahn': /^Nein.*meiner Seite/, 'ab-gegen-rad': /^Ich$/, 'ab-kind-links': /lasse das Kind/, 'ab-indirekt-wo': /rechten Rand aus, hinter der Kreuzung/,
+    'rd-bremse-warum': /wenn eine ausfällt/, 'rd-bremse-kaputt': /repariert/, 'rd-vorn-weiss': /^Weiß$/, 'rd-vorn-rot': /falsch.*weißes Licht/, 'rd-was-rot': /^Rücklicht und Rückstrahler hinten$/, 'rd-laternen': /^Ja, ab der Dämmerung/,
+    'rd-pedal-richtung': /^Nach vorn und nach hinten$/, 'rd-streifen': /^Weiß$/, 'rd-speichen-je': /^Zwei$/, 'rd-speichen-alle': /^Vier$/, 'rd-seite-abend': /Reflexstreifen oder Speichenstrahler/, 'rd-licht-mittag': /^Ja, am hellen Tag/ };
   // Fragetext-Muster (Pflicht-Stichwörter je Kennung, damit eine vertauschte Frage auffällt)
-  const FRAGE = { 'rg-abstand-in': /Stadt/, 'rg-abstand-aus': /Landstraße|außerhalb/, 'rg-gehweg7': /7 Jahre/, 'rg-gehweg9': /9 Jahre/, 'rg-gehweg10': /10\. Geburtstag/, 'rg-helm': /[Hh]elm/, 'rd-pedal': /Pedal/, 'rd-bremsen': /Bremsen/ };
+  const FRAGE = { 'rg-abstand-in': /Stadt/, 'rg-abstand-aus': /Landstraße|außerhalb/, 'rg-gehweg7': /7 Jahre/, 'rg-gehweg9': /9 Jahre/, 'rg-gehweg10': /10\. Geburtstag/, 'rg-helm': /[Hh]elm/, 'rd-pedal': /Pedal/, 'rd-bremsen': /Bremsen/,
+    'rg-lenker': /andere Hand/, 'rg-gehweg-geschwister': /Paul ist 9, Klara ist 11/, 'rg-gehweg-grenze': /darfst/, 'rg-gehweg7-radweg': /7 Jahre.*baulich/, 'rg-abstand-mehr': /im Ort.*Landstraße/, 'rd-vorn-weiss': /vorn/, 'rd-speichen-je': /jedes Rad/, 'rd-speichen-alle': /zusammen/, 'rd-streifen': /Reflexstreifen/, 'ab-arm-links': /nach links/ };
   const NAMEK = { car: 'Auto', bike: 'Fahrrad', truck: 'Lkw' };
   const MAXSIGNS = Object.keys(NAME).length;
 
@@ -324,7 +332,7 @@ module.exports = function radProps(n) {
   ids.forEach((id) => {
     const means = [], cnt = [];
     for (let lv = 1; lv <= 8; lv++) {
-      const vals = [], dist = new Set();
+      const vals = [], dist = new Set(), inhalt = new Set();
       for (let i = 0; i < n; i++) {
         let t;
         const tag = id + ' L' + lv + ' #' + i;
@@ -333,6 +341,8 @@ module.exports = function radProps(n) {
         total[id] = (total[id] || 0) + 1;
         vals.push(t.m.val);
         dist.add(t.k + '/' + (t.fig && t.fig.scene ? JSON.stringify(t.fig.scene) : t.fig ? JSON.stringify(t.fig) : '') + '/' + t.q + '/' + (t.opts || []).join(','));
+        // verschiedene INHALTE: Reihenfolge der Antworten und Verzierungen des Bildes zählen nicht mit
+        inhalt.add(t.k + '/' + (t.fig && t.fig.scene ? JSON.stringify(t.fig.scene) : t.k.indexOf('fehlt') === 0 ? t.a : t.fig ? JSON.stringify(t.fig) : t.q));
         seenKinds[id + ':' + (t.k.indexOf('h:') === 0 ? 'h' : t.k)] = 1;
         stats.byKind[t.k.indexOf('h:') === 0 ? 'hand' : t.k] = (stats.byKind[t.k.indexOf('h:') === 0 ? 'hand' : t.k] || 0) + 1;
         const tg = tag + ' (' + t.k + ')';
@@ -377,8 +387,12 @@ module.exports = function radProps(n) {
       }
       const mean = vals.reduce((a, b) => a + b, 0) / (vals.length || 1);
       means.push(mean); cnt.push(dist.size);
-      rows.push([id, lv, dist.size, Math.round(mean * 100) / 100]);
+      rows.push([id, lv, dist.size, Math.round(mean * 100) / 100, inhalt.size]);
       if (dist.size < Math.min(15, n * 0.4)) fail(id + ' L' + lv + ': nur ' + dist.size + ' verschiedene Aufgaben');
+      // Vorrat der Fertigkeiten mit handgeschriebenen Fragen: auf jeder Stufe mehr verschiedene Inhalte als eine Runde Aufgaben hat (8), ab Stufe 4 genug für fast zwei Runden,
+      // bei den Regeln überall. (Zeichen: Auf Stufe 1 kommen mit Absicht nur die sechs bekanntesten.)
+      const soll = id === 'frzeichen' ? 0 : id === 'frregeln' || lv >= 4 ? 13 : lv === 3 ? 11 : 9;
+      if (n >= 150 && inhalt.size < soll) fail(id + ' L' + lv + ': nur ' + inhalt.size + ' verschiedene Inhalte (mindestens ' + soll + ')');
     }
     const rho = Math.round(spear(means) * 100) / 100;
     let drop = 0; for (let i = 1; i < means.length; i++) drop = Math.max(drop, means[i - 1] - means[i]);

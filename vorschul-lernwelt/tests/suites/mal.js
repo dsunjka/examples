@@ -59,7 +59,7 @@ module.exports = async function mal(env) {
       return o;
     });
     add('Spiele angemeldet: Bereich Malwerkstatt, kreativ, frei (type free), Klasse 4 (grade 4, nur Lernstufe klasse4), mit Elterntext; im Bereich eingetragen', JSON.stringify(R.def) === JSON.stringify([['werkstatt', 'kreativ', 'free', 4, 'klasse4', true, true, 1], ['werkstatt', 'kreativ', 'free', 4, 'klasse4', true, true, 1]]) && R.area.includes('rechne-male') && R.area.includes('spiegel-atelier'), JSON.stringify([R.def, R.area]));
-    add('Lernstufen-Filter: in Klasse 4 sichtbar und frei (Regel U8), in Klasse 1 und Vorschule unsichtbar; Malwerkstatt zeigt in Klasse 4 Ausmalen und beide', R.shown.k4.join() === 'ausmalen,rechne-male,spiegel-atelier' && R.shown.k1.every((x) => !x) && R.shown.v.every((x) => !x) && R.open.every(Boolean), JSON.stringify([R.shown, R.open]));
+    add('Lernstufen-Filter: in Klasse 4 sichtbar und frei (Regel U8), in Klasse 1 und Vorschule unsichtbar; Malwerkstatt zeigt in Klasse 4 beide (Ausmalen nur mit gespeicherten Bildern, siehe rundherum.js)', R.shown.k4.join() === 'rechne-male,spiegel-atelier' && R.shown.k1.every((x) => !x) && R.shown.v.every((x) => !x) && R.open.every(Boolean), JSON.stringify([R.shown, R.open]));
     add('Ausmalbilder für Kleinere unverändert: 10 Bilder, kein grade, Art kreativ', R.ausmalen[0] === 10 && R.ausmalen[1] === 'flo,haus,auto,blume,fisch,rakete,dino,schmetterling,schiff,regenbogen' && R.ausmalen[2] && R.ausmalen[3] === 'kreativ', JSON.stringify(R.ausmalen));
     add('Dateien: in index.html (Stylesheet, Skripte in der richtigen Reihenfolge, charset utf-8; der Service Worker liest sie von dort, CACHE-Name mit Versionsnummer), ohne :hover, ohne Doppelklick/Maus-Ereignisse, ohne endlose Animationen, ohne Modellnamen, keine „ue/ae“-Ersatzschreibung', R.index.every(Boolean) && R.charset && R.order.every(Boolean) && R.sw && Object.values(R.files).every((f) => !f.hover && !f.dbl && !f.infinite && !f.model && !f.umlaut), JSON.stringify([R.index, R.charset, R.order, R.sw, R.files]));
     add('Motive: mindestens 10', R.motifs >= 10, String(R.motifs));
@@ -381,7 +381,7 @@ module.exports = async function mal(env) {
       [1, 2, 3, 4, 5, 6, 7, 8].forEach((lv) => { RM.SKILLS.forEach((s) => { K.skills()[s] = { lv, n: 20, ok: 10, streak: 0, t: 0 }; }); for (let i = 0; i < 25; i++) check(RM.makeBounds()); });
       o.bounds = [rangeBad, textBad, boundsBad];
       // 1000 Aufgaben je Motiv und Stufe
-      const stats = { total: 0, bad: [], synth: 0, off: 0, nofit: 0, due: 0, perCombo: [], texts: 0 };
+      const stats = { total: 0, bad: [], synth: 0, off: 0, nofit: 0, due: 0, easy: [], perCombo: [], texts: 0 };
       const t0 = performance.now();
       for (let lv = 1; lv <= 8; lv++) {
         RM.SKILLS.forEach((s) => { K.skills()[s] = { lv, n: 20, ok: 10, streak: 0, t: 0 }; });
@@ -406,7 +406,12 @@ module.exports = async function mal(env) {
                 else if (!w.a[i] || RM.pack(t).length < 3) why = 'nicht gespeichert';
                 else { const u = RM.unpack(w.a[i]); if (!u || u.q !== t.q || u.a !== t.a) why = 'unpack ' + t.q; }
                 seen.add(t && t.q);
-                if (t && t.synthetic) stats.synth++;
+                if (t && t.synthetic) {
+                  stats.synth++;
+                  // [Ersatz] kein Faktor oder Teiler 2 und 10, bei Plus und Minus nur Zahlen ab 20
+                  const z = t.q.replace(/\./g, '').match(/\d+/g).map(Number);
+                  if (/[·:]/.test(t.q) ? z.concat(t.a).some((x) => x === 2 || x === 10) : z.some((x) => x < 20)) stats.easy.push(t.q);
+                }
                 if (t && t.offset) stats.off++;
               }
               if (why && stats.bad.length < 5) stats.bad.push([lv, m.id, i, why]);
@@ -426,6 +431,7 @@ module.exports = async function mal(env) {
     const tk = T.tasks;
     add('Ergebnisbereiche: lückenlos von 0 bis „ab …“, jeder Wert liegt in genau einem Bereich, Texte verschieden (100 Zufallsgrenzen, 200 echte Grenzen aus allen 8 Stufen)', T.bounds.join() === '0,0,0', JSON.stringify(T.bounds));
     add(`Aufgaben: ${tk.total} Aufgaben (mindestens 1000 je Motiv und Stufe, ${tk.perCombo.length} Kombinationen) – unabhängiger Löser stimmt, Ergebnis liegt im Bereich der Fläche, Text ist ein reiner Rechenausdruck, passt in das Textfeld, keine doppelten Aufgaben im Bild, Speichern/Wiederherstellen gleich`, tk.perCombo.length === 88 && tk.perCombo.every((n) => n >= 1000) && !tk.badN, JSON.stringify([tk.badN, tk.bad, tk.perCombo.length]));
+    add('Aufgaben: Ersatzaufgaben sind altersgemäß (Malnehmen und Teilen ohne 2 und 10, Plus und Minus nur mit Zahlen ab 20)', tk.synth > 0 && !tk.easy.length, JSON.stringify([tk.synth, tk.easy.length, tk.easy.slice(0, 8)]));
     add('Aufgaben: überwiegend echte Dojo-Aufgaben der eigenen Stufe (Ersatzaufgaben höchstens 5 %, andere Stufe höchstens 40 %), Stufe 8 ergibt größere Grenzen als Stufe 1', tk.synth <= tk.total * 0.05 && tk.off <= tk.total * 0.4 && T.level[1] > T.level[0], JSON.stringify([tk.total, tk.synth, tk.off, tk.nofit, T.level, tk.ms + ' ms']));
     await page.context().close();
   });

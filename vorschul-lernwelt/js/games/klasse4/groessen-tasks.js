@@ -652,7 +652,7 @@ const DECPAIRS = ['€/ct', 'm/cm'];
     const i = ri(0, 6), n = ri(s.min || 2, s.max || 20), fwd = chance(0.6);
     const right = WD[(((fwd ? i + n : i - n) % 7) + 7) % 7];
     const others = shuffle(WD.filter((d) => d !== right)).slice(0, 3);
-    const q = `Heute ist ${WD[i]}. Welcher Wochentag ist ${fwd ? 'in' : 'vor'} ${n} Tagen?`;
+    const q = `Heute ist ${WD[i]}. Welcher Wochentag ${fwd ? 'ist in' : 'war vor'} ${n} Tagen?`;
     return { k: 'zwd', ui: 'choice', q, opts: shuffle([right].concat(others)), a: right,
       tip: 'Eine Woche hat 7 Tage: Nach 7 Tagen ist wieder derselbe Wochentag. Ziehe ganze Wochen ab, dann bleibt nur noch ein kleiner Rest zum Weiterzählen.' };
   };
@@ -730,7 +730,9 @@ const DECPAIRS = ['€/ct', 'm/cm'];
       v: n, plain: true, tg: null, tip: 'Ziehe erst den Rest ab, der im Kanister bleibt. Dann teilst du, wie oft ein Glas in den Rest passt. Schreibe alles in ml: 1 l = 1000 ml.', _tot: tot };
   };
   SACH.laster = (lv) => {
-    const max = pick([7, 8, 10, 12]), have = max * 1000 - 500 * ri(1, Math.min(7 + lv, 2 * max - 1));
+    const max = pick([7, 8, 10, 12]);
+    // ab Stufe 7 beliebige Zehner-Kilogramm und immer ein Übertrag, darunter halbe und ganze Tonnen
+    const have = max * 1000 - (lv >= 7 ? 1000 * ri(1, max - 3) + 10 * ri(6, 94) : 500 * ri(1, Math.min(7 + lv, 2 * max - 1)));
     const h = have;
     return { q: `Ein Lastwagen darf höchstens ${max} t laden. Er hat schon ${qc(h * 1000, 't', 'kg')} geladen. Wie viel darf noch dazukommen? Antwort: ? t ? kg`, v: (max * 1000 - h) * 1000, tg: { u: 't', u2: 'kg' },
       tip: '1 t = 1000 kg. Rechne am besten alles in kg oder ziehe Tonnen und Kilogramm getrennt ab und borge dir bei Bedarf eine Tonne.' };
@@ -791,17 +793,23 @@ const DECPAIRS = ['€/ct', 'm/cm'];
       tip: 'Zähle die drei Zeiten zusammen. 1 h = 60 min: Wenn die Minuten über 60 kommen, ist es eine Stunde mehr.' };
   };
   SACH.vergleich = (lv) => {
-    for (let t = 0; t < 60; t++) {
-      const w1 = pick([1000, 500, 2000]), w2 = pick([250, 500, 750, 1000, 1500]), p1 = price(80, 480) , p2 = price(40, 400);
-      if (w1 === w2) continue;
+    for (let t = 0; t < 200; t++) {
+      // glaubwürdig: Die größere Flasche kostet immer mehr, der Literpreis liegt zwischen 1,40 € und 4 € und ist bei beiden fast gleich
+      const w1 = pick([250, 500, 750, 1000, 1500, 2000]), w2 = pick([250, 500, 750, 1000, 1500, 2000]);
+      if (w1 === w2 || Math.max(w1, w2) > 4 * Math.min(w1, w2)) continue;
+      const lit = ri(140, 400), other = chance(0.25) ? lit : lit * (1 + pick([-1, 1]) * ri(5, 20) / 100);
+      const p1 = 5 * Math.round(lit * w1 / 5000), p2 = 5 * Math.round(other * w2 / 5000);
+      if (w1 > w2 ? p1 <= p2 : p2 <= p1) continue;
       const lhs = p1 * w2, rhs = p2 * w1; // Preis je gleiche Menge: p1/w1 gegen p2/w2
-      const same = lhs === rhs;
-      if (same && !chance(0.3)) continue;
-      if (!same && Math.abs(lhs - rhs) < Math.min(lhs, rhs) * 0.04) continue;
+      const same = lhs === rhs, near = Math.abs(lhs - rhs) / Math.min(lhs, rhs);
+      if (!same && (near < 0.04 || near > 0.25)) continue;
+      // der Preis der gemeinsamen Menge (250, 500, 750 oder 1000 ml) muss in ganzen Cent aufgehen
+      const part = (a, b) => (b ? part(b, a % b) : a), g = part(w1, w2);
+      if ((p1 * g) % w1 || (p2 * g) % w2) continue;
       const lw = (w) => (w >= 1000 ? qc(w, 'l', 'ml') : w + ' ml');
       return { q: `Saft: Eine Flasche mit ${lw(w1)} kostet ${m2(p1)}. Eine andere Flasche mit ${lw(w2)} kostet ${m2(p2)}. Welche Flasche ist für dieselbe Menge Saft günstiger?`,
         choice: ['Die erste Flasche', 'Die zweite Flasche', 'Beide kosten für dieselbe Menge gleich viel'], right: same ? 2 : lhs < rhs ? 0 : 1,
-        tip: 'Vergleiche den Preis für dieselbe Menge, zum Beispiel für 1 l. Rechne dafür den Preis hoch oder herunter: Wie viele kleine Flaschen entsprechen der großen?' };
+        tip: 'Vergleiche den Preis für dieselbe Menge. Suche dafür eine Menge, die in beide Flaschen genau hineinpasst, und rechne aus, was sie bei jeder Flasche kostet.' };
     }
     return null;
   };
@@ -852,8 +860,8 @@ const DECPAIRS = ['€/ct', 'm/cm'];
     [W('sum', { terms: 2, op: 'add', fmt: 'd', mode: 'tens', hi: 15, carry: 'any' }, 3), W('sum', { terms: 2, op: 'sub', fmt: 'd', mode: 'tens', hi: 15, carry: 'any' }, 2), W('sach', { tpl: 'markt0' }, 2), W('sort', { n: 3, mode: 'any', hi: 20 }, 1), W('conv', { sh: 'c>d', mode: 'any', hi: 99 }, 1)],
     [W('sum', { terms: 2, op: 'any', fmt: 'd', mode: 'any', hi: 60, carry: 'yes' }, 2), W('sach', { tpl: 'markt0' }, 2), W('mul', { fmt: 'd', mode: 'any', hi: 30, n: 6 }, 2), W('sort', { n: 4, mode: 'any', hi: 20, near: true }, 1), W('cmp', { mode: 'any', hi: 60, near: true }, 1)],
     [W('mul', { fmt: 'd', mode: 'any', hi: 40, n: 9 }, 2), W('mul', { fmt: 'd', mode: 'any', hi: 30, n: 9, div: true }, 2), W('sum', { terms: 3, op: 'any', fmt: 'd', mode: 'any', hi: 40, carry: 'any' }, 2), W('sach', { tpl: 'markt1' }, 2), W('cnt', { n: 8 }, 1)],
-    [W('cnt', { n: 9, big: true }, 2), W('mul', { fmt: 'd', mode: 'any', hi: 60, n: 12, div: true }, 1), W('mix', { mode: 'any', hi: 30, n: 6 }, 2), W('sach', { tpl: 'markt1' }, 2), W('sach', { tpl: 'kino' }, 1)],
-    [W('mix', { mode: 'any', hi: 60, n: 9, two: true }, 3), W('cnt', { n: 12, big: true }, 1), W('sach', { tpl: 'sparen' }, 2), W('sach', { tpl: 'kino' }, 2), W('mul', { fmt: 'd', mode: 'any', hi: 99, n: 12, div: true }, 1)],
+    [W('cnt', { n: 9, big: true }, 2), W('mul', { fmt: 'd', mode: 'any', hi: 60, n: 10, div: true }, 1), W('mix', { mode: 'any', hi: 30, n: 6 }, 2), W('sach', { tpl: 'markt1' }, 2), W('sach', { tpl: 'kino' }, 1)],
+    [W('mix', { mode: 'any', hi: 60, n: 9, two: true }, 3), W('cnt', { n: 12, big: true }, 1), W('sach', { tpl: 'sparen' }, 2), W('sach', { tpl: 'kino' }, 2), W('mul', { fmt: 'd', mode: 'any', hi: 99, n: 10, div: true }, 1)],
   ];
   LV.grlaenge = [
     [W('est', { tier: 1 }, 3), W('conv', { sh: 'h>l', hi: 9, hop: 1 }, 2), W('conv', { sh: 'c>l', mode: 'round', hi: 9, pairs: ['m/cm', 'cm/mm'] }, 2)],
@@ -863,7 +871,7 @@ const DECPAIRS = ['€/ct', 'm/cm'];
     [W('sum', { terms: 2, op: 'any', fmt: 'c', mode: 'any', hi: 20, carry: 'yes', tg: 'two', pairs: ['m/cm', 'km/m'] }, 2), W('sum', { terms: 2, op: 'add', fmt: 'cd', mode: 'tens', hi: 9, tg: 'dec', pairs: ['m/cm'] }, 1), W('sort', { n: 4, mode: 'any', hi: 9, near: true, pairs: ['m/cm', 'km/m'] }, 1), W('cmpx', { mode: 'tens', hi: 9, pairs: ['m/cm'] }, 1), W('sum', { terms: 2, op: 'sub', fmt: 'cd', mode: 'any', hi: 20, tg: 'dec', pairs: ['m/cm'] }, 1), W('cnt', { n: 8 }, 1)],
     [W('mul', { fmt: 'c', mode: 'tens', hi: 20, n: 9, pairs: ['m/cm', 'km/m'] }, 2), W('mul', { fmt: 'c', mode: 'tens', hi: 20, n: 9, div: true, pairs: ['m/cm', 'km/m'] }, 2), W('sum', { terms: 3, op: 'any', fmt: 'c', mode: 'any', hi: 20, tg: 'two', pairs: ['m/cm', 'km/m'] }, 1), W('cnt', { n: 12 }, 1), W('sach', { tpl: 'diff' }, 1), W('sach', { tpl: 'wander' }, 1)],
     [W('mix', { mode: 'tens', hi: 20, n: 6, pairs: ['m/cm', 'km/m'] }, 2), W('sum', { terms: 2, op: 'sub', fmt: 'mix', mode: 'any', hi: 99, tg: 'two', carry: 'yes', pairs: ['km/m', 'm/cm'] }, 2), W('sach', { tpl: 'etappe' }, 2), W('sach', { tpl: 'zaun' }, 1), W('cmpx', { mode: 'any', hi: 20, pairs: ['m/cm', 'km/m'] }, 1)],
-    [W('mix', { mode: 'any', hi: 40, n: 9, two: true, pairs: ['m/cm', 'km/m'] }, 2), W('sach', { tpl: 'etappe' }, 2), W('sach', { tpl: 'zaun' }, 1), W('cmpx', { mode: 'any', hi: 40, pairs: ['m/cm', 'km/m'] }, 1), W('mul', { fmt: 'd', mode: 'any', hi: 40, n: 12, div: true, pairs: ['m/cm', 'km/m'] }, 2)],
+    [W('mix', { mode: 'any', hi: 40, n: 9, two: true, pairs: ['m/cm', 'km/m'] }, 2), W('sach', { tpl: 'etappe' }, 2), W('sach', { tpl: 'zaun' }, 1), W('cmpx', { mode: 'any', hi: 40, pairs: ['m/cm', 'km/m'] }, 1), W('mul', { fmt: 'd', mode: 'any', hi: 40, n: 10, div: true, pairs: ['m/cm', 'km/m'] }, 2)],
   ];
   LV.grgewicht = [
     [W('est', { tier: 1 }, 3), W('conv', { sh: 'h>l', hi: 9, hop: 1 }, 2), W('conv', { sh: 'c>l', mode: 'round', hi: 5, pairs: ['kg/g'] }, 2)],
@@ -873,7 +881,7 @@ const DECPAIRS = ['€/ct', 'm/cm'];
     [W('sum', { terms: 2, op: 'any', fmt: 'c', mode: 'any', hi: 20, carry: 'yes', tg: 'two', pairs: ['kg/g', 't/kg'] }, 2), W('sum', { terms: 2, op: 'add', fmt: 'c', mode: 'tens', hi: 9, tg: 'two', pairs: ['kg/g'] }, 1), W('sort', { n: 4, mode: 'any', hi: 9, near: true, pairs: ['kg/g', 't/kg'] }, 1), W('cmpx', { mode: 'tens', hi: 9, pairs: ['kg/g'] }, 1), W('sum', { terms: 2, op: 'sub', fmt: 'c', mode: 'any', hi: 20, tg: 'two', pairs: ['kg/g'] }, 1), W('cnt', { n: 8 }, 1)],
     [W('mul', { fmt: 'c', mode: 'half', hi: 20, n: 9, pairs: ['kg/g', 't/kg'] }, 2), W('mul', { fmt: 'c', mode: 'half', hi: 20, n: 9, div: true, pairs: ['kg/g', 't/kg'] }, 2), W('sum', { terms: 3, op: 'any', fmt: 'c', mode: 'any', hi: 20, tg: 'two', pairs: ['kg/g', 't/kg'] }, 1), W('cnt', { n: 12 }, 1), W('sach', { tpl: 'gewkauf' }, 1), W('sach', { tpl: 'paket' }, 1)],
     [W('mix', { mode: 'half', hi: 20, n: 6, pairs: ['kg/g', 't/kg'] }, 2), W('sum', { terms: 2, op: 'sub', fmt: 'mix', mode: 'any', hi: 99, tg: 'two', carry: 'yes', pairs: ['kg/g', 't/kg'] }, 2), W('sach', { tpl: 'laster' }, 2), W('sach', { tpl: 'paket' }, 1), W('cmpx', { mode: 'any', hi: 20, pairs: ['kg/g', 't/kg'] }, 1)],
-    [W('mix', { mode: 'any', hi: 40, n: 9, two: true, pairs: ['kg/g', 't/kg'] }, 2), W('sach', { tpl: 'laster' }, 1), W('sach', { tpl: 'gewkauf' }, 2), W('sach', { tpl: 'paket' }, 1), W('cmpx', { mode: 'any', hi: 40, pairs: ['kg/g', 't/kg'] }, 1), W('mul', { fmt: 'c', mode: 'any', hi: 40, n: 12, div: true, pairs: ['kg/g', 't/kg'] }, 2)],
+    [W('mix', { mode: 'any', hi: 40, n: 9, two: true, pairs: ['kg/g', 't/kg'] }, 2), W('sach', { tpl: 'laster' }, 1), W('sach', { tpl: 'gewkauf' }, 2), W('sach', { tpl: 'paket' }, 1), W('cmpx', { mode: 'any', hi: 40, pairs: ['kg/g', 't/kg'] }, 1), W('mul', { fmt: 'c', mode: 'any', hi: 40, n: 10, div: true, pairs: ['kg/g', 't/kg'] }, 2)],
   ];
   LV.grhohl = [
     [W('est', { tier: 1 }, 3), W('conv', { sh: 'h>l', hi: 9, hop: 1 }, 2), W('conv', { sh: 'c>l', mode: 'round', hi: 5, pairs: ['l/ml'] }, 2)],
@@ -883,17 +891,17 @@ const DECPAIRS = ['€/ct', 'm/cm'];
     [W('sum', { terms: 2, op: 'any', fmt: 'c', mode: 'any', hi: 20, carry: 'yes', tg: 'two', pairs: ['l/ml'] }, 2), W('sum', { terms: 2, op: 'add', fmt: 'c', mode: 'tens', hi: 9, tg: 'two', pairs: ['l/ml'] }, 1), W('sort', { n: 4, mode: 'any', hi: 9, near: true, pairs: ['l/ml'] }, 1), W('cmpx', { mode: 'tens', hi: 9, pairs: ['l/ml'] }, 1), W('sum', { terms: 2, op: 'sub', fmt: 'c', mode: 'any', hi: 20, tg: 'two', pairs: ['l/ml'] }, 1), W('cnt', { n: 8 }, 1)],
     [W('mul', { fmt: 'c', mode: 'half', hi: 20, n: 9, pairs: ['l/ml'] }, 2), W('mul', { fmt: 'c', mode: 'half', hi: 20, n: 9, div: true, pairs: ['l/ml'] }, 2), W('sum', { terms: 3, op: 'any', fmt: 'c', mode: 'any', hi: 20, tg: 'two', pairs: ['l/ml'] }, 1), W('cnt', { n: 12 }, 2), W('sach', { tpl: 'rezept' }, 1)],
     [W('mix', { mode: 'half', hi: 20, n: 6, pairs: ['l/ml'] }, 2), W('sum', { terms: 2, op: 'sub', fmt: 'mix', mode: 'any', hi: 99, tg: 'two', carry: 'yes', pairs: ['l/ml'] }, 2), W('sach', { tpl: 'gefaess' }, 2), W('sach', { tpl: 'rezept' }, 1), W('cmpx', { mode: 'any', hi: 20, pairs: ['l/ml'] }, 1)],
-    [W('mix', { mode: 'any', hi: 40, n: 9, two: true, pairs: ['l/ml'] }, 2), W('sach', { tpl: 'gefaess' }, 2), W('sach', { tpl: 'rezept' }, 1), W('cnt', { n: 20 }, 1), W('cmpx', { mode: 'any', hi: 40, pairs: ['l/ml'] }, 1), W('mul', { fmt: 'c', mode: 'any', hi: 40, n: 12, div: true, pairs: ['l/ml'] }, 1)],
+    [W('mix', { mode: 'any', hi: 40, n: 9, two: true, pairs: ['l/ml'] }, 2), W('sach', { tpl: 'gefaess' }, 2), W('sach', { tpl: 'rezept' }, 1), W('cnt', { n: 20 }, 1), W('cmpx', { mode: 'any', hi: 40, pairs: ['l/ml'] }, 1), W('mul', { fmt: 'c', mode: 'any', hi: 40, n: 10, div: true, pairs: ['l/ml'] }, 1)],
   ];
   LV.grzeit = [
     [W('zfk', {}, 2), W('est', { tier: 1 }, 2), W('conv', { sh: 'h>l', hi: 9, hop: 1 }, 2), W('zwo', {}, 1)],
     [W('conv', { sh: 'c>l', mode: 'half', hi: 4, pairs: ['h/min'] }, 2), W('conv', { sh: 'l>c', mode: 'half', hi: 4, pairs: ['h/min'] }, 2), W('z24', { dp: ['vormittags', 'nachmittags'], round: true }, 2), W('conv', { sh: 'c>l', mode: 'any', hi: 3, pairs: ['Wochen/Tage', 'Tage/h'] }, 1)],
-    [W('sum', { terms: 2, op: 'add', fmt: 'c', mode: 'tens', hi: 3, carry: 'no', tg: 'two', pairs: ['h/min'] }, 2), W('z24', { round: true }, 2), W('conv', { sh: 'l>c', mode: 'tens', hi: 4, pairs: ['h/min', 'min/s'] }, 1), W('zmo', { n: 1 }, 1), W('est', { tier: 2 }, 1), W('zwd', { min: 2, max: 6 }, 1)],
-    [W('zsp', { round: true }, 2), W('zen', { round: true }, 2), W('sum', { terms: 2, op: 'add', fmt: 'c', mode: 'tens', hi: 3, carry: 'yes', tg: 'two', pairs: ['h/min', 'min/s'] }, 1), W('zwd', { min: 3, max: 14 }, 1), W('conv', { sh: 'f>l' }, 1)],
+    [W('sum', { terms: 2, op: 'add', fmt: 'c', mode: 'tens', hi: 3, carry: 'no', tg: 'two', pairs: ['h/min'] }, 2), W('z24', { round: true }, 2), W('conv', { sh: 'l>c', mode: 'tens', hi: 4, pairs: ['h/min', 'min/s'] }, 1), W('zmo', { n: 1 }, 1), W('est', { tier: 2 }, 1), W('zwd', { min: 9, max: 20 }, 1)],
+    [W('zsp', { round: true }, 2), W('zen', { round: true }, 2), W('sum', { terms: 2, op: 'add', fmt: 'c', mode: 'tens', hi: 3, carry: 'yes', tg: 'two', pairs: ['h/min', 'min/s'] }, 1), W('zwd', { min: 15, max: 40 }, 1), W('conv', { sh: 'f>l' }, 1)],
     [W('zsp', { min: 25, max: 170 }, 2), W('zen', { min: 25, max: 170 }, 1), W('zbe', { min: 25, max: 170 }, 1), W('z12', { round: true }, 1), W('sum', { terms: 2, op: 'sub', fmt: 'c', mode: 'tens', hi: 5, tg: 'two', pairs: ['h/min'] }, 1), W('zmo', { n: 2 }, 1)],
     [W('zfp', { kind: 'arr', stops: 4 }, 2), W('zsp', { min: 40, max: 230, long: true }, 1), W('zbe', { min: 40, max: 220 }, 1), W('sum', { terms: 3, op: 'any', fmt: 'c', mode: 'any', hi: 4, tg: 'two', pairs: ['h/min'] }, 1), W('mul', { fmt: 'c', mode: 'tens', hi: 3, n: 6, pairs: ['h/min'] }, 1), W('z12', { round: false }, 1)],
     [W('zfp', { kind: 'dur', stops: 5 }, 2), W('mul', { fmt: 'c', mode: 'any', hi: 4, n: 9, pairs: ['h/min', 'min/s'] }, 1), W('mul', { fmt: 'c', mode: 'any', hi: 4, n: 9, div: true, pairs: ['h/min', 'min/s'] }, 1), W('zen', { min: 60, max: 280 }, 1), W('zmo', { n: 3 }, 1)],
-    [W('zfp', { kind: 'next', stops: 5 }, 1), W('zfp', { kind: 'dur', stops: 6, min: 14, max: 49 }, 1), W('zsp', { night: true, min: 60, max: 300 }, 1), W('sach', { tpl: 'aufsteh' }, 2), W('sach', { tpl: 'training2' }, 1), W('sach', { tpl: 'training' }, 1)],
+    [W('zfp', { kind: 'next', stops: 5 }, 1), W('zfp', { kind: 'dur', stops: 6, min: 14, max: 49 }, 1), W('zsp', { night: true, min: 60, max: 300 }, 1), W('sach', { tpl: 'aufsteh' }, 2), W('sach', { tpl: 'ausflug' }, 1), W('sach', { tpl: 'training' }, 1)],
   ];
   LV.grsach = [
     [W('sach', { tpl: 'diff' }, 2), W('sach', { tpl: 'wander' }, 2), W('sach', { tpl: 'training' }, 2), W('sach', { tpl: 'laster' }, 1)],
@@ -981,6 +989,7 @@ const DECPAIRS = ['€/ct', 'm/cm'];
       let pl = null;
       try { pl = GEN[f](dim, lv, spec); } catch (e) { pl = null; }
       if (!pl) continue;
+      if (lv >= 7 && pl.k === 'rx' && / [·:+−] /.test(pl.q)) pl.note = ((pl.note || '') + ' Papier und Stift helfen dir hier.').trim(); // lange Rechnungen
       const t = finish(skill, lv, pl);
       if (tipLeaks(t)) continue;
       if (G.lint(t).length) continue;
@@ -1232,7 +1241,7 @@ const DECPAIRS = ['€/ct', 'm/cm'];
   };
   SOLVE.zwd = (t) => {
     const names = ['Montag', 'Dienstag', 'Mittwoch', 'Donnerstag', 'Freitag', 'Samstag', 'Sonntag'];
-    const m = /^Heute ist (\S+)\. Welcher Wochentag ist (in|vor) (\d+) Tagen\?$/.exec(t.q);
+    const m = /^Heute ist (\S+)\. Welcher Wochentag (?:ist|war) (in|vor) (\d+) Tagen\?$/.exec(t.q);
     const i = names.indexOf(m[1]);
     let x = i + (m[2] === 'in' ? 1 : -1) * Number(m[3]);
     x = ((x % 7) + 7) % 7;

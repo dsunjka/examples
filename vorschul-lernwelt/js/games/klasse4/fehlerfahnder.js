@@ -33,7 +33,7 @@
   const btn = (cls, text, on, attrs) => el('button' + cls, Object.assign({ type: 'button', on: { click: on } }, attrs || {}), text);
   const tokText = (x) => x.pre + x.core + x.post;
   /** Aufgabe nicht direkt wiederholen */
-  const sig = (t) => t.k + '|' + JSON.stringify(t.p.w || t.p.s || t.p);
+  const sig = (t) => (t.k === 'falsch' ? 'pick' : t.k) + '|' + JSON.stringify(t.p.w || t.p.s || t.p);
   function fresh(gen, recent, avoid = 4) {
     let t = gen();
     for (let i = 0; i < 40 && recent.slice(-avoid).includes(sig(t)); i++) t = gen();
@@ -94,6 +94,7 @@
   const answerText = (t) => {
     if (t.k === 'caps') return t.a.map((i) => tokText(t.toks[i]).replace(/^(.)/, (c) => c.toUpperCase())).join(', ');
     if (t.k === 'gap') return t.full;
+    if (t.k === 'falsch') return `„${t.a}“, richtig ist „${t.full}“.`;
     return t.a;
   };
   /** Lesezeit nach der richtigen Antwort (Regel/Merkhilfe), dann geht es von selbst weiter – oder das Kind tippt „Weiter“ */
@@ -243,10 +244,9 @@
         if (F.check(t, Array.from(picked))) {
           lock(true);
           reveal();
-          const capsRule = 'Nomen, Namen und der Satzanfang werden großgeschrieben.';
-          fb.set('ok', 'Richtig! ', el('span.fh-rule', capsRule));
+          fb.set('ok', 'Richtig! ', el('span.fh-rule', t.merk));
           await ctx.correct(q, { praise: false, say: '' });
-          weiter(readMs(capsRule));
+          weiter(readMs(t.merk));
           return;
         }
         const n = await ctx.wrong(q, { say: '', keep: true });
@@ -284,7 +284,7 @@
       input.appendChild(help);
       main.appendChild(cards);
       const paintCount = () => {
-        count.textContent = found >= n ? (n === 1 ? 'Der Fehler ist gefunden.' : `Alle ${n} Fehler sind gefunden.`) : `Gefunden: ${found} von ${n}`;
+        count.textContent = found >= n ? (n === 1 ? 'Der Fehler ist gefunden.' : `Alle ${n} Fehler sind gefunden.`) : t.lv >= 6 ? `Gefunden: ${found}` : `Gefunden: ${found} von ${n}`; // ab Stufe 6 wird die Fehlerzahl nicht verraten
       };
       paintCount();
       lock = (on) => { ws.forEach((b) => { b.disabled = !!on; }); };
@@ -423,10 +423,10 @@
       levels: F.SKILLS.length ? [
         'Stufe 1: kurze, häufige Wörter einer Schreibregel, Auswahl aus zwei Schreibungen; Sätze und Wörter mit nur einer Aufgabe',
         'Stufe 2: mehr Wörter, erste Sätze mit einem versteckten Fehler; Groß-/Kleinschreibung mit Namen und Wochentagen; das/dass mit Ersatzprobe',
-        'Stufe 3: weitere Regelgruppen (ck, Dehnungs-h, ä/äu, ß, -ig/-lich, pf), Silbentrennung, Auswahl aus drei Schreibungen; wörtliche Rede mit Begleitsatz hinten',
+        'Stufe 3: weitere Regelgruppen (ck, Dehnungs-h, ä/äu, ß, -ig/-lich, pf), Silbentrennung; wörtliche Rede mit Begleitsatz hinten',
         'Stufe 4: Sätze mit zwei Fehlern, dazu tz, Verben auf -ieren, b/d/g am Wortende, -ung, x/chs; das einfache weiche s',
         'Stufe 5: alle Regelgruppen gemischt, längere Wörter und Sätze, Verben als Nomen (Das Schwimmen), das/dass in längeren Sätzen',
-        'Stufe 6: Fehlerfahndung in Sätzen mit bis zu drei Fehlern, Auswahl aus vier Schreibungen, Texte mit gemischten Fehlerarten',
+        'Stufe 6: Fehlerfahndung in Sätzen mit bis zu drei Fehlern, die Fehlerzahl wird nicht verraten; Texte mit gemischten Fehlerarten',
         'Stufe 7: lange und zusammengesetzte Wörter, seltene Merkwörter, -heit/-keit, feinere Fehler bei der wörtlichen Rede',
         'Stufe 8: die schwierigsten Wörter, Sätze und Texte; „Dass“ am Satzanfang; drei Fehler, kaum Hilfen',
       ] : [],

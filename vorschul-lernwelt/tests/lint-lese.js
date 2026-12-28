@@ -20,7 +20,7 @@ function load() {
   };
   const win = { LT: { util, k4: { MAX_LEVEL: 8 } } };
   const ctx = vm.createContext({ window: win, console });
-  ['js/games/klasse4/lese-texte.js', 'js/games/klasse4/lese-tasks.js'].forEach((f) => {
+  ['js/games/klasse4/lese-texte.js', 'js/games/klasse4/lese-expedition-daten.js', 'js/games/klasse4/lese-tasks.js'].forEach((f) => {
     vm.runInContext(fs.readFileSync(path.join(ROOT, f), 'utf8'), ctx, { filename: f });
   });
   return { G: win.LT.k4.lese, LD: win.LT.k4.ld };
@@ -33,7 +33,7 @@ function dataCheck(LD, G) {
   LD.TEXTS.filter((t) => t.sorte === 'sach').forEach((t) => { if (readme.indexOf('| ' + t.fakt + ' |') < 0) bad.push(`${t.id}: Faktenblatt ${t.fakt} fehlt im README`); });
   const used = G.TEXTS.filter((t) => G.sorteOk(t)).length;
   if (used < 40) bad.push(`nur ${used} Texte für Textsorten-Aufgaben geeignet`);
-  G.TEXTS.forEach((t) => { if (!G.sorteOk(t) && !['sach-draisine', 'sach-kartoffel', 'sach-notruf'].includes(t.id)) bad.push(`${t.id}: für Textsorten-Aufgaben nicht eindeutig genug (Merkmale nicht erkannt)`); });
+  G.TEXTS.forEach((t) => { if (!G.sorteOk(t) && !t.src.lang && !['sach-draisine', 'sach-kartoffel', 'sach-notruf'].includes(t.id)) bad.push(`${t.id}: für Textsorten-Aufgaben nicht eindeutig genug (Merkmale nicht erkannt)`); });
   return bad;
 }
 if (require.main === module) {

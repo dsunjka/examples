@@ -66,11 +66,19 @@ function makeChecker(ED, R) {
     if (m) { const mo = R.MON.indexOf(m[2].toLowerCase()); return mo >= 0 ? [+m[1], mo] : null; }
     return null;
   };
-  const CL = [ // Hinweissätze → Eigenschaft (eigene Muster)
-    [/^It has got no legs\.$/, () => ['legs', 0]], [/^It has got ([a-z]+) legs\.$/, (m) => ['legs', R.readNum(m[1])]], [/^It has got wings\.$/, () => ['wings', 1]],
-    [/^It can fly\.$/, () => ['fly', 1]], [/^It cannot fly\.$/, () => ['fly', 0]], [/^It is a farm animal\.$/, () => ['farm', 1]], [/^It is not a farm animal\.$/, () => ['farm', 0]],
-    [/^It says “([a-z]+)”\.$/, (m) => ['sound', m[1]]],
+  const CL = [ // Hinweissätze → Eigenschaft (eigene Muster; „It …“: gespeicherte ältere Rätsel)
+    [/^(?:I have|It has) got no legs\.$/, () => ['legs', 0]], [/^(?:I have|It has) got ([a-z]+) legs\.$/, (m) => ['legs', R.readNum(m[1])]],
+    [/^(?:I|It) can fly\.$/, () => ['fly', 1]], [/^(?:I|It) cannot fly\.$/, () => ['fly', 0]], [/^(?:I am|It is) a farm animal\.$/, () => ['farm', 1]], [/^(?:I am|It is) not a farm animal\.$/, () => ['farm', 0]],
+    [/^I live in the water\.$/, () => ['water', 1]], [/^I do not live in the water\.$/, () => ['water', 0]], [/^I eat grass\.$/, () => ['grass', 1]], [/^I do not eat grass\.$/, () => ['grass', 0]],
+    [/^I am bigger than a dog\.$/, () => ['big', 1]], [/^I am not bigger than a dog\.$/, () => ['big', 0]],
   ];
+  // Rätsel über Tiere, Berufe, Orte und Dinge: eigene Lösungstabelle, erkannt am Text (nicht an der Kennung)
+  const RAET = [[/sleep in the day.*eat mice/, 'owl'], [/a bird, but I cannot fly/, 'penguin'], [/get milk from me/, 'cow'], [/I make honey/, 'bee'], [/My house is always on my back/, 'snail'], [/can jump and I can swim.*baby, I have got no legs/, 'frog'],
+    [/neck is very long/, 'giraffe'], [/not a fish.*bigger than a bus/, 'whale'], [/more legs than a bee/, 'spider'], [/baby sits in a bag/, 'kangaroo'], [/buy bread and cakes in my shop/, 'baker'], [/hospital.*Open your mouth/, 'doctor'],
+    [/children go to school with me.*ticket/, 'bus driver'], [/I have got cows and pigs/, 'farmer'], [/write on the board/, 'teacher'], [/dogs, cats and hamsters.*help them/, 'vet'], [/clouds under me/, 'pilot'], [/car is red.*bring a lot of water/, 'firefighter'],
+    [/People buy my songs/, 'singer'], [/read.*take things home/, 'library'], [/a lot of trains here/, 'station'], [/Nurses and doctors work here/, 'hospital'], [/no fish.*pay before you swim/, 'swimming pool'], [/Lions and penguins live here/, 'zoo'],
+    [/sit in the dark/, 'cinema'], [/Ships go under me/, 'bridge'], [/hair does not get wet/, 'umbrella'], [/small, but I can open a house/, 'key'], [/When you are sad, I am sad/, 'mirror'], [/on a birthday cake.*wind/, 'candle'], [/nose is a carrot/, 'snowman'],
+    [/a lot of words.*open and close me/, 'book'], [/two legs.*Paper does not like me/, 'scissors'], [/sit on your nose/, 'glasses'], [/four legs.*close your eyes/, 'bed'], [/run, but.*Fish live in me/, 'river'], [/colours.*sun and rain/, 'rainbow']];
   /** Liste aller gültigen Antworten (bei „pick“ eine Teilmenge der Optionen; bei „build“ alle gültigen Reihenfolgen) */
   return function validOf(t) {
     const p = t.p, f = t.fig || {};
@@ -125,21 +133,23 @@ function makeChecker(ED, R) {
         if (t.k === 'pron' && /^The (dog|cat|rabbit|horse|pig)\b/.test(g)) return t.opts.filter((o) => ['He', 'She', 'It'].includes(o)); // Haustier: he/she vertretbar
         return t.opts.filter((o) => R.judge(g.replace('__', o), false).ok);
       }
-      case 'richtig': return t.opts.filter((o) => R.judge(o, false).ok);
+      case 'richtig': if (R.absurd(t.a)) return []; return t.opts.filter((o) => R.judge(o, false).ok);
       case 'antwort': {
         const qt = R.qType(f.bubble);
         return t.opts.filter((o) => R.fits(qt, R.aType(o)));
       }
       case 'sit': { const a = R.actOf(t.a); return t.opts.filter((o) => R.actOf(o) !== null && R.sameAct(R.actOf(o), a)); }
-      case 'mc': { const tx = ED.TEXTS.find((x) => x.id === p.tid); const qq = tx.qs[p.qi]; return tx.text.includes(qq.ev) ? t.opts.filter((o) => o === qq.a) : []; }
-      case 'tf': { const tx = ED.TEXTS.find((x) => x.id === p.tid); const qq = tx.qs[p.qi]; return tx.text.includes(qq.ev) ? t.opts.filter((o) => o === (qq.ok ? 'Richtig' : 'Falsch')) : []; }
+      case 'mc': { const tx = ED.TEXTS.find((x) => x.id === p.tid); const qq = tx.qs[p.qi]; return tx.text.includes(qq.ev) && (!qq.ev2 || (tx.text.includes(qq.ev2) && t.rule.includes(qq.ev2))) ? t.opts.filter((o) => o === qq.a) : []; }
+      case 'tf': { const tx = ED.TEXTS.find((x) => x.id === p.tid); const qq = tx.qs[p.qi]; return tx.text.includes(qq.ev) && (!qq.ev2 || (tx.text.includes(qq.ev2) && t.rule.includes(qq.ev2))) ? t.opts.filter((o) => o === (qq.ok ? 'Richtig' : 'Falsch')) : []; }
       case 'rid': {
         const clues = t.fig.text.split('\n').slice(1).map((s) => { for (const [re, fn] of CL) { const m = s.match(re); if (m) return fn(m); } return null; });
         if (clues.some((c) => !c)) return [];
-        // eigene Tabelle der unklaren Fälle (je nach Sicht verschieden): Affe (Beine), Pferd, Hund, Katze (Bauernhof) – ein solches Tier passt zu jedem Hinweis dieser Eigenschaft
-        const UNCLEAR = { monkey: ['legs'], horse: ['farm'], dog: ['farm'], cat: ['farm'] };
+        // eigene Tabelle der unklaren Fälle (je nach Sicht verschieden): etwa Affe (Beine), Pferd, Hund, Katze (Bauernhof), Ente (Wasser) – ein solches Tier passt zu jedem Hinweis dieser Eigenschaft
+        const UNCLEAR = { monkey: ['legs', 'grass', 'big'], horse: ['farm'], dog: ['farm', 'grass'], cat: ['farm', 'grass'], pig: ['grass', 'big'], duck: ['water', 'grass'], bird: ['grass', 'big'], fish: ['grass', 'big'],
+          snake: ['water', 'big'], giraffe: ['grass'], penguin: ['water', 'big'], frog: ['water'] };
         return t.opts.filter((o) => clues.every(([ft, v]) => ED.RID[o] && (ED.RID[o][ft] === v || (UNCLEAR[o] || []).includes(ft))));
       }
+      case 'raet': { const hit = RAET.filter(([re]) => re.test(f.text.replace(/\n/g, ' '))); return hit.length === 1 ? t.opts.filter((o) => o === hit[0][1]) : []; }
       default: return null;
     }
   };

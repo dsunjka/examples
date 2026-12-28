@@ -29,9 +29,16 @@ const N = Number((process.argv.find((a) => a.startsWith('--n=')) || '--n=300').s
         if (sk.length) bad.push(`${s.id}: ${sk.join()}`);
         for (let lv = 1; lv <= 8; lv++) {
           const list = [], recent = [], seen = new Set();
+          let small = 0;
           for (let i = 0; i < n; i++) {
             const t = K.fresh(() => D.gen(s.id, lv), recent, 3);
             list.push(t); seen.add(t.q);
+            // [Einmaleins] ab Stufe 3 keine Faktoren 1, 2 und 10 (Stoff der 2. Klasse)
+            if ((s.id === 'mal' || s.id === 'geteilt') && (lv === 3 || lv === 4)) {
+              const f = s.id === 'mal' ? (t.k === 'gap' ? [t.p.a, t.p.c / t.p.a] : [t.p.a, t.p.b]) : [t.p.b, t.p.a / t.p.b / (lv === 4 ? 10 : 1)];
+              if (f.some((x) => x < 3 || x > 9)) bad.push(`${s.id} Stufe ${lv}: [Einmaleins] Faktor nicht zwischen 3 und 9 – ${t.q}`);
+              if (f.every((x) => x < 6)) small++;
+            }
             const l = K.lint.task(t);
             if (l.length) { bad.push(`${s.id} Stufe ${lv}: ${l.join()} – ${t.q}`); continue; }
             const sol = D.solve(t);
@@ -41,6 +48,7 @@ const N = Number((process.argv.find((a) => a.startsWith('--n=')) || '--n=300').s
           }
           const rep = K.lint.repeats(list);
           if (rep.length) bad.push(`${s.id} Stufe ${lv}: gleiche Frage direkt hintereinander (${rep.length}×)`);
+          if ((s.id === 'mal' || s.id === 'geteilt') && (lv === 3 || lv === 4) && !small) bad.push(`${s.id} Stufe ${lv}: [Einmaleins] Aufgaben wie 4 · 4 kommen nicht mehr vor`);
           if (seen.size < 25) bad.push(`${s.id} Stufe ${lv}: nur ${seen.size} verschiedene Aufgaben`);
           rows.push([s.id, lv, seen.size, Math.round(list.reduce((a, t) => a + D.metric(t), 0) / list.length * 10) / 10]);
         }

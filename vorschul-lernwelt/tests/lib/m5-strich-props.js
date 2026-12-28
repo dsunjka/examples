@@ -78,8 +78,8 @@ function verify(G, t, lv) {
   const same = (x, y) => (x === y ? null : `gerechnet ${y}, gespeichert ${x}`);
   const a = t.type === 'input' && !t.fields ? BigInt(t.a) : null;
   switch (t.k) {
-    case 'ablesen': { const [from, d] = numbers(q); return same(a, from + (q.includes('nach links') ? -d : d)); }
-    case 'halte2': case 'halte3': {
+    case 'ablesen': case 'ablesen-null': { const [from, d] = numbers(q); return same(a, from + (q.includes('nach links') ? -d : d)); }
+    case 'halte2': case 'halte3': case 'halte2-null': case 'halte3-null': {
       const [start, ...jumps] = numbers(lines[1]);
       let at = start;
       for (let i = 0; i < jumps.length; i++) { at += jumps[i]; if (BigInt(t.fields[i].a) !== at) return 'Halt ' + i; }
@@ -92,6 +92,11 @@ function verify(G, t, lv) {
       const m = /Rechne (\S+) ([+−]) (\S+) geschickt: Springe erst (\S+)/.exec(q);
       const s = m[2] === '+' ? 1n : -1n, x = B(m[1]), y = B(m[3]), h = B(m[4]);
       return same(BigInt(t.fields[0].a), x + s * h) || same(BigInt(t.fields[1].a), x + s * y) || (y < h && h - y <= 4n ? null : 'nicht fast glatt');
+    }
+    case 'geschickt-null': {
+      const m = /^Rechne (\S+) ([+−]) (\S+) geschickt: Runde (\S+) auf (\S+), springe so weit/.exec(q);
+      const s = m[2] === '+' ? 1n : -1n, x = B(m[1]), y = B(m[3]), h = round(y, PLACES[m[5]]);
+      return same(BigInt(t.fields[0].a), x + s * h) || same(BigInt(t.fields[1].a), x + s * y) || (y !== h && B(m[4]) === y ? null : 'nichts zu korrigieren');
     }
     case 'thermo': { const m = /sind es (\S+) °C\..* (\d+) Grad (wärmer|kälter)/.exec(q); const r = B(m[1]) + (m[3] === 'wärmer' ? B(m[2]) : -B(m[2])); return same(a, r) || (r >= -15n && r <= 15n ? null : 'außerhalb des Thermometers'); }
     case 'beide': return same(BigInt(t.fields[0].a), calc(lines[1].split('=')[0])) || same(BigInt(t.fields[1].a), calc(lines[2].split('=')[0]));
@@ -343,9 +348,22 @@ function levelRule(t, lv, skill) {
     ];
     return rules[lv - 1]() ? null : `Vorgabe Stufe ${lv}: ${t.op} ${t.nums.join(' ')} (Überträge ${c})`;
   }
-  if (skill === 'strecke' && lv === 1 && !(t.type === 'input' && Math.abs(t.a) <= 12)) return 'Stufe 1 nicht klein';
+  // Rechenstrecke 1 bis 4 und 8: der Weg führt über die Null oder liegt darunter, nie wieder Plus und Minus wie in der Grundschule
+  if (skill === 'strecke' && (lv <= 4 || lv === 8)) {
+    const [from, by] = numbers(t.q.replace(/^Rechne (\S+) [+−] /, '$1 ')).map(Number), end = t.fields ? t.fields[t.fields.length - 1].a : t.a;
+    const over = from * end < 0;
+    if (!(lv === 2 ? from < 0 || end < 0 : over)) return `Stufe ${lv} bleibt über null: ${from} → ${end}`;
+    if (by < [30, 11, 32, 200, 0, 0, 0, 290][lv - 1] && lv !== 1) return `Stufe ${lv}: Sprung zu klein (${by})`;
+  }
+  // Gleichungen 1 und 2: mindestens dreistellige Summen, höchstens 1.000; Stufe 4 beginnt auch mit natürlichen Zahlen
+  if (skill === 'gleichung' && lv <= 2) {
+    const big = Math.max(Number(t.a), ...numbers(t.q.split('\n')[0].replace(/−/g, ' ')).map(Number));
+    if (big < 130 || big > 1000) return `Stufe ${lv}: größte Zahl ${big}`;
+  }
   return null;
 }
+/** Abgelöste Arten und die Stufe, auf der sie früher gezogen wurden */
+const FRUEHER = { ablesen: 1, springen: 2, halte2: 3, halte3: 4, geschickt: 8, 'platz-plus': 1, 'platz-minus': 2, 'platz-weg': 2, 'neg-plus': 4 };
 /** Für jede Stufe muss mindestens so ein Teil der Aufgaben die Vorgabe wirklich erfüllen: alle (der Ersatz nach 400 Fehlversuchen darf nie vorkommen). */
 
 module.exports = function props(n = 200) {
@@ -394,6 +412,11 @@ module.exports = function props(n = 200) {
             if (!G.check(t, other).ok) add(at + 'anderer Weg abgelehnt');
             if (way.length + 2 <= t.max && !G.check(t, way.concat([t.steps[0], -t.steps[0]])).ok) add(at + 'Umweg abgelehnt');
             if (G.check(t, []).code !== 'leer') add(at + 'leere Sprünge');
+            // Rät der Tipp zum Halt bei der Null, muss dieser Weg mit einem Sprung Reserve erlaubt sein
+            if (/bis zur Null/.test(t.tip)) {
+              const null0 = API.greedy(-t.start, t.steps).concat(API.greedy(t.start + t.delta, t.steps));
+              if (!G.check(t, null0).ok || null0.length + 1 > t.max) add(at + `Weg über die Null braucht ${null0.length} Sprünge, erlaubt sind ${t.max} – ${t.q}`);
+            }
           }
           if (t.type === 'strich-paare') {
             const good = API.pairing(t.terms, t.round);
@@ -413,6 +436,23 @@ module.exports = function props(n = 200) {
       rows.push([s.id, lv, distinct.size]);
     }
   }
+  // Stufe 4 der Gleichungen führt von natürlichen zu negativen Zahlen: beide Arten kommen vor
+  ['x-plus', 'neg-plus-x'].forEach((k) => { if (!kinds.has(k)) add('Gleichungen Stufe 4 ohne ' + k); });
+  // abgelöste Arten bauen gespeicherte Fehlaufgaben weiter auf: gleiche Art, richtig gerechnet, lösbar
+  let old = 0;
+  def.skills.filter((s) => s.frueher).forEach((s) => Object.keys(s.frueher).forEach((k) => {
+    for (let i = 0; i < Math.min(n, 60); i++) {
+      const t = G.build(def, s.id, FRUEHER[k], (i + 1) * 7907, { k }), at = `${s.id} früher/${k}: `;
+      const same = t && (t.k === k || (/^platz-(minus|weg)$/.test(k) && /^platz-(minus|weg)$/.test(t.k)));
+      const l = G.lintTask(t);
+      if (!same || l.length) { add(at + (l.join(', ') || t.k)); continue; }
+      const v = verify(G, t, t.lv);
+      if (v) add(at + v);
+      if (!G.check(t, s.solve(t)).ok) add(at + 'nicht lösbar');
+      old++;
+    }
+  }));
+  if (Object.keys(FRUEHER).length * Math.min(n, 60) !== old) add('abgelöste Arten geprüft: ' + old);
   if (nulls > count * 0.02) add('zu oft keine Aufgabe: ' + nulls);
   errors.forEach(add);
   return { bad, count, lintCount: lint.count, rows, seen, kinds: Array.from(kinds).sort(), types: Array.from(types).sort(), nulls };
