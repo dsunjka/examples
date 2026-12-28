@@ -894,8 +894,8 @@
     W.wake();
     return true;
   };
-  /** {on, x, max}: kann geschoben werden, aktuelle Position (Welt-Einheiten) */
-  W.canPan = () => ({ on: rig.pan, x: rig.panTarget, max: rig.panMax, min: rig.panLo, hi: rig.panHi });
+  /** {on, x, max, breite}: kann geschoben werden, aktuelle Position und Bildbreite (Welt-Einheiten) */
+  W.canPan = () => ({ on: rig.pan, x: rig.panTarget, max: rig.panMax, min: rig.panLo, hi: rig.panHi, breite: rig.unitsPerScreen });
 
   function updateCamera(dt, t) {
     const T = W.THREE;

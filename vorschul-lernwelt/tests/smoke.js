@@ -21,7 +21,8 @@
    --suite=klasse4 --job=zeppelin-logik,fehler-spielen,zeit-layout2,forscher-welt,groessen-logik,spalten-logik,brueche-logik,text-logik,knobel-logik,lese-logik,atlas-logik,rad-spielen,english-welt …), embed, layout, voice,
    3d (3D-Welt mit ?test&3d=1, siehe tests/suites/checks.js), gym (Stationsrahmen Klasse 5 bis 7: Eingabe, Aufgabentypen, Runde, Layout;
    Jobs gym-logik, gym-spielen, gym-layout0 … 6, siehe tests/suites/gym.js; dazu die Stationen der Klasse 5: gym-zahlen-…,
-   m5-strich-…, gym-m5-groessen-…, d5-wort-…, d5-satz-…, d5-recht-…, d5-zeichen-… mit denselben Teilen). Die Einbindung der Klasse 5 (Insel, Auswahl, Elternschalter) prüft
+   m5-strich-…, gym-m5-groessen-…, d5-wort-…, d5-satz-…, d5-recht-…, d5-zeichen-…,
+   e5-words-…, e5-grammar-…, e5-time-… mit denselben Teilen). Die Einbindung der Klasse 5 (Insel, Auswahl, Elternschalter) prüft
    --suite=unit --job=klasse5 (tests/suites/klasse5.js).
    --app wird noch akzeptiert (alter Aufruf).
 

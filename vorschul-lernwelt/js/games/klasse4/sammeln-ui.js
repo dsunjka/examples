@@ -377,7 +377,7 @@
   };
   /** Das Lernspiel für „Lernrunde starten“: unter den Klasse-4-Lernspielen (alle Aufgabenspiele der Stufe mit Fertigkeiten, z. B. Kopfrechen-Dojo, Satz-Werkstatt, Kartenmeister, Fahrrad-Profi, English Corner)
       zuerst das mit den meisten fälligen Wiederholungen, bei Gleichstand das weniger gespielte (so wechseln die Spiele ab); frisch: das Dojo.
-      Ab Klasse 5 zählen bei Gleichstand zuerst die Runden des ganzen Fachs: So wechseln sich Mathe und Deutsch ab. Im Fach steht der eigene Jahrgang vorn. */
+      Ab Klasse 5 zählen bei Gleichstand zuerst die Runden des ganzen Fachs: So wechseln sich Mathe, Deutsch und Englisch ab. Im Fach steht der eigene Jahrgang vorn. */
   UI.learnGame = function () {
     const K = LT.k4, games = LT.games || {};
     const list = Object.keys(games).map((id) => games[id]).filter((g) => g && g.adaptive === 'k4' && g.grade >= 4 && (g.kind || 'lern') === 'lern' && g.skillKeys && g.skillKeys.length

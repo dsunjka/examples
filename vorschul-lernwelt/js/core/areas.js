@@ -10,7 +10,7 @@
 
   /** Bereichsfilter „stages“: Inseln (und einzelne Spiele über def.stages) mit stages: [...] sind nur in diesen Lernstufen sichtbar –
       ausgeblendet, nicht gesperrt. Ohne stages: in jeder Lernstufe sichtbar (z. B. die Malwerkstatt). Kita- und Klasse-1-Inseln gelten für
-      Vorschule und Klasse 1, die K4-Inseln für Klasse 4, mathe5 und deutsch5 für Klasse 5 (ab Klasse 5 siehe contentStage und den Elternschalter showEarlier). */
+      Vorschule und Klasse 1, die K4-Inseln für Klasse 4, mathe5, deutsch5 und englisch5 für Klasse 5 (ab Klasse 5 siehe contentStage und den Elternschalter showEarlier). */
   const KITA = ['vorschule', 'klasse1'];
   const K4 = ['klasse4'];
 
@@ -220,6 +220,18 @@
       parent:
         'Deutsch Klasse 5 am Gymnasium (LehrplanPLUS Bayern, Lernbereich „Sprachgebrauch und Sprache untersuchen und reflektieren“): Wortarten mit lateinischen Fachbegriffen, Deklination, Steigerung, Tempora und Wortbildung; Satzglieder, Satzarten, Haupt- und Nebensatz; Rechtschreibstrategien, s-Laute, Groß- und Kleinschreibung und Diktat; Satzschlusszeichen, wörtliche Rede und Komma. Aufsätze, Vorlesen und Literatur übt die App nicht, und eigene Stationen zum Leseverstehen gibt es für Klasse 5 noch nicht.',
       games: ['d5-wort', 'd5-satz', 'd5-recht', 'd5-zeichen'],
+    },
+    englisch5: {
+      id: 'englisch5', grade: 5, stages: ['klasse5'],
+      title: 'English Garden',
+      icon: '💂',
+      deco: ['the', '’s', 'to', '?'],
+      color: '#2b7a3d',
+      soft: '#ddf3df',
+      hello: 'Willkommen im Englisch-Garten! Hier übst du englische Wörter, Grammatik und Zeitformen.', // ohne englische Wörter: das liest die deutsche Stimme
+      parent:
+        'Englisch Klasse 5 am Gymnasium (LehrplanPLUS Bayern, erstes Lernjahr der Sekundarstufe, etwa Niveau A1): Wortschatz mit Zahlen, Uhrzeit und Datum, Wortverbindungen, falschen Freunden und Schreibfallen; Grammatik mit Plural, Artikel, Genitiv, Pronomen, Mengenwörtern, be, have got, can und must, Wortstellung, Verneinung, Fragen und Kurzantworten; Zeitformen simple present, present progressive und simple past. Britische und amerikanische Schreibung gelten, ebenso Lang- und Kurzformen. Die Beispiele sind eigene Sätze und keinem Lehrwerk zugeordnet; die Reihenfolge der Wörter und Themen in der Schule kann abweichen. Hören, Aussprache, freies Sprechen, Lesetexte und Landeskunde übt die App für Klasse 5 noch nicht.',
+      games: ['e5-words', 'e5-grammar', 'e5-time'],
     },
   };
   /** Lernstufe des spielenden Kindes ('vorschule' | 'klasse1' | 'klasse4' | … | 'klasse7'). */

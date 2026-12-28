@@ -138,6 +138,8 @@ body .area-screen.insel3d .insel3d-schild.insel-hier > .game-card { box-shadow: 
   -webkit-hyphens: manual;
   hyphens: manual;
 }
+/* Stationen der Klasse 5: gleich lange Zeilen, damit nie eine einzelne Ziffer allein steht („Time Machine 5“) */
+.area-screen.insel3d .insel3d-schild:is([data-game^='m5-'], [data-game^='d5-'], [data-game^='e5-']) .game-title { text-wrap: balance; }
 .area-screen.insel3d .insel3d-schild .level-pips { gap: 3px; margin: 0; min-height: 0; }
 .area-screen.insel3d .insel3d-schild .level-pips i { width: 8px; height: 8px; }
 .area-screen.insel3d .insel3d-schild .level-pips i.on { box-shadow: 0 0 0 1px #fff; }

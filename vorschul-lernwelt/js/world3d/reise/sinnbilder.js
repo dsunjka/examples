@@ -674,6 +674,98 @@
           schwebe(s, 0.08, 1.7, i * 1.9);
         });
       },
+      '📇'(g, l) {
+        // Karteikasten mit Vokabelkarten: Registerreiter, zwei Karten fliegen heraus
+        const HOLZ = '#b9793f', HOLZ2 = '#8a5426';
+        l.push(setze(kiste(1.75, 0.1, 1.25, HOLZ2, 0.03), [0, 0.05, 0]));
+        [-0.58, 0.58].forEach((z) => l.push(setze(kiste(1.75, z > 0 ? 0.62 : 0.86, 0.1, HOLZ, 0.04), [0, z > 0 ? 0.36 : 0.48, z])));
+        [-0.83, 0.83].forEach((x) => l.push(setze(kiste(0.1, 0.62, 1.2, HOLZ, 0.04), [x, 0.36, 0])));
+        l.push(setze(kiste(0.66, 0.3, 0.04, '#fff8e8', 0.02), [0, 0.38, 0.64]), setze(kiste(0.76, 0.4, 0.03, '#ffd23f', 0.02), [0, 0.38, 0.625]));
+        ['#e8453c', '#ff9a1f', '#3fbf4a', '#2e9be8', '#8b5cf6'].forEach((f, i) => {
+          const z = 0.36 - i * 0.18, y = 0.62 + i * 0.05;
+          l.push(setze(kiste(1.5, 0.72, 0.035, i % 2 ? '#fff8e8' : '#fdeecb', 0.02), [0, y, z], [-0.12, 0, 0]));
+          l.push(setze(kiste(0.27, 0.16, 0.045, f, 0.02), [-0.6 + i * 0.3, y + 0.42, z - 0.05], [-0.12, 0, 0]));
+        });
+        const schildchen = wort('ABC', '#2b7a3d');
+        schildchen.scale.set(0.78, 0.78, 1);
+        schildchen.position.set(0, 0.38, 0.67);
+        g.add(schildchen);
+        [['cat', -0.5, 1.62, 0.15, 0.16, '#e8453c'], ['tree', 0.5, 1.8, 0.02, -0.14, '#2e7fd8']].forEach(([text, x, y, z, dreh, f], i) => {
+          const karte = new T.Group();
+          karte.add(netz(fuege([kiste(0.92, 0.6, 0.05, '#ffffff', 0.06), setze(kiste(0.92, 0.1, 0.06, f, 0.02), [0, 0.25, 0])]), hell, { schatten: true }));
+          const t = wort(text, '#2a2a46');
+          t.position.set(0, -0.05, 0.04);
+          karte.add(t);
+          karte.position.set(x, y, z);
+          karte.rotation.z = dreh;
+          g.add(karte);
+          schwebe(karte, 0.07, 1.6, i * 2.2);
+        });
+      },
+      '🔧'(g, l) {
+        // Werkbank: Satz aus Bausteinen („She is here.“), dahinter ein großer Schraubenschlüssel und Zahnräder
+        l.push(setze(kiste(2.3, 0.14, 1.15, '#c98a4c', 0.04), [0, 0.5, 0]));
+        [-0.95, 0.95].forEach((x) => [-0.4, 0.4].forEach((z) => l.push(setze(kiste(0.16, 0.46, 0.16, '#8a5a32', 0.03), [x, 0.22, z]))));
+        l.push(setze(kiste(1.9, 0.08, 0.1, '#8a5a32', 0.02), [0, 0.2, 0.4]));
+        [['She', -0.72, '#2e7fd8'], ['is', 0, '#e8453c'], ['here.', 0.72, '#22a05a']].forEach(([text, x, f], i) => {
+          l.push(setze(kiste(0.68, 0.42, 0.34, f, 0.07), [x, 0.79, 0.3], [0, 0, i === 1 ? 0 : (i - 1) * 0.02]));
+          [-0.16, 0.16].forEach((d) => l.push(setze(zylinder(0.075, 0.075, 0.08, 10, f), [x + d, 1.0, 0.3])));
+          const t = wort(text, '#ffffff');
+          t.scale.set(0.84, 0.84, 1);
+          t.position.set(x, 0.79, 0.485);
+          g.add(t);
+        });
+        const zahnrad = (r, n, f) => {
+          const z = [setze(faerbe(flach(new T.TorusGeometry(r * 0.72, r * 0.2, 6, 22)), f), [0, 0, 0]), setze(kugel(r * 0.2, '#fff6df', 10), [0, 0, 0.02], [0, 0, 0], [1, 1, 0.6])];
+          for (let i = 0; i < n; i++) { const a = (i / n) * TAU; z.push(setze(kiste(r * 0.3, r * 0.28, 0.16, f, 0.03), [Math.cos(a) * r, Math.sin(a) * r, 0], [0, 0, a])); }
+          for (let i = 0; i < 3; i++) z.push(setze(kiste(r * 1.4, r * 0.16, 0.08, f, 0.01), [0, 0, 0], [0, 0, (i / 3) * Math.PI]));
+          return netz(fuege(z), glanz, { schatten: true });
+        };
+        [[-0.78, 1.55, 0.42, 10, '#ffc21f', 1], [-0.28, 1.98, 0.27, 7, '#ff8a3a', -1.5]].forEach(([x, y, r, n, f, takt]) => {
+          const z = zahnrad(r, n, f);
+          z.position.set(x, y, -0.32);
+          g.add(z);
+          if (!still) api.animiere((dt, t) => { if (z.parent && z.parent.visible) z.rotation.z = t * 0.35 * takt; });
+        });
+        // Schraubenschlüssel: Griff, oben Ring, unten offenes Maul
+        const S = '#cfd8e6', sx = 0.62, dreh = -0.32;
+        const teile = [kiste(0.2, 1.15, 0.12, S, 0.05), setze(kiste(0.08, 0.8, 0.14, '#9aa8bd', 0.03), [0, 0, 0]), setze(faerbe(flach(new T.TorusGeometry(0.2, 0.085, 8, 20)), S), [0, -0.68, 0])];
+        teile.push(setze(faerbe(flach(new T.TorusGeometry(0.24, 0.1, 8, 20, Math.PI * 1.42)), S), [0, 0.78, 0], [0, 0, Math.PI * 0.79]));
+        teile.forEach((t) => l.push(setze(t, [sx, 1.42, -0.3], [0, 0, dreh])));
+      },
+      '🕰️'(g, l) {
+        // Zeitmaschine: Kaminuhr mit rundem Bogen, Pendel im Glas, zwei Kristalle; das Zifferblatt hat drei Farben (vorbei, jetzt, immer)
+        const HOLZ = '#9c5a2e', HOLZ2 = '#6f3d1c', G = '#ffd23f';
+        l.push(setze(kiste(2.05, 0.2, 0.95, HOLZ2, 0.05), [0, 0.1, 0]), setze(kiste(1.8, 0.12, 0.8, HOLZ, 0.04), [0, 0.26, 0]));
+        l.push(setze(kiste(1.36, 1.15, 0.6, HOLZ, 0.05), [0, 0.88, 0]), setze(zylinder(0.68, 0.68, 0.6, 30, HOLZ).translate(0, -0.3, 0), [0, 1.42, 0], [Math.PI / 2, 0, 0]));
+        [-1, 1].forEach((s) => {
+          l.push(setze(zylinder(0.09, 0.1, 0.98, 12, G), [s * 0.8, 0.32, 0.18]), setze(kiste(0.28, 0.1, 0.42, HOLZ2, 0.03), [s * 0.8, 1.33, 0.1]), setze(kugel(0.12, G, 12), [s * 0.8, 1.48, 0.14]));
+        });
+        l.push(setze(kiste(0.92, 0.5, 0.04, '#3a2416', 0.02), [0, 0.6, 0.31]), setze(faerbe(flach(new T.TorusGeometry(0.52, 0.06, 8, 34)), G), [0, 1.42, 0.32]));
+        l.push(setze(kugel(0.12, '#ff5fa8', 12), [0, 2.16, 0]), setze(zylinder(0.05, 0.12, 0.1, 10, G), [0, 2.02, 0]));
+        const blatt = male(256, 256, (c) => {
+          [['#ffb86b', 0.5, 1.1667], ['#7fd48a', -0.1667, 0.5], ['#8cc4ff', 1.1667, 1.8333]].forEach(([f, a, b]) => { c.fillStyle = f; c.beginPath(); c.moveTo(128, 128); c.arc(128, 128, 126, a * Math.PI, b * Math.PI); c.fill(); });
+          c.fillStyle = '#fffdf6'; c.beginPath(); c.arc(128, 128, 92, 0, TAU); c.fill();
+          c.fillStyle = '#2a2a46'; c.font = `700 32px ${W.font || 'sans-serif'}`; c.textAlign = 'center'; c.textBaseline = 'middle';
+          ['12', '3', '6', '9'].forEach((t, i) => { const a = (i / 4) * TAU; c.fillText(t, 128 + Math.sin(a) * 70, 130 - Math.cos(a) * 70); });
+          c.beginPath(); c.arc(128, 128, 9, 0, TAU); c.fill();
+        });
+        const z = new T.Mesh(new T.CircleGeometry(0.5, 34), new T.MeshBasicMaterial({ map: blatt, color: '#f4f4f4' }));
+        z.position.set(0, 1.42, 0.325);
+        g.add(z);
+        // Zeiger laufen rückwärts: eine Zeitmaschine
+        [[0.34, 0.05, '#2e5fc0', -0.55, 1.1], [0.23, 0.07, '#d9262f', -0.08, 2.5]].forEach(([lang, dick, f, tempo, start], i) => {
+          const zeiger = netz(setze(kiste(dick, lang, 0.02, f, 0.01), [0, lang / 2 - 0.03, 0]), glanz, {});
+          zeiger.position.set(0, 1.42, 0.35 + i * 0.015);
+          zeiger.rotation.z = -start;
+          g.add(zeiger);
+          if (!still) api.animiere((dt, t) => { if (zeiger.parent && zeiger.parent.visible) zeiger.rotation.z = -start - t * tempo; });
+        });
+        const pendel = netz(fuege([setze(kiste(0.03, 0.3, 0.02, G, 0), [0, -0.15, 0]), setze(kugel(0.1, G, 12), [0, -0.33, 0], [0, 0, 0], [1, 1, 0.4])]), glanz, {});
+        pendel.position.set(0, 0.84, 0.35);
+        g.add(pendel);
+        if (!still) api.animiere((dt, t) => { if (pendel.parent && pendel.parent.visible) pendel.rotation.z = Math.sin(t * 2.4) * 0.5; });
+      },
       '🚦'(g, l) {
         l.push(setze(zylinder(0.09, 0.11, 0.9, 10, '#5a6078'), [-0.45, 0, -0.1]));
         l.push(setze(kiste(0.55, 1.25, 0.4, '#2e3450', 0.14), [-0.45, 1.4, -0.1]));
