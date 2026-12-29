@@ -148,6 +148,7 @@
   };
   /** Höchste Stufe sicher geschafft oder nichts Neues da: nur noch selten vorschlagen. */
   F.selten = function (def) {
+    if (def.fokus && def.fokus.immerNeu) return false; // Schreibheft: jeder Text ist neu, „fertig geübt“ gibt es nicht
     const rec = (LT.progress.profile.games || {})[def.id];
     const deckel = typeof def.levelCap === 'function' ? Number(def.levelCap()) || def.levels : def.levels; // z. B. Schuljahr: höher spielt das Kind nicht
     const lv = Math.min((rec && rec.level) || 1, deckel);
@@ -287,7 +288,8 @@
   F.SATZ_WEITER_NEU = 'Nochmal spielen? Dann tipp auf die Pfeile.';
   /**
    * „Weitermachen?“ – ▶️ Weiter groß und grün, darunter kleiner 🔁 Von vorn; darüber das Spielbild und die schon geschafften Punkte.
-   * def.geschafft(stand) → fertige Aufgaben (sonst stand.i), def.standText(stand) → Satz dazu für Kinder, die lesen.
+   * def.geschafft(stand) → fertige Aufgaben (sonst stand.i), def.standText(stand) → Satz dazu für Kinder, die lesen,
+   * def.neuKnopf: [Zeichen, Text] statt „Von vorn“.
    * Rückgabe: { wahl: Promise<'weiter' | 'neu'>, zu() }.
    */
   F.frage = function (def, stand) {
@@ -299,7 +301,7 @@
     let fertig, weg = false;
     const wahl = new Promise((res) => { fertig = res; });
     const knopf = (cls, icon, text, w) => LT.ui.button(text, () => { weg = true; LT.speech.stop(); ov.remove(); fertig(w); }, { icon, big: w === 'weiter', cls });
-    const ja = knopf('btn-green wm-weiter', '▶️', 'Weiter', 'weiter'), neu = knopf('wm-neu', '🔁', 'Von vorn', 'neu');
+    const ja = knopf('btn-green wm-weiter', '▶️', 'Weiter', 'weiter'), neu = knopf('wm-neu', (def.neuKnopf || [])[0] || '🔁', (def.neuKnopf || [])[1] || 'Von vorn', 'neu');
     const punkte = el('div.wm-punkte', { 'aria-hidden': 'true' });
     const punkt = LT.engine.punkteZahl(def, n), an = Math.floor((i * punkt) / (n || 1));
     for (let k = 0; k < punkt; k++) punkte.appendChild(el('i' + (k < an ? '.on' : '')));

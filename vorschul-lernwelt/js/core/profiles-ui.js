@@ -303,7 +303,7 @@
     setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 500);
   }
   const fileName = (e) => 'lernwelt-fortschritt-' + (Pr.slug(Pr.label(e)) || e.id) + '-' + fmtDate() + '.json';
-  /** KOMPLETTER Stand des Kindes als Datei (Sterne, Sticker, Reise, Forscherbuch, Ausmalbilder, Hinweise …). */
+  /** KOMPLETTER Stand des Kindes als Datei (Sterne, Sticker, Reise, Forscherbuch, Ausmalbilder, Schreibheft, Hinweise …). */
   function exportKid(e) {
     const text = Pr.exportFull(e.id);
     if (!text) { toast('Für ' + Pr.label(e) + ' gibt es noch keinen Spielstand zum Sichern'); return false; }
@@ -371,11 +371,12 @@
 
   /** Löschen in zwei Stufen; vorher kann der KOMPLETTE Stand als Datei gesichert werden. */
   async function deleteKid(e, redraw) {
+    const texte = Pr.heftZahl(e.id);
     const cloud = !!(LT.cloud && LT.cloud.available && LT.cloud.available());
     const choice = await new Promise((resolve) => {
       const finish = (v) => { ov.remove(); resolve(v); };
       const ov = LT.ui.overlay([
-        el('p.ask-text', UI.tag(e) + ' löschen? Sterne, Sticker, Reise, Forscherbuch, Ausmalbilder und Einstellungen dieses Kindes werden von diesem Gerät entfernt. „Spielstand sichern“ legt vorher eine Datei mit dem kompletten Stand an; sie lässt sich später im Elternbereich beim richtigen Kind mit „Sicherung laden“ wieder einspielen (zuerst ein Kind anlegen und zu ihm wechseln).'),
+        el('p.ask-text', UI.tag(e) + ' löschen? Sterne, Sticker, Reise, Forscherbuch, Ausmalbilder, ' + (texte ? texte + (texte === 1 ? ' Text' : ' Texte') + ' im Schreibheft' : 'Texte im Schreibheft') + ' und Einstellungen dieses Kindes werden von diesem Gerät entfernt. „Spielstand sichern“ legt vorher eine Datei mit dem kompletten Stand an; sie lässt sich später im Elternbereich beim richtigen Kind mit „Sicherung laden“ wieder einspielen (zuerst ein Kind anlegen und zu ihm wechseln).'),
         el('div.ask-buttons',
           el('button.p-btn.light', { type: 'button', on: { click: () => finish('cancel') } }, 'Abbrechen'),
           el('button.p-btn.light', { type: 'button', 'data-kid-export': e.id, on: { click: () => { exportKid(e); } } }, '⬇ Spielstand sichern'),

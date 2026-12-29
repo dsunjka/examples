@@ -30,7 +30,7 @@
      backup-<ms>        Kopf einer Sicherheitskopie { v, kind: 'local'|'server', savedAt, hash, bytes, parts, writtenAt, stars, progress }
      b<ms>-<i>          Teile einer Sicherheitskopie (höchstens 10 Kopien bleiben)
    Der Stand-Text ist { v: 1, keys: { profile, reise, 'reise-schule', wissenKarten, ausmalen-… } } – alle LT.store-
-   Schlüssel außer gerätebezogenen (EXCLUDE). Der Kopf wird ZULETZT geschrieben: ein halb geschriebener Stand ist nie sichtbar.
+   Schlüssel (auch texte, das Schreibheft) außer gerätebezogenen (EXCLUDE). Der Kopf wird ZULETZT geschrieben: ein halb geschriebener Stand ist nie sichtbar.
    sig = Fingerabdruck des Stands ohne Tageszeit (profile.daily), Zeitstempel und Runden-Journal: nur echte Änderungen zählen.
 
    Zwei Spuren: (1) Kerndokument – nach cfg.coreDebounceMs (0,8 s), spätestens nach coreMaxWaitMs; beim Verbergen/Schließen der Seite
@@ -89,7 +89,7 @@
   });
   if (TEST && LT.config.cloud && typeof LT.config.cloud === 'object') Object.assign(cfg, LT.config.cloud); // Tests: window.LT = { config: { cloud: {…} } } vor dem Laden
   /** Schlüssel, die nicht ins Konto gehören (gerätebezogen) bzw. nur Verwaltung sind. */
-  const EXCLUDE = ['voiceName', 'naturalVoiceOn', 'cloudSync', 'profiles', 'profileActive', 'profileDevice', 'setupHints', 'deviceId', 'lesenHoerprobe', 'fokusStand'];
+  const EXCLUDE = ['voiceName', 'naturalVoiceOn', 'cloudSync', 'profiles', 'profileActive', 'profileDevice', 'setupHints', 'deviceId', 'lesenHoerprobe', 'fokusStand', 'texteEntwurf'];
   const MARK = 'lt-cloud';
 
   /** Dieser Tab wurde von einem anderen für ersetzt erklärt (Import, Zurücksetzen) und lädt neu: er schreibt weder lokal noch ins Konto. */
@@ -193,6 +193,7 @@
   /** Hat ein Reise-/Sammel-Wert echten Inhalt? (Leere Gerüste zählen nicht.) */
   function hasContent(k, v) {
     if (!v || typeof v !== 'object') return !!v;
+    if (k === 'texte') return !!v.d && typeof v.d === 'object' && Object.keys(v.d).length > 0; // Schreibheft: ein leerer Rahmen zählt nicht, eine Löschmarke schon
     if (k === 'reise' || k === 'reise-schule') return Object.keys(v.done || {}).length > 0 || Object.keys(v.chests || {}).length > 0;
     return Object.keys(v).some((x) => hasContent(x, v[x]));
   }
@@ -873,14 +874,15 @@
   function validState(data) {
     return !!(data && data.keys && (!data.keys.profile || (typeof data.keys.profile === 'object' && data.keys.profile.games)));
   }
-  /** Stand in LT.store einspielen (ersetzt alle Konto-Schlüssel); sync = Merker für den Abgleich (oder null). */
+  /** Stand in LT.store einspielen (ersetzt alle Konto-Schlüssel, nur das Schreibheft wird zusammengeführt: LT.profiles.texteLaden); sync = Merker für den Abgleich (oder null). */
   function applyState(data, stamp, sync) {
     importing = true;
     try {
       // ERSETZEN: Marker vor dem ersten Schreiben (andere Tabs desselben Kindes laden neu), Schlüssel ohne Zusammenführen mit dem Arbeitsstand
       try { if (LT.store.markReplaced) LT.store.markReplaced(); } catch (e) { /* egal */ }
-      LT.store.keys().filter(included).forEach((k) => { if (!(k in data.keys)) LT.store.remove(k); });
-      Object.keys(data.keys).filter((k) => k !== 'profile' && included(k)).forEach((k) => LT.store.set(k, data.keys[k], { replace: true }));
+      LT.store.keys().filter(included).forEach((k) => { if (!(k in data.keys) && k !== 'texte') LT.store.remove(k); });
+      if (LT.profiles) LT.profiles.texteLaden(data.keys.texte);
+      Object.keys(data.keys).filter((k) => k !== 'profile' && k !== 'texte' && included(k)).forEach((k) => LT.store.set(k, data.keys[k], { replace: true }));
       if (data.keys.profile) {
         const p = Object.assign({}, data.keys.profile, { savedAt: stamp });
         LT.progress.importJSON(JSON.stringify(p), { keepStamp: true });
@@ -971,6 +973,7 @@
     const after = localSnapshot();
     known = { hash: after.hash, sig: after.sig };
     writeSync(server.meta.hash, Number(server.meta.savedAt) || 0, after.sig);
+    if (!LT.merge.same(after.keys.texte, data.keys.texte)) { known = null; schedule(); } // das Heft hatte hier mehr als das Konto: gleich hinterher
     try { if (LT.store.flush) await LT.store.flush(); } catch (e) { /* egal */ }
     setState({ phase: 'ok', syncedAt: Date.now(), message: '' });
     relaunch(startish);

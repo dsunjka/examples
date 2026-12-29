@@ -66,6 +66,10 @@ const pruefe = (mehr = '') => `(async () => {
   [...st.querySelectorAll('button, input, textarea, [data-hit]')].filter(sicht).forEach((n) => {
     const s = R(n);
     chk(s.width >= 43.5 && s.height >= 43.5, name(n) + ' zu klein ' + Math.round(s.width) + 'x' + Math.round(s.height));
+    const innen = n.closest('[data-rollt]'); // Kasten, der selbst rollt (Plan und Wörter im Schreibheft)
+    if (innen) innen.scrollTop += R(n).top + s.height / 2 - (R(innen).top + R(innen).height / 2);
+    const quer = n.closest('[data-rolltquer]'); // Zeile, die selbst seitlich rollt (Wortgruppen in der Klappe)
+    if (quer) quer.scrollLeft += R(n).left + s.width / 2 - (R(quer).left + R(quer).width / 2);
     st.scrollTop = 0;
     st.scrollTop = Math.max(0, Math.round(R(n).top + s.height / 2 - (sb.top + sb.height / 2)));
     const r = R(n);

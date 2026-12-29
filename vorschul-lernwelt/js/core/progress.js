@@ -418,7 +418,7 @@
     rec.seconds = (rec.seconds || 0) + Math.round(seconds);
     rec.history.push({ t: Date.now(), level: gespielt, score: score == null ? null : Math.round(score * 100) / 100 });
     if (rec.history.length > 30) rec.history.splice(0, rec.history.length - 30);
-    if (score === 1 && gespielt === max) rec.mastered = true;
+    if (score === 1 && gespielt === max && !def.ohneQuote) rec.mastered = true; // ohne Quote (Schreibheft) gibt es nichts zu meistern: keine Krone
     const r = P.profile.round;
     let schon = 0; // Sterne, die eine fortgesetzte Runde bei früheren Abbrüchen schon bekommen hat (nie doppelt)
     if (r && r.id === id && !r.done) {

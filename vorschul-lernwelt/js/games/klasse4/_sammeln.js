@@ -391,6 +391,17 @@
       stickers: Array.isArray(LT.progress.profile.stickers) ? LT.progress.profile.stickers.length : 0,
     };
   };
+  /* Fertige Texte im Schreibheft. check() läuft nach jeder Aufgabe jedes Spiels: Gezählt wird nur neu, wenn sich im Heft etwas geändert hat. */
+  let heftStand = null;
+  function heftFertig() {
+    const H = LT.k4 && LT.k4.heft, kind = LT.store.profile ? LT.store.profile() : '';
+    if (!H || !H.mappe) return { n: 0, sorten: 0 };
+    if (!heftStand || heftStand.kind !== kind) { const f = H.mappe().fertig; heftStand = { kind, n: f.length, sorten: new Set(f.map((t) => t.sorte)).size }; }
+    return heftStand;
+  }
+  const heftNeu = (k) => { if (k === 'texte') heftStand = null; };
+  if (LT.store && LT.store.onChange) LT.store.onChange(heftNeu);
+  if (LT.store && LT.store.onExternal) LT.store.onExternal(heftNeu);
   /* id (a–z, 0–9, höchstens 12 Zeichen – steht im Kerndokument des Kontos), Symbol, Name, Bedingung (Text für die Eltern und das Kind), Prüfung */
   badges.list = [
     ['start', '🌱', 'Erster Schritt', 'Die erste Lernrunde geschafft.', () => cnt('lr') >= 1],
@@ -414,6 +425,8 @@
     ['satzbau', '🧱', 'Satzbaumeister', 'Alle sieben Fertigkeiten der Satz-Werkstatt geübt (je mindestens 5 Aufgaben).', (f) => f.sgPlayed >= f.sgN && f.sgN > 0],
     ['woerter4', '🗃️', 'Wort-Experte', 'Alle sechs Fertigkeiten der Station „Wortarten und Fälle“ geübt (je mindestens 5 Aufgaben).', () => stationDone('k4-wort')],
     ['schmied', '⚒️', 'Satz-Schmied', 'Alle sechs Fertigkeiten der Schreib-Schmiede geübt (je mindestens 5 Aufgaben).', () => stationDone('schreib-schmiede')],
+    ['autor', '🪶', 'Erster eigener Text', 'Einen eigenen Text im Schreibheft fertig geschrieben.', () => heftFertig().n >= 1],
+    ['textsorten', '🗞️', 'Vier Textsorten', 'Eine Erzählung, einen Bericht, eine Beschreibung oder Anleitung und einen Brief fertig geschrieben.', () => heftFertig().sorten >= 4],
     ['leseratte', '📖', 'Leseratte', 'Alle sieben Fertigkeiten des Lese-Labors geübt (je mindestens 5 Aufgaben).', (f) => f.lsPlayed >= f.lsN && f.lsN > 0],
     ['atlas', '🗺️', 'Kartenmeister', 'Alle fünf Fertigkeiten des Kartenmeisters geübt (je mindestens 5 Aufgaben).', (f) => f.atPlayed >= f.atN && f.atN > 0],
     ['radprofi', '🚲', 'Fahrrad-Profi', 'Alle sechs Fertigkeiten des Fahrrad-Profis geübt (je mindestens 5 Aufgaben).', (f) => f.frPlayed >= f.frN && f.frN > 0],
@@ -537,20 +550,27 @@
     played.sort((a, b) => lv(a) - lv(b) || rate(a) - rate(b) || (a < b ? -1 : 1));
     return played[0];
   };
-  /* Längere Sache (docs/konzentration/KONZEPT.md, 4): die Lese-Expedition steht an höchstens zwei von sieben Tagen als zweite Möglichkeit der Mission C.
-     Sie ist nie Pflicht, denn die andere Möglichkeit erfüllt die Mission genauso. */
-  const LANG = 'lese-expedition';
+  /* Längere Sache (docs/konzentration/KONZEPT.md, 4): Lese-Expedition oder Schreibheft stehen zusammen an höchstens zwei von sieben Tagen als zweite
+     Möglichkeit der Mission C, gewählt wird, was länger nicht dran war. Nie Pflicht, denn die andere Möglichkeit erfüllt die Mission genauso. */
+  const LANG = ['lese-expedition', 'schreibheft'];
+  /** → Kennung des Spiels für heute oder false */
   ms.langHeute = function (day = today()) {
-    const def = LT.games && LT.games[LANG], F = LT.fokus;
-    if (!def || !F || !LT.gameShown(LANG)) return false;
-    const rec = LT.progress.profile.games[LANG], lv = Math.max(1, Math.min(def.levels, Math.round(num(rec && rec.level)) || (def.startLevel ? def.startLevel() : 1)));
-    if (def.fokus && def.fokus.neues && !def.fokus.neues(Math.min(lv, def.levelCap ? def.levelCap() : lv))) return false; // nichts Ungelesenes da
-    const heute = dayNum(day), all = peek().ms, tage = new Set();
-    if (isObj(all)) Object.keys(all).forEach((d) => { if (isObj(all[d]) && Array.isArray(all[d].defs) && all[d].defs.some((x) => x && x.t === 'lang')) tage.add(dayNum(d)); });
-    F.gespielt().forEach((s, n) => { if (s.has(LANG)) tage.add(n); }); // von selbst gespielt zählt mit
-    const vorher = Array.from(tage).filter((n) => n < heute);
-    if (F.selten(def)) return !vorher.some((n) => n > heute - F.WOCHE.seltenTage); // höchste Stufe sicher: nur noch alle zwei Wochen
-    return vorher.filter((n) => n > heute - 7).length < 2 && !vorher.some((n) => n > heute - 3);
+    const F = LT.fokus;
+    if (!LT.games || !F) return false;
+    const heute = dayNum(day), all = peek().ms, tage = new Set(), zuletzt = {}; // Spiel → jüngster Tag
+    const dazu = (n, g) => { if (n >= heute) return; tage.add(n); zuletzt[g] = Math.max(zuletzt[g] || 0, n); };
+    if (isObj(all)) Object.keys(all).forEach((d) => { if (isObj(all[d]) && Array.isArray(all[d].defs)) all[d].defs.forEach((x) => { if (x && x.t === 'lang') dazu(dayNum(d), x.g); }); });
+    F.gespielt().forEach((s, n) => LANG.forEach((g) => { if (s.has(g)) dazu(n, g); })); // von selbst gespielt zählt mit
+    const vorher = Array.from(tage);
+    if (vorher.filter((n) => n > heute - 7).length >= 2 || vorher.some((n) => n > heute - 3)) return false;
+    const geht = LANG.filter((id) => {
+      const def = LT.games[id];
+      if (!def || !LT.gameShown(id)) return false;
+      const rec = LT.progress.profile.games[id], lv = Math.max(1, Math.min(def.levels, Math.round(num(rec && rec.level)) || (def.startLevel ? def.startLevel() : 1)));
+      if (def.fokus && def.fokus.neues && !def.fokus.neues(Math.min(lv, def.levelCap ? def.levelCap() : lv))) return false; // nichts Ungelesenes da
+      return !F.selten(def) || !((zuletzt[id] || 0) > heute - F.WOCHE.seltenTage); // höchste Stufe sicher: nur noch alle zwei Wochen
+    });
+    return geht.sort((a, b) => (zuletzt[a] || 0) - (zuletzt[b] || 0))[0] || false;
   };
   /** Die Missionen des Tages festlegen (einmal je Tag und Kind; Auswahl bestimmt aus Datum + Kind, A und B hängen vom Lernstand ab). */
   ms.define = function (day = today(), key = pkey()) {
@@ -562,7 +582,7 @@
     // Eine Lernrunde als Mission A und „Doppelrunde“ als Wahl würden sich überschneiden (zwei Runden erfüllen beide): dann keine Doppelrunde zur Wahl
     const idx = POOL_C.map((_, i) => i).filter((i) => !(a.t === 'round' && POOL_C[i].t === 'rounds'));
     for (let i = idx.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); const x = idx[i]; idx[i] = idx[j]; idx[j] = x; }
-    const c0 = Object.assign({}, POOL_C[idx[0]]), c1 = ms.langHeute(day) ? { t: 'lang', g: LANG, n: 1 } : Object.assign({}, POOL_C[idx[1]]);
+    const lang = ms.langHeute(day), c0 = Object.assign({}, POOL_C[idx[0]]), c1 = lang ? { t: 'lang', g: lang, n: 1 } : Object.assign({}, POOL_C[idx[1]]);
     [c0, c1].forEach((c) => { delete c.icon; delete c.title; delete c.desc; });
     return [a, b, c0, c1];
   };
@@ -572,7 +592,7 @@
     switch (def.t) {
       case 'rev': return { icon: '🔄', title: 'Auffrischer', desc: `Wiederhole ${def.n} ${def.n === 1 ? 'Aufgabe' : 'Aufgaben'} von früheren Fehlern („Gemischt“ in einem Lernspiel bringt sie zuerst).` };
       case 'round': return { icon: '📘', title: 'Lernrunde', desc: 'Schließe eine Lernrunde ab. Es sind keine Fehler zum Wiederholen fällig.' };
-      case 'lang': { const g = LT.games[def.g] || {}; return { icon: g.icon || '🧭', title: g.title || 'Lange Runde', desc: 'Bring eine Lese-Expedition zu Ende. Du kannst zwischendurch aufhören und bis morgen weitermachen.' }; }
+      case 'lang': { const g = LT.games[def.g] || {}; return { icon: g.icon || '🧭', title: g.title || 'Lange Runde', desc: def.g === 'schreibheft' ? 'Schreib eine Sitzung im Schreibheft. Dein Text bleibt gespeichert.' : 'Bring eine Lese-Expedition zu Ende. Du kannst zwischendurch aufhören und bis morgen weitermachen.' }; }
       case 'skill': {
         const g = LT.games && LT.games[gameOfSkill(def.k)], r = (peek().skills || {})[def.k]; // wo die Fertigkeit zu finden ist: zwei Stationen können ähnliche haben
         const geuebt = isObj(r) && num(r.n) >= 3; // „Luft nach oben“ stimmt nur, wenn es schon Ergebnisse gibt

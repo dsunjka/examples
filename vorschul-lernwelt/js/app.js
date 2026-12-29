@@ -382,6 +382,8 @@
   /* Ruhige Übungen (def.ruhig) dürfen das Tageslimit höchstens 5 Minuten überziehen, egal welcher Art; dann ist Schluss, der Zwischenstand bleibt
      (def.weitermachen, morgen „Weitermachen?“). Hinweise auf die Zeit kommen dort erst am Rundenende, eine fällige Bewegungspause ebenso. */
   A.ruhigUeberzug = 300;
+  /** Schreibt das Kind gerade mitten in einem Satz (def.mitten, Schreibheft)? Dann wartet das Ende, aber höchstens noch einmal so lange. */
+  const mitten = (def) => { try { return typeof def.mitten === 'function' && !!def.mitten(); } catch (e) { return false; } };
   let overGrace = 0;
   function enforceInGame() {
     const cur = LT.engine && LT.engine.current;
@@ -389,7 +391,8 @@
     const limit = limitReached();
     if (cur && cur.def && cur.def.ruhig && !cur.finished && !cur.aborted) {
       overGrace = limit ? overGrace + 1 : 0;
-      if (overGrace < Math.max(1, A.ruhigUeberzug)) return;
+      const ende = Math.max(1, A.ruhigUeberzug);
+      if (overGrace < ende || (overGrace < ende * 2 && mitten(cur.def))) return;
       overGrace = 0;
       LT.engine.zeitEnde();
       A.showLimit();
@@ -1420,8 +1423,8 @@
       const later = !readyOf(g);
       // ✨ = neu: echtes Modell → gerade freigeschaltet und noch nicht vorgestellt; sonst ungespielt
       const isNew = isReal ? UL().isNew('game', g.id) : !rec || !rec.rounds;
-      const pips = el('div.level-pips', { 'aria-label': `Stufe ${rec ? rec.level : 1} von ${g.levels}` });
-      if (g.type !== 'free') for (let i = 1; i <= g.levels; i++) pips.appendChild(el('i' + (rec && rec.rounds && i <= rec.level ? '.on' : '')));
+      const pips = el('div.level-pips', g.ohneQuote ? null : { 'aria-label': `Stufe ${rec ? rec.level : 1} von ${g.levels}` });
+      if (g.type !== 'free' && !g.ohneQuote) for (let i = 1; i <= g.levels; i++) pips.appendChild(el('i' + (rec && rec.rounds && i <= rec.level ? '.on' : '')));
       const card = el('button.card-btn.game-card' + (later ? '.is-later' : ''), {
         'aria-label': g.title,
         on: { click: () => LT.ui.previewTap(card, { say: gameSay(g.id).concat(SAY.I2), group: screen, go: () => {
@@ -1906,8 +1909,8 @@
       const s = a.spiele[g.id], rec = P.profile.games[g.id], teile = [];
       if (s && s.begonnen) teile.push(`${s.beendet} von ${s.begonnen} zu Ende gebracht`);
       if (s && s.laengste) teile.push(`am längsten ${F.minuten(s.laengste)}`);
-      if (rec && rec.rounds) teile.push(`Stufe ${rec.level || 1} von ${g.levels}`);
-      const q = s && s.quote;
+      if (rec && rec.rounds && !g.ohneQuote) teile.push(`Stufe ${rec.level || 1} von ${g.levels}`);
+      const q = s && !g.ohneQuote && s.quote; // Schreibheft: Texte werden nicht bewertet
       liste.appendChild(el('li',
         U.emoji(g.icon),
         el('div', el('b', g.title), el('span', teile.length ? teile.join(' · ') : s ? 'in den letzten 4 Wochen nicht gespielt' : 'noch nicht gespielt'),
@@ -1927,7 +1930,7 @@
       card.appendChild(el('p.p-muted', 'Alle vier Wochen sind zwei Runden „Suchen“ gleich gebaut: gleiche Stufe, neue Bilder, an zwei verschiedenen Tagen, ohne Stufenwechsel. Für Ihr Kind sind es gewöhnliche Runden, Flo sagt nichts dazu. Unterschiede unter 20 Punkten heißen „etwa gleich“, weil einzelne Runden stark schwanken.'));
     }
     if (P.stageRank() < 2) card.appendChild(el('p.p-muted', 'Das Tagesabenteuer schlägt an 2 bis 4 Tagen je Woche eine längere Sache vor. Wissensreise, Lese-Treppe, Punkte verbinden und Nachspuren zählen mit. Ihr Kind darf sie auslassen, die Schatzkiste öffnet sich trotzdem.'));
-    else if (LT.gameShown('lese-expedition')) card.appendChild(el('p.p-muted', 'Die Lese-Expedition steht höchstens zweimal je Woche als eine von zwei Möglichkeiten in den Tagesmissionen, und nur, wenn es ungelesene Texte gibt.'));
+    else if (LT.gameShown('lese-expedition')) card.appendChild(el('p.p-muted', 'Lese-Expedition und Schreibheft stehen zusammen höchstens zweimal je Woche als eine von zwei Möglichkeiten in den Tagesmissionen, die Lese-Expedition nur, wenn es ungelesene Texte gibt.'));
     card.appendChild(el('p.p-dran-schluss', 'Das ist kein Test und keine Diagnose. Müdigkeit, Uhrzeit und Laune zählen mit.'));
     return card;
   }
@@ -1964,6 +1967,8 @@
     );
     const dran = renderDranbleiben();
     if (dran) body.appendChild(dran);
+    const heft = LT.k4 && LT.k4.heft && LT.k4.heft.elternkarte ? LT.k4.heft.elternkarte() : null; // eigene Texte des Kindes, nur lesen
+    if (heft) body.appendChild(heft);
     // Heute fällige Wiederholungen
     const dueGames = LT.gameOrder.map((id) => LT.games[id])
       .filter((g) => g && P.profile.games[g.id] && P.profile.games[g.id].rounds && (P.stageRank() < 2 || LT.gameShown(g)))
@@ -1992,20 +1997,20 @@
       gs.forEach((g) => {
         const rec = P.profile.games[g.id];
         const acc = P.accuracy(g.id);
-        const st = STATUS[P.status(g.id)];
+        const st = !g.ohneQuote ? STATUS[P.status(g.id)] : rec && rec.rounds ? ['grow', 'begonnen'] : STATUS.new; // Schreibheft: weder Quote noch Stufe
         const sel = el('select', { 'aria-label': 'Stufe für ' + g.title, on: { change: (e) => { P.setLevel(g.id, Number(e.target.value)); LT.ui.toast('Stufe gespeichert'); } } });
         for (let i = 1; i <= g.levels; i++) sel.appendChild(el('option', { value: String(i), selected: (rec ? rec.level : 1) === i }, `${i} / ${g.levels}`));
-        if (g.type === 'free' || g.adaptive === 'k4') sel.disabled = true; // Klasse 4: Stufe je Fertigkeit (unten), nicht je Spiel
+        if (g.type === 'free' || g.adaptive === 'k4' || g.ohneQuote) sel.disabled = true; // Klasse 4: Stufe je Fertigkeit (unten), nicht je Spiel
         const hist = rec ? (rec.history || []).filter((h) => h && typeof h === 'object').slice(-8) : []; // null-sicher (zusammengeführter/importierter Verlauf)
         const spark = el('div', { style: { display: 'flex', gap: '2px', alignItems: 'flex-end', height: '24px' } },
-          hist.map((h) => el('i', { title: h.score == null ? 'frei' : Math.round(h.score * 100) + ' % (Stufe ' + h.level + ')', style: { width: '7px', height: Math.max(3, Math.round((h.score == null ? 0.5 : h.score) * 24)) + 'px', background: h.score == null ? '#c7cbe0' : h.score >= 0.8 ? '#22b26b' : h.score >= 0.5 ? '#ffc533' : '#ff8a80', borderRadius: '2px', display: 'block' } }))
+          (g.ohneQuote ? [] : hist).map((h) => el('i', { title: h.score == null ? 'frei' : Math.round(h.score * 100) + ' % (Stufe ' + h.level + ')', style: { width: '7px', height: Math.max(3, Math.round((h.score == null ? 0.5 : h.score) * 24)) + 'px', background: h.score == null ? '#c7cbe0' : h.score >= 0.8 ? '#22b26b' : h.score >= 0.5 ? '#ffc533' : '#ff8a80', borderRadius: '2px', display: 'block' } }))
         );
         table.appendChild(
           el('tr',
             el('td', `${g.icon} ${g.title}`),
-            el('td', sel),
+            el('td', g.ohneQuote ? '–' : sel),
             el('td', String(rec ? rec.rounds : 0)),
-            el('td', acc == null ? '–' : Math.round(acc * 100) + ' %'),
+            el('td', acc == null || g.ohneQuote ? '–' : Math.round(acc * 100) + ' %'),
             el('td', spark),
             el('td', el('span.p-badge.' + st[0], st[1]))
           )
@@ -2203,6 +2208,8 @@
           : 'Die Sicherung „' + f.name + '“ in den Spielstand von ' + who + ' laden? Der jetzige Stand von ' + who + ' wird ersetzt.', { yes: owner ? 'Trotzdem laden' : 'Sicherung laden', danger: !!owner });
         if (!ok) return;
       }
+      const weg = Pr.heftErsetzt(parsed); // Texte eines anderen Kindes ersetzen das Schreibheft: eigens fragen, vorher sichern lassen
+      if (weg && !(await heftErsetzen(weg, !!LT.merge.texteZahl(parsed.keys.texte)))) return;
       try {
         Pr.applyBackup(parsed);
         LT.ui.toast('Fortschritt geladen');
@@ -2217,8 +2224,11 @@
         el('button.p-btn.light', { on: { click: () => fileIn.click() } }, '⬆ Sicherung laden'),
         fileIn,
         el('button.p-btn.danger', { on: { click: () => {
-          LT.ui.ask('Wirklich den gesamten Fortschritt (Sterne, Sticker, Stufen)' + kidOf() + ' löschen?', { yes: 'Alles löschen', danger: true }).then((ok) => { if (ok) {
+          const texte = LT.profiles ? LT.profiles.heftZahl() : 0;
+          LT.ui.ask('Wirklich den gesamten Fortschritt (Sterne, Sticker, Stufen' + (texte ? ' und auch ' + (texte === 1 ? 'den Text' : 'alle ' + texte + ' Texte') + ' im Schreibheft' : '') + ')' + kidOf() + ' löschen?', { yes: 'Alles löschen', danger: true }).then((ok) => { if (ok) {
             P.reset();
+            ['texte', 'texteEntwurf'].forEach((k) => LT.store.remove(k)); // Schreibheft: erst nach P.reset, andere Tabs schreiben dann nichts mehr zurück
+            if (LT.store.flush) LT.store.flush();
             if (LT.reise) LT.reise.reset();
             if (LT.cloud && LT.cloud.resetRemote) LT.cloud.resetRemote(); // gilt auch fürs Konto (Kopie bleibt als Sicherheitskopie)
             LT.ui.toast('Alles zurückgesetzt');
@@ -2390,9 +2400,24 @@
     return 'Diagnose: 3D-Welt ist aus' + (why ? ` (${why})` : '') + '.';
   }
 
+  /** Rückfrage vor dem Laden einer Datei von einem anderen Kind, wenn dabei n Texte verloren gingen. → true: laden */
+  async function heftErsetzen(n, neue) {
+    const was = n === 1 ? 'Im Schreibheft dieses Kindes steht 1 Text. Er wird ' : 'Im Schreibheft dieses Kindes stehen ' + n + ' Texte. Sie werden ';
+    return new Promise((resolve) => {
+      const zu = (v) => { ov.remove(); resolve(v); };
+      const ov = LT.ui.overlay([
+        el('p.ask-text', was + (neue ? 'durch die Texte aus der Datei ersetzt.' : 'gelöscht, die Datei enthält keine Texte.') + ' „Vorher sichern“ legt eine Datei mit dem jetzigen Stand an.'),
+        el('div.ask-buttons',
+          el('button.p-btn.light', { type: 'button', on: { click: () => zu(false) } }, 'Abbrechen'),
+          el('button.p-btn.light', { type: 'button', 'data-heft-sichern': '1', on: { click: exportData } }, '⬇ Vorher sichern'),
+          el('button.p-btn.danger', { type: 'button', 'data-heft-ersetzen': '1', on: { click: () => zu(true) } }, 'Texte ersetzen')),
+      ], { className: 'ask', cancel: () => zu(false) });
+    });
+  }
   function exportData() {
-    const blob = new Blob([P.exportJSON()], { type: 'application/json' });
     const Pr = LT.profiles;
+    // Mit Texten im Schreibheft der komplette Stand, denn im Profil allein stehen sie nicht; sonst wie bisher nur das Profil
+    const blob = new Blob([(Pr && Pr.heftZahl() && Pr.exportFull(Pr.activeId())) || P.exportJSON()], { type: 'application/json' });
     const who = Pr && Pr.count() > 1 ? '-' + (Pr.label(Pr.active()).toLowerCase().replace(/[^a-z0-9äöüß]+/g, '-').replace(/^-|-$/g, '') || Pr.activeId()) : '';
     const a = el('a', { href: URL.createObjectURL(blob), download: `lernwelt-fortschritt${who}-${U.today()}.json` });
     document.body.appendChild(a);
@@ -2803,6 +2828,7 @@
     pending = 0;
     if (LT.k4s && LT.k4s.flushTime) LT.k4s.flushTime();
     P.save(true);
+    if (LT.k4 && LT.k4.heft && LT.k4.heft.schliesse) LT.k4.heft.schliesse(); // angefangener Text: ins Heft DIESES Kindes, bevor das Konto gesichert wird
     LT.profilesUI.showWechsel(id);
     if (C && gespielt && C.saveNow) await Promise.race([C.saveNow().catch(() => null), new Promise((r) => setTimeout(r, opts.cloudWaitMs == null ? 3000 : opts.cloudWaitMs))]);
     if (C && C.halt) await C.halt();

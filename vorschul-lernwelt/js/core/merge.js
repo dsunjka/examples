@@ -33,6 +33,7 @@
      Ruhige Übungen (profile.fokus)  eigene Regel (mergeFokus): Einträge r[<Gerät>-<Start>] vereinigt; steht derselbe auf beiden Seiten, gilt „beendet“ vor
                                      „abgebrochen“, dann der längere; je Spiel die 40 jüngsten nach Startzeit, dazu eigens die 12 jüngsten Vergleichsrunden (m).
                                      a[spiel] (erste beendete Runde): die früheste
+     Schreibheft (Schlüssel texte)   eigene Regel (M.texte): je Feld bleibt jede Fassung, die niemand gesehen und danach ersetzt oder gelöscht hat
      alles andere (unbekannte Felder) Zahlen Maximum, Wahrheitswerte ODER, Listen Vereinigung, Objekte rekursiv
 
    STERNE-MODELL (Entscheidung): Beitragsbuch je Gerät (profile.led.stars = { b, d: { <Geräte-Id>: Sterne } }).
@@ -952,7 +953,188 @@
     return out;
   };
 
-  /** Ein Speicher-Schlüssel (profile, reise, reise-schule, wissenKarten, ausmalen-…, sonst allgemein). */
+  /* ---------------- Mein Schreibheft (Schlüssel 'texte', siehe js/games/klasse4/heft-kern.js) ----------------
+     texte = { v: 1, d: { <Text>: {
+       a: angelegt (ms), s: Textsorte,
+       x: { <Schreiber>: Zeit },                        bis hierhin ist ALLES dieses Schreibers in diesem Text gesehen und ersetzt oder gelöscht
+       f: { <Feld>: { g: { <Schreiber>: Zeit },         dasselbe nur für dieses Feld
+                      d: { '<Zeit>|<Schreiber>': Text } } } } } }
+     Schreiber = LT.progress.tabId(). Eine Fassung (Zeit t, Schreiber w) ist erledigt, wenn t ≤ g[w] oder t ≤ x[w]; Erledigtes steht nicht mehr da.
+     Zusammenführen: g und x je Schreiber das Maximum, d die Vereinigung, dann Erledigtes weg. Das ist vertauschbar, wiederholbar und
+     zusammensetzbar, und es fällt NUR weg, was jemand gesehen hat, bevor er es ersetzt oder gelöscht hat. Eine einzige Zeit für „gesehen“ reichte
+     nicht: Ein drittes Gerät mit nachgehender Uhr verlöre still, was es ohne Verbindung geschrieben hat.
+     Haben zwei Geräte ohne einander geschrieben, bleiben beide Fassungen stehen (M.texteVarianten), und das Kind wählt.
+     Ein Text ist gelöscht, wenn keine Fassung mehr übrig ist; dann stehen nur noch a, s und x da, ohne Titel und Text.
+     Ältere App-Fassungen kennen M.texte nicht und nehmen deep(): Maximum je Zahl, Vereinigung je Schlüssel, und derselbe Schlüssel trägt immer
+     denselben Text. Es bleibt höchstens Erledigtes stehen, das hier beim nächsten Lesen wieder wegfällt.
+     x fasst beim Schreiben zusammen, was in allen Feldern erledigt ist (sonst wüchse g mit jeder Sitzung). Das ist erlaubt, weil die Zeiten eines
+     Schreibers nur steigen und Stände immer als Ganzes übertragen werden: Wer eine Fassung eines Schreibers kennt, kennt alle früheren von ihm. */
+  const T_WER = /^[A-Za-z0-9-]{1,30}\.[A-Za-z0-9]{1,12}$/, T_ID = /^t[0-9a-z]{6,24}$/, T_FELD = /^[a-z]{1,12}(\.\d{1,2})?$/, T_FASSUNG = /^(\d{13})\|(.+)$/;
+  const zeitOk = (t) => typeof t === 'number' && t >= 1e12 && t < 9e12 && Math.floor(t) === t;
+  const mal = (o, k) => (isObj(o) && has(o, k) ? o[k] : undefined);
+  function maxUhr(a, b) {
+    const out = {};
+    union(a, b).forEach((w) => {
+      const x = mal(a, w), y = mal(b, w), t = Math.max(zeitOk(x) ? x : 0, zeitOk(y) ? y : 0);
+      if (t && T_WER.test(w)) put(out, w, t);
+    });
+    return out;
+  }
+  /** '<Zeit>|<Schreiber>' → { t, w } oder null */
+  function fassung(k) {
+    const m = T_FASSUNG.exec(k), t = m ? Number(m[1]) : 0;
+    return m && zeitOk(t) && T_WER.test(m[2]) ? { t, w: m[2] } : null;
+  }
+  const uebrig = (o, bekannt) => { const r = {}; keysOf(o).forEach((k) => { if (bekannt.indexOf(k) < 0) put(r, k, o[k]); }); return r; }; // Felder späterer App-Fassungen: wie üblich vereinigt
+  function mergeText(p, q) {
+    p = isObj(p) ? p : {}; q = isObj(q) ? q : {};
+    const out = deep(uebrig(p, ['a', 's', 'x', 'f']), uebrig(q, ['a', 's', 'x', 'f']));
+    const a = Math.max(zeitOk(p.a) ? p.a : 0, zeitOk(q.a) ? q.a : 0); // a und s ändern sich nie, beide Seiten haben dasselbe
+    if (a) out.a = a;
+    const s = [p.s, q.s].filter((v) => typeof v === 'string' && v).sort().pop();
+    if (s) out.s = s;
+    const x = maxUhr(p.x, q.x), f = {};
+    if (Object.keys(x).length) out.x = x;
+    union(p.f, q.f).forEach((feld) => {
+      const u = mal(p.f, feld), v = mal(q.f, feld);
+      if (!T_FELD.test(feld) || (!isObj(u) && !isObj(v))) return;
+      const F = deep(uebrig(u, ['g', 'd']), uebrig(v, ['g', 'd']));
+      const g = maxUhr(isObj(u) ? u.g : null, isObj(v) ? v.g : null), d = {};
+      union(isObj(u) ? u.d : null, isObj(v) ? v.d : null).forEach((k) => {
+        const e = fassung(k), t1 = isObj(u) ? mal(u.d, k) : undefined, t2 = isObj(v) ? mal(v.d, k) : undefined;
+        if (!e || e.t <= (mal(g, e.w) || 0) || e.t <= (mal(x, e.w) || 0)) return;
+        const t = [t1, t2].filter((z) => typeof z === 'string').sort().pop();
+        if (t !== undefined) put(d, k, t);
+      });
+      Object.keys(g).forEach((w) => { if (g[w] <= (mal(x, w) || 0)) delete g[w]; }); // steckt schon in x
+      if (Object.keys(g).length) F.g = g;
+      if (Object.keys(d).length) F.d = d;
+      if (Object.keys(F).length) put(f, feld, F);
+    });
+    if (Object.keys(f).length) out.f = f;
+    return out;
+  }
+  /** Zwei Schreibhefte zusammenführen. Unlesbares fällt weg, statt zu stürzen. */
+  M.texte = function (a, b) {
+    a = isObj(a) ? a : {}; b = isObj(b) ? b : {};
+    const out = deep(uebrig(a, ['v', 'd']), uebrig(b, ['v', 'd'])), d = {};
+    union(a.d, b.d).forEach((id) => { const p = mal(a.d, id), q = mal(b.d, id); if (T_ID.test(id) && (isObj(p) || isObj(q))) put(d, id, mergeText(p, q)); });
+    out.v = Math.max(1, num(a.v), num(b.v));
+    out.d = d;
+    return clone(out);
+  };
+  /** Ist von diesem Text noch etwas da? (sonst gelöscht: nur noch die Löschmarke) */
+  M.texteLebt = (text) => isObj(text) && keysOf(text.f).some((k) => isObj(text.f[k]) && keysOf(text.f[k].d).length > 0);
+  /** Kennungen der vorhandenen (nicht gelöschten) Texte, die ältesten zuerst */
+  M.texteIds = function (st) {
+    const d = M.texte(st, null).d;
+    return Object.keys(d).filter((id) => M.texteLebt(d[id])).sort((p, q) => cmpNum(num(d[p].a), num(d[q].a)) || cmpStr(p, q));
+  };
+  M.texteZahl = (st) => M.texteIds(st).length;
+  /** Alle Fassungen eines Felds, die jüngste zuerst: [{ k, t, w, text }] */
+  function fassungen(feld) {
+    return keysOf(isObj(feld) ? feld.d : null).map((k) => Object.assign({ k, text: feld.d[k] }, fassung(k))).sort((p, q) => cmpNum(q.t, p.t) || cmpStr(q.w, p.w));
+  }
+  M.texteFassungen = fassungen;
+  /** Fassungen, zwischen denen jemand wählen müsste: ohne leere und ohne solche, die ganz in einer anderen stehen (da geht nichts verloren). */
+  M.texteVarianten = function (feld) {
+    const alle = fassungen(feld).filter((e) => e.text.trim());
+    return alle.filter((e, i) => !alle.some((o, j) => i !== j && (o.text.trim() === e.text.trim() ? j < i : o.text.indexOf(e.text.trim()) >= 0)));
+  };
+  /** Größte Zeit, die irgendwo im Heft steht (0 = keine). Neue Fassungen liegen immer darüber, auch wenn die Uhr des Geräts nachgeht. */
+  function groessteZeit(st) {
+    let t = 0;
+    const auf = (o) => keysOf(o).forEach((w) => { if (zeitOk(o[w])) t = Math.max(t, o[w]); });
+    keysOf(st.d).forEach((id) => {
+      auf(st.d[id].x);
+      keysOf(st.d[id].f).forEach((k) => { auf(st.d[id].f[k].g); fassungen(st.d[id].f[k]).forEach((e) => { t = Math.max(t, e.t); }); });
+    });
+    return t;
+  }
+  M.texteZeit = (st, jetzt) => Math.max(zeitOk(jetzt) && jetzt < 8e12 ? jetzt : 0, groessteZeit(M.texte(st, null)) + 1, 1e12);
+  /** Was es von einem Text gibt, als Löschmarke { Schreiber: Zeit }: damit löscht M.texteLoesche genau das und nichts, was später dazukommt. */
+  M.texteStand = function (text) {
+    let x = maxUhr(isObj(text) ? text.x : null, null);
+    keysOf(isObj(text) ? text.f : null).forEach((k) => {
+      x = maxUhr(x, text.f[k].g);
+      fassungen(text.f[k]).forEach((e) => { put(x, e.w, Math.max(mal(x, e.w) || 0, e.t)); });
+    });
+    return x;
+  };
+  M.texteLoesche = (st, id, stand) => M.texte(st, { v: 1, d: { [id]: { x: stand } } });
+  /**
+   * Felder schreiben (rein). o = { id, a, s, w: Schreiber, jetzt, felder: [{ feld, text, g: { Schreiber: Zeit } }] }; g = was vor dem Schreiben zu sehen war
+   * und jetzt ersetzt ist. → { st, neu: nur das eben Geschriebene (als Heft), t: letzte Zeit, k: { Feld: Fassung } }
+   */
+  M.texteSchreibe = function (st, o) {
+    st = M.texte(st, null);
+    let t = M.texteZeit(st, o.jetzt) - 1;
+    o.felder.forEach((e) => keysOf(e.g).forEach((w) => { if (zeitOk(e.g[w])) t = Math.max(t, e.g[w]); })); // auch über allem Gesehenen, das nicht (mehr) im Heft steht: gescheitertes Schreiben, Entwurf
+    const f = {}, k = {};
+    o.felder.forEach((e) => { t++; k[e.feld] = String(t) + '|' + o.w; put(f, e.feld, { g: maxUhr(e.g, null), d: { [k[e.feld]]: String(e.text) } }); });
+    const neu = { v: 1, d: { [o.id]: { a: o.a, s: o.s, f } } };
+    st = M.texte(st, neu);
+    // Zusammenfassen: Von jedem Schreiber ist alles vor seiner ältesten noch gültigen Fassung erledigt
+    const text = st.d[o.id], erste = {}, x = {};
+    keysOf(text.f).forEach((n) => fassungen(text.f[n]).forEach((e) => { put(erste, e.w, Math.min(mal(erste, e.w) || Infinity, e.t)); }));
+    keysOf(text.f).forEach((n) => { const g = text.f[n].g; keysOf(g).forEach((w) => { if (g[w] < (mal(erste, w) || Infinity)) put(x, w, Math.max(mal(x, w) || 0, g[w])); }); });
+    if (Object.keys(x).length) st = M.texte(st, { v: 1, d: { [o.id]: { x } } });
+    return { st, neu, t, k };
+  };
+  /**
+   * Liegen gebliebene Entwürfe (Schlüssel 'texteEntwurf', nur auf diesem Gerät) übernehmen: { Schreiber: { id, a, s, feld, g, t, text } }.
+   * Jeder wird zu genau der Fassung (t, Schreiber), die er geworden wäre. Darum ist es gleich, wer ihn übernimmt und wie oft, und ein Entwurf, der längst
+   * im Heft steht oder gelöscht ist, kommt nicht zurück.
+   */
+  M.texteEntwurf = function (st, entwuerfe) {
+    st = M.texte(st, null);
+    keysOf(entwuerfe).forEach((w) => {
+      const e = entwuerfe[w];
+      if (!T_WER.test(w) || !isObj(e) || !T_ID.test(String(e.id)) || !T_FELD.test(String(e.feld)) || typeof e.text !== 'string' || !zeitOk(e.t)) return;
+      st = M.texte(st, { v: 1, d: { [e.id]: { a: e.a, s: e.s, f: { [e.feld]: { g: maxUhr(e.g, null), d: { [String(e.t) + '|' + w]: e.text } } } } } });
+    });
+    return st;
+  };
+  /**
+   * Sicherungsdatei, Konto-Stand oder Sicherheitskopie DESSELBEN Kindes laden: zusammenführen statt ersetzen. Was auf dem Gerät gelöscht oder
+   * leer ist, in der Sicherung aber steht, kommt zurück, und kein Text des Geräts verschwindet. Zurückgeholtes wird mit neuer Zeit geschrieben, sonst
+   * löschte es die alte Marke sofort wieder.
+   * o = { w: Schreiber, jetzt }
+   */
+  M.texteLaden = function (geraet, datei, o) {
+    let st = M.texte(geraet, datei);
+    const hol = (Q, nurTote) => M.texteIds(Q).forEach((id) => {
+      const alt = Q.d[id], lebt = M.texteLebt(st.d[id]);
+      if (lebt && nurTote) return;
+      Object.keys(alt.f).forEach((feld) => {
+        if (lebt && !/^(titel|gelungen|[pt]\.\d+)$/.test(feld)) return; // Schritt, Umschlag … gelten so, wie sie auf dem Gerät stehen
+        const jetztDa = st.d[id].f && st.d[id].f[feld];
+        if (lebt && fassungen(jetztDa).some((e) => e.text.trim())) return;
+        const v = M.texteVarianten(alt.f[feld]);
+        if (!v.length && !lebt) v.push(...fassungen(alt.f[feld]).slice(0, 1));
+        const g = {};
+        fassungen(jetztDa).forEach((e) => put(g, e.w, e.t));
+        v.reverse().forEach((e) => { st = M.texteSchreibe(st, { id, a: alt.a, s: alt.s, w: o.w, jetzt: o.jetzt, felder: [{ feld, text: e.text, g }] }).st; });
+      });
+    });
+    hol(M.texte(datei, null), false);
+    hol(M.texte(geraet, null), true); // in der Sicherung gelöscht, auf dem Gerät noch da: Laden nimmt nie einen Text weg
+    return st;
+  };
+  /** Steht jeder Text und jede noch nicht gesehene Fassung von q auch in m (oder wurde dort gesehen und ersetzt)? */
+  function texteCovers(m, q) {
+    q = M.texte(q, null); m = M.texte(m, null);
+    return Object.keys(q.d).every((id) => {
+      const y = q.d[id], x = m.d[id];
+      return keysOf(y.f).every((feld) => fassungen(y.f[feld]).every((e) => {
+        if (!x) return false;
+        const F = mal(x.f, feld);
+        return (isObj(F) && has(F.d || {}, e.k)) || e.t <= (mal(x.x, e.w) || 0) || (isObj(F) && e.t <= (mal(F.g, e.w) || 0));
+      }));
+    });
+  }
+
+  /** Ein Speicher-Schlüssel (profile, reise, reise-schule, wissenKarten, ausmalen-…, texte, sonst allgemein). */
   M.value = function (key, a, b, o) {
     if (a === undefined || a === null) return clone(b);
     if (b === undefined || b === null) return clone(a);
@@ -961,11 +1143,12 @@
     else if (key === 'reise' || key === 'reise-schule') out = M.reise(a, b);
     else if (key === 'wissenKarten') out = M.cards(a, b);
     else if (/^ausmalen-/.test(key)) out = M.picture(a, b);
+    else if (key === 'texte') out = M.texte(a, b);
     else out = deep(a, b);
     return clone(out); // frische Kopie: nie dieselben Unterobjekte wie die Eingaben
   };
   /** Schlüssel, die M.value kennt (der Speicher führt nur diese beim Schreiben zusammen). */
-  M.isMergeKey = (key) => key === 'profile' || key === 'reise' || key === 'reise-schule' || key === 'wissenKarten' || /^ausmalen-/.test(key) || key === 'nlHints';
+  M.isMergeKey = (key) => key === 'profile' || key === 'reise' || key === 'reise-schule' || key === 'wissenKarten' || /^ausmalen-/.test(key) || key === 'nlHints' || key === 'texte';
   /** Zwei Stände { Schlüssel: Wert } zusammenführen (ein Schlüssel nur auf einer Seite bleibt, wie er ist). */
   M.keys = function (a, b, o) {
     const out = {};
@@ -1270,6 +1453,7 @@
         if (!isObj(x) || !subset(side[k].fills, x.fills)) return false;
       }
     }
+    if (isObj(side.texte) && !texteCovers(merged.texte, side.texte)) return false;
     return true;
   };
 

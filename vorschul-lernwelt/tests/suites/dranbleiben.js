@@ -9,7 +9,7 @@ const path = require('path');
 const res = (name, ok, reason = '') => ({ name: 'Dranbleiben: ' + name, ok: !!ok, reason: ok ? '' : String(typeof reason === 'string' ? reason : JSON.stringify(reason)).slice(0, 600) });
 const TAG = 86400000;
 const START = new Date(2027, 2, 1, 15, 0, 0).getTime(); // ein Montag, 15 Uhr Ortszeit
-const NEU = ['suchen', 'geschichten', 'lese-expedition'];
+const NEU = ['suchen', 'geschichten', 'lese-expedition', 'schreibheft'];
 
 /** Spielstand-Hilfen im Browser. */
 const HILFE = () => {
@@ -157,26 +157,28 @@ async function plan(env, { boot }) {
     await stelle(START + i * TAG);
     k4.push(await page.evaluate((spielt) => {
       const S = LT.k4s, t = S.missions.today(), c = t.list[2], a = __d.karte();
-      const o = { lang: c.defs.some((d) => d.t === 'lang'), nur: c.defs.length, abenteuer: (a ? a.games : []).some((g) => LT.games[g].ruhig) || !!(a && a.lang) };
-      if (o.lang && spielt) { S.onRound(LT.games['kopfrechen-dojo'], { score: 0.5, stars: 2 }); const vor = S.missions.today().list[2].defs[1].p; S.onRound(LT.games['lese-expedition'], { score: 0.5, stars: 2, sek: 600 }); const n = S.missions.today().list[2]; o.zaehlt = vor === 0 && n.done; }
+      const l = c.defs.find((d) => d.t === 'lang'), o = { lang: !!l, g: l && l.g, nur: c.defs.length, abenteuer: (a ? a.games : []).some((g) => LT.games[g].ruhig) || !!(a && a.lang) };
+      if (o.lang && spielt) { S.onRound(LT.games['kopfrechen-dojo'], { score: 0.5, stars: 2 }); const vor = S.missions.today().list[2].defs[1].p; S.onRound(LT.games[l.g], { score: 0.5, stars: 2, sek: 600 }); LT.progress.finishRound(l.g, { score: 0.5 }); const n = S.missions.today().list[2]; o.zaehlt = vor === 0 && n.done; }
       return o;
     }, i < 14));
   }
   w = fenster(k4, (t) => t.lang);
-  add('Klasse 4: Lese-Expedition an 1 bis 2 Tagen je Woche als eine von zwei Möglichkeiten', Math.max(...w) === 2 && Math.min(...w) >= 1 && k4.every((t) => t.nur === 2), w.join());
-  add('Klasse 4: nur die Expedition erfüllt sie; im Tagesabenteuer kommt sie nicht zusätzlich', k4.slice(0, 14).filter((t) => t.lang).every((t) => t.zaehlt) && k4.every((t) => !t.abenteuer), k4.slice(0, 14));
+  add('Klasse 4: Lese-Expedition und Schreibheft zusammen an 1 bis 2 Tagen je Woche als eine von zwei Möglichkeiten', Math.max(...w) === 2 && Math.min(...w) >= 1 && k4.every((t) => t.nur === 2), w.join());
+  const reihe = k4.slice(0, 14).filter((t) => t.lang).map((t) => t.g);
+  add('Klasse 4: Wer beides macht, bekommt beides im Wechsel', reihe.length >= 3 && reihe.every((g, i) => !i || g !== reihe[i - 1]) && new Set(reihe).size === 2, reihe.join());
+  add('Klasse 4: nur die genannte Übung erfüllt sie; im Tagesabenteuer kommt sie nicht zusätzlich', k4.slice(0, 14).filter((t) => t.lang).every((t) => t.zaehlt) && k4.every((t) => !t.abenteuer), k4.slice(0, 14));
   r = await page.evaluate(() => {
     const S = LT.k4s, X = LT.k4.expedition, o = {}, P = LT.progress;
     __d.neu('klasse4'); const day = LT.util.today();
     o.vorher = S.missions.langHeute(day);
     LT.k4s.ui.homeBox(); let ov = LT.k4s.ui.showMissions(); o.text = ov.textContent; ov.remove();
     o.farbe = S.missions.describe({ t: 'lang', g: 'lese-expedition', n: 1 });
-    const alt = X.neuesDa; LT.games['lese-expedition'].fokus.neues = () => false; o.nichtsNeues = S.missions.langHeute(day); LT.games['lese-expedition'].fokus.neues = (lv) => alt(lv);
+    const alt = X.neuesDa; LT.games['lese-expedition'].fokus.neues = () => false; o.nichtsNeues = S.missions.langHeute(day); const da = LT.gameShown; LT.gameShown = (g) => g !== 'schreibheft' && da(g); o.garNichts = S.missions.langHeute(day); LT.gameShown = da; LT.games['lese-expedition'].fokus.neues = (lv) => alt(lv);
     P.setSetting('stage', 'klasse5'); o.klasse5 = S.missions.langHeute(day); o.ersetzt = !S.missions.ensure(day).defs.some((d) => d.t === 'lang');
     P.setSetting('stage', 'klasse4'); P.profile.k4 = { v: 1, skills: {} }; S.onRound(LT.games['kopfrechen-dojo'], { score: 1, stars: 3 }); P.finishRound('lese-expedition', { score: 0.6 }); o.selbst = S.missions.langHeute(S.addDays(day, 1));
     return o;
   });
-  add('Klasse 4: ohne ungelesene Texte und in Klasse 5 kein Vorschlag, offene Mission wird beim Stufenwechsel ersetzt', r.vorher && !r.nichtsNeues && !r.klasse5 && r.ersetzt, r);
+  add('Klasse 4: ohne ungelesene Texte kommt das Schreibheft, ohne beides und in Klasse 5 kein Vorschlag, offene Mission wird beim Stufenwechsel ersetzt', r.vorher === 'lese-expedition' && r.nichtsNeues === 'schreibheft' && !r.garNichts && !r.klasse5 && r.ersetzt, r);
   add('Klasse 4: selbst gespielt zählt mit (am nächsten Tag kein Vorschlag)', r.selbst === false, r);
   add('Klasse 4: Mission ohne vorher angekündigte Belohnung für diese Wahl', /Lese-Expedition/.test(r.text) && !/Dann gibt es ein Kartenpaket/.test(r.text), r.text);
 
@@ -281,7 +283,7 @@ async function frei(env, { boot }) {
     leeren(); o.vInseln = sichtbar(); o.vKarten = aufInsel('denken');
     // Klasse 1: beide frei, Expedition nie
     frisch('klasse1'); o.k1 = offen(); leeren(); o.k1Karten = aufInsel('denken');
-    // Klasse 4: nur die Expedition, still
+    // Klasse 4: nur Expedition und Schreibheft, still
     frisch('klasse4'); o.k4 = offen(); o.k4Feier = U.queue().length; o.k4Inseln = sichtbar(); o.k4Karten = aufInsel('deutsch4');
     // Bestandskind Vorschule: Stand von vor diesem Update (freigeschaltet ohne die neuen Spiele, Sterne, Stufen, laufendes Tagesabenteuer)
     frisch('vorschule');
@@ -302,7 +304,7 @@ async function frei(env, { boot }) {
     };
     LT.app.showHome(); o.b.adv = JSON.stringify(P.profile.adventure) === JSON.stringify(vor.adv); o.b.vergleich = P.settings().vergleich;
     // Bestandskind Klasse 4
-    frisch('klasse4'); P.finishRound('kopfrechen-dojo', { score: 0.9 }); P.profile.k4.cards = { x: 2 }; delete P.profile.unlocked.games['lese-expedition']; delete P.profile.unlockSeen.games['lese-expedition'];
+    frisch('klasse4'); P.finishRound('kopfrechen-dojo', { score: 0.9 }); P.profile.k4.cards = { x: 2 }; ['lese-expedition', 'schreibheft'].forEach((g) => { delete P.profile.unlocked.games[g]; delete P.profile.unlockSeen.games[g]; });
     P.profile.k4.ms = { [heute]: { defs: [{ t: 'round', n: 1 }, { t: 'tasks', n: 8 }, { t: 'series', n: 5 }, { t: 'good', n: 1 }], p: { a: 1, b: 3 }, ok: { a: 5 }, rw: { a: 1 } } };
     P.save(true); const k = JSON.stringify([P.profile.stars, P.profile.k4.cards, P.profile.k4.ms]); P.load(); LT.app.showHome();
     o.b4 = [JSON.stringify([P.profile.stars, P.profile.k4.cards, P.profile.k4.ms]) === k, offen(), U.queue().length];
@@ -314,13 +316,13 @@ async function frei(env, { boot }) {
     const a = P.profile.adventure; o.spaeter = [a.lang, a.games.every((g) => U.isGameOpen(g))];
     return o;
   }, NEU);
-  add('Vorschule: „Suchen“ kommt mit „Formen“, „Geschichten“ mit „Was passiert zuerst?“, die Lese-Expedition nie', r.v0 === '000' && r.v1 === '100' && r.v2 === '110', r);
+  add('Vorschule: „Suchen“ kommt mit „Formen“, „Geschichten“ mit „Was passiert zuerst?“, Lese-Expedition und Schreibheft nie', r.v0 === '0000' && r.v1 === '1000' && r.v2 === '1100', r);
   add('Vorschule: Denk-Insel steht auf der Weltkarte und zeigt beide Karten', r.vInseln.includes('denken') && r.vKarten.join() === 'suchen,geschichten', r);
-  add('Klasse 1: beide sofort frei und auf der Insel', r.k1 === '110' && r.k1Karten.join() === 'suchen,geschichten', r);
-  add('Klasse 4: nur die Lese-Expedition, ohne Feier, auf der Sprach-Werkstatt zu sehen', r.k4 === '001' && r.k4Feier === 0 && r.k4Inseln.includes('deutsch4') && !r.k4Inseln.includes('denken') && r.k4Karten.join() === 'lese-expedition', r);
+  add('Klasse 1: beide sofort frei und auf der Insel', r.k1 === '1100' && r.k1Karten.join() === 'suchen,geschichten', r);
+  add('Klasse 4: nur Lese-Expedition und Schreibheft, ohne Feier, auf der Sprach-Werkstatt zu sehen', r.k4 === '0011' && r.k4Feier === 0 && r.k4Inseln.includes('deutsch4') && !r.k4Inseln.includes('denken') && r.k4Karten.join() === 'lese-expedition,schreibheft', r);
   add('Bestandskind Vorschule: Sterne, Sticker, Stufen, Inseln, Spiele und das laufende Tagesabenteuer bleiben', r.b.sterne && r.b.sticker && r.b.spiele && r.b.frei && r.b.inseln && r.b.adv, r.b);
-  add('Bestandskind Vorschule: die neuen Übungen kommen dazu und werden vorgestellt; Vergleichsrunde steht auf „an“', r.b.dazu === '110' && r.b.feiern.join() === 'game:suchen,game:geschichten' && r.b.vergleich === true, r.b);
-  add('Bestandskind Klasse 4: Karten und die Missionen von heute bleiben, die Expedition ist still frei', r.b4[0] && r.b4[1] === '001' && r.b4[2] === 0, r.b4);
+  add('Bestandskind Vorschule: die neuen Übungen kommen dazu und werden vorgestellt; Vergleichsrunde steht auf „an“', r.b.dazu === '1100' && r.b.feiern.join() === 'game:suchen,game:geschichten' && r.b.vergleich === true, r.b);
+  add('Bestandskind Klasse 4: Karten und die Missionen von heute bleiben, Expedition und Schreibheft sind still frei', r.b4[0] && r.b4[1] === '0011' && r.b4[2] === 0, r.b4);
   add('am ersten Tag des Tagesabenteuers noch keine längere Station (Flo erklärt da die Kiste), danach nur aus freien Spielen', r.ersterTag && r.spaeter[0] && r.spaeter[1], r);
   await page.close();
   return out;

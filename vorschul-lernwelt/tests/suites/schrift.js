@@ -145,6 +145,9 @@ const seiten = async (env) => {
     const findet = await page.evaluate(async () => { LT.app.screen = null; LT.app.showHome(); await window.__ruhe(); document.body.classList.remove('schrift-gross'); return true; }) && (await page.evaluate(pruefen)).length > 0;
     await page.evaluate(() => document.body.classList.add('schrift-gross'));
     out.push(res(`Schrift ${stage}: Gegenkontrolle – ohne die Regel meldet die Prüfung Kleinbuchstaben`, findet, 'nichts gefunden'));
+    // Gezeichnetes: Das Stylesheet erreicht es nicht, und auf diesen Seiten kommt kaum welches vor (die 3D-Welt prüft inseln3d-wechsel)
+    const gemalt = await page.evaluate(() => { window.__canvas = []; const c = document.createElement('canvas').getContext('2d'); c.fillText('Straße', 0, 0); c.strokeText('Äpfel', 0, 0); return [window.__canvas.join(), c.measureText('Haus').width === c.measureText('HAUS').width]; });
+    out.push(res(`Schrift ${stage}: auf ein Canvas Geschriebenes erscheint in Großbuchstaben`, gemalt[0] === 'STRASSE,ÄPFEL' && gemalt[1], JSON.stringify(gemalt)));
     // Elternbereich bleibt normal geschrieben
     await page.evaluate(() => { LT.app.screen = null; LT.app.showParents('overview'); });
     const tt = await page.evaluate(() => { const p = document.querySelector('.parents'); return p ? [...new Set([p, ...p.querySelectorAll('p, h2, h3, button, span')].map((e) => getComputedStyle(e).textTransform))] : null; });

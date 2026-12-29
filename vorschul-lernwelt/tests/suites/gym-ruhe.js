@@ -5,6 +5,8 @@
    - Doppeltipp: Der zweite Tipp eines Doppeltipps auf „Fertig“ (und ein zweites oder gehaltenes Enter) darf „Weiter“ nicht auslösen, sonst sieht
      das Kind die Lösung nie. Geprüft wird im selben Augenblick, in dem „Weiter“ erscheint, also unabhängig von der Geschwindigkeit.
    - Erst danach geht „Weiter“ mit einem echten Tipp und mit Enter.
+   - Eine zweite Abgabe im Augenblick des Tipps zählt nicht (Enter im Zahlenfeld kommt an der Sperre für Berührungen vorbei), nach der Ruhe schon.
+   - „Richtig!“ bleibt stehen, bis die Aufgabe geht.
    - „Erklärung“ zeigt in „Gemischt“ die Karte der Fertigkeit, die gerade dran ist.
    ========================================================================== */
 const path = require('path');
@@ -23,8 +25,8 @@ module.exports = async function gymRuhe(env) {
   });
   const ids = await page.evaluate(() => Object.keys(LT.gym.stations));
 
-  const ruhe = [], karte = [], wechsel = [], gesehen = new Set();
-  let geprueft = 0;
+  const ruhe = [], karte = [], wechsel = [], gesehen = new Set(), richtig = [], doppelt = [];
+  let geprueft = 0, zweimal = 0, richtigZahl = 0;
   for (const id of ids) {
     const wo = id + ': ';
     try {
@@ -55,8 +57,16 @@ module.exports = async function gymRuhe(env) {
         if (i === 2) break;
         await page.evaluate(() => { window.__prev = LT.gym.now.task; });
         await page.waitForFunction(() => !document.querySelector('.k4-settling'));
-        await page.evaluate(() => window.__api.submit(LT.gym.types[LT.gym.now.task.type].solution(LT.gym.now.task)));
+        await page.evaluate(() => {
+          // jede Änderung an der Rückmeldung mitschreiben, solange die Aufgabe da ist: also unabhängig von der Geschwindigkeit
+          const fb = document.querySelector('.gy-wrap .gy-fb'), l = (window.__fb = []);
+          new MutationObserver(() => { if (fb.isConnected) l.push((/is-\w+/.exec(fb.className) || ['leer'])[0] + ' ' + fb.textContent); }).observe(fb, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ['class', 'hidden', 'style'] });
+          window.__api.submit(LT.gym.types[LT.gym.now.task.type].solution(LT.gym.now.task));
+        });
         await page.waitForFunction(() => LT.gym.now.task !== window.__prev && document.querySelector('.gy-wrap'));
+        const fb = await page.evaluate(() => window.__fb);
+        richtigZahl++;
+        if (!fb.length || fb.some((x) => x !== 'is-ok Richtig!')) richtig.push(`${wo}${k.skill}: ${JSON.stringify(fb)}`);
       }
 
       // ---- falsch bis zur Lösung; der Beobachter spielt im Augenblick des Erscheinens den zweiten Tipp und das zweite Enter
@@ -65,7 +75,13 @@ module.exports = async function gymRuhe(env) {
         const zu = (n) => getComputedStyle(n).pointerEvents === 'none';
         const beob = new MutationObserver(() => {
           const fb = wrap.querySelector('.gy-fb.is-tip');
-          if (fb && !o.tipp) { o.tipp = zu(wrap.querySelector('.gy-side').firstElementChild || wrap.querySelector('.gy-side')) ? 'ruhig' : 'offen'; setTimeout(gib, 600); }
+          if (fb && !o.tipp) {
+            o.tipp = zu(wrap.querySelector('.gy-side').firstElementChild || wrap.querySelector('.gy-side')) ? 'ruhig' : 'offen';
+            const vorher = window.__api.ctx.wrongCount;
+            window.__api.submit(falsch); // zweite Abgabe im selben Augenblick
+            o.sofort = window.__api.ctx.wrongCount - vorher;
+            setTimeout(gib, 600);
+          }
           const n = wrap.querySelector('.gy-foot > button');
           if (!n) return;
           beob.disconnect();
@@ -85,6 +101,7 @@ module.exports = async function gymRuhe(env) {
       }));
       const gut = !r.zeit && (r.tipp === null || r.tipp === 'ruhig') && r.weiter === 'ruhig' && !r.trifft && r.enter && r.gehalten && !r.danach && r.wiederOffen && r.da;
       if (!gut) ruhe.push(wo + JSON.stringify(r));
+      if (r.tipp) { zweimal++; if (r.sofort !== 0) doppelt.push(id); }
       geprueft++;
       // ---- danach führt „Weiter“ weiter: abwechselnd ein echter Tipp und die Tastatur
       await page.evaluate(() => { window.__prev = LT.gym.now.task; });
@@ -93,6 +110,8 @@ module.exports = async function gymRuhe(env) {
     } catch (e) { ruhe.push(wo + String((e && e.message) || e).split('\n').slice(0, 2).join(' ')); }
   }
   add(`${geprueft} Stationen: Nach dem letzten Fehler nehmen „Weiter“ (Tipp und Enter) und nach dem ersten die Antworten einen Moment nichts an, danach schon`, !ruhe.length && geprueft === ids.length && ids.length >= 12, ruhe.length + ' ' + ruhe.join(' | '));
+  add(`nach dem ersten Fehler zählt eine sofortige zweite Abgabe nicht (${zweimal} Stationen mit zweitem Versuch)`, zweimal >= ids.length / 2 && !doppelt.length, 'zählt sofort: ' + doppelt.join());
+  add(`„Richtig!“ bleibt stehen, bis die nächste Aufgabe kommt (${richtigZahl} Antworten)`, !richtig.length && richtigZahl >= ids.length * 2, richtig.length + ' ' + richtig.slice(0, 5).join(' | '));
   add('„Weiter“ führt danach mit einem Tipp und mit Enter zur nächsten Aufgabe', !wechsel.length, wechsel.join(' | '));
   add(`„Gemischt“: vorweg die Karte der Station, „Erklärung“ zeigt die Karte der laufenden Fertigkeit (${gesehen.size} Fertigkeiten gesehen)`, !karte.length && gesehen.size >= ids.length, karte.length + ' ' + karte.join(' | '));
   const ohne = await page.evaluate(() => Object.values(LT.gym.stations).flatMap((d) => d.skills.filter((s) => { const c = s.card || d.card; return !(c && c.title && (c.text || []).length); }).map((s) => s.id)));

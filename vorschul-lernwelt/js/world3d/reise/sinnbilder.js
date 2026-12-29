@@ -1352,6 +1352,32 @@
         });
         [['#ff4f5e', -0.5], ['#fffaf0', -0.2]].forEach(([f, x], i) => l.push(setze(kiste(0.26, 0.2 + i * 0.05, 0.4, f, 0.03), [x, 1.92 + i * 0.02, -0.1], [0, 0.2, 0])));
       },
+      '📓'(g, l) { // Schreibheft: ein Ringheft mit Schild steht angelehnt, davor liegt der Füller
+        const neig = [-0.16, 0.18, 0], heft = [];
+        heft.push(kiste(1.5, 1.86, 0.07, '#2f3f7a', 0.03));
+        heft.push(setze(kiste(1.38, 1.76, 0.2, '#fffaf0', 0.02), [0.05, 0, 0.12]));
+        heft.push(setze(kiste(1.5, 1.86, 0.06, '#3f55a8', 0.03), [0, 0, 0.25]));
+        for (let i = 0; i < 8; i++) heft.push(setze(faerbe(flach(new T.TorusGeometry(0.15, 0.03, 6, 14)), '#cfd6e4'), [-0.75, -0.75 + i * 0.214, 0.12], [Math.PI / 2, 0, 0]));
+        heft.push(setze(kiste(0.12, 1.86, 0.075, '#f0b93a', 0.01), [0.5, 0, 0.255])); // Gummiband
+        l.push(setze(fuege(heft), [-0.1, 0.96, -0.25], neig));
+        const schildchen = male(256, 160, (c, w, h) => {
+          c.fillStyle = '#fffdf4'; c.fillRect(0, 0, w, h);
+          c.strokeStyle = '#f0b93a'; c.lineWidth = 10; c.strokeRect(5, 5, w - 10, h - 10);
+          c.strokeStyle = '#9fb0d8'; c.lineWidth = 4;
+          [62, 96, 130].forEach((y) => { c.beginPath(); c.moveTo(26, y); c.lineTo(w - 26, y); c.stroke(); });
+          c.strokeStyle = '#2f3f7a'; c.lineWidth = 7; c.lineCap = 'round';
+          c.beginPath(); for (let x = 32; x <= 196; x += 3) c.lineTo(x, 50 + Math.sin(x * 0.19) * 11); c.stroke();
+          c.beginPath(); for (let x = 32; x <= 140; x += 3) c.lineTo(x, 85 + Math.sin(x * 0.21) * 9); c.stroke();
+        });
+        const vorn = new T.Mesh(new T.PlaneGeometry(0.86, 0.54), new T.MeshBasicMaterial({ map: schildchen, color: '#efefef' }));
+        vorn.position.set(-0.12, 0.36, 0.3);
+        const lage = new T.Group();
+        lage.position.set(-0.1, 0.96, -0.25); lage.rotation.set(neig[0], neig[1], neig[2]);
+        lage.add(vorn);
+        g.add(lage);
+        const fueller = [setze(zylinder(0.085, 0.085, 0.72, 14, '#c0392f'), [0, 0, 0]), setze(zylinder(0.07, 0.07, 0.26, 14, '#2a2a46'), [0, 0.72, 0]), setze(kegel(0.07, 0.24, 14, '#f0b93a'), [0, 0.98, 0]), setze(kiste(0.03, 0.4, 0.05, '#f0b93a', 0.01), [0, 0.22, 0.09])];
+        l.push(setze(fuege(fueller), [0.62, 0.1, 0.72], [0, -0.5, Math.PI / 2 - 0.03]));
+      },
     };
     const info3 = (a, b) => a + '+' + b;
 

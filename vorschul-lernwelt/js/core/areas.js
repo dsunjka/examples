@@ -163,7 +163,7 @@
       soft: '#e5dbff',
       hello: 'Willkommen in der Sprach-Werkstatt! Hier knobeln wir an Wörtern, Sätzen und der Rechtschreibung.',
       parent:
-        'Deutsch Klasse 3/4 (LehrplanPLUS Bayern: Lesen, Richtig schreiben, Sprache und Sprachgebrauch untersuchen): Rechtschreibstrategien, Zeitformen der Verben, Satzarten und Satzglieder (Subjekt, Prädikat, Objekt, Orts- und Zeitangabe), Texte verstehen und längeres Dranbleiben an mehreren Texten, Wortarten, die vier Fälle, Vergleichsstufen und Wortbausteine, eigene Sätze schreiben und umbauen. Ganze Texte (Aufsatz) übt die App nicht; das braucht Heft und Stift.',
+        'Deutsch Klasse 3/4 (LehrplanPLUS Bayern: Lesen, Richtig schreiben, Sprache und Sprachgebrauch untersuchen): Rechtschreibstrategien, Zeitformen der Verben, Satzarten und Satzglieder (Subjekt, Prädikat, Objekt, Orts- und Zeitangabe), Texte verstehen und längeres Dranbleiben an mehreren Texten, Wortarten, die vier Fälle, Vergleichsstufen und Wortbausteine, eigene Sätze schreiben und umbauen. Eigene Texte plant, schreibt und überarbeitet Ihr Kind im Schreibheft. Die App bewertet sie nicht. Handschrift übt sie nicht; das braucht Heft und Stift.',
       games: [],
     },
     sach4: {
