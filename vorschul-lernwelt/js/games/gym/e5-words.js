@@ -23,7 +23,7 @@
   const anhoeren = (text) => (LT.speech.hasEnglish() ? button('.gy-tool.e5-words-ton', [U.emoji('🎧'), el('span', 'Anhören')], () => LT.speech.sayEn(text), { 'data-act': 'listen' }) : null);
   /** Text mit [markierter Stelle] und ___ (Lücke) */
   function zeile(z) {
-    const box = el('div.e5-words-zeile.is-' + z.s + '.is-' + z.k + (z.t.length > 110 ? '.is-lang' : ''), { lang: z.s });
+    const box = el('div.e5-words-zeile.is-' + z.s + '.is-' + z.k + (z.t.length > 110 ? '.is-lang' : '') + (z.k === 'wort' && z.t.split(/[ -]/).some((x) => x.length > 13) ? '.is-breit' : ''), { lang: z.s });
     z.t.split(/(\[[^\]]+\]|___)/).forEach((x) => {
       if (!x) return;
       if (x === '___') box.appendChild(el('span.e5-words-luecke', { role: 'img', 'aria-label': 'Lücke' }, '…'));

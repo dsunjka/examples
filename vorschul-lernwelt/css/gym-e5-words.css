@@ -101,6 +101,7 @@
 }
 @media (orientation: landscape) and (max-height: 820px) { .e5-words-reihe.is-buchstaben { --platz: min(24px, calc((42vw - 84px) / var(--n, 8) - 2px)); } }
 @media (max-width: 359px) {
+  .e5-words-zeile.is-wort.is-breit { font-size: 1.15rem; }
   .e5-words-netz { gap: 8px; }
   .e5-words-knoten { padding: 4px 3px; font-size: 0.96rem; }
 }
@@ -117,6 +118,7 @@
   .e5-words-zeile { padding: 4px 8px; font-size: 1rem; line-height: 1.4; }
   .e5-words-zeile.is-en { font-size: 1.05rem; }
   .e5-words-zeile.is-wort { font-size: 1.3rem; }
+  .e5-words-zeile.is-wort.is-breit { font-size: 1.08rem; }
   .e5-words-zeile.is-lang { font-size: 0.98rem; }
   .e5-words-netz { gap: 5px 6px; }
   .e5-words-mitte { padding: 6px 10px; font-size: 1.05rem; }

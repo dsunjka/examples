@@ -1340,7 +1340,7 @@
   SOL.ziffrech = (t) => {
     const m = /^(\S+) ([+−·]) (\S+) = (\S+)$/.exec(t.eq); if (!m) throw new Error('Rechnung nicht lesbar');
     const syms = t.fields, sols = [];
-    const val = (tok, asg) => { const d = tok.split('').map((c) => { const i = syms.indexOf(c); return i >= 0 ? asg[i] : (/\d/.test(c) ? Number(c) : NaN); }); if (d.some(Number.isNaN) || d[0] === 0) return null; return Number(d.join('')); };
+    const val = (tok, asg) => { const d = tok.split('').map((c) => { const i = syms.indexOf(c); return i >= 0 ? asg[i] : (/\d/.test(c) ? Number(c) : NaN); }); if (d.some(Number.isNaN) || (d.length > 1 && d[0] === 0)) return null; return Number(d.join('')); }; // die Zahl 0 selbst ist erlaubt, sonst gälte eine zweite richtige Lösung als falsch
     const rec = (i, asg) => { if (i === syms.length) { const a = val(m[1], asg), b = val(m[3], asg), c = val(m[4], asg); if (a === null || b === null || c === null) return; const r = m[2] === '+' ? a + b : m[2] === '−' ? a - b : a * b; if (r === c) sols.push(asg.slice()); return; } for (let d = 0; d <= 9; d++) { asg[i] = d; rec(i + 1, asg); } };
     rec(0, []);
     if (sols.length !== 1) throw new Error('Ziffernbelegungen: ' + sols.length);
