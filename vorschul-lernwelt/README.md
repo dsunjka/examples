@@ -477,7 +477,7 @@ Konto-Sicherung, Export/Import und `progressValue` mitgenommen.
   Gesammeltes“ in die Ziehung eingeht, kann dasselbe Paket auf zwei Geräten mit verschiedenem Album **verschiedene** Karten ergeben: öffnen beide es gleichzeitig, gewinnt beim Zusammenführen die Vereinigung
   (`pk.e` = geöffnet, `pk.o` = Inhalt; das Kind behält die Karten beider Geräte, ein Paket gibt es nie zweimal). Eine
   doppelte Karte gibt Glanzpunkte (gewöhnlich 1, selten 2, episch 4); neue Karten zeigen „Neu!“. Karten werden nie weniger (`cards` = Maximum je Karte).
-- **Abzeichen und Rekorde („Du gegen dich“):** 46 Abzeichen (Stand mit Geometrie-Profi, Wort-Experte und Satz-Schmied) (Datum der Erstvergabe, beim Zusammenführen das früheste), persönliche Rekorde (beste Serie, beste Runde,
+- **Abzeichen und Rekorde („Du gegen dich“):** 48 Abzeichen (Stand mit Geometrie-Profi, Wort-Experte, Satz-Schmied, Autor und Textsorten) (Datum der Erstvergabe, beim Zusammenführen das früheste), persönliche Rekorde (beste Serie, beste Runde,
   meiste Aufgaben an einem Tag …) mit dem früheren Stand („vorher 7“). Keine Ranglisten, kein Vergleich mit anderen.
 - **🎯 Tagesmissionen:** drei je Tag, bestimmt aus Datum und Profil-Kennung (`S.missions.define`; Regel: nie dreimal dieselbe Art, mindestens eine aus dem Bereich, in dem
   zuletzt am wenigsten geübt wurde). Zählt jede verarbeitete Aufgabe (auch Fehler), Belohnung ✨ und – wenn alle drei – ein Paket. Die Serie verzeiht **einen** verpassten Tag,
@@ -972,11 +972,31 @@ Lehrplan: lehrplanplus.bayern.de/fachlehrplan/grundschule/4/deutsch, Lernbereich
 Das Kind tippt eigene Sätze: Sätze verbinden `swverb`, Satzanfänge `swanfang`, treffende Verben `swwort`, wörtliche Rede `swrede`, Sätze verändern `swkurz`, Stichpunkte zu Sätzen `swstich`; je acht
 Stufen, fünf Aufgaben je Runde (Spiel `schreib-schmiede`, adaptiv `k4`, Einstieg höchstens Stufe 4). Die App erzeugt zu jeder Aufgabe alle richtigen Fassungen und die typischen Fehlerfassungen.
 **„Falsch“ sagt sie nur, wenn eine Antwort genau einer Fehlerfassung mit benannter Regel entspricht.** Tippfehler zählen nicht als Fehler. Kennt sie eine Fassung nicht, sagt sie das, wertet nichts
-und bietet eine neue Aufgabe an. Ganze Texte (Aufsatz) übt die App nicht.
+und bietet eine neue Aufgabe an. Ganze Texte schreibt das Kind im Schreibheft (nächster Abschnitt).
 Wer nicht weiterweiß, tippt auf **„Tipp“** neben „Prüfen“: Der Hinweis zur Aufgabe erscheint sofort, ohne dass vorher etwas Falsches abgegeben werden muss. Er zählt nicht als Fehler; der Knopf verschwindet danach für diese Aufgabe.
 
 - **Tests:** `schreiben-logik` (Node: `node tests/lint-schreiben.js [--ganz | --gegenprobe]`, alle Aufgaben und von Hand geschriebene Kinderantworten), `schreiben-spielen`, `schreiben-layout`, `schreiben-welt` (Suite `klasse4`).
 - **Bekannte Grenzen:** nur in Chromium geprüft; Bildschirmtastatur, Wortvorschläge und Diktat auf iPhone und iPad müssen von Hand geprüft werden.
+
+### 📓 Mein Schreibheft in Klasse 4 (Sprach-Werkstatt; `js/games/klasse4/schreibheft.js`, `heft-daten.js`, `heft-kern.js`, `_schreibfeld.js`, `css/k4-schreiben.css`)
+
+Eigene Texte planen, schreiben und überarbeiten: Erlebniserzählung, Bericht, Beschreibung/Anleitung und Brief, neun Schritte in drei Sitzungen, eine Hinweisliste mit zehn zählbaren Beobachtungen.
+Texte werden nie bewertet, es gibt keine Punkte für Länge und keine Mindestlänge. Eine Runde ist eine Sitzung (Planen, Schreiben oder Überarbeiten); „Nochmal“ geht im selben Text weiter, danach geht es in die Mappe.
+
+- **Ruhige Übung** (`schreibheft`, `ruhig`, eine Stufe, `ohneQuote`): Rundenstand und Zwischenstand enthalten nur Kennung und Schritt, nie Text. Fertige Texte stehen als Bücher im Regal.
+- **Wer mitliest:** Beim ersten Öffnen und unten in der Mappe steht, dass die Eltern die Texte lesen können. Im Elternbereich zeigt die Karte „Mein Schreibheft“ die Texte (lesen, als Textdatei sichern) und sagt, dass die App
+  sie nicht bewertet. Getipptes kommt immer als Text auf den Bildschirm, nie als HTML; kein Text geht an fremde Dienste (nur in Speicher, Sicherungsdatei und das eigene Konto).
+- **Zeit um:** Über dem Feld erscheint „Schreib den Satz noch fertig, alles ist gespeichert.“ Mitten im Satz wartet das Ende höchstens ein zweites Mal `A.ruhigUeberzug` (5 Minuten); der Text ist dann schon gesichert; ist der Speicher voll, sagt die Meldung das stattdessen.
+- **Mission und Abzeichen:** Lese-Expedition und Schreibheft teilen sich die höchstens zwei Tage je Woche (dran ist, was länger her ist). Abzeichen **Autor** (ein fertiger Text) und **Textsorten** (alle vier).
+- **Tastatur:** Schirme mit Feldern sind `.sf-rahmen`; Plan und Wörter bleiben über dem Feld sichtbar (`klappe()` in `_schreibfeld.js`).
+- **3D:** Das Schreibpult auf der Insel gehört Schmiede und Heft; im begehbaren Weg steht ein eigenes Ringheft (`'📓'` in `sinnbilder.js`).
+
+- **Speicher:** Schlüssel `texte` je Kind (nur in `LT.store`, Sicherungsdatei und eigenem Konto), dazu `texteEntwurf` nur auf diesem Gerät. Beide entstehen erst mit dem ersten eigenen Text. Regeln:
+  `LT.merge.texte` in `js/core/merge.js`. Es fällt nur weg, was jemand gesehen und danach ersetzt oder gelöscht hat; schreiben zwei Geräte am selben Abschnitt, bleiben beide Fassungen und das Kind wählt.
+- **Sicherung laden, Konto laden, Sicherheitskopie:** Bei demselben Kind werden Texte zusammengeführt, Gelöschtes kommt zurück. Bei einem anderen Kind wird das Heft ersetzt, nach eigener Rückfrage.
+- **Tests:** `heft-kern` (Suite `data`, Node: `node tests/lint-heft.js [Zahl der Abläufe] | --gegenprobe`) und `heft-speichern` (Suite `storage`, Browser); Oberfläche in `tests/suites/schreibheft.js`: `schreiben-heft` (alle vier Textsorten
+  von der Mappe bis ins Regal, Neuladen in jedem Schritt), `schreiben-heftalltag` (Zeit um, voller Speicher, zwei Tabs, Löschen und Sicherung, Elternkarte), `schreiben-heftlayout` (sieben Größen, Bildschirmtastatur).
+- **Bekannte Grenzen:** nur in Chromium geprüft; Bildschirmtastatur, Wortvorschläge und das Sichern als Textdatei in der Claude-App müssen auf iPhone und iPad von Hand geprüft werden.
 
 ### 🔬 Forscherwelt in Klasse 4 (Insel „Forscher-Labor“, `sach4`; `js/games/klasse4/forscher-sim.js`, `forscher-svg.js`, `forscher-daten.js`, `forscher-exp.js`, `forscher4.js`, `css/k4-forscher.css`, `js/world3d/islands/sach4.js`)
 
@@ -1286,7 +1306,10 @@ LT.registerGame({
   weitermachen: true,        // Zwischenstand und „Weitermachen?“
   standOk: (stand) => true,  // (optional) passen gemerkte Inhalte noch? stand.runde = ctx.round, stand.daten = ctx.merke(…)
   lob: (result) => 'Satz.',  // (optional) sachliches Lob am Ende, muss ganz aufgenommen sein
-  fokus: { einheit: 'Dinge je Blatt' }, // (optional) Einheit von menge auf der Elternkarte
+  fokus: { einheit: 'Dinge je Blatt' }, // (optional) Einheit von menge auf der Elternkarte; immerNeu: true = wird nie seltener vorgeschlagen (Schreibheft)
+  ohneQuote: true,           // (optional) keine Stufe und keine Quote im Elternbereich, keine Krone und keine Stufenpunkte auf der Karte (Schreibheft)
+  neuKnopf: ['📚', 'Zur Mappe'], // (optional) statt „Von vorn“ im Dialog „Weitermachen?“
+  mitten: () => false,       // (optional) true = gerade mitten im Satz: Das harte Ende wartet höchstens ein zweites Mal A.ruhigUeberzug
   async task(ctx) {
     const blatt = ctx.stand || neuesBlatt(ctx);              // nach „Weiter“: das Angefangene, sonst null
     ctx.vorEnde(() => ctx.merke(blatt));                     // Zurück oder Zeitlimit: Angefangenes ablegen (reines JSON)
@@ -1330,7 +1353,7 @@ LT.registerGame({
   (`def.fokus.neues(stufe)` meldet, ob es noch Neues gibt). Die Station darf offen bleiben: Mit den beiden anderen ist die Schatzkiste bereit. Die Kiste steht an diesen Tagen
   vorher nicht auf der Karte und feiert mit höchstens 24 Teilen. Am Tag, an dem Flo das Tagesabenteuer vorstellt, kommt keine längere Station.
   Gespeichert in `profile.adventure`: `lang` (Spiel) und `v` (`["JJJJ-MM-TT spiel", …]`, 14 jüngste, Vereinigung in `mergeAdventure`).
-- **Platz in den Missionen (Klasse 4).** `LT.k4s.missions.langHeute(tag)`: an höchstens 2 von 7 Tagen steht die Lese-Expedition als eine von zwei Möglichkeiten in Mission C
+- **Platz in den Missionen (Klasse 4).** `LT.k4s.missions.langHeute(tag)`: an höchstens 2 von 7 Tagen steht die Lese-Expedition oder das Schreibheft als eine von zwei Möglichkeiten in Mission C
   (`{ t: 'lang', g, n: 1 }`). Belohnung wie sonst, aber an diesen Tagen nicht vorher angekündigt. In Klasse 5 nicht.
 - **Vergleichsrunde (nur „Suchen“).** `LT.fokus.vergleichHeute('suchen')` → `{ stufe }` oder `null`: alle vier Wochen zwei Runden an zwei Tagen auf derselben Stufe mit neuen Bildern, frühestens nach
   drei gewöhnlichen Runden. Sie startet still in `LT.app.startGame` (nicht aus der Reise, nicht bei knapper Restzeit); „Nochmal“ ist wieder eine gewöhnliche Runde. Nach zwei
@@ -1638,7 +1661,7 @@ Text sichtbar, Vorlesen nur auf Tipp und die Kinderhilfen (Vormachen, Wort-Einf�
   (z. B. „schon vorgestellt“), muss es bei `lt:kind` zurücksetzen. Misslingt ein Schritt oder braucht das Kind eine andere
   Grafik-Einstellung, lädt die Seite als Notweg neu und startet das gewählte Kind.
 - **Schlüssel (zentral in `LT.store`, kein Spiel kennt das Schema):** `p1` nutzt die bisherigen unpräfixierten
-  Schlüssel (`profile`, `reise`, `reise-schule`, `wissenKarten`, `ausmalen-*`, `nlHints`, `cloudSync` …), jedes weitere
+  Schlüssel (`profile`, `reise`, `reise-schule`, `wissenKarten`, `ausmalen-*`, `texte`, `nlHints`, `cloudSync` …), jedes weitere
   Profil `p:<id>:<schlüssel>` für ALLE. Geräteweit (immer unpräfixiert, nie im Konto): `voiceName`,
   `naturalVoiceOn`, `profiles` (Liste), `profileActive` (aktives Kind), `profileDevice` (Gerät fest bei Kind X).
 - **Liste** (`profiles`): `{ v, list: [{ id, name, avatar, age?, created, u }], extra, tombs: { id: ms }, purged, cpurged, savedAt }`.
@@ -1659,11 +1682,11 @@ Text sichtbar, Vorlesen nur auf Tipp und die Kinderhilfen (Vormachen, Wort-Einf�
   Tier neu vergeben). Die Kopie ist der Stand der letzten Konto-Sicherung – ohne Konto bleibt nur die Datei.
 - **Löschen, Sichern und Laden:** „⬇ Spielstand sichern“ (vor dem Löschen und je Kind) schreibt den **kompletten** Stand
   des Kindes als Datei `{ lernwelt: 'kind', v: 2, kid: { id, name, avatar }, keys: { profile, reise, reise-schule,
-  wissenKarten, ausmalen-*, nlHints } }` (ohne Abgleich-Marker). „⬆ Sicherung laden“ liest diese Datei vollständig ein (alle
+  wissenKarten, ausmalen-*, texte, nlHints } }` (ohne Abgleich-Marker). „⬆ Sicherung laden“ liest diese Datei vollständig ein (alle
   Schlüssel des spielenden Kindes werden ersetzt; es behält seinen Namen) und weiterhin das bisherige reine Profil-Format
   (nur das Profil wird ersetzt). Bei mehreren Kindern fragt „Sicherung laden“ mit Name und Tier nach und **warnt**, wenn die
   Datei erkennbar zu einem anderen Kind gehört (Kennung/Name im Inhalt, sonst der Dateiname). Der Knopf „Fortschritt sichern“
-  im Bereich „Daten“ schreibt weiter nur das Profil. Die Dialogtexte sagen, was wirklich bleibt (mit Konto: letzte Kopie im
+  im Bereich „Daten“ schreibt weiter nur das Profil; stehen Texte im Schreibheft, den kompletten Stand. Die Dialogtexte sagen, was wirklich bleibt (mit Konto: letzte Kopie im
   Konto; ohne Konto: nur die Datei).
 - **Zweites Gerät einrichten:** Gerät öffnen (es lernt die Kinder aus dem Konto kennen), im Elternbereich
   „Dieses Gerät gehört fest“ auf das Kind stellen – ab dann startet es direkt mit diesem Kind (bis dahin fragt es „Wer spielt?“, siehe Zweitgerät).

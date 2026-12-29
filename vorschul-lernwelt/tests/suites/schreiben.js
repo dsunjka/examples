@@ -8,7 +8,8 @@
    - layout:  eine Seite, sieben Größen (tests/lib/groessen.js) in allen Zuständen; dazu die Bildschirmtastatur: nicht gemeldet, gemeldet (visualViewport)
               und als kleineres Fenster – Feld und „Prüfen“ bleiben darüber sichtbar; nach dem zweiten Fehler stehen eigener Satz, Lösung und „Weiter“ im Bild;
               Kontrast der Texte
-   - welt:    3D-Insel „Sprach-Werkstatt“: das Schreibpult steht einmal da und frei
+   - welt:    3D-Insel „Sprach-Werkstatt“: das Schreibpult (gehört auch „Mein Schreibheft“) steht einmal da und frei
+   Das Schreibheft hat eigene Prüfungen: tests/suites/schreibheft.js.
    Aufgaben: [Fertigkeit, Stufe, Nummer in S.liste].
    ========================================================================== */
 const path = require('path');
@@ -405,3 +406,5 @@ module.exports = (part) => async (env) => {
 
   return out;
 };
+module.exports.KONTRAST = KONTRAST;
+module.exports.mitFinger = mitFinger;

@@ -1,5 +1,6 @@
 /* ==========================================================================
-   js/world3d/islands/schreibpult.js – ergänzt die Sprach-Werkstatt (deutsch4) um das Schreibpult der „Schreib-Schmiede“
+   js/world3d/islands/schreibpult.js – ergänzt die Sprach-Werkstatt (deutsch4) um das Schreibpult. Es gehört beiden Schreibspielen: der
+   „Schreib-Schmiede“ (Amboss) und „Mein Schreibheft“ (Blatt und Feder).
    Ein schmales Stehpult: Der Fuß ist ein kleiner, glänzender Amboss, darauf liegt eine schräge Holzplatte mit Messingleiste und einem beschriebenen Blatt,
    daneben steht eine große Schreibfeder im Tintenfass. Eine Gruppe, keine Bewegung. Gleiches Muster wie leselampe.js: den vorhandenen Bauer holen, erweitern,
    neu anmelden (Ladereihenfolge: nach deutsch4.js und den anderen Ergänzungen dieser Insel).

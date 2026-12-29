@@ -6,7 +6,7 @@
 
    Schlüssel-Schema (zentral in LT.store aufgelöst, siehe js/core/storage.js):
      Profil 'p1'      – die bisherigen, unpräfixierten Schlüssel (Bestandsstand ohne Migration)
-     weitere Profile  – 'p:<id>:<schlüssel>' für ALLE Schlüssel (profile, reise, reise-schule, wissenKarten, ausmalen-*, nlHints, cloudSync …)
+     weitere Profile  – 'p:<id>:<schlüssel>' für ALLE Schlüssel (profile, reise, reise-schule, wissenKarten, ausmalen-*, texte, nlHints, cloudSync …)
      geräteweit       – voiceName, naturalVoiceOn, profiles (diese Liste), profileActive (aktives Profil),
                         profileDevice (Gerät gehört fest zu Profil X), setupHints (neue Kinder, deren Einstellungen Eltern noch prüfen
                         sollen): nie im Konto, nie je Kind
@@ -233,7 +233,7 @@
     return Object.keys(def).some((k) => st[k] !== undefined && st[k] !== def[k]);
   }
   /**
-   * Hat dieses Kind schon etwas gespielt oder eingerichtet? (Name, Sterne, Sticker, Spiele, Wörter, Reise, Forscherbuch, geänderte Einstellungen …)
+   * Hat dieses Kind schon etwas gespielt oder eingerichtet? (Name, Sterne, Sticker, Spiele, Wörter, Reise, Forscherbuch, Texte im Schreibheft, geänderte Einstellungen …)
    * Dient dem Erststart: ein Bestandsprofil (209 Sterne, nur ein Name, nur Reise-Stand …) ist nie „frisch“.
    */
   Pr.hasPlayed = function (id) {
@@ -243,6 +243,7 @@
     if (p && (cleanName(p.name) || p.stars > 0 || p.bonusStickers > 0 || n(p.games) || n(p.items) || n(p.vocab) || (p.stickers && p.stickers.length))) return true;
     if (p && customSettings(p)) return true; // Eltern haben schon eingerichtet (Lernstufe, Limit, Pause …): nie überschreiben, Auswahl statt Formular
     const keys = own ? S.keys() : S.keysFor(id);
+    if (Pr.heftZahl(id)) return true;
     return keys.some((k) => k !== 'profile' && k !== 'nlHints' && k !== 'cloudSync' && !S.isGlobal(k) && n(own ? S.get(k, null) : S.getFor(id, k, null)) > 0 && /^(reise|reise-schule|wissenKarten|ausmalen-.*)$/.test(k));
   };
   /**
@@ -454,9 +455,38 @@
   /** Dateiformat des kompletten Kind-Standes: { lernwelt: 'kind', v: 2, kid: { id, name, avatar }, exportedAt, keys: { profile, reise, … } }. */
   const BACKUP = 'kind';
   /** Schlüssel eines Kindes, die zu seinem Stand gehören (ohne geräteweite, ohne Abgleich-Marker und ohne den angefangenen Zwischenstand dieses Geräts). */
-  const dataKeys = (id) => S.keysFor(id).filter((k) => k !== 'cloudSync' && k !== 'fokusStand');
+  const dataKeys = (id) => S.keysFor(id).filter((k) => k !== 'cloudSync' && k !== 'fokusStand' && k !== 'texteEntwurf');
+
+  /* ---------------- Mein Schreibheft (Schlüssel texte, dazu texteEntwurf nur auf diesem Gerät; Regeln: LT.merge) ---------------- */
+  /** Heft eines Kindes samt liegen gebliebenem Entwurf; null, wenn es keines gibt. Verändert nichts. */
+  function heftVon(id) {
+    const own = id == null || id === S.profile(), lies = (k) => (own ? S.get(k, null) : S.getFor(id, k, null));
+    const heft = lies('texte'), entwurf = lies('texteEntwurf');
+    return heft || entwurf ? LT.merge.texteEntwurf(heft, entwurf) : null;
+  }
+  /** Zahl der Texte im Schreibheft eines Kindes (Standard: das spielende), ohne gelöschte. */
+  Pr.heftZahl = (id) => LT.merge.texteZahl(heftVon(id));
   /**
-   * KOMPLETTER Stand eines Kindes als Datei-Text: profile, reise, reise-schule, wissenKarten, ausmalen-*, nlHints …
+   * Das Heft aus einer Sicherung DESSELBEN Kindes laden (Datei, Konto, Sicherheitskopie): Sterne und Stufen werden ersetzt, Texte nie. Sie werden
+   * zusammengeführt, und was auf dem Gerät gelöscht ist, kommt zurück (LT.merge.texteLaden). Ohne texte in der Sicherung bleibt das Heft, wie es ist.
+   */
+  Pr.texteLaden = function (datei) {
+    const da = heftVon(null);
+    if (!da && !datei) return;
+    const neu = datei ? LT.merge.texteLaden(da, datei, { w: LT.progress.tabId(), jetzt: Date.now() }) : da;
+    if (Object.keys(neu.d).length) S.set('texte', neu, { replace: true });
+    if (S.get('texteEntwurf', null) && LT.merge.covers({ texte: S.get('texte', null) }, { texte: neu })) S.remove('texteEntwurf'); // Speicher voll: Der Entwurf bleibt, bis er wirklich im Heft steht
+  };
+  /** Stammt die Datei vom spielenden Kind? Das erste Kind heißt auf JEDEM Gerät p1: Stehen auf beiden Seiten verschiedene Namen, ist es ein anderes (dann wird gefragt). */
+  function gleichesKind(parsed) {
+    if (!parsed || !parsed.kid || parsed.kid.id !== S.profile()) return false;
+    const da = cleanName((Pr.active() || {}).name || (LT.progress && LT.progress.profile && LT.progress.profile.name)).toLowerCase(), dort = cleanName(parsed.kid.name).toLowerCase();
+    return !da || !dort || da === dort;
+  }
+  /** So viele Texte des spielenden Kindes gingen beim Laden dieser Datei verloren (0: gleiches Kind, reine Profildatei oder leeres Heft). Der Elternbereich fragt dann nach. */
+  Pr.heftErsetzt = (parsed) => (parsed && parsed.full && !gleichesKind(parsed) ? Pr.heftZahl() : 0);
+  /**
+   * KOMPLETTER Stand eines Kindes als Datei-Text: profile, reise, reise-schule, wissenKarten, ausmalen-*, texte, nlHints …
    * (alles, was LT.store für dieses Kind hält). null, wenn es noch gar nichts gibt.
    */
   Pr.exportFull = function (id) {
@@ -464,10 +494,11 @@
     if (active) { try { if (LT.progress && LT.progress.flush) LT.progress.flush(); } catch (e) { /* egal */ } }
     const keys = {};
     dataKeys(id).sort().forEach((k) => {
-      const v = k === 'profile' && active && LT.progress ? LT.progress.profile : S.getFor(id, k, null);
+      const v = k === 'profile' && active && LT.progress ? LT.progress.profile : k === 'texte' ? heftVon(id) : S.getFor(id, k, null);
       if (v !== null && v !== undefined) keys[k] = k === 'profile' ? noRound(v) : v;
     });
     if (active && LT.progress && !keys.profile) keys.profile = noRound(LT.progress.profile);
+    if (!keys.texte && Pr.heftZahl(id)) keys.texte = heftVon(id); // bisher nur ein Entwurf
     if (!keys.profile) return null;
     const e = Pr.get(id) || { id, name: '', avatar: AVATARS[0] };
     return JSON.stringify({ lernwelt: BACKUP, v: 2, kid: { id: e.id, name: e.name || keys.profile.name || '', avatar: e.avatar }, exportedAt: Date.now(), keys }, null, 2);
@@ -521,15 +552,18 @@
     }
     return null;
   };
-  /** Datei für das AKTIVE Kind einspielen (komplett: alle Schlüssel; bisheriges Profil-Format: nur das Profil). */
+  /** Datei für das AKTIVE Kind einspielen (komplett: alle Schlüssel; bisheriges Profil-Format: nur das Profil). Das Schreibheft wird nur durch das eines
+      anderen Kindes ersetzt (vorher fragen: Pr.heftErsetzt); beim gleichen Kind geht nie ein Text verloren (Pr.texteLaden). */
   Pr.applyBackup = function (parsed) {
-    const keep = (k) => k !== 'profile' && k !== 'cloudSync' && !S.isGlobal(k);
+    const keep = (k) => k !== 'profile' && k !== 'cloudSync' && k !== 'texte' && k !== 'texteEntwurf' && !S.isGlobal(k);
     // Der Stand wird ERSETZT: andere offene Tabs desselben Kindes laden neu (Marker VOR dem ersten Schreiben) und die Schlüssel werden
     // ohne Zusammenführen geschrieben – sonst bliebe bei einem zweiten Tab die Vereinigung aus Datei und Arbeitsstand übrig (Stationen, Kisten, Karten)
     try { if (S.markReplaced) S.markReplaced(); } catch (e) { /* egal */ }
     if (parsed.full) {
       S.keys().filter(keep).forEach((k) => { if (!(k in parsed.keys)) S.remove(k); });
       Object.keys(parsed.keys).filter(keep).forEach((k) => S.set(k, parsed.keys[k], { replace: true }));
+      if (!gleichesKind(parsed)) { S.remove('texte'); S.remove('texteEntwurf'); }
+      Pr.texteLaden(parsed.keys.texte);
     }
     LT.progress.importJSON(JSON.stringify(parsed.profile));
     if (parsed.full && LT.reise && LT.reise.reloadState) LT.reise.reloadState();
@@ -541,7 +575,7 @@
   /** Neues Kind aus gesicherten Schlüsseln anlegen (z. B. gelöschtes Kind aus der Konto-Kopie). Wirft bei voller Liste. */
   Pr.createFromKeys = function (name, avatar, keys) {
     const e = Pr.create(name, avatar);
-    Object.keys(keys || {}).forEach((k) => { if (k !== 'cloudSync' && !S.isGlobal(k) && keys[k] !== null && keys[k] !== undefined) S.setFor(e.id, k, keys[k]); });
+    Object.keys(keys || {}).forEach((k) => { if (k !== 'cloudSync' && k !== 'texteEntwurf' && !S.isGlobal(k) && keys[k] !== null && keys[k] !== undefined) S.setFor(e.id, k, keys[k]); });
     const p = S.getFor(e.id, 'profile', null);
     if (p && p.name !== e.name && e.name) { p.name = e.name; S.setFor(e.id, 'profile', p); }
     return e;

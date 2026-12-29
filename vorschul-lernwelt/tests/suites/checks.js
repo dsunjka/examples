@@ -880,6 +880,21 @@ async function storage(env) {
   await open();
   s = await snap();
   out.push(res('Sofort sichern beim Schließen', s.stars === 61, String(s.stars)));
+  // … und zwar im Ereignis selbst: danach läuft kein Timer mehr. Deshalb wird im selben Augenblick nachgesehen, nicht erst nach dem Neuladen
+  const imEreignis = await page.evaluate(() => {
+    const liegt = () => JSON.parse(localStorage.getItem(Object.keys(localStorage).find((k) => /profile$/.test(k)))).stars;
+    const aendere = (n) => { LT.progress.profile.stars = n; LT.progress.save(); return liegt(); };
+    const o = { vorher: [aendere(62)] };
+    window.dispatchEvent(new Event('pagehide'));
+    o.schliessen = liegt();
+    o.vorher.push(aendere(63));
+    Object.defineProperty(document, 'visibilityState', { value: 'hidden', configurable: true });
+    document.dispatchEvent(new Event('visibilitychange'));
+    o.wegwechseln = liegt();
+    delete document.visibilityState;
+    return o;
+  });
+  out.push(res('Sofort sichern: schon im Ereignis (pagehide, Wegwechseln) liegt der ungespeicherte Stand im Speicher', imEreignis.vorher.join() === '61,62' && imEreignis.schliessen === 62 && imEreignis.wegwechseln === 63, JSON.stringify(imEreignis)));
 
   // Neuere Daten im localStorage dürfen nicht von einer älteren Sicherung überschrieben werden
   await page.evaluate(() => { LT.progress.setStars(70); });
@@ -2529,6 +2544,7 @@ module.exports = {
       ['unit', { name: 'vocab-deutsch1', run: (env) => require('./vocab-deutsch1')(env, { boot }) }],
       ...['sprache1', 'sprache2', 'deutsch1'].map((g) => ['unit', { name: 'vocab-steer-' + g, run: (env) => require('./vocab-steer')(g)(env, { boot }) }]),
       ['data', { name: 'unlock-data', run: unlockData }],
+      ['data', { name: 'heft-kern', run: () => require('./heft')('kern')() }],
       ['unit', { name: 'ton-freischalten', run: (env) => require('./ton')(env) }],
       ['unit', { name: 'laut-unit', run: () => require('./laut')('unit')() }],
       ['storage', { name: 'storage', run: storage }],
@@ -2536,6 +2552,7 @@ module.exports = {
       ...['merge', 'beenden', 'konto', 'runde2', 'runde3', 'runde4', 'tabs1', 'tabs2', 'tabs3', 'tabs4', 'tabs5'].map((p) => ['storage', { name: 'speichern-' + p, gruppe: 'speichern', tempo: /^tabs/.test(p) ? 1 : undefined, run: (env) => require('./speichern')(p)(env) }]),
       ...['rechnung', 'browser'].map((p) => ['storage', { name: 'lesen-speichern-' + p, gruppe: 'lesen-speichern', run: (env) => require('./lesen-speichern')(p)(env, { boot }) }]),
       ['storage', { name: 'stufen-speichern', run: (env) => require('./stufen')('speichern')(env) }],
+      ['storage', { name: 'heft-speichern', run: (env) => require('./heft')('speichern')(env) }],
       ['storage', { name: 'profiles', run: (env) => require('./profiles')(env, { boot }) }],
       ['storage', { name: 'profiles-ui', run: (env) => require('./profiles-ui')(env, { boot }) }],
       ['storage', { name: 'profiles-cloud', run: (env) => require('./profiles-cloud')(env, { boot }) }],
@@ -2615,6 +2632,7 @@ module.exports = {
       ...['logik', 'spielen', 'layout'].map((p) => ['klasse4', { name: 'geo-' + p, run: (env) => require('./geometrie')(p)(env) }]),
       ...['logik', 'spielen', 'layout'].map((p) => ['klasse4', { name: 'wort4-' + p, run: (env) => require('./wortarten4')(p)(env) }]),
       ...['logik', 'spielen', 'layout', 'welt'].map((p) => ['klasse4', { name: 'schreiben-' + p, run: (env) => require('./schreiben')(p)(env) }]),
+      ...[['schreiben-heft', 'ablauf'], ['schreiben-heftalltag', 'alltag'], ['schreiben-heftlayout', 'layout']].map(([name, p]) => ['klasse4', { name, run: (env) => require('./schreibheft')(p)(env) }]),
       ['layout', { name: 'lesen-eltern', run: (env) => require('./lesen')('eltern')(env, { boot }) }],
       ['layout', { name: 'lesen-layout', run: (env) => require('./lesen')('layout')(env, { boot }) }],
       ['layout', { name: 'hoerprobe-ablauf', run: (env) => require('./laut')('ablauf')(env, { boot }) }],

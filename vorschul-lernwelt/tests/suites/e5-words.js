@@ -38,7 +38,7 @@ async function openStation(env, viewport, stimme) {
     LT.gym.stations[id].skills.forEach((s) => {
       const g = s.gen;
       const eine = (lv, R, fix) => { for (let i = 0; i < 60; i++) { const t = g(lv, R, fix); if (t && (!window.__k || t.k === window.__k)) return t; } return null; };
-      const laenge = (t) => JSON.stringify([t.q, t.zeig, t.muster, t.options, t.worte, t.kacheln, t.left, t.right, t.bank, t.items, t.mitte]).length;
+      const laenge = (t) => (window.__wort ? Math.max(0, ...(t.zeig || []).filter((z) => z.k === 'wort').flatMap((z) => z.t.split(/[ -]/)).map((x) => x.length)) : 0) * 1000 + JSON.stringify([t.q, t.zeig, t.muster, t.options, t.worte, t.kacheln, t.left, t.right, t.bank, t.items, t.mitte]).length;
       // ohne Vorgabe unverändert: null heißt für den Rahmen „neuer Startwert“
       s.gen = (lv, R, fix) => { if (!window.__k && !window.__lang) return g(window.__lv || lv, R, fix); let t = eine(window.__lv || lv, R, fix); for (let i = 1; i < (window.__lang || 1); i++) { const x = eine(window.__lv || lv, R, fix); if (x && (!t || laenge(x) > laenge(t))) t = x; } return t; };
     });
@@ -410,8 +410,10 @@ module.exports = (part) => async function e5words(env) {
       for (const name of names) for (let lv = 1; lv <= 8; lv++) {
         const s = {};
         for (let i = 1; i < 90; i++) { const t = LT.gym.build(id, `${id}-${name}`, lv, i * 613); if (t) s[t.type + t.k] = t.k; }
-        Object.values(s).forEach((k) => out.push({ label: `${name}${lv}/${k}`, name, lv, start: [`${id}-${name}`, lv, k], karte: lv === 1, setze: { __lang: 25 } }));
+        Object.values(s).forEach((k) => out.push({ label: `${name}${lv}/${k}`, name, lv, start: [`${id}-${name}`, lv, k], karte: lv === 1, setze: { __lang: 25, __wort: 0 } }));
       }
+      // das längste einzeln gezeigte Wort jeder Fertigkeit sicher dabei, nicht nur, wenn es zufällig gezogen wird („Naturwissenschaften“)
+      for (const name of names) { const o = out.find((x) => x.name === name && x.start[2] === 'de-en'); if (o) out.push({ label: `${name} längstes Wort`, name, lv: o.lv, start: o.start, setze: { __lang: 250, __wort: 1 } }); }
       return out;
     }, [ID, NAMES]);
     const done = new Set();

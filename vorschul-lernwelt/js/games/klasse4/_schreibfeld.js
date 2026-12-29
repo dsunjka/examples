@@ -1,15 +1,16 @@
 /* ==========================================================================
-   LT.k4.feld – Schreibfeld für ganze Sätze und Texte (Schreib-Schmiede, später auch das Schreibheft).
+   LT.k4.feld – Schreibfeld für ganze Sätze und Texte (Schreib-Schmiede und Schreibheft).
    Ohne Autokorrektur und Rechtschreibhilfe, Schrift ab 16 px (sonst zoomt iOS). Aussehen: css/k4-schreiben.css, Klassen .sf-*.
 
    K.feld({ wert, zeilen, max, hilfe, platz, zeichen, onInput, onEnter, onZu, fest, oben, unten })
-     → { node, feld, wert(), setze(text), markiere(von, bis), fest(an), fokus(), zeige(), zu(), weg() }
+     → { node, feld, wert(), setze(text), markiere(von, bis), markeZeigen(), fest(an), fokus(), zeige(), zu(), weg() }
      wert     Text am Anfang                         zeilen   sichtbare Zeilen am Anfang (wächst mit)
      max      Höchstzahl der Zeichen (Standard 400)  hilfe    Beschriftung für Vorleseprogramme        platz  Platzhalter im leeren Feld
      zeichen  Liste der Zeichentasten, z. B. ['„', '“', ':'] (sie schreiben an der Schreibmarke, das Feld behält den Fokus)
      onInput(text)   nach jeder Änderung             onEnter()  Eingabetaste (nicht mitten in einer Wortvorschau); fehlt sie, gibt es einen Absatz
      fest     true: nur lesen                        onZu()   Tippmodus ist zu Ende, die Seite steht wieder normal
      oben()   Knoten über dem Feld, der mit ins Bild soll, wenn Platz ist (Rückmeldung)     unten()  Knoten darunter („Prüfen“)
+     klappe() Knoten über dem Feld, der immer mit ins Bild gehört (Plan, Wörter im Schreibheft): Das Feld wird dafür niedriger
      fokus()  Feld öffnen, Schreibmarke ans Ende     zeige()    wieder ins Bild rollen          zu()  Tastatur schließen
      weg()    vor dem Entfernen aufrufen: räumt Tippmodus und Lauscher ab (auch beim Verlassen des Spiels: ctx.onCleanup)
 
@@ -54,6 +55,7 @@
     feld.value = o.wert || '';
     feld.readOnly = !!o.fest;
     const mein = () => !!an && an.feld === feld;
+    let mass = ''; // Breite und Höhe beim letzten Messen
     const melde = () => feld.dispatchEvent(new Event('input'));
     const rolle = () => feld.closest('.stage');
     const kasten = (n) => (n && n.isConnected && n.offsetHeight ? n.getBoundingClientRect() : null);
@@ -61,18 +63,23 @@
     /** So hoch wie der Text; bei offener Tastatur höchstens so hoch, dass die Knöpfe noch Platz haben (dann rollt der Text im Feld). */
     function hoehe() {
       if (!feld.isConnected) return;
-      const r = rolle(), y = r ? r.scrollTop : 0, rand = feld.offsetHeight - feld.clientHeight; // scrollHeight zählt den Rand nicht mit
+      const r = rolle(), y = r ? r.scrollTop : 0, yf = feld.scrollTop, rand = feld.offsetHeight - feld.clientHeight; // scrollHeight zählt den Rand nicht mit
       feld.style.height = 'auto';
       let h = feld.scrollHeight + rand;
       if (mein() && document.body.classList.contains('sf-tippt')) {
         const l = lage(), k = kasten(o.unten && o.unten()), neben = k && k.left >= feld.getBoundingClientRect().right - 2;
-        const t = kasten(tastenreihe);
-        const zeile = parseFloat(getComputedStyle(feld).lineHeight) || 30, rest = l.unten - l.oben - 24 - (k && !neben ? k.height + 10 : 0) - (t ? t.height + 8 : 0) - 20;
-        h = Math.min(h, Math.max(2, Math.floor(rest / zeile)) * zeile + 20); // ganze Zeilen, 20 = Innenabstand und Rand
+        const t = kasten(tastenreihe), q = kasten(o.klappe && o.klappe()), daneben = q && q.right <= feld.getBoundingClientRect().left + 2;
+        const zeile = parseFloat(getComputedStyle(feld).lineHeight) || 30, rest = l.unten - Math.max(l.oben, r ? r.getBoundingClientRect().top : 0) - 24 - (k && !neben ? k.height + 10 : 0) - (t ? t.height + 8 : 0) - (q && !daneben ? q.height + 10 : 0) - 20;
+        const passt = Math.max(2, Math.floor(rest / zeile)) * zeile;
+        if (h > passt + 20) h = passt + 12; // 20 = Innenabstand und Rand; rollt der Text im Feld, unten knapper: keine halbe Zeile
       }
       if (r) h = Math.min(h, Math.max(90, r.clientHeight - 20)); // nie höher als die Bühne (Handy quer), dann rollt der Text im Feld
       feld.style.height = Math.ceil(h) + 'px';
       if (r && r.scrollTop !== y) r.scrollTop = y;
+      if (feld.scrollTop !== yf) feld.scrollTop = yf;
+      const neu = feld.clientWidth + '×' + feld.clientHeight;
+      if (mein() && neu !== mass) markeZeigen(); // schmaler oder niedriger geworden: Die Zeile, an der geschrieben wird, bleibt im Bild
+      mass = neu;
     }
     /** Feld und Knöpfe in den sichtbaren Teil rollen, dabei so viel wie möglich von der Aufgabe darüber stehen lassen */
     function zeige() {
@@ -84,8 +91,24 @@
       if (!l.an) return;
       const b = r.getBoundingClientRect(), ob = Math.max(b.top, l.oben) + 6, un = Math.min(b.bottom, l.unten) - 6, y = r.scrollTop;
       const f = feld.getBoundingClientRect(), u = [f, kasten(tastenreihe), kasten(o.unten && o.unten())].reduce((m, k) => (k ? Math.max(m, k.bottom) : m), 0);
-      const d = kasten(o.oben && o.oben()), top = d && d.height && u - Math.min(d.top, f.top) <= un - ob ? Math.min(d.top, f.top) : f.top;
+      const d = kasten(o.klappe && o.klappe()) || kasten(o.oben && o.oben()), top = d && d.height && u - Math.min(d.top, f.top) <= un - ob ? Math.min(d.top, f.top) : f.top;
       r.scrollTop = Math.max(0, Math.min(u + y - un, top + y - ob));
+    }
+    /** Unterkante der Zeile, in der die Stelle i steht (im Text gemessen), dazu die Zeilenhöhe */
+    function zeileVon(i) {
+      const c = getComputedStyle(feld), m = el('div', { 'aria-hidden': 'true' }, feld.value.slice(0, i) + '\u200b');
+      ['fontFamily', 'fontSize', 'fontWeight', 'letterSpacing', 'lineHeight', 'paddingLeft', 'paddingRight'].forEach((k) => { m.style[k] = c[k]; });
+      Object.assign(m.style, { position: 'absolute', visibility: 'hidden', boxSizing: 'border-box', width: feld.clientWidth + 'px', whiteSpace: 'pre-wrap', overflowWrap: 'break-word' });
+      feld.parentNode.appendChild(m);
+      const unten = m.offsetHeight + (parseFloat(c.paddingTop) || 0);
+      m.remove();
+      return { unten, hoch: parseFloat(c.lineHeight) || 30 };
+    }
+    /** Rollt der Text im Feld: Schreibmarke in Sicht holen. Der Browser tut das nur beim Tippen, nicht wenn das Feld niedriger wird, ein Wort eingesetzt oder eine Stelle markiert wird. */
+    function markeZeigen() {
+      if (!feld.isConnected || feld.scrollHeight <= feld.clientHeight + 4) return;
+      const z = zeileVon(feld.selectionStart), y = feld.scrollTop;
+      if (z.unten > y + feld.clientHeight || z.unten - z.hoch < y) feld.scrollTop = Math.max(0, z.unten - Math.max(z.hoch * 2, feld.clientHeight - z.hoch - 8));
     }
     const sichtbar = () => { const l = lage(), f = feld.getBoundingClientRect(); return f.top >= l.oben - 1 && f.bottom <= l.unten + 1; };
 
@@ -138,7 +161,8 @@
       feld,
       wert: () => feld.value,
       setze(text) { feld.value = text; melde(); },
-      markiere(von, bis) { feld.focus({ preventScroll: true }); feld.setSelectionRange(von, bis); },
+      markiere(von, bis) { feld.focus({ preventScroll: true }); feld.setSelectionRange(von, bis); markeZeigen(); },
+      markeZeigen,
       fest(ja) { feld.readOnly = !!ja; feld.rows = ja ? 1 : o.zeilen || 2; hoehe(); tasten.forEach((b) => { b.disabled = !!ja; }); },
       fokus() { feld.focus({ preventScroll: true }); feld.setSelectionRange(feld.value.length, feld.value.length); },
       zeige,

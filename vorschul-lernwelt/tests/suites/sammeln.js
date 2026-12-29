@@ -315,7 +315,7 @@ module.exports = (teil) => async function sammeln(env) {
     const page = await open(env, { picked: true, local: { profile: k4kid() } });
     const B = await page.evaluate(() => {
       const S = LT.k4s, P = LT.progress, D = LT.k4.cardData, o = {};
-      const reset = () => { P.profile.k4 = { v: 1, skills: {} }; P.profile.stickers = []; S.msgs.length = 0; S.dayOverride = null; S.testEnforce = false; };
+      const reset = () => { P.profile.k4 = { v: 1, skills: {} }; P.profile.stickers = []; LT.store.remove('texte'); S.msgs.length = 0; S.dayOverride = null; S.testEnforce = false; };
       const today = () => S.day();
       reset();
       const list = S.badges.list;
@@ -326,6 +326,8 @@ module.exports = (teil) => async function sammeln(env) {
       const days = (n) => Array.from({ length: n }, (_, i) => S.addDays(today(), -(n - 1 - i)));
       const sk = (n, ok, lv) => { const s = {}; for (let i = 0; i < n; i++) s['s' + i] = { lv: lv || 3, n: 6, ok: Math.floor(ok / n), streak: 0, t: 1, mx: lv || 3 }; return s; };
       const all8 = ['mal', 'geteilt', 'rest', 'gesetze', 'runden', 'stellen', 'million', 'plusminus'];
+      // eigene Texte im Schreibheft: je Textsorte einer, fertig oder noch in Arbeit
+      const texte = (sorten, offen) => sorten.forEach((x, n) => { const b = LT.k4.heft.blatt({ sorte: x, thema: x + '.' + n }); b.tippe('t.0', 'Ein Satz.'); if (offen) b.geheZu(8); else for (let i = 0; i < 9; i++) b.weiter(true); b.ende(); });
       const setups = {
         start: [(k) => { k.cnt = { lr: 1 }; }, (k) => { k.cnt = { lr: 0 }; }],
         ok100: [(k) => { k.skills = sk(2, 100); }, (k) => { k.skills = sk(1, 99); }],
@@ -352,6 +354,8 @@ module.exports = (teil) => async function sammeln(env) {
         geometrie: [(k) => { ['geonetz', 'geobau', 'geosym', 'geomass', 'geolage', 'geoflaeche', 'geokoerper'].forEach((a) => { k.skills[a] = { lv: 2, n: 5, ok: 3, streak: 0, t: 1 }; }); }, (k) => { ['geonetz', 'geobau', 'geosym', 'geomass', 'geolage', 'geoflaeche', 'geokoerper'].forEach((a, i) => { k.skills[a] = { lv: 2, n: i ? 5 : 4, ok: 3, streak: 0, t: 1 }; }); }],
         woerter4: [(k) => { ['k4-wort-arten', 'k4-wort-pron', 'k4-wort-faelle', 'k4-wort-form', 'k4-wort-steigern', 'k4-wort-bau'].forEach((a) => { k.skills[a] = { lv: 2, n: 5, ok: 3, streak: 0, t: 1 }; }); }, (k) => { ['k4-wort-arten', 'k4-wort-pron', 'k4-wort-faelle', 'k4-wort-form', 'k4-wort-steigern', 'k4-wort-bau'].forEach((a, i) => { k.skills[a] = { lv: 2, n: i ? 5 : 4, ok: 3, streak: 0, t: 1 }; }); }],
         schmied: [(k) => { ['swverb', 'swanfang', 'swwort', 'swrede', 'swkurz', 'swstich'].forEach((a) => { k.skills[a] = { lv: 2, n: 5, ok: 3, streak: 0, t: 1 }; }); }, (k) => { ['swverb', 'swanfang', 'swwort', 'swrede', 'swkurz', 'swstich'].forEach((a, i) => { k.skills[a] = { lv: 2, n: i ? 5 : 4, ok: 3, streak: 0, t: 1 }; }); }],
+        autor: [() => texte(['erz']), () => texte(['erz'], true)],
+        textsorten: [() => texte(['erz', 'ber', 'bes', 'bri']), () => texte(['erz', 'ber', 'bes', 'erz'])],
         run10: [(k) => { k.rec = { series: { v: 10, d: today() } }; }, (k) => { k.rec = { series: { v: 9, d: today() } }; }],
         run20: [(k) => { k.rec = { series: { v: 20, d: today() } }; }, (k) => { k.rec = { series: { v: 19, d: today() } }; }],
         run40: [(k) => { k.rec = { series: { v: 40, d: today() } }; }, (k) => { k.rec = { series: { v: 39, d: today() } }; }],
@@ -400,7 +404,7 @@ module.exports = (teil) => async function sammeln(env) {
       o.rec = [r1.improved && r1.first, m1 === 0, r2.improved, r3.improved, r4.improved && !r4.first, msg.length, /Neuer Rekord/.test(msg[0].text) && /vorher 5/.test(msg[0].text) && /9/.test(msg[0].text), S.rec.get('series').v, S.rec.get('series').d === d, S.rec.offer('x', 0, 'x').improved, S.rec.offer('x', -3, 'x').improved];
       return o;
     });
-    // Grenze bewusst von 40 auf 60 angehoben (Stufe E: Satz-Werkstatt bringt Abzeichen 39, Kartenmeister 41, Fahrrad-Profi 42, Englisch-Profi 43, Geometrie, Wort-Experte und Satz-Schmied 46; weitere Spiele sollen nicht an der Obergrenze scheitern)
+    // Grenze bewusst von 40 auf 60 angehoben (Stufe E: Satz-Werkstatt bringt Abzeichen 39, Kartenmeister 41, Fahrrad-Profi 42, Englisch-Profi 43, Geometrie, Wort-Experte und Satz-Schmied 46, Autor und Textsorten 48; weitere Spiele sollen nicht an der Obergrenze scheitern)
     add('Abzeichen: 20–60 Stück, Ids (a–z, 0–9, ≤ 12 Zeichen) eindeutig, Titel und Bedingung als Text', B.n >= 20 && B.n <= 60 && B.ids && !B.missing.length, JSON.stringify([B.n, B.ids, B.missing]));
     add('Abzeichen: jedes folgt aus dem Spielstand (erreichbar) und gilt knapp darunter noch nicht; ein frischer Stand bekommt keins', !B.badReach.length && !B.badEdge.length && B.fresh === '', JSON.stringify([B.badReach, B.badEdge, B.fresh]));
     add('Abzeichen: früheres Datum bleibt, nichts doppelt, Kartenpaket für jedes zweite (nie doppelt), Abzeichen verschwinden nie', B.keep[0] === '2020-01-01' && B.keep[1] === 'mission1,perfekt1' && B.keep[2] === 0 && B.keep[3] === 'b:1' && /b:1/.test(B.packs) && B.stay, JSON.stringify([B.keep, B.packs, B.stay]));

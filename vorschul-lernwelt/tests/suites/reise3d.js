@@ -400,6 +400,7 @@ module.exports = (teil) => async function reise3d(env) {
  * dort. Der 👆 kommt erst, wenn das Schild zu sehen ist. Ohne 3D (auch: WebGL-Kontext weg) gilt
  * das Kartenraster.
  */
+const SCHIEF_MAX = 0.25; // so viele Sekunden der Szene darf Flos Schild nach der Ankunft höchstens noch versetzt hängen (gemessen: 0 bis 0,06)
 const WEGE = 4; // so viele Teile teilen sich die Inseln (nach Zahl der Spiele ausgewogen)
 const INSEL_TEILE = {
   weg1: ['weg1'], weg2: ['weg2'], weg3: ['weg3'], weg4: ['weg4'],
@@ -463,6 +464,12 @@ module.exports.inseln = (teil) => async function inseln3d(env) {
   const fehler = [];
   page.on('pageerror', (e) => fehler.push(e.message));
   page.on('console', (m) => { if (m.type() === 'warning' && /3D-Reise|Reise:/.test(m.text())) fehler.push(m.text()); });
+  // Schilder der Welt sind gezeichnet (Canvas), das Stylesheet erreicht sie nicht: mitschreiben, was dort ankommt
+  if (gehoert('wechsel')) await page.addInitScript(() => {
+    window.__gemalt = new Set();
+    const P = CanvasRenderingContext2D.prototype;
+    ['fillText', 'strokeText'].forEach((m) => { const o = P[m]; P[m] = function (t, ...rest) { window.__gemalt.add(String(t)); return o.call(this, t, ...rest); }; });
+  });
   await oeffneSeite(page);
   await drei.start(page);
 
@@ -530,6 +537,20 @@ module.exports.inseln = (teil) => async function inseln3d(env) {
         await page.evaluate((i) => {
           const R = LT.w3d.reise;
           for (let n = 0; n < 40 && R.fokus() !== i; n++) document.querySelector(R.fokus() < i ? '.insel3d-pfeil.is-weiter' : '.insel3d-pfeil.is-zurueck').click();
+          /* Bild für Bild mitschreiben, wie lange Flos Schild nach der Ankunft (wie anStation) noch versetzt hängt, in Sekunden der Szene
+             (sie rechnet je Bild höchstens 0,05 s): So zählt weder, wie schnell der Rechner ist, noch, wann die Prüfung nachsieht. */
+          const S = R.szene(), el = document.querySelectorAll('.insel3d-schild')[i], o = (window.__lage = { da: false, schief: 0, fertig: false });
+          let bild = LT.w3d.stats.frames, zeit = performance.now(), ruhig = 0;
+          (function schau() {
+            if (window.__lage !== o || R.szene() !== S) return;
+            const n = LT.w3d.stats.frames - bild, dt = Math.min(n * 0.05, (performance.now() - zeit) / 1000);
+            if (n) {
+              bild += n; zeit = performance.now();
+              if (o.da) { if (el.classList.contains('insel-versetzt')) { o.schief += dt; ruhig = 0; } else if (++ruhig === 2) { o.fertig = true; return; } }
+              else o.da = !el.classList.contains('reise3d-weg') && Math.abs(S.sicht - (S.stationen[i].s + 0.7)) < 0.6 && !S.flo.weg;
+            }
+            requestAnimationFrame(schau);
+          })();
         }, i);
         if (!(await anStation(page, i))) {
           const lage = await page.evaluate((i) => { const d = LT.w3d.reise.debug(); return { sicht: d.sicht, soll: LT.w3d.reise.szene().stationen[i].s + 0.7, fokus: LT.w3d.reise.fokus(), schild: !!d.stationen[i].bild, flo: d.flo, screen: LT.app.screen }; }, i);
@@ -537,9 +558,10 @@ module.exports.inseln = (teil) => async function inseln3d(env) {
           continue;
         }
         await bilder(page, 2);
-        // Flos Schild hängt über seinem Gegenstand (kein vom Weg her gemerkter Ausweichplatz): spätestens, wenn die Kamera ausgerollt ist
-        const drueber = await page.waitForFunction((id) => !document.querySelector(`.insel3d-schild[data-game="${id}"]`).classList.contains('insel-versetzt'), ids[i], { timeout: 3000 }).then(() => true, () => false);
-        if (!drueber) schief.push(`${id}/${ids[i]}`);
+        // Flos Schild hängt über seinem Gegenstand (kein vom Weg her gemerkter Ausweichplatz), und zwar von der Ankunft an
+        await page.waitForFunction(() => window.__lage.fertig, null, { timeout: 3000 }).catch(() => {});
+        const lage = await page.evaluate(() => window.__lage);
+        if (!lage.fertig || lage.schief > SCHIEF_MAX) schief.push(`${id}/${ids[i]} ${lage.schief.toFixed(2)} s`);
         const eins = await tippe(page, ids[i]);
         const scharf = await page.evaluate(() => ({ screen: LT.app.screen, armed: [...document.querySelectorAll('.insel3d-schild .is-armed')].map((k) => k.parentElement.dataset.game).join() }));
         if (!eins || !eins.frei || scharf.screen !== 'area' || scharf.armed !== ids[i]) { falsch.push(`${id}/${ids[i]} 1. Tippen: ${JSON.stringify([eins, scharf])}`); continue; }
@@ -669,6 +691,8 @@ module.exports.inseln = (teil) => async function inseln3d(env) {
   add('Weltkarte: Inselszene freigegeben, Flo wieder in der Ecke', !frei.szene && frei.maskottchen, JSON.stringify(frei));
   await zeige(page, 'kino');
   const kino = await page.evaluate(() => ({ insel3d: !!document.querySelector('.insel3d'), filme: document.querySelectorAll('.area-screen .kino-ticket').length, hero: !!document.querySelector('.area-hero') }));
+  const schrift = await page.evaluate(() => ({ gross: LT.schrift.nurGross(), klein: [...window.__gemalt].filter((t) => /[a-zäöüß]/.test(t)), woerter: [...window.__gemalt].filter((t) => /[A-ZÄÖÜ]{3}/.test(t)) }));
+  add(`Vorschule: alles Gezeichnete der 3D-Welt steht in Großbuchstaben (${schrift.woerter.length} Wörter)`, schrift.gross && !schrift.klein.length && schrift.woerter.length > 0, JSON.stringify(schrift));
   add('Kino-Insel bleibt, wie sie ist', !kino.insel3d && kino.filme > 0 && kino.hero, JSON.stringify(kino));
 
   }
