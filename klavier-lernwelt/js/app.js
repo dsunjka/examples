@@ -16,7 +16,7 @@
   const state = { mode: null, best: {}, kbd: null, pending: null, names: true, help: true, tempo: 0.75, view: 0, echo: 0, cat: 'alle', small: false, band: true, own: [], hands: {} };
   try { Object.assign(state, JSON.parse(localStorage.getItem(STORE)) || {}); } catch (e) {}
   const save = () => { try { localStorage.setItem(STORE, JSON.stringify(state)); } catch (e) {} };
-  // Frühere Fassungen lernten jede Taste einzeln ein. Das neue Gehör braucht nur noch fünf
+  // Frühere Fassungen lernten jede Taste einzeln ein. Das neue Gehör braucht nur noch zwei bis vier Töne
   const relearn = !!state.tpl;
   if (state.tpl) { delete state.tpl; if (state.mode === 'mic') state.mode = null; save(); }
   ear.tuning(state.kbd);
@@ -964,7 +964,7 @@
     msg('Womit spielst du?');
     const c = sheet('list');
     if (warn) c.appendChild(el('p', 'warn', warn));
-    else if (relearn && !state.kbd) c.appendChild(el('p', 'fine', 'Das Mikrofon hört jetzt viel besser: Statt jede Taste einzulernen, spielst du nur noch fünf. Auch Akkorde und beide Hände werden geprüft.'));
+    else if (relearn && !state.kbd) c.appendChild(el('p', 'fine', 'Das Mikrofon hört jetzt viel besser: Statt jede Taste einzulernen, spielst du nur zwei, drei Töne. Auch Akkorde und beide Hände werden geprüft.'));
     const opt = (name, text, fn) => {
       const b = el('button', 'row');
       b.type = 'button';
@@ -978,7 +978,7 @@
     const g = (name, ...rows) => { const s = el('section'); s.appendChild(el('h2', '', name)); rows.forEach(r => s.appendChild(r)); c.appendChild(s); };
     if (state.kbd && state.mode !== 'mic') g('Schon eingerichtet', opt('Mein Klavier mit Mikrofon', state.kbd.keys.length + ' Tasten', () => { state.mode = 'mic'; save(); goHome(); }));
     g('Eigenes Klavier, die App hört zu',
-      opt('61 Tasten oder mehr', 'Fünf Tasten vorspielen, fertig. Für alle Stücke', () => calibrate(61)),
+      opt('61 Tasten oder mehr', 'Meist genügen zwei Töne zum Einrichten. Für alle Stücke', () => calibrate(61)),
       opt('49 Tasten', 'Vier Oktaven', () => calibrate(49)),
       opt('37 Tasten', 'Drei Oktaven', () => calibrate(37)),
       opt('25 Tasten', 'Zwei Oktaven', () => calibrate(25)),
@@ -1028,14 +1028,14 @@
     if (state.mode !== 'mic' && current !== 'calibrate') { ear.stop(); sound.session(false); }
   }
 
-  /* Einrichten: Fünf Tasten verraten Stimmung und Lage des Klaviers. Einzulernen gibt es nichts mehr. */
+  /* Einrichten: Zwei bis vier Töne verraten Stimmung und Lage des Klaviers (ear.learn). */
   function calibrate(count) {
     activity('calibrate', () => setup(), async a => {
       title('Klavier einrichten');
       const keys = [], low = count > 37 ? 36 : count > 25 ? 48 : LO;
       if (count === 8) keys.push(60, 62, 64, 65, 67, 69, 71, 72);
       else for (let m = low; m < low + count; m++) keys.push(m);
-      const test = count > 25 ? [48, 55, 60, 64, 72] : [60, 64, 67, 69, 72];
+      const test = count > 25 ? [60, 67, 48, 72] : [60, 67, 64, 72];
       fit(keys[keys.length - 1], keys[0], count > 25);
       msg('Erlaube das Mikrofon, wenn der Browser fragt.');
       const slow = setTimeout(() => { if (a.alive()) controls(button('Nochmal fragen', 'main', () => calibrate(count))); }, 9000);
@@ -1045,49 +1045,41 @@
       finally { clearTimeout(slow); }
       cleanups.push(() => ear.tuning(state.kbd), () => { if (state.mode !== 'mic') { ear.stop(); sound.session(false); } });
       ear.tuning(null);
-      msg('Stell am Keyboard einen Klavierklang ein und leg das Gerät nah ans Klavier. Du spielst gleich fünf Tasten.');
-      await choose(a, [['Bereit', 1, 'main']]);
-      const again = () => controls(button('Von vorn', '', () => calibrate(count)), button('Technische Angaben', '', () => msg(ear.report())));
-      const list = [];
-      while (sound.isBusy()) await a.wait(50); // der Startakkord klingt noch
-      for (let i = 0; i < test.length; i++) {
-        const m = test[i];
-        stage.hint([{ m }]);
-        $('score').textContent = (i + 1) + ' / ' + test.length;
-        msg('Spiel ' + nameOf(m) + (m === 60 && count > 25 ? ', das mittlere C' : ' auf der markierten Taste') + ' und halte es kurz.');
-        controls(button('Von vorn', '', () => calibrate(count)));
-        const x = await a.guard(new Promise(res => {
-          let tries = 0, help = 0;
-          const wait = () => { help = setTimeout(() => {
-            const st = ear.status();
-            msg(st === 'tippen' ? 'Der Browser hat das Mikrofon angehalten. Tipp einmal auf den Bildschirm.' : st === 'hört' ? 'Ich höre keinen Anschlag. Leg das Gerät direkt ans Klavier und dreh es lauter.' : 'Vom Mikrofon kommt nichts an. Lade die Seite neu und erlaube es noch einmal.', 'bad');
-            again();
-          }, 8000); };
-          wait();
-          cleanups.push(() => clearTimeout(help));
-          ear.probe(x => {
-            clearTimeout(help);
-            // Steckt überhaupt ein Klavierton darin? Stimmen und Klopfen zählen nicht
-            if (ear.tune([Object.assign(x, { midi: m })]).reason !== 'wenig') { ear.use(null); return res(x); }
-            wait();
-            if (++tries < 3) return msg('Ich höre etwas, aber keinen klaren Klavierton. Noch einmal ' + nameOf(m) + '.');
-            msg('Ich höre dich, erkenne aber keinen Klavierton. Stell am Keyboard „Piano“ ein, ohne Effekte, und spiel nur diese eine Taste.', 'bad');
-            again();
-          });
-        }));
-        list.push(x);
-        stage.press(m, 'ok');
-        await a.wait(500);
-      }
+      msg('Stell am Keyboard einen Klavierklang ein und leg das Gerät nah ans Klavier. Zwei Töne genügen meistens.');
+      const later = () => msg(ear.report());
+      const how = await choose(a, [['Bereit', 'test', 'main'], ['Ohne Test weiter', 'skip', '']]);
+      let t = { transpose: 0, cents: 0 };
+      while (how === 'test' && sound.isBusy()) await a.wait(50); // der Startakkord klingt noch
+      if (how === 'test') t = await a.guard(new Promise(res => {
+        let i = 0, help = 0;
+        const more = tech => controls(button('Von vorn', '', () => calibrate(count)), button('Ohne Test weiter', '', () => res({ transpose: 0, cents: 0 })), tech ? button('Technische Angaben', '', later) : null);
+        const name = m => nameOf(m) + (m === 60 && count > 25 ? ', das mittlere C' : m === 48 ? ', eine Oktave tiefer' : m === 72 ? ', das hohe' : '');
+        // Hilfe erst nach längerer Stille, Geräusche im Raum kommentiert die App nicht
+        const wait = () => { clearTimeout(help); help = setTimeout(() => {
+          const st = ear.status();
+          msg(st === 'tippen' ? 'Der Browser hat das Mikrofon angehalten. Tipp einmal auf den Bildschirm.' : st === 'hört' ? 'Noch kein klarer Klavierton. Spiel ' + nameOf(test[i]) + ' einzeln und halte die Taste. Hilft das nicht: lauter stellen und das Gerät näher legen.' : 'Vom Mikrofon kommt nichts an. Lade die Seite neu und erlaube es noch einmal.', 'bad');
+          more(true);
+        }, 12000); };
+        const next = () => { stage.hint([{ m: test[i] }]); $('score').textContent = 'Ton ' + (i + 1); msg('Spiel ' + name(test[i]) + ', und halte die Taste kurz.'); wait(); };
+        cleanups.push(() => clearTimeout(help));
+        more();
+        msg('Kurz still sein: Ich höre mir den Raum an …');
+        ear.learn(test, ev => {
+          if (ev.type === 'raum') return next();
+          if (ev.type === 'ok' || ev.type === 'fertig') stage.press(test[ev.i - (ev.type === 'fertig' ? 1 : 0)], 'ok');
+          if (ev.type === 'fertig') { clearTimeout(help); ear.use(null); return res(ev.tuning); }
+          if (ev.type === 'ok') { i = ev.i + 1; msg('Gut, ' + nameOf(test[ev.i]) + ' ist klar.', 'ok'); clearTimeout(help); help = setTimeout(next, 700); return; }
+          if (ev.type === 'andere') { wait(); return msg('Das klang wie ' + nameOf(ev.heard) + '. Spiel ' + name(test[i]) + '.'); }
+          if (ev.type === 'unklar') { wait(); more(true); return msg('Ich höre Töne, aber keinen klaren Klavierton. Stell am Keyboard „Piano“ ein, ohne Effekte und Begleitung.', 'bad'); }
+          // 'neu' oder 'fehler': Die Töne passten nicht zusammen
+          i = 0;
+          next();
+          msg(ev.reason === 'klang' ? 'Diesen Klang kann ich nicht sicher prüfen. Stell am Keyboard einen Klavierklang ein, zum Beispiel „Grand Piano“, und spiel ' + name(test[0]) + '.' : 'Das passte nicht zusammen. Noch einmal von vorn: Spiel ' + name(test[0]) + '.', 'bad');
+          if (ev.reason) more(true);
+        });
+      }));
       stage.hint(null);
-      msg('Einen Moment …');
-      await a.wait(50);
-      const t = ear.tune(list);
-      if (!t.ok) {
-        msg(t.reason === 'klang' ? 'Dieser Klang lässt sich nicht sicher prüfen. Stell am Keyboard einen Klavierklang ein, zum Beispiel „Grand Piano“.' : 'Die Töne passen nicht zusammen. Spiel genau die markierten Tasten, eine nach der anderen.', 'bad');
-        controls(button('Nochmal', 'main', () => calibrate(count)), button('Technische Angaben', '', () => msg(ear.report())), button('Andere Spielart', '', () => setup()));
-        return;
-      }
+      $('score').textContent = '';
       state.kbd = { keys, lo: keys[0], hi: keys[keys.length - 1], transpose: t.transpose, cents: t.cents };
       state.mode = 'mic';
       save();
